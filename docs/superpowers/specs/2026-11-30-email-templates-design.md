@@ -1,0 +1,495 @@
+# Email templates: one family, in code, shown in the Design System
+
+Status: draft for the maintainer's approval. The brief is `design/uploads/2026-11-19-email-templates/README.md`
+(merged in #338); section numbers written "brief §n" point into it. The brief was written for a Claude Design
+round. This spec does that round in code instead: the parts and the thirteen emails become templates in a
+backend module, and the Design System artifact shows them as cards rendered from those same templates.
+
+## 1. Why
+
+The brief's §1 holds: every email is HTML hand-written inside a Python string, in four widths, with no logo,
+no brand colour, no button, no preheader and no footer. Deadline reminders and message digests are next and
+have no frame to join. Supabase's four emails live only in two dashboards. And since 2026-11-24 the Design
+System is built from code (`docs/superpowers/specs/2026-11-19-design-system-from-code-design.md`), so a design
+that lives in `design/` would never reach it: `design/` is frozen.
+
+## 2. What we are building
+
+### Goals
+
+- One email family in `backend/app/emails/`: the layout and the parts of brief §8, and the thirteen emails of
+  brief §4, each an HTML template and a plain-text template, under the rules of brief §3.
+- Sample data for every email that covers brief §5's stress cases, kept beside the templates.
+- Supabase's four emails (brief §4, 8 to 11) generated from the same parts into `supabase/email-templates/`,
+  for the maintainer to paste into each dashboard.
+- An **Email** group in the Design System artifact: one card per email and one for the parts, each a static
+  preview rendered from the templates with the sample data, and an Email section in the brand book.
+- `design:build` and `design:check` learning about those cards.
+
+### Non-goals
+
+- Building the reminder and digest kinds (12, 13). They are designed, rendered and previewed here, with the
+  data each needs written down (section 9), and no producer, schedule or `Kind` is filed.
+- BIMI. The square inbox mark is left until the maintainer decides on BIMI (section 7, ⚑ 13).
+- Applying the Supabase templates to PROD. The maintainer pastes them (section 5.7).
+- Restyling `/unsubscribe` (section 8, question 8).
+- Any `design/` file: no `emails/` at the design root, no `_ds_manifest.json` entry, no `PORTING.md` row.
+
+### Anti-goals
+
+- A template that looks right in Apple Mail and broken in Gmail or classic Outlook. Gmail is most readers.
+- A colour, size or spacing written as a number that is not a token's value.
+- A link that changes something when it is opened, or anything that tracks the reader.
+- A preview card that shows something the backend would not send: the cards render the real templates.
+
+## 3. Constraints found
+
+- **The frontend CI job has no Python.** `.github/workflows/test.yml` runs `design:build` and `design:check`
+  under Node only. The cards cannot call the backend's renderer at build time, so the renders are committed
+  (section 4.2).
+- **The page lists cards from folders too.** The format (design-system spec, section 8) lists components from
+  the bundle header, "then from each `components/<Name>/` folder that has a guide or a preview". A card that
+  is not a bundle export can exist; `design:check` refuses it today ("`components/<entry>/` is not in the
+  bundle header").
+- **Card groups come from the `@dsCard` marker,** not the index: the live `design-system.json` lists only the
+  asset groups `Other` and `notes`, and the kit's four groups appear on the page all the same.
+  `PREVIEW_GROUPS` (`scripts/design-system/previews.mjs`) allows `Primitives`, `Display`, `Feedback`,
+  `Navigation`.
+- **A preview may not hold an `<iframe>`,** so an email cannot sit in the card as its own document. Its
+  `<style>` block would leak into the card's page.
+- **Outbox payloads are stored at enqueue.** A row queued before a deploy renders with the new code, so every
+  key a payload gains must be optional in the renderer.
+- **Supabase's link form is not settled by the code.** `AuthConfirm.tsx` handles a `token_hash` link
+  (`/auth/confirm?token_hash={{ .TokenHash }}&type=…`), and `ChangeEmailModal.tsx` sends an email change to
+  `/auth/callback?source=email-change`, where the default `{{ .ConfirmationURL }}` lands
+  (`2026-10-05-login-email-change-design.md`). Only the dashboards say which form each template uses, so the new
+  templates keep whatever link each one uses now, read from DEV (section 5.7).
+- **Email 8 may be unused.** `SignUp.tsx` expects a session straight after `signUp`, which Supabase returns only
+  while email confirmation is off (`AUTH.md`). The DEV read says whether it is on; template 8 is made either way,
+  so turning confirmation on later needs no design work.
+- **Emails 10 and 11 are one Supabase template.** GoTrue has one "Change email address" template; under secure
+  email change it sends that template to both addresses, and nothing in its data says which one is reading.
+- **`--gt-text-link` is `--gt-blue-600` now** (`#1B57D6`, 6.2:1), so brief §3's link rule is the link token.
+- **Tokens with no email equivalent:** no letter-spacing token, no dark canvas token. Section 5.3 says how each
+  gap is filled without a raw value.
+- **Logo:** `frontend/src/assets/grepthink l logo.svg`, 1920 × 540, two fills (`#006837` for the mascot and
+  wordmark, `#fff` for details). `rsvg-convert` is on the maintainer's machine.
+- **Settings has no URL.** `/app/settings` redirects to Home; `openSettings('email')` opens the modal from code.
+
+## 4. Approaches
+
+### 4.1 How the templates are written
+
+1. **Jinja2 templates (picked).** One `.html` and one `.txt` file per email, a base layout each extends, and the
+   parts as macros. Autoescape on for HTML, off for text. Reads like the brief's own notation
+   (`{{ class_name }}`), keeps markup out of Python strings (brief §1's complaint), and the same engine
+   renders Supabase's templates by passing their Go placeholders in as plain values. Cost: one small pure-Python
+   dependency (`jinja2`, with `markupsafe`), pinned in `requirements.txt`.
+2. **Python builder functions** that return HTML through `html.escape`, as today but with shared helpers. No new
+   dependency, but the markup stays inside strings, which is what made today's emails drift.
+3. **React Email or MJML** compiled by Node. Rejected: the backend renders at send time on Vercel's Python
+   runtime, which has no Node.
+
+### 4.2 How the cards get their renders
+
+1. **Committed renders (picked).** A backend command renders every email and every sample case to
+   `frontend/design-system/emails/`; a backend test fails when the committed files differ from a fresh
+   render. `design:build` reads those files under Node. The renders double as snapshots a reviewer can diff.
+2. **Python inside `design:build`.** Rejected: the frontend CI job and the publish steps would need the backend's
+   venv.
+3. **A Node port of the templates** (Nunjucks reads Jinja syntax). Rejected: two renderers that can disagree.
+
+## 5. The design
+
+### 5.1 Where the files go (replaces brief §10)
+
+| Path | What |
+| --- | --- |
+| `backend/app/emails/` | the module: `render.py`, `tokens.py`, `sanitize.py`, `catalog.py`, `previews.py`, `templates/`, `samples.json` |
+| `backend/tests/emails/` | its tests |
+| `frontend/design-system/emails/` | committed renders: `<email>/<case>.html`, `<email>/<case>.txt`, `index.json` (generated) |
+| `frontend/scripts/design-system/emails.mjs` | turns the renders into cards |
+| `frontend/public/email/` | the logo PNG (served at `https://www.grepthink2.com/email/…`) |
+| `supabase/email-templates/` | `confirm-signup.html`, `reset-password.html`, `change-email.html` (generated), and a `README.md` with each subject and where to paste it |
+| `frontend/design-system/README.md` | the brand book's new Email section |
+| `docs/agents/backend.md`, `docs/agents/frontend.md` | how to add an email; what a sync owns |
+
+Nothing under `design/`. The brief's `NOTES.md` and handoff README are this spec.
+
+### 5.2 The module, `backend/app/emails/`
+
+- **`render.py`**: `render_email(name, data, *, recipient_email=None, unsubscribe_url=None) -> Rendered`.
+  Adds `app_url` (`frontend_url()`), `image_url` (the canonical host, a constant, never `frontend_url()`: a
+  preview deploy's URL would break images in mail that outlives it), and the footer's values. Subject and
+  preheader are blocks of the email's own template, so all of an email's copy is in one file. Raises on a
+  missing required key (a bug, which fails the outbox row as today) and renders a fallback for a missing
+  optional one.
+- **`templates/`**: `_layout.html`, `_layout.txt`, `_parts.html` (macros: `button`, `secondary_button`,
+  `link`, `code`, `access_code`, `facts`, `item_row`, `note`, `divider`, `footer`), `_parts.txt`, then one
+  `<name>.html` and `<name>.txt` per email: `class_invite_new`, `class_invite_member`, `custom_invite`,
+  `document_finalized`, `school_email_code`, `contact_message`, `issue_report`, `deadline_reminder`,
+  `message_digest`, and `supabase_confirm_signup`, `supabase_reset_password`, `supabase_change_email`.
+- **`tokens.py`**: every value the templates use, as `{token name: literal}` (`"gt-green-500": "#018156"`), and
+  `LAYOUT` for the few structural numbers that are not tokens (the 600px frame, the logo's 160 × 45, the item
+  mark's 40px, the facts label column's 35%). Templates read `tok["gt-green-500"]`; a literal in a template is
+  refused by a test (below).
+- **`sanitize.py`**: an allowlist pass over the custom-invite composer's HTML with `html.parser` (no new
+  dependency): `p div br ul ol li strong b em i u a span`, `href` only for `https:`, `http:` and `mailto:`,
+  every other attribute dropped, tags balanced. It also converts the two token spans (section 5.5, email 3).
+  It replaces `wrap_editor_html_for_email` and `normalize_editor_html_for_email` once the senders move.
+- **`catalog.py`**: one entry per email: name, kind (`outbox` / `direct` / `supabase`), category, who gets it
+  and when (one sentence, which the card's guide prints), required and optional keys, and the reason line the
+  footer prints.
+- **`samples.json`**: for each email, named cases (`"default"`, `"long-class-name"`, …) with a value for every
+  key, covering brief §5 (section 5.5 lists them). Invented names and `example.edu` addresses.
+- **`previews.py`**: `python -m app.emails.previews --write` renders every case of every email to
+  `frontend/design-system/emails/`, writes `index.json` (per email: title, group, who and when, subject and
+  preheader per case, the data keys), and writes the three Supabase files. Without `--write` it compares and
+  exits 1 on a difference.
+
+**Tests** (`backend/tests/emails/`):
+
+- every literal in `tokens.py` equals its token in `frontend/src/styles/tokens/*.css`, following `var()`
+  aliases;
+- no colour (`#…`, `rgb(…)`) appears in a template file, and every colour in every rendered sample is a
+  `tokens.py` value;
+- the committed renders and Supabase files equal a fresh render;
+- per sample: under 100 KB; one `<h1>`; `lang="en"`; `<title>` equals the subject; every layout `<table>` has
+  `role="presentation"`; every `<img>` has `width`, `height` and `alt`; no `<script>`, `<form>`, `<iframe>`,
+  `<svg>`, `position`, `display:flex`/`grid`, `var(`; every link `https:` or `mailto:` (the samples use an
+  `https` app URL); no tracking parameter (`utm_`); no raw Cf or Cc character (the preheader filler is
+  written as entities);
+- the text version holds every URL of the HTML version, each on a line of its own;
+- escaping: a sample whose values hold `<script>`, `"` and `{{ }}` renders them as text;
+- the sanitizer: allowed tags kept, `javascript:` links and `on*` attributes and `<style>` dropped, tokens
+  converted, unbalanced input balanced;
+- the initials colour equals `hashColor` for the vectors the frontend's avatar test pins.
+
+### 5.3 The layout and the parts
+
+All values below are token literals unless marked LAYOUT. Weights 400 and 600 only.
+
+| Part | Values |
+| --- | --- |
+| Document | `<!doctype html>`, `lang="en"`, `<meta name="color-scheme" content="light dark">` and `supported-color-schemes`, `<title>` = subject, MSO ghost tables for the 600px frame in classic Outlook |
+| Preheader | hidden `div` (`display:none; max-height:0; overflow:hidden; mso-hide:all`), then filler written as `&#847;&zwnj;&nbsp;` entities so body text stays out of the inbox row |
+| Canvas | `--gt-canvas` `#EEEEEE`; outer table 100%, inner `width="600"` with `max-width:600px; width:100%` (LAYOUT); padding `--gt-space-lg` 24px top, `--gt-space-md` 16px at the sides on a phone |
+| Brand band | `--gt-green-500` `#018156`, the top of the card, radius `--gt-radius-md` 10px on the top corners (square in Outlook); padding `--gt-space-lg` 24px × `--gt-space-xl` 32px; the white logo PNG at 160 × 45 (LAYOUT), `alt="GrepThink"` styled white, `--gt-text-h3` 20px, 600, so images-off still shows the name |
+| Card | `--gt-surface` `#FFFFFF`, 1px `--gt-border-subtle` `#E0E0E0`, radius `--gt-radius-md` on the bottom corners; padding `--gt-space-xl` 32px, `--gt-space-lg` 24px on a phone |
+| Type | sans stack of brief §3 with `Arial` named, Poppins named but never loaded: a Google Fonts link or `@font-face` would make a third-party request each time the email is opened, which the no-tracking rule forbids, so Poppins shows only where it is installed and the design is drawn for Arial and Roboto; `<h1>` `--gt-text-h2` 24px / `--gt-leading-snug` 1.4 / 600 / `--gt-text-primary` `#303030`; body `--gt-text-body-lg` 16px / `--gt-leading-normal` 1.5 / `--gt-text-primary`; secondary lines `--gt-text-secondary` `#424242`; fine print `--gt-text-body` 14px `--gt-text-tertiary` `#616161`; paragraph gap `--gt-space-md` 16px |
+| Link | `--gt-text-link` `#1B57D6`, underlined; long URLs `word-break:break-all` |
+| Button | a table cell: `--gt-primary` `#018156`, label `--gt-text-inverse` white, 16px / 600, padding `--gt-space-md` 16px × `--gt-space-lg` 24px (12px is not a token), line height 1.5 → 56px tall; radius `--gt-radius-sm` 7px (square in classic Outlook, no VML); full width under 480px through the `<style>` block, left-aligned otherwise. Under it, 14px tertiary: "Or open this link:" and the URL as a link on its own line |
+| Secondary button | the same cell on `--gt-surface` with 1px `--gt-border-control` `#858585`, label `--gt-green-700` `#016547` |
+| Code (verification) | Fira Code stack with `Consolas, 'Courier New'` named; `--gt-text-h1` 32px / 600 / `--gt-text-primary`; letter spacing `--gt-space-xs` 4px (a spacing token, the closest honest value); on `--gt-surface-sunken` `#EEEEEE`, 1px `--gt-border`, radius `--gt-radius-sm`, padding `--gt-space-md` × `--gt-space-lg`; plain text in a table cell, so a long press selects only the code |
+| Access code | the same stack at 16px / 600 on `--gt-surface-sunken`, padding `--gt-space-xs` × `--gt-space-sm`, radius `--gt-radius-sm`, inline |
+| Facts | a two-column table, label 14px tertiary 400 at 35% (LAYOUT), value 16px primary; rows `--gt-space-sm` 8px apart; a value wraps, never widens the frame |
+| Item row | a leading 40px mark (LAYOUT): for an assignment a date block (`--gt-primary-soft` `#E6F4EF`, `--gt-green-700` text, weekday 12px over the day 16px/600); for a conversation a circle of initials in white on the `--gt-avatar-*` slot `hashColor` picks, or `#` for a channel. Then the title 16px/600, a meta line 14px secondary, and a trailing text link ("Open", "Reply") named for screen readers ("Reply to Team Falcon"). Rows separated by 1px `--gt-border-subtle` |
+| Note | a calm callout: `--gt-surface-muted` `#FAFAFA`, a 4px (`--gt-space-xs`) left rule, padding `--gt-space-md`, radius `--gt-radius-sm`; the rule `--gt-primary` for information, `--gt-warning` `#B26A00` with a bold "Late window" label for a late window, so colour never carries it alone |
+| Divider | 1px `--gt-border-subtle`, `--gt-space-lg` above and below |
+| Footer | on the canvas under the card, 12px `--gt-text-caption` / 1.5 / `--gt-text-tertiary` (5.1:1 on the canvas). Transactional: why it came ("You got this because …"), "Sent to {recipient_email}", "Questions? Contact us" → `/contact`, and "GrepThink". Category: the same, plus "Turn off {category label}" → `{unsubscribe_url}` and "Email settings" → `/app/settings/email` |
+
+**Dark mode.** Light is the design. Then:
+
+- *Apple Mail and iOS Mail* honour `prefers-color-scheme`. The `<style>` block's dark rules: canvas
+  `--gt-gray-900` `#1C1C1C`, card `--gt-dark-surface` `#14291F`, text `--gt-dark-text` `#F4F7F5`, secondary
+  and fine print `--gt-dark-text-muted`, links `--gt-dark-link` (`--gt-blue-300`), hairlines
+  `--gt-dark-hairline`, code and access code on `--gt-dark-fill`. The band and the button keep
+  `--gt-green-500` (white on it is 4.91:1 in both schemes).
+- *Gmail's apps* invert colours they judge light and leave dark ones. The band is a solid mid-dark green with a
+  white logo on a transparent PNG, so it survives either way; no text is lighter than `--gt-gray-600`, so
+  nothing inverts to nothing.
+- *Outlook* inverts in part; the same two choices cover it.
+
+### 5.4 Images
+
+One file: `frontend/public/email/logo-on-green@2x.png`, 320 × 90, exported from the repo's SVG with the mascot
+and wordmark fill set to white and the detail fill set to `--gt-green-500` (so the details read as cut-outs on
+the band), transparent elsewhere, by `rsvg-convert` from a recoloured copy made by a small script in
+`backend/app/emails/` (`python -m app.emails.logo`), so a new logo is one command. Shown at 160 × 45. Every email
+reads right with it blocked: the alt text is the brand name in the band's white type.
+
+### 5.5 The emails
+
+Copy below is final unless the maintainer changes it; the templates hold it. "Footer" is the reason line.
+Every deadline is written in the school's zone, named ("Thursday, Oct 9, 11:59 PM PT"). New keys are optional.
+
+**1. Class invite, new to GrepThink** (outbox `class_invite`, `registered: false`)
+- Subject: `Join {class_name}` · Preheader: `{instructor} invited you to {class_name} on GrepThink. Create your account to join your team.`
+- Body: h1 "Join {class_name}"; "{instructor} invited you to {class_name} on GrepThink, where your team plans
+  its sprints, submits TSRs and meets with its TA."; facts Class, Term, School, Instructor (rows without a value
+  left out); button "Create your account" → `/studentsignup`; "Then join the class with this access code:"
+  and the access code; fine print "Not expecting this? Ignore this email. Nothing happens unless you sign up."
+- Footer: "You got this because {instructor} added {recipient_email} to the roster of {class_name}."
+- Data: `class_name`, `course_code`, `instructor_name`, `registered`; gains `term_label` ("Fall 2026", from
+  `classes.term` and `classes.year`) and `school_name` (`institutions.name`).
+- Cases: default; a 60-character class name; no instructor name ("Your instructor"); no term or school.
+
+**2. Class invite, has an account** (outbox `class_invite`, `registered: true`)
+- Subject: `You've been added to {class_name}` · Preheader: `{instructor} added you. It's in your class list the next time you sign in.`
+- Body: h1 "You've been added to {class_name}"; that sentence; facts; button "Open {class_name}" →
+  `/app/home` (no class URL exists; signed out, `ProtectedRoute` sends the reader through `/login` and back; section 8, question 7); no access code (question 4).
+- Cases: default; long class name; no instructor name.
+
+**3. Custom invite** (outbox `custom_invite`)
+- Subject: the instructor's · Preheader: the first 90 characters of the instructor's text, cut at a word.
+- Body: a context line above the message, 14px secondary: "From {instructor} about {class_name}" (left out
+  while the payload lacks both); h1 the subject; the instructor's HTML through the sanitizer at the layout's
+  body size, not restyled further. The first sign-up token becomes the primary button in place ("Create your
+  account", with its URL under it), splitting its paragraph if it sat inside one; later sign-up tokens become
+  links that show their URL. An access-code token becomes the access code part. With no sign-up token, a join
+  block follows the message: a divider, "New to GrepThink? Create your account, then join with this access
+  code." (button and code), and "Already have an account? Sign in, choose Join a class and enter the code."
+  CC and BCC as today.
+- Footer: "You got this because {instructor} invited {recipient_email} to {class_name}." (or "…because an
+  instructor invited {recipient_email} to a class on GrepThink." without the gains)
+- Data gains: `class_name`, `course_code`, `instructor_name`.
+- Cases: a short message; a long one with a list, a link and both tokens; a message without the sign-up token.
+
+**4. Document finalized** (outbox `document_finalized`)
+- Subject: `{team} finalized {document_title}` · Preheader: `{class_name} · finalized by {finalizer} on {date}. Read it before your next meeting.`
+- Body: h1 the subject; "{finalizer} finalized it {when}."; facts Team, Class, Document (the kind's title from
+  `app/documents/kinds.py`: Sprint report, Release summary, Test plan and report), Finalized; button "Read {document_title}" →
+  `/app/projects/{project_id}/documents/{document_id}`.
+- Footer: "You got this because you're {team}'s {Meeting TA | Review TA} in {class_name}."
+- Data gains: `class_name`, `document_kind`, `finalizer_name`, `finalized_at` (formatted in the school's zone),
+  `recipient_role` (per row).
+- Cases: a sprint report; a release summary; a test plan and report; a long team name with a 100-character
+  title.
+
+**5. School email code** (sent at once)
+- Subject: `{code} is your school email code` (question 3) · Preheader: `Enter it in GrepThink to verify {email}. It expires in 10 minutes.`
+- Body: h1 "Verify your school email"; "Enter this code in GrepThink to confirm {email}."; the code; "It
+  expires in 10 minutes."; fine print "Didn't ask for this? Ignore it. Nothing changes."
+- Footer: "You got this because someone entered {email} as a school email on GrepThink." No button.
+- Cases: the code; the card shows it at 200% text size.
+
+**6. Contact message** (sent at once, to the maintainers; Reply-To the writer)
+- Subject: `Contact: {name}` · Preheader: the first 90 characters of the message.
+- Body: h1 "Contact message from {name}"; facts Name, Email (mailto link); the message in a note, line breaks
+  kept; "Reply to this email to answer {name}."
+- Footer: "Sent from the Contact page, {app_url}/contact." No button.
+- Cases: default; a long message with an unbroken URL.
+
+**7. Issue report** (sent at once, to the maintainers; Reply-To the reporter)
+- Subject: `Issue #{n}: {title}`, or `Issue (not filed): {title}` · Preheader: `From @{login}. {first words of the description}`
+- Body: h1 the title; facts GitHub user (→ `https://github.com/{login}`), Email, Issue; the description in a
+  note; button "Open issue #{n}" → the issue. Not filed: no button, and a warning note "GitHub didn't take this
+  report. File it by hand." "Reply to this email to answer the reporter."
+- Cases: filed; not filed; a long description.
+
+**8 to 11. Supabase** (section 5.7)
+- 8 Confirm sign-up. Subject `Confirm your email` · h1 the same · "Confirm {{ .Email }} to finish creating your
+  GrepThink account." · button "Confirm your email".
+- 9 Reset password. Subject `Reset your password` · button "Choose a new password" · fine print "Didn't ask?
+  Your password hasn't changed."
+- 10 and 11, one template. Subject `Confirm your email change` · h1 the same · "Your GrepThink login is changing
+  from {{ .Email }} to {{ .NewEmail }}. Confirm it from this address. If you turned on secure email change, we
+  sent this to both addresses, and both must confirm." · button "Confirm the change" · fine print "Didn't ask?
+  Ignore this email and your login stays {{ .Email }}."
+- Footer: transactional, "Sent to {{ .Email }}" (`{{ .NewEmail }}` cannot be told apart, so 10/11 say "Sent
+  about {{ .Email }}"), the contact link on `{{ .SiteURL }}/contact`.
+
+**12. Deadline reminder** (outbox, category `reminders`; designed, not built)
+- One item. Subject `{title} closes {when}` ("TSR 3 closes tonight") · Preheader `{class_name} · {team}. Closes {due_at}.`
+  Body: h1 the subject; "{class_name} · {team}"; facts Closes; button "Open {title}" → `/app/assignments/{id}`.
+- Late window. Subject `Late submissions for {title} close {late_when}` · a "Late window" note: "{title} was due
+  {due_at}. Late submissions close {late_until}."
+- Several. Subject `{n} deadlines close soon` · h1 the same · item rows grouped by class, each "Open" →
+  its assignment · button "See your deadlines" → `/app/home`.
+- Footer: category: "You're getting deadline reminders because they're on in your email settings."
+- Cases: one TSR tonight; one tomorrow; three items from two classes (a TSR, a feedback form, an interest form);
+  a TSR in its late window. No progress line (⚑ 10).
+
+**13. Unread message digest** (outbox, category `digests`; designed, not built)
+- Subject `{total_unread} unread messages` · Preheader `{name 1}, {name 2} and {n} more conversations`.
+- Body: h1 "You have {total_unread} unread messages"; up to five item rows (initials or `#`, the conversation's
+  name, "{unread_count} unread · latest from {latest_sender}, {latest_at}", "Mentions you" as a word when it
+  does), each "Reply" → `/app/messages/{conversation_id}`; past five, "and {more_count} more conversations" →
+  `/app/messages`; button "Open messages" → `/app/messages`. No message text (question 2).
+- Footer: category, digests.
+- Cases: one conversation; five (a team channel, a direct message, a class channel, one that mentions you);
+  nine, capped with "and 4 more conversations".
+
+### 5.6 Plain text
+
+`_layout.txt`: "GrepThink", a blank line, the body, then the footer after a `--` line. The same content in the
+same order; headings as plain lines; a button as `{label}:` and its URL on the next line; facts as `Label:
+value`; item rows as `- {title}` with the meta and URL on lines of their own; the code on a line by itself.
+No hard wrapping.
+
+### 5.7 Supabase's templates
+
+`python -m app.emails.previews --write` renders 8 to 11 with the Supabase variables passed in as literal text
+(`{{ .Email }}`, the link), so the files hold Go template syntax and nothing else does. Before writing them,
+the builder reads DEV's current templates (`scripts/supabase.sh dev` against the Management API's auth config,
+read-only) and keeps each link exactly as DEV builds it today; PROD's are read only with the maintainer's
+leave. `supabase/email-templates/README.md` lists each file, its subject and its dashboard slot. The maintainer
+pastes them into DEV, checks each by triggering it, then PROD. The PR changes neither dashboard.
+
+### 5.8 The cards
+
+- **Renders.** `frontend/design-system/emails/<email>/<case>.html` and `.txt`, and `index.json`, written by
+  `previews.py`. The logo `src` is replaced by a data URI of the same PNG in the card only (the canonical URL
+  serves nothing until the PNG deploys, and the artifact has no network guarantee).
+- **Folders.** One card per email and one for the parts, named `Email` + the email in PascalCase
+  (`EmailClassInviteNew`, …, `EmailParts`): 13 cards, as 10 and 11 share one. No name collides with a kit export,
+  and the check refuses one that does.
+- **`preview.html`.** Line 1 `<!-- @dsCard group="Email" height=N -->`, then a document with `#ds-preview`
+  and one script. The script holds the case renders as strings and mounts the selected one in a shadow root,
+  so its `<style>` block stays inside. Controls: Case, Width (600 / 375), Look (Light / Apple Mail dark /
+  Gmail dark, the last a simulation: an invert filter with images re-inverted, labelled as such), Images (on /
+  off: `img` swapped for its alt text), Font (the stack as sent, which shows the system font, / Arial, as Gmail and Outlook show it), and Plain text
+  beside the email. Above the email, its inbox row: From "GrepThink", the subject, the preheader. The parts card
+  shows each part and variant with captions, in the same frame. Each file stays under 256 KB.
+- **`README.md`** per card, generated from `catalog.py`: who gets it and when, subject and preheader, the button
+  and links, the data it takes, the cases. The kit guides' section rules do not apply to email cards (they
+  describe JSX); the email guide has `## When it's sent`, `## Copy`, `## Data`, `## Cases`.
+- **`emails.mjs`** (build): reads `index.json` and the renders, writes `components/<Card>/preview.html` and
+  `README.md`, and adds the cards to `report.json` under `emails`.
+- **`design:check`**: a folder under `components/` is allowed when the bundle header names it or the build's
+  email list does. For each email card: guide and preview present, line 1 a marker with group `Email`, the
+  size cap, no `<iframe>`/`<object>`/`<embed>`, the script runs in jsdom and fills `#ds-preview` (a shadow root
+  with a `<h1>`), the same with the clock a year apart, and no name shared with a bundle export. The bundle
+  header keeps naming kit cards only. `Email` is not added to `PREVIEW_GROUPS`: a kit preview still cannot
+  claim it.
+- **Brand book.** A new `## EMAIL` section in `frontend/design-system/README.md`: the family's rules in brief
+  (tables and inline styles, tokens as literals, fonts falling back to Arial, one button with its URL, no
+  tracking, no link that acts, plain text always), the parts with their tokens, where the templates live and how
+  to add an email, and the cards' names.
+- **A sync** owns `components/Email*/**` as it owns the kit's cards (amendment to the design-system spec).
+
+## 6. Order of work
+
+1. The module: tokens and their test, layout and parts, the parts' samples.
+2. The logo PNG.
+3. Emails 1 to 7, then 12 and 13, then the Supabase three; samples and plain text with each.
+4. `previews.py`, the committed renders, the Supabase files, the module's tests.
+5. The cards: `emails.mjs`, the check, the brand book, `docs/agents/*`.
+6. (If in this pull request; section 10) The senders on the templates, with their payload gains.
+7. The gates, then one whole-branch review, then the pull request.
+8. With the maintainer's leave, after the merge into `beta`: the artifact sync (`docs/agents/frontend.md`,
+   "Publishing to the artifact"). Before writing the check (step 5), the builder reads the Design System type's
+   current guide (the Artifact tool, `type_url`, read-only) to confirm the page still lists cards from their
+   folders, so the risk in section 14 is settled before review, not at the sync.
+
+## 7. The brief's ⚑ decisions
+
+| # | Brief | Call |
+| --- | --- | --- |
+| 1 | §2.2 no marketing gradients or `--gt-mkt-*` | Taken. |
+| 2 | §2.3 green band, white logo | Taken (question 1). |
+| 3 | §2.7 no Gmail schema.org actions | Taken. |
+| 4 | §2.11 commit Supabase's templates | Taken: generated into `supabase/email-templates/`. |
+| 5 | §3 body at 16px | Taken. |
+| 6 | §3 links `--gt-blue-600`, underlined | Taken: that is `--gt-text-link` now. |
+| 7 | §3 full-width button on a phone | Taken, under 480px, through the `<style>` block; left-aligned at its own width where the block is dropped. |
+| 8 | §3 Apple Mail dark variant | Taken (section 5.3). |
+| 9 | §3 no exclamation marks or emoji; subject needn't say GrepThink | Taken. |
+| 10 | §5 reminder progress ("2 of 4 teammates") | Left out: it needs each draft's per-teammate completeness, read per recipient at send time, and the reminder already says what is open. Worth adding when the reminder kind is built if TAs ask. |
+| 11 | §5 restyle `/unsubscribe` only if it does not match | It does not match (it sits on the marketing gradient), but the restyle waits (question 8). |
+| 12 | §5 the square inbox mark | Deferred with BIMI (non-goals). BIMI wants SVG Tiny PS, not a PNG, and a paid certificate for Gmail; the mark is an hour's work once the maintainer says yes. |
+| 13 | §6 email 2's button "Open {class}" → `/login` | Taken, → `/app/home`, which passes through `/login` when signed out and returns; access code dropped (question 4). |
+| 14 | §6 email 3's sign-up token as the button | Taken (question 5). |
+| 15 | §6 "See your deadlines" for several items | Taken, → `/app/home` (the schedule card). |
+| 16 | §6 "Email settings" link | Taken, → `/app/settings/email`, a route that lands with the first category email (question 7). |
+| 17 | §7 `recipient_email` for a "Sent to" line | Taken. |
+| 18 | §7 the reminder's and digest's proposed fields | Taken, with section 9's additions. |
+| 19 | §8 initials, not photos | Taken. |
+| 20 | §9 a new backend module | Taken: `backend/app/emails/`. |
+| 21 | §4 emails 6 and 7 plainer, in the layout | Taken. |
+
+## 8. Answers to the brief's questions (§11)
+
+1. **Band or white?** The green band with the white logo. A white header has nothing for a forced dark mode to
+   hold: Gmail's apps turn it dark, and a green logo on a dark grey is 2.6:1. A solid mid-dark green band is
+   the kind of colour forced dark modes leave alone, and a white logo on it is 4.91:1. The real-client pass
+   (section 12) confirms it.
+2. **Message text in the digest?** No: who wrote, how many, and whether it mentions you. A digest lands on lock
+   screens and shared laptops, the words are a classmate's (sometimes about a grade or a teammate), and the
+   reader is one tap from the thread. Revisit if people ask.
+3. **The code in the subject?** Yes. It is the one email someone is waiting on with the app open, the code dies
+   in 10 minutes, and it only confirms an address the reader is typing; a lock screen showing it costs little.
+   iOS and macOS offer it for autofill from Mail either way.
+4. **The access code for someone already enrolled?** No. The instructor's enrolment already put them in the
+   class; a code invites the wrong action.
+5. **A custom invite's tokens?** The first sign-up token is the button in place, later ones links; the access
+   code is the access-code part. With no sign-up token, a join block after the message (section 5.5, 3).
+6. **What the reminder and digest need** is section 9.
+7. **Links without a page:** Settings → Email (`/app/settings/email`: Home with the modal open on Email,
+   through `/login` when signed out), to land with the reminder kind. A class has no page of its own, so
+   email 2 opens Home; selecting the class from a link is a later change if it is wanted.
+8. **The unsubscribe page** works and its flow is right (check, confirm, done, invalid, unavailable). It sits on
+   the landing page's gradient, which the emails avoid. Restyle it onto the canvas with the same green band and
+   a kit Card and Button when the first category email ships; that pull request owns its look.
+
+## 9. What the reminder and digest need
+
+**Reminder.** First, a link that stands alone: `AssignmentDetail` (`/app/assignments/{id}`) takes the
+assignment's name, type, team and dates from `location.state` and the selected class, so opened from an email it
+shows a TSR called "Assignment" in whatever class is selected. It must load the assignment by its id (and select
+its class) before the reminder ships. Then, per recipient and assignment: `first_name`; `items[]` with `title`, `kind` (`tsr`, `feedback`,
+`interest_form`), `class_name`, `team_name` (TSRs), `due_at` and `late_until` formatted in the school's zone with
+the zone named, `when` and `late_when` ("tonight", "tomorrow", "Friday"), `link`. And around it: a `still_relevant`
+check that skips the row once the student has submitted, the deadline has moved or the late window has closed;
+a dedupe key per assignment, recipient and window (`reminder:{assignment}:{user}:{due|late}`); the school zone
+from `institutions.timezone` per class. Several items in one email means a per-recipient batch at send time.
+
+**Digest.** Per recipient: `first_name`, `total_unread`, `conversations[]` (`name`, `kind`, `unread_count`,
+`latest_sender`, `latest_at`, `mentions_you`, `link`), `more_count`. Unread counts and mentions come from the
+conversations' read markers and the notifications already recorded; `latest_at` is formatted in the zone of the
+school of the recipient's newest class (a direct message has no class), named. At most one a day, only for
+messages waiting over an hour, and `still_relevant` skips it when everything has been read since.
+
+## 10. Moving the senders onto the templates
+
+What it involves: `class_invite`, `custom_invite` and `document_finalized` render through `render_email`, with
+the payload gains in section 5.5 added at enqueue (`_invite_email_context`, `invite_jobs`, `documents/notify.py`)
+and every gain optional for rows already queued; the code, contact and issue senders call `render_email` and
+`send_email` as now; `Rendered` stays the outbox's type. The dispatcher passes the row's `to_email` to the renderer as
+`recipient_email` (`RenderContext` gains it; today it carries only `unsubscribe_url`), and `documents/notify.py`
+builds one payload per recipient instead of one shared dict, for `recipient_role`. Tests move with each sender. It touches four feature
+modules and their tests, so it is about as large as the templates themselves.
+
+**Whether it goes in this pull request is the maintainer's call.** Until it does, the templates ship rendered
+and previewed but unsent, and the Design System shows emails the backend does not yet send.
+
+## 11. Calls to check while reading
+
+- Jinja2 as a new dependency (section 4.1), and committed renders as the cards' source (4.2).
+- The canonical image host as a constant, not `frontend_url()`.
+- Poppins named but not loaded, so no email makes a third-party request.
+- The button's 56px height (16px × 24px padding), since 12px is not a token.
+- Letter spacing for the code taken from `--gt-space-xs`.
+- The dark canvas `--gt-gray-900` with the card on `--gt-dark-surface`.
+- Subjects: `Join {class_name}`, `{code} is your school email code`, `Contact: {name}`, `Issue #{n}: {title}`.
+- Supabase emails 10 and 11 as one template, and keeping DEV's current link form over the brief's
+  `{{ .ConfirmationURL }}`.
+- The thirteen card names, and `/app/home` for email 2.
+
+## 12. Verification
+
+- Backend: the module's tests (section 5.2) and the full gates.
+- Frontend: the gates, then `design:build`, `design:test`, `design:check`.
+- Real clients: the builder sends each sample from DEV's transport to a Gmail address and an iCloud address and
+  checks Gmail web and iOS, Apple Mail light and dark, with images off; classic Outlook is checked by the
+  maintainer if one is at hand. Screenshots go in the pull request.
+- The artifact, after the maintainer's leave: the page shows the Email group with 13 cards and no "No preview
+  yet".
+
+## 13. Left to the builder
+
+- Each macro's signature and the template file layout inside `templates/`.
+- The exact preheader filler length and the MSO conditional markup.
+- The card's control styling (it is a preview harness, not a product surface), within the kit's tokens.
+- Card heights.
+
+## 14. Risks
+
+- **The page may not list an email card** that the bundle header does not name, if the format changed since the
+  design-system spec pinned it. Found at the first sync (the page shows "No preview yet" or nothing); the fallback
+  is adding the cards to the header with a no-op export, which the check would then allow.
+- **Committed renders go stale** when a template changes without `--write`. The backend test fails in CI.
+- **Gmail's dark mode differs by app and version.** The simulation is an approximation, labelled as one; the
+  real-client pass in section 12 is the evidence.
+- **Supabase's dashboards drift from the committed files.** The README says the files are the source; a later
+  change could push them through the Management API on DEV.
