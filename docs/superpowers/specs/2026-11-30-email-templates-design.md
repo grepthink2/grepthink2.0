@@ -3,7 +3,8 @@
 Status: draft for the maintainer's approval. The brief is `design/uploads/2026-11-19-email-templates/README.md`
 (merged in #338); section numbers written "brief §n" point into it. The brief was written for a Claude Design
 round. This spec does that round in code instead: the parts and the thirteen emails become templates in a
-backend module, and the Design System artifact shows them as cards rendered from those same templates.
+backend module, and the Design System artifact shows them as cards rendered from those same templates. The
+backend's senders move onto the templates in the same pull request (the maintainer's answer, 2026-11-30).
 
 ## 1. Why
 
@@ -25,6 +26,9 @@ that lives in `design/` would never reach it: `design/` is frozen.
 - An **Email** group in the Design System artifact: one card per email and one for the parts, each a static
   preview rendered from the templates with the sample data, and an Email section in the brand book.
 - `design:build` and `design:check` learning about those cards.
+- Every email the backend sends today rendered by the module: the three outbox kinds (`class_invite`,
+  `custom_invite`, `document_finalized`) and the three direct senders (school email code, contact, issue report),
+  with the payload gains section 5.5 lists (section 10).
 
 ### Non-goals
 
@@ -135,8 +139,10 @@ Nothing under `design/`. The brief's `NOTES.md` and handoff README are this spec
   refused by a test (below).
 - **`sanitize.py`**: an allowlist pass over the custom-invite composer's HTML with `html.parser` (no new
   dependency): `p div br ul ol li strong b em i u a span`, `href` only for `https:`, `http:` and `mailto:`,
-  every other attribute dropped, tags balanced. It also converts the two token spans (section 5.5, email 3).
-  It replaces `wrap_editor_html_for_email` and `normalize_editor_html_for_email` once the senders move.
+  every other attribute dropped, tags balanced. It also converts the composer's two token spans
+  (`<span data-token="SIGNUP_LINK|ACCESS_CODE" data-value="…">`, `InviteModal.tsx`), reading `data-token` and
+  `data-value` before the attributes go (section 5.5, email 3). It replaces `wrap_editor_html_for_email` and
+  `normalize_editor_html_for_email`, which are deleted (section 10).
 - **`catalog.py`**: one entry per email: name, kind (`outbox` / `direct` / `supabase`), category, who gets it
   and when (one sentence, which the card's guide prints), required and optional keys, and the reason line the
   footer prints.
@@ -239,7 +245,10 @@ Every deadline is written in the school's zone, named ("Thursday, Oct 9, 11:59 P
   links that show their URL. An access-code token becomes the access code part. With no sign-up token, a join
   block follows the message: a divider, "New to GrepThink? Create your account, then join with this access
   code." (button and code), and "Already have an account? Sign in, choose Join a class and enter the code."
-  CC and BCC as today.
+  The join block needs `course_code`, so a row queued before the deploy, which lacks it, goes without one.
+  A sign-up token links to `{app_url}/studentsignup` whatever origin the composer recorded in `data-value` (an
+  instructor composing on a preview deploy would otherwise send its address); an access-code token shows the
+  value it recorded, which is what the instructor saw. CC and BCC as today.
 - Footer: "You got this because {instructor} invited {recipient_email} to {class_name}." (or "…because an
   instructor invited {recipient_email} to a class on GrepThink." without the gains)
 - Data gains: `class_name`, `course_code`, `instructor_name`.
@@ -251,7 +260,8 @@ Every deadline is written in the school's zone, named ("Thursday, Oct 9, 11:59 P
   `app/documents/kinds.py`: Sprint report, Release summary, Test plan and report), Finalized; button "Read {document_title}" →
   `/app/projects/{project_id}/documents/{document_id}`.
 - Footer: "You got this because you're {team}'s {Meeting TA | Review TA} in {class_name}."
-- Data gains: `class_name`, `document_kind`, `finalizer_name`, `finalized_at` (formatted in the school's zone),
+- Data: `project_name`, `document_title`, `link`; gains `class_name`, `document_kind`, `finalizer_name`,
+  `finalized_at` (the instant) with `timezone` (the school's zone, in which the renderer formats it), and
   `recipient_role` (per row).
 - Cases: a sprint report; a release summary; a test plan and report; a long team name with a 100-character
   title.
@@ -365,7 +375,7 @@ pastes them into DEV, checks each by triggering it, then PROD. The PR changes ne
 3. Emails 1 to 7, then 12 and 13, then the Supabase three; samples and plain text with each.
 4. `previews.py`, the committed renders, the Supabase files, the module's tests.
 5. The cards: `emails.mjs`, the check, the brand book, `docs/agents/*`.
-6. (If in this pull request; section 10) The senders on the templates, with their payload gains.
+6. The senders on the templates, with their payload gains (section 10).
 7. The gates, then one whole-branch review, then the pull request.
 8. With the maintainer's leave, after the merge into `beta`: the artifact sync (`docs/agents/frontend.md`,
    "Publishing to the artifact"). Before writing the check (step 5), the builder reads the Design System type's
@@ -442,16 +452,40 @@ messages waiting over an hour, and `still_relevant` skips it when everything has
 
 ## 10. Moving the senders onto the templates
 
-What it involves: `class_invite`, `custom_invite` and `document_finalized` render through `render_email`, with
-the payload gains in section 5.5 added at enqueue (`_invite_email_context`, `invite_jobs`, `documents/notify.py`)
-and every gain optional for rows already queued; the code, contact and issue senders call `render_email` and
-`send_email` as now; `Rendered` stays the outbox's type. The dispatcher passes the row's `to_email` to the renderer as
-`recipient_email` (`RenderContext` gains it; today it carries only `unsubscribe_url`), and `documents/notify.py`
-builds one payload per recipient instead of one shared dict, for `recipient_role`. Tests move with each sender. It touches four feature
-modules and their tests, so it is about as large as the templates themselves.
+In this pull request (the maintainer's answer, 2026-11-30). Afterwards every email the backend sends is rendered by
+`render_email`, and the Design System shows what is sent.
 
-**Whether it goes in this pull request is the maintainer's call.** Until it does, the templates ship rendered
-and previewed but unsent, and the Design System shows emails the backend does not yet send.
+- **The outbox.** `RenderContext` gains `recipient_email`, and `_message` passes the row's `to_email` (both the
+  dispatcher and `deliver_now` go through it). `Rendered` stays the outbox's type and is what `render_email`
+  returns; a kind's render function becomes a call to `render_email`, adding cc and bcc for `custom_invite`. A row
+  queued before the deploy renders with the new templates from its old payload, so every gain is optional, and a
+  test renders each kind from today's payload shape.
+- **`class_invite`** (`classes/controller.py` `_email_invites`, `outbox/invite_jobs.py`). `_INVITE_CLASS_COLUMNS`
+  adds `term`, `year` and the institution's `name` to the read it already makes, and `_invite_email_context` adds
+  `term_label` and `school_name`. No new round trip. `registered` picks email 1 or 2.
+- **`custom_invite`** (`invite_jobs.py`). The custom branch reads the class with `_INVITE_CLASS_COLUMNS` as the
+  standard branch does (one round trip per job, none per email) and adds `class_name`, `course_code` and
+  `instructor_name` to the payload. The stored `body_html` goes through the sanitizer when the row is rendered,
+  not when it is queued, so a sanitizer fix reaches rows already queued. `body_text` stays the plain-text body,
+  inside the text layout.
+- **`document_finalized`** (`documents/notify.py`). The class and its institution's zone are read beside the
+  Review TAs, and the finalizer's name with the recipients' addresses, so a finalize still makes three round
+  trips. `notify_finalized` takes the `document_kind` from its caller. Each row gets its own payload (today they
+  share one dict): the shared keys plus `recipient_role`, `meeting_ta` or `review_ta`; a TA who is both reads as
+  Meeting TA. The in-app notification does not change.
+- **School email code** (`profiles/controller.py`), **contact** (`contact/controller.py`) and **issue report**
+  (`issues/controller.py`). Each builds its data, calls `render_email` with `recipient_email`, and hands subject,
+  text and HTML to `send_email` as now; Reply-To, the honeypots and the error handling stay as they are.
+- **Deleted:** `app/classes/invite_email.py`, the inline HTML in `render_document_finalized`, and
+  `normalize_editor_html_for_email` and `wrap_editor_html_for_email` (`app/utils/email.py` keeps `send_email`).
+  Their tests (`test_outbox_dispatch.py`, `test_documents_notify.py`, `test_email_transport.py`) are changed so
+  that each sender's test checks the email's name and data and the payload it stores, and the words are tested in
+  `tests/emails/`.
+- **What readers see change:** every email takes the new look at once. Class invite subjects drop "on
+  GrepThink". The registered invite loses the access code and opens `/app/home` instead of the site root. A custom
+  invite's sign-up token becomes a button. The issue email's subject goes from `Issue report from {login}: {title}
+  (#n)` to `Issue #{n}: {title}`, so a mail filter on the old subject needs changing.
+- No SQL, route, client method or catalog entry changes.
 
 ## 11. Calls to check while reading
 
@@ -465,14 +499,20 @@ and previewed but unsent, and the Design System shows emails the backend does no
 - Supabase emails 10 and 11 as one template, and keeping DEV's current link form over the brief's
   `{{ .ConfirmationURL }}`.
 - The thirteen card names, and `/app/home` for email 2.
+- The issue email's new subject (section 10), and a custom invite's sign-up link built from the app's URL
+  rather than the origin the composer recorded.
 
 ## 12. Verification
 
-- Backend: the module's tests (section 5.2) and the full gates.
+- Backend: the module's tests (section 5.2), each sender's tests, a dispatch test per kind from today's payload
+  shape, and the full gates.
 - Frontend: the gates, then `design:build`, `design:test`, `design:check`.
-- Real clients: the builder sends each sample from DEV's transport to a Gmail address and an iCloud address and
-  checks Gmail web and iOS, Apple Mail light and dark, with images off; classic Outlook is checked by the
-  maintainer if one is at hand. Screenshots go in the pull request.
+- Real clients: with the maintainer's leave, the builder sends each sample from DEV's transport to a Gmail
+  address and an iCloud address the maintainer names, and checks Gmail web and iOS, Apple Mail light and dark,
+  with images off; classic Outlook is checked by the maintainer if one is at hand. Then one email from each real
+  sender on a local backend against DEV: an invite to a new and to a registered address, a custom invite, a
+  finalize, a school email code, a contact message, and an issue report with the GitHub token unset (the
+  not-filed path, so nothing is filed). Screenshots go in the pull request.
 - The artifact, after the maintainer's leave: the page shows the Email group with 13 cards and no "No preview
   yet".
 
@@ -489,6 +529,9 @@ and previewed but unsent, and the Design System shows emails the backend does no
   design-system spec pinned it. Found at the first sync (the page shows "No preview yet" or nothing); the fallback
   is adding the cards to the header with a no-op export, which the check would then allow.
 - **Committed renders go stale** when a template changes without `--write`. The backend test fails in CI.
+- **One template bug now reaches every email,** since all of them share the layout. A render that raises
+  fails the outbox row, which the dispatcher records, and a direct sender's request fails with it. The per-kind
+  dispatch tests, the structural tests over every sample and the real-sender pass are the guard.
 - **Gmail's dark mode differs by app and version.** The simulation is an approximation, labelled as one; the
   real-client pass in section 12 is the evidence.
 - **Supabase's dashboards drift from the committed files.** The README says the files are the source; a later
