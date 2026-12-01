@@ -850,6 +850,86 @@ def get_assignments_for_class(user_id: str, class_id: UUID) -> list:
         raise HTTPException(status_code=500, detail="Failed to fetch assignments")
 
 
+#: What ``get_assignment`` answers about the assignment itself.
+_DETAIL_COLUMNS = (
+    "id, Title, assignment_type, status, class_id, open_date, close_date, due_at, accept_until"
+)
+ASSIGNMENT_NOT_FOUND = "Assignment not found"
+
+
+def get_assignment(user_id: str, assignment_id: UUID) -> dict:
+    """One assignment, for the page that opens it by its id (``/app/assignments/<id>``, the link
+    a deadline reminder carries), with ``teams``: for a TSR, the caller's teams in its class, each
+    ``{id, name, submitted}`` (whether the caller has a TSR row for it; a row with no team counts
+    for every team), by name; ``[]`` otherwise and for the instructor.
+
+    Who can call: the class instructor, whatever the status; anyone enrolled in the class
+    (student or TA) once it is published. A draft is 404 to them, as the class's list leaves it
+    out. 403 ``NOT_ENROLLED`` for anyone else; 404 for no such assignment.
+
+    Round trips: the assignment, then side by side the class, the caller's enrollment and, for a
+    TSR, the caller's teams and TSR rows: two waves, at most five requests.
+    """
+    client = get_client()
+    aid = str(assignment_id)
+    found = (
+        client.table("assignments").select(_DETAIL_COLUMNS).eq("id", aid).limit(1).execute()
+    ).data
+    if not found:
+        raise HTTPException(status_code=404, detail=ASSIGNMENT_NOT_FOUND)
+    assignment = found[0]
+    cid = str(assignment.get("class_id"))
+    is_tsr = assignment.get("assignment_type") == "tsr"
+    jobs = {
+        "class": lambda: authz.load_class(client, cid),
+        "role": lambda: authz.get_enrollment_role(client, cid, user_id),
+    }
+    if is_tsr:
+        jobs["teams"] = lambda: (
+            (
+                client.table("project_members")
+                .select("project_id, projects(id, name, class_id)")
+                .eq("user_id", user_id)
+                .execute()
+            ).data
+            or []
+        )
+        jobs["tsrs"] = lambda: (
+            (
+                client.table("TSRs")
+                .select("project_id")
+                .eq("assignment_id", aid)
+                .eq("evaluator_id", user_id)
+                .execute()
+            ).data
+            or []
+        )
+    reads = fan_out(jobs)
+    cls = reads["class"]
+    if cls is None:
+        raise HTTPException(status_code=404, detail=ASSIGNMENT_NOT_FOUND)
+    is_instructor = str(cls.get("created_by")) == str(user_id)
+    if not is_instructor:
+        if reads["role"] is None:
+            raise HTTPException(status_code=403, detail=authz.NOT_ENROLLED)
+        if assignment.get("status") != "publish":
+            raise HTTPException(status_code=404, detail=ASSIGNMENT_NOT_FOUND)
+
+    teams: list[dict] = []
+    if is_tsr and not is_instructor:
+        evaluated = {
+            str(r["project_id"]).lower() if r.get("project_id") else None for r in reads["tsrs"]
+        }
+        for row in reads["teams"]:
+            team = row.get("projects") or {}
+            if str(team.get("class_id")) != cid:
+                continue
+            submitted = None in evaluated or str(team.get("id")).lower() in evaluated
+            teams.append({"id": team["id"], "name": team.get("name") or "", "submitted": submitted})
+        teams.sort(key=lambda team: (team["name"].lower(), str(team["id"])))
+    return {**{key: assignment.get(key) for key in _DETAIL_COLUMNS.split(", ")}, "teams": teams}
+
+
 def update_tsr_entry(
     user_id: str,
     assignment_id: UUID,

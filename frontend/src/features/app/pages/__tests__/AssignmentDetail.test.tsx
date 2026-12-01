@@ -1,0 +1,249 @@
+/** AssignmentDetail: an assignment opened by its id, from the Assignments table or from a link in an email. */
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApiAssignmentDetail } from '@/lib/api';
+
+interface FakeClass {
+  id: string;
+  name: string;
+  institution: { id: string } | null;
+}
+
+/** The class context, reduced to what the page reads, with a selection that re-renders on change. */
+const store = vi.hoisted(() => {
+  let selectedId: string | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    classes: [] as FakeClass[],
+    hidden: new Set<string>(),
+    roles: {} as Record<string, string>,
+    loading: false,
+    picks: [] as string[],
+    selected: () => selectedId,
+    select(id: string | null) {
+      selectedId = id;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+});
+
+vi.mock('@/lib/classContext', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    useClass: () => {
+      const selectedId = useSyncExternalStore(store.subscribe, store.selected);
+      return {
+        classes: store.classes,
+        visibleClasses: store.classes.filter((c) => !store.hidden.has(c.id)),
+        selectedClass: store.classes.find((c) => c.id === selectedId) ?? null,
+        setSelectedClass: (cls: FakeClass | null) => {
+          store.picks.push(cls?.id ?? 'none');
+          store.select(cls?.id ?? null);
+        },
+        loading: store.loading,
+      };
+    },
+    useClassRole: (classId: string | null) => {
+      useSyncExternalStore(store.subscribe, store.selected);
+      if (!classId) return null;
+      if (!store.classes.some((c) => c.id === classId)) return store.loading ? undefined : null;
+      return store.roles[classId] ?? null;
+    },
+  };
+});
+vi.mock('@/lib/institutions', () => ({ useSchoolTimezone: (id?: string) => (id ? `zone-of-${id}` : 'pacific') }));
+vi.mock('@/lib/api', async () => {
+  const { ApiError } = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
+  return { ApiError, api: { getAssignment: vi.fn() } };
+});
+// The forms load their own data; here they show what the page gave them.
+vi.mock('@features/app/components/TSRS/TSRS', () => ({
+  default: (props: unknown) => <pre data-testid="tsrs">{JSON.stringify(props)}</pre>,
+}));
+vi.mock('@features/app/components/Feedback/FeedbackForm', () => ({
+  default: (props: unknown) => <pre data-testid="feedback">{JSON.stringify(props)}</pre>,
+}));
+vi.mock('@features/app/components/Interest/InterestForm', () => ({
+  default: (props: unknown) => <pre data-testid="interest">{JSON.stringify(props)}</pre>,
+}));
+
+import { api, ApiError } from '@/lib/api';
+import AssignmentDetail from '../AssignmentDetail';
+
+const HOME = { id: 'c-home', name: 'CSE 115A', institution: { id: 'school-1' } };
+const OTHER = { id: 'c-other', name: 'CSE 183', institution: { id: 'school-2' } };
+
+const TSR: ApiAssignmentDetail = {
+  id: 'a-tsr',
+  Title: 'TSR 3',
+  assignment_type: 'tsr',
+  status: 'publish',
+  class_id: HOME.id,
+  open_date: '2026-10-05',
+  close_date: '2026-10-08',
+  due_at: '2026-10-09T07:00:00.000Z',
+  accept_until: null,
+  teams: [
+    { id: 'p-falcon', name: 'Team Falcon', submitted: true },
+    { id: 'p-hawk', name: 'Team Hawk', submitted: false },
+  ],
+};
+
+function Elsewhere() {
+  return <output data-testid="elsewhere">{useLocation().pathname}</output>;
+}
+
+function renderAt(entry: string | { pathname: string; state?: unknown }) {
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <Routes>
+        <Route path="/app/assignments/:assignmentId" element={<AssignmentDetail />} />
+        <Route path="*" element={<Elsewhere />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+const propsOf = async (testId: string) => JSON.parse((await screen.findByTestId(testId)).textContent ?? '{}');
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  store.classes = [HOME, OTHER];
+  store.hidden = new Set();
+  store.roles = { [HOME.id]: 'student', [OTHER.id]: 'instructor' };
+  store.loading = false;
+  store.picks = [];
+  store.select(OTHER.id);
+  vi.mocked(api.getAssignment).mockResolvedValue(TSR);
+});
+
+describe('AssignmentDetail', () => {
+  it('opens from a link with another class selected: loads the assignment and selects its class', async () => {
+    renderAt('/app/assignments/a-tsr');
+
+    const { assignment, zone } = await propsOf('tsrs');
+
+    expect(api.getAssignment).toHaveBeenCalledWith('a-tsr');
+    expect(store.picks).toEqual([HOME.id]);
+    expect(assignment).toMatchObject({
+      id: 'a-tsr',
+      name: 'TSR 3',
+      projectId: 'p-hawk', // the first team without a submission
+      projectName: 'Team Hawk',
+      dueAt: TSR.due_at,
+      openDate: '2026-10-05',
+      acceptUntil: null,
+    });
+    expect(assignment.dueDate).toMatch(/2026 at /);
+    expect(zone).toBe('zone-of-school-1');
+  });
+
+  it('keeps the team the Assignments table opened the row for', async () => {
+    store.select(HOME.id);
+    renderAt({ pathname: '/app/assignments/a-tsr', state: { projectId: 'p-falcon', projectName: 'Team Falcon' } });
+
+    const { assignment } = await propsOf('tsrs');
+    expect([assignment.projectId, assignment.projectName]).toEqual(['p-falcon', 'Team Falcon']);
+    expect(store.picks).toEqual([]); // its class was already selected
+  });
+
+  it('shows "View class as student" its preview team when the class has none for the reader', async () => {
+    store.select(HOME.id);
+    vi.mocked(api.getAssignment).mockResolvedValue({ ...TSR, teams: [] });
+    renderAt({ pathname: '/app/assignments/a-tsr', state: { projectName: 'Preview Mode' } });
+
+    const { assignment } = await propsOf('tsrs');
+    expect([assignment.projectId, assignment.projectName]).toEqual(['', 'Preview Mode']);
+  });
+
+  it('opens a feedback form with its class', async () => {
+    vi.mocked(api.getAssignment).mockResolvedValue({
+      ...TSR,
+      id: 'a-fb',
+      Title: 'Midpoint feedback',
+      assignment_type: 'feedback',
+      teams: [],
+    });
+    renderAt({ pathname: '/app/assignments/a-fb', state: { isSubmitted: true } });
+
+    const props = await propsOf('feedback');
+    expect(props.assignment).toMatchObject({ id: 'a-fb', name: 'Midpoint feedback', classId: HOME.id });
+    expect(props.isSubmitted).toBe(true);
+  });
+
+  it('opens an interest form with its class', async () => {
+    vi.mocked(api.getAssignment).mockResolvedValue({ ...TSR, assignment_type: 'interest_form', teams: [] });
+    renderAt('/app/assignments/a-tsr');
+    expect((await propsOf('interest')).assignment).toMatchObject({ classId: HOME.id });
+  });
+
+  it.each([
+    ['tsr', '/app/modules/tsr/a-tsr'],
+    ['feedback', '/app/modules/feedback/a-tsr'],
+    ['interest_form', '/app/modules'],
+  ])("sends the class instructor to their view of a %s", async (type, path) => {
+    store.roles[HOME.id] = 'instructor';
+    vi.mocked(api.getAssignment).mockResolvedValue({ ...TSR, assignment_type: type, teams: [] });
+    renderAt('/app/assignments/a-tsr');
+
+    expect(await screen.findByTestId('elsewhere')).toHaveTextContent(path);
+    expect(store.picks).toEqual([HOME.id]); // in its class, so that view opens
+  });
+
+  it('opens in a class the reader hid without selecting it', async () => {
+    store.hidden = new Set([HOME.id]);
+    renderAt('/app/assignments/a-tsr');
+
+    await screen.findByTestId('tsrs');
+    expect(store.picks).toEqual([]);
+  });
+
+  it('waits for the class list before saying the class is not in it', async () => {
+    store.classes = [OTHER];
+    store.loading = true;
+    const { container } = renderAt('/app/assignments/a-tsr');
+    await act(async () => {});
+    expect(container.querySelector('.page-fallback')).toBeInTheDocument();
+  });
+
+  it("says when the assignment's class is not in the reader's list", async () => {
+    store.classes = [OTHER];
+    renderAt('/app/assignments/a-tsr');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: "This assignment's class is not in your list" }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    [404, 'This assignment is not here'],
+    [403, 'This assignment is in another class'],
+  ])('says so when the backend answers %i', async (status, title) => {
+    vi.mocked(api.getAssignment).mockRejectedValue(new ApiError(status, 'nope', `Request failed with status ${status}`));
+    renderAt('/app/assignments/a-tsr');
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    expect(store.picks).toEqual([]);
+  });
+
+  it('offers Try again when the assignment could not be read, and reads it again', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getAssignment).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(TSR);
+    renderAt('/app/assignments/a-tsr');
+
+    await user.click(await screen.findByRole('button', { name: /try again/i }));
+
+    await screen.findByTestId('tsrs');
+    expect(api.getAssignment).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the page fallback while the assignment loads', () => {
+    vi.mocked(api.getAssignment).mockReturnValue(new Promise(() => {}));
+    const { container } = renderAt('/app/assignments/a-tsr');
+    expect(container.querySelector('.page-fallback')).toBeInTheDocument();
+  });
+});

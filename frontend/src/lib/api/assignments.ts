@@ -2,6 +2,7 @@
 import { apiRequest } from './client';
 import type {
   ApiAssignment,
+  ApiAssignmentDetail,
   ApiAssignmentTsrEntry,
   ApiFeedbackOverview,
   ApiFeedbackSubmission,
@@ -17,6 +18,15 @@ export const assignmentsApi = {
   /** Get all assignments for a class (GET /api/assignments?class_id=...) */
   getAssignments: async (classId: string) => {
     return apiRequest<{ assignments: ApiAssignment[] }>(`/api/assignments?class_id=${classId}`);
+  },
+
+  /**
+   * One assignment by its id (GET /api/assignments/:id): what a link to `/app/assignments/:id` opens.
+   * For a TSR it carries the caller's teams in its class. The class instructor gets any status; a
+   * student or TA of the class a published one (404 for a draft); anyone else a 403.
+   */
+  getAssignment: async (assignmentId: string) => {
+    return apiRequest<ApiAssignmentDetail>(`/api/assignments/${assignmentId}`);
   },
 
   /** Student: own TSR + feedback submissions for every assignment in a class, in one request. */

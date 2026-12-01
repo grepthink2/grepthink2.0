@@ -468,6 +468,115 @@ def test_my_submissions_route_is_not_shadowed(mock_fn, client, auth_header):
     assert mock_fn.call_args.kwargs == {"user_id": "user-abc", "class_id": UUID(CLASS_UUID)}
 
 
+# ------------------------------------------------------- one assignment, by its id
+
+
+@pytest.fixture
+def teams_db(db):
+    """The world above, with the caller's teams readable from their memberships."""
+    db.relations[("project_members", "projects")] = ("project_id", "id", False)
+    return db
+
+
+ASSIGNMENT_KEYS = {
+    "id",
+    "Title",
+    "assignment_type",
+    "status",
+    "class_id",
+    "open_date",
+    "close_date",
+    "due_at",
+    "accept_until",
+    "teams",
+}
+
+
+def test_a_student_opens_a_tsr_with_their_teams_and_what_they_submitted(teams_db):
+    other = "00000000-0000-4000-8000-0000000000d4"
+    teams_db.rows("projects").append(
+        {"id": other, "class_id": CLASS, "name": "alpha two", "assigned_ta_id": None}
+    )
+    teams_db.rows("project_members").append({"project_id": other, "user_id": S1, "role": "member"})
+
+    out = assignments.get_assignment(S1, A_TSR)
+
+    assert set(out) == ASSIGNMENT_KEYS
+    assert (out["id"], out["Title"], out["class_id"]) == (A_TSR, "TSR 1", CLASS)
+    assert out["due_at"] == "2026-01-09T08:00:00+00:00"
+    assert out["teams"] == [
+        {"id": P1, "name": "Alpha", "submitted": True},
+        {"id": other, "name": "alpha two", "submitted": False},
+    ]
+
+
+def test_a_tsr_row_without_a_team_counts_for_every_team(teams_db):
+    teams_db.rows("TSRs").append(
+        {"id": "t-legacy", "assignment_id": A_TSR, "project_id": None, "evaluator_id": S3}
+    )
+    assert assignments.get_assignment(S3, A_TSR)["teams"] == [
+        {"id": P2, "name": "Beta", "submitted": True}
+    ]
+
+
+def test_a_team_in_another_class_is_not_listed(teams_db):
+    teams_db.rows("projects")[1]["class_id"] = "00000000-0000-4000-8000-0000000000c2"
+    assert assignments.get_assignment(S3, A_TSR)["teams"] == []
+
+
+def test_a_form_has_no_teams_and_two_waves_of_reads(teams_db):
+    teams_db.reset_counter()
+    out = assignments.get_assignment(S1, A_FB)
+    assert out["teams"] == [] and out["assignment_type"] == "feedback"
+    assert _trace(teams_db) == [
+        "assignments:select",
+        "classes:select",
+        "class_enrollments:select",
+    ]
+
+
+def test_a_tsr_takes_at_most_five_requests(teams_db):
+    teams_db.reset_counter()
+    assignments.get_assignment(S1, A_TSR)
+    assert teams_db.executes == 5, _trace(teams_db)
+
+
+def test_the_instructor_opens_any_status_without_teams(teams_db):
+    out = assignments.get_assignment(INSTR, A_DRAFT)
+    assert (out["status"], out["teams"]) == ("draft", [])
+
+
+@pytest.mark.parametrize(
+    ("caller", "assignment_id", "status", "detail"),
+    [
+        (S1, A_DRAFT, 404, "Assignment not found"),
+        (TA1, A_DRAFT, 404, "Assignment not found"),
+        (OUTSIDER, A_TSR, 403, "You are not enrolled in this class"),
+        (OTHER_INSTR, A_TSR, 403, "You are not enrolled in this class"),
+        (S1, "00000000-0000-4000-8000-0000000000ee", 404, "Assignment not found"),
+    ],
+    ids=["student-draft", "ta-draft", "outsider", "another-instructor", "missing"],
+)
+def test_who_may_open_an_assignment(teams_db, caller, assignment_id, status, detail):
+    with pytest.raises(HTTPException) as exc:
+        assignments.get_assignment(caller, assignment_id)
+    assert (exc.value.status_code, exc.value.detail) == (status, detail)
+
+
+def test_an_assignment_whose_class_is_gone_is_not_found(teams_db):
+    teams_db.rows("classes").clear()
+    with pytest.raises(HTTPException) as exc:
+        assignments.get_assignment(S1, A_TSR)
+    assert exc.value.status_code == 404
+
+
+def test_the_route_answers_the_assignment(teams_db, client):
+    res = client.get(f"/api/assignments/{A_FB}", headers=header_for(f"{S1}@ucsc.edu", sub=S1))
+    assert res.status_code == 200, res.text
+    assert res.json()["Title"] == "Feedback"
+    assert set(res.json()) == ASSIGNMENT_KEYS
+
+
 # ------------------------------------------------------------- deadlines (A2)
 
 # TSR 1 due 2026-01-08 → due_at 01-09 08:00 UTC
