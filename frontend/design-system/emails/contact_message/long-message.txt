@@ -1,0 +1,17 @@
+GrepThink
+
+Contact message from Jordan Ellis
+
+Name: Jordan Ellis
+Email: jordan.ellis@example.edu
+
+Our roster export is at https://registrar.example.edu/exports/2026/fall/cse/115a/sections/01/roster-with-waitlist-and-concurrent-enrollment.csv?format=wide&include=email,section,major and it has columns your importer does not seem to read.
+
+The import page says the file needs an Email column, which it has, but 14 of the 212 rows are skipped. Those rows have two addresses separated by a semicolon. Is there a way to tell the importer which one to use, or should I clean the file first?
+
+I can send the file if that helps.
+
+Reply to this email to answer Jordan Ellis.
+
+--
+Sent from the Contact page.

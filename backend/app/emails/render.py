@@ -74,22 +74,14 @@ def _tidy(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)) + "\n"
 
 
-def render_email(
+def _context(
     name: str,
     data: Mapping[str, Any],
-    *,
-    recipient_email: str | None = None,
-    unsubscribe_url: str | None = None,
-    app_url: str | None = None,
-) -> Rendered:
-    """Render the email ``name`` with ``data``.
-
-    The subject and the preheader come from the text template, unescaped and on one line. A
-    missing required key raises ``KeyError``; an optional one the email goes without.
-    ``recipient_email`` is the address for the footer, ``unsubscribe_url`` the page that turns
-    the email's category off, and ``app_url`` replaces the app's address (Supabase's templates
-    pass their own placeholder).
-    """
+    recipient_email: str | None,
+    unsubscribe_url: str | None,
+    app_url: str | None,
+) -> dict[str, Any]:
+    """Everything the templates of ``name`` read, with the subject, preheader and reason lines."""
     email = CATALOG[name]
     missing = [key for key in email.required if key not in data]
     if missing:
@@ -122,10 +114,63 @@ def render_email(
         )
 
     text_template = _env.get_template(f"{name}.txt")
-    subject = _one_line(_block(text_template, "subject", context))
-    preheader = _one_line(_block(text_template, "preheader", context))
-    reason = _one_line(_block(text_template, "reason", context))
-    context.update(subject=subject, preheader=preheader, reason=reason)
-    text = _tidy(text_template.render(context))
+    for block in ("subject", "preheader", "reason"):
+        context[block] = _one_line(_block(text_template, block, context))
+    return context
+
+
+def preheader_of(
+    name: str,
+    data: Mapping[str, Any],
+    *,
+    recipient_email: str | None = None,
+    unsubscribe_url: str | None = None,
+    app_url: str | None = None,
+) -> str:
+    """The line an inbox shows after the subject."""
+    return _context(name, data, recipient_email, unsubscribe_url, app_url)["preheader"]
+
+
+def render_email(
+    name: str,
+    data: Mapping[str, Any],
+    *,
+    recipient_email: str | None = None,
+    unsubscribe_url: str | None = None,
+    app_url: str | None = None,
+) -> Rendered:
+    """Render the email ``name`` with ``data``.
+
+    The subject and the preheader come from the text template, unescaped and on one line. A
+    missing required key raises ``KeyError``; an optional one the email goes without.
+    ``recipient_email`` is the address for the footer, ``unsubscribe_url`` the page that turns
+    the email's category off, and ``app_url`` replaces the app's address (Supabase's templates
+    pass their own placeholder).
+    """
+    context = _context(name, data, recipient_email, unsubscribe_url, app_url)
+    text = _tidy(_env.get_template(f"{name}.txt").render(context))
     html = _env.get_template(f"{name}.html").render(context).strip() + "\n"
-    return Rendered(subject=subject, text=text, html=html)
+    return Rendered(subject=context["subject"], text=text, html=html)
+
+
+def render_parts_sheet(app_url: str) -> str:
+    """Every part once, captioned, in the layout: the Design System's parts card."""
+    return (
+        _env.get_template("_parts_sheet.html")
+        .render(
+            app_url=app_url,
+            image_url=IMAGE_URL,
+            subject="Email parts",
+            preheader="The parts every GrepThink email is built from.",
+            preheader_filler=Markup(PREHEADER_FILLER),
+            reason="The footer says why the email came.",
+            recipient_email="sam.rivera@example.edu",
+            sent_label="Sent to",
+            contact_url=f"{app_url}/contact",
+            unsubscribe_url=f"{app_url}/unsubscribe?token=sample",
+            settings_url=f"{app_url}/app/settings/email",
+            category_label="deadline reminders",
+        )
+        .strip()
+        + "\n"
+    )

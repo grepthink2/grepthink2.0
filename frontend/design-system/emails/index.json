@@ -1,0 +1,430 @@
+{
+  "generatedBy": "python -m app.emails.previews --write (in backend/)",
+  "imageUrl": "https://www.grepthink2.com/email/mark@2x.png",
+  "parts": {
+    "card": "EmailParts",
+    "title": "Email parts",
+    "html": "parts/default.html"
+  },
+  "emails": [
+    {
+      "name": "class_invite_new",
+      "card": "EmailClassInviteNew",
+      "title": "Class invite, new to GrepThink",
+      "kind": "outbox",
+      "category": null,
+      "when": "A student on a class roster who has no account, when the instructor invites the roster.",
+      "required": [
+        "class_name",
+        "course_code"
+      ],
+      "optional": [
+        "instructor_name",
+        "term_label",
+        "school_name"
+      ],
+      "cases": [
+        {
+          "name": "default",
+          "subject": "Join CSE 115A",
+          "preheader": "Dana Whitfield invited you to CSE 115A on GrepThink. Create your account to join your team.",
+          "html": "class_invite_new/default.html",
+          "text": "class_invite_new/default.txt"
+        },
+        {
+          "name": "long-class-name",
+          "subject": "Join CSE 115C: Software Design Project III, Sponsored Team Section",
+          "preheader": "Dana Whitfield invited you to CSE 115C: Software Design Project III, Sponsored Team Section on GrepThink. Create your account to join your team.",
+          "html": "class_invite_new/long-class-name.html",
+          "text": "class_invite_new/long-class-name.txt"
+        },
+        {
+          "name": "no-instructor-name",
+          "subject": "Join CSE 115A",
+          "preheader": "Your instructor invited you to CSE 115A on GrepThink. Create your account to join your team.",
+          "html": "class_invite_new/no-instructor-name.html",
+          "text": "class_invite_new/no-instructor-name.txt"
+        },
+        {
+          "name": "no-term-or-school",
+          "subject": "Join CSE 115A",
+          "preheader": "Dana Whitfield invited you to CSE 115A on GrepThink. Create your account to join your team.",
+          "html": "class_invite_new/no-term-or-school.html",
+          "text": "class_invite_new/no-term-or-school.txt"
+        }
+      ]
+    },
+    {
+      "name": "class_invite_member",
+      "card": "EmailClassInviteMember",
+      "title": "Class invite, has an account",
+      "kind": "outbox",
+      "category": null,
+      "when": "A student with an account, when an instructor's invite enrols them in a class.",
+      "required": [
+        "class_name"
+      ],
+      "optional": [
+        "instructor_name",
+        "term_label",
+        "school_name",
+        "course_code"
+      ],
+      "cases": [
+        {
+          "name": "default",
+          "subject": "You've been added to CSE 115A",
+          "preheader": "Dana Whitfield added you. It's in your class list the next time you sign in.",
+          "html": "class_invite_member/default.html",
+          "text": "class_invite_member/default.txt"
+        },
+        {
+          "name": "long-class-name",
+          "subject": "You've been added to CSE 115C: Software Design Project III, Sponsored Team Section",
+          "preheader": "Dana Whitfield added you. It's in your class list the next time you sign in.",
+          "html": "class_invite_member/long-class-name.html",
+          "text": "class_invite_member/long-class-name.txt"
+        },
+        {
+          "name": "no-instructor-name",
+          "subject": "You've been added to CSE 115A",
+          "preheader": "Your instructor added you. It's in your class list the next time you sign in.",
+          "html": "class_invite_member/no-instructor-name.html",
+          "text": "class_invite_member/no-instructor-name.txt"
+        }
+      ]
+    },
+    {
+      "name": "custom_invite",
+      "card": "EmailCustomInvite",
+      "title": "Custom invite",
+      "kind": "outbox",
+      "category": null,
+      "when": "Each address on an invite an instructor wrote themselves, with the instructor's cc and bcc.",
+      "required": [
+        "subject",
+        "body_text"
+      ],
+      "optional": [
+        "body_html",
+        "class_name",
+        "course_code",
+        "instructor_name"
+      ],
+      "cases": [
+        {
+          "name": "default",
+          "subject": "Welcome to CSE 115A",
+          "preheader": "Hi everyone, Welcome to CSE 115A. We use GrepThink for teams, sprints and TSRs. Create",
+          "html": "custom_invite/default.html",
+          "text": "custom_invite/default.txt"
+        },
+        {
+          "name": "long-message",
+          "subject": "CSE 115A starts Tuesday: what to do before the first lecture",
+          "preheader": "Hi everyone, Before Tuesday, please: - Create your account:",
+          "html": "custom_invite/long-message.html",
+          "text": "custom_invite/long-message.txt"
+        },
+        {
+          "name": "no-signup-token",
+          "subject": "A note before week 1",
+          "preheader": "Hi everyone, Lecture is in Baskin Auditorium 101 this quarter, not the room on the",
+          "html": "custom_invite/no-signup-token.html",
+          "text": "custom_invite/no-signup-token.txt"
+        }
+      ]
+    },
+    {
+      "name": "document_finalized",
+      "card": "EmailDocumentFinalized",
+      "title": "Document finalized",
+      "kind": "outbox",
+      "category": null,
+      "when": "A team's Meeting TA and Review TA, when the team finalizes a document.",
+      "required": [
+        "project_name",
+        "document_title",
+        "link"
+      ],
+      "optional": [
+        "class_name",
+        "document_kind",
+        "finalizer_name",
+        "finalized_at",
+        "timezone",
+        "recipient_role"
+      ],
+      "cases": [
+        {
+          "name": "sprint-report",
+          "subject": "Team Falcon finalized Sprint 2 report",
+          "preheader": "CSE 115A · Finalized by Priya Raman on Friday, Oct 9, 11:59 PM PDT. Read it before your next meeting.",
+          "html": "document_finalized/sprint-report.html",
+          "text": "document_finalized/sprint-report.txt"
+        },
+        {
+          "name": "release-summary",
+          "subject": "Team Falcon finalized Release summary",
+          "preheader": "CSE 115A · Finalized by Priya Raman on Thursday, Dec 3, 5:30 PM PST. Read it before your next meeting.",
+          "html": "document_finalized/release-summary.html",
+          "text": "document_finalized/release-summary.txt"
+        },
+        {
+          "name": "test-plan-and-report",
+          "subject": "Team Falcon finalized Test plan and report",
+          "preheader": "CSE 115A · Finalized by Mateo Alvarez on Saturday, Dec 5, 12:15 PM PST. Read it before your next meeting.",
+          "html": "document_finalized/test-plan-and-report.html",
+          "text": "document_finalized/test-plan-and-report.txt"
+        },
+        {
+          "name": "long-names",
+          "subject": "The Interdepartmental Scheduling and Room Allocation Platform Team finalized Sprint 4 report: authentication rework, calendar import, and the accessibility audit follow-ups",
+          "preheader": "CSE 115C: Software Design Project III, Sponsored Team Section · Finalized by Alexandria Montgomery-Fitzgerald on Friday, Nov 6, 11:59 PM PST. Read it before your next meeting.",
+          "html": "document_finalized/long-names.html",
+          "text": "document_finalized/long-names.txt"
+        }
+      ]
+    },
+    {
+      "name": "school_email_code",
+      "card": "EmailSchoolEmailCode",
+      "title": "School email code",
+      "kind": "direct",
+      "category": null,
+      "when": "Someone verifying a school email in Settings, at once.",
+      "required": [
+        "code",
+        "email"
+      ],
+      "optional": [],
+      "cases": [
+        {
+          "name": "default",
+          "subject": "482913 is your school email code",
+          "preheader": "Enter it in GrepThink to verify sam.rivera@example.edu. It expires in 10 minutes.",
+          "html": "school_email_code/default.html",
+          "text": "school_email_code/default.txt"
+        }
+      ]
+    },
+    {
+      "name": "contact_message",
+      "card": "EmailContactMessage",
+      "title": "Contact message",
+      "kind": "direct",
+      "category": null,
+      "when": "The maintainers, when someone sends the Contact form. Reply-To is the writer.",
+      "required": [
+        "name",
+        "email",
+        "message"
+      ],
+      "optional": [],
+      "cases": [
+        {
+          "name": "default",
+          "subject": "Contact: Jordan Ellis",
+          "preheader": "Hi, I teach a capstone course and would like to try GrepThink next quarter. Can a class",
+          "html": "contact_message/default.html",
+          "text": "contact_message/default.txt"
+        },
+        {
+          "name": "long-message",
+          "subject": "Contact: Jordan Ellis",
+          "preheader": "Our roster export is at",
+          "html": "contact_message/long-message.html",
+          "text": "contact_message/long-message.txt"
+        }
+      ]
+    },
+    {
+      "name": "issue_report",
+      "card": "EmailIssueReport",
+      "title": "Issue report",
+      "kind": "direct",
+      "category": null,
+      "when": "The maintainers, when someone files the issue form. Reply-To is the reporter.",
+      "required": [
+        "login",
+        "email",
+        "title",
+        "description"
+      ],
+      "optional": [
+        "issue_number",
+        "issue_url"
+      ],
+      "cases": [
+        {
+          "name": "filed",
+          "subject": "Issue #412: Roster import skips rows with two addresses",
+          "preheader": "From @jordan-ellis. Rows whose Email cell holds two addresses separated by a semicolon",
+          "html": "issue_report/filed.html",
+          "text": "issue_report/filed.txt"
+        },
+        {
+          "name": "not-filed",
+          "subject": "Issue (not filed): Roster import skips rows with two addresses",
+          "preheader": "From @jordan-ellis. Rows whose Email cell holds two addresses separated by a semicolon",
+          "html": "issue_report/not-filed.html",
+          "text": "issue_report/not-filed.txt"
+        },
+        {
+          "name": "long-description",
+          "subject": "Issue #413: Burnup chart shows a flat line after the sprint's dates are edited mid-sprint",
+          "preheader": "From @jordan-ellis. Steps: 1. Start a sprint. 2. Mark three tasks done. 3. Edit the",
+          "html": "issue_report/long-description.html",
+          "text": "issue_report/long-description.txt"
+        }
+      ]
+    },
+    {
+      "name": "deadline_reminder",
+      "card": "EmailDeadlineReminder",
+      "title": "Deadline reminder",
+      "kind": "outbox",
+      "category": "deadline reminders",
+      "when": "A student with something open, before it closes. Designed; no producer sends it yet.",
+      "required": [
+        "items"
+      ],
+      "optional": [],
+      "cases": [
+        {
+          "name": "tonight",
+          "subject": "TSR 3 closes tonight",
+          "preheader": "CSE 115A · Team Falcon. Closes Thursday, Oct 8, 11:59 PM PT.",
+          "html": "deadline_reminder/tonight.html",
+          "text": "deadline_reminder/tonight.txt"
+        },
+        {
+          "name": "tomorrow",
+          "subject": "TSR 3 closes tomorrow",
+          "preheader": "CSE 115A · Team Falcon. Closes Friday, Oct 9, 11:59 PM PT.",
+          "html": "deadline_reminder/tomorrow.html",
+          "text": "deadline_reminder/tomorrow.txt"
+        },
+        {
+          "name": "several",
+          "subject": "3 deadlines close soon",
+          "preheader": "TSR 3, Midpoint feedback, Project interest form. See what closes and when.",
+          "html": "deadline_reminder/several.html",
+          "text": "deadline_reminder/several.txt"
+        },
+        {
+          "name": "late-window",
+          "subject": "Late submissions for TSR 3 close Saturday",
+          "preheader": "CSE 115A · Team Falcon. Late submissions close Saturday, Oct 10, 11:59 PM PT.",
+          "html": "deadline_reminder/late-window.html",
+          "text": "deadline_reminder/late-window.txt"
+        }
+      ]
+    },
+    {
+      "name": "message_digest",
+      "card": "EmailMessageDigest",
+      "title": "Unread message digest",
+      "kind": "outbox",
+      "category": "message digests",
+      "when": "Someone whose messages have waited over an hour, once a day at most. Designed; no producer sends it yet.",
+      "required": [
+        "total_unread",
+        "conversations"
+      ],
+      "optional": [
+        "more_count"
+      ],
+      "cases": [
+        {
+          "name": "one-conversation",
+          "subject": "2 unread messages",
+          "preheader": "Ashton Liu",
+          "html": "message_digest/one-conversation.html",
+          "text": "message_digest/one-conversation.txt"
+        },
+        {
+          "name": "five-conversations",
+          "subject": "16 unread messages",
+          "preheader": "Team Falcon, Ashton Liu and 3 more conversations",
+          "html": "message_digest/five-conversations.html",
+          "text": "message_digest/five-conversations.txt"
+        },
+        {
+          "name": "nine-conversations",
+          "subject": "31 unread messages",
+          "preheader": "Team Falcon, Ashton Liu and 7 more conversations",
+          "html": "message_digest/nine-conversations.html",
+          "text": "message_digest/nine-conversations.txt"
+        }
+      ]
+    },
+    {
+      "name": "supabase_confirm_signup",
+      "card": "EmailConfirmSignup",
+      "title": "Confirm sign-up",
+      "kind": "supabase",
+      "category": null,
+      "when": "A new account, when email confirmation is on in Supabase Auth.",
+      "required": [
+        "email",
+        "action_url"
+      ],
+      "optional": [],
+      "cases": [
+        {
+          "name": "default",
+          "subject": "Confirm your email",
+          "preheader": "Confirm sam.rivera@example.edu to finish creating your GrepThink account.",
+          "html": "supabase_confirm_signup/default.html",
+          "text": "supabase_confirm_signup/default.txt"
+        }
+      ]
+    },
+    {
+      "name": "supabase_reset_password",
+      "card": "EmailResetPassword",
+      "title": "Reset password",
+      "kind": "supabase",
+      "category": null,
+      "when": "Someone who asked to reset their password.",
+      "required": [
+        "email",
+        "action_url"
+      ],
+      "optional": [],
+      "cases": [
+        {
+          "name": "default",
+          "subject": "Reset your password",
+          "preheader": "Choose a new password for sam.rivera@example.edu. The link works once.",
+          "html": "supabase_reset_password/default.html",
+          "text": "supabase_reset_password/default.txt"
+        }
+      ]
+    },
+    {
+      "name": "supabase_change_email",
+      "card": "EmailChangeEmail",
+      "title": "Change login email",
+      "kind": "supabase",
+      "category": null,
+      "when": "Someone changing their login email: the new address, and the old one too under secure email change.",
+      "required": [
+        "email",
+        "new_email",
+        "action_url"
+      ],
+      "optional": [],
+      "cases": [
+        {
+          "name": "default",
+          "subject": "Confirm your email change",
+          "preheader": "Your GrepThink login is changing from sam.rivera@example.edu to sam.rivera@example.org.",
+          "html": "supabase_change_email/default.html",
+          "text": "supabase_change_email/default.txt"
+        }
+      ]
+    }
+  ]
+}
