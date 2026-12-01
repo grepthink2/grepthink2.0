@@ -1,0 +1,24 @@
+{% extends "_layout.txt" %}
+{% block subject %}{{ subject }}{% endblock %}
+{% block preheader %}{{ body_text.split() | join(" ") | truncate(90, False, "", 0) }}{% endblock %}
+{% block reason %}{% if class_name %}You got this because {{ instructor_name or "your instructor" }} invited {{ recipient_email or "this address" }} to {{ class_name }}.{% else %}You got this because an instructor invited {{ recipient_email or "this address" }} to a class on GrepThink.{% endif %}{% endblock %}
+{% block body %}
+{% if instructor_name and class_name %}
+From {{ instructor_name }} about {{ class_name }}
+{% elif class_name %}
+About {{ class_name }}
+{% elif instructor_name %}
+From {{ instructor_name }}
+{% endif %}
+
+{{ body_text }}
+{% if not message.had_signup and course_code %}
+
+New to GrepThink? Create your account, then join with this access code: {{ course_code }}
+
+Create your account:
+{{ app_url }}/studentsignup
+
+Already have an account? Sign in, choose Join a class and enter the code.
+{% endif %}
+{% endblock %}

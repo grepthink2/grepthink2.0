@@ -1,0 +1,23 @@
+{% extends "_layout.html" %}
+{% import "_parts.html" as p %}
+{% block body %}
+{{ p.h1(subject) }}
+{% if items | length > 1 %}
+{% for class_name, group in items | groupby("class_name") %}
+{% call p.secondary() %}{{ class_name }}{% endcall %}
+{% for item in group %}
+{{ p.item_row(item.title, ((item.team_name ~ " · ") if item.team_name else "") ~ (("Late window: late submissions close " ~ item.late_until) if item.late_until else ("Closes " ~ item.due_at)), "Open", item.link, "Open " ~ item.title) }}
+{% endfor %}
+{% endfor %}
+{{ p.button("See your deadlines", app_url ~ "/app/home") }}
+{% else %}
+{% set item = items[0] %}
+{% call p.secondary() %}{{ item.class_name }}{% if item.team_name %} · {{ item.team_name }}{% endif %}{% endcall %}
+{% if item.late_until %}
+{% call p.note('warning', 'Late window') %}{{ item.title }} was due {{ item.due_at }}. Late submissions close {{ item.late_until }}.{% endcall %}
+{% else %}
+{{ p.facts([("Closes", item.due_at)]) }}
+{% endif %}
+{{ p.button("Open " ~ item.title, item.link) }}
+{% endif %}
+{% endblock %}

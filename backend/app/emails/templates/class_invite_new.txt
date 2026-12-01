@@ -1,0 +1,27 @@
+{% extends "_layout.txt" %}
+{% block subject %}Join {{ class_name }}{% endblock %}
+{% block preheader %}{{ instructor_name or "Your instructor" }} invited you to {{ class_name }} on GrepThink. Create your account to join your team.{% endblock %}
+{% block reason %}You got this because {{ instructor_name or "your instructor" }} added {{ recipient_email or "this address" }} to the roster of {{ class_name }}.{% endblock %}
+{% block body %}
+Join {{ class_name }}
+
+{{ instructor_name or "Your instructor" }} invited you to {{ class_name }} on GrepThink, where your team plans its sprints, submits TSRs and meets with its TA.
+
+Class: {{ class_name }}
+{% if term_label %}
+Term: {{ term_label }}
+{% endif %}
+{% if school_name %}
+School: {{ school_name }}
+{% endif %}
+{% if instructor_name %}
+Instructor: {{ instructor_name }}
+{% endif %}
+
+Create your account:
+{{ app_url }}/studentsignup
+
+Then join the class with this access code: {{ course_code }}
+
+Not expecting this? Ignore this email. Nothing happens unless you sign up.
+{% endblock %}

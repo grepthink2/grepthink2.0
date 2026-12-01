@@ -1,0 +1,9 @@
+{% extends "_layout.html" %}
+{% import "_parts.html" as p %}
+{% block body %}
+{{ p.h1("Verify your school email") }}
+{% call p.para() %}Enter this code in GrepThink to confirm {{ email }}.{% endcall %}
+{{ p.code(code) }}
+{% call p.para() %}It expires in 10 minutes.{% endcall %}
+{% call p.fine() %}Didn't ask for this? Ignore it. Nothing changes.{% endcall %}
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "_layout.html" %}
+{% import "_parts.html" as p %}
+{% block body %}
+{{ p.h1("You have " ~ total_unread ~ " unread message" ~ ("" if total_unread == 1 else "s")) }}
+{% for c in conversations[:5] %}
+{{ p.item_row(c.name, c.unread_count ~ " unread · latest from " ~ c.latest_sender ~ ", " ~ c.latest_at ~ (" · Mentions you" if c.mentions_you else ""), "Reply", c.link, "Reply to " ~ c.name, person=(c.name if c.kind == "direct" else None), mark=(None if c.kind == "direct" else "#")) }}
+{% endfor %}
+{% if more_count %}
+{% call p.fine() %}{{ p.link("and " ~ more_count ~ " more conversation" ~ ("" if more_count == 1 else "s"), app_url ~ "/app/messages") }}{% endcall %}
+{% endif %}
+{{ p.button("Open messages", app_url ~ "/app/messages") }}
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "_layout.txt" %}
+{% block subject %}{% if issue_number %}Issue #{{ issue_number }}: {{ title }}{% else %}Issue (not filed): {{ title }}{% endif %}{% endblock %}
+{% block preheader %}From @{{ login }}. {{ description.split() | join(" ") | truncate(70, False, "", 0) }}{% endblock %}
+{% block reason %}Sent from the issue form on the Contact page.{% endblock %}
+{% block body %}
+{{ title }}
+
+GitHub user: {{ login }}
+https://github.com/{{ login }}
+Email: {{ email }}
+{% if issue_url %}
+Issue: #{{ issue_number }}
+{% else %}
+Issue: Not filed on GitHub
+
+GitHub didn't take this report. File it by hand.
+{% endif %}
+
+{{ description }}
+
+{% if issue_url %}
+Open issue #{{ issue_number }}:
+{{ issue_url }}
+
+{% endif %}
+Reply to this email to answer the reporter.
+{% endblock %}

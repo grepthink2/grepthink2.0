@@ -1,0 +1,14 @@
+{% extends "_layout.html" %}
+{% import "_parts.html" as p %}
+{% block body %}
+{{ p.h1(title) }}
+{{ p.facts([("GitHub user", login, "https://github.com/" ~ login), ("Email", email, "mailto:" ~ email), ("Issue", ("#" ~ issue_number) if issue_url else "Not filed on GitHub")]) }}
+{% if not issue_url %}
+{% call p.note('warning', 'Not filed') %}GitHub didn't take this report. File it by hand.{% endcall %}
+{% endif %}
+{% call p.note() %}{% for line in description.splitlines() %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% endcall %}
+{% if issue_url %}
+{{ p.button("Open issue #" ~ issue_number, issue_url) }}
+{% endif %}
+{% call p.para() %}Reply to this email to answer the reporter.{% endcall %}
+{% endblock %}

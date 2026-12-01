@@ -1,0 +1,8 @@
+{% extends "_layout.html" %}
+{% import "_parts.html" as p %}
+{% block body %}
+{{ p.h1("Contact message from " ~ name) }}
+{{ p.facts([("Name", name), ("Email", email, "mailto:" ~ email)]) }}
+{% call p.note() %}{% for line in message.splitlines() %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% endcall %}
+{% call p.para() %}Reply to this email to answer {{ name }}.{% endcall %}
+{% endblock %}
