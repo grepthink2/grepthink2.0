@@ -543,7 +543,7 @@ def _batch_payloads(client, row: Mapping[str, Any], now: datetime) -> list[Mappi
         mate
         for mate in (
             client.table("email_outbox")
-            .select("id, kind, user_id, status, next_attempt_at, locked_until, payload")
+            .select("id, kind, user_id, status, next_attempt_at, payload")
             .eq("batch_id", str(batch_id))
             .execute()
         ).data
