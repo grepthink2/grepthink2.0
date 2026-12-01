@@ -346,21 +346,38 @@ def test_is_enabled_raises_any_other_database_error(make):
 # -- the category catalogue ------------------------------------------------------------------
 
 
-def test_the_payload_lists_every_category_in_order_with_its_choice():
+def test_the_payload_lists_every_category_in_order_with_its_choice(monkeypatch):
+    monkeypatch.setattr(settings, "EMAIL_DEADLINE_REMINDERS", True)
+    monkeypatch.setattr(settings, "EMAIL_MESSAGE_DIGESTS", False)
     assert prefs.preferences_payload({"digests": False, "reminders": True}) == [
         {
             "category": "reminders",
             "label": "Deadline reminders",
             "description": "Emails before a TSR or another deadline closes.",
             "enabled": True,
+            "sending": True,
         },
         {
             "category": "digests",
             "label": "Unread message digests",
             "description": "A daily email when messages have been waiting over an hour.",
             "enabled": False,
+            "sending": False,
         },
     ]
+
+
+@pytest.mark.parametrize(
+    ("reminders", "digests"), [(False, False), (True, False), (False, True), (True, True)]
+)
+def test_a_category_is_sending_exactly_while_its_setting_is_on(monkeypatch, reminders, digests):
+    monkeypatch.setattr(settings, "EMAIL_DEADLINE_REMINDERS", reminders)
+    monkeypatch.setattr(settings, "EMAIL_MESSAGE_DIGESTS", digests)
+    assert {item["category"]: item["sending"] for item in prefs.preferences_payload({})} == {
+        "reminders": reminders,
+        "digests": digests,
+    }
+    assert prefs.is_sending("no_such_category") is False
 
 
 def test_the_payload_reads_a_missing_category_as_on():

@@ -23,7 +23,7 @@ from app.core.errors import DatabaseError, DatabaseUnavailableError
 from app.emails import render_email
 from app.notifications import controller as notifications
 from app.outbox import controller as outbox
-from app.outbox import invite_jobs, kinds
+from app.outbox import digests, invite_jobs, kinds, reminders
 from app.outbox import preferences as prefs
 from app.outbox.kinds import KINDS, Kind, RenderContext, Rendered, get_kind
 from app.utils.email_transport import (
@@ -204,6 +204,9 @@ def _settings(monkeypatch):
         "FRONTEND_URL": "https://app.example.com",
         "PUBLIC_API_URL": "https://api.example.com",
         "EMAIL_UNSUBSCRIBE_SECRET": "unsubscribe-secret-for-tests",
+        # Off, as they ship: the producers' own tests turn them on.
+        "EMAIL_DEADLINE_REMINDERS": False,
+        "EMAIL_MESSAGE_DIGESTS": False,
     }.items():
         monkeypatch.setattr(settings, name, value)
 
@@ -1562,6 +1565,93 @@ def test_an_email_that_is_no_longer_relevant_is_skipped(db, mail, monkeypatch, r
     assert db.rows("notifications") == []
 
 
+def _refreshing_kind(monkeypatch, refresh, *, still_relevant=None) -> list[dict]:
+    """A throwaway kind with ``refresh``; the list collects each payload it renders."""
+    rendered: list[dict] = []
+
+    def render(payload, ctx):
+        rendered.append(dict(payload))
+        return Rendered(subject=f"{payload.get('n', 0)} items", text="t")
+
+    kind = Kind(name="test_fresh", render=render, refresh=refresh, still_relevant=still_relevant)
+    monkeypatch.setitem(KINDS, kind.name, kind)
+    return rendered
+
+
+def test_a_refreshed_payload_is_what_is_rendered_and_the_row_keeps_its_own(db, mail, monkeypatch):
+    seen = []
+
+    def refresh(client, row):
+        seen.append(dict(row["payload"]))
+        return {"n": 2}
+
+    rendered = _refreshing_kind(monkeypatch, refresh)
+    row = queued(kind="test_fresh", payload={"n": 1})
+
+    assert send_owned(row) == {row.id: "sent"}
+
+    assert seen == [{"n": 1}]
+    assert rendered == [{"n": 2}]
+    assert mail.sent[0].subject == "2 items"
+    assert row_of(db, row.id)["payload"] == {"n": 1}  # the stored data is left as it was
+
+
+def test_a_refresh_that_skips_records_its_reason(db, mail, monkeypatch):
+    rendered = _refreshing_kind(monkeypatch, lambda client, row: kinds.Skip("sent with x"))
+    row = queued(kind="test_fresh", payload={"n": 1})
+
+    assert send_owned(row) == {row.id: "skipped"}
+
+    assert rendered == []
+    assert mail.attempts == []
+    record = row_of(db, row.id)
+    assert (record["status"], record["last_error"]) == ("skipped", "sent with x")
+
+
+def test_a_refresh_is_asked_only_once_the_row_is_still_relevant(db, mail, monkeypatch):
+    asked = []
+    _refreshing_kind(
+        monkeypatch,
+        lambda client, row: asked.append(row["id"]) or {"n": 1},
+        still_relevant=lambda client, row: False,
+    )
+    row = queued(kind="test_fresh", payload={})
+
+    assert send_owned(row) == {row.id: "skipped"}
+    assert asked == []
+
+
+def test_a_refresh_during_a_database_outage_pauses_the_outbox(db, mail, clock, monkeypatch):
+    _refreshing_kind(monkeypatch, raising(outage("read", "assignments")))
+    row = queued(kind="test_fresh", payload={})
+
+    assert send_owned(row) == {row.id: "queued"}
+
+    met = row_of(db, row.id)
+    assert (met["status"], met["attempts"], met["next_attempt_at"]) == (
+        "pending",
+        0,
+        pause_end(clock),
+    )
+
+
+def test_a_refresh_that_fails_otherwise_holds_only_its_row(db, mail, monkeypatch, caplog):
+    error = ValueError("a bug in the refresh")
+    _refreshing_kind(monkeypatch, raising(error))
+    broken, fine = queued("a@ucsc.edu", kind="test_fresh", payload={}), queued("b@ucsc.edu")
+
+    with caplog.at_level(logging.WARNING, logger="app.outbox.controller"):
+        assert send_owned(broken, fine) == {broken.id: "queued", fine.id: "sent"}
+
+    after = row_of(db, broken.id)
+    assert (after["status"], after["attempts"], after["last_error"]) == (
+        "pending",
+        1,
+        str(error),
+    )
+    assert error_logs(caplog) == []
+
+
 # -- deliver_owned_rows: what goes wrong -----------------------------------------------------
 
 
@@ -2088,9 +2178,25 @@ def test_a_producer_that_finds_no_outbox_ends_the_tick(db, mail, monkeypatch):
     assert reads_of(db, "rpc:claim_email_outbox") == []
 
 
-def test_the_scheduled_invite_jobs_are_the_one_producer():
-    # It replaced the old pending-invites poller: with both, a job could be sent twice.
-    assert tuple(outbox._producers()) == (invite_jobs.expand_due_invite_jobs,)
+def test_the_producers_are_the_invite_jobs_then_the_reminders_and_the_digests():
+    # The invite jobs replaced the old pending-invites poller: with both, a job could be sent
+    # twice. They go first: an instructor is waiting on them.
+    assert tuple(outbox._producers()) == (
+        invite_jobs.expand_due_invite_jobs,
+        reminders.queue_due_reminders,
+        digests.queue_due_digests,
+    )
+
+
+def test_with_both_category_settings_off_a_tick_reads_nothing_for_them(db, mail):
+    assert (settings.EMAIL_DEADLINE_REMINDERS, settings.EMAIL_MESSAGE_DIGESTS) == (False, False)
+
+    assert tick() == NO_COUNTS
+
+    assert {query["table"] for query in db.queries} == {
+        "pending_invites",
+        "rpc:claim_email_outbox",
+    }
 
 
 # -- deliver_now -----------------------------------------------------------------------------
@@ -2260,6 +2366,32 @@ PAYLOADS_BEFORE_THE_TEMPLATES = {
         "project_name": "Team Falcon",
         "document_title": "Sprint 2 report",
         "link": "http://localhost:5173/app/projects/p1/documents/d1",
+    },
+    # The first payloads of the two category kinds, as app/outbox/reminders.py and digests.py
+    # write them: a feedback form has no team, and a digest of one conversation no more_count.
+    "deadline_reminder": {
+        "items": [
+            {
+                "title": "Midpoint feedback",
+                "class_name": "CSE 115A",
+                "due_at": "Thursday, Oct 8, 11:59 PM PDT",
+                "when": "tonight",
+                "link": "http://localhost:5173/app/assignments/a1",
+            }
+        ]
+    },
+    "message_digest": {
+        "total_unread": 1,
+        "conversations": [
+            {
+                "name": "Team Falcon",
+                "kind": "team",
+                "unread_count": 1,
+                "latest_sender": "Someone",
+                "latest_at": "today 4:12 PM PDT",
+                "link": "http://localhost:5173/app/messages/c1",
+            }
+        ],
     },
 }
 

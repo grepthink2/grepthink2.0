@@ -9,7 +9,8 @@ Each email is one ``email_outbox`` row (one recipient). Its ``status`` moves:
   temporary failure (``BACKOFF_SECONDS``); or ``failed`` (the mail server refused the address,
   the row was tried ``MAX_ATTEMPTS`` times, or it could not be built); or ``skipped`` (the
   address is suppressed, the recipient switched the category off, the email is no longer
-  relevant).
+  relevant, or its kind's ``refresh`` gave another reason, such as a reminder that went out
+  with another row of its batch).
 
 Every attempt counts toward ``attempts``, so ``attempts`` names the lease: each write a
 dispatcher makes about a row it leased checks both ``status = 'sending'`` and the ``attempts``
@@ -62,7 +63,7 @@ from app.core.db import MISSING_TABLE_CODES, get_client
 from app.core.errors import DatabaseError, DatabaseUnavailableError
 from app.notifications import controller as notifications
 from app.outbox import preferences
-from app.outbox.kinds import Kind, RenderContext, get_kind
+from app.outbox.kinds import Kind, RenderContext, Skip, get_kind
 from app.utils import email_transport
 from app.utils.email_transport import (
     EmailDeliveryError,
@@ -395,13 +396,19 @@ def _producers() -> tuple[Callable[[Any, float], int], ...]:
     """Jobs that turn scheduled work into outbox rows at the start of each tick.
 
     Each is called with the client and the tick's deadline on the ``_monotonic`` clock, returns
-    how many jobs it turned into rows, and may raise ``OutboxUnavailable``. There is one: the
-    scheduled class invites (``app.outbox.invite_jobs``).
+    how many jobs it turned into rows, and may raise ``OutboxUnavailable``. In order: the
+    scheduled class invites (``app.outbox.invite_jobs``), then the deadline reminders
+    (``app.outbox.reminders``) and the unread message digests (``app.outbox.digests``), each of
+    which does nothing while its setting is off and runs at most every few minutes.
     """
-    # Imported here, not at the top: invite_jobs imports this module.
-    from app.outbox import invite_jobs
+    # Imported here, not at the top: each of them imports this module.
+    from app.outbox import digests, invite_jobs, reminders
 
-    return (invite_jobs.expand_due_invite_jobs,)
+    return (
+        invite_jobs.expand_due_invite_jobs,
+        reminders.queue_due_reminders,
+        digests.queue_due_digests,
+    )
 
 
 def _claim(client) -> list[dict] | None:
@@ -512,6 +519,17 @@ def _deliver_row(
             if not relevant:
                 _finish(client, row, "skipped", "no longer relevant")
                 return "skipped"
+        if kind.refresh is not None:
+            try:
+                fresh = kind.refresh(client, row)
+            except DatabaseUnavailableError as err:
+                return _pause_for_check(client, row, "relevance", err)
+            except Exception as err:  # as for still_relevant: only this row waits
+                return _retry_later(client, row, kind, err, exc_info=True)
+            if isinstance(fresh, Skip):
+                _finish(client, row, "skipped", fresh.reason)
+                return "skipped"
+            row = {**row, "payload": fresh}
         message = _message(kind, row, suppressed)
     except Exception as err:
         return _on_error(client, row, kind, err)
