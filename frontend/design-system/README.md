@@ -121,6 +121,39 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
 - **Assistant surfaces:** the Project assistant is told apart from people without a new hue — spark mark
   in a green-50 tile, "Project assistant" label in green-700, dashed green hairline in-app.
 
+## EMAIL
+Every email GrepThink sends is one family, drawn as a plain white page: the mark and the name, the
+message, one button, and a footer in fine print. Nothing frames the message: no band, card, canvas,
+border or shadow. The cards in the Email group show each email as it is sent, rendered from the
+backend's own templates (`backend/app/emails/templates/`) with sample data.
+- **Built for mail clients.** Tables for layout and inline styles, because Gmail and Outlook ignore
+  most else. One `<style>` block holds only the dark rules Apple Mail applies and one phone rule.
+  No Outlook-only markup: classic Outlook shows square corners and its own font, and that is fine.
+- **Tokens as literals.** An email cannot read a CSS variable, so each colour, size and space is a
+  token's literal value (`backend/app/emails/tokens.py`), and a test compares every one with the token.
+- **Light.** Under 20 KB of HTML an email, one image (the mark), no web font. Poppins is named and
+  never loaded, since fetching it would tell a third party each time an email is opened: most readers
+  see Arial or Roboto, and the design is drawn for them.
+- **The mark** is the mascot in white on a `gt-green-500` tile with the 7px radius, 32px, beside
+  "GrepThink" as text. The tile is opaque, so it reads on whatever a client's dark mode puts behind it,
+  and with images blocked the name is still there.
+- **Type:** the heading 24px/600, body 16px, fine print 14px, the footer 12px; weights 400 and 600.
+  Links `gt-text-link`, underlined.
+- **One button** an email, 48px tall (the kit's large Button), `gt-primary`, with its URL as a link
+  under it. Any other action is a text link. The verification code has no button: the code is the action.
+- **Parts:** facts (label and value rows), a verification code, an access code, item rows (a
+  conversation leads with its initials, in the Avatar's colours), a note (a left rule; a warning has a
+  label too, so colour is never the only sign), a divider. `EmailParts` shows them all.
+- **Nothing tracks the reader and no link acts.** No pixels, no redirect links, no tracking
+  parameters. Opening a link changes nothing: a change happens on a page with a button.
+- **Plain text always.** Every email is sent with a text version of the same content in the same
+  order, each URL on a line of its own.
+- **Words:** the app's vocabulary, second person, calm. No exclamation marks or emoji. A subject leads
+  with the thing ("TSR 3 closes tonight") and needn't say GrepThink. A deadline is written in the
+  school's time zone, with the zone named. The footer says why the email came.
+- **Adding an email:** a template pair and a catalog entry in `backend/app/emails/`, sample cases in
+  `samples.json`, then `python -m app.emails.previews --write` there; its card follows from the build.
+
 ## ICONOGRAPHY
 - **Icon system: lucide** (lucide-react in the app): 18px default in nav, 16px inline, stroke-width 2.
   Place one with the bundle's `Icon` by its lucide name, `<Icon name="Trash2" size={16} aria-hidden="true" />`

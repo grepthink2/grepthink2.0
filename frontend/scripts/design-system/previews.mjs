@@ -237,7 +237,7 @@ export const CLOCKS = ['2026-01-15T12:00:00Z', '2027-06-15T12:00:00Z'];
 const MARKER = /^<!-- @dsCard((?:\s+[a-z]+=(?:"[^"]*"|\d+))*)\s*-->$/;
 const FORBIDDEN_TAGS = ['iframe', 'object', 'embed'];
 
-function documentProblems(html) {
+function documentProblems(html, groups = PREVIEW_GROUPS) {
   const problems = [];
   if (Buffer.byteLength(html) > PREVIEW_CAP) problems.push('preview.html is over 256 KB');
   const marker = MARKER.exec(html.slice(0, html.indexOf('\n') === -1 ? undefined : html.indexOf('\n')));
@@ -245,8 +245,8 @@ function documentProblems(html) {
   if (!marker || attributes.group === undefined || attributes.height === undefined) {
     problems.push('line 1 is not a @dsCard marker with a group and a height');
   } else {
-    if (!PREVIEW_GROUPS.includes(attributes.group)) {
-      problems.push(`@dsCard group "${attributes.group}" is not one of ${PREVIEW_GROUPS.join(', ')}`);
+    if (!groups.includes(attributes.group)) {
+      problems.push(`@dsCard group "${attributes.group}" is not one of ${groups.join(', ')}`);
     }
     const { height } = attributes;
     if (typeof height !== 'number' || height < PREVIEW_HEIGHT.min || height > PREVIEW_HEIGHT.max) {
@@ -339,12 +339,13 @@ async function renderOnce({ html, libs, bundleJs, bundleCss, tokensJson, tokensC
 
 /**
  * The problems that keep a preview document from being published, none when it can be.
- * @param {{ html: string; libs: string[]; bundleJs: string; bundleCss: string; tokensJson?: string | object; tokensCssText?: string; expects?: string }} options
- *   `libs`: React and React DOM 18, in that order, as the frame loads them
+ * @param {{ html: string; libs: string[]; bundleJs: string; bundleCss: string; tokensJson?: string | object; tokensCssText?: string; expects?: string; groups?: string[] }} options
+ *   `libs`: React and React DOM 18, in that order, as the frame loads them; `groups`: the groups the
+ *   card may name, the kit's unless given
  * @returns {Promise<string[]>}
  */
-export async function checkPreview({ html, libs, bundleJs, bundleCss, tokensJson, tokensCssText, expects }) {
-  const problems = documentProblems(html);
+export async function checkPreview({ html, libs, bundleJs, bundleCss, tokensJson, tokensCssText, expects, groups }) {
+  const problems = documentProblems(html, groups);
   if (problems.length) return problems;
   const renders = [];
   for (const clock of CLOCKS) {

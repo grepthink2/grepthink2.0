@@ -88,6 +88,24 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   an instance between requests, so a send started inside one can be cut off and lost. Only interactive
   emails the user is waiting for (verification codes, the contact and issue forms) call
   `app.utils.email.send_email` directly. Reminder/digest kinds need a preference `category`.
+- **Every email is rendered by `app.emails`.** `render_email(name, data, recipient_email=...)` returns
+  the subject, the plain text and the HTML from a Jinja2 template pair in `app/emails/templates/`
+  (`<name>.txt` holds the subject, the preheader, the footer's reason line and the text; `<name>.html`
+  the body, built from the macros in `_parts.html` inside `_layout.html`). Never write an email's HTML
+  in Python. To add one: the template pair, an entry in `catalog.py` (its required and optional data
+  keys), sample cases in `samples.json`, and `python -m app.emails.previews --write`, which commits
+  its renders for the Design System's Email cards (`frontend/design-system/emails/`) and writes
+  Supabase's templates (`supabase/email-templates/`, pasted into each dashboard by the maintainer).
+  The rules the tests hold every sample to:
+  - a colour, size or space is a token literal from `tokens.py` (`tok["gt-green-500"]`), never typed
+    into a template;
+  - under 20 KB, one image, no web font, no Outlook-only markup, nothing that tracks the reader;
+  - a value a person typed is escaped in HTML and reaches the subject as typed, on one line;
+  - a key added to a payload is optional in the template, because rows queued before a deploy are
+    rendered after it;
+  - the text version holds every URL of the HTML on a line of its own.
+  An instructor's invite message goes through `sanitize.py` when it is rendered: a short list of tags,
+  no attribute but a safe `href`, and the composer's tokens turned into the button and the access code.
 - **Notifications record where and who.** Each `notify_*` in `app/notifications/controller.py` takes
   the ids of the class, the team and the person who caused it (`class_id`, `project_id`,
   `actor_id`) when its notice has them, and the list joins their names on read; a call site passes

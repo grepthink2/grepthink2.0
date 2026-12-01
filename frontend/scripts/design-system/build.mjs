@@ -11,8 +11,11 @@
  *   components/lib/react*.production.min.js  React and React DOM 18.3.1, from npm
  *   components/<Name>/preview.html         previews.mjs, from each kit folder's <Folder>.preview.tsx
  *   components/<Name>/README.md            guides.mjs, the README.md beside each preview
+ *   components/Email<Name>/preview.html,   emails.mjs, the Email cards, from the renders the backend
+ *     README.md                            commits to design-system/emails/
  *
- * and .design-system/report.json beside it (exports, the cards the bundle header names, icons,
+ * and .design-system/report.json beside it (exports, the cards the bundle header names, the email
+ * cards, icons,
  * tokens carried and kept, sizes, the guides with their size and the previews with their group,
  * height and size, the React 18 test skips, components whose props type has another name). The page
  * generates manifest.json and api/: the build never writes them. It writes tokens.css because the
@@ -25,6 +28,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildBundle, finishBundleJs } from './bundle.mjs';
 import { collectKitExports } from './exports.mjs';
+import { buildEmailCards } from './emails.mjs';
 import { collectLucideIcons } from './icons.mjs';
 import { collectGuides } from './guides.mjs';
 import { buildPreviews, kitCards } from './previews.mjs';
@@ -101,6 +105,14 @@ export async function build(root) {
     writeFileSync(join(out, 'components', component, 'README.md'), text);
   }
 
+  const emails = buildEmailCards(join(root, 'design-system/emails'), { markFile: join(root, 'public/email/mark@2x.png') });
+  for (const { component, html, guide } of emails) {
+    if (bundle.exports.some((item) => item.name === component)) throw new Error(`${component} is an email card and a kit export`);
+    mkdirSync(join(out, 'components', component), { recursive: true });
+    writeFileSync(join(out, 'components', component, 'preview.html'), html);
+    writeFileSync(join(out, 'components', component, 'README.md'), guide);
+  }
+
   const sizes = {};
   for (const path of ['README.md', 'components/bundle.js', 'components/bundle.css', 'components/index.d.ts', 'tokens.json', 'tokens.css', ...Object.keys(LIBRARIES).map((n) => `components/lib/${n}`)]) {
     sizes[path] = statSync(join(out, path)).size;
@@ -119,6 +131,7 @@ export async function build(root) {
       height: meta.height,
       bytes: Buffer.byteLength(html),
     })),
+    emails: emails.map(({ component, html }) => ({ name: component, bytes: Buffer.byteLength(html) })),
     skips: JSON.parse(readFileSync(join(root, 'design-system/react18-skips.json'), 'utf8')),
   };
   writeFileSync(join(root, '.design-system/report.json'), `${JSON.stringify(report, null, 2)}\n`);
@@ -139,6 +152,7 @@ function summary(report) {
     `  guides: ${report.guides.length}${report.guides.length ? ` (the largest ${kb(Math.max(...report.guides.map((g) => g.bytes)))})` : ''}`,
     `  previews: ${report.previews.length}${report.previews.length ? ` (the largest ${kb(Math.max(...report.previews.map((p) => p.bytes)))}):` : ''}`,
     ...report.previews.map(({ name, group, height, bytes }) => `    ${name}: ${group}, ${height}px, ${kb(bytes)}`),
+    `  email cards: ${report.emails.length}${report.emails.length ? ` (the largest ${kb(Math.max(...report.emails.map((e) => e.bytes)))})` : ''}`,
     `  React 18 test skips: ${report.skips.length}`,
   ].join('\n');
 }
