@@ -23,7 +23,7 @@ export const assignmentsApi = {
   /**
    * One assignment by its id (GET /api/assignments/:id): what a link to `/app/assignments/:id` opens.
    * For a TSR it carries the caller's teams in its class. The class instructor gets any status; a
-   * student or TA of the class a published one (404 for a draft); anyone else a 403.
+   * student or TA of the class a published one; anyone else, and a draft, the 404 of a missing one.
    */
   getAssignment: async (assignmentId: string) => {
     return apiRequest<ApiAssignmentDetail>(`/api/assignments/${assignmentId}`);

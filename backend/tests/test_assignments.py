@@ -551,8 +551,9 @@ def test_the_instructor_opens_any_status_without_teams(teams_db):
     [
         (S1, A_DRAFT, 404, "Assignment not found"),
         (TA1, A_DRAFT, 404, "Assignment not found"),
-        (OUTSIDER, A_TSR, 403, "You are not enrolled in this class"),
-        (OTHER_INSTR, A_TSR, 403, "You are not enrolled in this class"),
+        # Outside the class, an assignment that exists reads as one that does not.
+        (OUTSIDER, A_TSR, 404, "Assignment not found"),
+        (OTHER_INSTR, A_TSR, 404, "Assignment not found"),
         (S1, "00000000-0000-4000-8000-0000000000ee", 404, "Assignment not found"),
     ],
     ids=["student-draft", "ta-draft", "outsider", "another-instructor", "missing"],

@@ -864,8 +864,8 @@ def get_assignment(user_id: str, assignment_id: UUID) -> dict:
     for every team), by name; ``[]`` otherwise and for the instructor.
 
     Who can call: the class instructor, whatever the status; anyone enrolled in the class
-    (student or TA) once it is published. A draft is 404 to them, as the class's list leaves it
-    out. 403 ``NOT_ENROLLED`` for anyone else; 404 for no such assignment.
+    (student or TA) once it is published. Anyone else gets the 404 of an assignment that does not
+    exist, as a member does for a draft: an id outside your classes says nothing about itself.
 
     Round trips: the assignment, then side by side the class, the caller's enrollment and, for a
     TSR, the caller's teams and TSR rows: two waves, at most five requests.
@@ -909,11 +909,8 @@ def get_assignment(user_id: str, assignment_id: UUID) -> dict:
     if cls is None:
         raise HTTPException(status_code=404, detail=ASSIGNMENT_NOT_FOUND)
     is_instructor = str(cls.get("created_by")) == str(user_id)
-    if not is_instructor:
-        if reads["role"] is None:
-            raise HTTPException(status_code=403, detail=authz.NOT_ENROLLED)
-        if assignment.get("status") != "publish":
-            raise HTTPException(status_code=404, detail=ASSIGNMENT_NOT_FOUND)
+    if not is_instructor and (reads["role"] is None or assignment.get("status") != "publish"):
+        raise HTTPException(status_code=404, detail=ASSIGNMENT_NOT_FOUND)
 
     teams: list[dict] = []
     if is_tsr and not is_instructor:

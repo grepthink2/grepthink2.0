@@ -220,13 +220,15 @@ describe('AssignmentDetail', () => {
     ).toBeInTheDocument();
   });
 
-  it.each([
-    [404, 'This assignment is not here'],
-    [403, 'This assignment is in another class'],
-  ])('says so when the backend answers %i', async (status, title) => {
+  // The backend answers 404 alike for an assignment that is gone, a draft, and one in a class the
+  // reader is not in, so that no one learns which ids exist; the page says all three at once.
+  it.each([404, 403])('says the assignment is not here when the backend answers %i', async (status) => {
     vi.mocked(api.getAssignment).mockRejectedValue(new ApiError(status, 'nope', `Request failed with status ${status}`));
     renderAt('/app/assignments/a-tsr');
-    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'This assignment is not here' })).toBeInTheDocument();
+    expect(
+      screen.getByText('It may have been deleted or not published yet, or it is in a class you are not in.'),
+    ).toBeInTheDocument();
     expect(store.picks).toEqual([]);
   });
 

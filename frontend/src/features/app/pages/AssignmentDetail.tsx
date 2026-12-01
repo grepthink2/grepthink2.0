@@ -107,18 +107,16 @@ const AssignmentDetail: React.FC = () => {
 
   if (!detail) {
     const status = 'status' in current ? current.status : 0;
+    // The backend answers 404 alike for an assignment that is gone, one not published yet, and one
+    // in a class the reader is not in, so no id says more about itself; this says all three.
     if (status === 404 || status === 403) {
       return (
         <div className="assignment-detail">
           <EmptyState
             icon={<FileX size={28} />}
             titleAs="h1"
-            title={status === 404 ? 'This assignment is not here' : 'This assignment is in another class'}
-            description={
-              status === 404
-                ? 'It may have been deleted, or it is not published yet.'
-                : 'You are not in the class it belongs to.'
-            }
+            title="This assignment is not here"
+            description="It may have been deleted or not published yet, or it is in a class you are not in."
           />
         </div>
       );
