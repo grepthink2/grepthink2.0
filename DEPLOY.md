@@ -61,6 +61,8 @@ development reads (only the repo-root `.env` is read — see `README.md`).
 | `MAILEROO_API_URL` | optional; the Maileroo API base (default `https://smtp.maileroo.com/api/v2`) |
 | `MAILEROO_WEBHOOK_SECRET` | optional; the Maileroo webhook's shared secret (bounces, complaints). Unset, the webhook answers 503 and Maileroo retries |
 | `EMAIL_UNSUBSCRIBE_SECRET` | signs unsubscribe links (default: a key derived from `SUPABASE_JWT_SECRET`). Set it on PROD before the first reminder or digest email goes out: changing the key later — or rotating the JWT secret while relying on the default — breaks every link already sent |
+| `EMAIL_DEADLINE_REMINDERS` | optional, default off; `1` turns on the deadline reminders: the dispatch tick emails each student who has not submitted a TSR, feedback form or interest form at 9 AM school time on the day it closes, and before a late window closes. Off again, it queues none and skips any still queued. See **Email delivery** before turning it on |
+| `EMAIL_MESSAGE_DIGESTS` | optional, default off; `1` turns on the unread message digests: at most one a day to someone whose unread messages have waited over an hour, between 8 AM and 9 PM their time. Off again, as above |
 | `PUBLIC_API_URL` | this API's public URL (`https://api.grepthink2.com`), for the one-click `List-Unsubscribe` header and the scrum board MCP connector's address (`<url>/mcp`). **Required for the connector:** without it `/mcp` answers 503 on Vercel. Must be the same host as the frontend's `VITE_API_URL`, which the board's "Connect an AI assistant" note shows. The connector issues its own tokens: keep Supabase's OAuth server (Authentication → OAuth server) **off** on DEV and PROD; a token it issued could change a student's password through Supabase Auth |
 | `SENTRY_DSN` | optional; turns on error reporting to Sentry (see **Error tracking**). Unset means off |
 | `ANALYTICS_ADMIN_EMAILS` | optional; comma-separated emails that may view every institution's analytics (`/app/analytics`), matched case-insensitively against the login email in the user's token (not a verified school email). Instructors see the institutions of the classes they created regardless. Blank by default. The allowlist relies on Supabase email confirmation staying ON: with it off, a signup or an email change can claim a listed address that has no account yet (see `AUTH.md`). List only addresses that already have accounts |
@@ -173,8 +175,9 @@ landed in October 2026).
 
 ## Email delivery
 
-Invites (and, later, reminders and digests) go through an outbox (`app/outbox/`): the request
-that decides to send an email writes one `email_outbox` row per recipient, and
+Invites, deadline reminders and message digests go through an outbox (`app/outbox/`): the request
+that decides to send an email (or, for a scheduled invite, a reminder or a digest, a producer the
+dispatcher runs first) writes one `email_outbox` row per recipient, and
 `POST /api/email/dispatch` delivers the due rows — rendering them, sending through Maileroo
 (HTTP API when `MAILEROO_API_KEY` is set, SMTP otherwise), and retrying temporary failures with
 backoff for about 14 hours. When it gives up, the row is `failed`, the error is logged (a Sentry
@@ -207,6 +210,36 @@ Optional, any time: `MAILEROO_API_KEY` (+ `EMAIL_FROM`), the Maileroo webhook
 (`/api/email/webhooks/maileroo` + `MAILEROO_WEBHOOK_SECRET`) so bounced and complained addresses
 stop being emailed, and `PUBLIC_API_URL` for one-click unsubscribe headers. Users turn reminder
 and digest emails on or off in Settings → Email; invites cannot be turned off.
+
+**Deadline reminders and message digests** (`app/outbox/reminders.py`, `app/outbox/digests.py`) are
+off until `EMAIL_DEADLINE_REMINDERS` or `EMAIL_MESSAGE_DIGESTS` is set to `1` on the backend project
+(and a redeploy); they need no SQL. Settings → Email stops saying "coming soon" for a category once its
+setting is on. Before turning either on in PROD:
+
+1. The `pg_cron` schedule runs (step 3 above) and `EMAIL_DISPATCH_SECRET` is set: the producers run on
+   the dispatch tick, and the in-process loop runs only while a request keeps an instance awake, so
+   without the schedule a 9 AM reminder goes whenever the next request comes.
+2. `EMAIL_UNSUBSCRIBE_SECRET` and `PUBLIC_API_URL` are set: every one of these emails carries an
+   unsubscribe link and a one-click `List-Unsubscribe` header.
+3. The frontend that serves `/email/mark@2x.png`, `/app/settings/email` and `/app/assignments/<id>`
+   (with its `GET /api/assignments/{id}`) is live.
+4. The mail provider's plan covers the volume. Everyone is opted in until they switch a category off:
+   a reminder is one email per student per open item per day it closes (a weekly TSR is about one a
+   week per student), and a digest at most one a day per person with unread messages. The first digest
+   run after turning it on emails everyone with messages unread in the last 7 days.
+5. A 9 AM burst can wait in the queue. The claim is first in, first out, and each reminder that sends
+   makes 10 database requests in 4 round trips besides the send (each other row of its batch 3), so a
+   200-student class's reminders take about 10 to 20 one-minute ticks to go out, and scheduled invites
+   and retries queued behind them wait as long. Invites a request sends itself are not held.
+
+Neither goes out between 9 PM and 8 AM in the school's zone. Each reminder or digest re-checks itself
+when it is sent (submitted since, read since, the deadline moved or less than two hours away, the
+student dropped or the class marked complete), so a backlog never sends something stale; a reminder held
+into the night waits for 8 AM. To stop them at once, turn the setting off: what is still queued is
+skipped ("turned off"). Watch them with `SELECT kind, status, last_error, count(*) FROM email_outbox
+WHERE kind IN ('deadline_reminder', 'message_digest') GROUP BY 1, 2, 3;` — a student's several reminders
+of one run go out as one email, so the others read `skipped` with `sent with <row id>`, and rows read
+`pending` with `waiting for <row id>` or `quiet hours` while they wait.
 
 ## Error tracking (Sentry)
 

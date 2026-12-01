@@ -213,6 +213,11 @@
       "method": "GET", "endpoint": "/api/assignments?class_id={class_id}", "uiRoute": "/app/assignments"
     },
     {
+      "id": "get_assignment", "title": "Open one assignment, with my teams for a TSR", "role": "student|ta|instructor",
+      "method": "GET", "endpoint": "/api/assignments/{assignment_id}", "uiRoute": "/app/assignments/{assignment_id}",
+      "note": "What a deadline reminder's link opens. The class instructor gets any status; a student or TA of the class a published assignment. A draft, and an assignment in a class the caller is not in, answer 404 'Assignment not found', as a missing one does. For a TSR, teams lists the caller's teams in the class, each with whether they have submitted for it."
+    },
+    {
       "id": "submit_tsr", "title": "Submit a Team Status Report about a teammate", "role": "project-member",
       "method": "POST", "endpoint": "/api/tsrs",
       "params": {"project_id": "uuid!", "evaluatee_id": "uuid!", "percent_contribution": "int!", "positive_feedback": "string!", "constructive_feedback": "string", "scrum_master_tickets": "string", "scrum_master_assessment": "string", "scrum_master_notes": "string", "week": "int", "assignment_id": "uuid"},
@@ -386,12 +391,13 @@
     },
     {
       "id": "get_email_preferences", "title": "Show which emails I get", "role": "any",
-      "method": "GET", "endpoint": "/api/email/preferences", "uiRoute": "/app/settings"
+      "method": "GET", "endpoint": "/api/email/preferences", "uiRoute": "/app/settings/email",
+      "note": "Each category says whether I get it (enabled) and whether GrepThink sends it yet (sending)."
     },
     {
       "id": "update_email_preferences", "title": "Turn reminder or digest emails on or off", "role": "any",
       "method": "PUT", "endpoint": "/api/email/preferences",
-      "params": {"preferences": "object<enum(reminders|digests), boolean>!"}, "uiRoute": "/app/settings"
+      "params": {"preferences": "object<enum(reminders|digests), boolean>!"}, "uiRoute": "/app/settings/email"
     },
 
     {

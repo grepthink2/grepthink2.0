@@ -14,12 +14,34 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import Any
 
 from app.emails import render_email
 from app.outbox.rendered import Rendered
 
-__all__ = ["KINDS", "Kind", "RenderContext", "Rendered", "get_kind"]
+__all__ = ["KINDS", "Kind", "RenderContext", "Rendered", "Skip", "Wait", "get_kind"]
+
+
+@dataclass(frozen=True)
+class Skip:
+    """What a kind's ``refresh`` answers for a row that must not be sent: why, for ``last_error``.
+
+    The reason is ids and short words only ("no longer relevant", "sent with <row id>"): it is
+    stored on the row and may be logged.
+    """
+
+    reason: str
+
+
+@dataclass(frozen=True)
+class Wait:
+    """What a kind's ``refresh`` answers for a row that is not to be sent yet: it goes back to the
+    queue, due at ``until`` (an aware instant, a minute from now at the soonest), without spending
+    an attempt. ``reason`` (ids and short words) is stored in ``last_error``."""
+
+    until: datetime
+    reason: str
 
 
 @dataclass(frozen=True)
@@ -46,6 +68,11 @@ class Kind:
         category: A key of ``preferences.CATEGORIES``, or ``None`` for transactional email.
         still_relevant: ``(client, row) -> bool``, asked just before sending; ``False`` skips
             the row (a reminder for a deadline that moved, say). ``None``: always relevant.
+        refresh: ``(client, row) -> payload | Skip | Wait``, asked just before sending, after
+            ``still_relevant``: the payload to render now in place of the stored one (a
+            reminder that drops the items submitted since it was queued), a ``Skip``, or a
+            ``Wait`` (not yet: at night, say). It is handled as ``still_relevant`` is when it
+            raises. ``None``: the stored payload.
         notify_creator_on_failure: Whether the row's ``created_by`` hears in the app that the
             email could not be delivered.
     """
@@ -54,6 +81,7 @@ class Kind:
     render: Callable[[Mapping[str, Any], RenderContext], Rendered]
     category: str | None = None
     still_relevant: Callable[[Any, Mapping[str, Any]], bool] | None = None
+    refresh: Callable[[Any, Mapping[str, Any]], Mapping[str, Any] | Skip | Wait] | None = None
     notify_creator_on_failure: bool = False
 
 
@@ -79,6 +107,39 @@ def _render_document_finalized(payload: Mapping[str, Any], context: RenderContex
     return render_email("document_finalized", payload, recipient_email=context.recipient_email)
 
 
+def _render_deadline_reminder(payload: Mapping[str, Any], context: RenderContext) -> Rendered:
+    """Payload: ``items`` (``app/outbox/reminders.py``)."""
+    return render_email(
+        "deadline_reminder",
+        payload,
+        recipient_email=context.recipient_email,
+        unsubscribe_url=context.unsubscribe_url,
+    )
+
+
+def _render_message_digest(payload: Mapping[str, Any], context: RenderContext) -> Rendered:
+    """Payload: ``total_unread``, ``conversations`` and ``more_count`` (``app/outbox/digests.py``)."""
+    return render_email(
+        "message_digest",
+        payload,
+        recipient_email=context.recipient_email,
+        unsubscribe_url=context.unsubscribe_url,
+    )
+
+
+def _refresh_deadline_reminder(client, row: Mapping[str, Any]) -> Mapping[str, Any] | Skip | Wait:
+    # Imported here, not at the top: the producers import the outbox engine, which imports this.
+    from app.outbox import reminders
+
+    return reminders.refresh(client, row)
+
+
+def _refresh_message_digest(client, row: Mapping[str, Any]) -> Mapping[str, Any] | Skip | Wait:
+    from app.outbox import digests
+
+    return digests.refresh(client, row)
+
+
 KINDS: dict[str, Kind] = {
     kind.name: kind
     for kind in (
@@ -86,6 +147,20 @@ KINDS: dict[str, Kind] = {
         Kind(name="custom_invite", render=_render_custom_invite, notify_creator_on_failure=True),
         # A team's TAs hear that it finalized a document (app/documents/notify.py). Transactional.
         Kind(name="document_finalized", render=_render_document_finalized),
+        # A student hears that something they have not submitted closes soon (app/outbox/reminders.py).
+        Kind(
+            name="deadline_reminder",
+            render=_render_deadline_reminder,
+            category="reminders",
+            refresh=_refresh_deadline_reminder,
+        ),
+        # Someone hears that their messages have waited, once a day at most (app/outbox/digests.py).
+        Kind(
+            name="message_digest",
+            render=_render_message_digest,
+            category="digests",
+            refresh=_refresh_message_digest,
+        ),
     )
 }
 

@@ -92,6 +92,7 @@ const METHODS = [
   'finalizeDocument',
   'getAnalyticsDashboard',
   'getAnalyticsScope',
+  'getAssignment',
   'getAssignmentTsrOverview',
   'getAssignments',
   'getClassDocuments',

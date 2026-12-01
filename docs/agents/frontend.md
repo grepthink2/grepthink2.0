@@ -59,6 +59,12 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   (`require("typescript")` returns only its version; the rest is under `typescript/unstable/*`), so
   a tool that loads the compiler API, such as typescript-eslint, cannot be added without
   TypeScript 6 beside it (Microsoft's `@typescript/typescript6` package, under an `npm:` alias).
+- **Links from emails open from a fresh sign-in.** `ProtectedRoute` sends a signed-out reader through
+  `/login` and back. `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and
+  selects its class (`AssignmentDetail`), so the class route guard lets that path through whatever class
+  is selected and the page holds itself to the class's students and TAs. `/app/settings/<section>` (an
+  email's "Email settings") is a lazy route that goes Home and calls `openSettings`: lazy, so the shell
+  is already listening when it asks.
 - **The entry chunk stays lean.** Every `/app` page except Home is a `lazy()` route in
   `frontend/src/App.tsx`, heavy modals (Settings among them) go through `lib/lazyModal.ts`, and the
   shell (`AppView`, `Header`, `Sidebar`) imports no page and no Markdown renderer statically: whatever

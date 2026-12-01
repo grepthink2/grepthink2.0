@@ -24,6 +24,10 @@ os.environ["SENTRY_DSN"] = ""
 # configured set it on `settings` themselves (tests/test_scrum_ai_draft.py).
 os.environ["AI_API_KEY"] = ""
 os.environ["AI_BASE_URL"] = ""
+# The reminder and digest producers stay off, as they ship, whatever the .env says: a tick in any
+# test would otherwise read their tables. Their own tests turn them on (tests/test_outbox_*).
+os.environ["EMAIL_DEADLINE_REMINDERS"] = ""
+os.environ["EMAIL_MESSAGE_DIGESTS"] = ""
 
 import jwt  # noqa: E402
 import pytest  # noqa: E402

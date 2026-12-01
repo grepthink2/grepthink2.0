@@ -29,8 +29,12 @@ IMAGE_URL = "https://www.grepthink2.com/email"
 PREHEADER_FILLER = "&#847;&zwnj;&nbsp;" * 40
 
 
-def _when(value: Any, zone: str | None = None) -> str:
-    """An instant as "Thursday, Oct 9, 11:59 PM PDT" in ``zone`` (UTC without one)."""
+def instant_text(value: Any, zone: str | None = None) -> str:
+    """An instant as "Thursday, Oct 9, 11:59 PM PDT" in ``zone`` (UTC without one).
+
+    The template filter ``when``; the producers that queue a time already worded use it too, so
+    an email names a time one way whoever formats it.
+    """
     moment = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
     local = moment.astimezone(ZoneInfo(zone or "UTC"))
     hour = local.strftime("%I").lstrip("0")
@@ -54,7 +58,7 @@ def _environment() -> Environment:
         initials_of=avatar.initials_of,
         avatar_color=lambda name: TOKENS[f"gt-avatar-{avatar.color_slot(name) + 1}"],
     )
-    env.filters["when"] = _when
+    env.filters["when"] = instant_text
     return env
 
 

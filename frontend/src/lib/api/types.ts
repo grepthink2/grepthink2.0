@@ -594,6 +594,30 @@ export interface ApiAssignment {
   accept_until?: string | null;
 }
 
+/** One of the caller's teams in an assignment's class, and whether they have submitted the TSR for it. */
+export interface ApiAssignmentTeam {
+  id: string;
+  name: string;
+  submitted: boolean;
+}
+
+/**
+ * One assignment by its id (GET /api/assignments/:id), for the page a link opens: the row, and for a
+ * TSR the caller's teams in its class (none for the instructor, and for any other type).
+ */
+export interface ApiAssignmentDetail {
+  id: string;
+  Title: string;
+  assignment_type?: string | null;
+  status: 'draft' | 'publish';
+  class_id: string;
+  open_date: string;
+  close_date: string;
+  due_at?: string | null;
+  accept_until?: string | null;
+  teams: ApiAssignmentTeam[];
+}
+
 /** The caller's own submissions across a class's assignments (GET /api/assignments/my-submissions). */
 export interface ApiMySubmissions {
   /** One entry per (TSR assignment, project) the caller evaluated for; project_id is null only on legacy rows. */
@@ -816,6 +840,8 @@ export interface ApiEmailPreference {
   label: string;
   description: string;
   enabled: boolean;
+  /** Whether GrepThink sends this category's emails yet (its backend setting is on). Missing from older backends. */
+  sending?: boolean;
 }
 
 /**
