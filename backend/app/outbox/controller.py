@@ -289,9 +289,9 @@ def dispatch_tick(*, budget_seconds: float) -> dict[str, int | bool]:
     Never raises for a single row; a claim that fails for another reason is raised.
 
     Returns:
-        Counts: ``expanded`` (scheduled jobs the producers turned into rows, not the rows),
-        ``claimed``, ``sent``, ``retried``, ``failed``, ``skipped`` (rows), and the flags
-        ``unavailable`` and ``paused``.
+        Counts: ``expanded`` (what the producers queued: invite jobs turned into rows, and the
+        reminder and digest rows), ``claimed``, ``sent``, ``retried``, ``failed``, ``skipped``
+        (rows), and the flags ``unavailable`` and ``paused``.
     """
     deadline = _monotonic() + budget_seconds
     counts: dict[str, int | bool] = {

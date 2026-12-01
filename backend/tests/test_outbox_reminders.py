@@ -601,6 +601,28 @@ def test_a_reminder_that_no_longer_applies_is_skipped(db, clock, mail, change):
     assert queued_rows(db)[0]["last_error"] == "no longer relevant"
 
 
+def test_an_interest_form_submitted_since_it_was_queued_is_skipped(db, clock, mail):
+    db.rows("assignments")[:] = [assignment(INTEREST, title="Interest form", kind="interest_form")]
+    db.rows("class_enrollments")[:] = [enrolled(SAM)]
+    run()
+    db.rows("interest_submissions").append(
+        {"id": "i1", "class_id": CLASS, "user_id": SAM, "submitted_at": iso(THURSDAY_9AM)}
+    )
+    tick()
+    assert mail.sent == []
+    assert queued_rows(db)[0]["last_error"] == "no longer relevant"
+
+
+def test_a_late_window_taken_away_since_it_was_queued_is_skipped(db, clock, mail):
+    sunday_midnight = datetime(2026, 10, 12, 8, 0, tzinfo=UTC)
+    db.rows("assignments")[:] = [assignment(accept_until=sunday_midnight)]
+    clock.wall = datetime(2026, 10, 11, 17, 0, tzinfo=UTC)
+    run()
+    db.rows("assignments")[0]["accept_until"] = None
+    tick()
+    assert mail.sent == []
+
+
 def test_a_window_that_closed_before_it_was_sent_is_skipped(db, clock, mail):
     run()
     clock.wall = DUE_AT
