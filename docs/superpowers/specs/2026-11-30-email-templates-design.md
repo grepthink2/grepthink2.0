@@ -41,7 +41,10 @@ that lives in `design/` would never reach it: `design/` is frozen.
 
 ### Anti-goals
 
-- A template that looks right in Apple Mail and broken in Gmail or classic Outlook. Gmail is most readers.
+- A heavy email. No band, card, border, shadow, background image or web font, one small image, and HTML a
+  fraction of Gmail's 102 KB clip (section 5.3, "Weight").
+- A template that looks right in Apple Mail and broken in Gmail, which is most readers. Classic Outlook must be
+  readable and in order, with square corners and its own font, not identical.
 - A colour, size or spacing written as a number that is not a token's value.
 - A link that changes something when it is opened, or anything that tracks the reader.
 - A preview card that shows something the backend would not send: the cards render the real templates.
@@ -74,10 +77,18 @@ that lives in `design/` would never reach it: `design/` is frozen.
 - **Emails 10 and 11 are one Supabase template.** GoTrue has one "Change email address" template; under secure
   email change it sends that template to both addresses, and nothing in its data says which one is reading.
 - **`--gt-text-link` is `--gt-blue-600` now** (`#1B57D6`, 6.2:1), so brief §3's link rule is the link token.
-- **Tokens with no email equivalent:** no letter-spacing token, no dark canvas token. Section 5.3 says how each
-  gap is filled without a raw value.
-- **Logo:** `frontend/src/assets/grepthink l logo.svg`, 1920 × 540, two fills (`#006837` for the mascot and
-  wordmark, `#fff` for details). `rsvg-convert` is on the maintainer's machine.
+- **Tokens with no email equivalent:** no letter-spacing token. Section 5.3 says how the gap is filled without a
+  raw value. The `--gt-dark-*` tokens are `rgba()` values whose contrast is measured on `--gt-dark-surface`, so
+  the dark page must be that surface.
+- **Logo:** `frontend/src/assets/grepthink-mark.svg` is the mascot alone (viewBox 304 × 407, `#006837` with
+  `#fff` details); `grepthink l logo.svg` adds the wordmark (1920 × 540). `rsvg-convert` is on the maintainer's
+  machine.
+- **The kit's large Button** is 48px tall with 32px side padding and 16px type (`Button.scss`, `.gt-button--lg`),
+  and 44px is its floor on touch screens. The email's button takes those numbers.
+- **The brief's unmarked decisions are the maintainer's.** Two are changed here on the maintainer's later
+  instruction that the emails be extremely modern and lightweight (2026-11-30): §2.1's white card on the grey
+  canvas becomes a white page with no card, and §2.3's green band (a ⚑) is not taken. §2.5's URL under the
+  button stays.
 - **Settings has no URL.** `/app/settings` redirects to Home; `openSettings('email')` opens the modal from code.
 
 ## 4. Approaches
@@ -113,7 +124,7 @@ that lives in `design/` would never reach it: `design/` is frozen.
 | `backend/tests/emails/` | its tests |
 | `frontend/design-system/emails/` | committed renders: `<email>/<case>.html`, `<email>/<case>.txt`, `index.json` (generated) |
 | `frontend/scripts/design-system/emails.mjs` | turns the renders into cards |
-| `frontend/public/email/` | the logo PNG (served at `https://www.grepthink2.com/email/…`) |
+| `frontend/public/email/` | the mark PNG (served at `https://www.grepthink2.com/email/…`) |
 | `supabase/email-templates/` | `confirm-signup.html`, `reset-password.html`, `change-email.html` (generated), and a `README.md` with each subject and where to paste it |
 | `frontend/design-system/README.md` | the brand book's new Email section |
 | `docs/agents/backend.md`, `docs/agents/frontend.md` | how to add an email; what a sync owns |
@@ -125,17 +136,20 @@ Nothing under `design/`. The brief's `NOTES.md` and handoff README are this spec
 - **`render.py`**: `render_email(name, data, *, recipient_email=None, unsubscribe_url=None) -> Rendered`.
   Adds `app_url` (`frontend_url()`), `image_url` (the canonical host, a constant, never `frontend_url()`: a
   preview deploy's URL would break images in mail that outlives it), and the footer's values. Subject and
-  preheader are blocks of the email's own template, so all of an email's copy is in one file. Raises on a
-  missing required key (a bug, which fails the outbox row as today) and renders a fallback for a missing
-  optional one.
+  preheader are blocks of the email's `.txt` template, which is not autoescaped: a subject is a header, so
+  "CSE 115A & B" must reach it as typed, and the HTML template receives both as values and escapes them into
+  `<title>` and the preheader. Both are collapsed to one line (a class name is typed by a person, and a line
+  break in a subject is a header injection). The environment uses `StrictUndefined`, so a missing required key
+  raises (a bug, which fails the outbox row as today); a template tests an optional key before using it. The
+  sanitizer's output is the only value passed as safe markup.
 - **`templates/`**: `_layout.html`, `_layout.txt`, `_parts.html` (macros: `button`, `secondary_button`,
   `link`, `code`, `access_code`, `facts`, `item_row`, `note`, `divider`, `footer`), `_parts.txt`, then one
   `<name>.html` and `<name>.txt` per email: `class_invite_new`, `class_invite_member`, `custom_invite`,
   `document_finalized`, `school_email_code`, `contact_message`, `issue_report`, `deadline_reminder`,
   `message_digest`, and `supabase_confirm_signup`, `supabase_reset_password`, `supabase_change_email`.
 - **`tokens.py`**: every value the templates use, as `{token name: literal}` (`"gt-green-500": "#018156"`), and
-  `LAYOUT` for the few structural numbers that are not tokens (the 600px frame, the logo's 160 × 45, the item
-  mark's 40px, the facts label column's 35%). Templates read `tok["gt-green-500"]`; a literal in a template is
+  `LAYOUT` for the few structural numbers that are not tokens (the 560px column, the mark's 32px, the button's
+  48px height from the kit's large Button, the initials' 32px, the facts label column's 35%). Templates read `tok["gt-green-500"]`; a literal in a template is
   refused by a test (below).
 - **`sanitize.py`**: an allowlist pass over the custom-invite composer's HTML with `html.parser` (no new
   dependency): `p div br ul ol li strong b em i u a span`, `href` only for `https:`, `http:` and `mailto:`,
@@ -157,10 +171,15 @@ Nothing under `design/`. The brief's `NOTES.md` and handoff README are this spec
 
 - every literal in `tokens.py` equals its token in `frontend/src/styles/tokens/*.css`, following `var()`
   aliases;
-- no colour (`#…`, `rgb(…)`) appears in a template file, and every colour in every rendered sample is a
-  `tokens.py` value;
+- no colour (`#…`, `rgb(…)`, `rgba(…)`) appears in a template file, and every colour in every rendered sample
+  is a `tokens.py` value;
+- weight: every sample is under 20 KB of HTML, and the layout with an empty body under 5 KB; one `<style>`
+  block under 1 KB; at most one `<img>`; no conditional comment (`<!--[if`), VML, `background` image or
+  `@font-face`; layout tables nest two deep at most; the mark PNG is under 4 KB;
+- the subject: a class name holding `&` and a line break gives a one-line subject with a literal `&`, and an
+  escaped `<title>`;
 - the committed renders and Supabase files equal a fresh render;
-- per sample: under 100 KB; one `<h1>`; `lang="en"`; `<title>` equals the subject; every layout `<table>` has
+- per sample: one `<h1>`; `lang="en"`; `<title>` equals the subject; every layout `<table>` has
   `role="presentation"`; every `<img>` has `width`, `height` and `alt`; no `<script>`, `<form>`, `<iframe>`,
   `<svg>`, `position`, `display:flex`/`grid`, `var(`; every link `https:` or `mailto:` (the samples use an
   `https` app URL); no tracking parameter (`utm_`); no raw Cf or Cc character (the preheader filler is
@@ -173,46 +192,51 @@ Nothing under `design/`. The brief's `NOTES.md` and handoff README are this spec
 
 ### 5.3 The layout and the parts
 
-All values below are token literals unless marked LAYOUT. Weights 400 and 600 only.
+The look is a plain white page: a small mark and the name, the message in the reader's own font size, one
+button, and a footer in fine print. Nothing frames the message. All values below are token literals unless
+marked LAYOUT. Weights 400 and 600 only.
 
 | Part | Values |
 | --- | --- |
-| Document | `<!doctype html>`, `lang="en"`, `<meta name="color-scheme" content="light dark">` and `supported-color-schemes`, `<title>` = subject, MSO ghost tables for the 600px frame in classic Outlook |
-| Preheader | hidden `div` (`display:none; max-height:0; overflow:hidden; mso-hide:all`), then filler written as `&#847;&zwnj;&nbsp;` entities so body text stays out of the inbox row |
-| Canvas | `--gt-canvas` `#EEEEEE`; outer table 100%, inner `width="600"` with `max-width:600px; width:100%` (LAYOUT); padding `--gt-space-lg` 24px top, `--gt-space-md` 16px at the sides on a phone |
-| Brand band | `--gt-green-500` `#018156`, the top of the card, radius `--gt-radius-md` 10px on the top corners (square in Outlook); padding `--gt-space-lg` 24px × `--gt-space-xl` 32px; the white logo PNG at 160 × 45 (LAYOUT), `alt="GrepThink"` styled white, `--gt-text-h3` 20px, 600, so images-off still shows the name |
-| Card | `--gt-surface` `#FFFFFF`, 1px `--gt-border-subtle` `#E0E0E0`, radius `--gt-radius-md` on the bottom corners; padding `--gt-space-xl` 32px, `--gt-space-lg` 24px on a phone |
+| Document | `<!doctype html>`, `lang="en"`, `<meta name="color-scheme" content="light dark">` and `supported-color-schemes`, `<title>` = subject. One `<style>` block holding only the dark rules and one phone rule. No conditional comments, VML or ghost tables: the column's `width="560"` attribute is what classic Outlook reads, and `max-width:560px; width:100%` what the others read |
+| Preheader | hidden `div` (`display:none; max-height:0; overflow:hidden; mso-hide:all`), then filler written as `&#847;&zwnj;&nbsp;` entities so body text stays out of the inbox row, only as much as fills the row (under 1 KB) |
+| Page | `--gt-surface` `#FFFFFF`, edge to edge: no canvas, card, border or shadow. One centred column, 560px at most (LAYOUT) and fluid below it; padding `--gt-space-xl` 32px top and bottom and `--gt-space-lg` 24px at the sides, at every width |
+| Brand row | the mark, 32 × 32 (LAYOUT), then "GrepThink" as text: `--gt-text-body-lg` 16px / 600 / `--gt-text-primary`, `--gt-space-sm` 8px from the mark, both on one line (`vertical-align:middle`, no table). `--gt-space-xl` 32px under it. The mark is decoration (`alt=""`): the name is the text, so nothing is lost with images off |
 | Type | sans stack of brief §3 with `Arial` named, Poppins named but never loaded: a Google Fonts link or `@font-face` would make a third-party request each time the email is opened, which the no-tracking rule forbids, so Poppins shows only where it is installed and the design is drawn for Arial and Roboto; `<h1>` `--gt-text-h2` 24px / `--gt-leading-snug` 1.4 / 600 / `--gt-text-primary` `#303030`; body `--gt-text-body-lg` 16px / `--gt-leading-normal` 1.5 / `--gt-text-primary`; secondary lines `--gt-text-secondary` `#424242`; fine print `--gt-text-body` 14px `--gt-text-tertiary` `#616161`; paragraph gap `--gt-space-md` 16px |
 | Link | `--gt-text-link` `#1B57D6`, underlined; long URLs `word-break:break-all` |
-| Button | a table cell: `--gt-primary` `#018156`, label `--gt-text-inverse` white, 16px / 600, padding `--gt-space-md` 16px × `--gt-space-lg` 24px (12px is not a token), line height 1.5 → 56px tall; radius `--gt-radius-sm` 7px (square in classic Outlook, no VML); full width under 480px through the `<style>` block, left-aligned otherwise. Under it, 14px tertiary: "Or open this link:" and the URL as a link on its own line |
+| Button | a table cell: `--gt-primary` `#018156`, label `--gt-text-inverse` white, 16px / 600; 48px tall and 32px at the sides (LAYOUT, the kit's large Button); radius `--gt-radius-sm` 7px (square in classic Outlook); at its own width, left-aligned, and full width under 480px through the `<style>` block. `--gt-space-lg` 24px above it. Under it, one line of fine print: "Or open this link:" and the URL as a link |
 | Secondary button | the same cell on `--gt-surface` with 1px `--gt-border-control` `#858585`, label `--gt-green-700` `#016547` |
-| Code (verification) | Fira Code stack with `Consolas, 'Courier New'` named; `--gt-text-h1` 32px / 600 / `--gt-text-primary`; letter spacing `--gt-space-xs` 4px (a spacing token, the closest honest value); on `--gt-surface-sunken` `#EEEEEE`, 1px `--gt-border`, radius `--gt-radius-sm`, padding `--gt-space-md` × `--gt-space-lg`; plain text in a table cell, so a long press selects only the code |
+| Code (verification) | Fira Code stack with `Consolas, 'Courier New'` named; `--gt-text-h1` 32px / 600 / `--gt-text-primary`; letter spacing `--gt-space-xs` 4px (a spacing token, the closest honest value); on `--gt-surface-sunken` `#EEEEEE`, no border, radius `--gt-radius-sm`, padding `--gt-space-md` × `--gt-space-lg`; plain text in a table cell, so a long press selects only the code |
 | Access code | the same stack at 16px / 600 on `--gt-surface-sunken`, padding `--gt-space-xs` × `--gt-space-sm`, radius `--gt-radius-sm`, inline |
-| Facts | a two-column table, label 14px tertiary 400 at 35% (LAYOUT), value 16px primary; rows `--gt-space-sm` 8px apart; a value wraps, never widens the frame |
-| Item row | a leading 40px mark (LAYOUT): for an assignment a date block (`--gt-primary-soft` `#E6F4EF`, `--gt-green-700` text, weekday 12px over the day 16px/600); for a conversation a circle of initials in white on the `--gt-avatar-*` slot `hashColor` picks, or `#` for a channel. Then the title 16px/600, a meta line 14px secondary, and a trailing text link ("Open", "Reply") named for screen readers ("Reply to Team Falcon"). Rows separated by 1px `--gt-border-subtle` |
-| Note | a calm callout: `--gt-surface-muted` `#FAFAFA`, a 4px (`--gt-space-xs`) left rule, padding `--gt-space-md`, radius `--gt-radius-sm`; the rule `--gt-primary` for information, `--gt-warning` `#B26A00` with a bold "Late window" label for a late window, so colour never carries it alone |
-| Divider | 1px `--gt-border-subtle`, `--gt-space-lg` above and below |
-| Footer | on the canvas under the card, 12px `--gt-text-caption` / 1.5 / `--gt-text-tertiary` (5.1:1 on the canvas). Transactional: why it came ("You got this because …"), "Sent to {recipient_email}", "Questions? Contact us" → `/contact`, and "GrepThink". Category: the same, plus "Turn off {category label}" → `{unsubscribe_url}` and "Email settings" → `/app/settings/email` |
+| Facts | a two-column table with no rules: label 14px tertiary 400 at 35% (LAYOUT), value 16px primary; rows `--gt-space-sm` 8px apart; a value wraps, never widens the column |
+| Item row | the title 16px/600, a meta line 14px secondary, and a trailing text link ("Open", "Reply") named for screen readers ("Reply to Team Falcon"). A conversation's row leads with a 32px circle (LAYOUT) of initials in white on the `--gt-avatar-*` slot `hashColor` picks, or `#` for a channel; an assignment's row has no mark, its date being the meta line. Rows separated by 1px `--gt-border-subtle` |
+| Note | a 4px (`--gt-space-xs`) left rule and `--gt-space-md` of padding beside it, no fill; the rule `--gt-primary` for information, `--gt-warning` `#B26A00` with a bold "Late window" label for a late window, so colour never carries it alone |
+| Divider | 1px `--gt-border-subtle` `#E0E0E0`, `--gt-space-lg` above and below |
+| Footer | after a divider, 12px `--gt-text-caption` / 1.5 / `--gt-text-tertiary` (6.2:1 on white). Transactional: why it came ("You got this because …"), "Sent to {recipient_email}", "Questions? Contact us" → `/contact`. Category: the same, plus "Turn off {category label}" → `{unsubscribe_url}` and "Email settings" → `/app/settings/email` |
+
+**Weight.** An email is one outer table that centres the column and one row per part; a part that needs columns
+(facts, an item row, the button) is one table inside it, never deeper. The only image is the mark. A typical
+email is 6 to 10 KB of HTML, against Gmail's 102 KB clip; the tests hold every sample under 20 KB (section 5.2).
 
 **Dark mode.** Light is the design. Then:
 
-- *Apple Mail and iOS Mail* honour `prefers-color-scheme`. The `<style>` block's dark rules: canvas
-  `--gt-gray-900` `#1C1C1C`, card `--gt-dark-surface` `#14291F`, text `--gt-dark-text` `#F4F7F5`, secondary
-  and fine print `--gt-dark-text-muted`, links `--gt-dark-link` (`--gt-blue-300`), hairlines
-  `--gt-dark-hairline`, code and access code on `--gt-dark-fill`. The band and the button keep
-  `--gt-green-500` (white on it is 4.91:1 in both schemes).
-- *Gmail's apps* invert colours they judge light and leave dark ones. The band is a solid mid-dark green with a
-  white logo on a transparent PNG, so it survives either way; no text is lighter than `--gt-gray-600`, so
-  nothing inverts to nothing.
-- *Outlook* inverts in part; the same two choices cover it.
+- *Apple Mail and iOS Mail* honour `prefers-color-scheme`. The `<style>` block's dark rules: page
+  `--gt-dark-surface` `#14291F`, text `--gt-dark-text` `#F4F7F5`, secondary and fine print
+  `--gt-dark-text-muted`, links `--gt-dark-link` (`--gt-blue-300`), hairlines `--gt-dark-hairline`, code and
+  access code on `--gt-dark-fill`. The button keeps `--gt-green-500` (white on it is 4.91:1 in both schemes).
+- *Gmail's apps* darken a white page and lighten its text themselves, and leave a mid-dark solid alone: the
+  button stays green, and the mark carries its own green tile, so it reads on any background. No text is
+  lighter than `--gt-gray-600`, so nothing inverts to nothing.
+- *Outlook* inverts in part; the same choices cover it.
 
 ### 5.4 Images
 
-One file: `frontend/public/email/logo-on-green@2x.png`, 320 × 90, exported from the repo's SVG with the mascot
-and wordmark fill set to white and the detail fill set to `--gt-green-500` (so the details read as cut-outs on
-the band), transparent elsewhere, by `rsvg-convert` from a recoloured copy made by a small script in
-`backend/app/emails/` (`python -m app.emails.logo`), so a new logo is one command. Shown at 160 × 45. Every email
-reads right with it blocked: the alt text is the brand name in the band's white type.
+One file: `frontend/public/email/mark@2x.png`, 64 × 64, shown at 32 × 32: a `--gt-green-500` square with
+`--gt-radius-sm` corners (transparent outside them) and the mascot of `grepthink-mark.svg` centred on it, its
+body white and its details the tile's green so they read as cut-outs. `python -m app.emails.logo` writes a
+recoloured SVG and runs `rsvg-convert`, so a new mark is one command. Because the tile is opaque, no client's
+dark mode can put the mascot on a background it cannot be read on. It is the artwork a BIMI mark would use, if
+the maintainer takes that up later.
 
 ### 5.5 The emails
 
@@ -333,20 +357,21 @@ No hard wrapping.
 (`{{ .Email }}`, the link), so the files hold Go template syntax and nothing else does. Before writing them,
 the builder reads DEV's current templates (`scripts/supabase.sh dev` against the Management API's auth config,
 read-only) and keeps each link exactly as DEV builds it today; PROD's are read only with the maintainer's
-leave. `supabase/email-templates/README.md` lists each file, its subject and its dashboard slot. The maintainer
+leave. If the CLI cannot read them, the builder asks the maintainer to paste the three link lines.
+`supabase/email-templates/README.md` lists each file, its subject and its dashboard slot. The maintainer
 pastes them into DEV, checks each by triggering it, then PROD. The PR changes neither dashboard.
 
 ### 5.8 The cards
 
 - **Renders.** `frontend/design-system/emails/<email>/<case>.html` and `.txt`, and `index.json`, written by
-  `previews.py`. The logo `src` is replaced by a data URI of the same PNG in the card only (the canonical URL
+  `previews.py`. The mark's `src` is replaced by a data URI of the same PNG in the card only (the canonical URL
   serves nothing until the PNG deploys, and the artifact has no network guarantee).
 - **Folders.** One card per email and one for the parts, named `Email` + the email in PascalCase
   (`EmailClassInviteNew`, …, `EmailParts`): 13 cards, as 10 and 11 share one. No name collides with a kit export,
   and the check refuses one that does.
 - **`preview.html`.** Line 1 `<!-- @dsCard group="Email" height=N -->`, then a document with `#ds-preview`
   and one script. The script holds the case renders as strings and mounts the selected one in a shadow root,
-  so its `<style>` block stays inside. Controls: Case, Width (600 / 375), Look (Light / Apple Mail dark /
+  so its `<style>` block stays inside. Controls: Case, Width (560 / 375), Look (Light / Apple Mail dark /
   Gmail dark, the last a simulation: an invert filter with images re-inverted, labelled as such), Images (on /
   off: `img` swapped for its alt text), Font (the stack as sent, which shows the system font, / Arial, as Gmail and Outlook show it), and Plain text
   beside the email. Above the email, its inbox row: From "GrepThink", the subject, the preheader. The parts card
@@ -371,7 +396,7 @@ pastes them into DEV, checks each by triggering it, then PROD. The PR changes ne
 ## 6. Order of work
 
 1. The module: tokens and their test, layout and parts, the parts' samples.
-2. The logo PNG.
+2. The mark PNG.
 3. Emails 1 to 7, then 12 and 13, then the Supabase three; samples and plain text with each.
 4. `previews.py`, the committed renders, the Supabase files, the module's tests.
 5. The cards: `emails.mjs`, the check, the brand book, `docs/agents/*`.
@@ -387,32 +412,34 @@ pastes them into DEV, checks each by triggering it, then PROD. The PR changes ne
 | # | Brief | Call |
 | --- | --- | --- |
 | 1 | §2.2 no marketing gradients or `--gt-mkt-*` | Taken. |
-| 2 | §2.3 green band, white logo | Taken (question 1). |
+| 2 | §2.3 green band, white logo | Not taken: a white page with the mark on its own green tile (question 1). |
 | 3 | §2.7 no Gmail schema.org actions | Taken. |
 | 4 | §2.11 commit Supabase's templates | Taken: generated into `supabase/email-templates/`. |
 | 5 | §3 body at 16px | Taken. |
 | 6 | §3 links `--gt-blue-600`, underlined | Taken: that is `--gt-text-link` now. |
-| 7 | §3 full-width button on a phone | Taken, under 480px, through the `<style>` block; left-aligned at its own width where the block is dropped. |
+| 7 | §3 full-width button on a phone | Taken, under 480px, through the `<style>` block; left-aligned at its own width where the block is dropped. It is the block's only phone rule. |
 | 8 | §3 Apple Mail dark variant | Taken (section 5.3). |
 | 9 | §3 no exclamation marks or emoji; subject needn't say GrepThink | Taken. |
 | 10 | §5 reminder progress ("2 of 4 teammates") | Left out: it needs each draft's per-teammate completeness, read per recipient at send time, and the reminder already says what is open. Worth adding when the reminder kind is built if TAs ask. |
 | 11 | §5 restyle `/unsubscribe` only if it does not match | It does not match (it sits on the marketing gradient), but the restyle waits (question 8). |
-| 12 | §5 the square inbox mark | Deferred with BIMI (non-goals). BIMI wants SVG Tiny PS, not a PNG, and a paid certificate for Gmail; the mark is an hour's work once the maintainer says yes. |
+| 12 | §5 the square inbox mark | Deferred with BIMI (non-goals). BIMI wants SVG Tiny PS, not a PNG, and a paid certificate for Gmail; the email's own mark (section 5.4) is the same artwork, so it is an hour's work once the maintainer says yes. |
 | 13 | §6 email 2's button "Open {class}" → `/login` | Taken, → `/app/home`, which passes through `/login` when signed out and returns; access code dropped (question 4). |
 | 14 | §6 email 3's sign-up token as the button | Taken (question 5). |
 | 15 | §6 "See your deadlines" for several items | Taken, → `/app/home` (the schedule card). |
 | 16 | §6 "Email settings" link | Taken, → `/app/settings/email`, a route that lands with the first category email (question 7). |
 | 17 | §7 `recipient_email` for a "Sent to" line | Taken. |
 | 18 | §7 the reminder's and digest's proposed fields | Taken, with section 9's additions. |
-| 19 | §8 initials, not photos | Taken. |
+| 19 | §8 initials, not photos | Taken, for conversations. An assignment's row has no leading mark: its date is in the meta line, and a date block is weight the row does not need. |
 | 20 | §9 a new backend module | Taken: `backend/app/emails/`. |
 | 21 | §4 emails 6 and 7 plainer, in the layout | Taken. |
 
 ## 8. Answers to the brief's questions (§11)
 
-1. **Band or white?** The green band with the white logo. A white header has nothing for a forced dark mode to
-   hold: Gmail's apps turn it dark, and a green logo on a dark grey is 2.6:1. A solid mid-dark green band is
-   the kind of colour forced dark modes leave alone, and a white logo on it is 4.91:1. The real-client pass
+1. **Band or white?** White, with neither the band nor a logo image on it. The brief's worry about a green
+   logo on white is right: Gmail's apps turn a white header dark, and the green mascot on dark grey is 2.6:1. The
+   band answers it with a heavy block at the top of every email. The mark on its own small green tile answers it
+   with 32 pixels: the tile is opaque, so the mascot is white on `--gt-green-500` whatever the client does to the
+   page, and the name beside it is text, which every dark mode recolours correctly. The real-client pass
    (section 12) confirms it.
 2. **Message text in the digest?** No: who wrote, how many, and whether it mentions you. A digest lands on lock
    screens and shared laptops, the words are a classmate's (sometimes about a grade or a teammate), and the
@@ -429,8 +456,8 @@ pastes them into DEV, checks each by triggering it, then PROD. The PR changes ne
    through `/login` when signed out), to land with the reminder kind. A class has no page of its own, so
    email 2 opens Home; selecting the class from a link is a later change if it is wanted.
 8. **The unsubscribe page** works and its flow is right (check, confirm, done, invalid, unavailable). It sits on
-   the landing page's gradient, which the emails avoid. Restyle it onto the canvas with the same green band and
-   a kit Card and Button when the first category email ships; that pull request owns its look.
+   the landing page's gradient, which the emails avoid. Restyle it onto a plain page with the same mark and name
+   and a kit Button when the first category email ships; that pull request owns its look.
 
 ## 9. What the reminder and digest need
 
@@ -492,9 +519,13 @@ In this pull request (the maintainer's answer, 2026-11-30). Afterwards every ema
 - Jinja2 as a new dependency (section 4.1), and committed renders as the cards' source (4.2).
 - The canonical image host as a constant, not `frontend_url()`.
 - Poppins named but not loaded, so no email makes a third-party request.
-- The button's 56px height (16px × 24px padding), since 12px is not a token.
+- The look: a white page with no card, band or canvas, which changes the brief's §2.1 and §2.3 (section 3).
+- The mark on a green tile with the name as text, in place of the logo lockup.
+- No Outlook-only markup, so classic Outlook shows square corners and its own font.
+- The button at the kit's large size (48px), and the column at 560px.
+- No date block on an assignment's row.
 - Letter spacing for the code taken from `--gt-space-xs`.
-- The dark canvas `--gt-gray-900` with the card on `--gt-dark-surface`.
+- The weight limits: 20 KB a sample, one image, one `<style>` block.
 - Subjects: `Join {class_name}`, `{code} is your school email code`, `Contact: {name}`, `Issue #{n}: {title}`.
 - Supabase emails 10 and 11 as one template, and keeping DEV's current link form over the brief's
   `{{ .ConfirmationURL }}`.
@@ -532,6 +563,12 @@ In this pull request (the maintainer's answer, 2026-11-30). Afterwards every ema
 - **One template bug now reaches every email,** since all of them share the layout. A render that raises
   fails the outbox row, which the dispatcher records, and a direct sender's request fails with it. The per-kind
   dispatch tests, the structural tests over every sample and the real-sender pass are the guard.
+- **The mark's URL serves nothing until the frontend that holds it is deployed.** Between the merge into `beta`
+  and the release to `main`, an email sent from DEV shows the name without the mark. Nothing reads wrong: the
+  name is text.
+- **A long custom invite can pass the weight limit,** since its body is the instructor's. The layout adds under
+  5 KB to it; the builder checks the composer's existing length limit keeps the whole under Gmail's clip, and
+  adds one if there is none.
 - **Gmail's dark mode differs by app and version.** The simulation is an approximation, labelled as one; the
   real-client pass in section 12 is the evidence.
 - **Supabase's dashboards drift from the committed files.** The README says the files are the source; a later
