@@ -198,7 +198,7 @@ def test_the_subjects() -> None:
             "not-filed",
         ): "Issue (not filed): Roster import skips rows with two addresses",
         ("deadline_reminder", "tonight"): "TSR 3 closes tonight",
-        ("deadline_reminder", "late-window"): "Late submissions for TSR 3 close Saturday",
+        ("deadline_reminder", "late-window"): "Late submissions for TSR 3 close tonight",
         ("deadline_reminder", "several"): "3 deadlines close soon",
         ("message_digest", "one-conversation"): "2 unread messages",
         ("message_digest", "nine-conversations"): "31 unread messages",

@@ -114,7 +114,11 @@ _EMAILS = (
         title="Deadline reminder",
         card="EmailDeadlineReminder",
         kind="outbox",
-        when="A student with something open, before it closes. Designed; no producer sends it yet.",
+        when=(
+            "A student who has not submitted a TSR, feedback form or interest form, at 9 AM school "
+            "time on the day it closes, and again before a late window closes. Off until "
+            "EMAIL_DEADLINE_REMINDERS is on."
+        ),
         required=("items",),
         category="reminders",
     ),
@@ -123,7 +127,10 @@ _EMAILS = (
         title="Unread message digest",
         card="EmailMessageDigest",
         kind="outbox",
-        when="Someone whose messages have waited over an hour, once a day at most. Designed; no producer sends it yet.",
+        when=(
+            "Someone whose unread messages have waited over an hour, once a day at most, between "
+            "8 AM and 9 PM their time. Off until EMAIL_MESSAGE_DIGESTS is on."
+        ),
         required=("total_unread", "conversations"),
         optional=("more_count",),
         category="digests",

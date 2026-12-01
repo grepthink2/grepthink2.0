@@ -3,7 +3,7 @@ GrepThink
 TSR 3 closes tomorrow
 
 CSE 115A · Team Falcon
-Closes: Friday, Oct 9, 11:59 PM PT
+Closes: Friday, Oct 9, 11:59 PM PDT
 
 Open TSR 3:
 https://www.grepthink2.com/app/assignments/a1
