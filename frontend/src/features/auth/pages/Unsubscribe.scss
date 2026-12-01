@@ -1,97 +1,78 @@
 @use '@styles/index.scss' as *;
 
-// The same card as AuthConfirm (the other signed-out page that answers an emailed link).
+// A plain page, as the emails that link here are: the mark and the name, then the message, on the
+// surface colour with no card. The column is the emails' width.
 .unsubscribe {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   min-height: 100vh;
+  box-sizing: border-box;
+  padding: var(--gt-space-xl) var(--gt-space-md);
+  background-color: var(--gt-surface);
+  color: var(--gt-text-primary);
+  font-family: var(--gt-font-sans);
 
-  &__card {
-    background-color: $background;
-    border-radius: $border-radius-lg;
-    padding: ($spacing-xl + $spacing-md) $spacing-xxl;
-    width: min(480px, calc(100vw - 2rem));
-    box-sizing: border-box;
-    text-align: center;
+  &__column {
+    max-width: 560px;
+    margin: 0 auto;
+  }
 
-    @media (max-width: 600px) {
-      padding: $spacing-xl $spacing-lg;
-    }
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: var(--gt-space-sm);
+    margin: 0 0 var(--gt-space-xl);
+    font-size: var(--gt-text-body-lg);
+    font-weight: var(--gt-weight-semibold);
+  }
+
+  &__mark {
+    display: block;
+    border-radius: var(--gt-radius-sm);
   }
 
   // The heading takes focus after an action (see Unsubscribe.tsx): it is as wide as its text, so the
-  // focus ring wraps the words and not the whole card, and the radius rounds the ring.
+  // focus ring wraps the words and not the whole column, and the radius rounds the ring.
   &__title {
     width: fit-content;
     max-width: 100%;
-    font-family: $primary-font;
-    font-size: $font-size-header;
-    font-weight: $font-weight-semibold;
-    color: $text-primary;
-    margin: 0 auto 12px;
-    border-radius: $border-radius-sm;
+    margin: 0 0 var(--gt-space-md);
+    font-size: var(--gt-text-h2);
+    line-height: var(--gt-leading-snug);
+    font-weight: var(--gt-weight-semibold);
+    border-radius: var(--gt-radius-sm);
   }
 
   &__text {
-    font-family: $primary-font;
-    font-size: $font-size-base;
-    color: $text-secondary;
     margin: 0;
+    font-size: var(--gt-text-body-lg);
+    line-height: var(--gt-leading-normal);
+    color: var(--gt-text-secondary);
   }
 
-  &__button {
-    display: block;
-    width: 100%;
-    margin-top: 20px;
-    padding: 12px;
-    background-color: $primary-color;
-    color: $white;
-    border: none;
-    border-radius: $border-radius-sm;
-    font-family: $primary-font;
-    font-size: $font-size-base;
-    font-weight: $font-weight-medium;
-    cursor: pointer;
-    @include gt-transition-medium(background-color);
-
-    &:hover:not(:disabled) {
-      background-color: $primary-hover;
-    }
-
-    &:disabled {
-      background-color: $disabled-bg;
-      cursor: not-allowed;
-      opacity: 0.7;
-    }
+  &__actions {
+    margin-top: var(--gt-space-lg);
   }
 
-  // --gt-error-text, not --gt-error: the red itself is under 4.5:1 on the soft red.
   &__error {
-    font-family: $primary-font;
-    font-size: $font-size-base;
-    color: $error-text;
-    background-color: var(--gt-error-soft);
-    padding: 12px;
-    border-radius: 8px;
-    margin: 16px 0 0;
+    margin-top: var(--gt-space-md);
   }
 
-  // --gt-info-text, not the accent blue: the accent is under 4.5:1 on this gray.
+  // --gt-text-link on the surface: the emails' link colour.
   &__link {
     display: inline-block;
-    margin-top: 20px;
-    padding: $spacing-sm;
-    color: var(--gt-info-text);
-    font-family: $primary-font;
-    font-size: $font-size-base;
-    font-weight: $font-weight-medium;
+    margin-top: var(--gt-space-lg);
+    padding: var(--gt-space-xs) 0;
+    color: var(--gt-text-link);
+    font-size: var(--gt-text-body);
     text-decoration: underline;
 
     &:hover {
       text-decoration-thickness: 2px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    &__actions .gt-button {
+      width: 100%;
     }
   }
 }
