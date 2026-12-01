@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Issue #413: Burnup chart shows a flat line after the sprint&#39;s dates are edited mid-sprint</title>
+<style>
+@media (max-width:480px){.b{width:100%!important}.b a{display:block!important}}
+@media (prefers-color-scheme:dark){body,.pg{background:#14291F!important}.t{color:#F4F7F5!important}.s{color:rgba(255, 255, 255, 0.74)!important}.l{color:#6D9BFF!important}.h{border-color:rgba(255, 255, 255, 0.12)!important}.f{background:rgba(255, 255, 255, 0.08)!important}}
+</style>
+</head>
+<body style="margin:0;padding:0;background:#FFFFFF">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">From @jordan-ellis. Steps: 1. Start a sprint. 2. Mark three tasks done. 3. Edit the&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+<table role="presentation" class="pg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FFFFFF"><tr><td align="center" style="padding:32px 24px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px"><tr><td class="t" style="font-family:Poppins, -apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:1.5;color:#303030;text-align:left">
+<div style="margin:0 0 32px"><img src="https://www.grepthink2.com/email/mark@2x.png" width="32" height="32" alt="" style="border:0;vertical-align:middle"><span style="padding-left:8px;font-weight:600;vertical-align:middle">GrepThink</span></div>
+<h1 class="t" style="margin:0 0 16px;font-size:24px;line-height:1.4;font-weight:600;color:#303030">Burnup chart shows a flat line after the sprint&#39;s dates are edited mid-sprint</h1>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px">
+<tr><td class="s" width="35%" valign="top" style="padding:0 16px 8px 0;font-family:Poppins, -apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:1.5;color:#616161">GitHub user</td><td class="t" valign="top" style="padding:0 0 8px;font-family:Poppins, -apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:1.5;color:#303030;word-break:break-word"><a class="l" href="https://github.com/jordan-ellis" style="color:#1B57D6;text-decoration:underline;word-break:break-all">jordan-ellis</a></td></tr>
+<tr><td class="s" width="35%" valign="top" style="padding:0 16px 8px 0;font-family:Poppins, -apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:1.5;color:#616161">Email</td><td class="t" valign="top" style="padding:0 0 8px;font-family:Poppins, -apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:1.5;color:#303030;word-break:break-word"><a class="l" href="mailto:jordan.ellis@example.edu" style="color:#1B57D6;text-decoration:underline;word-break:break-all">jordan.ellis@example.edu</a></td></tr>
+<tr><td class="s" width="35%" valign="top" style="padding:0 16px 8px 0;font-family:Poppins, -apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif;font-size:14px;line-height:1.5;color:#616161">Issue</td><td class="t" valign="top" style="padding:0 0 8px;font-family:Poppins, -apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:1.5;color:#303030;word-break:break-word">#413</td></tr>
+</table>
+<div style="margin:16px 0;padding:0 0 0 16px;border-left:4px solid #018156">Steps:<br>1. Start a sprint.<br>2. Mark three tasks done.<br>3. Edit the sprint&#39;s end date to a week later.<br>4. Open the burnup.<br><br>The chart keeps the days before the edit but draws every later day at the same height, even after more tasks are done. Reloading does not help. The numbers under the chart are right.<br><br>Seen on the board at https://www.grepthink2.com/app/projects/3f6c1f0e-7f55-4f2b-9a1e-5d2b8f0c9a11/scrum?sprint=7c1b6d0a-0b3e-4c5c-8a61-0f7f6f0e2d55&amp;view=burnup in two browsers.</div><table role="presentation" class="b" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0"><tr><td align="center" bgcolor="#018156" style="background:#018156;border-radius:7px"><a href="https://github.com/example/grepthink/issues/413" style="display:inline-block;padding:12px 32px;font-family:Poppins, -apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:24px;font-weight:600;color:#FFFFFF;text-decoration:none">Open issue #413</a></td></tr></table>
+<p class="s" style="margin:8px 0 16px;font-size:14px;color:#616161">Or open this link: <a class="l" href="https://github.com/example/grepthink/issues/413" style="color:#1B57D6;text-decoration:underline;word-break:break-all">https://github.com/example/grepthink/issues/413</a></p>
+<p style="margin:0 0 16px">Reply to this email to answer the reporter.</p><div class="h" style="margin:24px 0;border-top:1px solid #E0E0E0;font-size:0;line-height:0">&nbsp;</div>
+<p class="s" style="margin:0;font-size:12px;line-height:1.5;color:#616161">Sent from the issue form on the Contact page.</p>
+</td></tr></table>
+</td></tr></table>
+</body>
+</html>

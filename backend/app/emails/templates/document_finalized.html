@@ -1,0 +1,13 @@
+{% extends "_layout.html" %}
+{% import "_parts.html" as p %}
+{% block body %}
+{{ p.h1(project_name ~ " finalized " ~ document_title) }}
+{% call p.para() %}
+{% if finalizer_name and finalized_at %}{{ finalizer_name }} finalized it on {{ finalized_at | when(timezone) }}.
+{% elif finalizer_name %}{{ finalizer_name }} finalized it.
+{% else %}The team finalized it on GrepThink.
+{% endif %}
+{% endcall %}
+{{ p.facts([("Team", project_name), ("Class", class_name), ("Document", document_kind), ("Finalized", (finalized_at | when(timezone)) if finalized_at else None)]) }}
+{{ p.button("Read " ~ document_title, link) }}
+{% endblock %}

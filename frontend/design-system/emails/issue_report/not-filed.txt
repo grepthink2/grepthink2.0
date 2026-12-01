@@ -1,0 +1,17 @@
+GrepThink
+
+Roster import skips rows with two addresses
+
+GitHub user: jordan-ellis
+https://github.com/jordan-ellis
+Email: jordan.ellis@example.edu
+Issue: Not filed on GitHub
+
+GitHub didn't take this report. File it by hand.
+
+Rows whose Email cell holds two addresses separated by a semicolon are skipped without a message.
+
+Reply to this email to answer the reporter.
+
+--
+Sent from the issue form on the Contact page.

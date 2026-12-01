@@ -1,0 +1,14 @@
+{% extends "_layout.txt" %}
+{% block subject %}Confirm your email{% endblock %}
+{% block preheader %}Confirm {{ email }} to finish creating your GrepThink account.{% endblock %}
+{% block reason %}You got this because someone signed up for GrepThink with this address.{% endblock %}
+{% block body %}
+Confirm your email
+
+Confirm {{ email }} to finish creating your GrepThink account.
+
+Confirm your email:
+{{ action_url }}
+
+Didn't sign up? Ignore this email and no account is made.
+{% endblock %}

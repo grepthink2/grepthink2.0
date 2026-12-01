@@ -117,12 +117,20 @@ def custom_job(job_id: str = JOB, emails=("ann@ucsc.edu", "bob@ucsc.edu"), **col
     )
 
 
+#: What a custom invite's payload says about the class it is sent for.
+ABOUT_THE_CLASS = {
+    "class_name": "CSE 115C",
+    "course_code": "ABCD1234",
+    "instructor_name": "Ina Structor",
+}
+
 CUSTOM_PAYLOAD = {
     "subject": "Welcome to CSE 115C",
     "body_text": "Hi!\nSee you in section.",
     "body_html": "<p>Hi!</p>",
     "cc": ["ta@ucsc.edu"],
     "bcc": ["records@ucsc.edu"],
+    **ABOUT_THE_CLASS,
 }
 
 
@@ -316,6 +324,7 @@ def test_a_job_queue_invite_stored_goes_out_once_it_is_due(db, clock):
         "body_html": "<p>Hi</p>",
         "cc": ["ta@ucsc.edu"],
         "bcc": [],
+        **ABOUT_THE_CLASS,
     }
     assert job_of(db, out["job_id"])["sent"] is True
 
@@ -355,7 +364,28 @@ def test_a_custom_job_without_html_or_copies(db):
         "body_html": None,
         "cc": [],
         "bcc": [],
+        **ABOUT_THE_CLASS,
     }
+
+
+def test_a_custom_job_for_a_class_that_is_gone_still_sends_the_instructors_words(db):
+    db.rows("classes").clear()
+    db.rows("pending_invites").append(job(emails=["ann@ucsc.edu"], subject="Hello", body="Hi"))
+    assert expand() == 1
+    [row] = db.rows("email_outbox")
+    assert row["payload"] == {
+        "subject": "Hello",
+        "body_text": "Hi",
+        "body_html": None,
+        "cc": [],
+        "bcc": [],
+    }
+
+
+def test_a_custom_job_reads_its_class_once_however_many_addresses_it_has(db):
+    db.rows("pending_invites").append(custom_job(emails=["ann@ucsc.edu", "bob@ucsc.edu"]))
+    assert expand() == 1
+    assert len([q for q in db.queries if q["table"] == "classes"]) == 1
 
 
 def test_a_standard_job_enrolls_the_accounts_and_queues_a_class_invite_each(db):
@@ -1012,8 +1042,8 @@ def test_before_the_migration_a_standard_job_still_enrolls_and_invites(db, mail)
 
     assert enrolled(db) == {SAM, KIM}
     assert sorted((m.to, m.subject) for m in mail.sent) == [
-        ("new@ucsc.edu", "Join CSE 115C on GrepThink"),
-        ("sam@gmail.com", "You've been added to CSE 115C on GrepThink"),
+        ("new@ucsc.edu", "Join CSE 115C"),
+        ("sam@gmail.com", "You've been added to CSE 115C"),
     ]
 
 
@@ -1059,15 +1089,16 @@ def test_one_tick_turns_due_jobs_into_sent_emails(db, mail, monkeypatch):
     assert (counts["expanded"], counts["claimed"], counts["sent"]) == (2, 3, 3)
     sent = {message.to: message for message in mail.sent}
     assert set(sent) == {"sam@gmail.com", "new@ucsc.edu", "ann@ucsc.edu"}
-    assert sent["sam@gmail.com"].subject == "You've been added to CSE 115C on GrepThink"
-    assert sent["new@ucsc.edu"].subject == "Join CSE 115C on GrepThink"
+    assert sent["sam@gmail.com"].subject == "You've been added to CSE 115C"
+    assert sent["new@ucsc.edu"].subject == "Join CSE 115C"
     custom = sent["ann@ucsc.edu"]
-    assert (custom.subject, custom.text, custom.cc, custom.bcc) == (
+    assert (custom.subject, custom.cc, custom.bcc) == (
         "Welcome to CSE 115C",
-        "Hi!\nSee you in section.",
         ("ta@ucsc.edu",),
         ("records@ucsc.edu",),
     )
+    assert "Hi!\nSee you in section." in custom.text
+    assert "From Ina Structor about CSE 115C" in custom.text
     assert {row["status"] for row in db.rows("email_outbox")} == {"sent"}
     assert (job_of(db, JOB)["sent"], job_of(db, JOB2)["sent"]) == (True, True)
     assert enrolled(db) == {SAM, KIM}

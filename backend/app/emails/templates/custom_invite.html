@@ -1,0 +1,19 @@
+{% extends "_layout.html" %}
+{% import "_parts.html" as p %}
+{% block body %}
+{% if instructor_name and class_name %}
+{% call p.secondary() %}From {{ instructor_name }} about {{ class_name }}{% endcall %}
+{% elif class_name %}
+{% call p.secondary() %}About {{ class_name }}{% endcall %}
+{% elif instructor_name %}
+{% call p.secondary() %}From {{ instructor_name }}{% endcall %}
+{% endif %}
+{{ p.h1(subject) }}
+<div>{{ message.html }}</div>
+{% if not message.had_signup and course_code %}
+{{ p.divider() }}
+{% call p.para() %}New to GrepThink? Create your account, then join with this access code: {{ p.access_code(course_code) }}{% endcall %}
+{{ p.button("Create your account", app_url ~ "/studentsignup") }}
+{% call p.para() %}Already have an account? Sign in, choose Join a class and enter the code.{% endcall %}
+{% endif %}
+{% endblock %}

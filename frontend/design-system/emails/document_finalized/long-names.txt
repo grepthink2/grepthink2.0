@@ -1,0 +1,19 @@
+GrepThink
+
+The Interdepartmental Scheduling and Room Allocation Platform Team finalized Sprint 4 report: authentication rework, calendar import, and the accessibility audit follow-ups
+
+Alexandria Montgomery-Fitzgerald finalized it on Friday, Nov 6, 11:59 PM PST.
+
+Team: The Interdepartmental Scheduling and Room Allocation Platform Team
+Class: CSE 115C: Software Design Project III, Sponsored Team Section
+Document: Sprint report
+Finalized: Friday, Nov 6, 11:59 PM PST
+
+Read Sprint 4 report: authentication rework, calendar import, and the accessibility audit follow-ups:
+https://www.grepthink2.com/app/projects/p2/documents/d4
+
+--
+You got this because you're The Interdepartmental Scheduling and Room Allocation Platform Team's Review TA in CSE 115C: Software Design Project III, Sponsored Team Section.
+Sent to sam.rivera@example.edu
+Questions? Contact us:
+https://www.grepthink2.com/contact

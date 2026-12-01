@@ -1,0 +1,16 @@
+GrepThink
+
+Confirm your email
+
+Confirm sam.rivera@example.edu to finish creating your GrepThink account.
+
+Confirm your email:
+https://www.grepthink2.com/auth/confirm?token_hash=pkce_3f6c1f0e7f554f2b9a1e5d2b8f0c9a11&type=signup
+
+Didn't sign up? Ignore this email and no account is made.
+
+--
+You got this because someone signed up for GrepThink with this address.
+Sent to sam.rivera@example.edu
+Questions? Contact us:
+https://www.grepthink2.com/contact

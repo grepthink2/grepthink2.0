@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkTree } from '../design-system/check.mjs';
+import { buildEmailCards } from '../design-system/emails.mjs';
 import { NAMESPACE } from '../design-system/exports.mjs';
 import { FONTS, renderPreviewHtml } from '../design-system/previews.mjs';
 import { baseLayer } from '../design-system/styles.mjs';
@@ -273,7 +274,7 @@ describe('checkTree', () => {
 
   it('refuses a folder under components/ that is not in the bundle header', async () => {
     expect(await check((root) => write(root, 'project/components/Combobox/README.md', 'A combobox.\n'))).toEqual([
-      'components/Combobox/ is not in the bundle header',
+      'components/Combobox/ is not in the bundle header, and is not an email card',
     ]);
   });
 
@@ -281,7 +282,7 @@ describe('checkTree', () => {
     const unnamed = `${header([])}\n(function(R){window.${NAMESPACE}={Button:function(){return R.createElement("button")}}})(React);\n`;
     const problems = await check((root) => write(root, 'project/components/bundle.js', unnamed));
     expect(problems).toContain('Button has a preview in the kit but is not in the bundle header');
-    expect(problems).toContain('components/Button/ is not in the bundle header');
+    expect(problems).toContain('components/Button/ is not in the bundle header, and is not an email card');
   });
 
   it('names in the header only the components with a preview in the kit', async () => {
@@ -301,4 +302,53 @@ describe('checkTree', () => {
       }),
     ).toEqual([]);
   });
+});
+
+describe('checkTree, the Email cards', () => {
+  const emails = join(frontend, 'design-system/emails');
+  const cards = buildEmailCards(emails, { markFile: join(frontend, 'public/email/mark@2x.png') });
+  // The committed renders beside the runtime, and every card they list built into the tree.
+  const withEmails = (change = () => {}) => (root) => {
+    cpSync(emails, join(root, 'emails'), { recursive: true });
+    for (const { component, html, guide } of cards) {
+      write(root, `project/components/${component}/preview.html`, html);
+      write(root, `project/components/${component}/README.md`, guide);
+    }
+    change(root);
+  };
+
+  it('accepts a card for every email the renders list', async () => {
+    expect(cards).toHaveLength(13);
+    expect(await check(withEmails())).toEqual([]);
+  }, 60_000);
+
+  it('needs the guide and the preview of each', async () => {
+    const problems = await check(
+      withEmails((root) => {
+        rmSync(join(root, 'project/components/EmailParts/README.md'));
+        rmSync(join(root, 'project/components/EmailMessageDigest/preview.html'));
+      }),
+    );
+    expect(problems).toEqual(['missing components/EmailMessageDigest/preview.html', 'missing components/EmailParts/README.md']);
+  }, 60_000);
+
+  it('refuses an email card the renders do not list', async () => {
+    expect(await check(withEmails((root) => write(root, 'project/components/EmailNewsletter/README.md', 'A newsletter.\n')))).toEqual([
+      'components/EmailNewsletter/ is not in the bundle header, and is not an email card',
+    ]);
+  }, 60_000);
+
+  it('holds a preview to the Email group and to a mounted email', async () => {
+    const path = 'project/components/EmailSchoolEmailCode/preview.html';
+    const edited = (edit) => withEmails((root) => write(root, path, edit(readFileSync(join(root, path), 'utf8'))));
+    expect(await check(edited((html) => html.replace('group="Email"', 'group="Primitives"')))).toEqual([
+      'components/EmailSchoolEmailCode/preview.html: @dsCard group "Primitives" is not one of Email',
+    ]);
+    expect(await check(edited((html) => html.replace("attachShadow({ mode: 'open' })", 'attachShadow({ mode: "closed" })')))).toEqual([
+      'components/EmailSchoolEmailCode/preview.html: the email is not mounted in a shadow root',
+    ]);
+    expect(await check(edited((html) => html.replace('\n</body>\n</html>', '\n<iframe></iframe>\n</body>\n</html>')))).toEqual([
+      'components/EmailSchoolEmailCode/preview.html: preview.html holds an <iframe>',
+    ]);
+  }, 60_000);
 });

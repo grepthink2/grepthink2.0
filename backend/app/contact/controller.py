@@ -6,12 +6,12 @@ the shared ``send_email`` utility.
 
 from __future__ import annotations
 
-import html
 import logging
 import re
 
 from fastapi import HTTPException
 
+from app.emails import render_email
 from app.utils.email import send_email
 from app.utils.email_transport import EmailDeliveryError
 
@@ -56,20 +56,18 @@ def submit_contact(*, name: str, email: str, message: str, website: str = "") ->
     if not EMAIL_RE.match(email):
         raise HTTPException(status_code=400, detail="A valid email is required")
 
-    subject = f"New contact message from {name}"
-    body_text = f"Name: {name}\nEmail: {email}\n\n{message}\n"
-    body_html = (
-        f"<p><strong>Name:</strong> {html.escape(name)}</p>"
-        f"<p><strong>Email:</strong> {html.escape(email)}</p>"
-        f"<p>{html.escape(message).replace(chr(10), '<br>')}</p>"
+    rendered = render_email(
+        "contact_message",
+        {"name": name, "email": email, "message": message},
+        recipient_email=CONTACT_RECIPIENT,
     )
 
     try:
         send_email(
             to=CONTACT_RECIPIENT,
-            subject=subject,
-            body_text=body_text,
-            body_html=body_html,
+            subject=rendered.subject,
+            body_text=rendered.text,
+            body_html=rendered.html,
             reply_to=email,
         )
     except EmailDeliveryError as exc:

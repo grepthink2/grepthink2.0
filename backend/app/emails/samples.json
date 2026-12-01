@@ -1,0 +1,507 @@
+{
+  "class_invite_new": {
+    "default": {
+      "data": {
+        "class_name": "CSE 115A",
+        "course_code": "K7Q2MX",
+        "instructor_name": "Dana Whitfield",
+        "term_label": "Fall 2026",
+        "school_name": "UC Santa Cruz"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    },
+    "long-class-name": {
+      "data": {
+        "class_name": "CSE 115C: Software Design Project III, Sponsored Team Section",
+        "course_code": "K7Q2MX",
+        "instructor_name": "Dana Whitfield",
+        "term_label": "Fall 2026",
+        "school_name": "UC Santa Cruz"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    },
+    "no-instructor-name": {
+      "data": {
+        "class_name": "CSE 115A",
+        "course_code": "K7Q2MX",
+        "instructor_name": "",
+        "term_label": "Fall 2026",
+        "school_name": "UC Santa Cruz"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    },
+    "no-term-or-school": {
+      "data": {
+        "class_name": "CSE 115A",
+        "course_code": "K7Q2MX",
+        "instructor_name": "Dana Whitfield"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    }
+  },
+  "class_invite_member": {
+    "default": {
+      "data": {
+        "class_name": "CSE 115A",
+        "course_code": "K7Q2MX",
+        "instructor_name": "Dana Whitfield",
+        "term_label": "Fall 2026",
+        "school_name": "UC Santa Cruz"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    },
+    "long-class-name": {
+      "data": {
+        "class_name": "CSE 115C: Software Design Project III, Sponsored Team Section",
+        "course_code": "K7Q2MX",
+        "instructor_name": "Dana Whitfield",
+        "term_label": "Fall 2026",
+        "school_name": "UC Santa Cruz"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    },
+    "no-instructor-name": {
+      "data": {
+        "class_name": "CSE 115A",
+        "course_code": "K7Q2MX",
+        "instructor_name": "",
+        "term_label": "Fall 2026",
+        "school_name": "UC Santa Cruz"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    }
+  },
+  "custom_invite": {
+    "default": {
+      "data": {
+        "subject": "Welcome to CSE 115A",
+        "class_name": "CSE 115A",
+        "course_code": "K7Q2MX",
+        "instructor_name": "Dana Whitfield",
+        "body_text": "Hi everyone,\n\nWelcome to CSE 115A. We use GrepThink for teams, sprints and TSRs.\n\nCreate your account: https://www.grepthink2.com/studentsignup\nThen join with access code: K7Q2MX\n\nSee you Tuesday.\nDana",
+        "body_html": "<div>Hi everyone,</div><div><br></div><div>Welcome to CSE 115A. We use GrepThink for teams, sprints and TSRs.</div><div><br></div><div>Create your account: <span contenteditable=\"false\" data-token=\"SIGNUP_LINK\" data-value=\"https://www.grepthink2.com/studentsignup\" class=\"invite-modal__token\">https://www.grepthink2.com/studentsignup</span></div><div>Then join with access code: <span contenteditable=\"false\" data-token=\"ACCESS_CODE\" data-value=\"K7Q2MX\" class=\"invite-modal__token\">K7Q2MX</span></div><div><br></div><div>See you Tuesday.</div><div>Dana</div>"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    },
+    "long-message": {
+      "data": {
+        "subject": "CSE 115A starts Tuesday: what to do before the first lecture",
+        "class_name": "CSE 115A",
+        "course_code": "K7Q2MX",
+        "instructor_name": "Dana Whitfield",
+        "body_text": "Hi everyone,\n\nBefore Tuesday, please:\n\n- Create your account: https://www.grepthink2.com/studentsignup\n- Join the class with access code K7Q2MX\n- Read the syllabus: https://example.edu/cse115a/syllabus-fall-2026-final-revised-version-2.pdf\n\nTeams form in week 1. If you already have a team in mind, tell your TA at the first meeting.\n\nYou can sign up again from any device: https://www.grepthink2.com/studentsignup\n\nDana",
+        "body_html": "<div>Hi everyone,</div><div><br></div><div>Before Tuesday, <b>please</b>:</div><ul><li>Create your account: <span contenteditable=\"false\" data-token=\"SIGNUP_LINK\" data-value=\"https://www.grepthink2.com/studentsignup\" class=\"invite-modal__token\">https://www.grepthink2.com/studentsignup</span></li><li>Join the class with access code <span contenteditable=\"false\" data-token=\"ACCESS_CODE\" data-value=\"K7Q2MX\" class=\"invite-modal__token\">K7Q2MX</span></li><li>Read the <a href=\"https://example.edu/cse115a/syllabus-fall-2026-final-revised-version-2.pdf\">syllabus</a></li></ul><div><br></div><div>Teams form in week 1. If you already have a team in mind, <i>tell your TA</i> at the first meeting.</div><div><br></div><div>You can sign up again from any device: <span contenteditable=\"false\" data-token=\"SIGNUP_LINK\" data-value=\"https://www.grepthink2.com/studentsignup\" class=\"invite-modal__token\">https://www.grepthink2.com/studentsignup</span></div><div><br></div><div>Dana</div>"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    },
+    "no-signup-token": {
+      "data": {
+        "subject": "A note before week 1",
+        "class_name": "CSE 115A",
+        "course_code": "K7Q2MX",
+        "instructor_name": "Dana Whitfield",
+        "body_text": "Hi everyone,\n\nLecture is in Baskin Auditorium 101 this quarter, not the room on the schedule.\n\nDana",
+        "body_html": "<div>Hi everyone,</div><div><br></div><div>Lecture is in Baskin Auditorium 101 this quarter, not the room on the schedule.</div><div><br></div><div>Dana</div>"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    }
+  },
+  "document_finalized": {
+    "sprint-report": {
+      "data": {
+        "project_name": "Team Falcon",
+        "document_title": "Sprint 2 report",
+        "link": "https://www.grepthink2.com/app/projects/p1/documents/d1",
+        "class_name": "CSE 115A",
+        "document_kind": "Sprint report",
+        "finalizer_name": "Priya Raman",
+        "finalized_at": "2026-10-10T06:59:00+00:00",
+        "timezone": "America/Los_Angeles",
+        "recipient_role": "meeting_ta"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    },
+    "release-summary": {
+      "data": {
+        "project_name": "Team Falcon",
+        "document_title": "Release summary",
+        "link": "https://www.grepthink2.com/app/projects/p1/documents/d2",
+        "class_name": "CSE 115A",
+        "document_kind": "Release summary",
+        "finalizer_name": "Priya Raman",
+        "finalized_at": "2026-12-04T01:30:00+00:00",
+        "timezone": "America/Los_Angeles",
+        "recipient_role": "review_ta"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    },
+    "test-plan-and-report": {
+      "data": {
+        "project_name": "Team Falcon",
+        "document_title": "Test plan and report",
+        "link": "https://www.grepthink2.com/app/projects/p1/documents/d3",
+        "class_name": "CSE 115A",
+        "document_kind": "Test plan and report",
+        "finalizer_name": "Mateo Alvarez",
+        "finalized_at": "2026-12-05T20:15:00+00:00",
+        "timezone": "America/Los_Angeles",
+        "recipient_role": "meeting_ta"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    },
+    "long-names": {
+      "data": {
+        "project_name": "The Interdepartmental Scheduling and Room Allocation Platform Team",
+        "document_title": "Sprint 4 report: authentication rework, calendar import, and the accessibility audit follow-ups",
+        "link": "https://www.grepthink2.com/app/projects/p2/documents/d4",
+        "class_name": "CSE 115C: Software Design Project III, Sponsored Team Section",
+        "document_kind": "Sprint report",
+        "finalizer_name": "Alexandria Montgomery-Fitzgerald",
+        "finalized_at": "2026-11-07T07:59:00+00:00",
+        "timezone": "America/Los_Angeles",
+        "recipient_role": "review_ta"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    }
+  },
+  "school_email_code": {
+    "default": {
+      "data": {
+        "code": "482913",
+        "email": "sam.rivera@example.edu"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    }
+  },
+  "contact_message": {
+    "default": {
+      "data": {
+        "name": "Jordan Ellis",
+        "email": "jordan.ellis@example.edu",
+        "message": "Hi,\n\nI teach a capstone course and would like to try GrepThink next quarter. Can a class have more than one instructor?\n\nThanks,\nJordan"
+      },
+      "recipient_email": "maintainers@example.com",
+      "unsubscribe": false
+    },
+    "long-message": {
+      "data": {
+        "name": "Jordan Ellis",
+        "email": "jordan.ellis@example.edu",
+        "message": "Our roster export is at https://registrar.example.edu/exports/2026/fall/cse/115a/sections/01/roster-with-waitlist-and-concurrent-enrollment.csv?format=wide&include=email,section,major and it has columns your importer does not seem to read.\n\nThe import page says the file needs an Email column, which it has, but 14 of the 212 rows are skipped. Those rows have two addresses separated by a semicolon. Is there a way to tell the importer which one to use, or should I clean the file first?\n\nI can send the file if that helps."
+      },
+      "recipient_email": "maintainers@example.com",
+      "unsubscribe": false
+    }
+  },
+  "issue_report": {
+    "filed": {
+      "data": {
+        "login": "jordan-ellis",
+        "email": "jordan.ellis@example.edu",
+        "title": "Roster import skips rows with two addresses",
+        "description": "Rows whose Email cell holds two addresses separated by a semicolon are skipped without a message.\n\nExpected: the first address is used, or the row is listed as skipped.",
+        "issue_number": 412,
+        "issue_url": "https://github.com/example/grepthink/issues/412"
+      },
+      "recipient_email": "maintainers@example.com",
+      "unsubscribe": false
+    },
+    "not-filed": {
+      "data": {
+        "login": "jordan-ellis",
+        "email": "jordan.ellis@example.edu",
+        "title": "Roster import skips rows with two addresses",
+        "description": "Rows whose Email cell holds two addresses separated by a semicolon are skipped without a message."
+      },
+      "recipient_email": "maintainers@example.com",
+      "unsubscribe": false
+    },
+    "long-description": {
+      "data": {
+        "login": "jordan-ellis",
+        "email": "jordan.ellis@example.edu",
+        "title": "Burnup chart shows a flat line after the sprint's dates are edited mid-sprint",
+        "description": "Steps:\n1. Start a sprint.\n2. Mark three tasks done.\n3. Edit the sprint's end date to a week later.\n4. Open the burnup.\n\nThe chart keeps the days before the edit but draws every later day at the same height, even after more tasks are done. Reloading does not help. The numbers under the chart are right.\n\nSeen on the board at https://www.grepthink2.com/app/projects/3f6c1f0e-7f55-4f2b-9a1e-5d2b8f0c9a11/scrum?sprint=7c1b6d0a-0b3e-4c5c-8a61-0f7f6f0e2d55&view=burnup in two browsers.",
+        "issue_number": 413,
+        "issue_url": "https://github.com/example/grepthink/issues/413"
+      },
+      "recipient_email": "maintainers@example.com",
+      "unsubscribe": false
+    }
+  },
+  "deadline_reminder": {
+    "tonight": {
+      "data": {
+        "items": [
+          {
+            "title": "TSR 3",
+            "kind": "tsr",
+            "class_name": "CSE 115A",
+            "team_name": "Team Falcon",
+            "due_at": "Thursday, Oct 8, 11:59 PM PT",
+            "when": "tonight",
+            "late_until": null,
+            "late_when": null,
+            "link": "https://www.grepthink2.com/app/assignments/a1"
+          }
+        ]
+      },
+      "unsubscribe": true,
+      "recipient_email": "sam.rivera@example.edu"
+    },
+    "tomorrow": {
+      "data": {
+        "items": [
+          {
+            "title": "TSR 3",
+            "kind": "tsr",
+            "class_name": "CSE 115A",
+            "team_name": "Team Falcon",
+            "due_at": "Friday, Oct 9, 11:59 PM PT",
+            "when": "tomorrow",
+            "late_until": null,
+            "late_when": null,
+            "link": "https://www.grepthink2.com/app/assignments/a1"
+          }
+        ]
+      },
+      "unsubscribe": true,
+      "recipient_email": "sam.rivera@example.edu"
+    },
+    "several": {
+      "data": {
+        "items": [
+          {
+            "title": "TSR 3",
+            "kind": "tsr",
+            "class_name": "CSE 115A",
+            "team_name": "Team Falcon",
+            "due_at": "Thursday, Oct 8, 11:59 PM PT",
+            "when": "tonight",
+            "late_until": null,
+            "late_when": null,
+            "link": "https://www.grepthink2.com/app/assignments/a1"
+          },
+          {
+            "title": "Midpoint feedback",
+            "kind": "feedback",
+            "class_name": "CSE 115A",
+            "team_name": null,
+            "due_at": "Friday, Oct 9, 5:00 PM PT",
+            "when": "tomorrow",
+            "late_until": null,
+            "late_when": null,
+            "link": "https://www.grepthink2.com/app/assignments/a2"
+          },
+          {
+            "title": "Project interest form",
+            "kind": "interest_form",
+            "class_name": "CSE 183",
+            "team_name": null,
+            "due_at": "Saturday, Oct 10, 11:59 PM PT",
+            "when": "Saturday",
+            "late_until": null,
+            "late_when": null,
+            "link": "https://www.grepthink2.com/app/assignments/a3"
+          }
+        ]
+      },
+      "unsubscribe": true,
+      "recipient_email": "sam.rivera@example.edu"
+    },
+    "late-window": {
+      "data": {
+        "items": [
+          {
+            "title": "TSR 3",
+            "kind": "tsr",
+            "class_name": "CSE 115A",
+            "team_name": "Team Falcon",
+            "due_at": "Thursday, Oct 8, 11:59 PM PT",
+            "when": "tonight",
+            "late_until": "Saturday, Oct 10, 11:59 PM PT",
+            "late_when": "Saturday",
+            "link": "https://www.grepthink2.com/app/assignments/a1"
+          }
+        ]
+      },
+      "unsubscribe": true,
+      "recipient_email": "sam.rivera@example.edu"
+    }
+  },
+  "message_digest": {
+    "one-conversation": {
+      "data": {
+        "total_unread": 2,
+        "conversations": [
+          {
+            "name": "Ashton Liu",
+            "kind": "direct",
+            "unread_count": 2,
+            "latest_sender": "Ashton Liu",
+            "latest_at": "today 3:40 PM PT",
+            "mentions_you": false,
+            "link": "https://www.grepthink2.com/app/messages/c2"
+          }
+        ]
+      },
+      "unsubscribe": true,
+      "recipient_email": "sam.rivera@example.edu"
+    },
+    "five-conversations": {
+      "data": {
+        "total_unread": 16,
+        "conversations": [
+          {
+            "name": "Team Falcon",
+            "kind": "team",
+            "unread_count": 6,
+            "latest_sender": "Priya Raman",
+            "latest_at": "today 4:12 PM PT",
+            "mentions_you": false,
+            "link": "https://www.grepthink2.com/app/messages/c1"
+          },
+          {
+            "name": "Ashton Liu",
+            "kind": "direct",
+            "unread_count": 2,
+            "latest_sender": "Ashton Liu",
+            "latest_at": "today 3:40 PM PT",
+            "mentions_you": false,
+            "link": "https://www.grepthink2.com/app/messages/c2"
+          },
+          {
+            "name": "CSE 115A",
+            "kind": "class",
+            "unread_count": 4,
+            "latest_sender": "Dana Whitfield",
+            "latest_at": "today 1:05 PM PT",
+            "mentions_you": false,
+            "link": "https://www.grepthink2.com/app/messages/c3"
+          },
+          {
+            "name": "Sprint 3 planning",
+            "kind": "team",
+            "unread_count": 3,
+            "latest_sender": "Mateo Alvarez",
+            "latest_at": "today 11:30 AM PT",
+            "mentions_you": true,
+            "link": "https://www.grepthink2.com/app/messages/c4"
+          },
+          {
+            "name": "Noor Haddad",
+            "kind": "direct",
+            "unread_count": 1,
+            "latest_sender": "Noor Haddad",
+            "latest_at": "yesterday 9:48 PM PT",
+            "mentions_you": false,
+            "link": "https://www.grepthink2.com/app/messages/c5"
+          }
+        ]
+      },
+      "unsubscribe": true,
+      "recipient_email": "sam.rivera@example.edu"
+    },
+    "nine-conversations": {
+      "data": {
+        "total_unread": 31,
+        "conversations": [
+          {
+            "name": "Team Falcon",
+            "kind": "team",
+            "unread_count": 6,
+            "latest_sender": "Priya Raman",
+            "latest_at": "today 4:12 PM PT",
+            "mentions_you": false,
+            "link": "https://www.grepthink2.com/app/messages/c1"
+          },
+          {
+            "name": "Ashton Liu",
+            "kind": "direct",
+            "unread_count": 2,
+            "latest_sender": "Ashton Liu",
+            "latest_at": "today 3:40 PM PT",
+            "mentions_you": false,
+            "link": "https://www.grepthink2.com/app/messages/c2"
+          },
+          {
+            "name": "CSE 115A",
+            "kind": "class",
+            "unread_count": 4,
+            "latest_sender": "Dana Whitfield",
+            "latest_at": "today 1:05 PM PT",
+            "mentions_you": false,
+            "link": "https://www.grepthink2.com/app/messages/c3"
+          },
+          {
+            "name": "Sprint 3 planning",
+            "kind": "team",
+            "unread_count": 3,
+            "latest_sender": "Mateo Alvarez",
+            "latest_at": "today 11:30 AM PT",
+            "mentions_you": true,
+            "link": "https://www.grepthink2.com/app/messages/c4"
+          },
+          {
+            "name": "Noor Haddad",
+            "kind": "direct",
+            "unread_count": 1,
+            "latest_sender": "Noor Haddad",
+            "latest_at": "yesterday 9:48 PM PT",
+            "mentions_you": false,
+            "link": "https://www.grepthink2.com/app/messages/c5"
+          }
+        ],
+        "more_count": 4
+      },
+      "unsubscribe": true,
+      "recipient_email": "sam.rivera@example.edu"
+    }
+  },
+  "supabase_confirm_signup": {
+    "default": {
+      "data": {
+        "email": "sam.rivera@example.edu",
+        "action_url": "https://www.grepthink2.com/auth/confirm?token_hash=pkce_3f6c1f0e7f554f2b9a1e5d2b8f0c9a11&type=signup"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    }
+  },
+  "supabase_reset_password": {
+    "default": {
+      "data": {
+        "email": "sam.rivera@example.edu",
+        "action_url": "https://www.grepthink2.com/auth/confirm?token_hash=pkce_7c1b6d0a0b3e4c5c8a610f7f6f0e2d55&type=recovery"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    }
+  },
+  "supabase_change_email": {
+    "default": {
+      "data": {
+        "email": "sam.rivera@example.edu",
+        "new_email": "sam.rivera@example.org",
+        "action_url": "https://www.grepthink2.com/auth/callback?source=email-change&code=9a1e5d2b8f0c9a11"
+      },
+      "recipient_email": "sam.rivera@example.edu",
+      "unsubscribe": false
+    }
+  }
+}

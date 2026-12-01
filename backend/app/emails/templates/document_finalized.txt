@@ -1,0 +1,29 @@
+{% extends "_layout.txt" %}
+{% block subject %}{{ project_name }} finalized {{ document_title }}{% endblock %}
+{% block preheader %}{% if class_name %}{{ class_name }} · {% endif %}Finalized{% if finalizer_name %} by {{ finalizer_name }}{% endif %}{% if finalized_at %} on {{ finalized_at | when(timezone) }}{% endif %}. Read it before your next meeting.{% endblock %}
+{% block reason %}{% if recipient_role == "meeting_ta" %}You got this because you're {{ project_name }}'s Meeting TA{% elif recipient_role == "review_ta" %}You got this because you're {{ project_name }}'s Review TA{% else %}You got this because you're a TA for {{ project_name }}{% endif %}{% if class_name %} in {{ class_name }}{% endif %}.{% endblock %}
+{% block body %}
+{{ project_name }} finalized {{ document_title }}
+
+{% if finalizer_name and finalized_at %}
+{{ finalizer_name }} finalized it on {{ finalized_at | when(timezone) }}.
+{% elif finalizer_name %}
+{{ finalizer_name }} finalized it.
+{% else %}
+The team finalized it on GrepThink.
+{% endif %}
+
+Team: {{ project_name }}
+{% if class_name %}
+Class: {{ class_name }}
+{% endif %}
+{% if document_kind %}
+Document: {{ document_kind }}
+{% endif %}
+{% if finalized_at %}
+Finalized: {{ finalized_at | when(timezone) }}
+{% endif %}
+
+Read {{ document_title }}:
+{{ link }}
+{% endblock %}

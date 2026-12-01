@@ -1,0 +1,8 @@
+{% extends "_layout.html" %}
+{% import "_parts.html" as p %}
+{% block body %}
+{{ p.h1("Confirm your email") }}
+{% call p.para() %}Confirm {{ email }} to finish creating your GrepThink account.{% endcall %}
+{{ p.button("Confirm your email", action_url) }}
+{% call p.fine() %}Didn't sign up? Ignore this email and no account is made.{% endcall %}
+{% endblock %}

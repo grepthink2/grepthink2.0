@@ -17,17 +17,15 @@ from types import SimpleNamespace
 import pytest
 from postgrest.types import ReturnMethod
 
-from app.classes import invite_email
-from app.classes.invite_email import render_class_invite
 from app.config import settings
 from app.core.db import get_client
 from app.core.errors import DatabaseError, DatabaseUnavailableError
+from app.emails import render_email
 from app.notifications import controller as notifications
 from app.outbox import controller as outbox
 from app.outbox import invite_jobs, kinds
 from app.outbox import preferences as prefs
 from app.outbox.kinds import KINDS, Kind, RenderContext, Rendered, get_kind
-from app.utils.email import wrap_editor_html_for_email
 from app.utils.email_transport import (
     EmailMessage,
     EmailMisconfiguredError,
@@ -607,7 +605,8 @@ def test_an_owned_row_is_sent_and_recorded(db, mail):
 
     assert send_owned(row) == {row.id: "sent"}
 
-    expected = render_class_invite(**INVITE_PAYLOAD)
+    expected = render_email("class_invite_new", INVITE_PAYLOAD, recipient_email="student@ucsc.edu")
+    assert "Sent to student@ucsc.edu" in expected.text
     assert mail.sent == [
         EmailMessage(
             to="student@ucsc.edu",
@@ -643,8 +642,9 @@ def test_a_custom_invite_goes_out_with_its_copies(db, mail):
     assert send_owned(row) == {row.id: "sent"}
 
     [message] = mail.sent
-    assert (message.subject, message.text) == ("Welcome to CSE 115C", "Hello everyone")
-    assert message.html == wrap_editor_html_for_email("<div>Hello everyone</div>")
+    assert message.subject == "Welcome to CSE 115C"
+    assert "\nHello everyone\n" in message.text
+    assert '<div style="margin:0;padding:0">Hello everyone</div>' in message.html
     assert (message.cc, message.bcc) == (("ta@ucsc.edu",), ("prof@ucsc.edu",))
     assert message.tags == {"kind": "custom_invite"}
 
@@ -1497,7 +1497,7 @@ def test_a_category_email_offers_one_click_unsubscribe(db, mail, reminder):
         "List-Unsubscribe": f"<{one_click}>, <{page}>",
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     }
-    assert reminder == [RenderContext(unsubscribe_url=page)]
+    assert reminder == [RenderContext(unsubscribe_url=page, recipient_email="student@ucsc.edu")]
     assert message.tags == {"kind": "test_reminder"}
 
 
@@ -1510,7 +1510,7 @@ def test_without_a_public_api_url_only_the_page_link_is_offered(db, mail, remind
     assert send_owned(row) == {row.id: "sent"}
 
     assert mail.sent[0].headers == {"List-Unsubscribe": f"<{page}>"}
-    assert reminder == [RenderContext(unsubscribe_url=page)]
+    assert reminder == [RenderContext(unsubscribe_url=page, recipient_email="student@ucsc.edu")]
 
 
 def test_a_category_email_to_an_address_without_an_account_has_no_unsubscribe_link(
@@ -1519,7 +1519,7 @@ def test_a_category_email_to_an_address_without_an_account_has_no_unsubscribe_li
     row = reminder_row(user_id=None)
     assert send_owned(row) == {row.id: "sent"}
     assert mail.sent[0].headers == {}
-    assert reminder == [RenderContext(unsubscribe_url=None)]
+    assert reminder == [RenderContext(unsubscribe_url=None, recipient_email="student@ucsc.edu")]
 
 
 def test_transactional_email_ignores_preferences_and_has_no_unsubscribe_link(db, mail):
@@ -2181,13 +2181,11 @@ def test_custom_invite_renders_its_payload():
         "cc": ["ta@ucsc.edu"],
         "bcc": ["prof@ucsc.edu", "log@ucsc.edu"],
     }
-    assert get_kind("custom_invite").render(payload, RenderContext()) == Rendered(
-        subject="Welcome to CSE 115C",
-        text="Hello everyone",
-        html=wrap_editor_html_for_email("<div>Hello everyone</div><ul><li>one</li></ul>"),
-        cc=("ta@ucsc.edu",),
-        bcc=("prof@ucsc.edu", "log@ucsc.edu"),
-    )
+    rendered = get_kind("custom_invite").render(payload, RenderContext())
+    assert rendered.subject == "Welcome to CSE 115C"
+    assert "Hello everyone" in rendered.text
+    assert ">one</li></ul>" in rendered.html
+    assert (rendered.cc, rendered.bcc) == (("ta@ucsc.edu",), ("prof@ucsc.edu", "log@ucsc.edu"))
 
 
 @pytest.mark.parametrize(
@@ -2197,83 +2195,89 @@ def test_custom_invite_renders_its_payload():
 )
 def test_custom_invite_without_html_or_copies(rest):
     payload = {"subject": "Welcome", "body_text": "Hello", **rest}
-    assert get_kind("custom_invite").render(payload, RenderContext()) == Rendered(
-        subject="Welcome", text="Hello"
-    )
-
-
-#: What a class invite said before the outbox, with FRONTEND_URL=https://app.example.com.
-#: Copied from the sender's output at 396f241; a change here changes what students receive.
-REGISTERED_INVITE = Rendered(
-    subject="You've been added to CSE 115C <Fall> on GrepThink",
-    text=(
-        "Hi,\n\nIna O'Structor added you to CSE 115C <Fall> on GrepThink.\n\n"
-        "Sign in to view your class: https://app.example.com\n\n"
-        "Course access code: AB&12\n\n"
-        "If you were not expecting this, you can ignore this email."
-    ),
-    html=(
-        "\n<html>\n"
-        '  <body style="font-family:sans-serif;color:#1a1a1a;max-width:520px;margin:0 auto;'
-        'padding:24px">\n'
-        '    <h2 style="margin-bottom:8px">You\'ve been added to CSE 115C &lt;Fall&gt;</h2>\n'
-        "    <p>Ina O&#x27;Structor added you to <strong>CSE 115C &lt;Fall&gt;</strong> on "
-        "GrepThink.</p>\n"
-        '    <p><a href="https://app.example.com">Sign in to GrepThink</a> to view your class.</p>\n'
-        "    <p>Course access code: <strong>AB&amp;12</strong></p>\n"
-        '    <p style="color:#666;font-size:0.875rem">\n'
-        "      If you were not expecting this, you can ignore this email.\n"
-        "    </p>\n"
-        "  </body>\n"
-        "</html>\n"
-    ),
-)
-
-UNREGISTERED_INVITE = Rendered(
-    subject="Join CSE 115C <Fall> on GrepThink",
-    text=(
-        "Hi,\n\nYour instructor invited you to join CSE 115C <Fall> on GrepThink.\n\n"
-        "1. Create your student account: https://app.example.com/studentsignup\n"
-        "2. After signing up, join the class with this access code: AB&12\n\n"
-        "If you were not expecting this, you can ignore this email."
-    ),
-    html=(
-        "\n<html>\n"
-        '  <body style="font-family:sans-serif;color:#1a1a1a;max-width:520px;margin:0 auto;'
-        'padding:24px">\n'
-        '    <h2 style="margin-bottom:8px">You\'re invited to CSE 115C &lt;Fall&gt;</h2>\n'
-        "    <p>your instructor invited you to join <strong>CSE 115C &lt;Fall&gt;</strong> on "
-        "GrepThink.</p>\n"
-        "    <ol>\n"
-        '      <li><a href="https://app.example.com/studentsignup">Create your student account'
-        "</a></li>\n"
-        "      <li>After signing up, join the class with access code <strong>AB&amp;12</strong>"
-        "</li>\n"
-        "    </ol>\n"
-        '    <p style="color:#666;font-size:0.875rem">\n'
-        "      If you were not expecting this, you can ignore this email.\n"
-        "    </p>\n"
-        "  </body>\n"
-        "</html>\n"
-    ),
-)
-
-
-def test_render_class_invite_is_exactly_what_was_sent_before_the_outbox():
-    common = {"class_name": "CSE 115C <Fall>", "course_code": "AB&12"}
-    assert (
-        render_class_invite(**common, instructor_name="Ina O'Structor", registered=True)
-        == REGISTERED_INVITE
-    )
-    assert render_class_invite(**common, instructor_name="", registered=False) == (
-        UNREGISTERED_INVITE
-    )
-
-
-def test_the_class_invite_kind_renders_its_payload_with_render_class_invite():
-    rendered = get_kind("class_invite").render(INVITE_PAYLOAD, RenderContext())
-    assert rendered == render_class_invite(**INVITE_PAYLOAD)
+    rendered = get_kind("custom_invite").render(payload, RenderContext())
+    assert rendered.subject == "Welcome"
+    # With no HTML from the editor, the text is the message in both versions.
+    assert ">Hello</p>" in rendered.html and "\nHello\n" in rendered.text
     assert (rendered.cc, rendered.bcc) == ((), ())
+
+
+def test_a_custom_invite_is_framed_by_its_class_once_the_payload_names_it():
+    payload = {
+        "subject": "Welcome",
+        "body_text": "Hello",
+        "body_html": "<div>Hello</div>",
+        "class_name": "CSE 115C",
+        "course_code": "ABCD1234",
+        "instructor_name": "Ina Structor",
+    }
+    rendered = get_kind("custom_invite").render(
+        payload, RenderContext(recipient_email="student@ucsc.edu")
+    )
+    assert "From Ina Structor about CSE 115C" in rendered.text
+    assert "Ina Structor invited student@ucsc.edu to CSE 115C." in rendered.text
+    # The message has no sign-up link of its own, so the email adds how to join.
+    assert "join with this access code: ABCD1234" in rendered.text
+
+
+def test_the_class_invite_kind_picks_its_email_by_whether_the_student_has_an_account():
+    context = RenderContext(recipient_email="student@ucsc.edu")
+    new = get_kind("class_invite").render(INVITE_PAYLOAD, context)
+    assert new == render_email(
+        "class_invite_new", INVITE_PAYLOAD, recipient_email="student@ucsc.edu"
+    )
+    assert new.subject == "Join CSE 115C"
+    assert "/studentsignup" in new.text and "ABCD1234" in new.text
+    member = get_kind("class_invite").render({**INVITE_PAYLOAD, "registered": True}, context)
+    assert member.subject == "You've been added to CSE 115C"
+    assert "/app/home" in member.text and "ABCD1234" not in member.text
+    assert (new.cc, new.bcc) == ((), ())
+
+
+def test_a_class_invite_says_the_term_and_the_school_once_the_payload_has_them():
+    payload = {**INVITE_PAYLOAD, "term_label": "Fall 2026", "school_name": "UC Santa Cruz"}
+    rendered = get_kind("class_invite").render(payload, RenderContext())
+    assert "Term: Fall 2026" in rendered.text and "School: UC Santa Cruz" in rendered.text
+    assert "Term:" not in get_kind("class_invite").render(INVITE_PAYLOAD, RenderContext()).text
+
+
+#: What each kind stored before its payload gained anything: rows queued then are sent after.
+PAYLOADS_BEFORE_THE_TEMPLATES = {
+    "class_invite": {
+        "class_name": "CSE 115C <Fall>",
+        "course_code": "AB&12",
+        "instructor_name": "",
+        "registered": True,
+    },
+    "custom_invite": {
+        "subject": "Welcome",
+        "body_text": "Hello",
+        "body_html": "<div>Hello</div>",
+        "cc": [],
+        "bcc": [],
+    },
+    "document_finalized": {
+        "project_name": "Team Falcon",
+        "document_title": "Sprint 2 report",
+        "link": "http://localhost:5173/app/projects/p1/documents/d1",
+    },
+}
+
+
+@pytest.mark.parametrize("name", sorted(PAYLOADS_BEFORE_THE_TEMPLATES))
+def test_a_row_queued_before_the_templates_still_renders(name):
+    assert set(PAYLOADS_BEFORE_THE_TEMPLATES) == set(KINDS)
+    rendered = get_kind(name).render(PAYLOADS_BEFORE_THE_TEMPLATES[name], RenderContext())
+    assert rendered.subject and rendered.text and rendered.html.startswith("<!doctype html>")
+
+
+def test_what_a_person_typed_is_escaped_in_the_html_and_plain_in_the_subject():
+    rendered = get_kind("class_invite").render(
+        PAYLOADS_BEFORE_THE_TEMPLATES["class_invite"], RenderContext()
+    )
+    assert rendered.subject == "You've been added to CSE 115C <Fall>"
+    assert "CSE 115C &lt;Fall&gt;" in rendered.html and "<Fall>" not in rendered.html
+    assert "Your instructor added you" in rendered.text
 
 
 def test_both_invite_kinds_are_transactional_and_report_failures_to_their_creator():
@@ -2298,7 +2302,7 @@ def test_rendered_is_one_class_wherever_it_is_imported_from():
     from app.outbox.rendered import Rendered as defined
 
     assert kinds.Rendered is defined
-    assert invite_email.Rendered is defined
+    assert type(render_email("class_invite_new", INVITE_PAYLOAD)) is defined
 
 
 # -- notify_email_undeliverable --------------------------------------------------------------

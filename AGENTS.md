@@ -142,6 +142,7 @@ backend/app/<feature>/{url,views,controller,models}.py   # one module per featur
   mcp/               # scrum board MCP connector at /mcp (mcp SDK): tools, its own OAuth server, fill controller
   documents/         # a team's documents: kinds registry, revisions, finalize with a frozen snapshot, Markdown
   outbox/             # email outbox: enqueue, dispatcher, kinds, preferences, Maileroo webhook
+  emails/             # every email's templates (Jinja2), parts, tokens and sample data; render_email()
   jobs/email_dispatch.py  # in-process dispatch loop, only while EMAIL_DISPATCH_SECRET is unset
   utils/email_transport.py  # Maileroo HTTP API or SMTP; transient vs permanent errors
   main.py            # app wiring: CORS, security headers, rate limiter, routers
@@ -176,13 +177,14 @@ frontend/src/
   App.tsx             # router config: lazy routes, ErrorBoundary
 frontend/public/      # served at site root (llms.txt, .well-known/grepthink-actions.json)
 frontend/design-system/  # the Design System build: README.md (the brand book), the React 18 runtime,
-                         # Icon (npm run design:build writes the artifact's files to .design-system/)
+                         # Icon (npm run design:build writes the artifact's files to .design-system/),
+                         # emails/ (renders the backend commits, for the Email cards)
 
 docs/agents/          # area rules and gotchas, routed from "Read before you touch"
 docs/superpowers/specs/  # agreed designs, one per feature
 docs/superpowers/handoffs/<date>-<name>/  # briefs handed to Claude Design: README.md, PROMPT.md, sample data
 
-supabase/             # schema.sql + auth_glue.sql + storage.sql (DDL-as-code)
+supabase/             # schema.sql + auth_glue.sql + storage.sql (DDL-as-code), email-templates/ (generated)
 design/               # the last Claude Design export, frozen: the system is built from the kit now
                       # (lint:design still reads its _ds_manifest.json for kit names)
 ```

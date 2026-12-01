@@ -267,6 +267,20 @@ def institution_timezone(institution_id: UUID | str | None) -> ZoneInfo:
     return ZoneInfo(DEFAULT_TIMEZONE)
 
 
+def institution_name(institution_id: UUID | str | None) -> str | None:
+    """A school's name, for words about a class (an invite email). ``None`` for a class with no
+    school, for an id that names none, and whenever the list can't be read: a name is never
+    worth failing for."""
+    wanted = _normalized_id(institution_id)
+    if wanted is None:
+        return None
+    try:
+        institutions = load_institutions() or []
+    except DatabaseError:
+        return None
+    return next((i["name"] for i in institutions if i["id"] == wanted), None)
+
+
 def email_domain(email: str | None) -> str:
     """The lower-cased part after the last ``@``, or ``""`` when there is none."""
     address = (email or "").strip().lower()

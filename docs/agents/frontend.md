@@ -132,11 +132,33 @@ either file, when a preview's `meta` breaks the contract, or when a guide's exam
 preview; `design:check` fails when a preview throws, logs an error, renders nothing, misses its
 `expects`, or renders differently with the clock a year apart.
 
+### Email cards
+
+The Email group's cards are not kit components. Each is an email the backend renders
+(`backend/app/emails/`, `docs/agents/backend.md`), shown from the renders the backend commits to
+`frontend/design-system/emails/` (every sample case as HTML and text, the parts sheet, and
+`index.json`): the frontend's build runs under Node alone, so it reads those files and never the
+templates. `scripts/design-system/emails.mjs` writes `components/Email<Name>/preview.html` and
+`README.md` for each email the index lists, and `EmailParts`. A preview is one static document: its
+script holds the cases as strings and mounts the chosen one in a shadow root, so the email's own
+`<style>` block reaches nothing else, with controls for the case, the width, the look (light, Apple
+Mail's dark rules, a simulated inverting client), blocked images, the font and the plain text. The
+mark is inlined; nothing is fetched. Its guide has the email sections (`## When it's sent`, `## Copy`,
+`## Data`, `## Cases`), not a component's.
+
+The bundle header never names an email card: the page lists it from its folder. `design:check` allows
+a folder under `components/` when the header or the email index names it, holds each email preview to
+the `Email` group (which a kit preview cannot claim), and fails when one mounts no email, fetches
+anything, or shares its name with an export. Never edit the files under `design-system/emails/`: change
+the template or `samples.json` and run `python -m app.emails.previews --write` in `backend/`. A backend
+test fails while they differ from a fresh render.
+
 ### The brand book
 
 `design-system/README.md` is the brand book, published as the artifact's `README.md`: the rules a
 designer or an agent follows (content, visual foundations, the marketing surface, iconography, fonts),
-with no title (the page shows the system's name) and no index of files. Its "Using this system" section
+with no title (the page shows the system's name) and no index of files. Its Email section holds the
+email family's rules. Its "Using this system" section
 says what to load and where everything is, since the page of a system synced from code appends nothing.
 The build replaces its `<!-- icons -->` line with the icons `Icon` carries. Name a token, a component or
 a path in it only when the build has it, or, under `assets/`, when the artifact keeps it.
@@ -164,7 +186,8 @@ Artifact tool, from a clean checkout of `beta` or `main` unless the maintainer s
    "No preview yet". Report what changed, by path, and the commit published.
 
 A sync owns `README.md`, `tokens.json`, `tokens.css`, `components/bundle.js`, `bundle.css`,
-`index.d.ts`, `components/lib/**`, `components/<Name>/**` for the cards, and those keys of the index.
+`index.d.ts`, `components/lib/**`, `components/<Name>/**` for the cards (the Email cards too), and those
+keys of the index.
 It leaves everything else as it is: `archived/`, `assets/`, `explorations/`, `uploads/`,
 `design_handoff_*/`, `PORTING.md`, and the `api/` cards the page wrote while it was editable.
 

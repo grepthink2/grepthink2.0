@@ -1,0 +1,19 @@
+GrepThink
+
+TSR 3 closes tomorrow
+
+CSE 115A · Team Falcon
+Closes: Friday, Oct 9, 11:59 PM PT
+
+Open TSR 3:
+https://www.grepthink2.com/app/assignments/a1
+
+--
+You're getting deadline reminders because they're on in your email settings.
+Sent to sam.rivera@example.edu
+Questions? Contact us:
+https://www.grepthink2.com/contact
+Turn off deadline reminders:
+https://www.grepthink2.com/unsubscribe?token=sample
+Email settings:
+https://www.grepthink2.com/app/settings/email

@@ -675,8 +675,8 @@ def _message(
 ) -> EmailMessage:
     """Render ``row`` into the message the transport sends.
 
-    An email of a category, to an account, carries unsubscribe links: the page link goes to the
-    renderer for the footer, and both links into ``List-Unsubscribe`` (one-click first, which
+    The renderer gets the row's address, for the footer. An email of a category, to an account,
+    carries unsubscribe links: the page link goes to the renderer for the footer, and both links into ``List-Unsubscribe`` (one-click first, which
     ``List-Unsubscribe-Post`` announces when there is one). Copies (cc, bcc) to a ``suppressed``
     address are left out.
     """
@@ -684,7 +684,10 @@ def _message(
     user_id = row.get("user_id")
     if kind.category and user_id:
         page_url, one_click_url = preferences.unsubscribe_links(user_id, kind.category)
-    rendered = kind.render(row.get("payload") or {}, RenderContext(unsubscribe_url=page_url))
+    rendered = kind.render(
+        row.get("payload") or {},
+        RenderContext(unsubscribe_url=page_url, recipient_email=row.get("to_email")),
+    )
 
     headers: dict[str, str] = {}
     links = [f"<{url}>" for url in (one_click_url, page_url) if url]

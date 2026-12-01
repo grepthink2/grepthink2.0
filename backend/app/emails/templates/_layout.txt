@@ -1,0 +1,22 @@
+GrepThink
+
+{% block body %}{% endblock %}
+
+--
+{% block reason %}{% endblock %}
+
+{% if recipient_email %}
+{{ sent_label }} {{ recipient_email }}
+{% endif %}
+{% if contact_url %}
+Questions? Contact us:
+{{ contact_url }}
+{% endif %}
+{% if unsubscribe_url %}
+Turn off {{ category_label }}:
+{{ unsubscribe_url }}
+{% endif %}
+{% if settings_url %}
+Email settings:
+{{ settings_url }}
+{% endif %}

@@ -749,6 +749,7 @@ def finalize_document(document_id: UUID, user_id: str, revision: int) -> dict:
         project=project,
         document_id=str(document["id"]),
         document_title=title,
+        document_kind=kind.title,
         revision=revision,
         finalizer_id=str(user_id),
     )
