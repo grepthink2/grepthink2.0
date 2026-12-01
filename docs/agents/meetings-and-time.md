@@ -34,6 +34,11 @@ Read this before changing attendance, TA assignment, team meetings, final review
   rescheduled. `create_tsr`, `update_tsr_entry` (students) and `submit_feedback` enforce the window
   (403 `"This assignment is not open yet"` / `"This assignment is closed"`).
   `app.assignments.deadlines` holds the arithmetic and the clock (`now_utc`, patched in tests).
+  A deadline reminder (`app/outbox/reminders.py`, off until `EMAIL_DEADLINE_REMINDERS`) is due at
+  9:00 AM school time on a window's last day (the day of the minute before it closes), or 9:00 AM the
+  day before when it closes before 11:00 AM, and a late window's no earlier than the deadline itself;
+  nothing goes in a window's last two hours. Its words ("tonight", "tomorrow") are worked out again
+  when it is sent.
 - **Times: store instants, compute in the school's zone, show in the viewer's.**
   - The database holds `timestamptz` instants.
   - Calendar boundaries (a day, a term week, a deadline's `due_at`, the scrum board's burnup day) are

@@ -30,6 +30,7 @@ Logs name ids and counts, never a name or an address.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
@@ -64,6 +65,7 @@ SHOWN = 5
 #: How often the producer runs in one process (``app.outbox.producing.due_to_run``).
 RUN_EVERY_SECONDS = 300
 
+_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 #: What a team channel adds to its team's name, as the notifications list says it.
 _CHANNEL_SUFFIX = {"team_ta": "TAs", "team_instructor": "Instructor"}
 _NOTIFICATION_COLUMNS = "id, user_id, entity_id, message_count, actor_id, created_at"
@@ -125,8 +127,27 @@ def _unread_notifications(client, now: datetime, user_id: str | None = None) -> 
     return [
         row
         for row in paged(build)
-        if row.get("user_id") and row.get("entity_id") and _parse(row.get("created_at"))
+        if _UUID.fullmatch(_key(row.get("user_id")))
+        and _UUID.fullmatch(_key(row.get("entity_id")))
+        and _parse(row.get("created_at"))
     ]
+
+
+def _merged(notifications: list[dict]) -> list[dict]:
+    """One row per person and conversation. Two unread rows can exist for one (a message written
+    as the first was being read): their counts add up, and the newer names the sender and time."""
+    merged: dict[tuple[str, str], dict] = {}
+    for row in notifications:
+        key = (_key(row["user_id"]), _key(row["entity_id"]))
+        found = merged.get(key)
+        if found is None:
+            merged[key] = dict(row)
+            continue
+        count = int(found.get("message_count") or 1) + int(row.get("message_count") or 1)
+        if _parse(row["created_at"]) > _parse(found["created_at"]):
+            found.update(row)
+        found["message_count"] = count
+    return list(merged.values())
 
 
 def _in_chunks(
@@ -170,6 +191,7 @@ def build_digests(client, notifications: list[dict]) -> dict[str, Digest]:
     conversation is listed only for a participant who has neither read it nor hidden it since
     its newest message. A person left with none has no digest.
     """
+    notifications = _merged(notifications)
     users = sorted({_key(row["user_id"]) for row in notifications})
     conversation_ids = sorted({_key(row["entity_id"]) for row in notifications})
     if not users:

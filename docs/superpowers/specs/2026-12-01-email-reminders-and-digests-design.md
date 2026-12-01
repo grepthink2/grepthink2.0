@@ -190,22 +190,25 @@ entry `get_assignment`.
 
 - **`AssignmentDetail`** loads its assignment by id, selects its class, and renders the form from what it
   loaded (the team the Assignments table passed in `location.state` still wins). The class route guard lets
-  `/app/assignments/<id>` through without judging the selected class (`selectsItsOwnClass`); the page then
-  holds itself to students and TAs of the assignment's class and sends its instructor to the instructor's
-  view of it. A missing assignment, or one in a class the reader is not in, is an empty state.
-- **`/app/settings/:section`** (`profile`, `email`, `apps`) goes to Home with the section in the location
-  state; the shell opens Settings on it and drops the state, so a reload or Back does not open it again.
-  Signed out, `ProtectedRoute` sends the reader through `/login` and back, as for any `/app` page.
+  `/app/assignments/<id>` through without judging the selected class; the page then holds itself to
+  students and TAs of the assignment's class and sends its instructor to the instructor's view of it. A
+  missing assignment, or one in a class the reader is not in, is an empty state.
+- **`/app/settings/:section`** (`profile`, `email`, `apps`) is a lazy route that goes to Home and calls
+  `openSettings(section)`. Lazy, so its code runs after the shell has mounted and is listening, and nothing
+  of it is in the first download. Signed out, `ProtectedRoute` sends the reader through `/login` and back,
+  as for any `/app` page.
 - **`/unsubscribe`** moves onto a plain page: the email's mark and name, the heading, the text, a kit
   Button and a kit Alert. The flow and the copy do not change: checking, confirm, done, invalid,
   unavailable.
 
 ### 5.7 Samples and cards
 
-No template or data key changes. The samples name zones as the producers write them ("PDT", not "PT"),
-both catalog entries say who gets the email and that a setting turns it on, and the renders and cards are
-regenerated. The samples stay illustrative where the data cannot yet be: the digest's class-wide channel and
-its "Mentions you" row show what the template does, not what today's data produces.
+No template or data key changes. The samples read as the producers write them where it shows (zones as
+"PDT", not "PT"; a deadline at 11:59 PM; a late window ending tonight reminded that morning), both catalog
+entries say who gets the email and that a setting turns it on, and the renders and cards are regenerated.
+The samples stay illustrative where the producers do not write that case today: a deadline "tomorrow"
+(only a late window closing before 11 AM is reminded the day before), the digest's class-wide channel and
+its "Mentions you" row show what the template does.
 
 ## 6. Calls to check
 
@@ -237,6 +240,8 @@ Decisions the maintainer did not make, most consequential first.
 11. **Producer spacing:** 5 minutes per process; reminders are sent within a few minutes of 9:00.
 12. **An instructor opening `/app/assignments/<id>`** is sent to their view of it
     (`/app/modules/tsr/<id>`, `/app/modules/feedback/<id>`, or `/app/modules` for an interest form).
+13. **The first download grows by about 0.2 kB** (minified): the lazy Settings route and the guard's
+    exception for `/app/assignments/<id>`.
 
 ## 7. Risks
 

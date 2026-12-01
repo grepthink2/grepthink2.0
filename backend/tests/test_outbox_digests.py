@@ -433,6 +433,27 @@ def test_an_instructor_s_zone_comes_from_the_class_they_teach(db, clock):
     assert row["payload"]["conversations"][0]["latest_at"] == "today 2:00 PM -08"
 
 
+def test_two_unread_rows_for_one_conversation_are_one_listing(db, clock):
+    # A message written as the first row was being read starts a second unread row.
+    db.rows("notifications").append(
+        note(SAM, TEAM, count=2, actor=TIA, at=NOW - timedelta(hours=1, minutes=30))
+    )
+    run()
+    [row] = digest_rows(db)
+    team = [c for c in row["payload"]["conversations"] if c["name"] == "Team Falcon"]
+    assert [(c["unread_count"], c["latest_sender"], c["latest_at"]) for c in team] == [
+        (5, "Tia Three", "today 2:30 PM -08")
+    ]
+    assert row["payload"]["total_unread"] == 6
+
+
+def test_a_notification_that_names_no_conversation_is_left_out(db, clock):
+    db.rows("notifications").append(note(SAM, "not-a-conversation", at=NOW - timedelta(hours=3)))
+    run()
+    [row] = digest_rows(db)
+    assert len(row["payload"]["conversations"]) == 2
+
+
 def test_an_old_or_read_notification_is_not_counted(db, clock):
     db.rows("notifications")[:] = [
         note(SAM, TEAM, at=NOW - timedelta(days=8)),

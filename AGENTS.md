@@ -141,7 +141,8 @@ backend/app/<feature>/{url,views,controller,models}.py   # one module per featur
   schedule/          # GET /api/schedule: a caller's items in one class (TA meetings expanded per week), by lens
   mcp/               # scrum board MCP connector at /mcp (mcp SDK): tools, its own OAuth server, fill controller
   documents/         # a team's documents: kinds registry, revisions, finalize with a frozen snapshot, Markdown
-  outbox/             # email outbox: enqueue, dispatcher, kinds, preferences, Maileroo webhook
+  outbox/             # email outbox: enqueue, dispatcher, kinds, preferences, Maileroo webhook, and its
+                      # producers: scheduled invites, deadline reminders, message digests (each off by setting)
   emails/             # every email's templates (Jinja2), parts, tokens and sample data; render_email()
   jobs/email_dispatch.py  # in-process dispatch loop, only while EMAIL_DISPATCH_SECRET is unset
   utils/email_transport.py  # Maileroo HTTP API or SMTP; transient vs permanent errors
@@ -169,7 +170,7 @@ frontend/src/
   lib/schoolEmail.ts   # isSchoolEmail(): .edu or an institution domain
   lib/lazyModal.ts    # load a heavy modal's code the first time it opens
   lib/openClassSelector.ts # openClassSelector(): the shell opens its class selector (NoClassSelected)
-  lib/openSettings.ts # openSettings(section): the shell opens Settings on that section
+  lib/openSettings.ts # openSettings(section): the shell opens Settings on that section (/app/settings/<section> too)
   lib/profileSaved.ts # announceProfileSaved(): Settings saved a profile, so a page showing it asks again
   components/         # the shared UI kit, each component with its README.md guide and <Folder>.preview.tsx
                       # (what it holds and its rules: docs/agents/frontend.md)
