@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.core.db import get_client
+from app.core.errors import DatabaseUnavailableError
 from app.documents import notify
 from app.notifications.controller import NOTIFICATION_TYPES
 from app.outbox.kinds import RenderContext, get_kind
@@ -157,7 +158,7 @@ def test_the_notice_reads_in_two_waves_before_it_writes(monkeypatch):
         if q["table"] in ("project_review_tas", "classes", "profiles")
     ]
     assert sorted(reads[:2]) == ["classes", "project_review_tas"]
-    assert reads.count("profiles") >= 1 and reads.count("classes") == 1
+    assert reads[2:] == ["profiles"]
 
 
 def test_the_queued_email_names_the_team_the_document_and_the_readers_seat(monkeypatch):
@@ -195,3 +196,25 @@ def test_the_email_is_a_transactional_outbox_kind_and_the_notice_a_known_type():
     kind = get_kind("document_finalized")
     assert kind is not None and kind.category is None
     assert "document_finalized" in NOTIFICATION_TYPES
+
+
+def test_the_notice_goes_out_when_the_schools_cannot_be_read(monkeypatch):
+    db = documents_db(monkeypatch)
+
+    def unreadable(_institution_id):
+        raise DatabaseUnavailableError(operation="read", target="institutions")
+
+    monkeypatch.setattr(notify, "institution_timezone", unreadable)
+    notify.notify_finalized(
+        get_client(),
+        project=PROJECT,
+        document_id="d1",
+        document_title="Release summary",
+        revision=1,
+        finalizer_id=SM,
+    )
+    assert len(db.rows("notifications")) == 2
+    payloads = _payloads(db)
+    assert set(payloads) == {MEETING_TA, REVIEW_TA} and "timezone" not in payloads[MEETING_TA]
+    rendered = get_kind("document_finalized").render(payloads[MEETING_TA], RenderContext())
+    assert " UTC." in rendered.text

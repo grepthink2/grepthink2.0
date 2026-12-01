@@ -199,7 +199,7 @@ const PREVIEW_STYLE = [
 const escapeAttribute = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Script text that cannot end or confuse the inline `<script>` holding it, as bundle.js is made. */
-export const inlineScript = (code) => code.replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--');
+export const inlineScript = (code) => code.replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '<\\!--');
 
 /**
  * @param {{ meta: PreviewMeta; script: string; title: string }} options

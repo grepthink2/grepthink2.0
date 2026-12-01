@@ -72,7 +72,7 @@ function previewRuntime() {
       link.setAttribute('target', '_blank');
       link.setAttribute('rel', 'noreferrer');
     });
-    var extra = ':host{display:block}';
+    var extra = ':host{display:block}:host([hidden]){display:none}';
     if (state.font === 'arial') extra += '*:not(.f){font-family:Arial,Helvetica,sans-serif!important}';
     var style = document.createElement('style');
     style.textContent = styleFor(css) + extra;

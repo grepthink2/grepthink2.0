@@ -25,7 +25,24 @@ ALLOWED = frozenset(
 DROPPED_WHOLE = frozenset({"script", "style", "head", "title", "iframe", "object", "embed", "svg"})
 LISTS = frozenset({"ul", "ol", "li"})
 #: Elements with no end tag: they never deepen a dropped element.
-VOID = frozenset({"br", "img", "hr", "meta", "link", "input", "source", "wbr"})
+VOID = frozenset(
+    {
+        "area",
+        "base",
+        "br",
+        "col",
+        "embed",
+        "hr",
+        "img",
+        "input",
+        "link",
+        "meta",
+        "param",
+        "source",
+        "track",
+        "wbr",
+    }
+)
 SAFE_SCHEMES = ("https://", "http://", "mailto:")
 TOKEN_SIGNUP = "SIGNUP_LINK"
 TOKEN_CODE = "ACCESS_CODE"
@@ -47,6 +64,8 @@ class InviteMessage:
     html: Markup
     had_signup: bool
     had_code: bool
+    #: The addresses the sign-up tokens recorded when the message was written.
+    recorded_signup_urls: tuple[str, ...] = ()
 
 
 class _Sanitizer(HTMLParser):
@@ -61,6 +80,7 @@ class _Sanitizer(HTMLParser):
         self.had_signup = False
         self.had_code = False
         self.pending_button = False
+        self.recorded: list[str] = []
 
     def _write_open(self, tag: str, href: str | None = None) -> None:
         if tag == "a":
@@ -111,6 +131,7 @@ class _Sanitizer(HTMLParser):
         if tag == "span" and values.get("data-token") in (TOKEN_SIGNUP, TOKEN_CODE):
             self.token = 1
             if values["data-token"] == TOKEN_SIGNUP:
+                self.recorded.append((values.get("data-value") or "").strip())
                 self._signup()
             else:
                 self.had_code = True
@@ -196,5 +217,8 @@ def invite_message(
     parser = _Sanitizer(signup_url, parts)
     parser.feed(body_html or "")
     return InviteMessage(
-        html=Markup(parser.finish()), had_signup=parser.had_signup, had_code=parser.had_code
+        html=Markup(parser.finish()),
+        had_signup=parser.had_signup,
+        had_code=parser.had_code,
+        recorded_signup_urls=tuple(dict.fromkeys(url for url in parser.recorded if url)),
     )

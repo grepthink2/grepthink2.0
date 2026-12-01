@@ -7,7 +7,7 @@ You have {{ total_unread }} unread message{{ "" if total_unread == 1 else "s" }}
 
 {% for c in conversations[:5] %}
 - {{ c.name }}
-{{ c.unread_count }} unread · latest from {{ c.latest_sender }}, {{ c.latest_at }}{% if c.mentions_you %} · Mentions you{% endif %}
+{{ c.unread_count }} unread · latest from {{ c.latest_sender }}, {{ c.latest_at }}{% if c.get('mentions_you') %} · Mentions you{% endif %}
 
 {{ c.link }}
 

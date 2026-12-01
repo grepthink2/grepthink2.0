@@ -16,6 +16,7 @@ import logging
 from datetime import UTC, datetime
 
 from app.core.db import fan_out
+from app.core.errors import DatabaseError
 from app.institutions.controller import institution_timezone
 from app.notifications.controller import notify_document_finalized
 from app.outbox import controller as outbox
@@ -45,6 +46,15 @@ def document_link(project_id: str, document_id: str) -> str:
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _zone(institution_id: object) -> str | None:
+    """The school's zone for the email's time, or ``None`` when the schools can't be read: the
+    notice must still go out, and the email then gives the time in UTC."""
+    try:
+        return institution_timezone(institution_id).key
+    except DatabaseError:
+        return None
 
 
 def _same(a: object, b: object) -> bool:
@@ -114,7 +124,7 @@ def notify_finalized(
             "document_kind": document_kind,
             "finalizer_name": profile_display_name(finalizer) if finalizer else None,
             "finalized_at": _now().isoformat(),
-            "timezone": institution_timezone(class_row.get("institution_id")).key,
+            "timezone": _zone(class_row.get("institution_id")),
         }
         # The first three are the email's own; the rest it goes without when there is nothing to say.
         required = ("project_name", "document_title", "link")

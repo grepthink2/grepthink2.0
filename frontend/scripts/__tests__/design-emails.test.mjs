@@ -52,7 +52,8 @@ describe('the Email cards', () => {
       expect(html.match(/<script\b/g)).toHaveLength(1);
       // The email's own closing tags and comments cannot end the script that holds them.
       const script = /<script>\n([\s\S]*)\n<\/script>/.exec(html)[1];
-      expect(script).not.toMatch(/<\/script|<!--/);
+      expect(script).not.toMatch(/<\/script|<!--/i);
+      expect(html).toContain(':host([hidden]){display:none}');
     }
   });
 

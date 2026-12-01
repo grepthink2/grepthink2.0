@@ -1,6 +1,6 @@
 {% extends "_layout.txt" %}
-{% block subject %}{% if items | length > 1 %}{{ items | length }} deadlines close soon{% elif items[0].late_until %}Late submissions for {{ items[0].title }} close {{ items[0].late_when }}{% else %}{{ items[0].title }} closes {{ items[0].when }}{% endif %}{% endblock %}
-{% block preheader %}{% if items | length > 1 %}{% for item in items[:3] %}{{ item.title }}{% if not loop.last %}, {% endif %}{% endfor %}. See what closes and when.{% else %}{{ items[0].class_name }}{% if items[0].team_name %} · {{ items[0].team_name }}{% endif %}. {% if items[0].late_until %}Late submissions close {{ items[0].late_until }}{% else %}Closes {{ items[0].due_at }}{% endif %}.{% endif %}{% endblock %}
+{% block subject %}{% if items | length > 1 %}{{ items | length }} deadlines close soon{% elif items[0].get('late_until') %}Late submissions for {{ items[0].title }} close {{ items[0].get('late_when') }}{% else %}{{ items[0].title }} closes {{ items[0].when }}{% endif %}{% endblock %}
+{% block preheader %}{% if items | length > 1 %}{% for item in items[:3] %}{{ item.title }}{% if not loop.last %}, {% endif %}{% endfor %}. See what closes and when.{% else %}{{ items[0].class_name }}{% if items[0].get('team_name') %} · {{ items[0].get('team_name') }}{% endif %}. {% if items[0].get('late_until') %}Late submissions close {{ items[0].get('late_until') }}{% else %}Closes {{ items[0].due_at }}{% endif %}.{% endif %}{% endblock %}
 {% block reason %}You're getting deadline reminders because they're on in your email settings.{% endblock %}
 {% block body %}
 {% if items | length > 1 %}
@@ -10,7 +10,7 @@
 {{ class_name }}
 {% for item in group %}
 - {{ item.title }}
-{% if item.team_name %}{{ item.team_name }} · {% endif %}{% if item.late_until %}Late window: late submissions close {{ item.late_until }}{% else %}Closes {{ item.due_at }}{% endif %}
+{% if item.get('team_name') %}{{ item.get('team_name') }} · {% endif %}{% if item.get('late_until') %}Late window: late submissions close {{ item.get('late_until') }}{% else %}Closes {{ item.due_at }}{% endif %}
 
 {{ item.link }}
 {% endfor %}
@@ -20,16 +20,16 @@ See your deadlines:
 {{ app_url }}/app/home
 {% else %}
 {% set item = items[0] %}
-{% if item.late_until %}
-Late submissions for {{ item.title }} close {{ item.late_when }}
+{% if item.get('late_until') %}
+Late submissions for {{ item.title }} close {{ item.get('late_when') }}
 {% else %}
 {{ item.title }} closes {{ item.when }}
 {% endif %}
 
-{{ item.class_name }}{% if item.team_name %} · {{ item.team_name }}{% endif %}
+{{ item.class_name }}{% if item.get('team_name') %} · {{ item.get('team_name') }}{% endif %}
 
-{% if item.late_until %}
-Late window: {{ item.title }} was due {{ item.due_at }}. Late submissions close {{ item.late_until }}.
+{% if item.get('late_until') %}
+Late window: {{ item.title }} was due {{ item.due_at }}. Late submissions close {{ item.get('late_until') }}.
 {% else %}
 Closes: {{ item.due_at }}
 {% endif %}

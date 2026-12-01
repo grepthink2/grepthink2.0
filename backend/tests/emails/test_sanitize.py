@@ -196,3 +196,20 @@ def test_a_link_around_the_first_token_does_not_wrap_the_button() -> None:
     bare = _bare(message.html)
     assert bare.startswith('<div><a href="https://example.edu"></a></div><table')
     assert bare.endswith("<div> more</div>")
+
+
+def test_an_element_with_no_end_tag_does_not_swallow_what_follows() -> None:
+    assert _bare(_clean("<p>a<embed src=x>rest of the message</p><p>more</p>").html) == (
+        "<p>arest of the message</p><p>more</p>"
+    )
+
+
+def test_the_text_version_links_to_the_app_too_whatever_the_composer_recorded() -> None:
+    preview = "https://preview-123.example.app/studentsignup"
+    rendered = _invite(
+        body_text=f"Create your account: {preview}\nThen join.",
+        body_html=f"<div>Create your account: {_token('SIGNUP_LINK', preview)}</div>",
+    )
+    assert "preview-123" not in rendered.text and "preview-123" not in rendered.html
+    assert f"Create your account: {SIGNUP}" in rendered.text
+    assert _clean(f"<div>{_token('SIGNUP_LINK', preview)}</div>").recorded_signup_urls == (preview,)

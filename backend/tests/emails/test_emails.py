@@ -27,7 +27,7 @@ def test_every_email_has_samples_and_both_templates() -> None:
     assert list(SAMPLES) == list(CATALOG)
     for name in CATALOG:
         assert (TEMPLATES / f"{name}.html").is_file() and (TEMPLATES / f"{name}.txt").is_file()
-        assert next(iter(SAMPLES[name])) in ("default", *SAMPLES[name])
+        assert SAMPLES[name], name
 
 
 @pytest.mark.parametrize(("name", "case"), CASES)
@@ -221,3 +221,32 @@ def test_the_issue_email_without_an_issue_has_no_button() -> None:
     assert "Open issue" not in not_filed.text
     assert "GitHub didn't take this report. File it by hand." in not_filed.text
     assert "Open issue #412" in _rendered("issue_report", "filed").html
+
+
+def test_a_reminder_item_and_a_conversation_can_leave_out_what_they_lack() -> None:
+    item = {
+        "title": "TSR 3",
+        "kind": "tsr",
+        "class_name": "CSE 115A",
+        "due_at": "Thursday",
+        "when": "tonight",
+        "link": "https://x.test/a",
+    }
+    one = render_email("deadline_reminder", {"items": [item]}, app_url=SAMPLE_APP_URL)
+    assert one.subject == "TSR 3 closes tonight"
+    several = render_email("deadline_reminder", {"items": [item, item]}, app_url=SAMPLE_APP_URL)
+    assert several.subject == "2 deadlines close soon"
+    conversation = {
+        "name": "Team Falcon",
+        "kind": "team",
+        "unread_count": 1,
+        "latest_sender": "Priya",
+        "latest_at": "today",
+        "link": "https://x.test/m",
+    }
+    digest = render_email(
+        "message_digest",
+        {"total_unread": 1, "conversations": [conversation]},
+        app_url=SAMPLE_APP_URL,
+    )
+    assert digest.subject == "1 unread message" and "Mentions you" not in digest.text

@@ -112,6 +112,12 @@ def _context(
             signup_url=f"{base}/studentsignup",
             parts=_env.get_template("_parts.html").module,
         )
+        # The text version says the sign-up address too, as the composer recorded it. It gets the
+        # app's own, as the HTML does: a message written on a preview deploy must not link there.
+        text = str(context["body_text"])
+        for recorded in context["message"].recorded_signup_urls:
+            text = text.replace(recorded, f"{base}/studentsignup")
+        context["body_text"] = text
 
     text_template = _env.get_template(f"{name}.txt")
     for block in ("subject", "preheader", "reason"):

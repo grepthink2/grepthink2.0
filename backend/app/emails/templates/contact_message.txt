@@ -1,7 +1,7 @@
 {% extends "_layout.txt" %}
 {% block subject %}Contact: {{ name }}{% endblock %}
 {% block preheader %}{{ message.split() | join(" ") | truncate(90, False, "", 0) }}{% endblock %}
-{% block reason %}Sent from the Contact page.{% endblock %}
+{% block reason %}Sent from the Contact page, {{ app_url }}/contact.{% endblock %}
 {% block body %}
 Contact message from {{ name }}
 
