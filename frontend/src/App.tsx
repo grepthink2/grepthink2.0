@@ -61,6 +61,9 @@ const Staffing = lazy(() => import('@features/app/components/Project/Assign/Staf
 // InterestForm, and FeedbackForm depending on assignment type — the
 // heaviest single leaf in the app after FinalReviewDetail.
 const AssignmentDetail = lazy(() => import('@features/app/pages/AssignmentDetail'));
+// An email's "Email settings" link: Home, with Settings open on that section. Lazy, so the shell
+// is already listening when it asks (see SettingsRedirect).
+const SettingsRedirect = lazy(() => import('@features/app/components/Settings/SettingsRedirect'));
 // Auth pages share the animated gradient background (react-gradient-animation), so
 // they load on demand under their own <Suspense> in the routes below.
 const Login = lazy(() => import('@features/auth/pages/Login'));
@@ -152,6 +155,7 @@ function App() {
               <Route path="assignments" element={<Assignments />} />
               <Route path="assignments/:assignmentId" element={<AssignmentDetail />} />
               <Route path="settings" element={<Navigate to="/app/home" replace />} />
+              <Route path="settings/:section" element={<SettingsRedirect />} />
               <Route path="help-center" element={<div>Help Center - Coming Soon</div>} />
             </Route>
           </Route>

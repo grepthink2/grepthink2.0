@@ -101,13 +101,30 @@ const PreferenceSwitches: React.FC<{ initial: ApiEmailPreference[] }> = ({ initi
   );
 };
 
+const ALL_COMING_SOON =
+  'Deadline reminders and message digests are coming soon. What you choose here will apply when they start.';
+
+/**
+ * The note under the intro, about the categories GrepThink does not send yet (`sending` is not
+ * true: an older backend says nothing, and sends neither). Until the list loads, or when it cannot,
+ * it names them all; once every category is sent, there is none.
+ */
+function comingSoonNote(preferences: ApiEmailPreference[] | null): string | null {
+  if (!preferences) return ALL_COMING_SOON;
+  const waiting = preferences.filter((p) => p.sending !== true);
+  if (waiting.length === 0) return null;
+  if (waiting.length === preferences.length) return ALL_COMING_SOON;
+  const labels = waiting.map((p) => p.label).join(' and ');
+  return `${labels} are coming soon. What you choose here will apply when they start.`;
+}
+
 /**
  * The Email section of Settings: which optional emails GrepThink sends this account. The backend
  * owns the categories. Invites and verification codes are not optional, so they are not listed.
  * Mounted while the section is shown, so each visit reads the saved settings again.
  *
- * The reminder and digest emails are not sent yet, so a note under the intro says the choices
- * apply once they start. Remove the note when they do.
+ * A category whose emails are not sent yet (its backend setting is off) is named in a note under
+ * the intro, which says the choices apply once they start (`comingSoonNote`).
  */
 const EmailPreferences: React.FC = () => {
   const [preferences, setPreferences] = useState<ApiEmailPreference[] | null>(null);
@@ -138,6 +155,8 @@ const EmailPreferences: React.FC = () => {
     setAttempt((n) => n + 1);
   };
 
+  const note = comingSoonNote(preferences);
+
   return (
     <>
       <h3 ref={headingRef} tabIndex={-1} className="settings-modal__section-title">
@@ -146,9 +165,7 @@ const EmailPreferences: React.FC = () => {
       <p className="settings-modal__section-subtitle">
         Choose which emails GrepThink sends you. Class invites and verification codes are always sent.
       </p>
-      <p className="settings-modal__section-subtitle">
-        Deadline reminders and message digests are coming soon. What you choose here will apply when they start.
-      </p>
+      {note && <p className="settings-modal__section-subtitle">{note}</p>}
       {preferences ? (
         <PreferenceSwitches initial={preferences} />
       ) : loadError ? (
