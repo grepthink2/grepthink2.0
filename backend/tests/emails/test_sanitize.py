@@ -175,3 +175,24 @@ def test_the_context_line_and_the_preheader() -> None:
     preheader = re.search(r'mso-hide:all">([^&<]*)', rendered.html).group(1)
     assert 80 < len(preheader) <= 90 and long_text.startswith(preheader)
     assert "From " not in _invite().text.split("--")[0]
+
+
+def test_markup_inside_a_dropped_element_goes_with_it() -> None:
+    assert _bare(_clean("<div>a<svg><g><path d='M0 0'/><text>t</text></g></svg>b</div>").html) == (
+        "<div>ab</div>"
+    )
+
+
+def test_a_plain_span_is_dropped_and_its_text_kept() -> None:
+    assert _bare(_clean('<p><span style="color:red">red</span> text<br/></p>').html) == (
+        "<p>red text<br></p>"
+    )
+
+
+def test_a_link_around_the_first_token_does_not_wrap_the_button() -> None:
+    message = _clean(
+        f'<div><a href="https://example.edu">{_token("SIGNUP_LINK", SIGNUP)} more</a></div>'
+    )
+    bare = _bare(message.html)
+    assert bare.startswith('<div><a href="https://example.edu"></a></div><table')
+    assert bare.endswith("<div> more</div>")

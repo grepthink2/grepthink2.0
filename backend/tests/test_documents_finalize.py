@@ -254,11 +254,18 @@ def test_finalize_tells_the_meeting_ta_and_the_review_ta(db):
     assert {e["kind"] for e in emails} == {"document_finalized"}
     assert {e["status"] for e in emails} == {"pending"}
     assert {e["class_id"] for e in emails} == {CLASS}
-    assert emails[0]["payload"] == {
+    by_reader = {e["user_id"]: e["payload"] for e in emails}
+    assert by_reader[MEETING_TA].pop("finalized_at") == by_reader[REVIEW_TA].pop("finalized_at")
+    assert by_reader[MEETING_TA] == {
         "project_name": "Trailhead",
         "document_title": "Sprint 2 report",
         "link": f"http://localhost:5173/app/projects/{PID}/documents/{doc}",
+        "document_kind": "Sprint report",
+        "finalizer_name": "Sam Master",
+        "timezone": "America/Los_Angeles",
+        "recipient_role": "meeting_ta",
     }
+    assert by_reader[REVIEW_TA] == {**by_reader[MEETING_TA], "recipient_role": "review_ta"}
 
 
 def test_finalize_records_an_event_with_the_kind_only(db):

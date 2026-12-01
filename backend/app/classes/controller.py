@@ -19,6 +19,7 @@ from app.config import settings
 from app.core import authz
 from app.core.db import fan_out, get_client, retry_on_disconnect
 from app.institutions.controller import (
+    institution_name,
     institution_summaries,
     institution_timezone,
     is_known_institution,
@@ -180,18 +181,33 @@ def _require_owner(client, user_id: str, class_id, *, columns: str = authz.CLASS
 #: The class row plus its instructor's profile for invite emails, in one read. The
 #: foreign-key hint names the relationship so the embed cannot become ambiguous.
 _INVITE_CLASS_COLUMNS = (
-    "id, name, course_code, created_by, "
+    "id, name, course_code, created_by, term, year, institution_id, "
     "instructor:profiles!classes_created_by_fkey(id, email, first_name, last_name)"
 )
 
 
+def _term_label(class_row: dict) -> str | None:
+    """A class's term as people say it ("Fall 2026"), from whichever of term and year it has."""
+    term = (class_row.get("term") or "").strip()
+    year = class_row.get("year")
+    parts = [term, str(int(year)) if year else ""]
+    return " ".join(part for part in parts if part) or None
+
+
 def _invite_email_context(class_row: dict) -> dict:
-    """Shared invite-email fields from a class row read with ``_INVITE_CLASS_COLUMNS``."""
-    return {
+    """Shared invite-email fields from a class row read with ``_INVITE_CLASS_COLUMNS``. The
+    school's name comes from the institutions cache, not a read."""
+    context = {
         "class_name": class_row.get("name") or "your class",
         "course_code": class_row.get("course_code") or "",
         "instructor_name": profile_display_name(class_row.get("instructor") or {}),
     }
+    # Said only when known: an invite reads fine without either.
+    about = {
+        "term_label": _term_label(class_row),
+        "school_name": institution_name(class_row.get("institution_id")),
+    }
+    return {**context, **{key: value for key, value in about.items() if value}}
 
 
 def _enrolled_user_ids(client, class_id: str, user_ids: list[str]) -> set[str]:

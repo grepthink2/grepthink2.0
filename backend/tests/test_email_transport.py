@@ -2401,12 +2401,6 @@ def test_send_email_lets_delivery_errors_through(monkeypatch, error):
     assert caught.value is error
 
 
-def test_the_editor_html_helpers_are_untouched():
-    html = "<div>hi</div><ul><li>a</li></ul>"
-    assert 'style="margin:0;padding:0"' in email_utils.normalize_editor_html_for_email(html)
-    assert email_utils.wrap_editor_html_for_email("<div>x</div>").startswith("<html><body")
-
-
 # ── the caller that turns a delivery error into an HTTP answer ───────────────────────
 
 

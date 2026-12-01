@@ -76,3 +76,43 @@ def test_the_mark_is_small_and_twice_its_shown_size() -> None:
     width, height = struct.unpack(">II", data[16:24])
     assert (width, height) == (LAYOUT["mark"] * 2, LAYOUT["mark"] * 2)
     assert len(data) < 4_000
+
+
+def test_write_then_stale_then_main(tmp_path, capsys) -> None:
+    previews.write(tmp_path)
+    assert previews.stale(tmp_path) == []
+    # A file that drifted, and one nothing renders any more.
+    drifted = tmp_path / previews.CARDS_DIR / "school_email_code" / "default.html"
+    drifted.write_text("old", encoding="utf-8")
+    orphan = tmp_path / previews.CARDS_DIR / "retired_email" / "default.html"
+    orphan.parent.mkdir()
+    orphan.write_text("gone", encoding="utf-8")
+    assert previews.stale(tmp_path) == [
+        f"{previews.CARDS_DIR}/school_email_code/default.html",
+        f"{previews.CARDS_DIR}/retired_email/default.html",
+    ]
+    previews.write(tmp_path)
+    assert previews.stale(tmp_path) == [] and not orphan.exists()
+    assert previews.main([]) == 0
+    assert "stale" not in capsys.readouterr().out
+
+
+def test_main_names_what_is_stale(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(previews, "stale", lambda: ["supabase/email-templates/README.md"])
+    assert previews.main([]) == 1
+    out = capsys.readouterr().out
+    assert "stale: supabase/email-templates/README.md" in out and "--write" in out
+    written = []
+    monkeypatch.setattr(previews, "write", lambda: written.append(True))
+    assert previews.main(["--write"]) == 0 and written == [True]
+
+
+def test_the_mark_is_drawn_from_the_tokens() -> None:
+    from app.emails import logo
+    from app.emails.tokens import TOKENS
+
+    svg = logo.tile_svg()
+    assert 'width="64" height="64"' in svg and 'rx="14"' in svg
+    assert f'fill="{TOKENS["gt-green-500"]}"' in svg
+    assert f".cls-2,.cls-3{{fill:{TOKENS['gt-text-inverse']}}}" in svg
+    assert "<defs>" not in svg and svg.count("<path") > 1
