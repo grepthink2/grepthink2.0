@@ -92,15 +92,21 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   runs the invite jobs, then the deadline reminders (`app/outbox/reminders.py`) and the message
   digests (`app/outbox/digests.py`) before each tick delivers. The last two do nothing while their
   setting is off (`EMAIL_DEADLINE_REMINDERS`, `EMAIL_MESSAGE_DIGESTS`, both off by default) and run at
-  most every 5 minutes per process (`producing.due_to_run`). A producer reads in pages of 1 000 rows
-  (`producing.paged`, PostgREST's cap) wherever a read is not bounded by one class or one person, and
-  dedupes by key, so running twice queues nothing twice. A kind's `refresh(client, row)` runs just
-  before the send and answers the payload to render now or a `Skip(reason)`: a reminder drops what was
-  submitted since, a digest is built again, and both skip everything once their setting is off. A
-  payload holds what the template shows, nothing more; `refresh` finds the assignment or conversation
-  from the item's link (`producing.id_from_link`). Who gets one: a reminder goes only to the class's
-  students (never a TA or the instructor) who have not submitted, a digest only lists conversations
-  its reader still belongs to and has neither read nor hidden since; both re-check that when sent.
+  most every 5 minutes per process (`producing.due_to_run`). A producer pages a read that is not
+  bounded by one class or one person (`producing.paged`: counted, and read to the last counted row,
+  whatever PostgREST's row cap), and
+  dedupes by key, so running twice queues nothing twice; it also remembers in the process what it has
+  dealt with lately (`producing.memo`), so most runs are one or two reads. A kind's
+  `refresh(client, row)` runs just before the send and answers the payload to render now, a
+  `Skip(reason)`, or a `Wait(until, reason)` (back to `pending`, its attempt not spent): a reminder
+  drops what was submitted since or is less than two hours from closing, a digest is built again,
+  both hold off at night (8 AM to 9 PM only, `producing.is_daytime`), and both skip everything once
+  their setting is off. A payload holds what the template shows, nothing more; `refresh` finds the
+  assignment or conversation from the item's link (`producing.id_from_link`). Who gets one: a reminder
+  goes only to an active class's students (never a TA or the instructor, nor a student the roster
+  marks dropped, who keeps their enrollment) who have not submitted; a digest only lists
+  conversations its reader still belongs to and has neither read nor hidden since their newest
+  message (`last_message_at`, as the inbox counts); both re-check that when sent.
 - **Every email is rendered by `app.emails`.** `render_email(name, data, recipient_email=...)` returns
   the subject, the plain text and the HTML from a Jinja2 template pair in `app/emails/templates/`
   (`<name>.txt` holds the subject, the preheader, the footer's reason line and the text; `<name>.html`

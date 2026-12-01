@@ -227,13 +227,19 @@ setting is on. Before turning either on in PROD:
    a reminder is one email per student per open item per day it closes (a weekly TSR is about one a
    week per student), and a digest at most one a day per person with unread messages. The first digest
    run after turning it on emails everyone with messages unread in the last 7 days.
+5. A 9 AM burst can wait in the queue. The claim is first in, first out, and each reminder that sends
+   makes 10 database requests in 4 round trips besides the send (each other row of its batch 3), so a
+   200-student class's reminders take about 10 to 20 one-minute ticks to go out, and scheduled invites
+   and retries queued behind them wait as long. Invites a request sends itself are not held.
 
-Each reminder or digest re-checks itself when it is sent (submitted since, read since, the deadline
-moved, the student left the class), so a backlog never sends something stale. To stop them at once,
-turn the setting off: what is still queued is skipped ("turned off"). Watch them with
-`SELECT kind, status, last_error, count(*) FROM email_outbox WHERE kind IN ('deadline_reminder',
-'message_digest') GROUP BY 1, 2, 3;` — a student's several reminders of one run go out as one email,
-so the others read `skipped` with `sent with <row id>`.
+Neither goes out between 9 PM and 8 AM in the school's zone. Each reminder or digest re-checks itself
+when it is sent (submitted since, read since, the deadline moved or less than two hours away, the
+student dropped or the class marked complete), so a backlog never sends something stale; a reminder held
+into the night waits for 8 AM. To stop them at once, turn the setting off: what is still queued is
+skipped ("turned off"). Watch them with `SELECT kind, status, last_error, count(*) FROM email_outbox
+WHERE kind IN ('deadline_reminder', 'message_digest') GROUP BY 1, 2, 3;` — a student's several reminders
+of one run go out as one email, so the others read `skipped` with `sent with <row id>`, and rows read
+`pending` with `waiting for <row id>` or `quiet hours` while they wait.
 
 ## Error tracking (Sentry)
 

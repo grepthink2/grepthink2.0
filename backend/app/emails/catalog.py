@@ -116,8 +116,8 @@ _EMAILS = (
         kind="outbox",
         when=(
             "A student who has not submitted a TSR, feedback form or interest form, at 9 AM school "
-            "time on the day it closes, and again before a late window closes. Off until "
-            "EMAIL_DEADLINE_REMINDERS is on."
+            "time on the day it closes, and again before a late window closes; never between 9 PM "
+            "and 8 AM. Off until EMAIL_DEADLINE_REMINDERS is on."
         ),
         required=("items",),
         category="reminders",

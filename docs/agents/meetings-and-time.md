@@ -37,7 +37,8 @@ Read this before changing attendance, TA assignment, team meetings, final review
   A deadline reminder (`app/outbox/reminders.py`, off until `EMAIL_DEADLINE_REMINDERS`) is due at
   9:00 AM school time on a window's last day (the day of the minute before it closes), or 9:00 AM the
   day before when it closes before 11:00 AM, and a late window's no earlier than the deadline itself;
-  nothing goes in a window's last two hours. Its words ("tonight", "tomorrow") are worked out again
+  nothing goes in a window's last two hours, nor between 9 PM and 8 AM (a window with no daytime
+  moment that leaves two hours gets none). Its words ("tonight", "tomorrow") are worked out again
   when it is sent.
 - **Times: store instants, compute in the school's zone, show in the viewer's.**
   - The database holds `timestamptz` instants.
