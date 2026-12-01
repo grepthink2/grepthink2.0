@@ -10,7 +10,8 @@ Each email is one ``email_outbox`` row (one recipient). Its ``status`` moves:
   the row was tried ``MAX_ATTEMPTS`` times, or it could not be built); or ``skipped`` (the
   address is suppressed, the recipient switched the category off, the email is no longer
   relevant, or its kind's ``refresh`` gave another reason, such as a reminder that went out
-  with another row of its batch).
+  with another row of its batch). A kind's ``refresh`` may also hold a row back (``Wait``): it
+  goes back to ``pending``, due later, its attempt not spent.
 
 Every attempt counts toward ``attempts``, so ``attempts`` names the lease: each write a
 dispatcher makes about a row it leased checks both ``status = 'sending'`` and the ``attempts``
@@ -63,7 +64,7 @@ from app.core.db import MISSING_TABLE_CODES, get_client
 from app.core.errors import DatabaseError, DatabaseUnavailableError
 from app.notifications import controller as notifications
 from app.outbox import preferences
-from app.outbox.kinds import Kind, RenderContext, Skip, get_kind
+from app.outbox.kinds import Kind, RenderContext, Skip, Wait, get_kind
 from app.utils import email_transport
 from app.utils.email_transport import (
     EmailDeliveryError,
@@ -89,6 +90,8 @@ SEND_MARGIN_SECONDS = 120
 CLAIM_BATCH = 10
 #: How long a pause holds the outbox (see the module docstring).
 PAUSE_SECONDS = 300
+#: The soonest a row a kind's ``refresh`` holds back (``Wait``) is due again.
+WAIT_AT_LEAST_SECONDS = 60
 #: The table (PGRST205/42P01) or the claim function (PGRST202/42883) does not exist yet.
 OUTBOX_MISSING_CODES = MISSING_TABLE_CODES | {"PGRST202", "42883"}
 
@@ -529,6 +532,8 @@ def _deliver_row(
             if isinstance(fresh, Skip):
                 _finish(client, row, "skipped", fresh.reason)
                 return "skipped"
+            if isinstance(fresh, Wait):
+                return _wait(client, row, fresh)
             row = {**row, "payload": fresh}
         message = _message(kind, row, suppressed)
     except Exception as err:
@@ -636,6 +641,24 @@ def _pause_row(
         },
     )
     return _PAUSED
+
+
+def _wait(client, row: Mapping[str, Any], wait: Wait) -> str:
+    """Put a row its kind holds back (``Wait``) back in the queue, due at ``wait.until`` (a minute
+    from now at the soonest), its attempt not spent. Returns "queued"."""
+    due = max(wait.until, _now() + timedelta(seconds=WAIT_AT_LEAST_SECONDS))
+    _record(
+        client,
+        row,
+        {
+            "status": "pending",
+            "attempts": max(_attempts(row) - 1, 0),
+            "next_attempt_at": due.isoformat(),
+            "locked_until": None,
+            "last_error": wait.reason,
+        },
+    )
+    return "queued"
 
 
 def _retry_later(

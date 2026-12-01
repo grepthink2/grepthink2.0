@@ -52,6 +52,7 @@ RELATIONS = {
     ("conversations", "profiles!conversations_user_a_fkey"): ("user_a", "id", False),
     ("conversations", "profiles!conversations_user_b_fkey"): ("user_b", "id", False),
     ("class_enrollments", "classes!class_enrollments_class_id_fkey"): ("class_id", "id", False),
+    ("notifications", "profiles!notifications_actor_id_fkey"): ("actor_id", "id", False),
 }
 TABLES = (
     "notifications",
@@ -99,6 +100,27 @@ def note(
     }
 
 
+def conversation(conversation_id: str, type_: str, last_message_at: datetime | None) -> dict:
+    """A conversation as the database keeps it: ``last_message_at`` is its newest message's time."""
+    dm = type_ == "dm"
+    return {
+        "id": conversation_id,
+        "type": type_,
+        "project_id": None if dm else FALCON,
+        "user_a": SAM if dm else None,
+        "user_b": KIM if dm else None,
+        "last_message_at": iso(last_message_at) if last_message_at else None,
+    }
+
+
+def message(db: FakeSupabase, user_id: str, conversation_id: str, *, at: datetime, **note_args):
+    """A message to ``user_id`` at ``at``: the conversation's newest, and its notification."""
+    for row in db.rows("conversations"):
+        if row["id"] == conversation_id:
+            row["last_message_at"] = iso(at)
+    db.rows("notifications").append(note(user_id, conversation_id, at=at, **note_args))
+
+
 def member(conversation_id: str, user_id: str) -> dict:
     return {"conversation_id": conversation_id, "user_id": user_id, "role": "member"}
 
@@ -126,9 +148,9 @@ def world() -> dict[str, list[dict]]:
     ]
     tables["projects"] = [{"id": FALCON, "name": "Team Falcon", "class_id": CLASS}]
     tables["conversations"] = [
-        {"id": TEAM, "type": "team_members", "project_id": FALCON, "user_a": None, "user_b": None},
-        {"id": TAS, "type": "team_ta", "project_id": FALCON, "user_a": None, "user_b": None},
-        {"id": DM, "type": "dm", "project_id": None, "user_a": SAM, "user_b": KIM},
+        conversation(TEAM, "team_members", NOW - timedelta(hours=2)),
+        conversation(TAS, "team_ta", None),
+        conversation(DM, "dm", NOW - timedelta(minutes=30)),
     ]
     tables["conversation_participants"] = [
         member(TEAM, SAM),
@@ -304,7 +326,7 @@ def test_a_digest_never_holds_message_text(db, clock, mail):
 
 
 def test_the_conversations_are_named_as_their_reader_knows_them(db, clock):
-    db.rows("notifications").append(note(SAM, TAS, count=2, actor=TIA, at=NOW - timedelta(hours=4)))
+    message(db, SAM, TAS, count=2, actor=TIA, at=NOW - timedelta(hours=4))
     db.rows("profiles")[1].update(first_name="", last_name="")  # Kim has no name
     run()
     [row] = digest_rows(db)
@@ -319,14 +341,10 @@ def test_the_conversations_are_named_as_their_reader_knows_them(db, clock):
 
 def test_only_five_are_shown_and_the_total_counts_them_all(db, clock):
     for n in range(5):
-        conversation = f"c0000000-0000-4000-8000-0000000000{n + 10}"
-        db.rows("conversations").append(
-            {"id": conversation, "type": "dm", "project_id": None, "user_a": SAM, "user_b": KIM}
-        )
-        db.rows("conversation_participants").append(member(conversation, SAM))
-        db.rows("notifications").append(
-            note(SAM, conversation, count=2, at=NOW - timedelta(hours=3 + n))
-        )
+        conversation_id = f"c0000000-0000-4000-8000-0000000000{n + 10}"
+        db.rows("conversations").append({**conversation(DM, "dm", None), "id": conversation_id})
+        db.rows("conversation_participants").append(member(conversation_id, SAM))
+        message(db, SAM, conversation_id, count=2, at=NOW - timedelta(hours=3 + n))
     run()
     [row] = digest_rows(db)
     payload = row["payload"]
@@ -375,7 +393,7 @@ def test_nobody_is_due_when_what_waited_was_read(db, clock):
 def test_at_most_one_digest_a_day(db, clock):
     assert run() == 1
     # Something new after it: the TAs' channel, two hours later.
-    db.rows("notifications").append(note(SAM, TAS, at=NOW + timedelta(hours=2)))
+    message(db, SAM, TAS, at=NOW + timedelta(hours=2))
     clock.advance(23 * 3600)
     assert run(fresh=True) == 0
     clock.advance(3600)
@@ -415,6 +433,9 @@ def test_the_zone_is_the_school_of_the_reader_s_newest_class(db, clock):
     clock.wall = datetime(2026, 10, 8, 16, 0, tzinfo=UTC)  # 5:00 PM there, 8:00 AM at home
     for row in db.rows("notifications"):
         row["created_at"] = iso(clock.wall - timedelta(hours=2))
+    for row in db.rows("conversations"):
+        if row["last_message_at"]:
+            row["last_message_at"] = iso(clock.wall - timedelta(hours=2))
     run()
     [row] = digest_rows(db)
     assert row["payload"]["conversations"][0]["latest_at"] == "today 3:00 PM +01"
@@ -435,9 +456,7 @@ def test_an_instructor_s_zone_comes_from_the_class_they_teach(db, clock):
 
 def test_two_unread_rows_for_one_conversation_are_one_listing(db, clock):
     # A message written as the first row was being read starts a second unread row.
-    db.rows("notifications").append(
-        note(SAM, TEAM, count=2, actor=TIA, at=NOW - timedelta(hours=1, minutes=30))
-    )
+    message(db, SAM, TEAM, count=2, actor=TIA, at=NOW - timedelta(hours=1, minutes=30))
     run()
     [row] = digest_rows(db)
     team = [c for c in row["payload"]["conversations"] if c["name"] == "Team Falcon"]
@@ -507,3 +526,107 @@ def test_turning_the_setting_off_skips_what_is_still_queued(db, clock, monkeypat
 
 def test_a_row_without_a_recipient_account_is_not_sent(db, clock):
     assert digests.refresh(get_client(), {"id": "r1", "payload": {}}) == Skip("no longer relevant")
+
+
+# -- what counts as read ---------------------------------------------------------------------
+
+
+def test_a_conversation_read_before_its_notification_was_written_is_not_listed(db, clock):
+    # The reader had the thread open: the newest message came at 3:30 PM, they read it a second
+    # later, and their notification row was written a second after that. The inbox counts it read.
+    newest = NOW - timedelta(minutes=30)
+    db.rows("notifications")[1]["created_at"] = iso(newest + timedelta(seconds=2))
+    db.rows("conversation_reads").append(
+        {"conversation_id": DM, "user_id": SAM, "last_read_at": iso(newest + timedelta(seconds=1))}
+    )
+    run()
+    [row] = digest_rows(db)
+    assert [c["name"] for c in row["payload"]["conversations"]] == ["Team Falcon"]
+
+
+def test_a_conversation_whose_newest_message_is_the_reader_s_own_is_not_listed(db, clock):
+    # Sam answered Kim at 3:45 PM: sending marks the conversation read up to that message.
+    answered = NOW - timedelta(minutes=15)
+    db.rows("conversations")[2]["last_message_at"] = iso(answered)
+    db.rows("conversation_reads").append(
+        {"conversation_id": DM, "user_id": SAM, "last_read_at": iso(answered)}
+    )
+    run()
+    [row] = digest_rows(db)
+    assert [c["name"] for c in row["payload"]["conversations"]] == ["Team Falcon"]
+
+
+# -- a digest that did not go out ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("ended", ["skipped", "failed"])
+def test_a_digest_that_was_not_sent_does_not_hold_back_the_next_day_s(db, clock, ended):
+    assert run() == 1
+    digest_rows(db)[0]["status"] = ended
+    message(db, SAM, TAS, at=NOW + timedelta(hours=2))  # 6:00 PM
+    clock.advance(16 * 3600)  # 8:00 AM the next day
+    assert run(fresh=True) == 1
+    assert digest_rows(db)[1]["dedupe_key"] == f"message_digest:{SAM}:2026-10-09"
+
+
+def test_a_digest_skipped_today_is_not_followed_by_another_today(db, clock):
+    # The key is the reader's day: what is new later that day waits for the next one.
+    assert run() == 1
+    digest_rows(db)[0]["status"] = "skipped"
+    message(db, SAM, TAS, at=NOW + timedelta(hours=1))
+    clock.advance(int(2.5 * 3600))  # 6:30 PM the same day
+    assert run(fresh=True) == 0
+    assert len(digest_rows(db)) == 1
+
+
+def test_a_sent_digest_holds_back_the_next_for_a_day(db, clock):
+    assert run() == 1
+    digest_rows(db)[0]["status"] = "sent"
+    message(db, SAM, TAS, at=NOW + timedelta(hours=2))
+    clock.advance(16 * 3600)
+    assert run(fresh=True) == 0
+
+
+# -- night -----------------------------------------------------------------------------------
+
+
+def test_a_digest_that_would_go_out_at_night_is_skipped(db, clock):
+    run()
+    [row] = digest_rows(db)
+    clock.wall = datetime(2026, 10, 9, 6, 0, tzinfo=UTC)  # 10:00 PM at the school
+    assert digests.refresh(get_client(), row) == Skip("quiet hours")
+
+
+def test_at_night_the_conversations_are_not_read_and_the_next_run_reads_only_what_is_unread(
+    db, clock
+):
+    clock.wall = datetime(2026, 10, 9, 6, 0, tzinfo=UTC)  # 10:00 PM at the school
+    assert run() == 0
+    assert "conversations" not in tables_read(db)
+
+    db.reset_counter()
+    clock.advance(digests.RUN_EVERY_SECONDS)
+    assert digests.queue_due_digests(get_client(), outbox._monotonic() + 30) == 0
+    assert tables_read(db) == ["notifications"]
+
+    clock.wall = datetime(2026, 10, 9, 16, 0, tzinfo=UTC)  # 8:00 AM
+    clock.advance(digests.RUN_EVERY_SECONDS)
+    assert digests.queue_due_digests(get_client(), outbox._monotonic() + 30) == 1
+
+
+def test_someone_with_nothing_to_list_is_left_alone_until_a_new_message(db, clock):
+    # Sam's one unread conversation is a team channel Sam has since left.
+    db.rows("notifications").pop(1)
+    for row in db.rows("conversation_participants"):
+        if (row["conversation_id"], row["user_id"]) == (TEAM, SAM):
+            row["user_id"] = TIA
+    assert run() == 0
+
+    db.reset_counter()
+    clock.advance(digests.RUN_EVERY_SECONDS)
+    assert digests.queue_due_digests(get_client(), outbox._monotonic() + 30) == 0
+    assert tables_read(db) == ["notifications"]
+
+    message(db, SAM, DM, at=NOW - timedelta(minutes=61))  # a direct message, waiting an hour
+    clock.advance(digests.RUN_EVERY_SECONDS)
+    assert digests.queue_due_digests(get_client(), outbox._monotonic() + 30) == 1

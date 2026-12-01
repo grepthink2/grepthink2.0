@@ -1608,6 +1608,48 @@ def test_a_refresh_that_skips_records_its_reason(db, mail, monkeypatch):
     assert (record["status"], record["last_error"]) == ("skipped", "sent with x")
 
 
+def test_a_refresh_that_waits_puts_the_row_back_without_spending_an_attempt(
+    db, mail, clock, monkeypatch
+):
+    until = NOW + timedelta(hours=2)
+    rendered = _refreshing_kind(monkeypatch, lambda client, row: kinds.Wait(until, "waiting for x"))
+    row = queued(kind="test_fresh", payload={"n": 1})
+
+    assert send_owned(row) == {row.id: "queued"}
+
+    assert rendered == [] and mail.attempts == []
+    record = row_of(db, row.id)
+    assert (
+        record["status"],
+        record["attempts"],
+        record["next_attempt_at"],
+        record["locked_until"],
+        record["last_error"],
+    ) == ("pending", 0, until.isoformat(), None, "waiting for x")
+
+
+def test_a_wait_lasts_at_least_a_minute(db, mail, clock, monkeypatch):
+    _refreshing_kind(monkeypatch, lambda client, row: kinds.Wait(NOW - timedelta(hours=1), "late"))
+    row = queued(kind="test_fresh", payload={})
+    assert send_owned(row) == {row.id: "queued"}
+    record = row_of(db, row.id)
+    assert (record["next_attempt_at"], record["attempts"], record["last_error"]) == (
+        (NOW + timedelta(minutes=1)).isoformat(),
+        0,
+        "late",
+    )
+
+
+def test_a_waiting_row_counts_as_retried_in_a_tick(db, mail, clock, monkeypatch):
+    _refreshing_kind(
+        monkeypatch, lambda client, row: kinds.Wait(NOW + timedelta(hours=1), "waiting")
+    )
+    record = stored(db, queued(kind="test_fresh", payload={}))
+    assert tick() == {**NO_COUNTS, "claimed": 1, "retried": 1}
+    after = row_of(db, record["id"])
+    assert (after["status"], after["attempts"], after["last_error"]) == ("pending", 0, "waiting")
+
+
 def test_a_refresh_is_asked_only_once_the_row_is_still_relevant(db, mail, monkeypatch):
     asked = []
     _refreshing_kind(

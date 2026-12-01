@@ -5,16 +5,19 @@ Off until ``EMAIL_DEADLINE_REMINDERS`` is on. Then, at most every ``RUN_EVERY_SE
 ``deadline_reminder`` row for each student and each *window* whose reminder is due:
 
 * A window is an assignment's deadline (``due_at``, window ``due``) or its late window
-  (``accept_until``, window ``late``). Only published TSRs, feedback forms and interest forms have
-  them.
+  (``accept_until``, window ``late``). Only published TSRs, feedback forms and interest forms of
+  an active class (``classes.status``) have them.
 * Its reminder is due from ``REMIND_AT`` (9:00 AM) in the school's zone on its last day (the day of
   the minute before it closes): "TSR 3 closes tonight". When it closes less than ``MIN_NOTICE``
   after that, it is due from ``REMIND_AT`` the day before: "... close tomorrow". A late window's
   reminder is due no earlier than the deadline itself, since its words say the item was due.
-* It goes at the first run at or after that moment while the window is open and at least
-  ``MIN_NOTICE`` is left, so a form published in the afternoon and due tonight is reminded at once,
-  and nothing is sent in a window's last ``MIN_NOTICE``.
+* It goes at the first run at or after that moment, in the day (``producing.DAY_STARTS`` to
+  ``DAY_ENDS`` in the school's zone), while the window is open and at least ``MIN_NOTICE`` is left.
+  So a form published in the afternoon and due tonight is reminded at once, a late window that
+  opens at midnight is reminded at 8 AM, and a window with no daytime moment that leaves
+  ``MIN_NOTICE`` is never reminded.
 * It goes to the class's students (``enrollment_role = 'student'``), never its TAs or instructor,
+  nor a student the roster marks dropped (``roster_entries.status``: they keep their enrollment),
   who have an email address and have not submitted: for a TSR, the students on a team in the class
   with a team they have not submitted for (a TSR row with no team counts for every team, as the
   Assignments page counts it); for a feedback form, a ``feedback_submissions`` row; for an interest
@@ -22,13 +25,25 @@ Off until ``EMAIL_DEADLINE_REMINDERS`` is on. Then, at most every ``RUN_EVERY_SE
 
 Each window and student is one row, keyed ``reminder:{assignment}:{user}:{window}:{close}``, so it
 is queued once, and a deadline moved after its reminder earns one more at its new time. The
-student's rows of one run share a ``batch_id`` and go in one insert. When they are sent, the batch's
-first row (the smallest id) sends one email with every item of its batch that still applies, and
-the others are skipped as sent with it (``refresh``): items due together are one email.
+student's rows of one run share a ``batch_id`` and go in one insert. A process remembers the
+windows it has queued and reads them again only after ``RECHECK_SECONDS`` (a student who joined
+since); until then a run is the two candidate reads.
+
+When a batch is sent (``refresh``), its first live row (the smallest id among the rows still
+pending or being sent) sends one email with every item of the batch that still applies. Another row
+of the batch waits while that row may still send (``Wait``), and is skipped as sent with it once one
+row of the batch is ``sent``. When the first row ends unsent (failed, skipped, cancelled), the next
+live row sends the batch instead. So items due together are one email, and an email that failed
+takes no other item down with it.
+
+When it is sent, every item is checked again: still published in an active class, the student
+still one of its students and not dropped, not submitted, closing when the item says, and at least
+``MIN_NOTICE`` before it closes. Kept items are worded for that moment. At night it waits for
+``DAY_STARTS`` if an item would still have ``MIN_NOTICE`` left then, else it is skipped.
 
 A payload holds what the template shows and nothing more: each item's title, class, team (a TSR),
 deadline and late window as words in the school's zone, and its link, whose last segment is the
-assignment's id. ``refresh`` checks every item again when it is sent, and words it for that moment.
+assignment's id.
 
 Logs name ids and counts, never a name or an address.
 """
@@ -49,8 +64,17 @@ from app.core.db import fan_out
 from app.emails.render import instant_text
 from app.institutions.controller import institution_timezone
 from app.outbox import controller as outbox
-from app.outbox.kinds import Skip
-from app.outbox.producing import chunks, due_to_run, id_from_link, packed, paged
+from app.outbox.kinds import Skip, Wait
+from app.outbox.producing import (
+    chunks,
+    due_to_run,
+    id_from_link,
+    is_daytime,
+    memo,
+    next_daytime,
+    packed,
+    paged,
+)
 from app.utils.urls import frontend_url
 
 logger = logging.getLogger(__name__)
@@ -70,14 +94,23 @@ HORIZON = timedelta(hours=48)
 EVENING = time(18, 0)
 #: How often the producer runs in one process (``app.outbox.producing.due_to_run``).
 RUN_EVERY_SECONDS = 300
+#: How long a process leaves a window it has queued before reading it again.
+RECHECK_SECONDS = 3600
+#: How long after its first row is due again a row of the batch looks again.
+LEADER_MARGIN = timedelta(minutes=1)
+#: The statuses of a row that may still send.
+_LIVE = frozenset({"pending", "sending"})
 
 DUE = "due"
 LATE = "late"
 
 _ASSIGNMENT_COLUMNS = (
     "id, Title, assignment_type, status, class_id, open_date, due_at, accept_until, "
-    "classes(name, institution_id)"
+    "classes(name, institution_id, status)"
 )
+
+#: The windows this process has queued: ``(assignment id, window, close)`` -> when (``_monotonic``).
+_queued_windows: dict[tuple[str, str, str], float] = memo()
 
 
 @dataclass(frozen=True)
@@ -101,6 +134,10 @@ class Window:
     @property
     def type(self) -> str | None:
         return self.assignment.get("assignment_type")
+
+    @property
+    def key(self) -> tuple[str, str, str]:
+        return (self.assignment_id, self.kind, self.closes.astimezone(UTC).isoformat())
 
 
 # -- the calendar ----------------------------------------------------------------------------
@@ -155,16 +192,25 @@ def _zone_of(assignment: Mapping[str, Any]) -> ZoneInfo:
     return institution_timezone((assignment.get("classes") or {}).get("institution_id"))
 
 
+def _open_to_students(assignment: Mapping[str, Any]) -> bool:
+    """Published, of a type students are reminded of, in a class that is still active."""
+    return (
+        assignment.get("status") == "publish"
+        and assignment.get("assignment_type") in REMINDED_TYPES
+        and (assignment.get("classes") or {}).get("status") == "active"
+    )
+
+
 def windows_due(assignment: Mapping[str, Any], now: datetime) -> list[Window]:
     """The windows of ``assignment`` whose reminder is due at ``now`` (see the module docstring)."""
-    if assignment.get("status") != "publish" or assignment.get("assignment_type") not in (
-        REMINDED_TYPES
-    ):
+    if not _open_to_students(assignment):
         return []
     due_at = deadlines.parse_ts(assignment.get("due_at"))
     if due_at is None:
         return []
     zone = _zone_of(assignment)
+    if not is_daytime(zone, now):
+        return []
     open_date = assignment.get("open_date")
     opens = deadlines.opens_at(date.fromisoformat(open_date), zone) if open_date else None
     if opens is not None and now < opens:
@@ -235,7 +281,8 @@ def _unsubmitted_team(
 def _owed(client, windows: list[Window]) -> list[tuple[Window, str, str | None]]:
     """``(window, user id, team name)`` for every student each window's reminder is owed to.
 
-    One wave of reads: the classes' students, and per type the teams and the submissions.
+    One wave of reads: the classes' students and the roster's dropped students, and per type the
+    teams and the submissions.
     """
     class_ids = sorted({w.class_id for w in windows})
     tsr = [w for w in windows if w.type == "tsr"]
@@ -243,14 +290,23 @@ def _owed(client, windows: list[Window]) -> list[tuple[Window, str, str | None]]
     interest = [w for w in windows if w.type == "interest_form"]
     jobs = {
         "students": lambda: paged(
-            lambda: (
+            lambda count: (
                 client.table("class_enrollments")
-                .select("id, class_id, user_id")
+                .select("id, class_id, user_id", count=count)
                 .in_("class_id", class_ids)
                 .eq("enrollment_role", "student")
                 .order("id")
             )
-        )
+        ),
+        "dropped": lambda: paged(
+            lambda count: (
+                client.table("roster_entries")
+                .select("id, course_id, matched_profile_id", count=count)
+                .in_("course_id", class_ids)
+                .eq("status", "dropped")
+                .order("id")
+            )
+        ),
     }
     if tsr:
         tsr_classes = sorted({w.class_id for w in tsr})
@@ -265,9 +321,9 @@ def _owed(client, windows: list[Window]) -> list[tuple[Window, str, str | None]]
             or []
         )
         jobs["tsrs"] = lambda: paged(
-            lambda: (
+            lambda count: (
                 client.table("TSRs")
-                .select("id, assignment_id, project_id, evaluator_id")
+                .select("id, assignment_id, project_id, evaluator_id", count=count)
                 .in_("assignment_id", tsr_ids)
                 .order("id")
             )
@@ -275,9 +331,9 @@ def _owed(client, windows: list[Window]) -> list[tuple[Window, str, str | None]]
     if feedback:
         feedback_ids = sorted({w.assignment_id for w in feedback})
         jobs["feedback"] = lambda: paged(
-            lambda: (
+            lambda count: (
                 client.table("feedback_submissions")
-                .select("id, assignment_id, student_id")
+                .select("id, assignment_id, student_id", count=count)
                 .in_("assignment_id", feedback_ids)
                 .order("id")
             )
@@ -285,9 +341,9 @@ def _owed(client, windows: list[Window]) -> list[tuple[Window, str, str | None]]
     if interest:
         interest_classes = sorted({w.class_id for w in interest})
         jobs["interest"] = lambda: paged(
-            lambda: (
+            lambda count: (
                 client.table("interest_submissions")
-                .select("id, class_id, user_id")
+                .select("id, class_id, user_id", count=count)
                 .in_("class_id", interest_classes)
                 .not_.is_("submitted_at", "null")
                 .order("id")
@@ -295,10 +351,16 @@ def _owed(client, windows: list[Window]) -> list[tuple[Window, str, str | None]]
         )
     reads = fan_out(jobs)
 
+    dropped = {
+        (str(row["course_id"]), str(row["matched_profile_id"]).lower())
+        for row in reads["dropped"]
+        if row.get("matched_profile_id")
+    }
     students: dict[str, set[str]] = {}
     for row in reads["students"]:
-        if row.get("user_id"):
-            students.setdefault(str(row["class_id"]), set()).add(str(row["user_id"]).lower())
+        user_id = str(row.get("user_id") or "").lower()
+        if user_id and (str(row["class_id"]), user_id) not in dropped:
+            students.setdefault(str(row["class_id"]), set()).add(user_id)
     teams_of: dict[tuple[str, str], list[dict]] = {}
     for team in reads.get("teams", []):
         for member in team.get("project_members") or []:
@@ -377,7 +439,7 @@ def _candidates(client, now: datetime) -> list[dict]:
                 client.table("assignments")
                 .select(_ASSIGNMENT_COLUMNS)
                 .eq("status", "publish")
-                .gt(column, lo)
+                .gte(column, lo)
                 .lte(column, hi)
                 .execute()
             ).data
@@ -389,13 +451,28 @@ def _candidates(client, now: datetime) -> list[dict]:
     return list(by_id.values())
 
 
+def _queued_lately(window: Window) -> bool:
+    """Whether this process queued ``window`` within the last ``RECHECK_SECONDS``."""
+    at = _queued_windows.get(window.key)
+    return at is not None and outbox._monotonic() - at < RECHECK_SECONDS
+
+
+def _remember(windows: Iterable[Window]) -> None:
+    """Note that ``windows`` are queued, and forget the ones noted too long ago."""
+    now = outbox._monotonic()
+    for key in [key for key, at in _queued_windows.items() if now - at >= RECHECK_SECONDS]:
+        _queued_windows.pop(key, None)
+    for window in windows:
+        _queued_windows[window.key] = now
+
+
 def queue_due_reminders(client, deadline: float) -> int:
     """Queue the reminders due now (see the module docstring). Returns how many rows it queued.
 
     Nothing while ``EMAIL_DEADLINE_REMINDERS`` is off, more often than ``RUN_EVERY_SECONDS``, or
     once the tick's ``deadline`` has passed. Round trips: the two candidate reads, and when a
-    reminder is due, one wave for the students and their submissions, one for their addresses,
-    and an insert per 100 rows.
+    window is due that this process has not queued in the last ``RECHECK_SECONDS``, one wave for
+    the students and their submissions, one for their addresses, and an insert per 100 rows.
     """
     if not settings.EMAIL_DEADLINE_REMINDERS or outbox._monotonic() >= deadline:
         return 0
@@ -403,10 +480,12 @@ def queue_due_reminders(client, deadline: float) -> int:
         return 0
     now = deadlines.now_utc()
     windows = [w for assignment in _candidates(client, now) for w in windows_due(assignment, now)]
+    windows = [w for w in windows if not _queued_lately(w)]
     if not windows or outbox._monotonic() >= deadline:
         return 0
     owed = _owed(client, windows)
     if not owed:
+        _remember(windows)
         return 0
     addresses = _addresses(client, sorted({user_id for _, user_id, _ in owed}))
 
@@ -433,6 +512,7 @@ def queue_due_reminders(client, deadline: float) -> int:
     # A student's rows go in one request, so no dispatcher can claim part of a batch.
     for rows in packed(rows_of.values()):
         queued += len(outbox.enqueue(client, rows))
+    _remember(windows)
     if queued:
         logger.info(
             "reminders: queued | windows=%d students=%d rows=%d",
@@ -446,30 +526,42 @@ def queue_due_reminders(client, deadline: float) -> int:
 # -- when one is sent ------------------------------------------------------------------------
 
 
-def _batch_payloads(client, row: Mapping[str, Any]) -> list[Mapping[str, Any]] | Skip:
-    """The payloads of ``row``'s batch when ``row`` is the batch's first row, or a ``Skip``
-    naming the first row that sends them."""
+def _batch_payloads(client, row: Mapping[str, Any], now: datetime) -> list[Mapping] | Skip | Wait:
+    """The payloads of ``row``'s batch when ``row`` is to send it, or why it does not.
+
+    Read with each row's status: once a row of the batch is ``sent``, the others are skipped as
+    sent with it. Otherwise the batch's first live row (the smallest id still ``pending`` or
+    ``sending``, ``row`` among them) sends; another row waits until a minute after that row is due
+    again. A row that ended unsent (failed, skipped, cancelled) leaves the batch to the next one,
+    which sends its items too.
+    """
     batch_id = row.get("batch_id")
     if not batch_id:
         return [row.get("payload") or {}]
-    mates = (
-        client.table("email_outbox")
-        .select("id, kind, user_id, payload")
-        .eq("batch_id", str(batch_id))
-        .execute()
-    ).data or []
     user = str(row.get("user_id")).lower()
     mates = [
         mate
-        for mate in mates
-        if mate.get("kind") == KIND and str(mate.get("user_id")).lower() == user
+        for mate in (
+            client.table("email_outbox")
+            .select("id, kind, user_id, status, next_attempt_at, locked_until, payload")
+            .eq("batch_id", str(batch_id))
+            .execute()
+        ).data
+        or []
+        if mate.get("kind") == KIND
+        and str(mate.get("user_id")).lower() == user
+        and str(mate["id"]) != str(row["id"])
     ]
-    leader = min([str(row["id"]), *(str(mate["id"]) for mate in mates)])
-    if leader != str(row["id"]):
-        return Skip(f"sent with {leader}")
-    payloads = [row.get("payload") or {}]
-    payloads += [mate.get("payload") or {} for mate in mates if str(mate["id"]) != str(row["id"])]
-    return payloads
+    sent = sorted(str(mate["id"]) for mate in mates if mate.get("status") == "sent")
+    if sent:
+        return Skip(f"sent with {sent[0]}")
+    live = [mate for mate in mates if mate.get("status") in _LIVE]
+    leader = min(live, key=lambda mate: str(mate["id"]), default=None)
+    if leader is not None and str(leader["id"]) < str(row["id"]):
+        due = leader.get("next_attempt_at") if leader.get("status") == "pending" else None
+        due = deadlines.parse_ts(due) or now
+        return Wait(max(due, now) + LEADER_MARGIN, f"waiting for {leader['id']}")
+    return [row.get("payload") or {}, *(mate.get("payload") or {} for mate in mates)]
 
 
 def _items_of(payloads: Iterable[Mapping[str, Any]]) -> list[tuple[str, str, Mapping]]:
@@ -489,30 +581,38 @@ def _items_of(payloads: Iterable[Mapping[str, Any]]) -> list[tuple[str, str, Map
     return out
 
 
-def refresh(client, row: Mapping[str, Any]) -> dict | Skip:
-    """The reminder to send now for ``row``, or why it is not sent (``app.outbox.kinds.Skip``).
+def refresh(client, row: Mapping[str, Any]) -> dict | Skip | Wait:
+    """The reminder to send now for ``row``, or why not (``app.outbox.kinds.Skip``, ``Wait``).
 
-    Off when the setting is off ("turned off"). A row that is not its batch's first is "sent with"
-    that row. The first gathers its batch's items and keeps each one that still applies: the
-    assignment published, the student still one of its class's students, not submitted, the
-    window still open, and closing when the item says (a moved deadline drops it; its new one is
-    reminded on its own). Kept items are worded for now. None left: "no longer relevant".
+    "turned off" while the setting is off. The batch decides who sends (``_batch_payloads``). The
+    row that sends keeps each item that still applies: the assignment published in an active class,
+    the student still one of its students and not dropped on the roster, not submitted, closing
+    when the item says (a moved deadline drops it; its new one is reminded on its own), and at least
+    ``MIN_NOTICE`` before it closes. Kept items are worded for now. None left: "no longer
+    relevant". At night it waits for the morning when an item would still have ``MIN_NOTICE``
+    left then, and is skipped otherwise ("quiet hours").
 
-    Round trips: the batch, then one wave for the assignments, the student's enrollments, teams
-    and submissions.
+    Round trips: the batch, then one wave for the assignments, the student's enrollments, roster
+    rows, teams and submissions.
     """
     if not settings.EMAIL_DEADLINE_REMINDERS:
         return Skip("turned off")
     user_id = str(row.get("user_id") or "").lower()
     if not user_id:
         return Skip("no longer relevant")
-    payloads = _batch_payloads(client, row)
-    if isinstance(payloads, Skip):
+    now = deadlines.now_utc()
+    payloads = _batch_payloads(client, row, now)
+    if isinstance(payloads, Skip | Wait):
         return payloads
     stored = _items_of(payloads)
     if not stored:
         return Skip("no longer relevant")
     ids = sorted({assignment_id for assignment_id, _, _ in stored})
+
+    def mine(table: str, columns: str, column: str):
+        return lambda: (
+            (client.table(table).select(columns).eq(column, user_id).execute()).data or []
+        )
 
     reads = fan_out(
         {
@@ -532,15 +632,17 @@ def refresh(client, row: Mapping[str, Any]) -> dict | Skip:
                 ).data
                 or []
             ),
-            "teams": lambda: (
+            "dropped": lambda: (
                 (
-                    client.table("project_members")
-                    .select("project_id, projects(id, name, class_id)")
-                    .eq("user_id", user_id)
+                    client.table("roster_entries")
+                    .select("course_id")
+                    .eq("matched_profile_id", user_id)
+                    .eq("status", "dropped")
                     .execute()
                 ).data
                 or []
             ),
+            "teams": mine("project_members", "project_id, projects(id, name, class_id)", "user_id"),
             "tsrs": lambda: (
                 (
                     client.table("TSRs")
@@ -573,9 +675,9 @@ def refresh(client, row: Mapping[str, Any]) -> dict | Skip:
             ),
         }
     )
-    now = deadlines.now_utc()
     assignments = {str(a["id"]).lower(): a for a in reads["assignments"]}
-    enrolled = {str(r["class_id"]) for r in reads["enrolled"] if r.get("class_id")}
+    dropped = {str(r["course_id"]) for r in reads["dropped"] if r.get("course_id")}
+    enrolled = {str(r["class_id"]) for r in reads["enrolled"] if r.get("class_id")} - dropped
     teams = [r["projects"] for r in reads["teams"] if r.get("projects")]
     tsr_done = {
         (
@@ -589,15 +691,15 @@ def refresh(client, row: Mapping[str, Any]) -> dict | Skip:
     feedback_done = {str(r["assignment_id"]).lower() for r in reads["feedback"]}
     interest_done = {str(r["class_id"]) for r in reads["interest"] if r.get("class_id")}
 
-    kept: list[tuple[datetime, str, dict]] = []
+    kept: list[tuple[Window, dict]] = []
     for assignment_id, kind, item in stored:
         assignment = assignments.get(assignment_id)
-        if assignment is None or assignment.get("status") != "publish":
+        if assignment is None or not _open_to_students(assignment):
             continue
         if str(assignment.get("class_id")) not in enrolled:
             continue
         window = _window_now(assignment, kind)
-        if window is None or now >= window.closes:
+        if window is None or now > window.closes - MIN_NOTICE:
             continue
         said = item.get("late_until") if kind == LATE else item.get("due_at")
         if said != (late_text if kind == LATE else deadline_text)(window.closes, window.zone):
@@ -611,17 +713,20 @@ def refresh(client, row: Mapping[str, Any]) -> dict | Skip:
         elif window.type == "feedback":
             if assignment_id in feedback_done:
                 continue
-        elif window.type == "interest_form":
-            if window.class_id in interest_done:
-                continue
-        else:
+        elif window.class_id in interest_done:
             continue
-        fresh = item_for(window, now, team_name, item["link"])
-        kept.append((window.closes, fresh["title"], fresh))
+        kept.append((window, item_for(window, now, team_name, item["link"])))
     if not kept:
         return Skip("no longer relevant")
-    kept.sort(key=lambda entry: (entry[0], entry[1]))
-    return {"items": [item for _, _, item in kept]}
+    kept.sort(key=lambda entry: (entry[0].closes, entry[1]["title"]))
+
+    zone = kept[0][0].zone
+    if not is_daytime(zone, now):
+        morning = next_daytime(zone, now)
+        if any(morning <= window.closes - MIN_NOTICE for window, _ in kept):
+            return Wait(morning, "quiet hours")
+        return Skip("quiet hours")
+    return {"items": [item for _, item in kept]}
 
 
 def _window_now(assignment: Mapping[str, Any], kind: str) -> Window | None:

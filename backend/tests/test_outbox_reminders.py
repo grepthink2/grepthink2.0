@@ -59,6 +59,7 @@ TABLES = (
     "TSRs",
     "feedback_submissions",
     "interest_submissions",
+    "roster_entries",
     "profiles",
     "email_outbox",
     "email_suppressions",
@@ -111,12 +112,19 @@ def profile(user_id: str, email: str | None) -> dict:
 def world() -> dict[str, list[dict]]:
     tables: dict[str, list[dict]] = {name: [] for name in TABLES}
     tables["classes"] = [
-        {"id": CLASS, "name": "CSE 115A", "institution_id": SCHOOL["id"], "created_by": INSTRUCTOR},
+        {
+            "id": CLASS,
+            "name": "CSE 115A",
+            "institution_id": SCHOOL["id"],
+            "created_by": INSTRUCTOR,
+            "status": "active",
+        },
         {
             "id": OTHER_CLASS,
             "name": "CSE 183",
             "institution_id": SCHOOL["id"],
             "created_by": INSTRUCTOR,
+            "status": "active",
         },
     ]
     tables["class_enrollments"] = [
@@ -308,7 +316,8 @@ def test_at_nine_each_student_who_has_not_submitted_is_queued_one_reminder(db, c
 def test_a_run_that_queues_stays_within_its_round_trips(db, clock):
     db.reset_counter()
     run()
-    # Two candidate reads, one wave (students, teams, TSRs), the addresses, one insert.
+    # Two candidate reads, one wave (students, dropped students, teams, TSRs), the addresses,
+    # one insert.
     assert sorted(tables_read(db)) == sorted(
         [
             "assignments",
@@ -316,6 +325,7 @@ def test_a_run_that_queues_stays_within_its_round_trips(db, clock):
             "class_enrollments",
             "projects",
             "TSRs",
+            "roster_entries",
             "profiles",
             "email_outbox",
         ]
@@ -440,17 +450,35 @@ def test_a_late_window_is_reminded_once_the_deadline_has_passed(db, clock):
     assert rendered.subject == "Late submissions for TSR 3 close tonight"
 
 
-def test_a_late_window_closing_next_morning_is_reminded_at_the_deadline(db, clock):
+def test_a_late_window_closing_next_morning_is_reminded_at_eight_not_at_midnight(db, clock):
     # Its reminder would be due at 9 the day before, while the deadline had not passed yet.
     friday_10am = datetime(2026, 10, 9, 18, 0, tzinfo=UTC)
     db.rows("assignments")[:] = [assignment(accept_until=friday_10am)]
 
     assert run() == 1  # 9:00 AM Thursday: the deadline's own reminder
     assert queued_rows(db)[0]["dedupe_key"].endswith(":due:20261009T0800Z")
-    clock.wall = DUE_AT
+    clock.wall = DUE_AT  # midnight: the deadline has passed, and it is night
+    assert run(clock) == 0
+    clock.wall = datetime(2026, 10, 9, 16, 0, tzinfo=UTC)  # 8:00 AM Friday
     assert run(clock) == 1
     late = [r for r in queued_rows(db) if ":late:" in r["dedupe_key"]]
     assert late[0]["payload"]["items"][0]["late_when"] == "today"
+
+
+def test_a_window_with_no_daytime_moment_left_is_never_reminded(db, clock):
+    # Closes at 9:30 AM: from midnight it is night, and at 8 AM less than two hours are left.
+    friday_930am = datetime(2026, 10, 9, 17, 30, tzinfo=UTC)
+    db.rows("assignments")[:] = [assignment(accept_until=friday_930am)]
+    for wall in (DUE_AT, DUE_AT + timedelta(hours=4), datetime(2026, 10, 9, 16, 0, tzinfo=UTC)):
+        clock.wall = wall
+        run(clock)
+    assert [r for r in queued_rows(db) if ":late:" in r["dedupe_key"]] == []
+
+
+def test_nothing_is_queued_at_night(db, clock):
+    clock.wall = DUE_AT - timedelta(hours=2, minutes=30)  # 9:30 PM Thursday, 2.5 hours left
+    assert run() == 0
+    assert queued_rows(db) == []
 
 
 def test_a_moved_deadline_earns_one_more_reminder_at_its_new_time(db, clock):
@@ -484,19 +512,25 @@ def test_a_student_s_items_of_one_run_share_a_batch_and_one_insert(db, clock):
 
 
 def test_a_student_s_rows_are_never_split_across_inserts(db, clock, monkeypatch):
+    # Sam has one row, Kim two, Lee one: inserts of two rows each would split Kim's.
     monkeypatch.setattr(producing, "CHUNK", 2)
-    db.rows("assignments").append(assignment(FORM, title="Midpoint feedback", kind="feedback"))
-    seen: list[list[str]] = []
+    db.rows("assignments")[:] = [
+        assignment(FORM, title="Midpoint feedback", kind="feedback"),
+        assignment(INTEREST, title="Interest form", kind="interest_form", class_id=OTHER_CLASS),
+    ]
+    db.rows("class_enrollments").append(enrolled(KIM, class_id=OTHER_CLASS))
+    inserts: list[list[str]] = []
     real = outbox.enqueue
 
     def spy(client, rows, **kw):
-        seen.append([row.user_id for row in rows])
+        inserts.append([row.user_id for row in rows])
         return real(client, rows, **kw)
 
     monkeypatch.setattr(outbox, "enqueue", spy)
-    run()
-    assert sorted(user for insert in seen for user in insert).count(SAM) == 2
-    assert any(insert.count(SAM) == 2 for insert in seen)
+    assert run() == 4
+    assert [len(insert) for insert in inserts] == [1, 2, 1]
+    for user in (SAM, KIM, LEE):
+        assert len([insert for insert in inserts if user in insert]) == 1, user
 
 
 def test_the_payload_holds_only_what_the_template_shows(db, clock):
@@ -542,18 +576,61 @@ def test_a_tick_queues_the_reminder_and_sends_it(db, clock, mail):
     assert queued_rows(db)[0]["status"] == "sent"
 
 
-def test_a_batch_goes_out_as_one_email_from_its_first_row(db, clock, mail):
+def _two_rows_for_sam(db) -> tuple[dict, dict]:
+    """Queue Sam's TSR and feedback form: one batch of two rows, its first row (smallest id) first."""
     db.rows("assignments").append(assignment(FORM, title="Midpoint feedback", kind="feedback"))
     db.rows("class_enrollments")[:] = [enrolled(SAM)]
+    run()
+    leader, mate = sorted(queued_rows(db), key=lambda row: row["id"])
+    return leader, mate
 
+
+def test_a_batch_goes_out_as_one_email_from_its_first_row(db, clock, mail):
+    leader, mate = _two_rows_for_sam(db)
+
+    tick()
+    clock.advance(61)  # a row that met its first row still being sent looks again a minute later
     tick()
 
     [message] = mail.sent
     assert message.subject == "2 deadlines close soon"
     assert "TSR 3" in message.text and "Midpoint feedback" in message.text
-    rows = sorted(queued_rows(db), key=lambda row: row["id"])
-    assert [row["status"] for row in rows] == ["sent", "skipped"]
-    assert rows[1]["last_error"] == f"sent with {rows[0]['id']}"
+    assert (leader["status"], mate["status"]) == ("sent", "skipped")
+    assert mate["last_error"] == f"sent with {leader['id']}"
+
+
+def test_a_row_waits_while_its_batch_s_first_row_is_still_to_be_tried(db, clock, mail):
+    leader, mate = _two_rows_for_sam(db)
+    retry_at = clock.now() + timedelta(minutes=10)
+    leader.update(next_attempt_at=retry_at.isoformat(), attempts=1)  # retrying after a failure
+
+    tick()
+
+    assert mail.sent == []
+    assert (mate["status"], mate["attempts"], mate["last_error"]) == (
+        "pending",
+        0,
+        f"waiting for {leader['id']}",
+    )
+    assert mate["next_attempt_at"] == (retry_at + timedelta(minutes=1)).isoformat()
+
+    clock.wall = retry_at + timedelta(minutes=1)
+    tick()
+    [message] = mail.sent
+    assert message.subject == "2 deadlines close soon"
+    assert (leader["status"], mate["status"]) == ("sent", "skipped")
+
+
+@pytest.mark.parametrize("ended", ["failed", "skipped", "cancelled"])
+def test_when_a_batch_s_first_row_ends_unsent_the_next_row_sends_the_batch(db, clock, mail, ended):
+    leader, mate = _two_rows_for_sam(db)
+    leader.update(status=ended, last_error="refused by the mail server")
+
+    tick()
+
+    [message] = mail.sent
+    assert message.subject == "2 deadlines close soon"
+    assert (mate["status"], leader["status"]) == ("sent", ended)
 
 
 def test_an_item_submitted_since_it_was_queued_is_left_out(db, clock, mail):
@@ -621,6 +698,8 @@ def test_a_late_window_taken_away_since_it_was_queued_is_skipped(db, clock, mail
     db.rows("assignments")[0]["accept_until"] = None
     tick()
     assert mail.sent == []
+    [row] = queued_rows(db)
+    assert (row["status"], row["last_error"]) == ("skipped", "no longer relevant")
 
 
 def test_a_window_that_closed_before_it_was_sent_is_skipped(db, clock, mail):
@@ -628,6 +707,8 @@ def test_a_window_that_closed_before_it_was_sent_is_skipped(db, clock, mail):
     clock.wall = DUE_AT
     tick()
     assert mail.sent == []
+    [row] = queued_rows(db)
+    assert (row["status"], row["last_error"]) == ("skipped", "no longer relevant")
 
 
 def test_turning_the_setting_off_skips_what_is_still_queued(db, clock, mail, monkeypatch):
@@ -638,7 +719,7 @@ def test_turning_the_setting_off_skips_what_is_still_queued(db, clock, mail, mon
     assert queued_rows(db)[0]["last_error"] == "turned off"
 
 
-def test_a_reminder_queued_the_day_before_says_tonight_when_sent_on_the_day(db, clock):
+def test_a_reminder_is_worded_for_the_day_it_is_sent(db, clock):
     late_window_ends = datetime(2026, 10, 10, 18, 0, tzinfo=UTC)  # 10:00 AM Saturday
     db.rows("assignments")[:] = [assignment(accept_until=late_window_ends)]
     clock.wall = datetime(2026, 10, 9, 17, 0, tzinfo=UTC)  # 9:00 AM Friday
@@ -646,7 +727,7 @@ def test_a_reminder_queued_the_day_before_says_tonight_when_sent_on_the_day(db, 
     row = queued_rows(db)[0]
     assert row["payload"]["items"][0]["late_when"] == "tomorrow"
 
-    clock.wall = datetime(2026, 10, 10, 8, 0, tzinfo=UTC)  # midnight: Saturday
+    clock.wall = datetime(2026, 10, 10, 16, 0, tzinfo=UTC)  # 8:00 AM Saturday, two hours left
     fresh = reminders.refresh(get_client(), row)
     assert fresh["items"][0]["late_when"] == "today"
 
@@ -656,7 +737,7 @@ def test_refresh_reads_the_batch_then_one_wave(db, clock):
     row = queued_rows(db)[0]
     db.reset_counter()
     reminders.refresh(get_client(), row)
-    assert db.executes == 7
+    assert db.executes == 8  # the batch, then assignments, enrollments, roster, teams, 3 kinds
     assert tables_read(db)[0] == "email_outbox"
 
 
@@ -681,4 +762,156 @@ def test_an_item_whose_link_names_no_assignment_is_dropped(db, clock):
 def test_a_row_without_a_recipient_account_is_not_sent(db, clock):
     assert reminders.refresh(get_client(), {"id": "r1", "payload": {}}) == Skip(
         "no longer relevant"
+    )
+
+
+# -- who is told -----------------------------------------------------------------------------
+
+
+def test_no_reminder_in_a_class_marked_complete(db, clock):
+    db.rows("classes")[0]["status"] = "complete"
+    assert run() == 0
+    assert queued_rows(db) == []
+
+
+def test_a_class_marked_complete_after_queuing_skips_the_reminder(db, clock, mail):
+    run()
+    db.rows("classes")[0]["status"] = "complete"
+    tick()
+    assert mail.sent == []
+    [row] = queued_rows(db)
+    assert (row["status"], row["last_error"]) == ("skipped", "no longer relevant")
+
+
+def dropped(user_id: str, class_id: str = CLASS, status: str = "dropped") -> dict:
+    return {
+        "id": f"r-{user_id}-{class_id}",
+        "course_id": class_id,
+        "matched_profile_id": user_id,
+        "email": f"{user_id}@test.edu",
+        "status": status,
+    }
+
+
+def test_a_student_dropped_on_the_roster_is_not_reminded(db, clock):
+    # A dropped student keeps their class_enrollments row: only their teams are taken away.
+    db.rows("assignments")[:] = [assignment(FORM, title="Midpoint feedback", kind="feedback")]
+    db.rows("roster_entries").extend([dropped(LEE), dropped(KIM, status="enrolled")])
+    db.rows("roster_entries").append(dropped(SAM, class_id=OTHER_CLASS))  # another class's roster
+    assert run() == 2
+    assert set(by_user(db)) == {SAM, KIM}
+
+
+def test_a_student_dropped_after_queuing_is_skipped(db, clock, mail):
+    db.rows("assignments")[:] = [assignment(FORM, title="Midpoint feedback", kind="feedback")]
+    db.rows("class_enrollments")[:] = [enrolled(LEE)]
+    run()
+    db.rows("roster_entries").append(dropped(LEE))
+    tick()
+    assert mail.sent == []
+    [row] = queued_rows(db)
+    assert (row["status"], row["last_error"]) == ("skipped", "no longer relevant")
+
+
+# -- the hours a reminder goes in, checked again when it is sent -------------------------------
+
+
+def test_a_reminder_held_until_its_last_two_hours_is_skipped(db, clock, mail):
+    friday_5pm = datetime(2026, 10, 10, 1, 0, tzinfo=UTC)
+    db.rows("assignments")[:] = [assignment(accept_until=friday_5pm)]
+    clock.wall = datetime(2026, 10, 9, 17, 0, tzinfo=UTC)  # 9:00 AM Friday
+    assert run() == 1
+    clock.wall = friday_5pm - timedelta(minutes=90)  # 3:30 PM: an hour and a half left
+    tick()
+    assert mail.sent == []
+    [row] = queued_rows(db)
+    assert (row["status"], row["last_error"]) == ("skipped", "no longer relevant")
+
+
+def test_a_reminder_that_would_go_out_at_night_waits_for_eight(db, clock, mail):
+    # A late window opened on Friday evening, closing at 10:30 AM on Saturday.
+    saturday_1030am = datetime(2026, 10, 10, 18, 30, tzinfo=UTC)
+    saturday_8am = datetime(2026, 10, 10, 16, 0, tzinfo=UTC)
+    db.rows("assignments")[:] = [assignment(accept_until=saturday_1030am)]
+    clock.wall = datetime(2026, 10, 10, 4, 55, tzinfo=UTC)  # 8:55 PM Friday
+    assert run() == 1
+
+    clock.wall = datetime(2026, 10, 10, 5, 5, tzinfo=UTC)  # 9:05 PM: it would go at night
+    tick()
+
+    assert mail.sent == []
+    [row] = queued_rows(db)
+    assert (row["status"], row["attempts"], row["last_error"]) == ("pending", 0, "quiet hours")
+    assert row["next_attempt_at"] == saturday_8am.isoformat()
+
+    clock.wall = saturday_8am
+    tick()
+    [message] = mail.sent
+    assert message.subject == "Late submissions for TSR 3 close today"
+
+
+def test_a_reminder_that_would_go_out_at_night_and_be_too_late_by_morning_is_skipped(
+    db, clock, mail
+):
+    saturday_930am = datetime(2026, 10, 10, 17, 30, tzinfo=UTC)
+    db.rows("assignments")[:] = [assignment(accept_until=saturday_930am)]
+    clock.wall = datetime(2026, 10, 10, 4, 55, tzinfo=UTC)  # 8:55 PM Friday
+    assert run() == 1
+    clock.wall = datetime(2026, 10, 10, 5, 5, tzinfo=UTC)  # by 8 AM, 1.5 hours would be left
+    tick()
+    assert mail.sent == []
+    [row] = queued_rows(db)
+    assert (row["status"], row["last_error"]) == ("skipped", "quiet hours")
+
+
+# -- the cost of a run, and of a send ----------------------------------------------------------
+
+
+def test_a_second_run_within_the_hour_reads_only_the_candidates(db, clock):
+    assert run() == 1
+    db.reset_counter()
+    clock.advance(reminders.RUN_EVERY_SECONDS)
+    assert reminders.queue_due_reminders(get_client(), outbox._monotonic() + 30) == 0
+    assert tables_read(db) == ["assignments", "assignments"]
+
+
+def test_a_queued_window_is_looked_at_again_after_an_hour(db, clock):
+    newcomer = "5a000000-0000-4000-8000-000000000009"
+    db.rows("assignments")[:] = [assignment(FORM, title="Midpoint feedback", kind="feedback")]
+    assert run() == 3
+    db.rows("class_enrollments").append(enrolled(newcomer))  # joined the class since
+    db.rows("profiles").append(profile(newcomer, "new@test.edu"))
+
+    clock.advance(reminders.RECHECK_SECONDS - reminders.RUN_EVERY_SECONDS)
+    assert reminders.queue_due_reminders(get_client(), outbox._monotonic() + 30) == 0
+    clock.advance(reminders.RUN_EVERY_SECONDS)
+    assert reminders.queue_due_reminders(get_client(), outbox._monotonic() + 30) == 1
+    assert newcomer in by_user(db)
+
+
+def test_what_a_batch_costs_when_it_is_sent(db, clock, mail):
+    leader, mate = _two_rows_for_sam(db)
+    # The other row is claimed after its first row, as the claim orders them by when they are due.
+    mate["next_attempt_at"] = (clock.now() + timedelta(seconds=1)).isoformat()
+    clock.advance(1)
+    db.reset_counter()
+
+    tick()
+
+    assert (leader["status"], mate["status"]) == ("sent", "skipped")
+    reads = [q["table"] for q in db.queries if q["op"] == "select"]
+    # The tick's invite jobs and suppressions; the first row: its preference, its batch, then one
+    # wave about the student; the other row: its preference and its batch.
+    assert sorted(reads) == sorted(
+        ["pending_invites", "email_suppressions"]
+        + ["email_preferences", "email_outbox"] * 2
+        + [
+            "assignments",
+            "class_enrollments",
+            "project_members",
+            "TSRs",
+            "feedback_submissions",
+            "interest_submissions",
+            "roster_entries",
+        ]
     )

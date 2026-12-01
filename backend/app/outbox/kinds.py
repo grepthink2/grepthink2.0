@@ -14,12 +14,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import Any
 
 from app.emails import render_email
 from app.outbox.rendered import Rendered
 
-__all__ = ["KINDS", "Kind", "RenderContext", "Rendered", "Skip", "get_kind"]
+__all__ = ["KINDS", "Kind", "RenderContext", "Rendered", "Skip", "Wait", "get_kind"]
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,16 @@ class Skip:
     stored on the row and may be logged.
     """
 
+    reason: str
+
+
+@dataclass(frozen=True)
+class Wait:
+    """What a kind's ``refresh`` answers for a row that is not to be sent yet: it goes back to the
+    queue, due at ``until`` (an aware instant, a minute from now at the soonest), without spending
+    an attempt. ``reason`` (ids and short words) is stored in ``last_error``."""
+
+    until: datetime
     reason: str
 
 
@@ -57,10 +68,11 @@ class Kind:
         category: A key of ``preferences.CATEGORIES``, or ``None`` for transactional email.
         still_relevant: ``(client, row) -> bool``, asked just before sending; ``False`` skips
             the row (a reminder for a deadline that moved, say). ``None``: always relevant.
-        refresh: ``(client, row) -> payload | Skip``, asked just before sending, after
+        refresh: ``(client, row) -> payload | Skip | Wait``, asked just before sending, after
             ``still_relevant``: the payload to render now in place of the stored one (a
-            reminder that drops the items submitted since it was queued), or a ``Skip``. It is
-            handled as ``still_relevant`` is when it raises. ``None``: the stored payload.
+            reminder that drops the items submitted since it was queued), a ``Skip``, or a
+            ``Wait`` (not yet: at night, say). It is handled as ``still_relevant`` is when it
+            raises. ``None``: the stored payload.
         notify_creator_on_failure: Whether the row's ``created_by`` hears in the app that the
             email could not be delivered.
     """
@@ -69,7 +81,7 @@ class Kind:
     render: Callable[[Mapping[str, Any], RenderContext], Rendered]
     category: str | None = None
     still_relevant: Callable[[Any, Mapping[str, Any]], bool] | None = None
-    refresh: Callable[[Any, Mapping[str, Any]], Mapping[str, Any] | Skip] | None = None
+    refresh: Callable[[Any, Mapping[str, Any]], Mapping[str, Any] | Skip | Wait] | None = None
     notify_creator_on_failure: bool = False
 
 
@@ -115,14 +127,14 @@ def _render_message_digest(payload: Mapping[str, Any], context: RenderContext) -
     )
 
 
-def _refresh_deadline_reminder(client, row: Mapping[str, Any]) -> Mapping[str, Any] | Skip:
+def _refresh_deadline_reminder(client, row: Mapping[str, Any]) -> Mapping[str, Any] | Skip | Wait:
     # Imported here, not at the top: the producers import the outbox engine, which imports this.
     from app.outbox import reminders
 
     return reminders.refresh(client, row)
 
 
-def _refresh_message_digest(client, row: Mapping[str, Any]) -> Mapping[str, Any] | Skip:
+def _refresh_message_digest(client, row: Mapping[str, Any]) -> Mapping[str, Any] | Skip | Wait:
     from app.outbox import digests
 
     return digests.refresh(client, row)
