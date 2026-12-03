@@ -1,9 +1,9 @@
 # AGENTS.md — GrepThink 2.0
 
 Team-project management platform for the UCSC **CSE 115 series** (Software Engineering).
-Students join teams and submit team self-reviews (TSRs); instructors run classes,
-rosters, and project teams; TAs run weekly meetings + take attendance and review
-TSRs. This is the v2 rebuild of [grepthink.com](https://www.grepthink.com).
+Students join teams and submit Team Status Reports (TSRs: a weekly peer evaluation of each
+teammate); instructors run classes, rosters, and project teams; TAs run weekly meetings + take
+attendance and review TSRs. This is the v2 rebuild of [grepthink.com](https://www.grepthink.com).
 
 **Intended course model** (product intent, see caveat): **115A** = personal
 projects, students form their own teams; **115B/C** = sponsored projects, the
@@ -22,9 +22,12 @@ review shape below, not the skill's own.
 **Size the process to the change.**
 - **Small, well-understood change** (a fix or edit in a file or two, copy or style tweaks, config or
   dependency bumps, git chores): no spec and no plan. Make the change, run the gates for the side you
-  touched, and open a pull request.
+  touched, and open a pull request. Don't invoke a process skill for it (brainstorming, writing-plans,
+  test-driven-development, subagent-driven-development), even when the skill's own text says it
+  applies to every change. If the change turns out bigger than it looked, switch to the next shape.
 - **Feature, or a change across several files or layers:**
-  1. Agree a spec with the maintainer, committed under `docs/superpowers/specs/`.
+  1. Agree a spec with the maintainer, and commit it in the feature's first pull request under
+     `docs/superpowers/specs/` (no separate pull request for the spec).
   2. Write a plan. It stays local: `docs/superpowers/plans/` is gitignored.
   3. Implement it with one implementer, yourself or one subagent.
   4. Run one whole-branch review, and fix what it finds before the pull request. Don't review after
@@ -88,7 +91,7 @@ review shape below, not the skill's own.
 | A release, or the Supabase, Vercel or Cloudflare CLI | [docs/agents/release-and-ops.md](docs/agents/release-and-ops.md) |
 | Sign-up, login, email verification | `AUTH.md` |
 | Deploys, environments, applying migrations | `DEPLOY.md` |
-| A design import | `design/PORTING.md` |
+| The Design System artifact: its build, the brand book, a re-sync | [docs/agents/frontend.md](docs/agents/frontend.md), "The design system, built from the kit" |
 
 ## Rules for every change
 
@@ -138,7 +141,9 @@ backend/app/<feature>/{url,views,controller,models}.py   # one module per featur
   schedule/          # GET /api/schedule: a caller's items in one class (TA meetings expanded per week), by lens
   mcp/               # scrum board MCP connector at /mcp (mcp SDK): tools, its own OAuth server, fill controller
   documents/         # a team's documents: kinds registry, revisions, finalize with a frozen snapshot, Markdown
-  outbox/             # email outbox: enqueue, dispatcher, kinds, preferences, Maileroo webhook
+  outbox/             # email outbox: enqueue, dispatcher, kinds, preferences, Maileroo webhook, and its
+                      # producers: scheduled invites, deadline reminders, message digests (each off by setting)
+  emails/             # every email's templates (Jinja2), parts, tokens and sample data; render_email()
   jobs/email_dispatch.py  # in-process dispatch loop, only while EMAIL_DISPATCH_SECRET is unset
   utils/email_transport.py  # Maileroo HTTP API or SMTP; transient vs permanent errors
   main.py            # app wiring: CORS, security headers, rate limiter, routers
@@ -151,6 +156,8 @@ backend/tests/                      # pytest: conftest mints HS256 JWTs; fake_su
 
 frontend/src/
   features/<area>/{pages,components,hooks,config}/   # auth, app, classes, messages...
+  features/people/    # a person's page (/app/people/:userId): PersonPage (a lazy route), its header, teams and
+                      # staff links, and peopleModel.ts (labels, paths, link checks, who sees what)
   features/releases/  # release notes: notes/<version>.md (the newest = package.json's version), parser, version,
                       # seenStore + useWhatsNew (the per-browser dot), WhatsNewModal (its feed is a lazy chunk)
   features/schedule/  # schedule model + rows; Home's schedule card, the week from today (HomeScheduleCard lazy-loads
@@ -163,17 +170,24 @@ frontend/src/
   lib/schoolEmail.ts   # isSchoolEmail(): .edu or an institution domain
   lib/lazyModal.ts    # load a heavy modal's code the first time it opens
   lib/openClassSelector.ts # openClassSelector(): the shell opens its class selector (NoClassSelected)
-  components/         # the shared UI kit (what it holds and its rules: docs/agents/frontend.md)
+  lib/openSettings.ts # openSettings(section): the shell opens Settings on that section (/app/settings/<section> too)
+  lib/profileSaved.ts # announceProfileSaved(): Settings saved a profile, so a page showing it asks again
+  components/         # the shared UI kit, each component with its README.md guide and <Folder>.preview.tsx
+                      # (what it holds and its rules: docs/agents/frontend.md)
   styles/             # design tokens (@use '@styles/index.scss' as *)
   App.tsx             # router config: lazy routes, ErrorBoundary
 frontend/public/      # served at site root (llms.txt, .well-known/grepthink-actions.json)
+frontend/design-system/  # the Design System build: README.md (the brand book), the React 18 runtime,
+                         # Icon (npm run design:build writes the artifact's files to .design-system/),
+                         # emails/ (renders the backend commits, for the Email cards)
 
 docs/agents/          # area rules and gotchas, routed from "Read before you touch"
 docs/superpowers/specs/  # agreed designs, one per feature
+docs/superpowers/handoffs/<date>-<name>/  # briefs handed to Claude Design: README.md, PROMPT.md, sample data
 
-supabase/             # schema.sql + auth_glue.sql + storage.sql (DDL-as-code)
-design/               # Claude Design export (design system); replace it wholesale on each
-                      # import, then port `git diff design/` per design/PORTING.md
+supabase/             # schema.sql + auth_glue.sql + storage.sql (DDL-as-code), email-templates/ (generated)
+design/               # the last Claude Design export, frozen: the system is built from the kit now
+                      # (lint:design still reads its _ds_manifest.json for kit names)
 ```
 
 ## Architecture
@@ -199,7 +213,7 @@ design/               # Claude Design export (design system); replace it wholesa
   maintainer on a student account opens `/app/analytics` directly), and the web client falls back
   on it when no class is selected (Home's dashboard, the sidebar while the classes load).
 - **Class-scoped** (every other decision): instructor = `classes.created_by`; **TA** =
-  `class_enrollments.enrollment_role = 'ta'` (single source of truth — see TA gotcha); student =
+  `class_enrollments.enrollment_role = 'ta'` (single source of truth: `docs/agents/meetings-and-time.md`); student =
   any other enrollment. One account can hold a different role in each class. `GET /api/classes`
   returns `my_role` for every class; the web client reads it with `useSelectedClassRole()` /
   `useClassRole(classId)` from `lib/classContext.tsx`.
@@ -213,9 +227,9 @@ Use these words in code, copy, comments and the agent catalog:
 - **Slot**: a scheduled time. It means a final-review slot (`final_review_slots`, posted by the
   instructor and booked by a team) or a TA's weekly meeting slot (`meetings`, `kind = 'ta_meeting'`).
   A team's review time is `projects.final_review_at`.
-- **Meeting TA** (`projects.assigned_ta_id`, runs the weekly meeting) and **Review TA**
-  (`project_review_tas`, the team's second final reviewer). Never call the Review TA's place a
-  "slot": say "Review TA", or "seat" in comments.
+- **Meeting TA** (`projects.assigned_ta_id`: runs the weekly meeting, takes attendance and reviews
+  the team's TSRs) and **Review TA** (`project_review_tas`, the team's second final reviewer). Never
+  call the Review TA's place a "slot": say "Review TA", or "seat" in comments.
 - **TA meeting** (weekly, `kind = 'ta_meeting'`) and **team meeting** (one-off,
   `kind = 'team_meeting'`, scheduled by the team's Product Owner).
 - **Product Owner** in prose and copy; `product owner` is the stored `project_members.role` value.
@@ -243,6 +257,9 @@ npm run lint                                # oxlint: any finding fails (the rea
 npm run build                               # tsc -b && vite build  (the typecheck gate)
 npx vitest run                              # unit + component tests
 npm run test:coverage                       # same, plus coverage (thresholds in vite.config.ts)
+npm run design:build                        # the Design System artifact's files from the kit (guides and previews too), in .design-system/ (build output)
+npm run design:test                         # the kit's tests on React 18, through the ref adapter
+npm run design:check                        # the built tree against the artifact's format; renders every preview on React 18
 ```
 
 ## API surface
@@ -267,7 +284,7 @@ The full agent-facing action catalog (method, params, role) lives at
 - Backend: `.venv/bin/ruff format . && .venv/bin/ruff check . && .venv/bin/python -m pytest --cov` (all green,
   coverage above `.coveragerc`'s `fail_under`).
 - Frontend: `npm run lint && npm run lint:design && npm run build && npm run test:coverage` (no lint findings,
-  all green, thresholds met).
+  all green, thresholds met), then `npm run design:build && npm run design:test && npm run design:check`.
 - New backend route → add the matching method to `frontend/src/lib/api/<domain>.ts`, and an entry in the
   agent catalog.
 - New migration → `backend/database/migrations/<YYYY-MM>/<YYYY-MM-DD>_<name>.sql`, in the folder for its

@@ -1,0 +1,21 @@
+{% extends "_layout.txt" %}
+{% block subject %}{{ total_unread }} unread message{{ "" if total_unread == 1 else "s" }}{% endblock %}
+{% block preheader %}{% set names = conversations | map(attribute="name") | list %}{{ names[:2] | join(", ") }}{% if (names | length) + (more_count or 0) > 2 %} and {{ (names | length) + (more_count or 0) - 2 }} more conversation{{ "" if (names | length) + (more_count or 0) - 2 == 1 else "s" }}{% endif %}{% endblock %}
+{% block reason %}You're getting message digests because they're on in your email settings.{% endblock %}
+{% block body %}
+You have {{ total_unread }} unread message{{ "" if total_unread == 1 else "s" }}
+
+{% for c in conversations[:5] %}
+- {{ c.name }}
+{{ c.unread_count }} unread · latest from {{ c.latest_sender }}, {{ c.latest_at }}{% if c.get('mentions_you') %} · Mentions you{% endif %}
+
+{{ c.link }}
+
+{% endfor %}
+{% if more_count %}
+and {{ more_count }} more conversation{{ "" if more_count == 1 else "s" }}
+
+{% endif %}
+Open messages:
+{{ app_url }}/app/messages
+{% endblock %}

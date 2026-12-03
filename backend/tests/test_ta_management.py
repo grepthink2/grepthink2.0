@@ -3,7 +3,9 @@ Tests for the TA Management controllers (class-TA designation, project-TA
 assignment, meeting metadata, weekly schedule, attendance).
 
 Runs the real controller logic against an in-memory FakeSupabase (the repo's
-`mem` fixture references a missing module, so these are self-contained).
+`mem` fixture references a missing module, so these are self-contained). Who may
+not designate, assign, edit a meeting, mark attendance or read every team's
+schedule is pinned in test_authz_status_policy.py.
 """
 
 import datetime
@@ -26,6 +28,8 @@ S3 = "student-3"
 CLASS = "class-1"
 P1 = "proj-1"
 P2 = "proj-2"
+#: "Today at the school" wherever these tests pin it: a Monday.
+TODAY = datetime.date(2026, 10, 5)
 
 
 def _profile(uid, first):
@@ -40,11 +44,12 @@ def _profile(uid, first):
 
 @pytest.fixture
 def db(monkeypatch):
-    """Seed a class with two projects; TA1 is a class TA assigned to P1.
+    """Seed a class in its second week on TODAY, with two projects; TA1 is a class TA assigned
+    to P1.
 
     Members:  P1 = {S1, S2},  P2 = {S1, S3}  (S1 is in both projects).
     """
-    start = (datetime.date.today() - datetime.timedelta(days=7)).isoformat()  # → week 2
+    start = (TODAY - datetime.timedelta(days=7)).isoformat()  # → week 2
     fake = FakeSupabase(
         relations={
             ("projects", "classes"): ("class_id", "id", False),
@@ -113,6 +118,7 @@ def db(monkeypatch):
         monkeypatch.setattr(mod, "service_client", fake, raising=False)
         monkeypatch.setattr(mod, "supabase", fake, raising=False)
         monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
+    monkeypatch.setattr(controller, "_class_today", lambda zone, now=None: TODAY)
     return fake
 
 
@@ -123,12 +129,12 @@ def _set_class(db, **fields):
 
 @pytest.fixture
 def todays_zones(monkeypatch):
-    """Pin "today at the school" to 2026-10-05; the list records the zone each lookup asked for."""
+    """Pin "today at the school" to TODAY; the list records the zone each lookup asked for."""
     zones = []
 
     def todays_date(zone, now=None):
         zones.append(zone)
-        return datetime.date(2026, 10, 5)
+        return TODAY
 
     monkeypatch.setattr(controller, "_class_today", todays_date)
     return zones
@@ -183,12 +189,6 @@ def test_designate_requires_enrollment(db):
     assert exc.value.status_code == 400
 
 
-def test_designate_requires_instructor(db):
-    with pytest.raises(HTTPException) as exc:
-        controller.set_class_ta(CLASS, S1, S2, True)
-    assert exc.value.status_code == 403
-
-
 def test_undesignate_clears_assigned_and_review(db):
     # TA1 is P1's assigned TA (meeting + attendance + TSR review) and also holds
     # an end-of-quarter review claim on P2. Removing TA1 as a class TA flips
@@ -197,7 +197,8 @@ def test_undesignate_clears_assigned_and_review(db):
         {"id": "prt-1", "class_id": CLASS, "project_id": P2, "user_id": TA1}
     )
     controller.set_class_ta(CLASS, INSTR, TA1, False)
-    assert controller.is_class_ta(TA1, CLASS) is False
+    ta1 = next(e for e in db.rows("class_enrollments") if e["user_id"] == TA1)
+    assert ta1["enrollment_role"] == "student"
     p1 = next(p for p in db.rows("projects") if p["id"] == P1)
     assert p1["assigned_ta_id"] is None
     assert not [r for r in db.rows("project_review_tas") if r["user_id"] == TA1]
@@ -224,12 +225,6 @@ def test_assign_and_unassign_project_ta(db):
     assert p2["assigned_ta_id"] is None
 
 
-def test_assign_project_ta_requires_instructor(db):
-    with pytest.raises(HTTPException) as exc:
-        controller.assign_project_ta(P1, TA1, TA1)
-    assert exc.value.status_code == 403
-
-
 # --------------------------------------------------------------------------
 # Meeting / Zoom metadata
 # --------------------------------------------------------------------------
@@ -252,13 +247,6 @@ def test_update_meeting_by_assigned_ta(db):
     assert m["day_of_week"] == "tuesday" and m["zoom_url"] == "https://zoom.us/j/1"
 
 
-def test_update_meeting_denied_for_unassigned_ta(db):
-    # TA1 is not assigned to P2 → cannot edit it.
-    with pytest.raises(HTTPException) as exc:
-        controller.upsert_meeting(P2, TA1, zoom_url="https://zoom.us/j/2")
-    assert exc.value.status_code == 403
-
-
 def test_update_meeting_rejects_bad_day(db):
     with pytest.raises(HTTPException) as exc:
         controller.upsert_meeting(P1, INSTR, meeting_day="someday")
@@ -276,12 +264,6 @@ def test_mark_attendance_by_instructor_and_assigned_ta(db):
     rows = [a for a in db.rows("attendance") if a["project_id"] == P1 and a["week_number"] == 3]
     statuses = {a["user_id"]: a["status"] for a in rows}
     assert statuses == {S1: "present", S2: "late"}
-
-
-def test_mark_attendance_denied_for_unassigned_ta(db):
-    with pytest.raises(HTTPException) as exc:
-        controller.upsert_attendance(P2, TA1, S1, 3, "present")
-    assert exc.value.status_code == 403
 
 
 def test_mark_attendance_rejects_non_member(db):
@@ -373,12 +355,6 @@ def test_the_schedule_picks_the_current_meeting_in_the_schools_zone(db, with_ist
     monkeypatch.setattr(controller, "_pick_current_meeting", recording_pick)
     controller.get_ta_schedule(CLASS, INSTR, week_number=3, scope="all")
     assert zones == [ZoneInfo("Europe/Istanbul")]
-
-
-def test_schedule_all_denied_for_student(db):
-    with pytest.raises(HTTPException) as exc:
-        controller.get_ta_schedule(CLASS, S1, week_number=3, scope="all")
-    assert exc.value.status_code == 403
 
 
 def test_schedule_mine_filters_to_assigned(db):
@@ -478,6 +454,7 @@ def test_current_meeting_in_week_advances_with_time(db):
     controller.upsert_meeting(
         P1, INSTR, meeting_in_week=2, meeting_day="friday", meeting_time="3:00 PM"
     )
+    rows = controller._weekly_meetings(db, [P1])
 
     # Snap to a Monday 08:00 so weekday math is deterministic regardless of run date.
     base = datetime.datetime(2026, 7, 6, 8, 0)
@@ -486,21 +463,11 @@ def test_current_meeting_in_week_advances_with_time(db):
     def at(days, hour, minute=0):
         return monday + datetime.timedelta(days=days, hours=hour - 8, minutes=minute)
 
-    assert controller._current_meeting_in_week(db, [P1], 2, now=monday) == 1  # Mon → next is Tue M1
+    assert controller._pick_current_meeting(rows, 2, now=monday) == 1  # Mon → next is Tue M1
     assert (
-        controller._current_meeting_in_week(db, [P1], 2, now=at(1, 9, 10)) == 1
+        controller._pick_current_meeting(rows, 2, now=at(1, 9, 10)) == 1
     )  # Tue 09:10 → M1 in progress
+    assert controller._pick_current_meeting(rows, 2, now=at(2, 12)) == 2  # Wed → Fri M2 upcoming
     assert (
-        controller._current_meeting_in_week(db, [P1], 2, now=at(2, 12)) == 2
-    )  # Wed → Fri M2 upcoming
-    assert (
-        controller._current_meeting_in_week(db, [P1], 2, now=at(4, 16)) == 1
+        controller._pick_current_meeting(rows, 2, now=at(4, 16)) == 1
     )  # Fri late → rolls to next Tue M1
-
-
-def test_current_meeting_in_week_edge_cases(db):
-    controller.upsert_meeting(
-        P1, INSTR, meeting_in_week=1, meeting_day="tuesday", meeting_time="9:00 AM"
-    )
-    assert controller._current_meeting_in_week(db, [P1], 1) == 1  # single cadence → always 1
-    assert controller._current_meeting_in_week(db, [], 2) == 1  # no teams → 1

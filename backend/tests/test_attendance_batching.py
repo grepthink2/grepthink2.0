@@ -32,6 +32,8 @@ P1, P2 = "proj-1", "proj-2"
 
 WRITE_OPS = {"insert", "update", "upsert", "delete"}
 NAMES = {INSTR: "Ina", TA1: "Tara", S1: "Sam", S2: "Sara", S3: "Sid", OUTSIDER: "Oz"}
+#: "Today at the school" for the seeded class: the Monday of its third week.
+TODAY = datetime.date(2026, 10, 5)
 
 
 def _trace(db) -> list[str]:
@@ -40,8 +42,10 @@ def _trace(db) -> list[str]:
 
 @pytest.fixture
 def db(monkeypatch):
-    """Fall class, 2 meetings/week. TA1 is P1's assigned TA. P1 = {S1, S2}, P2 = {S1, S3}."""
-    start = (datetime.date.today() - datetime.timedelta(days=14)).isoformat()
+    """A class seeded with two meetings a week (the cadence is per class,
+    `classes.meetings_per_week`, default 1; the term label is fixture data), in its third
+    week on TODAY. TA1 is P1's assigned TA. P1 = {S1, S2}, P2 = {S1, S3}."""
+    start = (TODAY - datetime.timedelta(days=14)).isoformat()
     fake = FakeSupabase(
         profiles=[
             {
@@ -90,6 +94,7 @@ def db(monkeypatch):
         },
     )
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
+    monkeypatch.setattr(controller, "_class_today", lambda zone, now=None: TODAY)
     return fake
 
 
@@ -233,16 +238,7 @@ def test_my_team_schedule_carries_the_viewers_own_status(db):
     assert db.executes <= 6, _trace(db)
 
 
-def test_schedule_access_rules(db):
-    with pytest.raises(HTTPException) as student_all:
-        controller.get_ta_schedule(CLASS, S1, week_number=3, scope="all")
-    assert student_all.value.status_code == 403
-    with pytest.raises(HTTPException) as outsider:
-        controller.get_ta_schedule(CLASS, OUTSIDER, week_number=3, scope="my-team")
-    assert outsider.value.status_code == 403
-    with pytest.raises(HTTPException) as missing:
-        controller.get_ta_schedule("no-such-class", INSTR, week_number=3, scope="all")
-    assert missing.value.status_code == 404
+def test_an_unknown_scope_is_400_and_mine_lists_the_tas_own_teams(db):
     with pytest.raises(HTTPException) as bad_scope:
         controller.get_ta_schedule(CLASS, INSTR, week_number=3, scope="everything")
     assert bad_scope.value.status_code == 400
@@ -283,10 +279,6 @@ def test_team_attendance_budget_and_visibility(db):
     assert [(e["person_id"], e["status"]) for e in own["entries"]] == [(S2, "absent")]
     assert db.executes <= 5, _trace(db)
 
-    with pytest.raises(HTTPException) as exc:
-        controller.get_team_attendance(P1, S3, 3, 1)
-    assert exc.value.status_code == 403
-
 
 # ------------------------------------------------------ TA roster + metadata
 
@@ -301,9 +293,6 @@ def test_list_class_tas_budget(db):
         "is_ta": True,
     }
     assert db.executes <= 3, _trace(db)
-    with pytest.raises(HTTPException) as exc:
-        controller.list_class_tas(CLASS, OUTSIDER)
-    assert exc.value.status_code == 403
 
 
 def test_assign_ta_and_meeting_edit_skip_the_extra_class_read(db):
@@ -337,11 +326,12 @@ def test_current_term_week_is_deterministic_with_an_injected_date():
 
 
 def test_class_today_is_the_schools_date():
-    # The same instant is still the 19th in Santa Cruz and already the 20th in Istanbul.
+    # The same instant is still the 19th at UTC-8 and already the 20th at UTC+3 (an ``Etc/GMT``
+    # name inverts the sign).
     instant = datetime.datetime(2026, 10, 19, 22, 30, tzinfo=datetime.UTC)
-    santa_cruz = controller._class_today(ZoneInfo("America/Los_Angeles"), instant)
-    istanbul = controller._class_today(ZoneInfo("Europe/Istanbul"), instant)
-    assert (santa_cruz, istanbul) == (datetime.date(2026, 10, 19), datetime.date(2026, 10, 20))
+    pacific = controller._class_today(ZoneInfo("Etc/GMT+8"), instant)
+    istanbul = controller._class_today(ZoneInfo("Etc/GMT-3"), instant)
+    assert (pacific, istanbul) == (datetime.date(2026, 10, 19), datetime.date(2026, 10, 20))
 
 
 # ------------------------------------------------------------ view wiring

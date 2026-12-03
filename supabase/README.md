@@ -119,7 +119,9 @@ In this order (the SQL files are in `backend/database/migrations/2026-09/`):
 
 ## Email outbox and dispatch schedule (maintainer steps)
 
-Class invites (and, later, reminders and digests) are rows in `email_outbox`, one per recipient.
+Class invites, deadline reminders and message digests are rows in `email_outbox`, one per recipient
+(the last two only once their backend settings are on: DEPLOY.md, "Email delivery"; they need no SQL
+of their own, only the schedule below to go out on time).
 `POST /api/email/dispatch` delivers the due rows, retrying temporary failures for about 14 hours
 before giving up and notifying whoever sent the invite. In this order:
 

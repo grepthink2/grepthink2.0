@@ -56,12 +56,14 @@ ALL_ON = [
         "label": "Deadline reminders",
         "description": "Emails before a TSR or another deadline closes.",
         "enabled": True,
+        "sending": False,
     },
     {
         "category": "digests",
         "label": "Unread message digests",
         "description": "A daily email when messages have been waiting over an hour.",
         "enabled": True,
+        "sending": False,
     },
 ]
 
@@ -71,6 +73,8 @@ def _settings(monkeypatch):
     """Known secrets, whatever the developer's .env holds, and no rate-limit count left over."""
     monkeypatch.setattr(settings, "EMAIL_DISPATCH_SECRET", "")
     monkeypatch.setattr(settings, "EMAIL_UNSUBSCRIBE_SECRET", UNSUBSCRIBE_SECRET)
+    monkeypatch.setattr(settings, "EMAIL_DEADLINE_REMINDERS", False)
+    monkeypatch.setattr(settings, "EMAIL_MESSAGE_DIGESTS", False)
     limiter.reset()
     yield
     limiter.reset()

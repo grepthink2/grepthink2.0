@@ -323,13 +323,6 @@ def test_the_http_client_has_short_timeouts():
 # ── HTTP: the answer ─────────────────────────────────────────────────────────────────
 
 
-def test_http_send_returns_the_providers_reference_id(monkeypatch):
-    _use_http(monkeypatch)
-    _http(monkeypatch, _reply(200, _accepted(PROVIDER_ID)))
-
-    assert transport.send(_message(reference_id=OUR_ID)) == PROVIDER_ID
-
-
 @pytest.mark.parametrize(
     "body",
     [
@@ -2406,12 +2399,6 @@ def test_send_email_lets_delivery_errors_through(monkeypatch, error):
         email_utils.send_email(to="a@ucsc.edu", subject="s", body_text="t")
 
     assert caught.value is error
-
-
-def test_the_editor_html_helpers_are_untouched():
-    html = "<div>hi</div><ul><li>a</li></ul>"
-    assert 'style="margin:0;padding:0"' in email_utils.normalize_editor_html_for_email(html)
-    assert email_utils.wrap_editor_html_for_email("<div>x</div>").startswith("<html><body")
 
 
 # ── the caller that turns a delivery error into an HTTP answer ───────────────────────

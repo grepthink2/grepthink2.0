@@ -1,0 +1,29 @@
+{# Every part once, with a caption: the Design System's Email parts card. Never sent. #}
+{% extends "_layout.html" %}
+{% import "_parts.html" as p %}
+{% macro caption(text) %}<p class="s" style="margin:{{ tok['gt-space-lg'] }} 0 {{ tok['gt-space-sm'] }};font-size:{{ tok['gt-text-caption'] }};color:{{ tok['gt-text-tertiary'] }}">{{ text }}</p>{% endmacro %}
+{% block body %}
+{{ p.h1("The heading: one per email") }}
+{% call p.para() %}Body text at 16px. A {{ p.link("link", app_url ~ "/app/home") }} is blue and underlined.{% endcall %}
+{% call p.secondary() %}A secondary line: the class and the team.{% endcall %}
+{{ caption("Facts") }}
+{{ p.facts([("Class", "CSE 115A"), ("Team", "Team Falcon"), ("Closes", "Thursday, Oct 8, 11:59 PM PT")]) }}
+{{ caption("Button, with its URL under it") }}
+{{ p.button("Open TSR 3", app_url ~ "/app/assignments/a1") }}
+{{ caption("Secondary button") }}
+{{ p.secondary_button("See your deadlines", app_url ~ "/app/home") }}
+{{ caption("Verification code") }}
+{{ p.code("482913") }}
+{{ caption("Access code") }}
+{% call p.para() %}Join the class with this access code: {{ p.access_code("K7Q2MX") }}{% endcall %}
+{{ caption("Item rows: a conversation leads with initials, a channel with #, an assignment with nothing") }}
+{{ p.item_row("Ashton Liu", "2 unread · latest from Ashton Liu, today 3:40 PM PT", "Reply", app_url ~ "/app/messages/c2", "Reply to Ashton Liu", person="Ashton Liu") }}
+{{ p.item_row("Team Falcon", "6 unread · latest from Priya Raman, today 4:12 PM PT", "Reply", app_url ~ "/app/messages/c1", "Reply to Team Falcon", mark="#") }}
+{{ p.item_row("TSR 3", "Team Falcon · Closes Thursday, Oct 8, 11:59 PM PT", "Open", app_url ~ "/app/assignments/a1", "Open TSR 3") }}
+{{ caption("Notes") }}
+{% call p.note() %}A note sets a message apart, such as what someone wrote in a form.{% endcall %}
+{% call p.note('warning', 'Late window') %}TSR 3 was due Thursday, Oct 8, 11:59 PM PT. Late submissions close Saturday, Oct 10, 11:59 PM PT.{% endcall %}
+{{ caption("Divider, then the fine print and the footer") }}
+{{ p.divider() }}
+{% call p.fine() %}Fine print: what happens if the reader does nothing.{% endcall %}
+{% endblock %}

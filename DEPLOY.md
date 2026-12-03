@@ -61,6 +61,8 @@ development reads (only the repo-root `.env` is read — see `README.md`).
 | `MAILEROO_API_URL` | optional; the Maileroo API base (default `https://smtp.maileroo.com/api/v2`) |
 | `MAILEROO_WEBHOOK_SECRET` | optional; the Maileroo webhook's shared secret (bounces, complaints). Unset, the webhook answers 503 and Maileroo retries |
 | `EMAIL_UNSUBSCRIBE_SECRET` | signs unsubscribe links (default: a key derived from `SUPABASE_JWT_SECRET`). Set it on PROD before the first reminder or digest email goes out: changing the key later — or rotating the JWT secret while relying on the default — breaks every link already sent |
+| `EMAIL_DEADLINE_REMINDERS` | optional, default off; `1` turns on the deadline reminders: the dispatch tick emails each student who has not submitted a TSR, feedback form or interest form at 9 AM school time on the day it closes, and before a late window closes. Off again, it queues none and skips any still queued. See **Email delivery** before turning it on |
+| `EMAIL_MESSAGE_DIGESTS` | optional, default off; `1` turns on the unread message digests: at most one a day to someone whose unread messages have waited over an hour, between 8 AM and 9 PM their time. Off again, as above |
 | `PUBLIC_API_URL` | this API's public URL (`https://api.grepthink2.com`), for the one-click `List-Unsubscribe` header and the scrum board MCP connector's address (`<url>/mcp`). **Required for the connector:** without it `/mcp` answers 503 on Vercel. Must be the same host as the frontend's `VITE_API_URL`, which the board's "Connect an AI assistant" note shows. The connector issues its own tokens: keep Supabase's OAuth server (Authentication → OAuth server) **off** on DEV and PROD; a token it issued could change a student's password through Supabase Auth |
 | `SENTRY_DSN` | optional; turns on error reporting to Sentry (see **Error tracking**). Unset means off |
 | `ANALYTICS_ADMIN_EMAILS` | optional; comma-separated emails that may view every institution's analytics (`/app/analytics`), matched case-insensitively against the login email in the user's token (not a verified school email). Instructors see the institutions of the classes they created regardless. Blank by default. The allowlist relies on Supabase email confirmation staying ON: with it off, a signup or an email change can claim a listed address that has no account yet (see `AUTH.md`). List only addresses that already have accounts |
@@ -119,45 +121,28 @@ refuse PROD reads or writes. That is a setting: approve the call, or add an allo
 connector's tools. A file that wraps several steps in its own `BEGIN … COMMIT` is safest pasted
 whole into the SQL editor.
 
-**Applied to PROD on 2026-09-23:** `backend/database/migrations/prod/2026-09/2026-09-20_align_prod.sql`
-(group messaging, the realtime publication, the `handle_new_user` fix, the perf migration, the
-cleanup, the `.edu` verification table and the lockdown). It was verified the same day from a
-dump: every check in its step 10 passes. PROD and dev then had the same schema, apart from the
-role migration below. Do not re-run it:
-after the role migration below, its step 3 would put the old `handle_new_user` back. Dev has had
-steps 1–7 since 2026-09-20 and steps 8–9 since 2026-09-23.
+**The headers are the record.** Where a file has run is written on the `Applied:` line of its own header
+(`Applied: DEV <date> (…)   PROD <date> (…)`) and nowhere else: whoever applies a file, or finds it already
+applied, updates that line. What may still be due on PROD:
 
-**Applied to PROD on 2026-09-21, on its own:**
-`backend/database/migrations/2026-09/2026-09-21_lock_down_direct_table_access.sql`. Until then any
-signed-in user on PROD could set their own `profiles.role` to `instructor` with the public anon
-key. It is still the bundle's last step, because the group messaging step re-grants ALL on a
-table PROD does not have yet; re-running it is harmless. Applied to dev on 2026-09-23.
+```bash
+grep -rlE 'PROD (— pending|____-)' backend/database/migrations
+```
 
-**Due on PROD, not applied yet (checked 2026-10-11):**
-`backend/database/migrations/2026-09/2026-09-21_role_chosen_by_its_owner.sql`. It is not an expand: the
-code that ran before the 2026-09-24 release could not finish a Google signup once it was applied,
-so it stayed out of the bundle until `beta` was live on `main`, which it has been since 2026-09-24.
-Until it runs, PROD's `profiles_role_sanitizer` turns a missing role into `student`: every Google
-signup becomes a student and never sees the role chooser, so an instructor who signs up with Google
-cannot create a class. Applied to dev on 2026-09-23.
+Newer headers say `PROD — pending`; older ones kept a `PROD ____-__-__` placeholder, and some of those were never
+updated after the SQL reached PROD (several went in with `prod/2026-09/2026-09-20_align_prod.sql` on 2026-09-23),
+so check a hit before applying it. Two items are recorded as open: `2026-09/2026-09-21_role_chosen_by_its_owner.sql`
+on PROD (not an expand: its header says when it may run, and where it stands), and dropping the old four-argument
+`scrum_fill_board` (the statement is in `2026-11/2026-11-05_scrum_import.sql`'s header).
 
-**Already on PROD (confirmed from its catalog on 2026-11-05):** `2026-10/2026-10-22_class_sprint_schedule.sql`,
-`2026-10/2026-10-22_burnup_hours.sql`, `2026-10/2026-10-25_scrum_fill_board.sql` and `2026-10/2026-10-27_mcp_oauth.sql`.
-That check covers what each file adds (columns, tables, constraint, index, function), not the function's body.
-
-**Due on PROD, not applied yet (2026-11-05):** `2026-11/2026-11-05_scrum_import.sql`, after a dump (below), pasted whole
-into the SQL editor. **Before the release that carries the connector's import**, because every `fill_board` call then
-needs the new column and the new `scrum_fill_board` signature. It is additive and leaves the old function in place, so
-it is safe to apply early. After that code is live, drop the old function (the file's header has the statement).
-
-**Check, then mark.** Three older files still say "PROD — pending" in their headers:
-- `2026-10/2026-10-16_class_external_tasks_url.sql`
-- `2026-10/2026-10-18_final_review_slots.sql`
-- `2026-10/2026-10-18_team_meetings.sql`
-
-PROD may have them already, since its schema has run ahead of these headers before. Check each with a
-`SELECT` against the columns or tables it adds. Apply the ones missing, after a dump (below), then record the
-date in the header.
+**Checking a file, read-only.** Never run a migration to see whether it is there, and never write to check one.
+Write one `SELECT` for what the file adds and run it on that environment, through
+`scripts/supabase.sh dev|prod db query --linked -f <absolute path>` or the SQL editor: a column in
+`information_schema.columns`, a table with `to_regclass('public.<table>')`, a function with
+`to_regproc('public.<name>')` (NULL as well when the name is overloaded; `to_regprocedure` takes the argument
+types), an index in `pg_indexes`, a scheduled job in `cron.job`, and for a data fix the rows it wrote. Such a check
+shows what exists, not that a function's body matches the file. A PROD read needs the maintainer's go-ahead.
+Record what it found on the `Applied:` line, for example `PROD — applied, verified 2026-11-19 (catalog check)`.
 
 Also for PROD, outside SQL:
 - **`PUBLIC_API_URL`** on the backend project must be the API's host with no path (`https://api.grepthink2.com`),
@@ -190,8 +175,9 @@ landed in October 2026).
 
 ## Email delivery
 
-Invites (and, later, reminders and digests) go through an outbox (`app/outbox/`): the request
-that decides to send an email writes one `email_outbox` row per recipient, and
+Invites, deadline reminders and message digests go through an outbox (`app/outbox/`): the request
+that decides to send an email (or, for a scheduled invite, a reminder or a digest, a producer the
+dispatcher runs first) writes one `email_outbox` row per recipient, and
 `POST /api/email/dispatch` delivers the due rows — rendering them, sending through Maileroo
 (HTTP API when `MAILEROO_API_KEY` is set, SMTP otherwise), and retrying temporary failures with
 backoff for about 14 hours. When it gives up, the row is `failed`, the error is logged (a Sentry
@@ -224,6 +210,36 @@ Optional, any time: `MAILEROO_API_KEY` (+ `EMAIL_FROM`), the Maileroo webhook
 (`/api/email/webhooks/maileroo` + `MAILEROO_WEBHOOK_SECRET`) so bounced and complained addresses
 stop being emailed, and `PUBLIC_API_URL` for one-click unsubscribe headers. Users turn reminder
 and digest emails on or off in Settings → Email; invites cannot be turned off.
+
+**Deadline reminders and message digests** (`app/outbox/reminders.py`, `app/outbox/digests.py`) are
+off until `EMAIL_DEADLINE_REMINDERS` or `EMAIL_MESSAGE_DIGESTS` is set to `1` on the backend project
+(and a redeploy); they need no SQL. Settings → Email stops saying "coming soon" for a category once its
+setting is on. Before turning either on in PROD:
+
+1. The `pg_cron` schedule runs (step 3 above) and `EMAIL_DISPATCH_SECRET` is set: the producers run on
+   the dispatch tick, and the in-process loop runs only while a request keeps an instance awake, so
+   without the schedule a 9 AM reminder goes whenever the next request comes.
+2. `EMAIL_UNSUBSCRIBE_SECRET` and `PUBLIC_API_URL` are set: every one of these emails carries an
+   unsubscribe link and a one-click `List-Unsubscribe` header.
+3. The frontend that serves `/email/mark@2x.png`, `/app/settings/email` and `/app/assignments/<id>`
+   (with its `GET /api/assignments/{id}`) is live.
+4. The mail provider's plan covers the volume. Everyone is opted in until they switch a category off:
+   a reminder is one email per student per open item per day it closes (a weekly TSR is about one a
+   week per student), and a digest at most one a day per person with unread messages. The first digest
+   run after turning it on emails everyone with messages unread in the last 7 days.
+5. A 9 AM burst can wait in the queue. The claim is first in, first out, and each reminder that sends
+   makes 10 database requests in 4 round trips besides the send (each other row of its batch 3), so a
+   200-student class's reminders take about 10 to 20 one-minute ticks to go out, and scheduled invites
+   and retries queued behind them wait as long. Invites a request sends itself are not held.
+
+Neither goes out between 9 PM and 8 AM in the school's zone. Each reminder or digest re-checks itself
+when it is sent (submitted since, read since, the deadline moved or less than two hours away, the
+student dropped or the class marked complete), so a backlog never sends something stale; a reminder held
+into the night waits for 8 AM. To stop them at once, turn the setting off: what is still queued is
+skipped ("turned off"). Watch them with `SELECT kind, status, last_error, count(*) FROM email_outbox
+WHERE kind IN ('deadline_reminder', 'message_digest') GROUP BY 1, 2, 3;` — a student's several reminders
+of one run go out as one email, so the others read `skipped` with `sent with <row id>`, and rows read
+`pending` with `waiting for <row id>` or `quiet hours` while they wait.
 
 ## Error tracking (Sentry)
 

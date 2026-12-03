@@ -1,0 +1,16 @@
+GrepThink
+
+Confirm your email change
+
+Your GrepThink login is changing from sam.rivera@example.edu to sam.rivera@example.org. Confirm it from this address. If you turned on secure email change, we sent this to both addresses, and both must confirm.
+
+Confirm the change:
+https://www.grepthink2.com/auth/callback?source=email-change&code=9a1e5d2b8f0c9a11
+
+Didn't ask? Ignore this email and your login stays sam.rivera@example.edu.
+
+--
+You got this because someone asked to change the login email of this GrepThink account.
+Sent about sam.rivera@example.edu
+Questions? Contact us:
+https://www.grepthink2.com/contact

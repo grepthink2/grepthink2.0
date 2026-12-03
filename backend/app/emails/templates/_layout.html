@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{ subject }}</title>
+<style>
+@media (max-width:{{ L.phone }}px){.b{width:100%!important}.b a{display:block!important}}
+@media (prefers-color-scheme:dark){body,.pg{background:{{ tok['gt-dark-surface'] }}!important}.t{color:{{ tok['gt-dark-text'] }}!important}.s{color:{{ tok['gt-dark-text-muted'] }}!important}.l{color:{{ tok['gt-dark-link'] }}!important}.h{border-color:{{ tok['gt-dark-hairline'] }}!important}.f{background:{{ tok['gt-dark-fill'] }}!important}}
+</style>
+</head>
+<body style="margin:0;padding:0;background:{{ tok['gt-surface'] }}">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">{{ preheader }}{{ preheader_filler }}</div>
+<table role="presentation" class="pg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{{ tok['gt-surface'] }}"><tr><td align="center" style="padding:{{ tok['gt-space-xl'] }} {{ tok['gt-space-lg'] }}">
+<table role="presentation" width="{{ L.column }}" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:{{ L.column }}px"><tr><td class="t" style="font-family:{{ font_sans }};font-size:{{ tok['gt-text-body-lg'] }};line-height:{{ tok['gt-leading-normal'] }};color:{{ tok['gt-text-primary'] }};text-align:left">
+<div style="margin:0 0 {{ tok['gt-space-xl'] }}"><img src="{{ image_url }}/mark@2x.png" width="{{ L.mark }}" height="{{ L.mark }}" alt="" style="border:0;vertical-align:middle"><span style="padding-left:{{ tok['gt-space-sm'] }};font-weight:{{ tok['gt-weight-semibold'] }};vertical-align:middle">GrepThink</span></div>
+{% block body %}{% endblock %}
+<div class="h" style="margin:{{ tok['gt-space-lg'] }} 0;border-top:1px solid {{ tok['gt-border-subtle'] }};font-size:0;line-height:0">&nbsp;</div>
+<p class="s" style="margin:0;font-size:{{ tok['gt-text-caption'] }};line-height:{{ tok['gt-leading-normal'] }};color:{{ tok['gt-text-tertiary'] }}">{{ reason }}
+{%- if recipient_email %}<br>{{ sent_label }} {{ recipient_email }}{% endif %}
+{%- if contact_url %}<br>Questions? <a class="l" href="{{ contact_url }}" style="color:{{ tok['gt-text-link'] }}">Contact us</a>{% endif %}
+{%- if unsubscribe_url %}<br><a class="l" href="{{ unsubscribe_url }}" style="color:{{ tok['gt-text-link'] }}">Turn off {{ category_label }}</a>{% endif %}
+{%- if settings_url %} &middot; <a class="l" href="{{ settings_url }}" style="color:{{ tok['gt-text-link'] }}">Email settings</a>{% endif %}
+</p>
+</td></tr></table>
+</td></tr></table>
+</body>
+</html>

@@ -179,8 +179,10 @@ def test_an_apostrophe_in_the_mailbox_is_accepted_and_escaped_in_the_email(
     assert res.status_code == 200, res.text
     sent = mailer.call_args.kwargs
     assert sent["to"] == "o'brien@ucsc.edu"
-    assert "<strong>o&#x27;brien@ucsc.edu</strong>" in sent["body_html"]
+    assert "confirm o&#39;brien@ucsc.edu." in sent["body_html"]
     assert "o'brien" not in sent["body_html"]
+    assert sent["subject"].endswith(" is your school email code")
+    assert sent["subject"][:6].isdigit() and sent["subject"][:6] in sent["body_text"]
     assert _pending(db)[0]["edu_email"] == "o'brien@ucsc.edu"
 
     verified = client.post(

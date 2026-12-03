@@ -6,13 +6,13 @@ that carries the reporter's address. The address never appears in the issue.
 
 from __future__ import annotations
 
-import html
 import logging
 import re
 
 from fastapi import HTTPException
 
 from app.contact.controller import CONTACT_RECIPIENT, EMAIL_RE
+from app.emails import render_email
 from app.institutions.controller import is_school_email
 from app.issues import github
 from app.utils.email import send_email
@@ -91,21 +91,24 @@ def submit_issue(
     )
     number, url = filed if filed else (None, None)
 
-    subject = f"Issue report from {login}: {title}" + (f" (#{number})" if number else "")
-    where = url or "Not filed on GitHub"
-    body_text = f"GitHub user: {login}\nEmail: {email}\nIssue: {where}\n\n{description}\n"
-    body_html = (
-        f"<p><strong>GitHub user:</strong> {html.escape(login)}</p>"
-        f"<p><strong>Email:</strong> {html.escape(email)}</p>"
-        f"<p><strong>Issue:</strong> {html.escape(where)}</p>"
-        f"<p>{html.escape(description).replace(chr(10), '<br>')}</p>"
+    rendered = render_email(
+        "issue_report",
+        {
+            "login": login,
+            "email": email,
+            "title": title,
+            "description": description,
+            "issue_number": number,
+            "issue_url": url,
+        },
+        recipient_email=CONTACT_RECIPIENT,
     )
     try:
         send_email(
             to=CONTACT_RECIPIENT,
-            subject=subject,
-            body_text=body_text,
-            body_html=body_html,
+            subject=rendered.subject,
+            body_text=rendered.text,
+            body_html=rendered.html,
             reply_to=email,
         )
     except EmailDeliveryError as exc:

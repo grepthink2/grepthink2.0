@@ -1,0 +1,10 @@
+{% extends "_layout.html" %}
+{% import "_parts.html" as p %}
+{% block body %}
+{{ p.h1("Join " ~ class_name) }}
+{% call p.para() %}{{ instructor_name or "Your instructor" }} invited you to {{ class_name }} on GrepThink, where your team plans its sprints, submits TSRs and meets with its TA.{% endcall %}
+{{ p.facts([("Class", class_name), ("Term", term_label), ("School", school_name), ("Instructor", instructor_name)]) }}
+{{ p.button("Create your account", app_url ~ "/studentsignup") }}
+{% call p.para() %}Then join the class with this access code: {{ p.access_code(course_code) }}{% endcall %}
+{% call p.fine() %}Not expecting this? Ignore this email. Nothing happens unless you sign up.{% endcall %}
+{% endblock %}

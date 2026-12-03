@@ -1,6 +1,6 @@
 # Frontend: rules and gotchas
 
-Read this before changing anything under `frontend/`. The root [AGENTS.md](../../AGENTS.md) holds the rules for every change; `frontend/README.md` covers the layout and conventions, `design/PORTING.md` a design import.
+Read this before changing anything under `frontend/`. The root [AGENTS.md](../../AGENTS.md) holds the rules for every change; `frontend/README.md` covers the layout and conventions, and "The design system, built from the kit" below how the Design System artifact is built and published.
 
 ## Components, lint and the bundle
 
@@ -8,7 +8,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   read-only simulation of that class as its students see it (`previewContext` + `previewGuard`) —
   no backend act-as, so it does not show a specific student's real data.
 - **Shared UI components.** Basic elements (buttons, fields, dialogs, alerts, badges, avatars, cards,
-  tabs) come from `frontend/src/components/` as each one is ported from `design/components/`; today
+  tabs) come from `frontend/src/components/`, which the Design System artifact is built from; today
   the kit holds Button, IconButton, Spinner, the fields (FieldShell, Input, Textarea, Select,
   SearchField, PasswordField, CodeInput, Checkbox, Toggle, RadioGroup, DatePickerField, Slider), the
   dialogs (Modal, with a dark tone for the landing page, Drawer, ConfirmDialog with InlineConfirm), Alert,
@@ -17,13 +17,15 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   with AvatarGroup, Card, StatCard, ProgressBar, Tabs with TabPanel, SegmentedControl,
   Pagination with `usePagination`, Table with
   SortableHeader and `useTableSort`, Popover, Menu (with MenuGroup and a `trailing` slot on MenuItem),
-  Tooltip, Toast, Skeleton and Markdown. Tabs switch
+  Tooltip, Toast, Skeleton, Markdown and PersonLink with PersonHoverCard. Tabs switch
   panels of different content, a SegmentedControl the view of the same content, and a FilterChip narrows
   a list. A table row that opens something carries a link or button in its first cell (Table's
   `rowHref` / `onRowClick`), never `<tr onClick>`. A status pill names its status
   (`<Badge status="attendance.late" />`), never a colour: `components/Badge/badgeStatus.ts` maps it. Avatars
   take their colour from the one palette and hash in `components/Avatar/avatarHelpers.ts`
-  (`lib/avatarColors.ts` is the landing page's hex copy). A field's `maxLength` is a soft
+  (`lib/avatarColors.ts` is the landing page's hex copy). A person's name that leads to their page
+  (`/app/people/<id>`) is a PersonLink; its hover card shows only what the row already holds, and never
+  fetches. A field's `maxLength` is a soft
   limit: the text past it is kept and flagged, so the form's own validation must refuse it. The dialogs
   share `useDialog` (`components/Modal/`): Esc and the scrim close only the topmost, so a layer inside a
   dialog that handles Esc itself (a popover, a calendar, an inline form) must take it first: in the
@@ -35,7 +37,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   component takes the name `design/_ds_manifest.json` gives it, at `src/components/<Name>/<Name>.tsx`
   (an export the design ships inside another component's file may sit in that component's folder);
   `lint:design` fails otherwise, and a deliberate difference goes in `NAMES_ALLOWLIST`
-  (`frontend/scripts/names.mjs`) with its reason.
+  (`frontend/scripts/names.mjs`) with its reason. A new kit component lands with its guide and its
+  preview (below, "Guides and previews"): `lint:design` fails for a component folder without them.
 - **The frontend lints with oxlint and type-checks with TypeScript 7.** `frontend/.oxlintrc.json`
   lists the rules it runs, each as an error; nothing is enabled by category (its `off` entries are
   typescript-eslint's overlay, which turns core rules off on TypeScript files). The rule names are
@@ -56,6 +59,12 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   (`require("typescript")` returns only its version; the rest is under `typescript/unstable/*`), so
   a tool that loads the compiler API, such as typescript-eslint, cannot be added without
   TypeScript 6 beside it (Microsoft's `@typescript/typescript6` package, under an `npm:` alias).
+- **Links from emails open from a fresh sign-in.** `ProtectedRoute` sends a signed-out reader through
+  `/login` and back. `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and
+  selects its class (`AssignmentDetail`), so the class route guard lets that path through whatever class
+  is selected and the page holds itself to the class's students and TAs. `/app/settings/<section>` (an
+  email's "Email settings") is a lazy route that goes Home and calls `openSettings`: lazy, so the shell
+  is already listening when it asks.
 - **The entry chunk stays lean.** Every `/app` page except Home is a `lazy()` route in
   `frontend/src/App.tsx`, heavy modals (Settings among them) go through `lib/lazyModal.ts`, and the
   shell (`AppView`, `Header`, `Sidebar`) imports no page and no Markdown renderer statically: whatever
@@ -64,6 +73,129 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   links), not only the `index-*.js` line of `npm run build`: rolldown can split a shared module out of
   `index-*.js` into a chunk that is still preloaded. Measured 2026-11-12: `index-*.js` 205 kB minified; all the files `index.html` loads, 825 kB of JS
   (241 kB gzipped, each file on its own) and 131 kB of CSS (23 kB gzipped).
+
+## The design system, built from the kit
+
+The Design System artifact's code-derived files come from the shared kit and its tokens, not from
+design copies. In `frontend/`:
+
+- `npm run design:build` writes `.design-system/project/` (git-ignored build output) as it is
+  published: `README.md` (the brand book, below), `tokens.json`, `tokens.css` (tokens.json compiled
+  as the format lays it out), `components/bundle.js` (the kit, its hooks and helpers, and `Icon`, as one
+  classic script assigning `window.GrepThinkDesignSystem_36e7e3` for a page that supplies React 18),
+  `bundle.css`, `index.d.ts`, React and React DOM 18.3.1 under `components/lib/`, and each card's guide
+  and preview, plus `.design-system/report.json` and a summary (the tokens kept in `bundle.css` and why).
+  The bundle's `@ds-bundle` header names only the cards, the components with a guide and a preview: the
+  page draws a card for every name in it. Companions, hooks and helpers stay on the namespace and in
+  `index.d.ts`, each named in the guide of the component it belongs to. The build never writes
+  `manifest.json` or `api/`, which are the page's. The scripts are in `scripts/design-system/`, the
+  runtime the bundle carries in `design-system/runtime/`, the build config in `vite.design.config.ts`.
+- `npm run design:test` runs the kit's own tests on React 18 (`vitest.design.config.ts`): React and
+  React DOM 18 from the `react18` / `react-dom18` packages, the ref adapter's JSX runtime, and
+  `design-system/runtime/react.ts` for every `react` import (React 19's `ref` prop and
+  `useEffectEvent` on React 18). `react-router-dom` stays the real package there.
+- `npm run design:check` holds the built tree to the artifact's format, and renders every preview in
+  jsdom on React 18 against the built bundle. It also fails when the header names a component without a
+  preview or leaves out one with a preview, when an export without a card is named in no guide, when
+  `tokens.css` is not `tokens.json` compiled, when the brand book misses an icon or the fonts link, and
+  when a published file holds the build machine's path.
+
+Kit source never changes for React 18: a difference belongs in the adapter or the runtime. A kit test
+that cannot pass on React 18 for a reason the adapter does not cause goes in
+`design-system/react18-skips.json` as `{ "file", "test", "reason" }` (its file is left out of
+`design:test`), only once you have shown the adapter is not the cause; the list is empty today and each
+entry is reviewed. A kit stylesheet's root classes start with `gt-`; DatePickerField's `dpf` block is the
+one other, and the base layer's scope follows whatever the compiled CSS uses.
+
+### Guides and previews
+
+Every folder of `src/components/` (but `ErrorBoundary`, `hooks`, `icons` and `__tests__`), and Icon in
+`design-system/runtime/`, carries two files beside the component, published as
+`components/<Name>/README.md` and `components/<Name>/preview.html`:
+
+- `README.md`, the guide, for a designer or an agent composing a screen. It opens with a one-sentence
+  summary (no `#` title: the page adds the name), then `## Use` with `jsx` examples, `## Props that
+  matter`, `## The consumer supplies` and `## Do and don't`, and a `## <Name>` section for each
+  companion the folder exports (`AvatarGroup`, `TabPanel`). Plain words, second person, the app's
+  vocabulary; invented names and `example.edu` emails. Every element in an example is a bundle export
+  or a lucide icon the preview imports, and its opening tag, props and all, is in the preview as
+  written: copy examples from the preview, which is type-checked. No `design/` paths and no pull
+  request numbers.
+- `<Folder>.preview.tsx`, the preview: `export const meta: PreviewMeta = { group, height }` (an object
+  literal of strings and numbers; `subtitle`, `component` when the card's export is not the folder's
+  name, `expects` for a selector the render must find, as an overlay's role) and
+  `export default function <Folder>Preview()`. It imports the kit, lucide-react and react only, shows
+  the states a designer picks between with small `ds-caption` captions (the document also styles
+  `ds-stack`, `ds-section`, `ds-row` and `ds-grid`), holds state so controls work, renders overlays open
+  and in place (`portal={false}`), takes no focus on its own (it would pull focus out of the page
+  around the card), and reads no clock. Set `height` to what the card needs at 800px wide, where the
+  kit draws its desktop sizes.
+
+The design build compiles each preview against the bundle's namespace (`vite.design-preview.config.ts`),
+so a preview proves the published bundle. Previews are left out of the app's build, its coverage, the
+icon list and the `react/only-export-components` rule. `lint:design` fails when a component folder lacks
+either file, when a preview's `meta` breaks the contract, or when a guide's example is not in its
+preview; `design:check` fails when a preview throws, logs an error, renders nothing, misses its
+`expects`, or renders differently with the clock a year apart.
+
+### Email cards
+
+The Email group's cards are not kit components. Each is an email the backend renders
+(`backend/app/emails/`, `docs/agents/backend.md`), shown from the renders the backend commits to
+`frontend/design-system/emails/` (every sample case as HTML and text, the parts sheet, and
+`index.json`): the frontend's build runs under Node alone, so it reads those files and never the
+templates. `scripts/design-system/emails.mjs` writes `components/Email<Name>/preview.html` and
+`README.md` for each email the index lists, and `EmailParts`. A preview is one static document: its
+script holds the cases as strings and mounts the chosen one in a shadow root, so the email's own
+`<style>` block reaches nothing else, with controls for the case, the width, the look (light, Apple
+Mail's dark rules, a simulated inverting client), blocked images, the font and the plain text. The
+mark is inlined; nothing is fetched. Its guide has the email sections (`## When it's sent`, `## Copy`,
+`## Data`, `## Cases`), not a component's.
+
+The bundle header never names an email card: the page lists it from its folder. `design:check` allows
+a folder under `components/` when the header or the email index names it, holds each email preview to
+the `Email` group (which a kit preview cannot claim), and fails when one mounts no email, fetches
+anything, or shares its name with an export. Never edit the files under `design-system/emails/`: change
+the template or `samples.json` and run `python -m app.emails.previews --write` in `backend/`. A backend
+test fails while they differ from a fresh render.
+
+### The brand book
+
+`design-system/README.md` is the brand book, published as the artifact's `README.md`: the rules a
+designer or an agent follows (content, visual foundations, the marketing surface, iconography, fonts),
+with no title (the page shows the system's name) and no index of files. Its Email section holds the
+email family's rules. Its "Using this system" section
+says what to load and where everything is, since the page of a system synced from code appends nothing.
+The build replaces its `<!-- icons -->` line with the icons `Icon` carries. Name a token, a component or
+a path in it only when the build has it, or, under `assets/`, when the artifact keeps it.
+
+### Publishing to the artifact
+
+The GrepThink Design System artifact (`https://claude.ai/code/artifact/96b68559-7d84-4da1-b9bd-dbeed3238b0d`)
+is synced from code: its index carries `"editing": "code"`, so its page is read-only and generates
+nothing, and a change reaches it as a change here and a new publish. `/design-sync` cannot publish this
+build (it sends only what its own converter built), so a sync is these steps, in Claude Code with the
+Artifact tool, from a clean checkout of `beta` or `main` unless the maintainer says otherwise:
+
+1. Run the frontend gates, then `npm run design:build && npm run design:test && npm run design:check`.
+   Stop on any failure.
+2. Read the artifact (`action: "read"` with its link alone), list its files (`scope: "files"`), and read
+   `_files.json`, the service's list of its files with their sha256. Keep both.
+3. Publish every built file whose sha256 differs, from `root` `frontend/.design-system`, each at
+   `project/<its path>`, at most 255 paths a call. A card that left the kit moves aside in the same
+   call: its files go to `project/archived/components/<Name>/`, exactly as you last read them, and their
+   old paths are sent as `null`.
+4. Last and alone, `project/design-system.json`, read again right before: every key kept but
+   `lastChange` (`by` the maintainer, `via` `Claude Code · grepthink2.0@<short sha>`, `at` now, a
+   `note` of at most 280 characters), `libraries`, `namespace` and `editing` (`"code"`).
+5. Read `_files.json` again and compare each built file's sha256, then open the page: no card says
+   "No preview yet". Report what changed, by path, and the commit published.
+
+A sync owns `README.md`, `tokens.json`, `tokens.css`, `components/bundle.js`, `bundle.css`,
+`index.d.ts`, `components/lib/**`, `components/<Name>/**` for the cards (the Email cards too), and those
+keys of the index.
+It leaves everything else as it is: `archived/`, `assets/`, `explorations/`, `uploads/`,
+`design_handoff_*/`, `PORTING.md`, and the `api/` cards the page wrote while it was editable.
 
 ## Tests
 

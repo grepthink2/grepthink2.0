@@ -355,6 +355,50 @@ export interface ApiProfile {
   edu_email?: string;
 }
 
+/** Someone as a profile page or a list names them: `name` is '' for a person who has entered none. */
+export interface ApiPersonRef {
+  id: string;
+  name: string;
+  image_url: string | null;
+}
+
+/** A person's team in one class, with their teammates (not the person). */
+export interface ApiPersonTeam {
+  project_id: string;
+  name: string;
+  /** The stored `project_members.role` ('product owner'), or null. */
+  project_role: string | null;
+  members: ApiPersonRef[];
+}
+
+/** A class the viewer and the person are both in, with each one's role there. */
+export interface ApiPersonSharedClass {
+  class_id: string;
+  /** The class's name ("CSE 115A"). Its `course_code` is the code that joins it, and is never sent. */
+  class_name: string;
+  term: string | null;
+  year: number | null;
+  status: 'active' | 'complete';
+  /** The class's school; null when it has none. */
+  institution: { id: string; name: string } | null;
+  /** The person's role in the class. */
+  role: ClassRole;
+  /** The viewer's own role in the class. */
+  viewer_role: ClassRole;
+  team: ApiPersonTeam | null;
+}
+
+/**
+ * GET /api/profiles/{user_id}: one person as the viewer may see them. The server decides every
+ * field: `school_email` is absent unless the viewer is the person, or staff of a shared class in
+ * which the person is a student. `shared` is every class of the person's on their own page.
+ */
+export interface ApiPersonProfile {
+  person: ApiPersonRef & { github: string | null; linkedin: string | null; school_email?: string | null };
+  shared: ApiPersonSharedClass[];
+  is_self: boolean;
+}
+
 export interface ApiProject {
   id: string;
   class_id: string;
@@ -550,6 +594,30 @@ export interface ApiAssignment {
   accept_until?: string | null;
 }
 
+/** One of the caller's teams in an assignment's class, and whether they have submitted the TSR for it. */
+export interface ApiAssignmentTeam {
+  id: string;
+  name: string;
+  submitted: boolean;
+}
+
+/**
+ * One assignment by its id (GET /api/assignments/:id), for the page a link opens: the row, and for a
+ * TSR the caller's teams in its class (none for the instructor, and for any other type).
+ */
+export interface ApiAssignmentDetail {
+  id: string;
+  Title: string;
+  assignment_type?: string | null;
+  status: 'draft' | 'publish';
+  class_id: string;
+  open_date: string;
+  close_date: string;
+  due_at?: string | null;
+  accept_until?: string | null;
+  teams: ApiAssignmentTeam[];
+}
+
 /** The caller's own submissions across a class's assignments (GET /api/assignments/my-submissions). */
 export interface ApiMySubmissions {
   /** One entry per (TSR assignment, project) the caller evaluated for; project_id is null only on legacy rows. */
@@ -712,13 +780,55 @@ export interface ApiNotification {
     | 'member_removed'
     | 'email_undeliverable'
     | 'document_finalized'
-    | 'late_window_opened';
+    | 'late_window_opened'
+    | 'mention';
   title: string;
   body: string;
   entity_type: string | null;
   entity_id: string | null;
   read_at: string | null;
   created_at: string;
+  /** The class it happened in; null for a direct message or a profile reminder, or once deleted. */
+  class: ApiNotificationRef | null;
+  /** The team it is about; null when it is about no team, or once the team is deleted. */
+  team: ApiNotificationRef | null;
+  /** Who caused it; null where nobody is named (or the account is gone). */
+  actor: ApiNotificationActor | null;
+  /** The conversation a `message` is about; null for every other type, or once deleted. */
+  conversation: ApiNotificationConversation | null;
+  /** How many messages a `message` row stands for: its conversation's unread ones. 1 otherwise. */
+  message_count: number;
+}
+
+/** A class or a team a notification names, by its current name. */
+export interface ApiNotificationRef {
+  id: string;
+  name: string;
+}
+
+/** Who caused a notification. `name` is "" when they have none: never their email. */
+export interface ApiNotificationActor {
+  id: string;
+  name: string;
+  image_url: string | null;
+}
+
+/**
+ * The conversation a message notification is about: `direct` (unnamed: the actor is the sender) or
+ * `team` (its team's name, with "TAs" or "Instructor" for those channels: "Trailhead · TAs").
+ */
+export interface ApiNotificationConversation {
+  id: string;
+  kind: 'direct' | 'team';
+  name: string;
+}
+
+/** GET /api/notifications: a page, newest first, and every unread notification's count. */
+export interface ApiNotificationsPage {
+  notifications: ApiNotification[];
+  unread_count: number;
+  /** Pass as `cursor` for the next page; null on the last one. */
+  next_cursor: string | null;
 }
 
 // ----- Email preferences and unsubscribe -----------------------------------
@@ -730,6 +840,8 @@ export interface ApiEmailPreference {
   label: string;
   description: string;
   enabled: boolean;
+  /** Whether GrepThink sends this category's emails yet (its backend setting is on). Missing from older backends. */
+  sending?: boolean;
 }
 
 /**
@@ -1151,7 +1263,8 @@ export interface ApiDocumentSummary {
   /** Final, and saved again after its finalized revision. */
   edited_since: boolean;
   updated_at: string;
-  /** Who saved the head revision. */
+  /** Who saved the head revision: their id, and their name as the row shows it. */
+  saved_by: string | null;
   saved_by_name: string | null;
 }
 

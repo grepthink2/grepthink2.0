@@ -1,0 +1,16 @@
+GrepThink
+
+Reset your password
+
+Choose a new password for sam.rivera@example.edu. The link works once.
+
+Choose a new password:
+https://www.grepthink2.com/auth/confirm?token_hash=pkce_7c1b6d0a0b3e4c5c8a610f7f6f0e2d55&type=recovery
+
+Didn't ask? Your password hasn't changed.
+
+--
+You got this because someone asked to reset the password for this GrepThink account.
+Sent to sam.rivera@example.edu
+Questions? Contact us:
+https://www.grepthink2.com/contact

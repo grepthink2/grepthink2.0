@@ -221,14 +221,27 @@ def test_finalize_tells_the_meeting_ta_and_the_review_ta(db):
     notes = db.rows("notifications")
     assert sorted(n["user_id"] for n in notes) == sorted([MEETING_TA, REVIEW_TA])
     assert {
-        (n["type"], n["title"], n["body"], n["entity_type"], n["entity_id"]) for n in notes
+        (
+            n["type"],
+            n["title"],
+            n["body"],
+            n["entity_type"],
+            n["entity_id"],
+            n.get("class_id"),
+            n.get("project_id"),
+            n.get("actor_id"),
+        )
+        for n in notes
     } == {
         (
             "document_finalized",
-            "Document finalized",
+            "Trailhead handed in its Sprint 2 report",
             "Trailhead finalized its Sprint 2 report",
             "document",
             doc,
+            CLASS,
+            PID,
+            SM,
         )
     }
     emails = db.rows("email_outbox")
@@ -241,11 +254,18 @@ def test_finalize_tells_the_meeting_ta_and_the_review_ta(db):
     assert {e["kind"] for e in emails} == {"document_finalized"}
     assert {e["status"] for e in emails} == {"pending"}
     assert {e["class_id"] for e in emails} == {CLASS}
-    assert emails[0]["payload"] == {
+    by_reader = {e["user_id"]: e["payload"] for e in emails}
+    assert by_reader[MEETING_TA].pop("finalized_at") == by_reader[REVIEW_TA].pop("finalized_at")
+    assert by_reader[MEETING_TA] == {
         "project_name": "Trailhead",
         "document_title": "Sprint 2 report",
         "link": f"http://localhost:5173/app/projects/{PID}/documents/{doc}",
+        "document_kind": "Sprint report",
+        "finalizer_name": "Sam Master",
+        "timezone": "America/Los_Angeles",
+        "recipient_role": "meeting_ta",
     }
+    assert by_reader[REVIEW_TA] == {**by_reader[MEETING_TA], "recipient_role": "review_ta"}
 
 
 def test_finalize_records_an_event_with_the_kind_only(db):

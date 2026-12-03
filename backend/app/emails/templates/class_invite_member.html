@@ -1,0 +1,9 @@
+{% extends "_layout.html" %}
+{% import "_parts.html" as p %}
+{% block body %}
+{{ p.h1("You've been added to " ~ class_name) }}
+{% call p.para() %}{{ instructor_name or "Your instructor" }} added you to {{ class_name }} on GrepThink. It's in your class list the next time you sign in.{% endcall %}
+{{ p.facts([("Class", class_name), ("Term", term_label), ("School", school_name), ("Instructor", instructor_name)]) }}
+{{ p.button("Open " ~ class_name, app_url ~ "/app/home") }}
+{% call p.fine() %}Not expecting this? Reply to your instructor, or contact us.{% endcall %}
+{% endblock %}

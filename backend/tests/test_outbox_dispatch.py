@@ -17,17 +17,15 @@ from types import SimpleNamespace
 import pytest
 from postgrest.types import ReturnMethod
 
-from app.classes import invite_email
-from app.classes.invite_email import render_class_invite
 from app.config import settings
 from app.core.db import get_client
 from app.core.errors import DatabaseError, DatabaseUnavailableError
+from app.emails import render_email
 from app.notifications import controller as notifications
 from app.outbox import controller as outbox
-from app.outbox import invite_jobs, kinds
+from app.outbox import digests, invite_jobs, kinds, reminders
 from app.outbox import preferences as prefs
 from app.outbox.kinds import KINDS, Kind, RenderContext, Rendered, get_kind
-from app.utils.email import wrap_editor_html_for_email
 from app.utils.email_transport import (
     EmailMessage,
     EmailMisconfiguredError,
@@ -206,6 +204,9 @@ def _settings(monkeypatch):
         "FRONTEND_URL": "https://app.example.com",
         "PUBLIC_API_URL": "https://api.example.com",
         "EMAIL_UNSUBSCRIBE_SECRET": "unsubscribe-secret-for-tests",
+        # Off, as they ship: the producers' own tests turn them on.
+        "EMAIL_DEADLINE_REMINDERS": False,
+        "EMAIL_MESSAGE_DIGESTS": False,
     }.items():
         monkeypatch.setattr(settings, name, value)
 
@@ -607,7 +608,8 @@ def test_an_owned_row_is_sent_and_recorded(db, mail):
 
     assert send_owned(row) == {row.id: "sent"}
 
-    expected = render_class_invite(**INVITE_PAYLOAD)
+    expected = render_email("class_invite_new", INVITE_PAYLOAD, recipient_email="student@ucsc.edu")
+    assert "Sent to student@ucsc.edu" in expected.text
     assert mail.sent == [
         EmailMessage(
             to="student@ucsc.edu",
@@ -643,8 +645,9 @@ def test_a_custom_invite_goes_out_with_its_copies(db, mail):
     assert send_owned(row) == {row.id: "sent"}
 
     [message] = mail.sent
-    assert (message.subject, message.text) == ("Welcome to CSE 115C", "Hello everyone")
-    assert message.html == wrap_editor_html_for_email("<div>Hello everyone</div>")
+    assert message.subject == "Welcome to CSE 115C"
+    assert "\nHello everyone\n" in message.text
+    assert '<div style="margin:0;padding:0">Hello everyone</div>' in message.html
     assert (message.cc, message.bcc) == (("ta@ucsc.edu",), ("prof@ucsc.edu",))
     assert message.tags == {"kind": "custom_invite"}
 
@@ -668,6 +671,7 @@ def test_a_rejected_address_fails_the_row_and_tells_whoever_queued_it(db, mail, 
         "body": "Your invite to student@ucsc.edu couldn't be delivered (the mail server refused it).",
         "entity_type": "class",
         "entity_id": CLASS,
+        "class_id": CLASS,
     }
     # A mistyped address needs the instructor, not a developer: a warning, no Sentry event.
     assert outbox_logs(caplog) == [
@@ -1496,7 +1500,7 @@ def test_a_category_email_offers_one_click_unsubscribe(db, mail, reminder):
         "List-Unsubscribe": f"<{one_click}>, <{page}>",
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     }
-    assert reminder == [RenderContext(unsubscribe_url=page)]
+    assert reminder == [RenderContext(unsubscribe_url=page, recipient_email="student@ucsc.edu")]
     assert message.tags == {"kind": "test_reminder"}
 
 
@@ -1509,7 +1513,7 @@ def test_without_a_public_api_url_only_the_page_link_is_offered(db, mail, remind
     assert send_owned(row) == {row.id: "sent"}
 
     assert mail.sent[0].headers == {"List-Unsubscribe": f"<{page}>"}
-    assert reminder == [RenderContext(unsubscribe_url=page)]
+    assert reminder == [RenderContext(unsubscribe_url=page, recipient_email="student@ucsc.edu")]
 
 
 def test_a_category_email_to_an_address_without_an_account_has_no_unsubscribe_link(
@@ -1518,7 +1522,7 @@ def test_a_category_email_to_an_address_without_an_account_has_no_unsubscribe_li
     row = reminder_row(user_id=None)
     assert send_owned(row) == {row.id: "sent"}
     assert mail.sent[0].headers == {}
-    assert reminder == [RenderContext(unsubscribe_url=None)]
+    assert reminder == [RenderContext(unsubscribe_url=None, recipient_email="student@ucsc.edu")]
 
 
 def test_transactional_email_ignores_preferences_and_has_no_unsubscribe_link(db, mail):
@@ -1559,6 +1563,135 @@ def test_an_email_that_is_no_longer_relevant_is_skipped(db, mail, monkeypatch, r
         record = row_of(db, row.id)
         assert (record["status"], record["last_error"]) == ("skipped", "no longer relevant")
     assert db.rows("notifications") == []
+
+
+def _refreshing_kind(monkeypatch, refresh, *, still_relevant=None) -> list[dict]:
+    """A throwaway kind with ``refresh``; the list collects each payload it renders."""
+    rendered: list[dict] = []
+
+    def render(payload, ctx):
+        rendered.append(dict(payload))
+        return Rendered(subject=f"{payload.get('n', 0)} items", text="t")
+
+    kind = Kind(name="test_fresh", render=render, refresh=refresh, still_relevant=still_relevant)
+    monkeypatch.setitem(KINDS, kind.name, kind)
+    return rendered
+
+
+def test_a_refreshed_payload_is_what_is_rendered_and_the_row_keeps_its_own(db, mail, monkeypatch):
+    seen = []
+
+    def refresh(client, row):
+        seen.append(dict(row["payload"]))
+        return {"n": 2}
+
+    rendered = _refreshing_kind(monkeypatch, refresh)
+    row = queued(kind="test_fresh", payload={"n": 1})
+
+    assert send_owned(row) == {row.id: "sent"}
+
+    assert seen == [{"n": 1}]
+    assert rendered == [{"n": 2}]
+    assert mail.sent[0].subject == "2 items"
+    assert row_of(db, row.id)["payload"] == {"n": 1}  # the stored data is left as it was
+
+
+def test_a_refresh_that_skips_records_its_reason(db, mail, monkeypatch):
+    rendered = _refreshing_kind(monkeypatch, lambda client, row: kinds.Skip("sent with x"))
+    row = queued(kind="test_fresh", payload={"n": 1})
+
+    assert send_owned(row) == {row.id: "skipped"}
+
+    assert rendered == []
+    assert mail.attempts == []
+    record = row_of(db, row.id)
+    assert (record["status"], record["last_error"]) == ("skipped", "sent with x")
+
+
+def test_a_refresh_that_waits_puts_the_row_back_without_spending_an_attempt(
+    db, mail, clock, monkeypatch
+):
+    until = NOW + timedelta(hours=2)
+    rendered = _refreshing_kind(monkeypatch, lambda client, row: kinds.Wait(until, "waiting for x"))
+    row = queued(kind="test_fresh", payload={"n": 1})
+
+    assert send_owned(row) == {row.id: "queued"}
+
+    assert rendered == [] and mail.attempts == []
+    record = row_of(db, row.id)
+    assert (
+        record["status"],
+        record["attempts"],
+        record["next_attempt_at"],
+        record["locked_until"],
+        record["last_error"],
+    ) == ("pending", 0, until.isoformat(), None, "waiting for x")
+
+
+def test_a_wait_lasts_at_least_a_minute(db, mail, clock, monkeypatch):
+    _refreshing_kind(monkeypatch, lambda client, row: kinds.Wait(NOW - timedelta(hours=1), "late"))
+    row = queued(kind="test_fresh", payload={})
+    assert send_owned(row) == {row.id: "queued"}
+    record = row_of(db, row.id)
+    assert (record["next_attempt_at"], record["attempts"], record["last_error"]) == (
+        (NOW + timedelta(minutes=1)).isoformat(),
+        0,
+        "late",
+    )
+
+
+def test_a_waiting_row_counts_as_retried_in_a_tick(db, mail, clock, monkeypatch):
+    _refreshing_kind(
+        monkeypatch, lambda client, row: kinds.Wait(NOW + timedelta(hours=1), "waiting")
+    )
+    record = stored(db, queued(kind="test_fresh", payload={}))
+    assert tick() == {**NO_COUNTS, "claimed": 1, "retried": 1}
+    after = row_of(db, record["id"])
+    assert (after["status"], after["attempts"], after["last_error"]) == ("pending", 0, "waiting")
+
+
+def test_a_refresh_is_asked_only_once_the_row_is_still_relevant(db, mail, monkeypatch):
+    asked = []
+    _refreshing_kind(
+        monkeypatch,
+        lambda client, row: asked.append(row["id"]) or {"n": 1},
+        still_relevant=lambda client, row: False,
+    )
+    row = queued(kind="test_fresh", payload={})
+
+    assert send_owned(row) == {row.id: "skipped"}
+    assert asked == []
+
+
+def test_a_refresh_during_a_database_outage_pauses_the_outbox(db, mail, clock, monkeypatch):
+    _refreshing_kind(monkeypatch, raising(outage("read", "assignments")))
+    row = queued(kind="test_fresh", payload={})
+
+    assert send_owned(row) == {row.id: "queued"}
+
+    met = row_of(db, row.id)
+    assert (met["status"], met["attempts"], met["next_attempt_at"]) == (
+        "pending",
+        0,
+        pause_end(clock),
+    )
+
+
+def test_a_refresh_that_fails_otherwise_holds_only_its_row(db, mail, monkeypatch, caplog):
+    error = ValueError("a bug in the refresh")
+    _refreshing_kind(monkeypatch, raising(error))
+    broken, fine = queued("a@ucsc.edu", kind="test_fresh", payload={}), queued("b@ucsc.edu")
+
+    with caplog.at_level(logging.WARNING, logger="app.outbox.controller"):
+        assert send_owned(broken, fine) == {broken.id: "queued", fine.id: "sent"}
+
+    after = row_of(db, broken.id)
+    assert (after["status"], after["attempts"], after["last_error"]) == (
+        "pending",
+        1,
+        str(error),
+    )
+    assert error_logs(caplog) == []
 
 
 # -- deliver_owned_rows: what goes wrong -----------------------------------------------------
@@ -2087,9 +2220,25 @@ def test_a_producer_that_finds_no_outbox_ends_the_tick(db, mail, monkeypatch):
     assert reads_of(db, "rpc:claim_email_outbox") == []
 
 
-def test_the_scheduled_invite_jobs_are_the_one_producer():
-    # It replaced the old pending-invites poller: with both, a job could be sent twice.
-    assert tuple(outbox._producers()) == (invite_jobs.expand_due_invite_jobs,)
+def test_the_producers_are_the_invite_jobs_then_the_reminders_and_the_digests():
+    # The invite jobs replaced the old pending-invites poller: with both, a job could be sent
+    # twice. They go first: an instructor is waiting on them.
+    assert tuple(outbox._producers()) == (
+        invite_jobs.expand_due_invite_jobs,
+        reminders.queue_due_reminders,
+        digests.queue_due_digests,
+    )
+
+
+def test_with_both_category_settings_off_a_tick_reads_nothing_for_them(db, mail):
+    assert (settings.EMAIL_DEADLINE_REMINDERS, settings.EMAIL_MESSAGE_DIGESTS) == (False, False)
+
+    assert tick() == NO_COUNTS
+
+    assert {query["table"] for query in db.queries} == {
+        "pending_invites",
+        "rpc:claim_email_outbox",
+    }
 
 
 # -- deliver_now -----------------------------------------------------------------------------
@@ -2180,13 +2329,11 @@ def test_custom_invite_renders_its_payload():
         "cc": ["ta@ucsc.edu"],
         "bcc": ["prof@ucsc.edu", "log@ucsc.edu"],
     }
-    assert get_kind("custom_invite").render(payload, RenderContext()) == Rendered(
-        subject="Welcome to CSE 115C",
-        text="Hello everyone",
-        html=wrap_editor_html_for_email("<div>Hello everyone</div><ul><li>one</li></ul>"),
-        cc=("ta@ucsc.edu",),
-        bcc=("prof@ucsc.edu", "log@ucsc.edu"),
-    )
+    rendered = get_kind("custom_invite").render(payload, RenderContext())
+    assert rendered.subject == "Welcome to CSE 115C"
+    assert "Hello everyone" in rendered.text
+    assert ">one</li></ul>" in rendered.html
+    assert (rendered.cc, rendered.bcc) == (("ta@ucsc.edu",), ("prof@ucsc.edu", "log@ucsc.edu"))
 
 
 @pytest.mark.parametrize(
@@ -2196,83 +2343,115 @@ def test_custom_invite_renders_its_payload():
 )
 def test_custom_invite_without_html_or_copies(rest):
     payload = {"subject": "Welcome", "body_text": "Hello", **rest}
-    assert get_kind("custom_invite").render(payload, RenderContext()) == Rendered(
-        subject="Welcome", text="Hello"
-    )
-
-
-#: What a class invite said before the outbox, with FRONTEND_URL=https://app.example.com.
-#: Copied from the sender's output at 396f241; a change here changes what students receive.
-REGISTERED_INVITE = Rendered(
-    subject="You've been added to CSE 115C <Fall> on GrepThink",
-    text=(
-        "Hi,\n\nIna O'Structor added you to CSE 115C <Fall> on GrepThink.\n\n"
-        "Sign in to view your class: https://app.example.com\n\n"
-        "Course access code: AB&12\n\n"
-        "If you were not expecting this, you can ignore this email."
-    ),
-    html=(
-        "\n<html>\n"
-        '  <body style="font-family:sans-serif;color:#1a1a1a;max-width:520px;margin:0 auto;'
-        'padding:24px">\n'
-        '    <h2 style="margin-bottom:8px">You\'ve been added to CSE 115C &lt;Fall&gt;</h2>\n'
-        "    <p>Ina O&#x27;Structor added you to <strong>CSE 115C &lt;Fall&gt;</strong> on "
-        "GrepThink.</p>\n"
-        '    <p><a href="https://app.example.com">Sign in to GrepThink</a> to view your class.</p>\n'
-        "    <p>Course access code: <strong>AB&amp;12</strong></p>\n"
-        '    <p style="color:#666;font-size:0.875rem">\n'
-        "      If you were not expecting this, you can ignore this email.\n"
-        "    </p>\n"
-        "  </body>\n"
-        "</html>\n"
-    ),
-)
-
-UNREGISTERED_INVITE = Rendered(
-    subject="Join CSE 115C <Fall> on GrepThink",
-    text=(
-        "Hi,\n\nYour instructor invited you to join CSE 115C <Fall> on GrepThink.\n\n"
-        "1. Create your student account: https://app.example.com/studentsignup\n"
-        "2. After signing up, join the class with this access code: AB&12\n\n"
-        "If you were not expecting this, you can ignore this email."
-    ),
-    html=(
-        "\n<html>\n"
-        '  <body style="font-family:sans-serif;color:#1a1a1a;max-width:520px;margin:0 auto;'
-        'padding:24px">\n'
-        '    <h2 style="margin-bottom:8px">You\'re invited to CSE 115C &lt;Fall&gt;</h2>\n'
-        "    <p>your instructor invited you to join <strong>CSE 115C &lt;Fall&gt;</strong> on "
-        "GrepThink.</p>\n"
-        "    <ol>\n"
-        '      <li><a href="https://app.example.com/studentsignup">Create your student account'
-        "</a></li>\n"
-        "      <li>After signing up, join the class with access code <strong>AB&amp;12</strong>"
-        "</li>\n"
-        "    </ol>\n"
-        '    <p style="color:#666;font-size:0.875rem">\n'
-        "      If you were not expecting this, you can ignore this email.\n"
-        "    </p>\n"
-        "  </body>\n"
-        "</html>\n"
-    ),
-)
-
-
-def test_render_class_invite_is_exactly_what_was_sent_before_the_outbox():
-    common = {"class_name": "CSE 115C <Fall>", "course_code": "AB&12"}
-    assert (
-        render_class_invite(**common, instructor_name="Ina O'Structor", registered=True)
-        == REGISTERED_INVITE
-    )
-    assert render_class_invite(**common, instructor_name="", registered=False) == (
-        UNREGISTERED_INVITE
-    )
-
-
-def test_the_class_invite_kind_renders_its_payload_with_render_class_invite():
-    rendered = get_kind("class_invite").render(INVITE_PAYLOAD, RenderContext())
-    assert rendered == render_class_invite(**INVITE_PAYLOAD)
+    rendered = get_kind("custom_invite").render(payload, RenderContext())
+    assert rendered.subject == "Welcome"
+    # With no HTML from the editor, the text is the message in both versions.
+    assert ">Hello</p>" in rendered.html and "\nHello\n" in rendered.text
     assert (rendered.cc, rendered.bcc) == ((), ())
+
+
+def test_a_custom_invite_is_framed_by_its_class_once_the_payload_names_it():
+    payload = {
+        "subject": "Welcome",
+        "body_text": "Hello",
+        "body_html": "<div>Hello</div>",
+        "class_name": "CSE 115C",
+        "course_code": "ABCD1234",
+        "instructor_name": "Ina Structor",
+    }
+    rendered = get_kind("custom_invite").render(
+        payload, RenderContext(recipient_email="student@ucsc.edu")
+    )
+    assert "From Ina Structor about CSE 115C" in rendered.text
+    assert "Ina Structor invited student@ucsc.edu to CSE 115C." in rendered.text
+    # The message has no sign-up link of its own, so the email adds how to join.
+    assert "join with this access code: ABCD1234" in rendered.text
+
+
+def test_the_class_invite_kind_picks_its_email_by_whether_the_student_has_an_account():
+    context = RenderContext(recipient_email="student@ucsc.edu")
+    new = get_kind("class_invite").render(INVITE_PAYLOAD, context)
+    assert new == render_email(
+        "class_invite_new", INVITE_PAYLOAD, recipient_email="student@ucsc.edu"
+    )
+    assert new.subject == "Join CSE 115C"
+    assert "/studentsignup" in new.text and "ABCD1234" in new.text
+    member = get_kind("class_invite").render({**INVITE_PAYLOAD, "registered": True}, context)
+    assert member.subject == "You've been added to CSE 115C"
+    assert "/app/home" in member.text and "ABCD1234" not in member.text
+    assert (new.cc, new.bcc) == ((), ())
+
+
+def test_a_class_invite_says_the_term_and_the_school_once_the_payload_has_them():
+    payload = {**INVITE_PAYLOAD, "term_label": "Fall 2026", "school_name": "UC Santa Cruz"}
+    rendered = get_kind("class_invite").render(payload, RenderContext())
+    assert "Term: Fall 2026" in rendered.text and "School: UC Santa Cruz" in rendered.text
+    assert "Term:" not in get_kind("class_invite").render(INVITE_PAYLOAD, RenderContext()).text
+
+
+#: What each kind stored before its payload gained anything: rows queued then are sent after.
+PAYLOADS_BEFORE_THE_TEMPLATES = {
+    "class_invite": {
+        "class_name": "CSE 115C <Fall>",
+        "course_code": "AB&12",
+        "instructor_name": "",
+        "registered": True,
+    },
+    "custom_invite": {
+        "subject": "Welcome",
+        "body_text": "Hello",
+        "body_html": "<div>Hello</div>",
+        "cc": [],
+        "bcc": [],
+    },
+    "document_finalized": {
+        "project_name": "Team Falcon",
+        "document_title": "Sprint 2 report",
+        "link": "http://localhost:5173/app/projects/p1/documents/d1",
+    },
+    # The first payloads of the two category kinds, as app/outbox/reminders.py and digests.py
+    # write them: a feedback form has no team, and a digest of one conversation no more_count.
+    "deadline_reminder": {
+        "items": [
+            {
+                "title": "Midpoint feedback",
+                "class_name": "CSE 115A",
+                "due_at": "Thursday, Oct 8, 11:59 PM PDT",
+                "when": "tonight",
+                "link": "http://localhost:5173/app/assignments/a1",
+            }
+        ]
+    },
+    "message_digest": {
+        "total_unread": 1,
+        "conversations": [
+            {
+                "name": "Team Falcon",
+                "kind": "team",
+                "unread_count": 1,
+                "latest_sender": "Someone",
+                "latest_at": "today 4:12 PM PDT",
+                "link": "http://localhost:5173/app/messages/c1",
+            }
+        ],
+    },
+}
+
+
+@pytest.mark.parametrize("name", sorted(PAYLOADS_BEFORE_THE_TEMPLATES))
+def test_a_row_queued_before_the_templates_still_renders(name):
+    assert set(PAYLOADS_BEFORE_THE_TEMPLATES) == set(KINDS)
+    rendered = get_kind(name).render(PAYLOADS_BEFORE_THE_TEMPLATES[name], RenderContext())
+    assert rendered.subject and rendered.text and rendered.html.startswith("<!doctype html>")
+
+
+def test_what_a_person_typed_is_escaped_in_the_html_and_plain_in_the_subject():
+    rendered = get_kind("class_invite").render(
+        PAYLOADS_BEFORE_THE_TEMPLATES["class_invite"], RenderContext()
+    )
+    assert rendered.subject == "You've been added to CSE 115C <Fall>"
+    assert "CSE 115C &lt;Fall&gt;" in rendered.html and "<Fall>" not in rendered.html
+    assert "Your instructor added you" in rendered.text
 
 
 def test_both_invite_kinds_are_transactional_and_report_failures_to_their_creator():
@@ -2297,7 +2476,7 @@ def test_rendered_is_one_class_wherever_it_is_imported_from():
     from app.outbox.rendered import Rendered as defined
 
     assert kinds.Rendered is defined
-    assert invite_email.Rendered is defined
+    assert type(render_email("class_invite_new", INVITE_PAYLOAD)) is defined
 
 
 # -- notify_email_undeliverable --------------------------------------------------------------
@@ -2418,6 +2597,7 @@ def test_the_notification_names_the_address_and_the_reason(db, class_id, entity)
         class_id=class_id,
         reason="the address was rejected",
     )
+    # The class, when there is one, is also recorded as the notice's class.
     assert note_of(db) == {
         "user_id": INSTRUCTOR,
         "type": "email_undeliverable",
@@ -2425,4 +2605,5 @@ def test_the_notification_names_the_address_and_the_reason(db, class_id, entity)
         "body": "Your invite to a@ucsc.edu couldn't be delivered (the address was rejected).",
         "entity_type": entity[0],
         "entity_id": entity[1],
+        **({"class_id": class_id} if class_id else {}),
     }

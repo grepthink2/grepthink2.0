@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({ getUnsubscribeInfo: vi.fn(), confirmUnsubscribe: vi.fn() }));
 vi.mock('@/lib/api', () => ({ api }));
-vi.mock('@features/auth/components/GradientBackGroundWrapper', () => ({ default: () => null }));
 
 import Unsubscribe from '../Unsubscribe';
 
@@ -53,6 +52,15 @@ describe('Unsubscribe', () => {
     expect(heading()).toHaveTextContent('Unsubscribe');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(api.getUnsubscribeInfo).not.toHaveBeenCalled();
+  });
+
+  it("shows the emails' mark and name above the message, the mark as decoration", () => {
+    const { container } = renderAt('/unsubscribe');
+    const mark = container.querySelector('img');
+    expect(mark).toHaveAttribute('src', '/email/mark@2x.png');
+    expect(mark).toHaveAttribute('alt', '');
+    expect(screen.getByText('GrepThink')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toContainElement(heading());
   });
 
   it('treats an empty token like a missing one', () => {

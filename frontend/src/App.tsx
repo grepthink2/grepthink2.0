@@ -51,6 +51,7 @@ const ScrumBoardPage = lazy(() => import('@features/scrum/pages/ScrumBoardPage')
 const DocumentPage = lazy(() => import('@features/documents/pages/DocumentPage'));
 const DocumentRedirect = lazy(() => import('@features/documents/pages/DocumentRedirect'));
 const AnalyticsPage = lazy(() => import('@features/analytics/pages/AnalyticsPage'));
+const PersonPage = lazy(() => import('@features/people/pages/PersonPage'));
 const CreateProject = lazy(() => import('@features/app/pages/CreateProject'));
 // Assign is Staffing's sibling in the same folder/pattern — same size
 // profile, fully isolated component subtree (no other route imports it).
@@ -60,6 +61,9 @@ const Staffing = lazy(() => import('@features/app/components/Project/Assign/Staf
 // InterestForm, and FeedbackForm depending on assignment type — the
 // heaviest single leaf in the app after FinalReviewDetail.
 const AssignmentDetail = lazy(() => import('@features/app/pages/AssignmentDetail'));
+// An email's "Email settings" link: Home, with Settings open on that section. Lazy, so the shell
+// is already listening when it asks (see SettingsRedirect).
+const SettingsRedirect = lazy(() => import('@features/app/components/Settings/SettingsRedirect'));
 // Auth pages share the animated gradient background (react-gradient-animation), so
 // they load on demand under their own <Suspense> in the routes below.
 const Login = lazy(() => import('@features/auth/pages/Login'));
@@ -123,8 +127,6 @@ function App() {
               <Route path="messages/compose" element={<Messages />} />
               <Route path="messages/:conversationId" element={<Messages />} />
               <Route path="my-classes" element={<MyClasses />} />
-              <Route path="class-settings" element={<div>Class settings — Coming soon</div>} />
-              <Route path="join-class" element={<div>Join Class - Coming Soon</div>} />
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="projects" element={<Projects />} />
               <Route path="projects/:projectId" element={<ProjectDetails />} />
@@ -132,6 +134,7 @@ function App() {
               <Route path="projects/:projectId/documents/:documentId" element={<DocumentPage />} />
               <Route path="documents/:documentId" element={<DocumentRedirect />} />
               <Route path="analytics" element={<AnalyticsPage />} />
+              <Route path="people/:userId" element={<PersonPage />} />
               <Route path="roster" element={<Roster />} />
               <Route path="modules" element={<Modules />} />
               <Route path="modules/tsr/:assignmentId" element={<TSRViewPage />} />
@@ -152,6 +155,7 @@ function App() {
               <Route path="assignments" element={<Assignments />} />
               <Route path="assignments/:assignmentId" element={<AssignmentDetail />} />
               <Route path="settings" element={<Navigate to="/app/home" replace />} />
+              <Route path="settings/:section" element={<SettingsRedirect />} />
               <Route path="help-center" element={<div>Help Center - Coming Soon</div>} />
             </Route>
           </Route>

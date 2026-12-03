@@ -1,0 +1,26 @@
+GrepThink
+
+Burnup chart shows a flat line after the sprint's dates are edited mid-sprint
+
+GitHub user: jordan-ellis
+https://github.com/jordan-ellis
+Email: jordan.ellis@example.edu
+Issue: #413
+
+Steps:
+1. Start a sprint.
+2. Mark three tasks done.
+3. Edit the sprint's end date to a week later.
+4. Open the burnup.
+
+The chart keeps the days before the edit but draws every later day at the same height, even after more tasks are done. Reloading does not help. The numbers under the chart are right.
+
+Seen on the board at https://www.grepthink2.com/app/projects/3f6c1f0e-7f55-4f2b-9a1e-5d2b8f0c9a11/scrum?sprint=7c1b6d0a-0b3e-4c5c-8a61-0f7f6f0e2d55&view=burnup in two browsers.
+
+Open issue #413:
+https://github.com/example/grepthink/issues/413
+
+Reply to this email to answer the reporter.
+
+--
+Sent from the issue form on the Contact page.

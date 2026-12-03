@@ -175,6 +175,11 @@ describe('Header', () => {
     expect(screen.queryByText('Access Code:')).not.toBeInTheDocument();
   });
 
+  it('names a person\'s page "Profile", whoever it shows', () => {
+    renderAt('/app/people/00000000-0000-4000-8000-000000000001');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Profile');
+  });
+
   it('names the Analytics page, which belongs to no class', () => {
     renderAt('/app/analytics');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Analytics');
@@ -193,6 +198,11 @@ describe('Header — opening a join-request notification', () => {
       entity_id: 'p2',
       read_at: null,
       created_at: '2026-10-09T10:00:00Z',
+      class: null,
+      team: null,
+      actor: null,
+      conversation: null,
+      message_count: 1,
     };
   }
 
@@ -222,6 +232,11 @@ describe('Header — a document finalized', () => {
         entity_id: 'd1',
         read_at: null,
         created_at: '2026-11-17T10:00:00Z',
+        class: null,
+        team: null,
+        actor: null,
+        conversation: null,
+        message_count: 1,
       },
     ];
     renderAt('/app/dashboard');
@@ -245,6 +260,11 @@ describe('Header — a late window opened', () => {
         entity_id: 'beta',
         read_at: null,
         created_at: '2026-11-17T10:00:00Z',
+        class: null,
+        team: null,
+        actor: null,
+        conversation: null,
+        message_count: 1,
       },
     ];
     renderAt('/app/dashboard');
@@ -266,14 +286,20 @@ describe('Header — a late window opened', () => {
         entity_id: 'gamma',
         read_at: null,
         created_at: '2026-11-17T10:00:00Z',
+        class: null,
+        team: null,
+        actor: null,
+        conversation: null,
+        message_count: 1,
       },
     ];
     renderAt('/app/dashboard');
     fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
     fireEvent.click(screen.getByText('Late submissions open for TSR 9'));
-    // The list closes once the notice is read; then anything still queued lands before the check.
+    // The list closes once the notice is read; then anything still queued lands before the check:
+    // act flushes React's queued work, and the work that work queues, until none is left.
     await waitFor(() => expect(screen.queryByText('Late submissions open for TSR 9')).not.toBeInTheDocument());
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await act(async () => {});
     expect(screen.getByTestId('path').textContent).toBe('/app/dashboard');
     expect(state.ctx.setSelectedClass).not.toHaveBeenCalled();
   });
@@ -291,6 +317,11 @@ describe('Header — a message notification', () => {
         entity_id: 'c1',
         read_at: null,
         created_at: '2026-10-11T10:00:00Z',
+        class: null,
+        team: null,
+        actor: null,
+        conversation: null,
+        message_count: 1,
       },
     ];
     renderAt('/app/dashboard');

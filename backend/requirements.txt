@@ -1,11 +1,11 @@
 # Runtime dependencies — pinned so Vercel/Docker/CI builds are reproducible.
 # Upgrade deliberately: bump here, run `pip install -r requirements-dev.txt`,
 # then `python -m pytest`. Dev/test-only tools live in requirements-dev.txt.
-fastapi==0.162.6
+fastapi==0.165.0
 starlette==1.10.0
-pydantic==2.14.3
+pydantic==2.14.4
 uvicorn==0.54.0
-python-multipart==0.0.33   # UploadFile (roster CSV upload)
+python-multipart==0.0.34   # UploadFile (roster CSV upload)
 python-dotenv==1.2.4
 supabase==2.34.1
 httpx==0.28.1              # scrum PR/MR state fetch (app/scrum/pr_links.py); supabase also pulls it in
@@ -14,3 +14,5 @@ slowapi==0.1.10
 mcp==2.3.0                 # the scrum board MCP connector (app/mcp): server, auth middleware, metadata
 sentry-sdk[fastapi]==2.75.0   # error reporting; inert unless SENTRY_DSN is set (app/core/sentry.py)
 tzdata==2026.6            # zoneinfo data (America/Los_Angeles) on hosts without a system tz database
+jinja2==3.1.6             # the email templates (app/emails)
+markupsafe==3.0.4         # jinja2's escaping; pinned with it

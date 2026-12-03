@@ -1,0 +1,29 @@
+GrepThink
+
+3 deadlines close soon
+
+CSE 115A
+- TSR 3
+Team Falcon · Closes Thursday, Oct 8, 11:59 PM PDT
+https://www.grepthink2.com/app/assignments/a1
+- Midpoint feedback
+Closes Friday, Oct 9, 11:59 PM PDT
+https://www.grepthink2.com/app/assignments/a2
+
+CSE 183
+- Project interest form
+Closes Saturday, Oct 10, 11:59 PM PDT
+https://www.grepthink2.com/app/assignments/a3
+
+See your deadlines:
+https://www.grepthink2.com/app/home
+
+--
+You're getting deadline reminders because they're on in your email settings.
+Sent to sam.rivera@example.edu
+Questions? Contact us:
+https://www.grepthink2.com/contact
+Turn off deadline reminders:
+https://www.grepthink2.com/unsubscribe?token=sample
+Email settings:
+https://www.grepthink2.com/app/settings/email

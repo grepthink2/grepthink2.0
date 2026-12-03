@@ -1,0 +1,71 @@
+{# The email parts. Every value is a token (tok) or a layout number (L). #}
+{% macro h1(text) -%}
+<h1 class="t" style="margin:0 0 {{ tok['gt-space-md'] }};font-size:{{ tok['gt-text-h2'] }};line-height:{{ tok['gt-leading-snug'] }};font-weight:{{ tok['gt-weight-semibold'] }};color:{{ tok['gt-text-primary'] }}">{{ text }}</h1>
+{%- endmacro %}
+
+{% macro para() -%}
+<p style="margin:0 0 {{ tok['gt-space-md'] }}">{{ caller() }}</p>
+{%- endmacro %}
+
+{% macro secondary() -%}
+<p class="s" style="margin:0 0 {{ tok['gt-space-md'] }};color:{{ tok['gt-text-secondary'] }}">{{ caller() }}</p>
+{%- endmacro %}
+
+{% macro fine() -%}
+<p class="s" style="margin:{{ tok['gt-space-md'] }} 0 0;font-size:{{ tok['gt-text-body'] }};color:{{ tok['gt-text-tertiary'] }}">{{ caller() }}</p>
+{%- endmacro %}
+
+{% macro link(label, url, aria=None) -%}
+<a class="l" href="{{ url }}"{% if aria %} aria-label="{{ aria }}"{% endif %} style="color:{{ tok['gt-text-link'] }};text-decoration:underline;word-break:break-all">{{ label }}</a>
+{%- endmacro %}
+
+{% macro _button(label, url, fill, ink, border) -%}
+<table role="presentation" class="b" cellpadding="0" cellspacing="0" border="0" style="margin:{{ tok['gt-space-lg'] }} 0 0"><tr><td align="center" bgcolor="{{ fill }}" style="background:{{ fill }};border-radius:{{ tok['gt-radius-sm'] }}{% if border %};border:1px solid {{ border }}{% endif %}"><a href="{{ url }}" style="display:inline-block;padding:{{ button_pad }}px {{ L.button_side }}px;font-family:{{ font_sans }};font-size:{{ tok['gt-text-body-lg'] }};line-height:{{ L.button_line }}px;font-weight:{{ tok['gt-weight-semibold'] }};color:{{ ink }};text-decoration:none">{{ label }}</a></td></tr></table>
+<p class="s" style="margin:{{ tok['gt-space-sm'] }} 0 {{ tok['gt-space-md'] }};font-size:{{ tok['gt-text-body'] }};color:{{ tok['gt-text-tertiary'] }}">Or open this link: {{ link(url, url) }}</p>
+{%- endmacro %}
+
+{% macro button(label, url) -%}
+{{ _button(label, url, tok['gt-primary'], tok['gt-text-inverse'], None) }}
+{%- endmacro %}
+
+{% macro secondary_button(label, url) -%}
+{{ _button(label, url, tok['gt-surface'], tok['gt-green-700'], tok['gt-border-control']) }}
+{%- endmacro %}
+
+{% macro code(value) -%}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:{{ tok['gt-space-lg'] }} 0"><tr><td class="f t" style="background:{{ tok['gt-surface-sunken'] }};border-radius:{{ tok['gt-radius-sm'] }};padding:{{ tok['gt-space-md'] }} {{ tok['gt-space-lg'] }};font-family:{{ font_mono }};font-size:{{ tok['gt-text-h1'] }};line-height:{{ tok['gt-leading-snug'] }};font-weight:{{ tok['gt-weight-semibold'] }};letter-spacing:{{ tok['gt-space-xs'] }};color:{{ tok['gt-text-primary'] }}">{{ value }}</td></tr></table>
+{%- endmacro %}
+
+{% macro access_code(value) -%}
+<span class="f t" style="background:{{ tok['gt-surface-sunken'] }};border-radius:{{ tok['gt-radius-sm'] }};padding:{{ tok['gt-space-xs'] }} {{ tok['gt-space-sm'] }};font-family:{{ font_mono }};font-weight:{{ tok['gt-weight-semibold'] }};color:{{ tok['gt-text-primary'] }}">{{ value }}</span>
+{%- endmacro %}
+
+{# rows: (label, value) or (label, value, url); a row without a value is left out. #}
+{% macro facts(rows) -%}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 {{ tok['gt-space-sm'] }}">
+{% for row in rows if row[1] %}
+<tr><td class="s" width="{{ L.facts_label }}" valign="top" style="padding:0 {{ tok['gt-space-md'] }} {{ tok['gt-space-sm'] }} 0;font-family:{{ font_sans }};font-size:{{ tok['gt-text-body'] }};line-height:{{ tok['gt-leading-normal'] }};color:{{ tok['gt-text-tertiary'] }}">{{ row[0] }}</td><td class="t" valign="top" style="padding:0 0 {{ tok['gt-space-sm'] }};font-family:{{ font_sans }};font-size:{{ tok['gt-text-body-lg'] }};line-height:{{ tok['gt-leading-normal'] }};color:{{ tok['gt-text-primary'] }};word-break:break-word">{% if row[2] is defined and row[2] %}{{ link(row[1], row[2]) }}{% else %}{{ row[1] }}{% endif %}</td></tr>
+{% endfor %}
+</table>
+{%- endmacro %}
+
+{# A row of a list. person: a name whose initials lead the row; mark: a character in their place. #}
+{% macro item_row(title, meta, link_label, url, aria, person=None, mark=None) -%}
+<table role="presentation" class="h" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid {{ tok['gt-border-subtle'] }}"><tr>
+{% if person or mark %}
+<td width="{{ L.initials }}" valign="top" style="padding:{{ tok['gt-space-md'] }} {{ tok['gt-space-md'] }} {{ tok['gt-space-md'] }} 0"><div style="width:{{ L.initials }}px;height:{{ L.initials }}px;line-height:{{ L.initials }}px;border-radius:{{ tok['gt-radius-pill'] }};background:{{ avatar_color(person or title) }};color:{{ tok['gt-text-inverse'] }};font-family:{{ font_sans }};font-size:{{ tok['gt-text-caption'] }};font-weight:{{ tok['gt-weight-semibold'] }};text-align:center">{{ mark or initials_of(person) }}</div></td>
+{% endif %}
+<td valign="top" style="padding:{{ tok['gt-space-md'] }} 0;font-family:{{ font_sans }}"><div class="t" style="font-size:{{ tok['gt-text-body-lg'] }};line-height:{{ tok['gt-leading-normal'] }};font-weight:{{ tok['gt-weight-semibold'] }};color:{{ tok['gt-text-primary'] }};word-break:break-word">{{ title }}</div><div class="s" style="font-size:{{ tok['gt-text-body'] }};line-height:{{ tok['gt-leading-normal'] }};color:{{ tok['gt-text-secondary'] }}">{{ meta }}</div></td>
+<td align="right" valign="top" style="padding:{{ tok['gt-space-md'] }} 0 {{ tok['gt-space-md'] }} {{ tok['gt-space-md'] }};font-family:{{ font_sans }};font-size:{{ tok['gt-text-body-lg'] }};line-height:{{ tok['gt-leading-normal'] }};white-space:nowrap"><a class="l" href="{{ url }}" aria-label="{{ aria }}" style="color:{{ tok['gt-text-link'] }};text-decoration:underline">{{ link_label }}</a></td>
+</tr></table>
+{%- endmacro %}
+
+{# A callout with a left rule. kind "warning" changes the rule's colour; give it a label too, so
+   colour is never the only sign. #}
+{% macro note(kind='info', label=None) -%}
+<div style="margin:{{ tok['gt-space-md'] }} 0;padding:0 0 0 {{ tok['gt-space-md'] }};border-left:{{ tok['gt-space-xs'] }} solid {{ tok['gt-warning'] if kind == 'warning' else tok['gt-primary'] }}">{% if label %}<strong style="font-weight:{{ tok['gt-weight-semibold'] }}">{{ label }}</strong><br>{% endif %}{{ caller() }}</div>
+{%- endmacro %}
+
+{% macro divider() -%}
+<div class="h" style="margin:{{ tok['gt-space-lg'] }} 0;border-top:1px solid {{ tok['gt-border-subtle'] }};font-size:0;line-height:0">&nbsp;</div>
+{%- endmacro %}

@@ -3,12 +3,19 @@
  * the backend what the link is for, then turns that category of email off when the reader
  * confirms. Opening the link changes nothing, so a mail scanner that follows it cannot
  * unsubscribe anyone. Both requests are public: the token in the URL is the credential.
+ *
+ * It looks like the emails it is opened from: a plain page, the mark on its green tile beside the
+ * name, and the kit's Button and Alert.
  */
 import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, type ApiUnsubscribeInfo, type ApiUnsubscribeResult } from '@/lib/api';
-import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
+import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
 import './Unsubscribe.scss';
+
+/** The emails' own mark (frontend/public/email/), served from this site. */
+const MARK_URL = '/email/mark@2x.png';
 
 const UNSUBSCRIBE_FAILED = 'Could not unsubscribe. Try again later.';
 
@@ -112,19 +119,24 @@ const UnsubscribeCard: React.FC<{ token: string | null }> = ({ token }) => {
         {text}
       </p>
       {view.kind === 'unavailable' && (
-        <button type="button" className="unsubscribe__button" onClick={checkAgain}>
-          Try again
-        </button>
+        <div className="unsubscribe__actions">
+          <Button variant="outline" size="lg" onClick={checkAgain}>
+            Try again
+          </Button>
+        </div>
       )}
       {view.kind === 'ready' && (
-        <button type="button" className="unsubscribe__button" onClick={confirm} disabled={confirming}>
-          {confirming ? 'Unsubscribing…' : 'Unsubscribe'}
-        </button>
+        <div className="unsubscribe__actions">
+          {/* Disabled, not busy, while it is answered: focus is already on the heading (above). */}
+          <Button size="lg" onClick={confirm} disabled={confirming}>
+            {confirming ? 'Unsubscribing…' : 'Unsubscribe'}
+          </Button>
+        </div>
       )}
       {error && (
-        <p className="unsubscribe__error" role="alert">
+        <Alert tone="error" className="unsubscribe__error">
           {error}
-        </p>
+        </Alert>
       )}
       <Link to="/" className="unsubscribe__link">
         Go to GrepThink
@@ -138,14 +150,15 @@ const Unsubscribe: React.FC = () => {
   const token = searchParams.get('token');
 
   return (
-    <>
-      <GradientBackgroundWrapper />
-      <div className="unsubscribe">
-        <div className="unsubscribe__card">
-          <UnsubscribeCard key={token ?? ''} token={token} />
-        </div>
+    <main className="unsubscribe">
+      <div className="unsubscribe__column">
+        <p className="unsubscribe__brand">
+          <img className="unsubscribe__mark" src={MARK_URL} width={32} height={32} alt="" />
+          GrepThink
+        </p>
+        <UnsubscribeCard key={token ?? ''} token={token} />
       </div>
-    </>
+    </main>
   );
 };
 

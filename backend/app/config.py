@@ -171,6 +171,13 @@ class Settings:
     # Signs unsubscribe links. Unset: a key derived from SUPABASE_JWT_SECRET is used.
     EMAIL_UNSUBSCRIBE_SECRET: str = os.environ.get("EMAIL_UNSUBSCRIBE_SECRET", "").strip()
 
+    # The two category emails, each off until it is turned on here: the deadline reminders
+    # (app.outbox.reminders) and the unread message digests (app.outbox.digests). On, the dispatch
+    # tick queues them; off, it queues none and skips any still waiting in the outbox. A person's
+    # own choice in Settings -> Email applies on top.
+    EMAIL_DEADLINE_REMINDERS: bool = _on_or_off("EMAIL_DEADLINE_REMINDERS", default=False)
+    EMAIL_MESSAGE_DIGESTS: bool = _on_or_off("EMAIL_MESSAGE_DIGESTS", default=False)
+
     # Public URL of this API (https://api.example.com), for the one-click unsubscribe link in
     # the List-Unsubscribe header. Unset: emails carry only the frontend unsubscribe page link.
     PUBLIC_API_URL: str = (os.environ.get("PUBLIC_API_URL") or "").strip().rstrip("/")
