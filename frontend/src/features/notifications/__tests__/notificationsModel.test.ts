@@ -241,12 +241,13 @@ describe('entries', () => {
     const entries = entriesFor(list, 'all', { timeZone: ZONE });
     expect(entries.map((e) => e.ids)).toEqual([['m3', 'm2'], ['j'], ['m1']]);
     const [group] = entries;
+    // While any of it is unread, the row counts the new messages only.
     expect(group).toMatchObject({
       grouped: true,
-      count: 3,
+      count: 2,
       unread: true,
       unreadIds: ['m3'],
-      title: '3 new messages in Trailhead',
+      title: '2 new messages in Trailhead',
       sender: 'Ravi Patel',
       created_at: '2026-11-19T22:00:00Z',
     });
@@ -254,6 +255,15 @@ describe('entries', () => {
     // Read, the fold stays one row.
     const allRead = list.map((n) => ({ ...n, read_at: n.read_at ?? '2026-11-19T22:20:00Z' }));
     expect(entriesFor(allRead, 'all', { timeZone: ZONE })[0]).toMatchObject({ unread: false, unreadIds: [], title: '3 messages in Trailhead' });
+  });
+
+  it('says one new message among read ones as that message, not as the fold\'s total', () => {
+    const list = [
+      message('m5', '2026-11-19T22:00:00Z', { title: 'New message from Ashton Liu', actor: { id: 'u-ash', name: 'Ashton Liu', image_url: null } }),
+      message('m4', '2026-11-19T21:00:00Z', { read_at: '2026-11-19T21:10:00Z', message_count: 4 }),
+    ];
+    const [entry] = entriesFor(list, 'all', { timeZone: ZONE });
+    expect(entry).toMatchObject({ grouped: true, count: 1, title: 'New message from Ashton Liu', sender: null, ids: ['m5', 'm4'] });
   });
 
   it('folds nothing but messages, and nothing in Unread', () => {

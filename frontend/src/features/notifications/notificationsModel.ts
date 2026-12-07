@@ -200,7 +200,7 @@ export interface NotificationEntry {
   unread: boolean;
   /** More than one notification folded into this row. */
   grouped: boolean;
-  /** How many messages a message row stands for; 1 for anything else. */
+  /** How many messages a message row stands for (its new ones while any is unread); 1 for anything else. */
   count: number;
   title: string;
   /** The body as written (a message's is Markdown). */
@@ -236,7 +236,9 @@ function entryOf(items: ApiNotification[], key: string): NotificationEntry {
   const unreadIds = items.filter(isUnread).map((n) => n.id);
   const unread = unreadIds.length > 0;
   const isMessage = latest.type === 'message';
-  const count = isMessage ? items.reduce((sum, n) => sum + Math.max(1, n.message_count ?? 1), 0) : 1;
+  // While any of it is unread, a row counts the new messages only; once read, all of them.
+  const counted = unread ? items.filter(isUnread) : items;
+  const count = isMessage ? counted.reduce((sum, n) => sum + Math.max(1, n.message_count ?? 1), 0) : 1;
   const several = isMessage && count > 1;
   const sender = several ? senderOf(latest) : null;
   return {
@@ -249,7 +251,8 @@ function entryOf(items: ApiNotification[], key: string): NotificationEntry {
     unread,
     grouped: items.length > 1,
     count,
-    title: several ? messagesTitle(count, latest, sender, unread) : latest.title,
+    // One new message among read ones keeps that message's own title.
+    title: several ? messagesTitle(count, latest, sender, unread) : counted[0].title,
     body: latest.body,
     sender,
     where: whereOf(latest),

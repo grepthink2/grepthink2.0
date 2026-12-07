@@ -370,8 +370,11 @@ when the notification was written. Closing it would cost an enrollment read on e
 **2026-12-07, while building pull request 2.** Decisions the text left open, recorded here; sections 6.x
 read with them:
 
-- **A read message row drops "new".** A row or a fold standing for several messages says "3 new
-  messages in Trailhead" while any of it is unread, and "3 messages in Trailhead" once all of it is read.
+- **A fold counts its new messages, and drops "new" once read.** While any row of a fold (or a single
+  row) is unread, its title counts the unread rows' messages only: "2 new messages in Trailhead", and one
+  new message among read ones keeps that message's own title ("New message from Ravi Patel"). Once all of
+  it is read, the title counts every message without "new": "5 messages in Trailhead". This narrows
+  section 6.4's "their counts added" to the read fold.
 - **Mark all read is optimistic too**, like a row: everything turns read at once; if the request fails
   the rows come back, a toast says "Couldn't mark them read", and the list is asked for again (the count
   covered rows not loaded).

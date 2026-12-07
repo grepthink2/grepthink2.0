@@ -175,7 +175,8 @@ describe('NotificationsPanel rows', () => {
     expect(await screen.findByText('Ravi Patel: Pushed the fix')).toBeInTheDocument();
     await userEvent.click(within(views()).getByRole('radio', { name: 'All' }));
     expect(rowButtons()).toHaveLength(1);
-    expect(screen.getByText('3 new messages in Trailhead')).toBeInTheDocument();
+    // The fold counts the new messages while any is unread.
+    expect(screen.getByText('2 new messages in Trailhead')).toBeInTheDocument();
     expect(rowButtons()[0].closest('li')).toHaveClass('gt-notif--group');
   });
 
