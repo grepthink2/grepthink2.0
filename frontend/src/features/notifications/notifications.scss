@@ -54,12 +54,20 @@
 .gt-notif-kind--document  { background: var(--gt-purple-soft);    color: var(--gt-purple); }
 .gt-notif-kind--neutral   { background: var(--gt-surface-sunken); color: var(--gt-text-secondary); }
 
-/* ── Phones (the header's breakpoint, 768px): the sheet's height, 44px rows ── */
+/* ── Phones (the header's breakpoint, 768px): the sheet's height, 44px rows and controls ── */
 @media (max-width: 768px) {
   .gt-notifications {
-    max-height: calc(100vh - var(--gt-app-header-h, 64px) - 16px);
-    max-height: calc(100dvh - var(--gt-app-header-h, 64px) - 16px);
+    max-height: calc(100vh - var(--gt-app-header-top, 0px) - var(--gt-app-header-h, 64px) - 16px);
+    max-height: calc(100dvh - var(--gt-app-header-top, 0px) - var(--gt-app-header-h, 64px) - 16px);
   }
+  /* The kit's controls turn 44px under 768px; the sheet starts at 768, so its own controls do here. */
+  .gt-notifications__head .gt-button,
+  .gt-notifications__foot .gt-button,
+  .gt-notifications__more .gt-button,
+  .gt-notifications__state .gt-button { min-height: 44px; }
+  .gt-notifications__state .gt-empty__retry { min-height: 44px; }
+  .gt-notif__actions .gt-icon-button { min-width: 44px; min-height: 44px; }
+  .gt-notifications__views .gt-segmented .gt-segmented__option { min-height: 44px; }
   .gt-notif__main { min-height: 44px; padding-top: 12px; padding-bottom: 12px; }
   .gt-notif__dot { top: 19px; }
   .gt-notif__actions { padding: 6px 0 0; }

@@ -314,6 +314,7 @@ describe('NotificationsBell on a phone', () => {
     expect(sheet.getPropertyValue('position')).toBe('fixed');
     expect(sheet.getPropertyValue('left')).toBe('8px');
     expect(sheet.getPropertyValue('right')).toBe('8px');
-    expect(sheet.getPropertyValue('top')).toBe('calc(var(--gt-app-header-h, 64px) + 4px)');
+    // Under the preview banner too, while previewing.
+    expect(sheet.getPropertyValue('top')).toBe('calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 64px) + 4px)');
   });
 });

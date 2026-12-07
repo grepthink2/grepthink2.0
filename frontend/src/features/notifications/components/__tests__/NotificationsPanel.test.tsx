@@ -325,6 +325,20 @@ describe('NotificationsPanel on a phone', () => {
     const [row] = cssRules('.gt-notif__main', 'max-width: 768px');
     expect(row.getPropertyValue('min-height')).toBe('44px');
     const panel = cssRules('.gt-notifications', 'max-width: 768px')[0];
-    expect(panel.getPropertyValue('max-height')).toContain('var(--gt-app-header-h, 64px)');
+    expect(panel.getPropertyValue('max-height')).toBe('calc(100dvh - var(--gt-app-header-top, 0px) - var(--gt-app-header-h, 64px) - 16px)');
+  });
+
+  it('gives its own controls 44px at 768px, where the kit\'s phone rules have not started', () => {
+    setup({ unread: list([A]) });
+    for (const selector of [
+      '.gt-notif__actions .gt-icon-button',
+      '.gt-notifications__views .gt-segmented .gt-segmented__option',
+      '.gt-notifications__head .gt-button',
+      '.gt-notifications__foot .gt-button',
+    ]) {
+      const [rule] = cssRules(selector, 'max-width: 768px');
+      expect(rule.getPropertyValue('min-height'), selector).toBe('44px');
+    }
+    expect(cssRules('.gt-notif__actions .gt-icon-button', 'max-width: 768px')[0].getPropertyValue('min-width')).toBe('44px');
   });
 });
