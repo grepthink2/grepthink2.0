@@ -147,7 +147,9 @@ export function NotificationsBell() {
         padded={false}
         className="gt-notifications-bell__popover"
       >
-        <div id={dialogId} role="dialog" aria-labelledby={headingId} onBlur={onDialogBlur}>
+        {/* Named by the panel's heading; until the panel's code arrives (or if it cannot) the heading is
+            not there, and aria-label names it instead. */}
+        <div id={dialogId} role="dialog" aria-labelledby={headingId} aria-label="Notifications" onBlur={onDialogBlur}>
           <ErrorBoundary fallback={<p className="gt-notifications-bell__failed">Notifications didn't load. Reload the page to try again.</p>}>
             <Suspense
               fallback={
