@@ -9,7 +9,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   no backend act-as, so it does not show a specific student's real data.
 - **Shared UI components.** Basic elements (buttons, fields, dialogs, alerts, badges, avatars, cards,
   tabs) come from `frontend/src/components/`, which the Design System artifact is built from; today
-  the kit holds Button, IconButton, Spinner, the fields (FieldShell, Input, Textarea, Select,
+  the kit holds Button, IconButton (ghost, solid, danger, and raised: the app header's white surface), Spinner, the fields (FieldShell, Input, Textarea, Select,
   SearchField, PasswordField, CodeInput, Checkbox, Toggle, RadioGroup, DatePickerField, Slider), the
   dialogs (Modal, with a dark tone for the landing page, Drawer, ConfirmDialog with InlineConfirm), Alert,
   EmptyState with NoClassSelected, InfoPopover, Badge (with a small size), CountBadge, UnreadBadge, NewDot
@@ -59,6 +59,13 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   (`require("typescript")` returns only its version; the rest is under `typescript/unstable/*`), so
   a tool that loads the compiler API, such as typescript-eslint, cannot be added without
   TypeScript 6 beside it (Microsoft's `@typescript/typescript6` package, under an `npm:` alias).
+- **The header family.** The bell, the search trigger and the profile button sit in `.gt-header-actions`
+  (`Layout/Header.tsx`, `Header.scss`): one height (36px), radius, surface (white, the card shadow, the
+  canvas grey on hover and while open) and 18px icon, and 44 × 44 together at the header's 768px breakpoint.
+  A new control there joins the family: the bell is `IconButton variant="raised"`, and the other two carry the
+  same values in their own stylesheets. The bell's panel (`features/notifications/`) is a lazy chunk, a
+  non-modal dialog in the kit's Popover, and a sheet under the header on phones; its rows' keyboard and
+  focus rules are in `NotificationsPanel.tsx`.
 - **Links from emails open from a fresh sign-in.** `ProtectedRoute` sends a signed-out reader through
   `/login` and back. `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and
   selects its class (`AssignmentDetail`), so the class route guard lets that path through whatever class
@@ -71,8 +78,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   they import lands in the chunk every visitor downloads. After adding a route or a dependency, check
   every JS and CSS file `frontend/dist/index.html` loads (its scripts, stylesheets and modulepreload
   links), not only the `index-*.js` line of `npm run build`: rolldown can split a shared module out of
-  `index-*.js` into a chunk that is still preloaded. Measured 2026-11-12: `index-*.js` 205 kB minified; all the files `index.html` loads, 825 kB of JS
-  (241 kB gzipped, each file on its own) and 131 kB of CSS (23 kB gzipped).
+  `index-*.js` into a chunk that is still preloaded. Measured 2026-12-07: `index-*.js` 204 kB minified; all the files `index.html` loads, 836 kB of JS
+  (247 kB gzipped, each file on its own) and 129 kB of CSS (23 kB gzipped).
 
 ## The design system, built from the kit
 
