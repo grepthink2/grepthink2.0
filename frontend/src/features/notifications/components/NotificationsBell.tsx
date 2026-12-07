@@ -45,13 +45,15 @@ export function NotificationsBell() {
   const dialogId = useId();
   const headingId = `${dialogId}-heading`;
 
-  // The live region speaks when the server's count rises between two reads. Adjusted while rendering.
+  // The live region speaks when the server's count rises between two reads, and empties when it
+  // falls. Each announcement is a new node, so the same words twice in a row are spoken twice.
+  // Adjusted while rendering.
   const [heardCount, setHeardCount] = useState(readCount);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useState({ text: '', seq: 0 });
   if (readCount !== heardCount) {
     setHeardCount(readCount);
     const text = readCount == null ? null : announcement(heardCount, readCount);
-    if (text) setSaid(text);
+    setSaid((current) => (text ? { text, seq: current.seq + 1 } : current.text ? { text: '', seq: current.seq } : current));
   }
 
   // Every way out but Tab comes through here. Focus still in the panel (Esc, a pick) or already lost
@@ -169,7 +171,9 @@ export function NotificationsBell() {
           </ErrorBoundary>
         </div>
       </Popover>
-      <span className="gt-visually-hidden" role="status" aria-live="polite">{said}</span>
+      <span className="gt-visually-hidden" role="status" aria-live="polite">
+        <span key={said.seq}>{said.text}</span>
+      </span>
       {toasts.length > 0 && (
         <Suspense fallback={null}>
           <ToastStack toasts={toasts} onDismiss={dismissToast} />

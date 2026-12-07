@@ -291,9 +291,18 @@ describe('NotificationsBell — the live region', () => {
     expect(region()).toHaveTextContent('');
     rerenderWith(utils, 4);
     expect(region()).toHaveTextContent('1 new notification');
-    rerenderWith(utils, 2);
+    const first = region().firstElementChild;
+    rerenderWith(utils, 3);
+    expect(region()).toHaveTextContent('');
+    rerenderWith(utils, 4);
+    // The same words again, in a new node, so they are spoken again.
     expect(region()).toHaveTextContent('1 new notification');
+    const second = region().firstElementChild;
+    expect(second).not.toBe(first);
     rerenderWith(utils, 5);
+    expect(region()).toHaveTextContent('1 new notification');
+    expect(region().firstElementChild).not.toBe(second);
+    rerenderWith(utils, 8);
     expect(region()).toHaveTextContent('3 new notifications');
   });
 });
