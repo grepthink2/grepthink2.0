@@ -127,7 +127,8 @@ export default function NotificationsPanel({
     rootRef.current?.querySelector<HTMLElement>(`[data-row="${index}"] .gt-notif__main`)?.focus();
   }, [entries, view]);
 
-  // The next page, as the end of the list scrolls into view (and again after each page, while it shows).
+  // The next page, as the end of the list scrolls into view, and again after each page while it shows:
+  // re-armed by the rows and the cursor too, since a page can add rows that only fold into rows shown.
   useEffect(() => {
     const sentinel = sentinelRef.current;
     const root = scrollRef.current;
@@ -140,7 +141,7 @@ export default function NotificationsPanel({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [autoMore, view, entries.length, onLoadMore]);
+  }, [autoMore, view, entries.length, list.items.length, list.nextCursor, onLoadMore]);
 
   const switchView = (next: NotificationView) => {
     if (scrollRef.current) scrollTops.current[view] = scrollRef.current.scrollTop;

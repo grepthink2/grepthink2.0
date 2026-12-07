@@ -300,6 +300,36 @@ describe('NotificationsPanel paging', () => {
     expect(handlers.onLoadMore).toHaveBeenCalledWith('unread');
   });
 
+  it('asks again after a page whose rows all fold into rows already shown', async () => {
+    const observe = vi.fn();
+    vi.stubGlobal('IntersectionObserver', class {
+      observe = observe;
+      disconnect() {}
+    });
+    const message = (id: string, at: string) =>
+      note(id, at, {
+        type: 'message', title: 'New message from Ravi Patel', entity_type: 'conversation', entity_id: 'conv-1',
+        read_at: '2026-11-19T22:20:00Z', conversation: { id: 'conv-1', kind: 'team', name: 'Trailhead' },
+      });
+    // Stable handlers, as the hook's are: only the list changes between renders.
+    const handlers = {
+      onOpen: vi.fn(), onMarkRead: vi.fn(), onMarkAllRead: vi.fn(), onLoadView: vi.fn(), onLoadMore: vi.fn(), onSettings: vi.fn(),
+    };
+    const props = (items: ApiNotification[], nextCursor: string): NotificationsPanelProps => ({
+      headingId: 'h', views: { unread: list([]), all: list(items, { nextCursor }) }, unreadCount: 0, now: NOW, timeZone: ZONE,
+      ...handlers,
+    });
+    const first = [message('m3', '2026-11-19T22:00:00Z')];
+    const { rerender } = render(<NotificationsPanel {...props(first, 'c1')} />);
+    await userEvent.click(within(views()).getByRole('radio', { name: 'All' }));
+    const before = observe.mock.calls.length;
+    expect(before).toBeGreaterThan(0);
+    // The next page holds only earlier messages of the same conversation that day: still one row.
+    rerender(<NotificationsPanel {...props([...first, message('m2', '2026-11-19T21:00:00Z')], 'c2')} />);
+    expect(rowButtons()).toHaveLength(1);
+    expect(observe.mock.calls.length).toBeGreaterThan(before);
+  });
+
   it('shows a page loading, and after a failure waits for Load more', async () => {
     const observe = vi.fn();
     vi.stubGlobal('IntersectionObserver', class {
