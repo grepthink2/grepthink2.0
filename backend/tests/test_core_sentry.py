@@ -222,11 +222,19 @@ def test_only_errors_are_sent_and_request_data_is_never_collected(monkeypatch, s
     assert init_sentry(transport=RecordingTransport([])) is True
 
     options = sentry_sdk.get_client().options
-    assert options["send_default_pii"] is False
+    collected = options["data_collection"]
+    assert collected["user_info"] is False
+    assert collected["cookies"] == {"mode": "off"}
+    assert collected["url_query_params"] == {"mode": "off"}
+    assert collected["http_bodies"] == []
+    assert collected["stack_frame_variables"] is False
+    assert collected["database_query_data"] is False
+    assert collected["queues"] is False
+    for category in ("graphql", "gen_ai", "mcp"):
+        assert not any(collected[category].values())
     assert options["traces_sample_rate"] == 0
-    assert options["profiles_sample_rate"] == 0
+    assert options["profile_session_sample_rate"] is None
     assert options["max_request_body_size"] == "never"
-    assert options["include_local_variables"] is False
     assert options["before_send"] is before_send
 
 
