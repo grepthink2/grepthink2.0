@@ -14,8 +14,9 @@ const realtime = vi.hoisted(() => ({
   removed: 0,
 }));
 vi.mock('@/lib/api', () => ({ api }));
+const auth = vi.hoisted(() => ({ userId: 'user-1' as string | null }));
 vi.mock('@/lib/auth', () => ({
-  useAuth: () => ({ session: { user: { id: 'user-1' }, access_token: 'token' } }),
+  useAuth: () => ({ session: auth.userId ? { user: { id: auth.userId }, access_token: 'token' } : null }),
 }));
 vi.mock('@/lib/supabaseClient', () => {
   const channel = {
@@ -39,6 +40,7 @@ vi.mock('@/lib/supabaseClient', () => {
   };
 });
 
+import { ReadOnlyPreviewError } from '@/lib/previewGuard';
 import { NotificationsProvider, useNotifications, type NotificationsValue } from '../useNotifications';
 
 function row(id: string, created_at: string, read_at: string | null = null): ApiNotification {
@@ -96,6 +98,7 @@ const B = row('b', '2026-11-19T21:00:00Z');
 const C = row('c', '2026-11-19T20:00:00Z', '2026-11-19T20:30:00Z');
 
 beforeEach(() => {
+  auth.userId = 'user-1';
   api.getNotifications.mockReset();
   api.markNotificationsRead.mockReset();
   api.markAllNotificationsRead.mockReset();
@@ -117,11 +120,11 @@ describe('NotificationsProvider', () => {
     expect(latest.readCount).toBe(2);
     expect(latest.views.all.status).toBe('idle');
     expect(api.getNotifications).toHaveBeenCalledTimes(1);
-    expect(api.getNotifications).toHaveBeenCalledWith({ view: 'unread', limit: 30 });
+    expect(api.getNotifications).toHaveBeenCalledWith({ view: 'unread', limit: 30 }, expect.any(AbortSignal));
 
     await act(() => latest.loadView('all'));
     expect(latest.views.all.items.map((n) => n.id)).toEqual(['a', 'b', 'c']);
-    expect(api.getNotifications).toHaveBeenLastCalledWith({ view: 'all', limit: 30 });
+    expect(api.getNotifications).toHaveBeenLastCalledWith({ view: 'all', limit: 30 }, expect.any(AbortSignal));
   });
 
   it('shows a failure only when nothing could be loaded', async () => {
@@ -143,7 +146,7 @@ describe('NotificationsProvider', () => {
     mount();
     await waitFor(() => expect(latest.views.unread.nextCursor).toBe('cur-1'));
     await act(() => latest.loadMore('unread'));
-    expect(api.getNotifications).toHaveBeenLastCalledWith({ view: 'unread', cursor: 'cur-1', limit: 30 });
+    expect(api.getNotifications).toHaveBeenLastCalledWith({ view: 'unread', cursor: 'cur-1', limit: 30 }, expect.any(AbortSignal));
     expect(latest.views.unread.items.map((n) => n.id)).toEqual(['a', 'b', 'c']);
     expect(latest.views.unread.nextCursor).toBeNull();
     api.getNotifications.mockClear();
@@ -196,7 +199,7 @@ describe('NotificationsProvider', () => {
     api.getNotifications.mockClear();
     api.getNotifications.mockResolvedValueOnce(page(many.slice(0, 100), 110, 'c100'));
     await act(() => latest.refetch());
-    expect(api.getNotifications).toHaveBeenCalledWith({ view: 'unread', limit: 100 });
+    expect(api.getNotifications).toHaveBeenCalledWith({ view: 'unread', limit: 100 }, expect.any(AbortSignal));
     expect(latest.views.unread.items).toHaveLength(110);
     expect(latest.views.unread.nextCursor).toBeNull();
   });
@@ -277,8 +280,89 @@ describe('NotificationsProvider', () => {
     await act(() => latest.refetch());
     expect(latest.views.unread.items.find((n) => n.id === 'a')?.read_at).toBeTruthy();
     expect(latest.unreadCount).toBe(1);
-    expect(latest.readCount).toBe(1);
+    // The live region hears the server's own count.
+    expect(latest.readCount).toBe(2);
     await act(async () => answer.resolve());
+  });
+
+  it('hears an arrival while a mark is pending, and no arrival once it lands', async () => {
+    mount();
+    await waitFor(() => expect(latest.views.unread.status).toBe('ready'));
+    const answer = deferred<void>();
+    api.markNotificationsRead.mockReturnValueOnce(answer.promise);
+    act(() => {
+      void latest.markRead(['a']);
+    });
+    const D = row('d', '2026-11-19T22:10:00Z');
+    // Something arrives before the mark lands: the server still counts A, and D.
+    api.getNotifications.mockResolvedValueOnce(page([D, A, B], 3));
+    await act(() => latest.refetch());
+    expect(latest.readCount).toBe(3);
+    expect(latest.unreadCount).toBe(2);
+    await act(async () => answer.resolve());
+    // A slow answer from before the mark landed: still 3, and nothing new.
+    api.getNotifications.mockResolvedValueOnce(page([D, A, B], 3));
+    await act(() => latest.refetch());
+    expect(latest.readCount).toBe(3);
+    // Once the server has it: 2, a fall.
+    api.getNotifications.mockResolvedValueOnce(page([D, B], 2));
+    await act(() => latest.refetch());
+    expect(latest.readCount).toBe(2);
+    expect(latest.unreadCount).toBe(2);
+  });
+
+  it('in a read-only preview, puts marked rows back quietly: no toast, no reload', async () => {
+    mount();
+    await waitFor(() => expect(latest.views.unread.status).toBe('ready'));
+    api.markNotificationsRead.mockRejectedValueOnce(new ReadOnlyPreviewError());
+    await act(() => latest.markRead(['a']));
+    expect(latest.views.unread.items.find((n) => n.id === 'a')?.read_at).toBeNull();
+    expect(latest.unreadCount).toBe(2);
+    api.getNotifications.mockClear();
+    api.markAllNotificationsRead.mockRejectedValueOnce(new ReadOnlyPreviewError());
+    await act(() => latest.markAllRead());
+    expect(latest.views.unread.items.every((n) => n.read_at === null)).toBe(true);
+    expect(latest.unreadCount).toBe(2);
+    expect(latest.toasts).toEqual([]);
+    await act(async () => {});
+    expect(api.getNotifications).not.toHaveBeenCalled();
+  });
+
+  it('drops what the last account had in flight when the account changes', async () => {
+    const { rerender } = mount();
+    await waitFor(() => expect(latest.views.unread.status).toBe('ready'));
+    const markAnswer = deferred<void>();
+    api.markNotificationsRead.mockReturnValueOnce(markAnswer.promise);
+    act(() => {
+      void latest.markRead(['a']);
+    });
+    // A's reload hangs; B's first page must not wait behind it.
+    const hanging = deferred<ApiNotificationsPage>();
+    api.getNotifications.mockReturnValueOnce(hanging.promise);
+    await act(async () => {
+      void latest.refetch();
+    });
+    const aSignal = api.getNotifications.mock.calls.at(-1)?.[1] as AbortSignal;
+    const E = row('e', '2026-11-19T22:20:00Z');
+    api.getNotifications.mockResolvedValue(page([E], 1));
+    auth.userId = 'user-2';
+    rerender(
+      <NotificationsProvider>
+        <Probe />
+      </NotificationsProvider>,
+    );
+    await waitFor(() => expect(latest.views.unread.items.map((n) => n.id)).toEqual(['e']));
+    expect(aSignal.aborted).toBe(true);
+    expect(latest.unreadCount).toBe(1);
+    // A's mark fails, and A's reload answers, after the switch: B's badge and toasts are untouched.
+    await act(async () => {
+      markAnswer.reject(new Error('offline'));
+      hanging.resolve(page([A, B], 2));
+    });
+    expect(latest.unreadCount).toBe(1);
+    expect(latest.readCount).toBe(1);
+    expect(latest.views.unread.items.map((n) => n.id)).toEqual(['e']);
+    expect(latest.toasts).toEqual([]);
   });
 
   it('does nothing for rows already read', async () => {

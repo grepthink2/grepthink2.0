@@ -4,6 +4,7 @@ import { api, type ApiNotification, type ApiNotificationsPage } from '@/lib/api'
 import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/auth';
 import type { ToastItem } from '@/components/Toast/Toast';
+import { ReadOnlyPreviewError } from '@/lib/previewGuard';
 import { useToasts } from '@/components/Toast/useToasts';
 import type { NotificationView } from '../notificationsModel';
 
@@ -85,7 +86,9 @@ const NotificationsContext = createContext<NotificationsValue | undefined>(undef
  * A reload replaces the rows it covers and keeps the pages loaded past them, so a Realtime change does
  * not cut a long list short. First pages are read one at a time: each writes the profile and roster
  * reminders on the server, and two at once could write one twice. Marking read is optimistic: the rows
- * change at once, a reload meanwhile keeps them read, and a failed request puts them back.
+ * change at once, a reload meanwhile keeps them read, and a failed request puts them back (quietly in a
+ * read-only preview, which refuses the write on purpose). When the account changes, the last one's
+ * requests are aborted and anything they answer later is dropped.
  */
 export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { session } = useAuth();
@@ -95,7 +98,12 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
   const [readCount, setReadCount] = useState<number | null>(null);
   const { toasts, push, dismiss } = useToasts();
 
-  const cancelled = useRef(false);
+  // Bumped when the account changes or the provider unmounts: an answer to an earlier one is dropped.
+  const epoch = useRef(0);
+  // Aborts the account's requests in flight when it changes.
+  const abort = useRef<AbortController | null>(null);
+  // The count as last set, for the callbacks to read.
+  const countRef = useRef(0);
   // The lists as last set, for the callbacks to read (they run outside render).
   const viewsRef = useRef(EMPTY_VIEWS);
   // A first-page request bumps its view's generation; an answer to an older one is dropped.
@@ -127,24 +135,31 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
     update((current) => ({ ...current, [view]: { ...current[view], ...fields } }));
   }, [update]);
 
+  const setCount = useCallback((change: (count: number) => number) => {
+    countRef.current = Math.max(0, change(countRef.current));
+    setUnreadCount(countRef.current);
+  }, []);
+
+  // The badge leaves out the rows being marked read; the live region hears the server's own count, so
+  // a mark pending neither hides an arrival nor, once it lands, looks like one.
   const takeCount = useCallback((seq: number, page: ApiNotificationsPage, turned: number) => {
     if (seq < countSeq.current) return;
     countSeq.current = seq;
-    const count = Math.max(0, page.unread_count - turned);
-    setUnreadCount(count);
-    setReadCount(count);
-  }, []);
+    setCount(() => page.unread_count - turned);
+    setReadCount(page.unread_count);
+  }, [setCount]);
 
-  const fetchFirst = useCallback((view: NotificationView): Promise<void> => {
+  const fetchFirst = useCallback((view: NotificationView, at: number): Promise<void> => {
+    if (at !== epoch.current) return Promise.resolve();
     const gen = ++generation.current[view];
     const seq = ++requestSeq.current;
     const shown = viewsRef.current[view].items.length;
     if (!shown) patch(view, { status: 'loading', moreFailed: false });
     const limit = Math.min(MAX_LIMIT, Math.max(PAGE_SIZE, shown));
     return api
-      .getNotifications({ view, limit })
+      .getNotifications({ view, limit }, abort.current?.signal)
       .then((page) => {
-        if (cancelled.current || gen !== generation.current[view]) return;
+        if (at !== epoch.current || gen !== generation.current[view]) return;
         const { rows, turned } = keepPendingRead(page.notifications, pending.current);
         const current = viewsRef.current[view];
         let items = rows;
@@ -160,7 +175,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
         takeCount(seq, page, turned);
       })
       .catch(() => {
-        if (cancelled.current || gen !== generation.current[view]) return;
+        if (at !== epoch.current || gen !== generation.current[view]) return;
         // Rows already shown stay; a view with none shows the failure.
         patch(view, { status: viewsRef.current[view].items.length ? 'ready' : 'failed', loadingMore: false });
       });
@@ -169,9 +184,10 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
   const loadView = useCallback((view: NotificationView): Promise<void> => {
     const waiting = queued.current.get(view);
     if (waiting) return waiting;
+    const at = epoch.current;
     const next = queue.current.then(() => {
-      queued.current.delete(view);
-      return fetchFirst(view);
+      if (at === epoch.current) queued.current.delete(view);
+      return fetchFirst(view, at);
     });
     queued.current.set(view, next);
     queue.current = next;
@@ -188,11 +204,12 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
     const current = viewsRef.current[view];
     if (current.status !== 'ready' || !current.nextCursor || current.loadingMore) return;
     const gen = generation.current[view];
+    const at = epoch.current;
     const seq = ++requestSeq.current;
     patch(view, { loadingMore: true, moreFailed: false });
     try {
-      const page = await api.getNotifications({ view, cursor: current.nextCursor, limit: PAGE_SIZE });
-      if (cancelled.current || gen !== generation.current[view]) return;
+      const page = await api.getNotifications({ view, cursor: current.nextCursor, limit: PAGE_SIZE }, abort.current?.signal);
+      if (at !== epoch.current || gen !== generation.current[view]) return;
       const { rows, turned } = keepPendingRead(page.notifications, pending.current);
       const shown = viewsRef.current[view].items;
       const ids = new Set(shown.map((n) => n.id));
@@ -203,7 +220,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
       });
       takeCount(seq, page, turned);
     } catch {
-      if (cancelled.current || gen !== generation.current[view]) return;
+      if (at !== epoch.current || gen !== generation.current[view]) return;
       patch(view, { loadingMore: false, moreFailed: true });
     }
   }, [patch, takeCount]);
@@ -220,44 +237,51 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
   const markRead = useCallback(async (ids: string[]) => {
     const marking = unreadIdsAmong(viewsRef.current, new Set(ids));
     if (!marking.length) return;
+    const at = epoch.current;
     const stamp = new Date().toISOString();
     const set = new Set(marking);
     for (const id of marking) pending.current.set(id, stamp);
     setReadAt(set, () => stamp);
-    setUnreadCount((count) => Math.max(0, count - marking.length));
+    setCount((count) => count - marking.length);
     try {
       for (let i = 0; i < marking.length; i += MAX_LIMIT) {
         await api.markNotificationsRead(marking.slice(i, i + MAX_LIMIT));
       }
-    } catch {
-      if (cancelled.current) return;
+    } catch (error) {
+      if (at !== epoch.current) return;
       setReadAt(set, (n) => (n.read_at === stamp ? null : n.read_at));
-      setUnreadCount((count) => count + marking.length);
-      push('error', "Couldn't mark it read");
+      setCount((count) => count + marking.length);
+      // A read-only preview refuses the write on purpose, and quietly: the rows stay unread, unsaid.
+      if (!(error instanceof ReadOnlyPreviewError)) push('error', "Couldn't mark it read");
     } finally {
       for (const id of marking) if (pending.current.get(id) === stamp) pending.current.delete(id);
     }
-  }, [push, setReadAt]);
+  }, [push, setCount, setReadAt]);
 
   const markAllRead = useCallback(async () => {
     const marking = unreadIdsAmong(viewsRef.current, null);
+    const at = epoch.current;
+    const before = countRef.current;
     const stamp = new Date().toISOString();
     const set = new Set(marking);
     for (const id of marking) pending.current.set(id, stamp);
     setReadAt(set, () => stamp);
-    setUnreadCount(0);
+    setCount(() => 0);
     try {
       await api.markAllNotificationsRead();
-    } catch {
-      if (cancelled.current) return;
+    } catch (error) {
+      if (at !== epoch.current) return;
       setReadAt(set, (n) => (n.read_at === stamp ? null : n.read_at));
+      setCount(() => before);
+      // A read-only preview refuses the write on purpose, and quietly.
+      if (error instanceof ReadOnlyPreviewError) return;
       push('error', "Couldn't mark them read");
       // The count covered rows not loaded too: ask for it again.
       void refetch();
     } finally {
       for (const id of marking) if (pending.current.get(id) === stamp) pending.current.delete(id);
     }
-  }, [push, refetch, setReadAt]);
+  }, [push, refetch, setCount, setReadAt]);
 
   // Point the realtime socket at this user's JWT so RLS only delivers their
   // own notification rows. Read through an Effect Event so a token refresh
@@ -267,11 +291,21 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
   });
 
   useEffect(() => {
-    cancelled.current = false;
     viewsRef.current = EMPTY_VIEWS;
+    countRef.current = 0;
     generation.current = { unread: generation.current.unread + 1, all: generation.current.all + 1 };
     pending.current.clear();
-    if (!userId) return;
+    // A new account's first pages wait behind none of the last one's.
+    queue.current = Promise.resolve();
+    queued.current.clear();
+    const controller = new AbortController();
+    abort.current = controller;
+    if (!userId) {
+      return () => {
+        epoch.current += 1;
+        controller.abort();
+      };
+    }
     authorizeRealtime();
     void refetch();
     // INSERT = new notification; UPDATE = read_at synced from another tab/device.
@@ -287,7 +321,8 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({ child
         if (status === 'SUBSCRIBED') void refetch();
       });
     return () => {
-      cancelled.current = true;
+      epoch.current += 1;
+      controller.abort();
       supabase.removeChannel(channel);
     };
     // Keyed on userId (not the whole session) so a token refresh doesn't tear
