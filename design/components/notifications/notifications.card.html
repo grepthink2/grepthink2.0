@@ -1,0 +1,231 @@
+<!-- @dsCard group="Components" viewport="840x4200" name="Notifications — panel & rows" subtitle="NotificationsPanel · NotificationItem · NotificationsBell: Unread and All, one item of every kind, read and unread, a grouped conversation, long title and body, loading, empty Unread, empty All, failed with Try again, hover and focus, the live bell with its polite count; phone sheet" -->
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="../../frontend/src/index.css"> <!-- the app's base styles (box-sizing, line-height, the global button rule), so the gallery renders like the app -->
+<link rel="stylesheet" href="../gallery.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="../../_ds_bundle.js"></script>
+<!-- In the Design System artifact the bundle is components/bundle.js; load it there when the export's root copy is absent. -->
+<script>window.GrepThinkDesignSystem_36e7e3 || document.write('<script src="../bundle.js"><\/script>');</script>
+<!-- The round's sources, compiled: inert once _ds_bundle.js carries NotificationsBell. -->
+<script src="../notifications/notificationsRound.js"></script>
+<script src="../notifications/notificationsData.js"></script>
+<script src="../people/peopleData.js"></script>
+<style>
+  /* gallery-only: the panel in place, on the Popover's own surface (the bell positions it in the app) */
+  .frame.gt-popover { position: static; animation: none; overflow: hidden; }
+  .frame--tall .gt-notifications { max-height: none; }
+  .frame--short .gt-notifications { max-height: 560px; }
+  .rows { margin: 0; padding: 6px; list-style: none; border: 1px solid var(--gt-border); border-radius: var(--gt-radius-md); background: var(--gt-surface); }
+  .kinds { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .kinds th { padding: 6px 8px; text-align: left; font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--gt-text-tertiary); border-bottom: 1px solid var(--gt-border); }
+  .kinds td { padding: 6px 8px; border-bottom: 1px solid var(--gt-border-subtle); vertical-align: middle; color: var(--gt-text-secondary); }
+  .kinds code { font-family: var(--gt-font-mono); font-size: 11px; color: var(--gt-text-primary); }
+  .said { min-height: 18px; margin: 8px 0 0; font-size: 11px; color: var(--gt-text-tertiary); }
+  .said b { color: var(--gt-text-primary); }
+  .bar { display: flex; justify-content: flex-end; align-items: center; gap: 12px; height: 64px; padding: 0 16px; background: var(--gt-surface); border-radius: var(--gt-radius-md) var(--gt-radius-md) 0 0; }
+  .stage--bell { height: 700px; padding: 0; }
+  body.is-phone .bar { border-radius: 0; }
+</style>
+</head>
+<body>
+<div id="gt-gallery"></div>
+<script type="text/babel" data-presets="react">
+const NS = window.GrepThinkDesignSystem_36e7e3;
+const { NotificationsPanel, NotificationItem, NotificationIcon, NotificationsBell, NotificationsModel: NM, Button, SearchTrigger, ProfileMenu, HeaderActions } = NS;
+const D = window.GT_NOTIFICATIONS;
+const q = new URLSearchParams(location.search);
+const PHONE = q.has('phone');
+const noop = () => {};
+
+function useList(initial) {
+  const [list, setList] = React.useState(initial);
+  const markRead = (e) => setList((l) => l.map((n) => (e.ids.includes(n.id) && !n.read_at ? { ...n, read_at: D.NOW } : n)));
+  const markAll = () => setList((l) => l.map((n) => (n.read_at ? n : { ...n, read_at: D.NOW })));
+  return { list, setList, markRead, markAll };
+}
+
+function Panel({ list: initial = D.all, view = 'unread', status = 'ready', tall = false, short = false, width = 400 }) {
+  const s = useList(initial);
+  return (
+    <div className={['gt-popover', 'gt-popover--flush', 'frame', tall ? 'frame--tall' : '', short ? 'frame--short' : ''].join(' ')} style={{ width }}>
+      <NotificationsPanel notifications={s.list} status={status} defaultView={view} now={D.NOW} timeZone={D.ZONE}
+        onOpen={s.markRead} onMarkRead={s.markRead} onMarkAllRead={s.markAll} onRetry={noop} onSettings={noop} />
+    </div>
+  );
+}
+
+/* Gallery-only forced looks. */
+function Force({ sel, cls, children }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => { ref.current.querySelectorAll(sel).forEach((el) => el.classList.add(...cls.split(' '))); });
+  return <div ref={ref} style={{ display: 'contents' }}>{children}</div>;
+}
+
+const entries = NM.groupNotifications(D.all.filter((n) => ['n-m1', 'n-m2', 'n-m3', 'n-dm', 'n-created', 'n-h1', 'n-h2'].includes(n.id)), { timeZone: D.ZONE });
+const pick = (pred) => entries.find(pred);
+const ROWS = [
+  ['Unread', pick((e) => e.type === 'message' && !e.grouped && e.unread)],
+  ['Read', pick((e) => e.type === 'project_created')],
+  ['Unread group — three messages, one conversation, one day', pick((e) => e.grouped && e.unread)],
+  ['Read group', pick((e) => e.grouped && !e.unread)],
+];
+
+function KindTable() {
+  const ex = Object.fromEntries(D.ALL_KINDS.map((n) => [n.type, n]));
+  return (
+    <table className="kinds">
+      <thead><tr><th /><th>type</th><th>Said before the title</th><th>Opens</th><th>Today's title</th></tr></thead>
+      <tbody>
+        {NM.NOTIFICATION_TYPES.map((t) => (
+          <tr key={t}>
+            <td><NotificationIcon type={t} /></td>
+            <td><code>{t}</code></td>
+            <td>{NM.kindOf(t).label}</td>
+            <td>{NM.kindOf(t).opens}</td>
+            <td>{ex[t] ? ex[t].title : '—'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function LiveBell() {
+  const s = useList(D.withUnread(D.forRole('student'), 3));
+  const [said, setSaid] = React.useState('');
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    const el = ref.current && ref.current.querySelector('.gt-notifications-bell [role="status"]');
+    if (!el) return undefined;
+    const obs = new MutationObserver(() => setSaid(el.textContent));
+    obs.observe(el, { childList: true, characterData: true, subtree: true });
+    return () => obs.disconnect();
+  }, []);
+  const add = () => s.setList((l) => [{ id: `n-new-${l.length}`, type: 'mention', title: 'Ravi Patel mentioned you on GT-57', body: 'Trailhead: @Maya the API returns 500 on an empty sprint, can you look?',
+    entity_type: 'scrum_task', entity_id: 'task-57', read_at: null, created_at: D.NOW, actor: { id: 'u-ravi', name: 'Ravi Patel' },
+    class: { id: 'c-115a', name: 'CSE 115A' }, team: { id: 'p-trailhead', name: 'Trailhead' }, conversation: null }, ...l]);
+  return (
+    <div ref={ref}>
+      <div className="row" style={{ marginBottom: 8 }}>
+        <Button size="sm" variant="outline" onClick={add}>Add a notification</Button>
+        <Button size="sm" variant="outline" onClick={s.markAll}>Mark all read (outside the panel)</Button>
+      </div>
+      <div className="stage stage--bell" style={{ height: 660 }}>
+        <div className="bar">
+          <HeaderActions>
+            <NotificationsBell notifications={s.list} now={D.NOW} timeZone={D.ZONE} onOpen={s.markRead} onMarkRead={s.markRead} onMarkAllRead={s.markAll} onRetry={noop} onSettings={noop} />
+            <SearchTrigger onOpen={noop} />
+            <ProfileMenu name="Maya Chen" onSettings={noop} onWhatsNew={noop} onLogout={noop} />
+          </HeaderActions>
+        </div>
+      </div>
+      <p className="said">The polite live region says: <b>{said || '(nothing yet — it speaks only when the count goes up)'}</b></p>
+    </div>
+  );
+}
+
+function Phone() {
+  const s = useList(D.withUnread(D.forRole('student'), 12));
+  return (
+    <div className="stage stage--bell st" style={{ height: 760, borderRadius: 0 }}>
+      <div className="bar" style={{ gap: 8, padding: '0 16px' }}>
+        <HeaderActions>
+          <NotificationsBell notifications={s.list} now={D.NOW} timeZone={D.ZONE} defaultOpen defaultView={q.get('view') || 'unread'} onOpen={s.markRead} onMarkRead={s.markRead} onMarkAllRead={s.markAll} onRetry={noop} onSettings={noop} />
+          <SearchTrigger onOpen={noop} />
+          <ProfileMenu name="Maya Chen" onSettings={noop} onWhatsNew={noop} onLogout={noop} />
+        </HeaderActions>
+      </div>
+    </div>
+  );
+}
+
+function Demo() {
+  return (
+    <div className="st">
+      <div className="sec">
+        <p className="lbl">Unread (the default view) · newest first under day labels · a day of messages from one conversation is one row</p>
+        <div style={{ display: 'grid', gridTemplateColumns: '400px minmax(0, 1fr)', gap: 20, alignItems: 'start' }}>
+          <Panel view="unread" short />
+          <div className="col">
+            <p className="note" style={{ marginTop: 0 }}>Each row: the kind tile (32px, the icon carries the kind), the title (14/600 unread, 14/500 read), one or two lines of body (13px), and where it is from · when (12px). Unread rows add the blue NewDot at the left edge and a "Mark read" IconButton at the end.</p>
+            <p className="note">Keyboard: the rows are one tab stop — ↑ ↓ Home End move, Enter opens; Tab goes from a row to its Mark read, then to "Notification settings". Mark read leaves the panel open and moves focus to the next row.</p>
+            <p className="note">Times are in the viewer's zone: "4 min ago", "3 h ago" under a day, a date after ("Nov 15").</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="sec">
+        <p className="lbl">All — the last 30 days, one item of every kind in brief §8 (and the checkout's mention and late window), read and unread; nothing is ever deleted</p>
+        <Panel view="all" list={D.ALL_KINDS.concat(D.HISTORY)} tall width={460} />
+      </div>
+
+      <div className="sec">
+        <p className="lbl">Rows — unread, read, a group of three, a read group (NotificationItem)</p>
+        <div className="grid2">
+          {ROWS.map(([label, e]) => (
+            <div key={label}>
+              <p className="note" style={{ margin: '0 0 6px' }}>{label}</p>
+              <ul className="rows"><NotificationItem entry={e} now={D.NOW} timeZone={D.ZONE} active index={0} onOpen={noop} onMarkRead={noop} /></ul>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="sec">
+        <p className="lbl">Hover (surface-muted) · keyboard focus (the 2px ring, inset, so the list's edge never clips it)</p>
+        <div className="grid2">
+          <Force sel=".gt-notif" cls="is-hover"><ul className="rows"><NotificationItem entry={ROWS[0][1]} now={D.NOW} timeZone={D.ZONE} active index={0} onOpen={noop} onMarkRead={noop} /></ul></Force>
+          <Force sel=".gt-notif__main" cls="is-focus"><ul className="rows"><NotificationItem entry={ROWS[0][1]} now={D.NOW} timeZone={D.ZONE} active index={0} onOpen={noop} onMarkRead={noop} /></ul></Force>
+        </div>
+      </div>
+
+      <div className="sec">
+        <p className="lbl">Every kind — the tile (never colour alone: each type has its own icon; the tint only groups them), the words a screen reader hears before the title, where a row opens</p>
+        <KindTable />
+      </div>
+
+      <div className="sec">
+        <p className="lbl">Long values — a 100-character title, a 60-character class, a long team name, a long unbroken URL: two lines each, the "where" line ellipsed, nothing widens the panel</p>
+        <Panel view="unread" list={D.LONG} />
+      </div>
+
+      <div className="sec">
+        <p className="lbl">Loading (four Skeleton rows, aria-busy) · Failed (EmptyState error, Try again) — at 360px here; the panel is 400 in the app</p>
+        <div className="grid2">
+          <Panel status="loading" width={360} />
+          <Panel status="failed" width={360} />
+        </div>
+      </div>
+      <div className="sec">
+        <p className="lbl">Empty Unread — "You're all caught up", with Show all · Empty All — nothing in 30 days</p>
+        <div className="grid2">
+          <Panel view="unread" list={D.HISTORY} width={360} />
+          <Panel view="all" list={[]} width={360} />
+        </div>
+      </div>
+
+      <div className="sec">
+        <p className="lbl">Live — the bell in the header. Open it, mark a row read, Mark all read; "Add a notification" raises the count, and the polite region speaks once</p>
+        <LiveBell />
+      </div>
+
+      <div className="sec">
+        <p className="lbl">Phone — the panel is a sheet pinned under the header (8px margins), 44px rows and targets · Unread · All</p>
+        <div className="row" style={{ alignItems: 'flex-start' }}>
+          <iframe className="phone" src="notifications.card.html?phone" height="760" title="Notifications at phone width, Unread" />
+          <iframe className="phone" src="notifications.card.html?phone&view=all" height="760" title="Notifications at phone width, All" />
+        </div>
+      </div>
+    </div>
+  );
+}
+if (PHONE) document.body.classList.add('is-phone');
+ReactDOM.createRoot(document.getElementById('gt-gallery')).render(PHONE ? <Phone /> : <Demo />);
+</script>
+</body>
+</html>

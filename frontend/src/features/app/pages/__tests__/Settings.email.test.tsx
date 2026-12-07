@@ -162,6 +162,32 @@ describe('Settings — Email', () => {
       expect(note.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
+    it('names only the category still to come once the other is being sent', async () => {
+      vi.mocked(api.getEmailPreferences).mockResolvedValue({
+        preferences: [{ ...REMINDERS, sending: true }, { ...DIGESTS, sending: false }],
+      });
+      await openEmailSection();
+      await screen.findByRole('switch', { name: 'Deadline reminders' });
+
+      const note = screen.getByText(
+        'Unread message digests are coming soon. What you choose here will apply when they start.',
+      );
+      expect(note).toHaveClass('settings-modal__section-subtitle');
+      expect(screen.queryByText(COMING_SOON)).not.toBeInTheDocument();
+    });
+
+    it('says nothing is coming once every category is being sent', async () => {
+      vi.mocked(api.getEmailPreferences).mockResolvedValue({
+        preferences: [{ ...REMINDERS, sending: true }, { ...DIGESTS, sending: true }],
+      });
+      await openEmailSection();
+      const intro = await screen.findByText(INTRO);
+      await screen.findByRole('switch', { name: 'Deadline reminders' });
+
+      expect(screen.queryByText(/coming soon/)).not.toBeInTheDocument();
+      expect(intro.nextElementSibling).toBe(reminders().closest('ul'));
+    });
+
     it('marks Email as the current section and leaves out the profile form and its Save button', async () => {
       await openEmailSection();
       await screen.findByRole('switch', { name: 'Deadline reminders' });

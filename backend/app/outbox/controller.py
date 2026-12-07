@@ -9,7 +9,9 @@ Each email is one ``email_outbox`` row (one recipient). Its ``status`` moves:
   temporary failure (``BACKOFF_SECONDS``); or ``failed`` (the mail server refused the address,
   the row was tried ``MAX_ATTEMPTS`` times, or it could not be built); or ``skipped`` (the
   address is suppressed, the recipient switched the category off, the email is no longer
-  relevant).
+  relevant, or its kind's ``refresh`` gave another reason, such as a reminder that went out
+  with another row of its batch). A kind's ``refresh`` may also hold a row back (``Wait``): it
+  goes back to ``pending``, due later, its attempt not spent.
 
 Every attempt counts toward ``attempts``, so ``attempts`` names the lease: each write a
 dispatcher makes about a row it leased checks both ``status = 'sending'`` and the ``attempts``
@@ -62,7 +64,7 @@ from app.core.db import MISSING_TABLE_CODES, get_client
 from app.core.errors import DatabaseError, DatabaseUnavailableError
 from app.notifications import controller as notifications
 from app.outbox import preferences
-from app.outbox.kinds import Kind, RenderContext, get_kind
+from app.outbox.kinds import Kind, RenderContext, Skip, Wait, get_kind
 from app.utils import email_transport
 from app.utils.email_transport import (
     EmailDeliveryError,
@@ -88,6 +90,8 @@ SEND_MARGIN_SECONDS = 120
 CLAIM_BATCH = 10
 #: How long a pause holds the outbox (see the module docstring).
 PAUSE_SECONDS = 300
+#: The soonest a row a kind's ``refresh`` holds back (``Wait``) is due again.
+WAIT_AT_LEAST_SECONDS = 60
 #: The table (PGRST205/42P01) or the claim function (PGRST202/42883) does not exist yet.
 OUTBOX_MISSING_CODES = MISSING_TABLE_CODES | {"PGRST202", "42883"}
 
@@ -288,9 +292,9 @@ def dispatch_tick(*, budget_seconds: float) -> dict[str, int | bool]:
     Never raises for a single row; a claim that fails for another reason is raised.
 
     Returns:
-        Counts: ``expanded`` (scheduled jobs the producers turned into rows, not the rows),
-        ``claimed``, ``sent``, ``retried``, ``failed``, ``skipped`` (rows), and the flags
-        ``unavailable`` and ``paused``.
+        Counts: ``expanded`` (what the producers queued: invite jobs turned into rows, and the
+        reminder and digest rows), ``claimed``, ``sent``, ``retried``, ``failed``, ``skipped``
+        (rows), and the flags ``unavailable`` and ``paused``.
     """
     deadline = _monotonic() + budget_seconds
     counts: dict[str, int | bool] = {
@@ -395,13 +399,19 @@ def _producers() -> tuple[Callable[[Any, float], int], ...]:
     """Jobs that turn scheduled work into outbox rows at the start of each tick.
 
     Each is called with the client and the tick's deadline on the ``_monotonic`` clock, returns
-    how many jobs it turned into rows, and may raise ``OutboxUnavailable``. There is one: the
-    scheduled class invites (``app.outbox.invite_jobs``).
+    how many jobs it turned into rows, and may raise ``OutboxUnavailable``. In order: the
+    scheduled class invites (``app.outbox.invite_jobs``), then the deadline reminders
+    (``app.outbox.reminders``) and the unread message digests (``app.outbox.digests``), each of
+    which does nothing while its setting is off and runs at most every few minutes.
     """
-    # Imported here, not at the top: invite_jobs imports this module.
-    from app.outbox import invite_jobs
+    # Imported here, not at the top: each of them imports this module.
+    from app.outbox import digests, invite_jobs, reminders
 
-    return (invite_jobs.expand_due_invite_jobs,)
+    return (
+        invite_jobs.expand_due_invite_jobs,
+        reminders.queue_due_reminders,
+        digests.queue_due_digests,
+    )
 
 
 def _claim(client) -> list[dict] | None:
@@ -512,6 +522,19 @@ def _deliver_row(
             if not relevant:
                 _finish(client, row, "skipped", "no longer relevant")
                 return "skipped"
+        if kind.refresh is not None:
+            try:
+                fresh = kind.refresh(client, row)
+            except DatabaseUnavailableError as err:
+                return _pause_for_check(client, row, "relevance", err)
+            except Exception as err:  # as for still_relevant: only this row waits
+                return _retry_later(client, row, kind, err, exc_info=True)
+            if isinstance(fresh, Skip):
+                _finish(client, row, "skipped", fresh.reason)
+                return "skipped"
+            if isinstance(fresh, Wait):
+                return _wait(client, row, fresh)
+            row = {**row, "payload": fresh}
         message = _message(kind, row, suppressed)
     except Exception as err:
         return _on_error(client, row, kind, err)
@@ -618,6 +641,24 @@ def _pause_row(
         },
     )
     return _PAUSED
+
+
+def _wait(client, row: Mapping[str, Any], wait: Wait) -> str:
+    """Put a row its kind holds back (``Wait``) back in the queue, due at ``wait.until`` (a minute
+    from now at the soonest), its attempt not spent. Returns "queued"."""
+    due = max(wait.until, _now() + timedelta(seconds=WAIT_AT_LEAST_SECONDS))
+    _record(
+        client,
+        row,
+        {
+            "status": "pending",
+            "attempts": max(_attempts(row) - 1, 0),
+            "next_attempt_at": due.isoformat(),
+            "locked_until": None,
+            "last_error": wait.reason,
+        },
+    )
+    return "queued"
 
 
 def _retry_later(

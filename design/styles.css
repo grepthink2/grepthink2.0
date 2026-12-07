@@ -25,4 +25,6 @@
 @import url('./components/schedule/schedule.css');
 @import url('./components/finalreviews/finalreviews.css');
 @import url('./components/releases/releases.css');
+@import url('./components/notifications/notifications.css');
+@import url('./components/people/people.css');
 @import url('./components/marketing/marketing.css');

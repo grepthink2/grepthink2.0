@@ -263,3 +263,23 @@
   .gt-skeleton { animation: none; }
   .gt-card--interactive, .gt-stat-card--clickable, .gt-progress__fill, .gt-tooltip__bubble, .gt-tag__remove, .gt-table__sort, .gt-table__open { transition: none; }
 }
+
+/* ── PersonLink + PersonHoverCard (2026-11-19, profile pages) — a person's name as the link to /app/people/:userId, and the small
+   card its pointer hover opens. The name keeps the text's own colour (never the accent blue): `inline` (inside a sentence) keeps a
+   quiet underline at rest, so it is not told apart by colour alone; `plain` (a table cell, a list row, a heading) underlines on
+   hover and focus. The card is a Popover `sm` (radius 7) holding a 48px avatar, two lines and "View profile". ── */
+.gt-person-link { color: inherit; font: inherit; text-decoration: none; text-underline-offset: 3px; text-decoration-thickness: 1px; border-radius: 2px; cursor: pointer; overflow-wrap: anywhere; }
+.gt-person-link--inline { text-decoration: underline; text-decoration-color: var(--gt-border-strong); }
+.gt-person-link:hover { text-decoration: underline; text-decoration-color: currentColor; }
+.gt-person-link:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); text-decoration: underline; }
+.gt-person-link-wrap { display: inline-flex; max-width: 100%; vertical-align: baseline; }
+.gt-person-link__popover { width: 280px; max-width: calc(100vw - 16px); }
+.gt-person-card { display: flex; flex-direction: column; gap: 10px; padding: 6px; font-family: var(--gt-font-sans); text-align: left; }
+.gt-person-card__top { display: flex; align-items: center; gap: 12px; }
+.gt-person-card__text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gt-person-card__name { margin: 0; font-size: 15px; font-weight: var(--gt-weight-semibold); line-height: var(--gt-leading-snug); color: var(--gt-text-primary); overflow-wrap: anywhere; }
+.gt-person-card__line { margin: 0; font-size: var(--gt-text-caption); line-height: var(--gt-leading-snug); color: var(--gt-text-secondary); overflow-wrap: anywhere; }
+.gt-person-card__view { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 2px; border-radius: 3px; font-size: 13px; font-weight: var(--gt-weight-medium); color: var(--gt-primary); text-decoration: none; }
+.gt-person-card__view:hover { color: var(--gt-primary-hover); text-decoration: underline; text-underline-offset: 3px; }
+.gt-person-card__view:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); }
+.gt-person-card__view svg { flex-shrink: 0; }

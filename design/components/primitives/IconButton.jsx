@@ -12,6 +12,8 @@ import { useTooltipDismiss } from '../display/Tooltip.jsx';
  * codebase, PR #259). `tooltip={false}` drops the wrapper too.
  * The × of a modal or drawer is `<IconButton ariaLabel="Close">`; dismissing an alert, toast or
  * banner is "Dismiss"; removing a chip is "Remove {name}".
+ * `variant="raised"` (2026-11-19) is the app header's surface (white, the card shadow, the canvas grey on hover and while
+ * `aria-expanded`): the bell, so it matches SearchTrigger and the ProfileMenu button (navigation/HeaderActions).
  */
 export function IconButton({
   children,

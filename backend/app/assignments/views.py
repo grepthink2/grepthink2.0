@@ -131,6 +131,14 @@ def get_tsrs_about_user(
     return {"tsrs": entries}
 
 
+def get_assignment(
+    assignment_id: UUID,
+    user_id: str = Depends(require_user),
+):
+    """One assignment by its id, with the caller's teams in its class for a TSR."""
+    return controller.get_assignment(user_id=user_id, assignment_id=assignment_id)
+
+
 def get_assignments(
     class_id: UUID = Query(..., description="Class ID to fetch assignments for"),
     user_id: str = Depends(require_user),

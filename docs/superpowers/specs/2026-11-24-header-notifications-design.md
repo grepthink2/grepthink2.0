@@ -366,3 +366,27 @@ Accepted as it is: **names are live.** A notification written before someone lef
 stays theirs, and now shows that class's, team's and actor's current name and photo, where before
 it showed only the text frozen when it was written. Nothing is shown that the reader could not see
 when the notification was written. Closing it would cost an enrollment read on every page.
+
+**2026-12-07, while building pull request 2.** Decisions the text left open, recorded here; sections 6.x
+read with them:
+
+- **A fold counts its new messages, and drops "new" once read.** While any row of a fold (or a single
+  row) is unread, its title counts the unread rows' messages only: "2 new messages in Trailhead", and one
+  new message among read ones keeps that message's own title ("New message from Ravi Patel"). Once all of
+  it is read, the title counts every message without "new": "5 messages in Trailhead". This narrows
+  section 6.4's "their counts added" to the read fold.
+- **Mark all read is optimistic too**, like a row: everything turns read at once; if the request fails
+  the rows come back, a toast says "Couldn't mark them read", and the list is asked for again (the count
+  covered rows not loaded).
+- **First pages are read one at a time.** Each first page writes the profile and roster reminders
+  (section 5.4), so the client never has two in flight: a Realtime change, the bell opening and a view's
+  first load queue behind each other, and a view already waiting is asked for once.
+- **A reload keeps what is loaded.** A Realtime change asks for as many rows as each loaded view shows
+  (30 to 100) and keeps the rows loaded past that, so a long list is not cut short.
+- **A next page that fails waits for "Load more"** at the end of the list, instead of being asked for
+  again as the end stays in view.
+- **The panel opens on Unread** each time; within one opening each view keeps its scroll position and
+  active row.
+- **The bell's name, cap and announcement are their own module** (`bellModel.ts`, re-exported by the
+  model), so the entry chunk holds the bell and not the panel's model, which the bundler would otherwise
+  move there as a module both share.

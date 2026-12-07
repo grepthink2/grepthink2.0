@@ -18,7 +18,7 @@
 /* ── SearchTrigger (replaces .app-header__search-bar) ──────── */
 .gt-search-trigger {
   display: inline-flex; align-items: center; gap: 10px;
-  width: 250px; height: 37px; padding: 0 10px 0 12px; box-sizing: border-box;
+  width: 250px; height: 36px; padding: 0 10px 0 12px; box-sizing: border-box; /* 36px: the header family's height (was 37) */
   border: 1px solid transparent; border-radius: var(--gt-radius-sm);
   background: var(--gt-surface); box-shadow: var(--gt-shadow-card);
   color: var(--gt-text-secondary); font-family: var(--gt-font-sans); font-size: var(--gt-text-body); font-weight: var(--gt-weight-medium);
@@ -30,8 +30,13 @@
 .gt-search-trigger__icon { display: inline-flex; color: var(--gt-text-secondary); flex-shrink: 0; }
 .gt-search-trigger__label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gt-search-trigger__keys { display: inline-flex; gap: 3px; }
-.gt-search-trigger--icon { width: 40px; height: 40px; padding: 0; justify-content: center; }
+.gt-search-trigger--icon { width: 36px; height: 36px; padding: 0; justify-content: center; }
 .gt-search-trigger--icon .gt-search-trigger__label, .gt-search-trigger--icon .gt-search-trigger__keys { display: none; }
+/* Phones (the header's breakpoint, 768px): the icon-only form at the header family's 44px — the codebase's search.scss rule, 40 → 44. */
+@media (max-width: 768px) {
+  .gt-search-trigger { width: 44px; min-width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .gt-search-trigger__label, .gt-search-trigger__keys { display: none; }
+}
 
 .gt-search-field--full { max-width: none; }
 

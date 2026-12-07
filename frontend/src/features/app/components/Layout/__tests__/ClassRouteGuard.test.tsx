@@ -67,14 +67,31 @@ describe('ClassRouteGuard', () => {
   );
 
   it('guards a detail page by its list', () => {
-    ctx.role = 'instructor';
-    const { unmount } = renderAt('/app/assignments/a1');
-    expect(page()).toBe('/app/dashboard');
+    ctx.role = 'student';
+    const { unmount } = renderAt('/app/modules/feedback/f1');
+    expect(page()).toBe('/app/my-project');
     unmount();
 
     ctx.role = 'ta';
     renderAt('/app/modules/tsr/t1');
     expect(page()).toBe('/app/ta-meetings');
+  });
+
+  it.each([
+    ['an instructor of the selected class', { id: 'c1' }, 'instructor' as const],
+    ['no class selected', null, null],
+    ['the classes still loading', null, undefined],
+  ])('lets an assignment opened by its id through with %s: it selects its own class', (_case, cls, role) => {
+    ctx.selectedClass = cls;
+    ctx.role = role;
+    renderAt('/app/assignments/a1');
+    expect(page()).toBe('/app/assignments/a1');
+  });
+
+  it('still guards the assignments list by the selected class', () => {
+    ctx.role = 'instructor';
+    renderAt('/app/assignments');
+    expect(page()).toBe('/app/dashboard');
   });
 
   it('sends class pages to My Classes when no class is selected', () => {

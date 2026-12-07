@@ -128,14 +128,26 @@ def is_enabled(client, user_id: str | None, category: str | None) -> bool:
     return bool(rows[0].get("enabled")) if rows else True
 
 
+def is_sending(category: str) -> bool:
+    """Whether GrepThink sends ``category``'s emails at all: its setting
+    (``EMAIL_DEADLINE_REMINDERS``, ``EMAIL_MESSAGE_DIGESTS``) is on. Read on every call."""
+    switches = {
+        "reminders": settings.EMAIL_DEADLINE_REMINDERS,
+        "digests": settings.EMAIL_MESSAGE_DIGESTS,
+    }
+    return bool(switches.get(category))
+
+
 def preferences_payload(prefs: Mapping[str, bool]) -> list[dict]:
-    """``prefs`` as the list an API answers with: every category, in order, with its text."""
+    """``prefs`` as the list an API answers with: every category, in order, with its text, and
+    whether its emails are sent yet (``sending``), so Settings can say which are still to come."""
     return [
         {
             "category": category,
             "label": label,
             "description": description,
             "enabled": prefs.get(category, True),
+            "sending": is_sending(category),
         }
         for category, (label, description) in CATEGORIES.items()
     ]

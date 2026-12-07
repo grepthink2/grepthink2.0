@@ -253,7 +253,7 @@
             "kind": "tsr",
             "class_name": "CSE 115A",
             "team_name": "Team Falcon",
-            "due_at": "Thursday, Oct 8, 11:59 PM PT",
+            "due_at": "Thursday, Oct 8, 11:59 PM PDT",
             "when": "tonight",
             "late_until": null,
             "late_when": null,
@@ -272,7 +272,7 @@
             "kind": "tsr",
             "class_name": "CSE 115A",
             "team_name": "Team Falcon",
-            "due_at": "Friday, Oct 9, 11:59 PM PT",
+            "due_at": "Friday, Oct 9, 11:59 PM PDT",
             "when": "tomorrow",
             "late_until": null,
             "late_when": null,
@@ -291,7 +291,7 @@
             "kind": "tsr",
             "class_name": "CSE 115A",
             "team_name": "Team Falcon",
-            "due_at": "Thursday, Oct 8, 11:59 PM PT",
+            "due_at": "Thursday, Oct 8, 11:59 PM PDT",
             "when": "tonight",
             "late_until": null,
             "late_when": null,
@@ -302,7 +302,7 @@
             "kind": "feedback",
             "class_name": "CSE 115A",
             "team_name": null,
-            "due_at": "Friday, Oct 9, 5:00 PM PT",
+            "due_at": "Friday, Oct 9, 11:59 PM PDT",
             "when": "tomorrow",
             "late_until": null,
             "late_when": null,
@@ -313,7 +313,7 @@
             "kind": "interest_form",
             "class_name": "CSE 183",
             "team_name": null,
-            "due_at": "Saturday, Oct 10, 11:59 PM PT",
+            "due_at": "Saturday, Oct 10, 11:59 PM PDT",
             "when": "Saturday",
             "late_until": null,
             "late_when": null,
@@ -332,10 +332,10 @@
             "kind": "tsr",
             "class_name": "CSE 115A",
             "team_name": "Team Falcon",
-            "due_at": "Thursday, Oct 8, 11:59 PM PT",
+            "due_at": "Thursday, Oct 8, 11:59 PM PDT",
             "when": "tonight",
-            "late_until": "Saturday, Oct 10, 11:59 PM PT",
-            "late_when": "Saturday",
+            "late_until": "Saturday, Oct 10, 11:59 PM PDT",
+            "late_when": "tonight",
             "link": "https://www.grepthink2.com/app/assignments/a1"
           }
         ]
@@ -354,7 +354,7 @@
             "kind": "direct",
             "unread_count": 2,
             "latest_sender": "Ashton Liu",
-            "latest_at": "today 3:40 PM PT",
+            "latest_at": "today 3:40 PM PDT",
             "mentions_you": false,
             "link": "https://www.grepthink2.com/app/messages/c2"
           }
@@ -372,7 +372,7 @@
             "kind": "team",
             "unread_count": 6,
             "latest_sender": "Priya Raman",
-            "latest_at": "today 4:12 PM PT",
+            "latest_at": "today 4:12 PM PDT",
             "mentions_you": false,
             "link": "https://www.grepthink2.com/app/messages/c1"
           },
@@ -381,7 +381,7 @@
             "kind": "direct",
             "unread_count": 2,
             "latest_sender": "Ashton Liu",
-            "latest_at": "today 3:40 PM PT",
+            "latest_at": "today 3:40 PM PDT",
             "mentions_you": false,
             "link": "https://www.grepthink2.com/app/messages/c2"
           },
@@ -390,7 +390,7 @@
             "kind": "class",
             "unread_count": 4,
             "latest_sender": "Dana Whitfield",
-            "latest_at": "today 1:05 PM PT",
+            "latest_at": "today 1:05 PM PDT",
             "mentions_you": false,
             "link": "https://www.grepthink2.com/app/messages/c3"
           },
@@ -399,7 +399,7 @@
             "kind": "team",
             "unread_count": 3,
             "latest_sender": "Mateo Alvarez",
-            "latest_at": "today 11:30 AM PT",
+            "latest_at": "today 11:30 AM PDT",
             "mentions_you": true,
             "link": "https://www.grepthink2.com/app/messages/c4"
           },
@@ -408,7 +408,7 @@
             "kind": "direct",
             "unread_count": 1,
             "latest_sender": "Noor Haddad",
-            "latest_at": "yesterday 9:48 PM PT",
+            "latest_at": "yesterday 9:48 PM PDT",
             "mentions_you": false,
             "link": "https://www.grepthink2.com/app/messages/c5"
           }
@@ -426,7 +426,7 @@
             "kind": "team",
             "unread_count": 6,
             "latest_sender": "Priya Raman",
-            "latest_at": "today 4:12 PM PT",
+            "latest_at": "today 4:12 PM PDT",
             "mentions_you": false,
             "link": "https://www.grepthink2.com/app/messages/c1"
           },
@@ -435,7 +435,7 @@
             "kind": "direct",
             "unread_count": 2,
             "latest_sender": "Ashton Liu",
-            "latest_at": "today 3:40 PM PT",
+            "latest_at": "today 3:40 PM PDT",
             "mentions_you": false,
             "link": "https://www.grepthink2.com/app/messages/c2"
           },
@@ -444,7 +444,7 @@
             "kind": "class",
             "unread_count": 4,
             "latest_sender": "Dana Whitfield",
-            "latest_at": "today 1:05 PM PT",
+            "latest_at": "today 1:05 PM PDT",
             "mentions_you": false,
             "link": "https://www.grepthink2.com/app/messages/c3"
           },
@@ -453,7 +453,7 @@
             "kind": "team",
             "unread_count": 3,
             "latest_sender": "Mateo Alvarez",
-            "latest_at": "today 11:30 AM PT",
+            "latest_at": "today 11:30 AM PDT",
             "mentions_you": true,
             "link": "https://www.grepthink2.com/app/messages/c4"
           },
@@ -462,7 +462,7 @@
             "kind": "direct",
             "unread_count": 1,
             "latest_sender": "Noor Haddad",
-            "latest_at": "yesterday 9:48 PM PT",
+            "latest_at": "yesterday 9:48 PM PDT",
             "mentions_you": false,
             "link": "https://www.grepthink2.com/app/messages/c5"
           }

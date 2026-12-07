@@ -1,4 +1,4 @@
-<!-- @dsCard group="Components" viewport="760x900" name="Primitives — Buttons" subtitle="Button (6 variants × default, hover, focus, pressed, disabled, busy), sizes, link, IconButton + tooltip, phone 44px" -->
+<!-- @dsCard group="Components" viewport="760x900" name="Primitives — Buttons" subtitle="Button (6 variants × default, hover, focus, pressed, disabled, busy), sizes, link, IconButton + tooltip, IconButton raised (the header bell), phone 44px" -->
 <!doctype html>
 <html>
 <head>
@@ -14,12 +14,13 @@
 <body>
 <div id="root"></div>
 <script type="text/babel">
-const { Button, IconButton } = window.GrepThinkDesignSystem_36e7e3;
+const { Button, IconButton, UnreadBadge } = window.GrepThinkDesignSystem_36e7e3;
 const PHONE = new URLSearchParams(location.search).has('phone');
 const I = ({ d, s = 16 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
 const Plus = () => <I d={<path d="M12 5v14M5 12h14" />} />;
 const Trash = () => <I s={14} d={<><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></>} />;
 const X = () => <I s={18} d={<path d="M18 6 6 18M6 6l12 12" />} />;
+const Bell = () => <I s={18} d={<><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></>} />;
 const More = () => <I d={<><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></>} />;
 const Bold = () => <I s={14} d={<path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8" />} />;
 const VARIANTS = [['primary', 'Save changes', 'Saving…'], ['secondary', 'Duplicate', 'Copying…'], ['outline', 'Cancel', 'Exporting…'], ['ghost', 'View all', 'Loading…'], ['danger', 'Delete', 'Deleting…'], ['danger-ghost', 'Remove', 'Removing…']];
@@ -89,6 +90,19 @@ function Demo() {
           <IconButton ariaLabel="Close" size="lg"><X /></IconButton>
         </div>
         <p className="note">Canonical names: "Close" (modal / drawer ×, md ghost) · "Dismiss" (alert, toast, banner) · "Remove {name}" (chip).</p>
+      </div>
+
+      <div className="sec">
+        <p className="lbl">IconButton raised (2026-11-19) — the app header's surface for the bell: default · hover · open (aria-expanded) · focus · disabled · with the unread count (9+)</p>
+        <div className="panel row">
+          <IconButton variant="raised" ariaLabel="Notifications"><Bell /></IconButton>
+          <IconButton variant="raised" ariaLabel="Hover" className="is-hover" tooltip={false}><Bell /></IconButton>
+          <IconButton variant="raised" ariaLabel="Open" aria-expanded="true" tooltip={false}><Bell /></IconButton>
+          <IconButton variant="raised" ariaLabel="Focus" className="is-focus" tooltip={false}><Bell /></IconButton>
+          <IconButton variant="raised" ariaLabel="Notifications" disabled><Bell /></IconButton>
+          <span className="gt-notifications-bell"><IconButton variant="raised" className="gt-notifications-bell__button" ariaLabel="Notifications, 12 unread" tooltip="Notifications" tooltipSide="bottom"><Bell /><UnreadBadge count={12} max={9} className="gt-notifications-bell__count" /></IconButton></span>
+        </div>
+        <p className="note">On white, as on the app header, beside SearchTrigger and the ProfileMenu button (navigation/HeaderActions, header.card.html). 36px (md); 44px on phones.</p>
       </div>
 
       <div className="sec">
