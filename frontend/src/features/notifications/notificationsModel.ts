@@ -11,9 +11,6 @@ export type NotificationView = 'unread' | 'all';
 
 /** How far back All reaches (the server's window). */
 export const NOTIFICATION_WINDOW_DAYS = 30;
-/** The bell's badge shows "9+" past this; its name carries the real number. */
-export const NOTIFICATION_UNREAD_CAP = 9;
-
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
@@ -56,23 +53,9 @@ export function kindOf(type: string): NotificationKind {
 
 export const isUnread = (n: Pick<ApiNotification, 'read_at'>): boolean => !n.read_at;
 
-/* ── The bell ─────────────────────────────────────────────────────────────── */
-
-/** The bell's name: "Notifications", or "Notifications, 12 unread" with the real number. */
-export function bellLabel(unreadCount: number): string {
-  return unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications';
-}
-
-/**
- * What the bell's polite live region says when the count rose between two reads: "1 new
- * notification", "3 new notifications". Null on the first read (`previous` null), and when the count
- * fell or stayed.
- */
-export function announcement(previous: number | null, next: number): string | null {
-  if (previous == null || next <= previous) return null;
-  const added = next - previous;
-  return added === 1 ? '1 new notification' : `${added} new notifications`;
-}
+// The bell's own logic lives in bellModel.ts, apart, so the app's first download (which holds the bell
+// but not the panel) does not carry the rest of this module.
+export { NOTIFICATION_UNREAD_CAP, announcement, bellLabel } from './bellModel';
 
 /* ── Time, in the viewer's zone ───────────────────────────────────────────── */
 
