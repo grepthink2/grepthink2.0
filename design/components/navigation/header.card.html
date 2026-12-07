@@ -1,0 +1,138 @@
+<!-- @dsCard group="Components" viewport="840x1500" name="Header — bell · search · profile" subtitle="HeaderActions: NotificationsBell, SearchTrigger and ProfileMenu as one family (36px, radius 7, the card surface, 18px icons) at no unread, 1, 9 and 9+; hover, open and focus on each; the panel open; phone (44px, the sheet)" -->
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="../../frontend/src/index.css"> <!-- the app's base styles (box-sizing, line-height, the global button rule), so the gallery renders like the app -->
+<link rel="stylesheet" href="../gallery.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="../../_ds_bundle.js"></script>
+<!-- In the Design System artifact the bundle is components/bundle.js; load it there when the export's root copy is absent. -->
+<script>window.GrepThinkDesignSystem_36e7e3 || document.write('<script src="../bundle.js"><\/script>');</script>
+<!-- The round's sources, compiled: inert once _ds_bundle.js carries NotificationsBell. -->
+<script src="../notifications/notificationsRound.js"></script>
+<script src="../notifications/notificationsData.js"></script>
+<script src="../people/peopleData.js"></script>
+<style>
+  /* gallery-only: a header strip like the app's (Layout/Header.scss: white, 64px, 24px sides; 16px and the hamburger at ≤ 768px) */
+  .hdr { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; padding: 0 24px; background: var(--gt-surface); border-radius: var(--gt-radius-md); box-shadow: 0 0 0 1px var(--gt-border-subtle); }
+  .hdr__title { flex: 1; min-width: 0; margin: 0; padding-left: 8px; font-size: 20px; font-weight: 600; color: var(--gt-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hdr__menu { display: none; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; background: none; color: var(--gt-text-secondary); }
+  .hdr__menu svg { flex-shrink: 0; }
+  .hdr-stack { display: flex; flex-direction: column; gap: 12px; }
+  .stage--panel { height: 680px; padding: 0; background: var(--gt-canvas); }
+  .stage--panel .hdr { border-radius: 0; box-shadow: none; }
+  .spec { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+  .spec div { padding: 10px 12px; border-radius: var(--gt-radius-sm); background: var(--gt-surface-muted); font-size: 11.5px; line-height: 1.5; color: var(--gt-text-secondary); }
+  .spec b { display: block; margin-bottom: 2px; font-size: 12px; color: var(--gt-text-primary); }
+  body.is-phone .hdr { padding: 0 16px; gap: 8px; border-radius: 0; }
+  body.is-phone .hdr__menu { display: inline-flex; flex-shrink: 0; }
+  body.is-phone .hdr__title { padding-left: 0; font-size: 18px; }
+</style>
+</head>
+<body>
+<div id="gt-gallery"></div>
+<script type="text/babel" data-presets="react">
+const { HeaderActions, NotificationsBell, SearchTrigger, ProfileMenu } = window.GrepThinkDesignSystem_36e7e3;
+const D = window.GT_NOTIFICATIONS;
+const q = new URLSearchParams(location.search);
+const PHONE = q.has('phone');
+const OPEN = q.has('open');
+const Burger = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>;
+
+/* Gallery-only: forced looks on the controls inside (hover, focus, open) — the live ones are a mouse or a Tab away. */
+function Force({ sel, cls, attr, children }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    ref.current.querySelectorAll(sel).forEach((el) => {
+      if (cls) el.classList.add(...cls.split(' '));
+      if (attr) Object.entries(attr).forEach(([k, v]) => el.setAttribute(k, v));
+    });
+  });
+  return <div ref={ref} style={{ display: 'contents' }}>{children}</div>;
+}
+
+function Bar({ count = 0, open = false, title = 'Home', avatar = false }) {
+  const [list, setList] = React.useState(() => D.withUnread(D.forRole('student'), count));
+  const markRead = (e) => setList((l) => l.map((n) => (e.ids.includes(n.id) && !n.read_at ? { ...n, read_at: D.NOW } : n)));
+  const markAll = () => setList((l) => l.map((n) => (n.read_at ? n : { ...n, read_at: D.NOW })));
+  return (
+    <div className="hdr">
+      <button type="button" className="hdr__menu" aria-label="Open menu"><Burger /></button>
+      <h1 className="hdr__title">{title}</h1>
+      <HeaderActions>
+        <NotificationsBell notifications={list} now={D.NOW} timeZone={D.ZONE} defaultOpen={open}
+          onOpen={markRead} onMarkRead={markRead} onMarkAllRead={markAll} onRetry={() => {}} onSettings={() => {}} />
+        <SearchTrigger onOpen={() => {}} />
+        <ProfileMenu name="Maya Chen" avatarUrl={avatar ? undefined : undefined} onSettings={() => {}} onWhatsNew={() => {}} onLogout={() => {}} />
+      </HeaderActions>
+    </div>
+  );
+}
+
+function Phone() {
+  if (OPEN) return <div className="stage stage--panel" style={{ height: 720, borderRadius: 0 }}><Bar count={12} open title="Home" /></div>;
+  return (
+    <div className="hdr-stack st">
+      <p className="lbl">Phone (390px) · 44 × 44 each · no unread · 1 · 9 · 9+</p>
+      {[0, 1, 9, 12].map((c) => <Bar key={c} count={c} title="Home" />)}
+      <p className="lbl">Focus on each control</p>
+      <Force sel=".gt-notifications-bell__button, .gt-search-trigger, .gt-profile-menu__button" cls="is-focus"><Bar count={3} title="Trailhead" /></Force>
+    </div>
+  );
+}
+
+function Demo() {
+  return (
+    <div className="st">
+      <div className="sec">
+        <p className="lbl">One family — 36px tall, radius 7, white with the card shadow, 18px outline icons · no unread · 1 · 9 · 12 (shown as 9+)</p>
+        <div className="hdr-stack">{[0, 1, 9, 12].map((c) => <Bar key={c} count={c} />)}</div>
+        <div className="spec">
+          <div><b>Bell</b>IconButton <code>raised</code> md · 36 × 36 · lucide Bell 18 · UnreadBadge max 9 on the corner, ringed white</div>
+          <div><b>Search</b>SearchTrigger · 250 × 36 (was 37) · Search 18 · ⌘K keycaps</div>
+          <div><b>Profile</b>ProfileMenu button · 36 tall (was 40) · avatar 28 inset 4 · User 18 · chevron 16</div>
+          <div><b>Group</b>HeaderActions · gap 12 · 8 on phones · all three 44 × 44 at ≤ 768px</div>
+        </div>
+      </div>
+
+      <div className="sec">
+        <p className="lbl">Hover — the canvas grey on each</p>
+        <Force sel=".gt-notifications-bell__button, .gt-search-trigger, .gt-profile-menu__button" cls="is-hover"><Bar count={3} /></Force>
+      </div>
+      <div className="sec">
+        <p className="lbl">Open — the bell's panel or the profile menu is up (aria-expanded): the same grey, so the open control reads as pressed</p>
+        <Force sel=".gt-notifications-bell__button, .gt-profile-menu__button" attr={{ 'aria-expanded': 'true' }}><Bar count={3} /></Force>
+      </div>
+      <div className="sec">
+        <p className="lbl">Focus — the 2px blue ring over the card shadow, on each control</p>
+        <Force sel=".gt-notifications-bell__button" cls="is-focus"><Bar count={3} /></Force>
+        <div style={{ height: 10 }} />
+        <Force sel=".gt-search-trigger" cls="is-focus"><Bar count={3} /></Force>
+        <div style={{ height: 10 }} />
+        <Force sel=".gt-profile-menu__button" cls="is-focus"><Bar count={3} /></Force>
+      </div>
+
+      <div className="sec">
+        <p className="lbl">The panel open (live: ↑ ↓ move, Enter opens, Esc closes and returns focus to the bell, "Mark read" keeps the panel open)</p>
+        <div className="stage stage--panel"><Bar count={9} open /></div>
+      </div>
+
+      <div className="sec">
+        <p className="lbl">Phone width — 44 × 44 each; the search trigger is its icon, the profile button its avatar; the panel is a sheet under the header</p>
+        <div className="row" style={{ alignItems: 'flex-start' }}>
+          <iframe className="phone" src="header.card.html?phone" height="520" title="The header at phone width" />
+          <iframe className="phone" src="header.card.html?phone&open" height="720" title="The notifications sheet at phone width" />
+        </div>
+      </div>
+    </div>
+  );
+}
+if (PHONE) document.body.classList.add('is-phone');
+ReactDOM.createRoot(document.getElementById('gt-gallery')).render(PHONE ? <Phone /> : <Demo />);
+</script>
+</body>
+</html>
