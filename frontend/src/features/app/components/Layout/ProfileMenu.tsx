@@ -1,6 +1,6 @@
 import { startTransition, useCallback, useId, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, Eye, Info, LogOut, Settings, User } from 'lucide-react';
+import { ChevronDown, Eye, Info, LogOut, Settings, User, UserRound } from 'lucide-react';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { Badge } from '@/components/Badge/Badge';
 import { Menu, MenuGroup, MenuItem, MenuSeparator } from '@/components/Menu/Menu';
@@ -24,9 +24,11 @@ interface ProfileMenuProps {
 
 /**
  * The app header's profile menu, ported from design/components/navigation/ProfileMenu.jsx: the profile
- * button (the avatar or the user icon, and a chevron) over the kit's Popover and Menu. Its rows, in order:
- * a "School" group of radio rows for an account at two or more schools, then a separator; "View class as
- * student" (or "Instructor view") in a class you teach; Settings; "What's new"; a separator and Log Out.
+ * button (the avatar or the user icon, and a chevron) over the kit's Popover and Menu. The button is one of
+ * the header family (Header.scss): 36px, the canvas grey while open, a 44px square of the avatar alone on
+ * phones. Its rows, in order: a "School" group of radio rows for an account at two or more schools, then a
+ * separator; "View class as student" (or "Instructor view") in a class you teach; View profile (your own
+ * page, /app/people/<your id>); Settings; "What's new"; a separator and Log Out.
  *
  * While a release is unread the avatar carries the dot, the "What's new" row the "New" marker, and both the
  * button and the row are described as "New release notes"; their names never change. The keyboard is the
@@ -136,7 +138,7 @@ export default function ProfileMenu({ avatarUrl, onOpenSettings }: ProfileMenuPr
           <Avatar src={avatarUrl} name={user?.email ?? ''} size="sm" decorative />
         ) : (
           <span className="gt-profile-menu__icon">
-            <User size={20} aria-hidden="true" />
+            <User size={18} aria-hidden="true" />
           </span>
         )}
         {unseen && <NewDot ring className="gt-profile-menu__dot" />}
@@ -172,6 +174,11 @@ export default function ProfileMenu({ avatarUrl, onOpenSettings }: ProfileMenuPr
           {selectedClass?.my_role === 'instructor' && (
             <MenuItem icon={<Eye size={16} aria-hidden="true" />} onSelect={pick(togglePreview)}>
               {isPreviewing ? 'Instructor view' : 'View class as student'}
+            </MenuItem>
+          )}
+          {user && (
+            <MenuItem icon={<UserRound size={16} aria-hidden="true" />} onSelect={pick(() => navigate(`/app/people/${user.id}`))}>
+              View profile
             </MenuItem>
           )}
           <MenuItem icon={<Settings size={16} aria-hidden="true" />} onSelect={pick(onOpenSettings)}>

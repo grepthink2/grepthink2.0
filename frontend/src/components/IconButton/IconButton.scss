@@ -21,6 +21,11 @@
 .gt-icon-button--danger { color: var(--gt-error); }
 .gt-icon-button--danger:hover:not(:disabled) { background: var(--gt-error-soft); color: var(--gt-error-text); }
 .gt-icon-button[aria-pressed="true"] { background: var(--gt-primary-soft); border-color: var(--gt-primary); color: var(--gt-primary-hover); }
+/* raised: the app header's surface (white, the card shadow, the transparent 1px border), shared with the search trigger and
+   the profile button, so the bell is one of the header family. Open (`aria-expanded`) looks like hover; the ring sits over the shadow. */
+.gt-icon-button--raised { background: var(--gt-surface); box-shadow: var(--gt-shadow-card); }
+.gt-icon-button--raised:hover:not(:disabled), .gt-icon-button--raised[aria-expanded="true"] { background: var(--gt-canvas); }
+.gt-icon-button--raised:focus-visible { box-shadow: var(--gt-focus-ring), var(--gt-shadow-card); }
 .gt-icon-tip { position: relative; display: inline-flex; }
 
 /* ── Phones (< 768px): 44px controls ─────────────────────── */

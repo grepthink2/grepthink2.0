@@ -22,6 +22,7 @@ When it is sent
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import threading
@@ -29,6 +30,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 import sentry_sdk
+from sentry_sdk.integrations.logging import LoggingIntegration
 from sentry_sdk.utils import event_from_exception
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -37,6 +39,23 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 FLUSH_TIMEOUT_SECONDS = 2.0
 
 _FILTERED = "[Filtered]"
+
+
+# What the SDK may collect by itself. It collects every category unless told otherwise, so
+# each one is named here. Request headers stay on (their values are filtered in
+# ``before_send``, all but ``_SAFE_HEADERS``), and so do the source lines around a frame.
+_COLLECT_NOTHING_PRIVATE: dict[str, Any] = {
+    "user_info": False,
+    "cookies": {"mode": "off"},
+    "url_query_params": {"mode": "off"},
+    "http_bodies": [],
+    "graphql": {"document": False, "variables": False},
+    "gen_ai": {"inputs": False, "outputs": False},
+    "mcp": {"inputs": False, "outputs": False},
+    "database_query_data": False,
+    "queues": False,
+    "stack_frame_variables": False,
+}
 
 
 def init_sentry(**overrides: Any) -> bool:
@@ -61,13 +80,13 @@ def init_sentry(**overrides: Any) -> bool:
         .lower(),
         # The deployed commit, so every issue points at the code that raised it.
         "release": os.environ.get("VERCEL_GIT_COMMIT_SHA") or None,
-        "send_default_pii": False,
+        "data_collection": _COLLECT_NOTHING_PRIVATE,
         "max_request_body_size": "never",
-        "include_local_variables": False,
         "before_send": before_send,
-        # Errors only.
+        # An error the app logs is an issue in Sentry. The SDK no longer makes one by default.
+        "integrations": [LoggingIntegration(event_level=logging.ERROR)],
+        # Errors only. Profiling is off unless a profile session sample rate is set.
         "traces_sample_rate": 0.0,
-        "profiles_sample_rate": 0.0,
         "auto_session_tracking": False,
         # No sentry-trace / baggage headers on requests to Supabase or anyone else.
         "trace_propagation_targets": [],
@@ -294,9 +313,7 @@ async def report_unhandled_exception(exc: BaseException) -> None:
     client = sentry_sdk.get_client()
     if not client.is_active():
         return
-    event, hint = event_from_exception(
-        exc, client_options=client.options, mechanism={"type": "starlette", "handled": False}
-    )
+    event, hint = event_from_exception(exc, mechanism={"type": "starlette", "handled": False})
     sentry_sdk.capture_event(event, hint=hint)
     await _deliver_queued_events()
 

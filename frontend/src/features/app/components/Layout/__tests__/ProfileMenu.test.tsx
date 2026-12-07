@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { School } from '@/lib/classContext';
 import { APP_VERSION } from '@features/releases/version';
+import { cssRules } from '@/test/cssRules';
 import { SEEN_KEY } from '@features/releases/seenStore';
 
 const UCSC: School = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc' };
@@ -12,6 +13,7 @@ const IST: School = { id: 'ist', name: 'İstinye University', slug: 'istinye' };
 
 const state = vi.hoisted(() => ({
   signOut: vi.fn(),
+  user: null as null | { id: string; email: string },
   preview: { isPreviewing: false, enterPreview: vi.fn(), exitPreview: vi.fn() },
   ctx: {
     showSchoolSwitcher: false,
@@ -22,7 +24,7 @@ const state = vi.hoisted(() => ({
   },
   preload: vi.fn(),
 }));
-vi.mock('@/lib/auth', () => ({ useAuth: () => ({ signOut: state.signOut, user: null }) }));
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ signOut: state.signOut, user: state.user }) }));
 vi.mock('@/lib/previewContext', () => ({ usePreview: () => state.preview }));
 vi.mock('@/lib/classContext', () => ({ useClass: () => state.ctx }));
 // A stand-in feed that shows the lastSeen its host hands it.
@@ -69,6 +71,7 @@ beforeEach(async () => {
   localStorage.setItem(SEEN_KEY, APP_VERSION);
   vi.resetModules();
   state.signOut.mockReset();
+  state.user = null;
   state.preload.mockReset();
   state.preview.isPreviewing = false;
   state.preview.enterPreview.mockReset();
@@ -125,6 +128,31 @@ describe('ProfileMenu: the rows', () => {
     renderAt();
     await userEvent.click(trigger());
     expect(within(menu()).queryByRole('group')).not.toBeInTheDocument();
+  });
+});
+
+describe('ProfileMenu: View profile', () => {
+  it('sits above Settings and opens your own page, closing the menu', async () => {
+    state.user = { id: 'me-123', email: 'maya@example.edu' };
+    state.ctx.selectedClass = { id: 'c', my_role: 'student' };
+    const user = userEvent.setup();
+    renderAt('/app/dashboard');
+    await user.click(trigger());
+    expect(rows()).toEqual(['View profile', 'Settings', "What's new", 'Log Out']);
+    await user.click(screen.getByRole('menuitem', { name: 'View profile' }));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger()).toHaveFocus();
+    expect(screen.getByTestId('path').textContent).toBe('/app/people/me-123');
+  });
+});
+
+describe('ProfileMenu: the button', () => {
+  it('is one of the header family: 36px, the 18px user icon, grey while open', async () => {
+    renderAt();
+    expect(trigger().querySelector('.gt-profile-menu__icon svg')).toHaveAttribute('width', '18');
+    expect(cssRules('.gt-profile-menu__button')[0].getPropertyValue('height')).toBe('36px');
+    const [open] = cssRules('.gt-profile-menu__button[aria-expanded=true]');
+    expect(open.getPropertyValue('background')).toBe('var(--gt-canvas)');
   });
 });
 

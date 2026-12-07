@@ -8,8 +8,8 @@ export interface IconButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
   /** Set from `ariaLabel` and `pressed`. JSX takes any hyphenated prop a type leaves out, so both are declared `never` (adopted from the codebase). */
   'aria-label'?: never;
   'aria-pressed'?: never;
-  /** @default 'ghost' */
-  variant?: 'ghost' | 'solid' | 'danger';
+  /** raised (2026-11-19): the app header's surface — white, the card shadow — for the bell beside SearchTrigger and the ProfileMenu button (navigation/HeaderActions). @default 'ghost' */
+  variant?: 'ghost' | 'solid' | 'danger' | 'raised';
   /** 28 / 36 / 44; 44 minimum under 768px. The modal × is `md`. @default 'md' */
   size?: 'sm' | 'md' | 'lg';
   disabled?: boolean;
