@@ -156,6 +156,9 @@ backend/tests/                      # pytest: conftest mints HS256 JWTs; fake_su
 
 frontend/src/
   features/<area>/{pages,components,hooks,config}/   # auth, app, classes, messages...
+  features/notifications/  # the header's bell (NotificationsBell, in the entry chunk with bellModel.ts) and its panel
+                      # (NotificationsPanel + NotificationItem, a lazy chunk), notificationsModel.ts (kinds, where, when,
+                      # rows and folding, where a row opens), useNotifications (views, paging, optimistic mark read)
   features/people/    # a person's page (/app/people/:userId): PersonPage (a lazy route), its header, teams and
                       # staff links, and peopleModel.ts (labels, paths, link checks, who sees what)
   features/releases/  # release notes: notes/<version>.md (the newest = package.json's version), parser, version,

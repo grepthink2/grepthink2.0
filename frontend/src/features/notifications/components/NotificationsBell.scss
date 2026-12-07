@@ -1,0 +1,20 @@
+// The header's notifications control (NotificationsBell): the raised IconButton with its count, and
+// the popover that holds the panel, a sheet under the header on phones. In the app's first download,
+// so it holds only the bell's rules; the panel's are in ../notifications.scss, with the panel's chunk.
+
+.gt-notifications-bell { position: relative; display: inline-flex; font-family: var(--gt-font-sans); }
+/* the count sits on the button's corner, ringed in the header's white so it reads as a separate shape */
+.gt-notifications-bell .gt-notifications-bell__count { position: absolute; top: -6px; right: -6px; box-shadow: 0 0 0 2px var(--gt-surface); pointer-events: none; }
+.gt-notifications-bell__popover { width: 400px; max-width: calc(100vw - 16px); margin-top: 2px; overflow: hidden; }
+/* while the panel's code loads, and if it cannot */
+.gt-notifications-bell__pending { min-height: 160px; }
+.gt-notifications-bell__failed { margin: 0; padding: 16px; font-size: var(--gt-text-body); color: var(--gt-text-secondary); }
+
+/* Phones (the header's breakpoint, 768px): the panel is a sheet pinned under the header, 8px from each side.
+   The header sits under the preview banner while previewing (--gt-app-header-top, AppView.scss). */
+@media (max-width: 768px) {
+  .gt-notifications-bell .gt-notifications-bell__count { top: -4px; right: -4px; }
+  .gt-notifications-bell__popover.gt-popover {
+    position: fixed; top: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 64px) + 4px); left: 8px; right: 8px; width: auto; max-width: none; margin-top: 0;
+  }
+}

@@ -112,6 +112,47 @@ def test_app_token_lists_the_three_tools(mcp_client):
     assert "existing[].acceptance_criteria" in tools["get_board_context"]["description"]
 
 
+def test_a_get_for_a_message_stream_is_refused(mcp_client):
+    # The MCP app would answer a GET with a stream that never ends.
+    r = mcp_client.get(
+        "/mcp", headers={"Accept": "text/event-stream", "Authorization": f"Bearer {_app_token()}"}
+    )
+    assert r.status_code == 405
+    assert r.headers["allow"] == "POST"
+    assert r.json() == {"detail": "Method not allowed", "code": "method_not_allowed"}
+
+
+def _modern_rpc(client: TestClient, method: str, params: dict):
+    """A request the way a 2026-07-28 client sends it: no handshake, its details in ``_meta``."""
+    version = "2026-07-28"
+    meta = {
+        "io.modelcontextprotocol/protocolVersion": version,
+        "io.modelcontextprotocol/clientInfo": {"name": "an-app", "version": "1"},
+        "io.modelcontextprotocol/clientCapabilities": {},
+    }
+    headers = {
+        **HEADERS,
+        "MCP-Protocol-Version": version,
+        "Mcp-Method": method,
+        "Authorization": f"Bearer {_app_token()}",
+    }
+    body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": {**params, "_meta": meta}}
+    return client.post("/mcp", headers=headers, content=json.dumps(body))
+
+
+def test_a_listen_stream_is_not_served(mcp_client):
+    # Served, subscriptions/listen holds its response open until the client disconnects.
+    r = _modern_rpc(
+        mcp_client, "subscriptions/listen", {"notifications": {"toolsListChanged": True}}
+    )
+    assert r.status_code == 404
+    assert r.json()["error"]["message"] == "Method not found"
+
+    listed = _modern_rpc(mcp_client, "tools/list", {})
+    assert listed.status_code == 200
+    assert len(listed.json()["result"]["tools"]) == 3
+
+
 def test_list_my_projects_tool(mcp_client, monkeypatch):
     _db(monkeypatch)
 

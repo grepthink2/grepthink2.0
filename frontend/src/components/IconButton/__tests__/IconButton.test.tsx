@@ -176,4 +176,23 @@ describe('IconButton', () => {
     expect(phone.getPropertyValue('min-width')).toBe('44px');
     expect(phone.getPropertyValue('min-height')).toBe('44px');
   });
+
+  it('raised: the header surface, grey on hover and while its popup is open, the ring over the shadow', () => {
+    render(
+      <IconButton ariaLabel="Notifications" variant="raised" aria-haspopup="dialog" aria-expanded>
+        <X />
+      </IconButton>,
+    );
+    const button = screen.getByRole('button', { name: 'Notifications' });
+    expect(button).toHaveClass('gt-icon-button--raised', 'gt-icon-button--md');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    const [rest] = cssRules('.gt-icon-button--raised');
+    expect(rest.getPropertyValue('background')).toBe('var(--gt-surface)');
+    expect(rest.getPropertyValue('box-shadow')).toBe('var(--gt-shadow-card)');
+    const [open] = cssRules('.gt-icon-button--raised[aria-expanded=true]');
+    expect(open.getPropertyValue('background')).toBe('var(--gt-canvas)');
+    expect(cssRules('.gt-icon-button--raised:hover:not(:disabled)')[0].getPropertyValue('background')).toBe('var(--gt-canvas)');
+    const [focus] = cssRules('.gt-icon-button--raised:focus-visible');
+    expect(focus.getPropertyValue('box-shadow')).toBe('var(--gt-focus-ring), var(--gt-shadow-card)');
+  });
 });

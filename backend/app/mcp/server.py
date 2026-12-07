@@ -65,6 +65,9 @@ mcp = MCPServer(
     website_url="https://grepthink2.com",
     auth_server_provider=OAuthProvider(),
     auth=auth_settings(),
+    # No subscriptions/listen: the connector sends no notifications, and a listen stream stays
+    # open until the client leaves, which on Vercel holds an instance until the function times out.
+    subscriptions=False,
 )
 
 
@@ -245,6 +248,16 @@ class MCPEndpoint:
         if self._app is None:
             response = JSONResponse(
                 {"detail": "Service unavailable", "code": "unavailable"}, status_code=503
+            )
+            await response(scope, receive, send)
+            return
+        if scope["type"] == "http" and scope["path"] == "/mcp" and scope["method"] == "GET":
+            # A GET asks for a stream of server messages. There are none to send, and the MCP app
+            # would hold the stream open until the client leaves, so refuse it as the spec allows.
+            response = JSONResponse(
+                {"detail": "Method not allowed", "code": "method_not_allowed"},
+                status_code=405,
+                headers={"Allow": "POST"},
             )
             await response(scope, receive, send)
             return

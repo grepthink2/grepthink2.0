@@ -6,7 +6,7 @@ import { Badge } from '../display/Badge.jsx';
 import { NewDot } from '../display/NewDot.jsx';
 
 const I = ({ d, size = 16 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
-const UserGlyph = () => <I size={20} d={<><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>} />;
+const UserGlyph = () => <I size={18} d={<><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>} />;
 const Chevron = () => <I d={<path d="m6 9 6 6 6-6" />} />;
 const Eye = () => <I d={<><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></>} />;
 const Gear = () => <I d={<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></>} />;
@@ -23,6 +23,8 @@ const LogOutGlyph = () => <I d={<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2
  * avatar carries the NewDot and the button and the row are also described as "New release notes" — their names
  * never change. Keyboard: the Menu pattern (↑ ↓ Home End, Enter); Esc or a pick closes with focus back on the
  * button; tabbing out closes it. "What's new" closes the menu first, so the modal's opener is the profile button.
+ * 2026-11-19: the button is one of the header family (navigation/HeaderActions) — 36px tall, the avatar inset 4px, the user icon at
+ * 18px like the bell and the search icon; at the header's phone width the chevron goes and the button is a 44px square.
  */
 export function ProfileMenu({
   name = '', avatarUrl, schools = [], currentSchoolId, onPickSchool, teaching = false, previewing = false,

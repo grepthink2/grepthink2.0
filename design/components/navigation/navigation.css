@@ -201,8 +201,9 @@
 /* ── ProfileMenu (2026-10-23) — the app header's profile button over the kit's Popover + Menu (Layout/ProfileMenu.tsx).
    The button is today's (.app-header__profile-button): white, the card shadow, radius 7, a 28px avatar and a chevron. ── */
 .gt-profile-menu { position: relative; display: inline-flex; font-family: var(--gt-font-sans); }
-.gt-profile-menu__button { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: none; border-radius: var(--gt-radius-sm); background: var(--gt-surface); box-shadow: var(--gt-shadow-card); color: var(--gt-text-secondary); font-family: var(--gt-font-sans); cursor: pointer; transition: background-color var(--gt-transition-fast); }
-.gt-profile-menu__button:hover { background: var(--gt-canvas); }
+.gt-profile-menu__button { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 36px; padding: 0 8px 0 3px; border: 1px solid transparent; border-radius: var(--gt-radius-sm); background: var(--gt-surface); box-shadow: var(--gt-shadow-card); color: var(--gt-text-secondary); font-family: var(--gt-font-sans); cursor: pointer; transition: background-color var(--gt-transition-fast); }
+/* 2026-11-19: 36px tall (was 40: 6px 12px around the avatar) with the avatar inset 4px on three sides — the header family's height, surface and border (navigation/HeaderActions). */
+.gt-profile-menu__button:hover, .gt-profile-menu__button[aria-expanded="true"] { background: var(--gt-canvas); }
 .gt-profile-menu__button:focus-visible { outline: none; box-shadow: var(--gt-focus-ring), var(--gt-shadow-card); }
 .gt-profile-menu__avatar { position: relative; display: inline-flex; flex-shrink: 0; }
 .gt-profile-menu__icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--gt-canvas); color: var(--gt-text-secondary); }
@@ -210,3 +211,18 @@
 .gt-profile-menu__chevron { display: inline-flex; color: var(--gt-text-secondary); }
 .gt-profile-menu .gt-menu { min-width: 228px; }
 .gt-profile-menu .gt-popover { margin-top: 2px; } /* 8px below the button, as the app's dropdown sits */
+
+/* ── HeaderActions (2026-11-19, header notifications) — the app header's right-hand group (Layout/Header.tsx's .app-header__right):
+   NotificationsBell · SearchTrigger · ProfileMenu as one family. One height (36px; 44px at the header's 768px breakpoint), one radius
+   (--gt-radius-sm), one surface (white, --gt-shadow-card, a transparent 1px border; --gt-canvas on hover and while open), one icon size
+   and stroke (18px lucide outlines, 2px). Each piece carries the desktop values itself; this block only lays them out and makes the
+   phone sizes change together with the header's hamburger. ── */
+.gt-header-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+@media (max-width: 768px) {
+  .gt-header-actions { gap: var(--gt-space-sm); }
+  .gt-header-actions .gt-notifications-bell__button,
+  .gt-header-actions .gt-search-trigger,
+  .gt-header-actions .gt-profile-menu__button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+  .gt-header-actions .gt-profile-menu__button { padding: 0; justify-content: center; }
+  .gt-header-actions .gt-profile-menu__chevron { display: none; }
+}
