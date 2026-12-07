@@ -24,14 +24,20 @@ vi.mock('@/lib/auth', () => ({
     signOut: vi.fn(),
   }),
 }));
+const noop = vi.hoisted(() => () => Promise.resolve());
 vi.mock('@features/notifications/hooks/useNotifications', () => ({
-  useNotifications: () => ({
-    notifications: state.notifications,
-    unreadCount: state.notifications.length,
-    loading: false,
-    markRead: vi.fn(async () => {}),
-    markAllRead: vi.fn(),
-  }),
+  useNotifications: () => {
+    const items = state.notifications as ApiNotification[];
+    const list = (rows: ApiNotification[]) => ({ items: rows, status: 'ready', nextCursor: null, loadingMore: false, moreFailed: false });
+    return {
+      unreadCount: items.length,
+      readCount: items.length,
+      views: { unread: list(items), all: list(items) },
+      refetch: noop, loadView: noop, loadMore: noop, markRead: noop, markAllRead: noop,
+      toasts: [],
+      dismissToast: noop,
+    };
+  },
 }));
 vi.mock('@features/messages/hooks/useUnreadTotal', () => ({ useUnreadTotal: () => 0 }));
 
@@ -291,8 +297,8 @@ describe('opening a notification for another class', () => {
       } as unknown as ApiNotification,
     ];
     await start('/app/ta-review', [cls('A', 'Alpha', 'ta'), cls('B', 'Beta', 'instructor')]);
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-    fireEvent.click(screen.getByText('Upload your roster'));
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
+    fireEvent.click(await screen.findByText('Upload your roster'));
     await landsOn('/app/roster');
     expect(pagesVisited()).not.toContain('/app/dashboard');
   });
@@ -317,8 +323,8 @@ describe('opening a notification for another class', () => {
       } satisfies ApiNotification,
     ];
     await start('/app/ta-review', [cls('A', 'Alpha', 'ta'), cls('B', 'Beta', 'instructor')]);
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-    fireEvent.click(screen.getByText("An email couldn't be delivered"));
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
+    fireEvent.click(await screen.findByText("An email couldn't be delivered"));
     await landsOn('/app/roster');
     // The page and the class commit together, and the page never shows under the old class.
     expect(commits).toEqual(['/app/roster B']);

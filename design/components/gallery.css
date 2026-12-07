@@ -30,3 +30,10 @@ body.is-phone { padding: 16px; }
 .st .gt-filter-chip.is-hover { background: var(--gt-primary-soft); border-color: var(--gt-green-200); color: var(--gt-green-700); }
 .st .gt-tabs__tab.is-hover, .st .gt-segmented__option.is-hover { color: var(--gt-text-primary); }
 .st .gt-card--interactive.is-hover { box-shadow: var(--gt-shadow-hover); }
+/* the header family (2026-11-19): forced hover / open / focus looks keep the card shadow under the ring, as the live controls do */
+.st .gt-icon-button--raised.is-hover, .st .gt-search-trigger.is-hover, .st .gt-profile-menu__button.is-hover { background: var(--gt-canvas); }
+.st .gt-icon-button--raised.is-focus, .st .gt-search-trigger.is-focus, .st .gt-profile-menu__button.is-focus { box-shadow: var(--gt-focus-ring), var(--gt-shadow-card) !important; }
+.st .gt-notif.is-hover { background: var(--gt-surface-muted); }
+.st .gt-notif__main.is-focus { box-shadow: inset var(--gt-focus-ring-tight) !important; }
+.st .gt-person-link.is-hover { text-decoration: underline; text-decoration-color: currentColor; }
+.st .gt-person-link.is-focus { box-shadow: var(--gt-focus-ring-tight) !important; text-decoration: underline; }

@@ -6,12 +6,13 @@ export interface SearchTriggerProps extends Omit<React.ButtonHTMLAttributes<HTML
   label?: string;
   /** Opens the CommandPalette. */
   onOpen?: () => void;
-  /** 40px icon-only form for phone headers. @default false */
+  /** Icon-only form: 36 × 36 (44 × 44 on phones). The header switches to it on its own at ≤ 768px. @default false */
   iconOnly?: boolean;
 }
 
 /**
- * Header button that opens the global ⌘K search.
+ * Header button that opens the global ⌘K search — one of the header family (navigation/HeaderActions): 250 × 36, radius 7,
+ * the card surface, the 18px Search icon; 44 × 44, icon only, at the header's 768px breakpoint.
  * @startingPoint section="Search" subtitle="Header trigger for the ⌘K palette" viewport="700x120"
  */
 export function SearchTrigger(props: SearchTriggerProps): React.JSX.Element;
