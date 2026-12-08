@@ -84,6 +84,18 @@ describe('ProjectDetails', () => {
     expect(screen.queryByText('CSE 115B')).not.toBeInTheDocument();
   });
 
+  it('shows why a project outside your classes cannot be opened, and none of its team', async () => {
+    // The members read may still answer (a backend that does not check it), but the page shows
+    // nothing of a project whose own read was refused.
+    api.getProject.mockRejectedValue(new Error('You do not have access to this class'));
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Unable to load project' })).toBeInTheDocument();
+    expect(screen.getByText('You do not have access to this class')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Alpha' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ana|Ben/)).not.toBeInTheDocument();
+  });
+
   it('labels the team with the shared project role labels', async () => {
     const user = userEvent.setup();
     renderPage();

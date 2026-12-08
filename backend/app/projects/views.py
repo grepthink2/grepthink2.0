@@ -86,6 +86,7 @@ def get_incoming_join_requests(
 
 
 def get_project(project_id: UUID, user_id: str = Depends(require_user)):
+    """A project and the caller's role on it, for its class instructor or anyone enrolled."""
     project = controller.get_project_by_id(project_id, user_id)
     return {"project": project}
 

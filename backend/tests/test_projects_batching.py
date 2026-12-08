@@ -16,6 +16,7 @@ from fastapi import HTTPException
 
 from app.core.db import fan_out
 from app.projects import controller as projects
+from tests.conftest import make_token
 from tests.fake_supabase import FakeSupabase
 
 INSTR, OTHER_INSTR = "instr", "instr-2"
@@ -228,20 +229,86 @@ def _denied(fn, *args) -> tuple[int, str]:
 # ---------------------------------------------------------------- get_project_by_id
 
 
-def test_project_by_id_returns_the_row_plus_the_callers_role(db):
+NOT_CLASS_MEMBER = "You do not have access to this class"
+TA = "ta-1"
+
+
+@pytest.fixture
+def with_ta(db):
+    """TA: a TA of CLASS, on no team."""
+    db.rows("class_enrollments").append(
+        {"id": "e-ta", "class_id": CLASS, "user_id": TA, "enrollment_role": "ta"}
+    )
+
+
+@pytest.mark.parametrize(
+    ("viewer", "user_role"),
+    [
+        (S1, "product owner"),  # on the team
+        (S6, None),  # a classmate on no team
+        (S3, None),  # a classmate on another team
+        (INSTR, None),  # the class instructor, who is not enrolled
+        (TA, None),  # a TA of the class
+    ],
+)
+def test_project_by_id_returns_the_row_plus_the_callers_role(db, with_ta, viewer, user_role):
     p1 = next(p for p in db.rows("projects") if p["id"] == P1)
-    assert projects.get_project_by_id(P1, S1) == {**p1, "user_role": "product owner"}
-    assert projects.get_project_by_id(P1, OUTSIDER) == {**p1, "user_role": None}
-    assert projects.get_project_by_id(P1) == p1  # no user -> no user_role key
-    assert _denied(projects.get_project_by_id, "no-such-project", S1) == (404, "Project not found")
+    assert projects.get_project_by_id(P1, viewer) == {**p1, "user_role": user_role}
+
+
+@pytest.mark.parametrize(
+    ("pid", "viewer"),
+    [
+        (P1, OUTSIDER),  # in no class
+        (P1, OTHER_INSTR),  # an instructor account, of another class
+        (P3, S6),  # enrolled in CLASS only, reading a project of OTHER_CLASS
+        (P3, INSTR),  # CLASS's instructor, reading a project of OTHER_CLASS
+    ],
+)
+def test_project_by_id_refuses_someone_outside_its_class(db, pid, viewer):
+    assert _denied(projects.get_project_by_id, pid, viewer) == (403, NOT_CLASS_MEMBER)
+
+
+def test_project_by_id_follows_the_class_not_the_team(db):
+    """A membership row left behind after the enrollment ended does not open the project."""
+    enrollments = db.rows("class_enrollments")
+    enrollments[:] = [e for e in enrollments if (e["class_id"], e["user_id"]) != (CLASS, S1)]
+    assert _denied(projects.get_project_by_id, P1, S1) == (403, NOT_CLASS_MEMBER)
+
+
+def test_project_by_id_answers_a_missing_project_before_access(db):
+    for viewer in (S1, OUTSIDER):
+        assert _denied(projects.get_project_by_id, "no-such-project", viewer) == (
+            404,
+            "Project not found",
+        )
 
 
 def test_project_by_id_budget(db, waves):
-    projects.get_project_by_id(P1, S1)
-    assert db.executes <= 2 and _one_wave(db, waves), (waves, _trace(db))
-    db.reset_counter()
-    projects.get_project_by_id(P1)
-    assert db.executes == 1, _trace(db)
+    for viewer in (S1, INSTR):
+        db.reset_counter()
+        waves.clear()
+        projects.get_project_by_id(P1, viewer)
+        assert db.executes <= 3 and _one_wave(db, waves), (viewer, waves, _trace(db))
+
+
+def test_the_project_route_refuses_someone_outside_the_class(db, client):
+    pid = "00000000-0000-4000-8000-0000000000a1"  # the route takes a UUID
+    db.rows("projects").append(_project(pid, CLASS, "Gamma", description="private plans"))
+
+    outsider = client.get(
+        f"/api/projects/{pid}", headers={"Authorization": f"Bearer {make_token(sub=OUTSIDER)}"}
+    )
+    assert outsider.status_code == 403
+    assert outsider.json()["detail"] == NOT_CLASS_MEMBER
+    assert "private plans" not in outsider.text
+
+    classmate = client.get(
+        f"/api/projects/{pid}", headers={"Authorization": f"Bearer {make_token(sub=S6)}"}
+    )
+    assert classmate.status_code == 200
+    assert classmate.json()["project"]["description"] == "private plans"
+    assert classmate.json()["project"]["user_role"] is None
 
 
 # ------------------------------------------------- get_pending_team_invites_for_user
