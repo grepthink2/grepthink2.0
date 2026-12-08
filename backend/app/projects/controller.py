@@ -577,32 +577,55 @@ def get_projects_for_user(user_id: str, class_id: UUID = None) -> list:
         raise HTTPException(status_code=500, detail="Failed to fetch projects")
 
 
-def get_project_by_id(project_id: UUID, user_id: str = None) -> dict:
+def get_project_by_id(project_id: UUID, user_id: str) -> dict:
     """
-    Get a specific project by ID.
+    A project's row plus the caller's ``project_members.role`` as ``user_role`` (``None`` when
+    they are not on the team, or are on it with no role), for anyone who can see its class: the
+    class instructor, or someone enrolled in it as a student or TA. A membership row alone does
+    not open the project. ``sentiment`` is the class instructor's alone, as on the class's
+    project cards: it is ``None`` for everyone else.
 
-    Args:
-        project_id: Project unique identifier
-        user_id: Optional user ID; adds the caller's project role as ``user_role``
-            (``None`` for non-members)
-
-    The project row and the caller's role are read concurrently (one wave).
+    The project (its class owner embedded), the caller's role on it and the caller's
+    enrollments are read concurrently: three reads, one round trip of latency.
 
     Raises:
-        HTTPException: 404 if the project does not exist; 500 on database error
+        HTTPException: 404 if the project does not exist; 403 if the caller is neither the class
+        instructor nor enrolled in the class; 500 on database error.
     """
     try:
         client = get_client()
         pid = str(project_id)
-        jobs = {"project": lambda: authz.load_project(client, pid, columns="*")}
-        if user_id:
-            jobs["role"] = lambda: authz.get_project_role(client, pid, user_id)
-        reads = fan_out(jobs)
+        reads = fan_out(
+            {
+                "project": lambda: authz.load_project(
+                    client, pid, columns="*", class_columns="created_by"
+                ),
+                "role": lambda: authz.get_project_role(client, pid, user_id),
+                "enrollments": lambda: (
+                    (
+                        client.table("class_enrollments")
+                        .select("class_id, enrollment_role")
+                        .eq("user_id", str(user_id))
+                        .execute()
+                    ).data
+                    or []
+                ),
+            }
+        )
 
-        project = reads["project"]
-        if user_id:
-            project["user_role"] = reads["role"]
-        return project
+        project = {k: v for k, v in reads["project"].items() if k != "classes"}
+        enrollment_role = next(
+            (
+                e.get("enrollment_role") or authz.ROLE_STUDENT
+                for e in reads["enrollments"]
+                if str(e.get("class_id")) == str(project.get("class_id"))
+            ),
+            None,
+        )
+        _require_class_access(reads["project"].get("classes"), enrollment_role, user_id)
+        if str(_class_owner(reads["project"])) != str(user_id):
+            project["sentiment"] = None
+        return {**project, "user_role": reads["role"]}
     except HTTPException:
         raise
     except Exception:

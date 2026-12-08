@@ -949,6 +949,22 @@ CASES = {
         403,
         NOT_CLASS_MEMBER,
     ),
+    # A project is read by its class: the class instructor or anyone enrolled in it.
+    "projects.get/missing-project": (
+        lambda db: projects.get_project_by_id(MISSING_PROJECT, INSTR),
+        404,
+        PROJECT_NOT_FOUND,
+    ),
+    "projects.get/outsider": (
+        lambda db: projects.get_project_by_id(P1, OUTSIDER),
+        403,
+        NOT_CLASS_MEMBER,
+    ),
+    "projects.get/other-instructor": (
+        lambda db: projects.get_project_by_id(P1, OTHER_INSTR),
+        403,
+        NOT_CLASS_MEMBER,
+    ),
     "projects.members/missing-project": (
         lambda db: projects.get_project_members(MISSING_PROJECT, INSTR),
         404,
