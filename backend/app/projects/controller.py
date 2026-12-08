@@ -37,6 +37,8 @@ ALREADY_MEMBER_DETAIL = "This user is already a member of this project"
 
 # The "elevated" set used by most write actions on a project.
 ELEVATED_ROLES = (ROLE_OWNER, ROLE_PRODUCT_OWNER, ROLE_ADMIN)
+# Roles a team has one holder of: giving one to someone makes any other holder a member.
+ONE_HOLDER_ROLES = (ROLE_OWNER, ROLE_PRODUCT_OWNER, ROLE_SCRUM_MASTER)
 
 REVIEW_DENIED_DETAIL = "Only the class instructor or project owners/admins can review join requests"
 
@@ -959,8 +961,9 @@ def accept_join_request(request_id: UUID, reviewer_id: str) -> dict:
 
     The request row is read with its project and class embedded, the class's
     projects/members are read once and reused for the leave-previous-team
-    step, the scrum-master check and the ``num_members`` write — about 12
-    round trips when the student changes teams, 9 when they do not.
+    step and the scrum-master check, and ``num_members`` is recounted from the
+    saved rows — about 13 round trips when the student changes teams, 10 when
+    they do not.
     The writes are still not transactional (see CODE_REVIEW.md #10).
     """
     try:
@@ -1063,7 +1066,8 @@ def accept_join_request(request_id: UUID, reviewer_id: str) -> dict:
             ).eq("user_id", new_user).execute()
             new_role = ROLE_SCRUM_MASTER
             logger.info("Auto-assigned scrum master | project_id=%s user_id=%s", pid, new_user)
-        set_num_members(client, pid, len(team) + 1)
+        # Counted from the rows saved, so another join at the same moment is not lost.
+        recount_num_members(client, [pid])
 
         logger.info(
             "Join request accepted | request_id=%s project_id=%s new_member=%s reviewer=%s",
@@ -1422,12 +1426,23 @@ def _give_exclusive_role(
 ) -> None:
     """Make ``target_user_id`` the only holder of ``role``: one demotion statement
     for every other current holder, then one promotion."""
+    _demote_other_holders(client, project_id, roles, target_user_id, role)
+    _set_role(client, str(project_id), str(target_user_id), role)
+
+
+def _demote_other_holders(
+    client, project_id: str, roles: dict[str, str], target_user_id: str, role: str
+) -> None:
+    """Make every holder of ``role`` but ``target_user_id`` a member, in one statement.
+
+    Runs only when ``role`` is in :data:`ONE_HOLDER_ROLES` and ``roles`` (``{user_id: role}``)
+    shows another holder; otherwise it makes no round trip.
+    """
     pid, tid = str(project_id), str(target_user_id)
-    if any(uid != tid and r == role for uid, r in roles.items()):
+    if role in ONE_HOLDER_ROLES and any(uid != tid and r == role for uid, r in roles.items()):
         client.table("project_members").update({"role": ROLE_MEMBER}).eq("project_id", pid).eq(
             "role", role
         ).neq("user_id", tid).execute()
-    _set_role(client, pid, tid, role)
 
 
 def _drop_role(
@@ -1914,8 +1929,9 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
 
     Two reads (the project with its class owner and members embedded, then the
     target's enrollment) decide authorisation, whether the target is already a
-    member, whether a scrum master exists and the new ``num_members`` value;
-    then 1-3 writes.
+    member and whether a scrum master exists; then 1-3 writes. Giving someone a
+    one-holder role (:data:`ONE_HOLDER_ROLES`) makes its previous holder a member, and
+    an add recounts ``num_members`` from the saved rows (one more read).
 
     Returns the membership as saved, ``{project_id, user_id, role}`` (a newcomer added as a
     member is ``scrum master`` when the team had none), when the user was added or their role
@@ -1978,13 +1994,8 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
                 .eq("project_id", pid)
                 .execute()
             )
-            # only one scrum master or owner: demote the previous holder(s) in one statement
-            if role in (ROLE_SCRUM_MASTER, ROLE_OWNER) and any(
-                uid != tid and r == role for uid, r in roles.items()
-            ):
-                client.table("project_members").update({"role": ROLE_MEMBER}).neq(
-                    "user_id", tid
-                ).eq("project_id", pid).eq("role", role).execute()
+            # one owner, Product Owner and Scrum Master: the previous holder becomes a member
+            _demote_other_holders(client, pid, roles, tid, role)
             logger.info(
                 "Changed roles | project_id=%s affected_rows=%d role=%r",
                 project_id,
@@ -2037,11 +2048,13 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
         client.table("project_members").insert(
             {"project_id": pid, "user_id": tid, "role": role}
         ).execute()
+        _demote_other_holders(client, pid, roles, tid, role)
         if role == ROLE_MEMBER and not any(r == ROLE_SCRUM_MASTER for r in roles.values()):
             _set_role(client, pid, tid, ROLE_SCRUM_MASTER)
             role = ROLE_SCRUM_MASTER
             logger.info("Auto-assigned scrum master | project_id=%s user_id=%s", pid, tid)
-        set_num_members(client, pid, len(members) + 1)
+        # Counted from the rows saved, so another add at the same moment is not lost.
+        recount_num_members(client, [pid])
 
         logger.info(
             "Member added | project_id=%s user_id=%s role=%r added_by=%s",

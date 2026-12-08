@@ -150,14 +150,14 @@ def test_instructor_adds_member_promotes_to_scrum_master_when_none_and_syncs_cou
     assert out == {"project_id": P1, "user_id": S4, "role": "scrum master"}
     assert _members(db, P1)[S4] == "scrum master"  # first member of a team without one
     assert _num_members(db, P1) == 3  # derived from rows, not incremented blindly
-    assert db.executes <= 5, [q["table"] + ":" + q["op"] for q in db.queries]
+    assert db.executes <= 6, [q["table"] + ":" + q["op"] for q in db.queries]
 
 
 def test_instructor_adds_member_keeps_role_when_scrum_master_exists(db):
     projects.instructor_add_member(P2, INSTR, S4, role="member")
     assert _members(db, P2)[S4] == "member"
     assert _num_members(db, P2) == 3
-    assert db.executes <= 4
+    assert db.executes <= 5
 
 
 def test_precheck_is_scoped_to_the_project(db):
@@ -255,6 +255,46 @@ def test_the_class_instructor_adds_someone_with_a_role_directly(db):
     assert _members(db, P1)[S4] == "admin"
     assert db.rows("project_join_requests") == []
     assert _num_members(db, P1) == 3
+
+
+def _someone_joins_meanwhile(db, pid, uid):
+    """Another request puts ``uid`` on ``pid`` while the code under test writes its own row."""
+
+    def trigger(fake, row):
+        if str(row.get("project_id")) == pid and row.get("user_id") != uid:
+            fake.rows("project_members").append(
+                {"id": f"m-{uid}", "project_id": pid, "user_id": uid, "role": "member"}
+            )
+
+    db.triggers[("project_members", "insert")] = trigger
+
+
+def test_an_add_counts_the_rows_saved_not_the_rows_read(db):
+    _someone_joins_meanwhile(db, P1, S5)
+    projects.instructor_add_member(P1, INSTR, S4, role="member")
+    assert len(_members(db, P1)) == 4
+    assert _num_members(db, P1) == 4
+
+
+@pytest.mark.parametrize(
+    ("project", "target", "role", "previous"),
+    [
+        (P1, S2, "product owner", S1),  # P1's Product Owner is S1
+        (P2, S5, "scrum master", S3),  # P2's Scrum Master is S3
+    ],
+)
+def test_the_instructor_naming_a_one_holder_role_demotes_the_previous_holder(
+    db, project, target, role, previous
+):
+    out = projects.instructor_add_member(project, INSTR, target, role=role)
+    assert out == {"project_id": project, "user_id": target, "role": role}
+    assert _members(db, project)[previous] == "member"
+    assert [uid for uid, r in _members(db, project).items() if r == role] == [target]
+
+
+def test_the_instructor_adding_a_newcomer_with_a_one_holder_role_demotes_the_previous_holder(db):
+    projects.instructor_add_member(P1, INSTR, S4, role="product owner")
+    assert _members(db, P1) == {S1: "member", S2: "member", S4: "product owner"}
 
 
 NOT_ENROLLED_DETAIL = "User is not enrolled in this class"
@@ -563,7 +603,7 @@ def test_accept_student_request_moves_them_and_notifies_old_product_owner(db):
     }
     assert notes[0].get("actor_id") == S3
     assert "Beta" in notes[0]["body"] and "Alpha" in notes[0]["body"]
-    assert db.executes <= 12, [q["table"] + ":" + q["op"] for q in db.queries]
+    assert db.executes <= 13, [q["table"] + ":" + q["op"] for q in db.queries]
 
 
 def test_the_product_owner_accepts_a_request_once(db):
@@ -619,6 +659,22 @@ def test_a_request_or_invite_for_someone_no_longer_enrolled_is_not_accepted(db, 
     assert S4 not in _members(db, P1)
     assert db.rows("project_join_requests")[0]["request_status"] == "pending"
     assert _num_members(db, P1) == 2
+
+
+def test_an_acceptance_counts_the_rows_saved_not_the_rows_read(db):
+    db.rows("project_join_requests").append(
+        {
+            "id": "r1",
+            "project_id": P1,
+            "user_id": S4,
+            "request_status": "pending",
+            "invited_by": None,
+        }
+    )
+    _someone_joins_meanwhile(db, P1, S5)
+    projects.accept_join_request("r1", INSTR)
+    assert len(_members(db, P1)) == 4
+    assert _num_members(db, P1) == 4
 
 
 # ------------------------------------------------------------------- delete_project
