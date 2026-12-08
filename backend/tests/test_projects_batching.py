@@ -491,9 +491,8 @@ def test_reject_denials_write_nothing(db):
 
 def test_request_to_join_creates_a_pending_request_and_notifies_the_owner(db):
     out = projects.request_to_join_project(P2, S6, "  hello team  ")
-    assert out["message"] == "Join request submitted successfully"
-    assert out["project"] == {"id": P2, "name": "Beta", "class_id": CLASS}
-    assert _without_id(out["request"]) == {
+    # the request itself; its message is the requester's note
+    assert _without_id(out) == {
         "project_id": P2,
         "user_id": S6,
         "request_status": "pending",
@@ -502,7 +501,7 @@ def test_request_to_join_creates_a_pending_request_and_notifies_the_owner(db):
         "invited_by": None,
         "message": "hello team",
     }
-    assert _request_row(db, out["request"]["id"])["user_id"] == S6
+    assert _request_row(db, out["id"])["user_id"] == S6
     assert [_without_id(n) for n in db.rows("notifications")] == [
         {
             "user_id": S3,  # P2's owner
@@ -560,7 +559,7 @@ def _team_of(db, uid, class_projects=(P1, P2)) -> set[str]:
 
 def test_request_to_join_keeps_the_student_on_their_team_until_it_is_accepted(db):
     out = projects.request_to_join_project(P2, S2, "   ")  # S2 is on P1 (product owner S1)
-    assert (out["request"]["project_id"], out["request"]["message"]) == (P2, None)
+    assert (out["project_id"], out["message"]) == (P2, None)
     assert _team_of(db, S2) == {P1}
     assert next(p for p in db.rows("projects") if p["id"] == P1)["num_members"] == 2
     assert [(n["user_id"], n["title"]) for n in db.rows("notifications")] == [
@@ -571,7 +570,7 @@ def test_request_to_join_keeps_the_student_on_their_team_until_it_is_accepted(db
 
 def test_accepting_the_request_moves_the_student_and_tells_the_old_product_owner(db):
     out = projects.request_to_join_project(P2, S2)
-    projects.accept_join_request(out["request"]["id"], S3)  # P2's owner accepts
+    projects.accept_join_request(out["id"], S3)  # P2's owner accepts
     assert _team_of(db, S2) == {P2}
     assert next(p for p in db.rows("projects") if p["id"] == P1)["num_members"] == 1
     left = [n for n in db.rows("notifications") if n["type"] == "member_removed"]
@@ -585,9 +584,9 @@ def test_accepting_the_request_moves_the_student_and_tells_the_old_product_owner
 def test_a_request_that_is_not_accepted_leaves_the_student_on_their_team(db, outcome):
     out = projects.request_to_join_project(P2, S2)
     if outcome == "rejected by the owner":
-        projects.reject_join_request(out["request"]["id"], S3)
+        projects.reject_join_request(out["id"], S3)
     else:
-        projects.cancel_my_join_request(out["request"]["id"], S2)
+        projects.cancel_my_join_request(out["id"], S2)
     assert _team_of(db, S2) == {P1}
     assert next(p for p in db.rows("projects") if p["id"] == P1)["num_members"] == 2
 

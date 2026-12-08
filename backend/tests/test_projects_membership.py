@@ -146,7 +146,8 @@ def _num_members(db, pid):
 
 def test_instructor_adds_member_promotes_to_scrum_master_when_none_and_syncs_count(db):
     out = projects.instructor_add_member(P1, INSTR, S4, role="member")
-    assert out == {"message": "Added member successfully", "user_id": S4, "role": "member"}
+    # the membership as saved, so the promotion shows
+    assert out == {"project_id": P1, "user_id": S4, "role": "scrum master"}
     assert _members(db, P1)[S4] == "scrum master"  # first member of a team without one
     assert _num_members(db, P1) == 3  # derived from rows, not incremented blindly
     assert db.executes <= 5, [q["table"] + ":" + q["op"] for q in db.queries]
@@ -162,7 +163,7 @@ def test_instructor_adds_member_keeps_role_when_scrum_master_exists(db):
 def test_precheck_is_scoped_to_the_project(db):
     """BUG-1 regression: S1 is a member of P1 only, so adding S1 to P2 is a NEW membership."""
     out = projects.instructor_add_member(P2, INSTR, S1, role="member")
-    assert out["message"] == "Added member successfully"
+    assert out == {"project_id": P2, "user_id": S1, "role": "member"}
     assert S1 in _members(db, P2)
     assert _members(db, P1)[S1] == "product owner"  # untouched
 
@@ -170,7 +171,7 @@ def test_precheck_is_scoped_to_the_project(db):
 def test_role_change_targets_the_target_not_the_requester(db):
     """BUG-2 regression."""
     out = projects.instructor_add_member(P1, INSTR, S2, role="admin")
-    assert out == {"message": "Changed roles successfully", "member": S2, "role": "admin"}
+    assert out == {"project_id": P1, "user_id": S2, "role": "admin"}
     assert _members(db, P1) == {S1: "product owner", S2: "admin"}
     assert INSTR not in _members(db, P1)
     assert db.executes <= 3
@@ -185,12 +186,12 @@ def test_scrum_master_change_demotes_previous_holder_but_not_target(db):
 
 def test_elevated_member_adding_a_member_creates_a_pending_invite(db):
     out = projects.instructor_add_member(P1, S1, S4, role="member")  # S1 = product owner
-    assert out["message"] == "Invitation sent; user must accept before joining"
-    assert out["user_id"] == S4 and out["role"] == "member"
-    assert out["request"]["invited_by"] == S1
     assert S4 not in _members(db, P1)
     reqs = db.rows("project_join_requests")
     assert len(reqs) == 1 and reqs[0]["request_status"] == "pending"
+    # the invitation itself
+    assert out == reqs[0]
+    assert (out["project_id"], out["user_id"], out["invited_by"]) == (P1, S4, S1)
     assert db.executes <= 4
 
 
@@ -249,7 +250,8 @@ def test_an_owner_product_owner_or_admin_changes_no_role_here(
 
 
 def test_the_class_instructor_adds_someone_with_a_role_directly(db):
-    projects.instructor_add_member(P1, INSTR, S4, role="admin")
+    out = projects.instructor_add_member(P1, INSTR, S4, role="admin")
+    assert out == {"project_id": P1, "user_id": S4, "role": "admin"}
     assert _members(db, P1)[S4] == "admin"
     assert db.rows("project_join_requests") == []
     assert _num_members(db, P1) == 3
@@ -545,7 +547,7 @@ def test_accept_student_request_moves_them_and_notifies_old_product_owner(db):
         }
     )
     out = projects.accept_join_request("r1", INSTR)
-    assert out == {"message": "Join request accepted successfully", "user_id": S3}
+    assert out == {"project_id": P1, "user_id": S3, "role": "scrum master"}  # the membership
     assert _members(db, P1)[S3] == "scrum master"  # P1 had no scrum master
     assert S3 not in _members(db, P2)
     assert _num_members(db, P1) == 3 and _num_members(db, P2) == 1
@@ -585,7 +587,8 @@ def test_the_invitee_accepts_a_team_invite(db):
     db.rows("project_join_requests").append(
         {"id": "r2", "project_id": P1, "user_id": S4, "request_status": "pending", "invited_by": S1}
     )
-    projects.accept_join_request("r2", S4)
+    out = projects.accept_join_request("r2", S4)
+    assert out == {"project_id": P1, "user_id": S4, "role": "scrum master"}
     assert S4 in _members(db, P1)
 
 

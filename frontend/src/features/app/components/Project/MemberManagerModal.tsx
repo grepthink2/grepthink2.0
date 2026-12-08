@@ -238,10 +238,10 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
     setInvitingId(userId);
     try {
       const res = await api.addProjectMember(projectId, { user_id: userId, role: 'member' });
-      // Non-instructors get a pending invite; instructors get an immediate add
-      const requestId = res.request?.id;
-      if (requestId) {
-        setInvitedMap((prev) => ({ ...prev, [userId]: requestId }));
+      // An owner, Product Owner or admin gets the invitation back (it names who invited them);
+      // the class instructor gets the membership.
+      if ('invited_by' in res) {
+        setInvitedMap((prev) => ({ ...prev, [userId]: res.id }));
       } else {
         await fetchMembers();
         onMembersChange?.();

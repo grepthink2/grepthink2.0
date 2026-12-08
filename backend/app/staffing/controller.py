@@ -1048,6 +1048,10 @@ def assign_user(
     rewrites ``num_members`` for every touched project from the rows it
     already holds. ~7 round trips (was ~18).
 
+    Returns the membership as saved, ``{project_id, user_id, role}`` (``scrum master`` when the
+    team had none), with ``previous_project_ids``: the class's other teams the user left (empty
+    when they were already on this one, which changes nothing).
+
     Raises:
         HTTPException 404 — class / project not found.
         HTTPException 403 — caller is not the class instructor.
@@ -1065,10 +1069,14 @@ def assign_user(
 
     previous = _projects_of(members, tid)
     if pid in previous:
+        current = next(
+            m for m in members if str(m["project_id"]) == pid and str(m.get("user_id")) == tid
+        )
         return {
-            "message": "User already assigned to this project",
-            "user_id": tid,
             "project_id": pid,
+            "user_id": tid,
+            "role": current.get("role"),
+            "previous_project_ids": [],
         }
 
     # Only someone enrolled in the class goes on one of its teams; a missing account reads the same.
@@ -1076,9 +1084,10 @@ def assign_user(
         raise HTTPException(status_code=400, detail=authz.USER_NOT_ENROLLED)
 
     team = [m for m in members if str(m["project_id"]) == pid]
+    role = _team_role_for_newcomer(team)
     try:
         client.table("project_members").insert(
-            {"project_id": pid, "user_id": tid, "role": _team_role_for_newcomer(team)}
+            {"project_id": pid, "user_id": tid, "role": role}
         ).execute()
         if previous:
             client.table("project_members").delete().eq("user_id", tid).in_(
@@ -1108,13 +1117,7 @@ def assign_user(
         pid,
         len(previous),
     )
-    return {
-        "message": "User assigned to project",
-        "user_id": tid,
-        "project_id": pid,
-        "previous_project_ids": previous,
-        "added": {"message": "Added member successfully", "user_id": tid, "role": ROLE_MEMBER},
-    }
+    return {"project_id": pid, "user_id": tid, "role": role, "previous_project_ids": previous}
 
 
 def unassign_user(

@@ -815,7 +815,8 @@ def request_to_join_project(project_id: UUID, user_id: str, message: str | None 
         message: Optional note from the requester, shown to the reviewers
 
     Returns:
-        Dictionary with message and request data
+        The join request as saved (a ``project_join_requests`` row); its ``message`` is the
+        requester's note.
 
     Raises:
         HTTPException: 404 if the project is not found, 403 if the caller is not enrolled in
@@ -932,11 +933,7 @@ def request_to_join_project(project_id: UUID, user_id: str, message: str | None 
             user_id,
             request_id,
         )
-        return {
-            "message": "Join request submitted successfully",
-            "request": result.data[0],
-            "project": project,
-        }
+        return result.data[0]
     except HTTPException:
         raise
     except Exception:
@@ -956,6 +953,9 @@ def accept_join_request(request_id: UUID, reviewer_id: str) -> dict:
 
     The user joining must still be enrolled in the project's class (400 otherwise): an enrollment
     can end while a request or invite waits. It is read alongside the class's projects.
+
+    Returns the new membership as saved, ``{project_id, user_id, role}``: ``scrum master`` when
+    the team had none, else ``member``.
 
     The request row is read with its project and class embedded, the class's
     projects/members are read once and reused for the leave-previous-team
@@ -1056,10 +1056,12 @@ def accept_join_request(request_id: UUID, reviewer_id: str) -> dict:
         client.table("project_members").insert(
             {"project_id": pid, "user_id": new_user, "role": ROLE_MEMBER}
         ).execute()
+        new_role = ROLE_MEMBER
         if not any(m.get("role") == ROLE_SCRUM_MASTER for m in team):
             client.table("project_members").update({"role": ROLE_SCRUM_MASTER}).eq(
                 "project_id", pid
             ).eq("user_id", new_user).execute()
+            new_role = ROLE_SCRUM_MASTER
             logger.info("Auto-assigned scrum master | project_id=%s user_id=%s", pid, new_user)
         set_num_members(client, pid, len(team) + 1)
 
@@ -1070,7 +1072,7 @@ def accept_join_request(request_id: UUID, reviewer_id: str) -> dict:
             new_user,
             reviewer_id,
         )
-        return {"message": "Join request accepted successfully", "user_id": join_request["user_id"]}
+        return {"project_id": pid, "user_id": new_user, "role": new_role}
     except HTTPException:
         raise
     except Exception:
@@ -1915,8 +1917,9 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
     member, whether a scrum master exists and the new ``num_members`` value;
     then 1-3 writes.
 
-    Returns one of three shapes: ``Changed roles`` (existing member),
-    ``Invitation sent`` (elevated member adding a member), ``Added member``.
+    Returns the membership as saved, ``{project_id, user_id, role}`` (a newcomer added as a
+    member is ``scrum master`` when the team had none), when the user was added or their role
+    changed; the invitation (the ``project_join_requests`` row) when the caller invited them.
 
     Raises:
         HTTPException: 404 missing project; 403 no permission, or a role other than member
@@ -1988,7 +1991,7 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
                 len(response.data) if response.data else 0,
                 role,
             )
-            return {"message": "Changed roles successfully", "member": target_user_id, "role": role}
+            return {"project_id": pid, "user_id": tid, "role": role}
 
         if not is_instructor:  # an owner, Product Owner or admin invites them as a member
             pending = (
@@ -2029,18 +2032,14 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
                 target_user_id,
                 requester_id,
             )
-            return {
-                "message": "Invitation sent; user must accept before joining",
-                "request": ins.data[0] if ins.data else None,
-                "user_id": tid,
-                "role": role,
-            }
+            return ins.data[0]
 
         client.table("project_members").insert(
             {"project_id": pid, "user_id": tid, "role": role}
         ).execute()
         if role == ROLE_MEMBER and not any(r == ROLE_SCRUM_MASTER for r in roles.values()):
             _set_role(client, pid, tid, ROLE_SCRUM_MASTER)
+            role = ROLE_SCRUM_MASTER
             logger.info("Auto-assigned scrum master | project_id=%s user_id=%s", pid, tid)
         set_num_members(client, pid, len(members) + 1)
 
@@ -2051,7 +2050,7 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
             role,
             requester_id,
         )
-        return {"message": "Added member successfully", "user_id": target_user_id, "role": role}
+        return {"project_id": pid, "user_id": tid, "role": role}
     except HTTPException:
         raise
     except Exception:

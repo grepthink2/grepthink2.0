@@ -459,6 +459,27 @@ export interface ApiProjectPendingInvite {
   invited_at?: string;
 }
 
+/** A team membership as saved (`project_members`): what adding, accepting and placing someone answer. */
+export interface ApiProjectMembership {
+  project_id: string;
+  user_id: string;
+  /** `owner`, `product owner`, `scrum master`, `admin` or `member`. */
+  role: string;
+}
+
+/**
+ * A join request or a team invitation as saved (a `project_join_requests` row): what asking to join
+ * and inviting someone answer. `invited_by` is set on an invitation; `message` is the requester's note.
+ */
+export interface ApiJoinRequestRow {
+  id: string;
+  project_id: string;
+  user_id: string;
+  request_status: string;
+  invited_by: string | null;
+  message?: string | null;
+}
+
 export interface ApiProjectMember {
   user_id: string;
   email?: string;
@@ -963,6 +984,12 @@ export interface ApiStaffingPlacement {
   project_id: string;
   project_name: string | null;
   interest_value: number;
+}
+
+/** What placing a student on a team answers (POST /api/staffing/{class_id}/assign). */
+export interface ApiStaffingAssignResult extends ApiProjectMembership {
+  /** The class's other teams the student left; empty when they were already on this one. */
+  previous_project_ids: string[];
 }
 
 // ----- Scrum board (app/scrum backend) --------------------------------------

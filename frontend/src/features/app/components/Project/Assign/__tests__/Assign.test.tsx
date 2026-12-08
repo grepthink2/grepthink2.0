@@ -136,9 +136,10 @@ describe('Assign', () => {
 
   it('keeps the save confirmation after the reload', async () => {
     vi.mocked(api.staffingAssign).mockResolvedValue({
-      message: 'Student assigned',
-      user_id: 'user-1',
       project_id: 'project-1',
+      user_id: 'user-1',
+      role: 'member',
+      previous_project_ids: [],
     });
     const user = userEvent.setup();
     render(assignPage());

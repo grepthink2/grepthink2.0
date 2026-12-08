@@ -128,11 +128,12 @@
       "id": "request_join_project", "title": "Request to join a project", "role": "student",
       "method": "POST", "endpoint": "/api/projects/request-join",
       "params": {"project_id": "uuid!", "message": "string"},
-      "note": "Only someone enrolled in the project's class may ask (403 'You are not enrolled in this class' otherwise). The student stays on their current team while the request is pending; acceptance moves them out of any other team in the class and tells its product owner, and is refused (400 'User is not enrolled in this class') if their enrollment ended meanwhile."
+      "note": "Answers the request as saved: {id, project_id, user_id, request_status: 'pending', invited_by: null, message (the note)}. Only someone enrolled in the project's class may ask (403 'You are not enrolled in this class' otherwise). The student stays on their current team while the request is pending; acceptance moves them out of any other team in the class and tells its product owner, and is refused (400 'User is not enrolled in this class') if their enrollment ended meanwhile."
     },
     {
-      "id": "accept_join_request", "title": "Accept a join request", "role": "owner|product owner|admin|instructor",
-      "method": "POST", "endpoint": "/api/projects/accept-request", "params": {"request_id": "uuid!", "user_id": "uuid!"}
+      "id": "accept_join_request", "title": "Accept a join request or a team invitation", "role": "owner|product owner|admin|instructor|student",
+      "method": "POST", "endpoint": "/api/projects/accept-request", "params": {"request_id": "uuid!", "user_id": "uuid!"},
+      "note": "A student's request is accepted by the class instructor or the team's owner, Product Owner or admin; a team invitation by the student invited. Answers the new membership {project_id, user_id, role}: role is 'scrum master' when the team had none, else 'member'. 400 'User is not enrolled in this class' when the student's enrollment ended after the request or invitation."
     },
     {
       "id": "reject_join_request", "title": "Reject a join request", "role": "owner|product owner|admin|instructor",
@@ -141,7 +142,7 @@
     {
       "id": "add_project_member", "title": "Add a member / invite to team", "role": "owner|product owner|admin|instructor",
       "method": "POST", "endpoint": "/api/projects/{project_id}/members",
-      "params": {"user_id": "uuid!", "role": "string"}, "note": "The class instructor adds the user with role immediately, or changes the role of someone already on the team. An owner, Product Owner or admin only invites a newcomer as a member (the invitee accepts with accept_join_request): any other role answers 403 'Only the class instructor can add someone with a role other than member', and someone already on the team 400 'This user is already a member of this project' (roles change through assign_product_owner, assign_scrum_master and assign_admin). role is one of owner, product owner, scrum master, admin, member (default member; anything else 400 'Invalid project role'). The user must be enrolled in the project's class: 400 'User is not enrolled in this class' otherwise, the same answer as for an id with no account."
+      "params": {"user_id": "uuid!", "role": "string"}, "note": "The class instructor adds the user with role immediately, or changes the role of someone already on the team. An owner, Product Owner or admin only invites a newcomer as a member (the invitee accepts with accept_join_request): any other role answers 403 'Only the class instructor can add someone with a role other than member', and someone already on the team 400 'This user is already a member of this project' (roles change through assign_product_owner, assign_scrum_master and assign_admin). Answers the membership as saved, {project_id, user_id, role} (a member added to a team with no Scrum Master becomes 'scrum master'), or for an invitation the invitation itself, {id, project_id, user_id, request_status: 'pending', invited_by}. role is one of owner, product owner, scrum master, admin, member (default member; anything else 400 'Invalid project role'). The user must be enrolled in the project's class: 400 'User is not enrolled in this class' otherwise, the same answer as for an id with no account."
     },
     {
       "id": "list_project_members", "title": "List a project's members", "role": "instructor|ta|student",
@@ -263,7 +264,8 @@
     },
     {
       "id": "staffing_assign", "title": "Assign a student to a project", "role": "instructor",
-      "method": "POST", "endpoint": "/api/staffing/{class_id}/assign", "params": {"user_id": "uuid!", "project_id": "uuid!"}, "uiRoute": "/app/assign-projects"
+      "method": "POST", "endpoint": "/api/staffing/{class_id}/assign", "params": {"user_id": "uuid!", "project_id": "uuid!"}, "uiRoute": "/app/assign-projects",
+      "note": "Moves the student onto the project from any other team of theirs in the class. Answers {project_id, user_id, role, previous_project_ids}: the membership as saved ('scrum master' when the team had none) and the teams they left (empty when they were already on this one, which changes nothing). The student must be enrolled in the class: 400 'User is not enrolled in this class' otherwise, the same answer as for an id with no account."
     },
     {
       "id": "staffing_unassign", "title": "Unassign a student from a project", "role": "instructor",

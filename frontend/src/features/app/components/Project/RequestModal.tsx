@@ -44,7 +44,7 @@ const RequestModal: React.FC<RequestModalProps> = ({ isOpen, projectId, onClose,
     setLoading(true);
     try {
       const res = await api.requestJoinProject(projectId, message);
-      onSuccess?.(res.request?.id ?? '');
+      onSuccess?.(res.id);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send request');
