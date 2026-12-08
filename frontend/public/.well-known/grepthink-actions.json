@@ -218,6 +218,11 @@
       "method": "GET", "endpoint": "/api/assignments?class_id={class_id}", "uiRoute": "/app/assignments"
     },
     {
+      "id": "get_assignment", "title": "Open one assignment, with my teams for a TSR", "role": "student|ta|instructor",
+      "method": "GET", "endpoint": "/api/assignments/{assignment_id}", "uiRoute": "/app/assignments/{assignment_id}",
+      "note": "What a deadline reminder's link opens. The class instructor gets any status; a student or TA of the class a published assignment. A draft, and an assignment in a class the caller is not in, answer 404 'Assignment not found', as a missing one does. For a TSR, teams lists the caller's teams in the class, each with whether they have submitted for it."
+    },
+    {
       "id": "submit_tsr", "title": "Submit a Team Status Report about a teammate", "role": "project-member",
       "method": "POST", "endpoint": "/api/tsrs",
       "params": {"project_id": "uuid!", "evaluatee_id": "uuid!", "percent_contribution": "int!", "positive_feedback": "string!", "constructive_feedback": "string", "scrum_master_tickets": "string", "scrum_master_assessment": "string", "scrum_master_notes": "string", "week": "int", "assignment_id": "uuid"},
@@ -365,7 +370,15 @@
     },
     {
       "id": "list_notifications", "title": "List my notifications", "role": "any",
-      "method": "GET", "endpoint": "/api/notifications"
+      "method": "GET", "endpoint": "/api/notifications",
+      "params": {"view": "enum(unread|all) (unread: every unread notification, whatever its age; all, the default: the last 30 days, read and unread)", "cursor": "string (next_cursor of the page before)", "limit": "int (1-100; default 30)"},
+      "note": "Newest first. Answers {notifications, unread_count, next_cursor}. Each notification names its class and team ({id, name}) and who caused it (actor: {id, name, image_url}; a name is never an email, so one without a name is \"\"), each null when it has none or it was deleted since; a message also names its conversation ({id, kind: direct|team, name}, the team's name with TAs or Instructor for those channels) and message_count, how many of the conversation's messages it stands for (1 for every other notification). unread_count counts every unread notification in both views; next_cursor is null on the last page. 422 'Invalid cursor' for a cursor the list did not give."
+    },
+    {
+      "id": "mark_notifications_read", "title": "Mark several of my notifications read", "role": "any",
+      "method": "POST", "endpoint": "/api/notifications/read",
+      "params": {"ids": "uuid[]! (1-100)"},
+      "note": "One update; a notification already read keeps when it was read. Answers 204 whatever the ids: one of someone else's notifications, or of none, changes nothing and is not reported."
     },
     {
       "id": "search_index", "title": "Load my search index (everything I can open, for the ⌘K palette)", "role": "any",
@@ -383,12 +396,13 @@
     },
     {
       "id": "get_email_preferences", "title": "Show which emails I get", "role": "any",
-      "method": "GET", "endpoint": "/api/email/preferences", "uiRoute": "/app/settings"
+      "method": "GET", "endpoint": "/api/email/preferences", "uiRoute": "/app/settings/email",
+      "note": "Each category says whether I get it (enabled) and whether GrepThink sends it yet (sending)."
     },
     {
       "id": "update_email_preferences", "title": "Turn reminder or digest emails on or off", "role": "any",
       "method": "PUT", "endpoint": "/api/email/preferences",
-      "params": {"preferences": "object<enum(reminders|digests), boolean>!"}, "uiRoute": "/app/settings"
+      "params": {"preferences": "object<enum(reminders|digests), boolean>!"}, "uiRoute": "/app/settings/email"
     },
 
     {

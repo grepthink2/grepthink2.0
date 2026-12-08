@@ -2,11 +2,12 @@
 // ProfileMenu block, then its lines from the file's phone and reduced-motion blocks. The menu itself is
 // the kit's Popover and Menu.
 
-/* ── ProfileMenu (2026-10-23) — the app header's profile button over the kit's Popover + Menu (Layout/ProfileMenu.tsx).
-   The button keeps the header's earlier profile button: white, the card shadow, radius 7, a 28px avatar and a chevron. ── */
+/* ── ProfileMenu — the app header's profile button over the kit's Popover + Menu (Layout/ProfileMenu.tsx).
+   One of the header family: 36px tall with the 28px avatar inset 4px, white, the card shadow, a transparent 1px border,
+   the canvas grey on hover and while open; at the header's breakpoint a 44px square, the avatar alone (Header.scss). ── */
 .gt-profile-menu { position: relative; display: inline-flex; font-family: var(--gt-font-sans); }
-.gt-profile-menu__button { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: none; border-radius: var(--gt-radius-sm); background: var(--gt-surface); box-shadow: var(--gt-shadow-card); color: var(--gt-text-secondary); font-family: var(--gt-font-sans); cursor: pointer; transition: background-color var(--gt-transition-fast); }
-.gt-profile-menu__button:hover { background: var(--gt-canvas); }
+.gt-profile-menu__button { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 36px; padding: 0 8px 0 3px; border: 1px solid transparent; border-radius: var(--gt-radius-sm); background: var(--gt-surface); box-shadow: var(--gt-shadow-card); color: var(--gt-text-secondary); font-family: var(--gt-font-sans); cursor: pointer; transition: background-color var(--gt-transition-fast); }
+.gt-profile-menu__button:hover, .gt-profile-menu__button[aria-expanded="true"] { background: var(--gt-canvas); }
 .gt-profile-menu__button:focus-visible { outline: none; box-shadow: var(--gt-focus-ring), var(--gt-shadow-card); }
 .gt-profile-menu__avatar { position: relative; display: inline-flex; flex-shrink: 0; }
 .gt-profile-menu__icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--gt-canvas); color: var(--gt-text-secondary); }

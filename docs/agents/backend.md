@@ -88,6 +88,55 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   an instance between requests, so a send started inside one can be cut off and lost. Only interactive
   emails the user is waiting for (verification codes, the contact and issue forms) call
   `app.utils.email.send_email` directly. Reminder/digest kinds need a preference `category`.
+- **Scheduled email comes from producers on the dispatch tick.** `outbox.controller._producers()`
+  runs the invite jobs, then the deadline reminders (`app/outbox/reminders.py`) and the message
+  digests (`app/outbox/digests.py`) before each tick delivers. The last two do nothing while their
+  setting is off (`EMAIL_DEADLINE_REMINDERS`, `EMAIL_MESSAGE_DIGESTS`, both off by default) and run at
+  most every 5 minutes per process (`producing.due_to_run`). A producer pages a read that is not
+  bounded by one class or one person (`producing.paged`: counted, and read to the last counted row,
+  whatever PostgREST's row cap), and
+  dedupes by key, so running twice queues nothing twice; it also remembers in the process what it has
+  dealt with lately (`producing.memo`), so most runs are one or two reads. A kind's
+  `refresh(client, row)` runs just before the send and answers the payload to render now, a
+  `Skip(reason)`, or a `Wait(until, reason)` (back to `pending`, its attempt not spent): a reminder
+  drops what was submitted since or is less than two hours from closing, a digest is built again,
+  both hold off at night (8 AM to 9 PM only, `producing.is_daytime`), and both skip everything once
+  their setting is off. A payload holds what the template shows, nothing more; `refresh` finds the
+  assignment or conversation from the item's link (`producing.id_from_link`). Who gets one: a reminder
+  goes only to an active class's students (never a TA or the instructor, nor a student the roster
+  marks dropped, who keeps their enrollment) who have not submitted; a digest only lists
+  conversations its reader still belongs to and has neither read nor hidden since their newest
+  message (`last_message_at`, as the inbox counts); both re-check that when sent.
+- **Every email is rendered by `app.emails`.** `render_email(name, data, recipient_email=...)` returns
+  the subject, the plain text and the HTML from a Jinja2 template pair in `app/emails/templates/`
+  (`<name>.txt` holds the subject, the preheader, the footer's reason line and the text; `<name>.html`
+  the body, built from the macros in `_parts.html` inside `_layout.html`). Never write an email's HTML
+  in Python. To add one: the template pair, an entry in `catalog.py` (its required and optional data
+  keys), sample cases in `samples.json`, and `python -m app.emails.previews --write`, which commits
+  its renders for the Design System's Email cards (`frontend/design-system/emails/`) and writes
+  Supabase's templates (`supabase/email-templates/`, pasted into each dashboard by the maintainer).
+  The rules the tests hold every sample to:
+  - a colour, size or space is a token literal from `tokens.py` (`tok["gt-green-500"]`), never typed
+    into a template;
+  - under 20 KB, one image, no web font, no Outlook-only markup, nothing that tracks the reader;
+  - a value a person typed is escaped in HTML and reaches the subject as typed, on one line;
+  - a key added to a payload is optional in the template, because rows queued before a deploy are
+    rendered after it;
+  - the text version holds every URL of the HTML on a line of its own.
+  An instructor's invite message goes through `sanitize.py` when it is rendered: a short list of tags,
+  no attribute but a safe `href`, and the composer's tokens turned into the button and the access code.
+- **Notifications record where and who.** Each `notify_*` in `app/notifications/controller.py` takes
+  the ids of the class, the team and the person who caused it (`class_id`, `project_id`,
+  `actor_id`) when its notice has them, and the list joins their names on read; a call site passes
+  ids it already holds, or takes the class from the project row it already loads, rather than add a
+  read. A notice's title and body name a person by their name (`profile_name`, or a roster row's
+  first and last name), never by their email: one with no name is "Someone" in a title and
+  "A student" in a body, and the list's actor is `""`. (An undeliverable invite's notice shows the
+  address it was sent to: the address is what it is about, not a name.)
+  A new message rewrites its conversation's newest unread row with the latest sender and text and
+  counts on it (`message_count`), and only while that row is still unread: once it is read, even
+  between the lookup and the write, the next message starts a new row at 1. Writers are
+  best-effort: a failed insert is logged with ids and never raised.
 - **Product events** go through `app.core.events.record(kind, ...)` (one insert; a database failure
   is logged at WARNING and never raised, an unregistered kind raises `ValueError`; kinds live in
   `KINDS`; `meta` holds ids and short enums only — never names, emails, grades or text). Pass ids

@@ -1,0 +1,8 @@
+{% extends "_layout.html" %}
+{% import "_parts.html" as p %}
+{% block body %}
+{{ p.h1("Confirm your email change") }}
+{% call p.para() %}Your GrepThink login is changing from {{ email }} to {{ new_email }}. Confirm it from this address. If you turned on secure email change, we sent this to both addresses, and both must confirm.{% endcall %}
+{{ p.button("Confirm the change", action_url) }}
+{% call p.fine() %}Didn't ask? Ignore this email and your login stays {{ email }}.{% endcall %}
+{% endblock %}

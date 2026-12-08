@@ -12,8 +12,10 @@
  * list built in equal to the lucide icons src/ imports now, and the brand book listing each of them;
  * for every preview the kit carries (previews.mjs), its `components/<Name>/preview.html`, rendered on
  * React 18 against the built bundle by checkPreview, and its `components/<Name>/README.md`, within
- * the guide's size; the header naming exactly those cards; and no folder under components/ but lib/
- * and the header's names.
+ * the guide's size; the header naming exactly those cards; the Email cards (emails.mjs): a guide and
+ * a preview for each email the committed renders list, each preview a static document that mounts
+ * its email in a shadow root, and none sharing a name with an export; and no folder under
+ * components/ but lib/, the header's names and the Email cards.
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -21,6 +23,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { firstCompoundClasses, selectorsOf } from '../ownership.mjs';
 import { REPLACEMENT_CHARACTER, bundleJsProblems, loadInJsdom, parseBundleHeader } from './bundle.mjs';
+import { EMAIL_GROUP, emailCardNames, emailPreviewProblems, readEmailIndex } from './emails.mjs';
 import { NAMESPACE } from './exports.mjs';
 import { collectLucideIcons } from './icons.mjs';
 import { GUIDE_CAP } from './guides.mjs';
@@ -132,14 +135,20 @@ function filesUnder(dir) {
 
 /**
  * @param {string} dir the tree to publish (.design-system/project)
- * @param {{ srcDir?: string; reportFile?: string; runtimeDir?: string }} [options] the app's src/
+ * @param {{ srcDir?: string; reportFile?: string; runtimeDir?: string; emailsDir?: string }} [options] the app's src/
  *   (token stylesheets, lucide imports, the kit's previews), the build report beside the tree (its
- *   icon list), and the design-system runtime (Icon's preview)
+ *   icon list), the design-system runtime (Icon's preview), and the committed email renders (beside
+ *   the runtime unless given)
  * @returns {Promise<string[]>} the problems, empty when the tree is publishable
  */
 export async function checkTree(
   dir,
-  { srcDir = join(FRONTEND, 'src'), reportFile = join(dir, '..', 'report.json'), runtimeDir = join(FRONTEND, 'design-system/runtime') } = {},
+  {
+    srcDir = join(FRONTEND, 'src'),
+    reportFile = join(dir, '..', 'report.json'),
+    runtimeDir = join(FRONTEND, 'design-system/runtime'),
+    emailsDir = join(runtimeDir, '..', 'emails'),
+  } = {},
 ) {
   const problems = [];
   for (const path of REQUIRED) if (!existsSync(join(dir, path))) problems.push(`missing ${path}`);
@@ -249,11 +258,12 @@ export async function checkTree(
     problems.push(...brandBookProblems(read(dir, 'README.md'), built));
   }
 
+  const emailCards = emailCardNames(readEmailIndex(emailsDir));
   if (header) {
     const names = new Set((header.components ?? []).map((component) => component.name));
     for (const entry of readdirSync(join(dir, 'components')).sort()) {
-      if (entry === 'lib' || names.has(entry) || !statSync(join(dir, 'components', entry)).isDirectory()) continue;
-      problems.push(`components/${entry}/ is not in the bundle header`);
+      if (entry === 'lib' || names.has(entry) || emailCards.includes(entry) || !statSync(join(dir, 'components', entry)).isDirectory()) continue;
+      problems.push(`components/${entry}/ is not in the bundle header, and is not an email card`);
     }
     // An export without a card is found through a guide: a companion's parent, a hook's user.
     const guides = [...names].filter((name) => existsSync(join(dir, `components/${name}/README.md`))).map((name) => read(dir, `components/${name}/README.md`));
@@ -273,7 +283,31 @@ export async function checkTree(
     if (deep && text.includes(machine + sep)) problems.push(`${name} holds the build machine's path ${machine}`);
     if (text.includes(REPLACEMENT_CHARACTER)) problems.push(`${name} holds U+FFFD, which the artifact refuses`);
   }
+  if (bundleLoads) problems.push(...(await emailCardProblems(dir, { emailCards, exportNames, bundle, css })));
   if (bundleLoads) problems.push(...(await previewProblems(dir, { header, exportNames, bundle, css, srcDir, runtimeDir })));
+  return problems;
+}
+
+// Every email card the committed renders list: its guide and its preview, a static document.
+async function emailCardProblems(dir, { emailCards, exportNames, bundle, css }) {
+  const problems = [];
+  const libs = LIBRARIES.map((path) => read(dir, path));
+  for (const card of emailCards) {
+    if (exportNames.includes(card)) problems.push(`${card} is an email card and an export on window.${NAMESPACE}`);
+    const guide = `components/${card}/README.md`;
+    if (!existsSync(join(dir, guide))) problems.push(`missing ${guide}`);
+    else if (!read(dir, guide).trim()) problems.push(`${guide} is empty`);
+    else if (statSync(join(dir, guide)).size > GUIDE_CAP) problems.push(`${guide} is over 64 KB`);
+    const path = `components/${card}/preview.html`;
+    if (!existsSync(join(dir, path))) {
+      problems.push(`missing ${path}`);
+      continue;
+    }
+    const html = read(dir, path);
+    const found = await checkPreview({ html, libs, bundleJs: bundle, bundleCss: css, tokensCssText: read(dir, 'tokens.css'), groups: [EMAIL_GROUP] });
+    if (!found.length) found.push(...(await emailPreviewProblems(html)));
+    problems.push(...found.map((problem) => `${path}: ${problem}`));
+  }
   return problems;
 }
 

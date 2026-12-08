@@ -19,6 +19,7 @@ from app.config import settings
 from app.core import authz
 from app.core.db import fan_out, get_client, retry_on_disconnect
 from app.institutions.controller import (
+    institution_name,
     institution_summaries,
     institution_timezone,
     is_known_institution,
@@ -180,18 +181,33 @@ def _require_owner(client, user_id: str, class_id, *, columns: str = authz.CLASS
 #: The class row plus its instructor's profile for invite emails, in one read. The
 #: foreign-key hint names the relationship so the embed cannot become ambiguous.
 _INVITE_CLASS_COLUMNS = (
-    "id, name, course_code, created_by, "
+    "id, name, course_code, created_by, term, year, institution_id, "
     "instructor:profiles!classes_created_by_fkey(id, email, first_name, last_name)"
 )
 
 
+def _term_label(class_row: dict) -> str | None:
+    """A class's term as people say it ("Fall 2026"), from whichever of term and year it has."""
+    term = (class_row.get("term") or "").strip()
+    year = class_row.get("year")
+    parts = [term, str(int(year)) if year else ""]
+    return " ".join(part for part in parts if part) or None
+
+
 def _invite_email_context(class_row: dict) -> dict:
-    """Shared invite-email fields from a class row read with ``_INVITE_CLASS_COLUMNS``."""
-    return {
+    """Shared invite-email fields from a class row read with ``_INVITE_CLASS_COLUMNS``. The
+    school's name comes from the institutions cache, not a read."""
+    context = {
         "class_name": class_row.get("name") or "your class",
         "course_code": class_row.get("course_code") or "",
         "instructor_name": profile_display_name(class_row.get("instructor") or {}),
     }
+    # Said only when known: an invite reads fine without either.
+    about = {
+        "term_label": _term_label(class_row),
+        "school_name": institution_name(class_row.get("institution_id")),
+    }
+    return {**context, **{key: value for key, value in about.items() if value}}
 
 
 def _enrolled_user_ids(client, class_id: str, user_ids: list[str]) -> set[str]:
@@ -1855,19 +1871,23 @@ def _remove_dropped_roster_students_from_teams(client, class_id: str) -> int:
         staying = [uid for uid in members_by_project.get(pid, []) if uid not in leavers]
         for uid in sorted(leavers):
             row = dropped_by_user.get(uid, {})
-            display_name = _roster_entry_name(row) or row.get("email") or "A student"
+            roster_name = _roster_entry_name(row)  # a name or nothing: never the row's email
+            team_name = project_names.get(pid, "Unknown project")
             body = (
-                f"{display_name} has dropped the course and was removed from "
-                f'"{project_names.get(pid, "Unknown project")}".'
+                f"{roster_name or 'A student'} has dropped the course and was removed from "
+                f'"{team_name}".'
             )
             notifications.extend(
                 {
                     "user_id": recipient,
                     "type": "member_removed",
-                    "title": "Team member removed",
+                    "title": f"{roster_name or 'Someone'} was removed from {team_name}",
                     "body": body,
                     "entity_type": "project",
                     "entity_id": pid,
+                    "class_id": cid,
+                    "project_id": pid,
+                    "actor_id": uid,
                 }
                 for recipient in staying
             )

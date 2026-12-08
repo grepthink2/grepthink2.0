@@ -362,3 +362,28 @@ Made while doing step 3 (section 6), with the maintainer.
   from code. The build lists the icons in it.
 - **The switch (4.7)** moves the design-era files to `archived/`, as its pull request lists them, and
   the feature components' folders with them (section 2, non-goals).
+
+## Amendment, 2026-11-30: email cards
+
+Made for the email templates (`2026-11-30-email-templates-design.md`, section 5.8). The emails are backend
+templates, not kit components, and the artifact shows them as cards of their own.
+
+- **Cards that are not bundle exports (4.2, 4.4).** The build writes one folder per email, `components/Email<Name>/`
+  (and `components/EmailParts/`), each with a `preview.html` and a `README.md`, from the renders the backend
+  commits to `frontend/design-system/emails/`. The page lists them from their folders (section 8: "then from
+  each `components/<Name>/` folder that has a guide or a preview"). The bundle header keeps naming the kit's
+  cards only, and nothing is added to the namespace or `index.d.ts`.
+- **Their group** is `Email`, from the `@dsCard` marker. `PREVIEW_GROUPS` stays the kit's four, so a kit preview
+  cannot claim it.
+- **Their preview** is static: one script that mounts a committed render in a shadow root and switches case,
+  width, look, images, font and plain text. It reads nothing from the bundle.
+- **Checks (4.3).** A folder under `components/` is allowed when the header names it or the build's email list
+  does. Each email card needs its guide and preview, a marker with group `Email`, the preview size cap, no
+  `<iframe>`, `<object>` or `<embed>`, a script that runs in jsdom and fills `#ds-preview` with the email (a
+  shadow root holding an `<h1>`), the same output with the clock a year apart, and a name no bundle export uses.
+- **Their guides** follow the email shape (`## When it's sent`, `## Copy`, `## Data`, `## Cases`), generated
+  from the backend's catalog, not the kit guide's sections.
+- **What a sync owns (4.6)** gains `components/Email*/**`. A card that leaves moves to `archived/` as a kit card
+  does.
+- **The brand book** gains an Email section: the family's rules, the parts and their tokens, where the
+  templates live, and the cards.

@@ -1,0 +1,192 @@
+<!-- @dsCard group="Components" viewport="840x5200" name="People — profile page & name links" subtitle="ProfilePage for each viewer in brief §4 (a classmate, a TA, the instructor of two shared classes, the person themself), a sparse profile, the not-visible state, loading, failed, long values; PersonLink and PersonHoverCard in a roster row, a member list, a message header and a document's saved-by line; phone" -->
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="../../frontend/src/index.css"> <!-- the app's base styles (box-sizing, line-height, the global button rule), so the gallery renders like the app -->
+<link rel="stylesheet" href="../gallery.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="../../_ds_bundle.js"></script>
+<!-- In the Design System artifact the bundle is components/bundle.js; load it there when the export's root copy is absent. -->
+<script>window.GrepThinkDesignSystem_36e7e3 || document.write('<script src="../bundle.js"><\/script>');</script>
+<!-- The round's sources, compiled: inert once _ds_bundle.js carries NotificationsBell. -->
+<script src="../notifications/notificationsRound.js"></script>
+<script src="../notifications/notificationsData.js"></script>
+<script src="../people/peopleData.js"></script>
+<style>
+  .viewer { margin: 0 0 8px; font-size: 12px; color: var(--gt-text-secondary); }
+  .viewer b { color: var(--gt-text-primary); }
+  .canvas-page { padding: 20px; border-radius: var(--gt-radius-md); background: var(--gt-canvas); }
+  .members { margin: 0; padding: 0; list-style: none; }
+  .members li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--gt-border-subtle); font-size: 14px; }
+  .members li:last-child { border-bottom: 0; }
+  .msg-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--gt-border); }
+  .msg-head__name { margin: 0; font-size: 16px; font-weight: 600; }
+  .msg-head__sub { margin: 0; font-size: 12px; color: var(--gt-text-tertiary); }
+  .msg-body { padding: 16px; font-size: 13px; color: var(--gt-text-tertiary); }
+  .saved { margin: 0; font-size: 12.5px; color: var(--gt-text-tertiary); }
+  .doc-head { display: flex; flex-direction: column; gap: 4px; }
+  .doc-head h4 { margin: 0; font-size: 18px; font-weight: 600; }
+  .with-card { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+  .with-card > .gt-popover { position: static; animation: none; }
+</style>
+</head>
+<body>
+<div id="gt-gallery"></div>
+<script type="text/babel" data-presets="react">
+const NS = window.GrepThinkDesignSystem_36e7e3;
+const { ProfilePage, PersonLink, PersonHoverCard, projectRoleLabel, PeopleModel: PM, Card, Table, Avatar, Badge, Tag } = NS;
+const P = window.GT_PEOPLE;
+const q = new URLSearchParams(location.search);
+const PHONE = q.has('phone');
+const nav = (path, e) => { if (e) e.preventDefault(); };
+const noop = () => {};
+
+function Force({ sel, cls, children }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => { ref.current.querySelectorAll(sel).forEach((el) => el.classList.add(...cls.split(' '))); });
+  return <div ref={ref} style={{ display: 'contents' }}>{children}</div>;
+}
+
+const Page = ({ id, ...rest }) => (
+  <div className="canvas-page">
+    <ProfilePage profile={P.PROFILES[id]} currentClassId={P.CURRENT_CLASS_ID} onNavigate={nav} onEditProfile={noop} onMessage={noop} onRetry={noop} onHome={noop} {...rest} />
+  </div>
+);
+const lines = (personId, team) => PM.cardLines({ role: 'student', class_name: 'CSE 115A', team }, projectRoleLabel);
+
+function EntryPoints() {
+  const rows = P.ROSTER;
+  return (
+    <div className="col">
+      <div>
+        <p className="note" style={{ margin: '0 0 6px' }}>A roster row — the name in the first cell is the row's link (the kit's rule: a link in the first cell, never a clickable &lt;tr&gt;)</p>
+        <Table caption="CSE 115A roster" rowKey={(r) => r.person.id} rows={rows} columns={[
+          { key: 'name', label: 'Name', render: (r) => (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              <Avatar name={r.person.name} size="sm" decorative />
+              <PersonLink person={r.person} onNavigate={nav} card={PM.cardLines({ role: 'student', class_name: 'CSE 115A', team: r.team ? { name: r.team, project_role: r.role } : null }, projectRoleLabel)} />
+            </span>) },
+          { key: 'email', label: 'School email', render: (r) => <span style={{ fontFamily: 'var(--gt-font-mono)', fontSize: 12.5 }}>{r.email}</span> },
+          { key: 'team', label: 'Team', render: (r) => r.team || <span style={{ color: 'var(--gt-text-tertiary)' }}>No team</span> },
+        ]} />
+      </div>
+      <div className="with-card">
+        <Card bordered title="Trailhead" subtitle="Team members · on the project page" titleAs="h4">
+          <ul className="members">
+            {P.TRAILHEAD.members.map((m) => (
+              <li key={m.id}>
+                <Avatar name={m.name} size="sm" decorative />
+                <PersonLink person={m} onNavigate={nav} card={lines(m.id, { name: 'Trailhead', project_role: m.id === 'u-maya' ? 'product owner' : 'member' })} />
+                {m.id === 'u-maya' && <Badge projectRole="product owner" />}
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <div className="gt-popover gt-popover--sm gt-person-link__popover">
+          <PersonHoverCard person={P.MAYA} onNavigate={nav} {...lines('u-maya', { name: 'Trailhead', project_role: 'product owner' })} />
+        </div>
+      </div>
+      <p className="note" style={{ margin: 0 }}>Hover any name (150ms) for the card; it waits 300ms for the pointer to move into it, and Esc closes it. Never on touch, never on keyboard focus — the link goes to the page.</p>
+      <div className="grid2">
+        <Card bordered padded={false}>
+          <div className="msg-head">
+            <Avatar name="Jordan Lee" size="md" decorative />
+            <div>
+              <h4 className="msg-head__name"><PersonLink person={P.JORDAN} onNavigate={nav} card={lines('u-jordan', null)} /></h4>
+              <p className="msg-head__sub">Direct message</p>
+            </div>
+          </div>
+          <div className="msg-body">A message header: the person's name is the conversation's heading and its link.</div>
+        </Card>
+        <Card bordered>
+          <div className="doc-head">
+            <h4>Sprint 2 report</h4>
+            <p className="saved">Trailhead · Saved Nov 18 at 9:42 PM by <PersonLink person={P.MAYA} variant="inline" onNavigate={nav} card={lines('u-maya', { name: 'Trailhead', project_role: 'product owner' })} /></p>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function Phone() {
+  const id = q.get('p') || 'ta';
+  return <div style={{ padding: 12, background: 'var(--gt-canvas)', minHeight: '100vh', boxSizing: 'border-box' }}><ProfilePage profile={P.PROFILES[id]} currentClassId={P.CURRENT_CLASS_ID} onNavigate={nav} onEditProfile={noop} onMessage={noop} /></div>;
+}
+
+function Demo() {
+  return (
+    <div className="st">
+      <div className="sec">
+        <p className="lbl">Each viewer (brief §4) — the page shows only what the answer carries for that viewer</p>
+        <p className="viewer"><b>A classmate</b> (Ashton Liu, on her team): name, avatar, school, the shared class with her role, her team with her project role, GitHub and LinkedIn — no school email, no staff links.</p>
+        <Page id="student" />
+      </div>
+      <div className="sec">
+        <p className="viewer"><b>Trailhead's Meeting TA</b> (Lena Park): the same, plus the school email and "For staff" — the team's board, documents, TSRs and attendance.</p>
+        <Page id="ta" />
+      </div>
+      <div className="sec">
+        <p className="viewer"><b>The instructor of two shared classes</b> (Priya Raman): one list, the current class first; a different role in each (a student in CSE 115A, a TA in CSE 30). Staff links only where she is a student on a team.</p>
+        <Page id="instructor" />
+      </div>
+      <div className="sec">
+        <p className="viewer"><b>Her own page</b> (Maya Chen): every class she is in, her school email, "Edit profile" (opens Settings) and who sees the page.</p>
+        <Page id="self" />
+      </div>
+
+      <div className="sec">
+        <p className="lbl">A sparse profile — a classmate with nothing filled in · the same person on their own page (the nudge)</p>
+        <div className="col">
+          <Page id="sparse" />
+          <Page id="sparseSelf" />
+        </div>
+      </div>
+      <div className="sec">
+        <p className="lbl">Not visible — no class in common (the same words when no such person exists, so the page never confirms an account)</p>
+        <Page id="student" status="hidden" />
+      </div>
+      <div className="sec">
+        <p className="lbl">Loading · Failed</p>
+        <div className="col"><Page id="ta" status="loading" /><Page id="ta" status="failed" /></div>
+      </div>
+      <div className="sec">
+        <p className="lbl">Long values — a 29-character name, a long school, a 60-character class, a long team: they wrap, nothing widens the page</p>
+        <Page id="long" />
+      </div>
+
+      <div className="sec">
+        <p className="lbl">Ways in — how a name becomes a link: a roster row, a team's member list, a message header, a document's "saved by" line</p>
+        <EntryPoints />
+      </div>
+      <div className="sec">
+        <p className="lbl">PersonLink — plain (cells, rows, headings) and inline (inside a sentence) × rest, hover, focus</p>
+        <div className="row" style={{ gap: 24 }}>
+          <PersonLink person={P.MAYA} onNavigate={nav} />
+          <Force sel=".gt-person-link" cls="is-hover"><PersonLink person={P.MAYA} onNavigate={nav} /></Force>
+          <Force sel=".gt-person-link" cls="is-focus"><PersonLink person={P.MAYA} onNavigate={nav} /></Force>
+          <span className="saved">Saved by <PersonLink person={P.MAYA} variant="inline" onNavigate={nav} /></span>
+          <span className="saved">Saved by <Force sel=".gt-person-link" cls="is-hover"><PersonLink person={P.MAYA} variant="inline" onNavigate={nav} /></Force></span>
+          <span className="saved">Saved by <Force sel=".gt-person-link" cls="is-focus"><PersonLink person={P.MAYA} variant="inline" onNavigate={nav} /></Force></span>
+        </div>
+      </div>
+
+      <div className="sec">
+        <p className="lbl">Phone (390px) — the TA's view · her own page</p>
+        <div className="row" style={{ alignItems: 'flex-start' }}>
+          <iframe className="phone" src="people.card.html?phone&p=ta" height="900" title="A profile at phone width, TA view" />
+          <iframe className="phone" src="people.card.html?phone&p=self" height="900" title="Your own profile at phone width" />
+        </div>
+      </div>
+    </div>
+  );
+}
+if (PHONE) document.body.classList.add('is-phone');
+ReactDOM.createRoot(document.getElementById('gt-gallery')).render(PHONE ? <Phone /> : <Demo />);
+</script>
+</body>
+</html>

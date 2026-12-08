@@ -51,12 +51,17 @@ $app-header-text: var(--gt-text-secondary);
     font: inherit;
     color: inherit;
   }
+}
 
-  .app-header__right {
-    display: flex;
-    align-items: center;
-    gap: $spacing-md;
-  }
+// The header family: the notifications bell, the search trigger and the profile button, one height
+// (36px), radius, surface and icon size. Each control carries its desktop look; this lays them out,
+// and at the header's breakpoint (the hamburger's) makes all three 44 × 44 together: the search
+// trigger drops its label and keycaps (search.scss), the profile button its chevron.
+.gt-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
 }
 
 // Title block (wraps heading + class meta subtitle)
@@ -156,46 +161,6 @@ $app-header-text: var(--gt-text-secondary);
   transform: translateY(-1px);
 }
 
-// Icon Button (for notifications)
-.app-header__icon-button {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  background-color: var(--gt-surface);
-  box-shadow: var(--gt-shadow-card);
-  border-radius: $border-radius-sm;
-  cursor: pointer;
-  color: $app-header-text;
-
-  img {
-    // Bell icon (SVG as img) - darken to match $app-header-text (--gt-text-secondary)
-    filter: brightness(0.68);
-  }
-
-  svg {
-    color: $app-header-text;
-  }
-
-  &:hover {
-    background-color: var(--gt-canvas);
-    border-color: var(--gt-text-secondary);
-  }
-
-  // A3-calibrated focus treatment — untouched except the byte-equal
-  // shadow token swap below.
-  &:focus {
-    outline: none;
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: var(--gt-focus-ring), var(--gt-shadow-card);
-  }
-}
-
 // Mobile hamburger — opens the off-canvas nav drawer. Hidden on desktop.
 .app-header__menu-button {
   display: none;
@@ -218,181 +183,6 @@ $app-header-text: var(--gt-text-secondary);
 
   &:hover {
     background-color: var(--gt-canvas);
-  }
-}
-
-// Notification Badge
-.app-header__notification-badge {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 6px;
-  background-color: var(--gt-error);
-  color: var(--gt-text-inverse);
-  font-size: 12px;
-  font-weight: $font-weight-semibold;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  // No exact --gt-shadow-* match (closest is --gt-shadow-pop at 0 4px 12px
-  // .15 — different blur/spread); kept literal rather than resizing the
-  // badge's shadow footprint.
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
-}
-
-// Notification Container
-.app-header__notification-container {
-  position: relative;
-}
-
-// Dropdown (shared styles)
-.app-header__dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  background-color: var(--gt-surface);
-  border: none;
-  border-radius: $border-radius-md;
-  box-shadow: var(--gt-shadow-card);
-  z-index: $z-index-dropdown + 1;
-  animation: appHeaderDropdownFadeIn 0.2s ease;
-}
-
-@keyframes appHeaderDropdownFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-// Notifications Dropdown
-.app-header__notifications-dropdown {
-  min-width: 320px;
-  max-width: 400px;
-
-  .app-header__dropdown-header {
-    padding: $spacing-md $spacing-md $spacing-sm;
-    border-bottom: 1px solid var(--gt-border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: $spacing-sm;
-
-    h3 {
-      margin: 0;
-      font-size: $font-size-large;
-      font-weight: $font-weight-semibold;
-      color: $app-header-text;
-      font-family: $primary-font;
-    }
-  }
-
-  .app-header__mark-all-read {
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    font-size: 12px;
-    font-family: $primary-font;
-    color: var(--gt-text-link);
-    white-space: nowrap;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-
-  .app-header__dropdown-content {
-    max-height: 400px;
-    overflow-y: auto;
-  }
-
-  .app-header__empty-state {
-    padding: $spacing-xl;
-    text-align: center;
-    color: var(--gt-text-secondary);
-    font-size: $font-size-base;
-    font-family: $primary-font;
-  }
-
-  .app-header__notification-item {
-    display: flex;
-    align-items: flex-start;
-    border-bottom: 1px solid var(--gt-border);
-    @include gt-transition(background-color);
-
-    &:last-child {
-      border-bottom: none;
-    }
-
-    &:hover {
-      background-color: var(--gt-canvas);
-    }
-
-    &.unread {
-      background-color: var(--gt-info-soft);
-    }
-  }
-
-  .app-header__notification-body {
-    flex: 1;
-    min-width: 0;
-    text-align: left;
-    border: none;
-    background: none;
-    padding: $spacing-md;
-    cursor: pointer;
-
-    .app-header__notification-title {
-      font-size: $font-size-base;
-      font-weight: $font-weight-semibold;
-      color: $app-header-text;
-      margin-bottom: 4px;
-      font-family: $primary-font;
-    }
-
-    .app-header__notification-content {
-      font-size: $font-size-base;
-      font-weight: $font-weight-medium;
-      color: $app-header-text;
-      margin-bottom: 4px;
-      font-family: $primary-font;
-      line-height: 1.4;
-    }
-
-    .app-header__notification-time {
-      font-size: 12px;
-      font-weight: $font-weight-medium;
-      color: $app-header-text;
-      font-family: $primary-font;
-    }
-  }
-
-  .app-header__notification-dismiss {
-    flex-shrink: 0;
-    background: none;
-    border: none;
-    padding: $spacing-sm;
-    margin: $spacing-sm $spacing-sm 0 0;
-    cursor: pointer;
-    color: var(--gt-text-secondary);
-    border-radius: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    @include gt-transition(background-color, color);
-
-    &:hover {
-      background-color: var(--gt-info-soft);
-      color: var(--gt-accent);
-    }
   }
 }
 
@@ -421,8 +211,25 @@ $app-header-text: var(--gt-text-secondary);
     white-space: nowrap;
   }
 
-  // Keep the action icons together and never let them be squeezed off-screen.
-  .app-header__right {
-    flex-shrink: 0;
+  .gt-header-actions {
+    gap: var(--gt-space-sm);
+  }
+
+  .gt-header-actions .gt-notifications-bell__button,
+  .gt-header-actions .gt-search-trigger,
+  .gt-header-actions .gt-profile-menu__button {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .gt-header-actions .gt-profile-menu__button {
+    padding: 0;
+    justify-content: center;
+  }
+
+  .gt-header-actions .gt-profile-menu__chevron {
+    display: none;
   }
 }

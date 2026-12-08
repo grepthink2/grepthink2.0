@@ -5,7 +5,6 @@ Profile business logic
 import datetime
 import hashlib
 import hmac
-import html
 import logging
 import os
 import re
@@ -15,6 +14,7 @@ from fastapi import HTTPException
 
 from app.core.db import fan_out, get_client
 from app.core.errors import DatabaseConflictError, DatabaseError, DatabaseUnavailableError
+from app.emails import render_email
 from app.institutions.controller import is_school_email
 from app.utils.email import send_email
 from app.utils.email_transport import (
@@ -50,7 +50,7 @@ _MAX_ATTEMPTS = 5
 # echoed unescaped into the email's HTML, and no non-ASCII lookalikes (a Turkish lower-cased
 # "İ" is two code points, one of them a combining mark this rejects). An apostrophe is allowed
 # in the local part (o'brien@...): Google Workspace and Microsoft 365 hand such addresses out,
-# it is ordinary text in a header, and ``html.escape`` quotes it in the HTML body. Whether the
+# it is ordinary text in a header, and the template escapes it in the HTML body. Whether the
 # host is a school is is_school_email's call (.edu, or an institution's email_domains).
 _MAILBOX = re.compile(r"[a-z0-9._%+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+")
 
@@ -437,32 +437,16 @@ def send_edu_verification(user_id: str, edu_email: str) -> dict:
         on_conflict="user_id",
     ).execute()
 
-    body_text = (
-        f"Your GrepThink school email verification code is: {code}\n\n"
-        f"Enter this code in GrepThink to confirm your school email address.\n"
-        f"This code expires in 10 minutes.\n\n"
-        f"If you did not request this, you can safely ignore this message."
+    rendered = render_email(
+        "school_email_code", {"code": code, "email": email}, recipient_email=email
     )
-    body_html = f"""
-<html>
-  <body style="font-family:sans-serif;color:#1a1a1a;max-width:480px;margin:0 auto;padding:24px">
-    <h2 style="margin-bottom:8px">Verify your school email</h2>
-    <p>Enter the code below in GrepThink to confirm <strong>{html.escape(email)}</strong>.</p>
-    <div style="font-size:2rem;font-weight:700;letter-spacing:0.25em;
-                background:#f4f4f5;border-radius:8px;padding:16px 24px;
-                display:inline-block;margin:16px 0">{code}</div>
-    <p style="color:#666;font-size:0.875rem">This code expires in 10 minutes.<br>
-    If you did not request this, you can safely ignore this email.</p>
-  </body>
-</html>
-"""
 
     try:
         send_email(
             to=email,
-            subject="GrepThink — verify your school email",
-            body_text=body_text,
-            body_html=body_html,
+            subject=rendered.subject,
+            body_text=rendered.text,
+            body_html=rendered.html,
         )
     except RuntimeError as exc:
         # SMTP is not configured. On a deployment that is an outage: nobody can receive the

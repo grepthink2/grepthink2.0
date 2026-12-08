@@ -152,13 +152,26 @@ def _enroll_and_build_rows(client, job: Mapping[str, Any]) -> list[outbox.Outbox
         "created_by": job.get("instructor_id"),
     }
 
+    # Imported here, not at the top: the classes controller imports this module.
+    from app.classes.controller import _INVITE_CLASS_COLUMNS, _invite_email_context, _plan_invites
+
+    class_row = authz.load_class(client, job["class_id"], _INVITE_CLASS_COLUMNS)
+
     if job.get("custom_subject") and job.get("custom_body"):
+        # The instructor's own words, framed by the class they are about. A class that is gone
+        # leaves the frame out; the message is still theirs to send.
+        about = _invite_email_context(class_row) if class_row is not None else {}
         payload = {
             "subject": job["custom_subject"],
             "body_text": job["custom_body"],
             "body_html": job.get("custom_body_html"),
             "cc": list(job.get("cc") or []),
             "bcc": list(job.get("bcc") or []),
+            **{
+                key: about[key]
+                for key in ("class_name", "course_code", "instructor_name")
+                if about.get(key)
+            },
         }
         return [
             outbox.OutboxRow(
@@ -171,10 +184,6 @@ def _enroll_and_build_rows(client, job: Mapping[str, Any]) -> list[outbox.Outbox
             for address in addresses
         ]
 
-    # Imported here, not at the top: the classes controller imports this module.
-    from app.classes.controller import _INVITE_CLASS_COLUMNS, _invite_email_context, _plan_invites
-
-    class_row = authz.load_class(client, job["class_id"], _INVITE_CLASS_COLUMNS)
     if class_row is None:
         logger.warning("invite_jobs: the class is gone, nothing to send | job=%s", job_id)
         return []

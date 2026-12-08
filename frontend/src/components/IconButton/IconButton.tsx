@@ -14,8 +14,11 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
    */
   'aria-label'?: never;
   'aria-pressed'?: never;
-  /** @default 'ghost' */
-  variant?: 'ghost' | 'solid' | 'danger';
+  /**
+   * `raised` is the app header's surface (white with the card shadow, the canvas grey on hover and
+   * while `aria-expanded`): the bell beside the search trigger and the profile button. @default 'ghost'
+   */
+  variant?: 'ghost' | 'solid' | 'danger' | 'raised';
   /** 28 / 36 / 44; 44 minimum under 768px. The modal × is `md`. @default 'md' */
   size?: 'sm' | 'md' | 'lg';
   /** Toggle state, rendered as `aria-pressed` (chart legend, editor toolbar, password eye). */

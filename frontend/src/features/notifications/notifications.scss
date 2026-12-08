@@ -1,0 +1,78 @@
+// The notifications panel and its rows (NotificationsPanel, NotificationItem), from the header
+// notifications handoff: .gt-notifications (the panel), .gt-notif (a row), .gt-notif-kind (the kind
+// tile). Loads with the panel's chunk; the bell's own rules are in NotificationsBell.scss. Tokens only;
+// kit components are adjusted only from these classes.
+
+/* ── The panel ───────────────────────────────────────────── */
+.gt-notifications { display: flex; flex-direction: column; max-height: min(600px, calc(100vh - 96px)); font-family: var(--gt-font-sans); color: var(--gt-text-primary); }
+.gt-notifications__head { display: flex; align-items: center; justify-content: space-between; gap: var(--gt-space-sm); min-height: 48px; padding: 8px 8px 2px 16px; box-sizing: border-box; flex-shrink: 0; }
+.gt-notifications__title { margin: 0; font-size: var(--gt-text-body-lg); font-weight: var(--gt-weight-semibold); line-height: var(--gt-leading-tight); color: var(--gt-text-primary); }
+.gt-notifications__views { flex-shrink: 0; padding: 6px 16px 12px; border-bottom: 1px solid var(--gt-border-subtle); }
+.gt-notifications__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 8px; }
+.gt-notifications__day {
+  position: sticky; top: 0; z-index: 1; margin: 0; padding: 10px 16px 4px; background: var(--gt-surface);
+  font-size: 11px; font-weight: var(--gt-weight-semibold); line-height: var(--gt-leading-snug); letter-spacing: var(--gt-tracking-wide);
+  text-transform: uppercase; color: var(--gt-text-tertiary);
+}
+.gt-notifications__list { margin: 0; padding: 0 8px; list-style: none; }
+.gt-notifications__state { padding: 8px 16px; }
+.gt-notifications__state .gt-empty--card { min-height: 208px; }
+.gt-notifications__loading { padding: 8px 8px 0; }
+.gt-notifications__ghost { display: flex; gap: 12px; padding: 10px 8px 10px 20px; }
+.gt-notifications__ghost-lines { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; padding-top: 1px; }
+.gt-notifications__more { display: flex; justify-content: center; padding: 8px 16px 0; }
+.gt-notifications__sentinel { height: 1px; }
+.gt-notifications__foot { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--gt-space-sm); padding: 6px 8px; border-top: 1px solid var(--gt-border-subtle); }
+.gt-notifications__window { padding-right: 8px; font-size: var(--gt-text-caption); color: var(--gt-text-tertiary); white-space: nowrap; }
+
+/* ── A row ───────────────────────────────────────────────── */
+.gt-notif { position: relative; display: flex; align-items: flex-start; border-radius: var(--gt-radius-sm); transition: background-color var(--gt-transition-fast); }
+.gt-notif:hover { background: var(--gt-surface-muted); }
+.gt-notif__dot { position: absolute; left: 7px; top: 17px; }
+.gt-notif__main {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 10px 6px 10px 20px;
+  border: 0; border-radius: var(--gt-radius-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.gt-notif__main:focus-visible { outline: none; box-shadow: inset var(--gt-focus-ring-tight); }
+.gt-notif__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gt-notif__title, .gt-notif__body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.gt-notif__title { font-size: var(--gt-text-body); font-weight: var(--gt-weight-medium); line-height: var(--gt-leading-snug); color: var(--gt-text-secondary); }
+.gt-notif--unread .gt-notif__title { font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
+.gt-notif__body { font-size: 13px; line-height: 1.45; color: var(--gt-text-secondary); }
+.gt-notif--read .gt-notif__body { color: var(--gt-text-tertiary); }
+.gt-notif__meta { display: flex; align-items: baseline; gap: 5px; min-width: 0; margin-top: 2px; font-size: var(--gt-text-caption); line-height: var(--gt-leading-snug); color: var(--gt-text-tertiary); }
+.gt-notif__where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt-notif__sep, .gt-notif__time { flex-shrink: 0; white-space: nowrap; }
+.gt-notif__actions { flex-shrink: 0; display: inline-flex; padding: 8px 4px 0 0; }
+
+/* The kind tile: the icon says the kind, the tint only groups kinds. */
+.gt-notif-kind { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 32px; height: 32px; border-radius: var(--gt-radius-sm); }
+.gt-notif-kind--message   { background: var(--gt-info-soft);      color: var(--gt-info-text); }
+.gt-notif-kind--team      { background: var(--gt-primary-soft);   color: var(--gt-green-700); }
+.gt-notif-kind--attention { background: var(--gt-warning-soft);   color: var(--gt-warning-text); }
+.gt-notif-kind--deadline  { background: var(--gt-warning-soft);   color: var(--gt-warning-text); }
+.gt-notif-kind--document  { background: var(--gt-purple-soft);    color: var(--gt-purple); }
+.gt-notif-kind--neutral   { background: var(--gt-surface-sunken); color: var(--gt-text-secondary); }
+
+/* ── Phones (the header's breakpoint, 768px): the sheet's height, 44px rows and controls ── */
+@media (max-width: 768px) {
+  .gt-notifications {
+    max-height: calc(100vh - var(--gt-app-header-top, 0px) - var(--gt-app-header-h, 64px) - 16px);
+    max-height: calc(100dvh - var(--gt-app-header-top, 0px) - var(--gt-app-header-h, 64px) - 16px);
+  }
+  /* The kit's controls turn 44px under 768px; the sheet starts at 768, so its own controls do here. */
+  .gt-notifications__head .gt-button,
+  .gt-notifications__foot .gt-button,
+  .gt-notifications__more .gt-button,
+  .gt-notifications__state .gt-button { min-height: 44px; }
+  .gt-notifications__state .gt-empty__retry { min-height: 44px; }
+  .gt-notif__actions .gt-icon-button { min-width: 44px; min-height: 44px; }
+  .gt-notifications__views .gt-segmented .gt-segmented__option { min-height: 44px; }
+  .gt-notif__main { min-height: 44px; padding-top: 12px; padding-bottom: 12px; }
+  .gt-notif__dot { top: 19px; }
+  .gt-notif__actions { padding: 6px 0 0; }
+  .gt-notifications__head { padding-right: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gt-notif { transition: none; }
+}

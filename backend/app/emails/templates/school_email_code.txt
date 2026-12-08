@@ -1,0 +1,15 @@
+{% extends "_layout.txt" %}
+{% block subject %}{{ code }} is your school email code{% endblock %}
+{% block preheader %}Enter it in GrepThink to verify {{ email }}. It expires in 10 minutes.{% endblock %}
+{% block reason %}You got this because someone entered {{ email }} as a school email on GrepThink.{% endblock %}
+{% block body %}
+Verify your school email
+
+Enter this code in GrepThink to confirm {{ email }}.
+
+{{ code }}
+
+It expires in 10 minutes.
+
+Didn't ask for this? Ignore it. Nothing changes.
+{% endblock %}

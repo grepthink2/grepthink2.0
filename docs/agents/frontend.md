@@ -9,7 +9,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   no backend act-as, so it does not show a specific student's real data.
 - **Shared UI components.** Basic elements (buttons, fields, dialogs, alerts, badges, avatars, cards,
   tabs) come from `frontend/src/components/`, which the Design System artifact is built from; today
-  the kit holds Button, IconButton, Spinner, the fields (FieldShell, Input, Textarea, Select,
+  the kit holds Button, IconButton (ghost, solid, danger, and raised: the app header's white surface), Spinner, the fields (FieldShell, Input, Textarea, Select,
   SearchField, PasswordField, CodeInput, Checkbox, Toggle, RadioGroup, DatePickerField, Slider), the
   dialogs (Modal, with a dark tone for the landing page, Drawer, ConfirmDialog with InlineConfirm), Alert,
   EmptyState with NoClassSelected, InfoPopover, Badge (with a small size), CountBadge, UnreadBadge, NewDot
@@ -59,14 +59,27 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   (`require("typescript")` returns only its version; the rest is under `typescript/unstable/*`), so
   a tool that loads the compiler API, such as typescript-eslint, cannot be added without
   TypeScript 6 beside it (Microsoft's `@typescript/typescript6` package, under an `npm:` alias).
+- **The header family.** The bell, the search trigger and the profile button sit in `.gt-header-actions`
+  (`Layout/Header.tsx`, `Header.scss`): one height (36px), radius, surface (white, the card shadow, the
+  canvas grey on hover and while open) and 18px icon, and 44 × 44 together at the header's 768px breakpoint.
+  A new control there joins the family: the bell is `IconButton variant="raised"`, and the other two carry the
+  same values in their own stylesheets. The bell's panel (`features/notifications/`) is a lazy chunk, a
+  non-modal dialog in the kit's Popover, and a sheet under the header on phones; its rows' keyboard and
+  focus rules are in `NotificationsPanel.tsx`.
+- **Links from emails open from a fresh sign-in.** `ProtectedRoute` sends a signed-out reader through
+  `/login` and back. `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and
+  selects its class (`AssignmentDetail`), so the class route guard lets that path through whatever class
+  is selected and the page holds itself to the class's students and TAs. `/app/settings/<section>` (an
+  email's "Email settings") is a lazy route that goes Home and calls `openSettings`: lazy, so the shell
+  is already listening when it asks.
 - **The entry chunk stays lean.** Every `/app` page except Home is a `lazy()` route in
   `frontend/src/App.tsx`, heavy modals (Settings among them) go through `lib/lazyModal.ts`, and the
   shell (`AppView`, `Header`, `Sidebar`) imports no page and no Markdown renderer statically: whatever
   they import lands in the chunk every visitor downloads. After adding a route or a dependency, check
   every JS and CSS file `frontend/dist/index.html` loads (its scripts, stylesheets and modulepreload
   links), not only the `index-*.js` line of `npm run build`: rolldown can split a shared module out of
-  `index-*.js` into a chunk that is still preloaded. Measured 2026-11-12: `index-*.js` 205 kB minified; all the files `index.html` loads, 825 kB of JS
-  (241 kB gzipped, each file on its own) and 131 kB of CSS (23 kB gzipped).
+  `index-*.js` into a chunk that is still preloaded. Measured 2026-12-07: `index-*.js` 205 kB minified; all the files `index.html` loads, 836 kB of JS
+  (247 kB gzipped, each file on its own) and 129 kB of CSS (23 kB gzipped).
 
 ## The design system, built from the kit
 
@@ -132,11 +145,33 @@ either file, when a preview's `meta` breaks the contract, or when a guide's exam
 preview; `design:check` fails when a preview throws, logs an error, renders nothing, misses its
 `expects`, or renders differently with the clock a year apart.
 
+### Email cards
+
+The Email group's cards are not kit components. Each is an email the backend renders
+(`backend/app/emails/`, `docs/agents/backend.md`), shown from the renders the backend commits to
+`frontend/design-system/emails/` (every sample case as HTML and text, the parts sheet, and
+`index.json`): the frontend's build runs under Node alone, so it reads those files and never the
+templates. `scripts/design-system/emails.mjs` writes `components/Email<Name>/preview.html` and
+`README.md` for each email the index lists, and `EmailParts`. A preview is one static document: its
+script holds the cases as strings and mounts the chosen one in a shadow root, so the email's own
+`<style>` block reaches nothing else, with controls for the case, the width, the look (light, Apple
+Mail's dark rules, a simulated inverting client), blocked images, the font and the plain text. The
+mark is inlined; nothing is fetched. Its guide has the email sections (`## When it's sent`, `## Copy`,
+`## Data`, `## Cases`), not a component's.
+
+The bundle header never names an email card: the page lists it from its folder. `design:check` allows
+a folder under `components/` when the header or the email index names it, holds each email preview to
+the `Email` group (which a kit preview cannot claim), and fails when one mounts no email, fetches
+anything, or shares its name with an export. Never edit the files under `design-system/emails/`: change
+the template or `samples.json` and run `python -m app.emails.previews --write` in `backend/`. A backend
+test fails while they differ from a fresh render.
+
 ### The brand book
 
 `design-system/README.md` is the brand book, published as the artifact's `README.md`: the rules a
 designer or an agent follows (content, visual foundations, the marketing surface, iconography, fonts),
-with no title (the page shows the system's name) and no index of files. Its "Using this system" section
+with no title (the page shows the system's name) and no index of files. Its Email section holds the
+email family's rules. Its "Using this system" section
 says what to load and where everything is, since the page of a system synced from code appends nothing.
 The build replaces its `<!-- icons -->` line with the icons `Icon` carries. Name a token, a component or
 a path in it only when the build has it, or, under `assets/`, when the artifact keeps it.
@@ -164,7 +199,8 @@ Artifact tool, from a clean checkout of `beta` or `main` unless the maintainer s
    "No preview yet". Report what changed, by path, and the commit published.
 
 A sync owns `README.md`, `tokens.json`, `tokens.css`, `components/bundle.js`, `bundle.css`,
-`index.d.ts`, `components/lib/**`, `components/<Name>/**` for the cards, and those keys of the index.
+`index.d.ts`, `components/lib/**`, `components/<Name>/**` for the cards (the Email cards too), and those
+keys of the index.
 It leaves everything else as it is: `archived/`, `assets/`, `explorations/`, `uploads/`,
 `design_handoff_*/`, `PORTING.md`, and the `api/` cards the page wrote while it was editable.
 

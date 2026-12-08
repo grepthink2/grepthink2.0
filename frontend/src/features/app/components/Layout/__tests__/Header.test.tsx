@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiNotification } from '@/lib/api';
+import { cssRules } from '@/test/cssRules';
 import type { Class, ClassRole, School } from '@/lib/classContext';
 
 const state = vi.hoisted(() => ({
@@ -24,14 +25,20 @@ vi.mock('@/lib/classContext', () => ({
   useClass: () => state.ctx,
   useSelectedClassRole: () => state.role,
 }));
+const noop = vi.hoisted(() => () => Promise.resolve());
 vi.mock('@features/notifications/hooks/useNotifications', () => ({
-  useNotifications: () => ({
-    notifications: state.notifications,
-    unreadCount: state.notifications.length,
-    loading: false,
-    markRead: vi.fn(),
-    markAllRead: vi.fn(),
-  }),
+  useNotifications: () => {
+    const list = (items: ApiNotification[]) => ({ items, status: 'ready', nextCursor: null, loadingMore: false, moreFailed: false });
+    const unread = state.notifications.filter((n) => !n.read_at);
+    return {
+      unreadCount: unread.length,
+      readCount: unread.length,
+      views: { unread: list(unread), all: list(state.notifications) },
+      refetch: noop, loadView: noop, loadMore: noop, markRead: noop, markAllRead: noop,
+      toasts: [],
+      dismissToast: noop,
+    };
+  },
 }));
 vi.mock('@/lib/api', () => ({ apiRequest: vi.fn() }));
 
@@ -198,6 +205,11 @@ describe('Header — opening a join-request notification', () => {
       entity_id: 'p2',
       read_at: null,
       created_at: '2026-10-09T10:00:00Z',
+      class: null,
+      team: null,
+      actor: null,
+      conversation: null,
+      message_count: 1,
     };
   }
 
@@ -209,8 +221,8 @@ describe('Header — opening a join-request notification', () => {
   ] as const)('%s opens %s', async (type, title, path) => {
     state.notifications = [notice(type, title)];
     renderAt('/app/dashboard');
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-    fireEvent.click(screen.getByText(title));
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
+    fireEvent.click(await screen.findByText(title));
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(path));
   });
 });
@@ -227,11 +239,16 @@ describe('Header — a document finalized', () => {
         entity_id: 'd1',
         read_at: null,
         created_at: '2026-11-17T10:00:00Z',
+        class: null,
+        team: null,
+        actor: null,
+        conversation: null,
+        message_count: 1,
       },
     ];
     renderAt('/app/dashboard');
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-    fireEvent.click(screen.getByText('Document finalized'));
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
+    fireEvent.click(await screen.findByText('Document finalized'));
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/app/documents/d1'));
   });
 });
@@ -250,11 +267,16 @@ describe('Header — a late window opened', () => {
         entity_id: 'beta',
         read_at: null,
         created_at: '2026-11-17T10:00:00Z',
+        class: null,
+        team: null,
+        actor: null,
+        conversation: null,
+        message_count: 1,
       },
     ];
     renderAt('/app/dashboard');
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-    fireEvent.click(screen.getByText('Late submissions open for TSR 3'));
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
+    fireEvent.click(await screen.findByText('Late submissions open for TSR 3'));
     await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/app/assignments'));
     expect(state.ctx.setSelectedClass).toHaveBeenCalledWith(assisted);
   });
@@ -271,14 +293,19 @@ describe('Header — a late window opened', () => {
         entity_id: 'gamma',
         read_at: null,
         created_at: '2026-11-17T10:00:00Z',
+        class: null,
+        team: null,
+        actor: null,
+        conversation: null,
+        message_count: 1,
       },
     ];
     renderAt('/app/dashboard');
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-    fireEvent.click(screen.getByText('Late submissions open for TSR 9'));
-    // The list closes once the notice is read; then anything still queued lands before the check:
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
+    fireEvent.click(await screen.findByText('Late submissions open for TSR 9'));
+    // The panel closes as the notice opens; then anything still queued lands before the check:
     // act flushes React's queued work, and the work that work queues, until none is left.
-    await waitFor(() => expect(screen.queryByText('Late submissions open for TSR 9')).not.toBeInTheDocument());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await act(async () => {});
     expect(screen.getByTestId('path').textContent).toBe('/app/dashboard');
     expect(state.ctx.setSelectedClass).not.toHaveBeenCalled();
@@ -297,11 +324,16 @@ describe('Header — a message notification', () => {
         entity_id: 'c1',
         read_at: null,
         created_at: '2026-10-11T10:00:00Z',
+        class: null,
+        team: null,
+        actor: null,
+        conversation: null,
+        message_count: 1,
       },
     ];
     renderAt('/app/dashboard');
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
-    const item = screen.getByText('New message from Sam Lee').closest('button');
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
+    const item = (await screen.findByText('New message from Sam Lee')).closest('button');
     // The parser loads with the first preview; the item shows the raw text until it has.
     await waitFor(() => expect(item).toHaveTextContent('Standup moved to 3pm'));
     expect(item?.querySelector('strong, code')).toBeNull();
@@ -323,6 +355,27 @@ describe('Header — global search', () => {
     expect(onPrefetchSearch).toHaveBeenCalledTimes(1);
     fireEvent.click(trigger);
     expect(onOpenSearch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Header — the family of controls', () => {
+  it('lays out the bell, the search trigger and the profile button together, in that order', () => {
+    renderAt('/app/home');
+    const family = document.querySelector('.gt-header-actions') as HTMLElement;
+    const controls = Array.from(family.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'));
+    expect(controls).toEqual(['Notifications', expect.stringMatching(/^Search/), 'Profile menu']);
+    expect(document.querySelector('img')).toBeNull();
+  });
+
+  it('is 36px tall together, and 44px squares together at the header\'s phone breakpoint', () => {
+    renderAt('/app/home');
+    expect(cssRules('.gt-search-trigger')[0].getPropertyValue('height')).toBe('36px');
+    expect(cssRules('.gt-profile-menu__button')[0].getPropertyValue('height')).toBe('36px');
+    expect(cssRules('.gt-icon-button--md')[0].getPropertyValue('height')).toBe('36px');
+    const [phone] = cssRules('.gt-header-actions .gt-notifications-bell__button', 'max-width: 768px');
+    for (const property of ['width', 'height', 'min-width', 'min-height']) expect(phone.getPropertyValue(property)).toBe('44px');
+    expect(cssRules('.gt-header-actions .gt-search-trigger', 'max-width: 768px')).toEqual([phone]);
+    expect(cssRules('.gt-header-actions .gt-profile-menu__chevron', 'max-width: 768px')[0].getPropertyValue('display')).toBe('none');
   });
 });
 

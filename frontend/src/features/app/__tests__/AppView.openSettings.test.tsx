@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { lazy } from 'react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 // The shell's pieces, down to what this test reads: whether Settings is open, and on which section.
@@ -66,3 +67,24 @@ describe('AppView — a page asking for Settings', () => {
     expect(() => act(() => openSettings('apps'))).not.toThrow();
   });
 });
+
+// As App.tsx routes it: a lazy page under the shell.
+const SettingsRedirect = lazy(() => import('@features/app/components/Settings/SettingsRedirect'));
+
+describe('AppView — a link to Settings', () => {
+  it('opens on the section /app/settings/<section> names, over Home, on a fresh load', async () => {
+    render(
+      <MemoryRouter initialEntries={['/app/settings/email']}>
+        <Routes>
+          <Route element={<AppView />}>
+            <Route path="/app/home" element={<p>Home</p>} />
+            <Route path="/app/settings/:section" element={<SettingsRedirect />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await settings()).toHaveAttribute('data-section', 'email');
+    expect(await screen.findByText('Home')).toBeInTheDocument();
+  });
+});
+

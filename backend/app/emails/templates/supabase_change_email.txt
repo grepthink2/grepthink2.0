@@ -1,0 +1,14 @@
+{% extends "_layout.txt" %}
+{% block subject %}Confirm your email change{% endblock %}
+{% block preheader %}Your GrepThink login is changing from {{ email }} to {{ new_email }}.{% endblock %}
+{% block reason %}You got this because someone asked to change the login email of this GrepThink account.{% endblock %}
+{% block body %}
+Confirm your email change
+
+Your GrepThink login is changing from {{ email }} to {{ new_email }}. Confirm it from this address. If you turned on secure email change, we sent this to both addresses, and both must confirm.
+
+Confirm the change:
+{{ action_url }}
+
+Didn't ask? Ignore this email and your login stays {{ email }}.
+{% endblock %}

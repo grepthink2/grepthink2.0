@@ -92,7 +92,9 @@ def test_a_report_becomes_a_public_issue_and_a_private_email(client, world):
     [email] = world.emails
     assert email["to"] == CONTACT_RECIPIENT
     assert email["reply_to"] == "ann@ucsc.edu"
-    assert email["subject"] == "Issue report from octocat: Board crashes on load (#123)"
+    assert email["subject"] == "Issue #123: Board crashes on load"
+    assert email["body_html"].startswith("<!doctype html>") and ISSUE_URL in email["body_html"]
+    assert "https://github.com/octocat" in email["body_text"]
     assert "ann@ucsc.edu" in email["body_text"]
     assert ISSUE_URL in email["body_text"]
     assert "Ping @alice, it **breaks**." in email["body_text"]
@@ -179,8 +181,9 @@ def test_a_report_github_does_not_take_still_reaches_the_maintainer(client, worl
     assert response.status_code == 200
     assert response.json() == {"issue_number": None, "issue_url": None}
     [email] = world.emails
-    assert email["subject"] == "Issue report from octocat: Board crashes on load"
+    assert email["subject"] == "Issue (not filed): Board crashes on load"
     assert "Not filed on GitHub" in email["body_text"]
+    assert "Open issue" not in email["body_html"]
 
 
 def test_an_email_failure_after_filing_still_answers_with_the_issue(client, world, caplog):

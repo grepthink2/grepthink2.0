@@ -1,0 +1,25 @@
+{% extends "_layout.txt" %}
+{% block subject %}You've been added to {{ class_name }}{% endblock %}
+{% block preheader %}{{ instructor_name or "Your instructor" }} added you. It's in your class list the next time you sign in.{% endblock %}
+{% block reason %}You got this because {{ instructor_name or "your instructor" }} added {{ recipient_email or "this address" }} to the roster of {{ class_name }}.{% endblock %}
+{% block body %}
+You've been added to {{ class_name }}
+
+{{ instructor_name or "Your instructor" }} added you to {{ class_name }} on GrepThink. It's in your class list the next time you sign in.
+
+Class: {{ class_name }}
+{% if term_label %}
+Term: {{ term_label }}
+{% endif %}
+{% if school_name %}
+School: {{ school_name }}
+{% endif %}
+{% if instructor_name %}
+Instructor: {{ instructor_name }}
+{% endif %}
+
+Open {{ class_name }}:
+{{ app_url }}/app/home
+
+Not expecting this? Reply to your instructor, or contact us.
+{% endblock %}
