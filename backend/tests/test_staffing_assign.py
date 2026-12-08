@@ -89,37 +89,55 @@ def _num_members(db, pid):
 def test_assign_moves_student_between_teams_and_recounts(db):
     out = staffing.assign_user(INSTR, CLASS, S1, P2)
     assert out == {
-        "message": "User assigned to project",
-        "user_id": S1,
         "project_id": P2,
+        "user_id": S1,
+        "role": "scrum master",  # the membership as saved
         "previous_project_ids": [P1],
-        "added": {"message": "Added member successfully", "user_id": S1, "role": "member"},
     }
     assert _members(db, P1) == {}
     assert _members(db, P2) == {S1: "scrum master"}  # first member of a team without one
     assert _num_members(db, P1) == 0 and _num_members(db, P2) == 1
-    assert db.executes <= 8, [q["table"] + ":" + q["op"] for q in db.queries]
+    assert db.executes <= 9, [q["table"] + ":" + q["op"] for q in db.queries]
 
 
 def test_assign_unassigned_student_keeps_member_role_when_scrum_master_exists(db):
     db.rows("project_members")[0]["role"] = "scrum master"
     out = staffing.assign_user(INSTR, CLASS, S2, P1)
-    assert out["previous_project_ids"] == []
+    assert out == {"project_id": P1, "user_id": S2, "role": "member", "previous_project_ids": []}
     assert _members(db, P1) == {S1: "scrum master", S2: "member"}
     assert _num_members(db, P1) == 2
-    assert db.executes <= 6
+    assert db.executes <= 7
 
 
 def test_assign_already_on_that_team_is_a_cheap_noop(db):
     out = staffing.assign_user(INSTR, CLASS, S1, P1)
-    assert out == {
-        "message": "User already assigned to this project",
-        "user_id": S1,
-        "project_id": P1,
-    }
+    assert out == {"project_id": P1, "user_id": S1, "role": "member", "previous_project_ids": []}
     assert _num_members(db, P1) == 1
     assert not any(q["op"] in {"insert", "update", "delete"} for q in db.queries)
     assert db.executes <= 3
+
+
+@pytest.mark.parametrize("target", ["outsider", "no-such-account"])
+def test_assign_refuses_someone_not_enrolled_in_the_class(db, target):
+    db.rows("profiles").append(_profile("outsider"))
+    with pytest.raises(HTTPException) as exc:
+        staffing.assign_user(INSTR, CLASS, target, P2)
+    assert (exc.value.status_code, exc.value.detail) == (400, "User is not enrolled in this class")
+    assert _members(db, P2) == {}
+    assert _num_members(db, P2) == 0
+
+
+def test_assign_counts_the_rows_saved_not_the_rows_read(db):
+    def someone_joins_meanwhile(fake, row):  # another request puts S3 on P1 at the same time
+        if row.get("project_id") == P1 and row.get("user_id") != S3:
+            fake.rows("project_members").append(
+                {"id": "m-s3", "project_id": P1, "user_id": S3, "role": "member"}
+            )
+
+    db.triggers[("project_members", "insert")] = someone_joins_meanwhile
+    staffing.assign_user(INSTR, CLASS, S2, P1)
+    assert len(_members(db, P1)) == 3
+    assert _num_members(db, P1) == 3
 
 
 def test_assign_rejects_a_project_of_another_class(db):

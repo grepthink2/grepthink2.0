@@ -950,7 +950,7 @@ CASES = {
         NOT_CLASS_MEMBER,
     ),
     "projects.members/missing-project": (
-        lambda db: projects.get_project_members(MISSING_PROJECT),
+        lambda db: projects.get_project_members(MISSING_PROJECT, INSTR),
         404,
         PROJECT_NOT_FOUND,
     ),
@@ -966,6 +966,13 @@ CASES = {
         lambda db: projects.instructor_add_member(P1, S1, SM2, role="member"),
         403,
         "Only instructors, product owners, and admins can add members",
+    ),
+    # A team's owner, Product Owner or admin invites a newcomer as a member; only the class
+    # instructor adds someone with a role.
+    "projects.add_member/product-owner-with-a-role": (
+        lambda db: projects.instructor_add_member(P2, PO2, S1, role="admin"),
+        403,
+        "Only the class instructor can add someone with a role other than member",
     ),
     "projects.remove_member/missing-project": (
         lambda db: projects.instructor_remove_member(MISSING_PROJECT, INSTR, S1),
