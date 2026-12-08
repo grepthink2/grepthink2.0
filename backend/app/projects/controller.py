@@ -565,9 +565,11 @@ def get_projects_for_user(user_id: str, class_id: UUID = None) -> list:
 
 def get_project_by_id(project_id: UUID, user_id: str) -> dict:
     """
-    A project's row plus the caller's project role as ``user_role`` (``None`` when they are not
-    on the team), for anyone who can see its class: the class instructor, or someone enrolled in
-    it as a student or TA. A membership row alone does not open the project.
+    A project's row plus the caller's ``project_members.role`` as ``user_role`` (``None`` when
+    they are not on the team, or are on it with no role), for anyone who can see its class: the
+    class instructor, or someone enrolled in it as a student or TA. A membership row alone does
+    not open the project. ``sentiment`` is the class instructor's alone, as on the class's
+    project cards: it is ``None`` for everyone else.
 
     The project (its class owner embedded), the caller's role on it and the caller's
     enrollments are read concurrently: three reads, one round trip of latency.
@@ -607,6 +609,8 @@ def get_project_by_id(project_id: UUID, user_id: str) -> dict:
             None,
         )
         _require_class_access(reads["project"].get("classes"), enrollment_role, user_id)
+        if str(_class_owner(reads["project"])) != str(user_id):
+            project["sentiment"] = None
         return {**project, "user_role": reads["role"]}
     except HTTPException:
         raise

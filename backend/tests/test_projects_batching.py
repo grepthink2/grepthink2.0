@@ -84,6 +84,7 @@ def _project(pid, class_id, name, **extra) -> dict:
         "sponsor_company": None,
         "image_url": None,
         "assigned_ta_id": None,
+        "sentiment": None,
     }
     row.update(extra)
     return row
@@ -143,6 +144,7 @@ def db(monkeypatch):
                 num_members=2,
                 sponsor_company="Acme",
                 image_url="alpha.png",
+                sentiment="positive",
             ),
             _project(P2, CLASS, "Beta", num_members=None, team_size=4),
             _project(P3, OTHER_CLASS, "Gamma", num_members=1),
@@ -242,18 +244,26 @@ def with_ta(db):
 
 
 @pytest.mark.parametrize(
-    ("viewer", "user_role"),
+    ("pid", "viewer", "user_role"),
     [
-        (S1, "product owner"),  # on the team
-        (S6, None),  # a classmate on no team
-        (S3, None),  # a classmate on another team
-        (INSTR, None),  # the class instructor, who is not enrolled
-        (TA, None),  # a TA of the class
+        (P1, S1, "product owner"),  # on the team
+        (P1, S6, None),  # a classmate on no team
+        (P1, S3, None),  # a classmate on another team
+        (P1, INSTR, None),  # the class instructor, who is not enrolled
+        (P1, TA, None),  # a TA of the class
+        (P3, S5, "admin"),  # enrolled in CLASS first: the matching enrollment is not the first
+        (P3, OTHER_INSTR, None),  # OTHER_CLASS's instructor
     ],
 )
-def test_project_by_id_returns_the_row_plus_the_callers_role(db, with_ta, viewer, user_role):
-    p1 = next(p for p in db.rows("projects") if p["id"] == P1)
-    assert projects.get_project_by_id(P1, viewer) == {**p1, "user_role": user_role}
+def test_project_by_id_returns_the_row_plus_the_callers_role(db, with_ta, pid, viewer, user_role):
+    row = next(p for p in db.rows("projects") if p["id"] == pid)
+    out = projects.get_project_by_id(pid, viewer)
+    assert out == {**row, "user_role": user_role, "sentiment": out["sentiment"]}
+
+
+@pytest.mark.parametrize(("viewer", "sentiment"), [(INSTR, "positive"), (S1, None), (TA, None)])
+def test_only_the_class_instructor_sees_a_projects_sentiment(db, with_ta, viewer, sentiment):
+    assert projects.get_project_by_id(P1, viewer)["sentiment"] == sentiment
 
 
 @pytest.mark.parametrize(
