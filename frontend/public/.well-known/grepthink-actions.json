@@ -141,7 +141,7 @@
     {
       "id": "add_project_member", "title": "Add a member / invite to team", "role": "owner|product owner|admin|instructor",
       "method": "POST", "endpoint": "/api/projects/{project_id}/members",
-      "params": {"user_id": "uuid!", "role": "string"}, "note": "Instructor adds immediately; owner/PO/admin create a pending invite when role is member and add directly otherwise. role is one of owner, product owner, scrum master, admin, member (default member; anything else 400 'Invalid project role'). The user must be enrolled in the project's class: 400 'User is not enrolled in this class' otherwise, the same answer as for an id with no account. On someone already on the team, changes their role."
+      "params": {"user_id": "uuid!", "role": "string"}, "note": "The class instructor adds the user with role immediately, or changes the role of someone already on the team. An owner, Product Owner or admin only invites a newcomer as a member (the invitee accepts with accept_join_request): any other role answers 403 'Only the class instructor can add someone with a role other than member', and someone already on the team 400 'This user is already a member of this project' (roles change through assign_product_owner, assign_scrum_master and assign_admin). role is one of owner, product owner, scrum master, admin, member (default member; anything else 400 'Invalid project role'). The user must be enrolled in the project's class: 400 'User is not enrolled in this class' otherwise, the same answer as for an id with no account."
     },
     {
       "id": "list_project_members", "title": "List a project's members", "role": "instructor|ta|student",

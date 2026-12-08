@@ -28,6 +28,12 @@ PROJECT_ROLES = frozenset(
     (ROLE_OWNER, ROLE_PRODUCT_OWNER, ROLE_ADMIN, ROLE_SCRUM_MASTER, ROLE_MEMBER)
 )
 INVALID_ROLE_DETAIL = "Invalid project role"
+#: 403: an owner, Product Owner or admin invites a newcomer as a member; only the class instructor
+#: adds someone with another role (or changes a role) through the add-member endpoint.
+ADD_WITH_ROLE_DENIED = "Only the class instructor can add someone with a role other than member"
+#: 400: someone already on the team is not added again. Their role changes through the assign and
+#: remove role endpoints, which carry their own rules.
+ALREADY_MEMBER_DETAIL = "This user is already a member of this project"
 
 # The "elevated" set used by most write actions on a project.
 ELEVATED_ROLES = (ROLE_OWNER, ROLE_PRODUCT_OWNER, ROLE_ADMIN)
@@ -1890,12 +1896,15 @@ def get_incoming_join_requests(user_id: str, class_id: UUID) -> list:
 
 def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: str, role="member"):
     """
-    Add or promote a project member.
+    Add someone to a project, or invite them.
 
-    - **Class instructor**: always adds ``role`` immediately (used for staffing / roster).
-    - **Owner / product owner / admin** (not the class instructor): adding ``member``
-      creates a **pending team invitation**; the user must accept via the same
-      accept-request endpoint used for join requests.
+    - **Class instructor**: adds the user with ``role`` immediately (used for staffing and the
+      roster), or changes the role of someone already on the team.
+    - **Owner / product owner / admin** (not the class instructor): only invites a newcomer as a
+      ``member``; the user joins by accepting the invitation (the accept-request endpoint join
+      requests use). Any other role is 403 :data:`ADD_WITH_ROLE_DENIED`, and someone already on
+      the team is 400 :data:`ALREADY_MEMBER_DETAIL`: roles change through the assign and remove
+      role endpoints.
 
     ``role`` must be one of :data:`PROJECT_ROLES` (``None`` means ``member``), and the target
     must be enrolled in the project's class (as a student or a TA). A target with no account
@@ -1910,8 +1919,9 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
     ``Invitation sent`` (elevated member adding a member), ``Added member``.
 
     Raises:
-        HTTPException: 404 missing project, 403 no permission, 400 invalid role,
-        target not enrolled, or duplicate invite.
+        HTTPException: 404 missing project; 403 no permission, or a role other than member
+        from anyone but the class instructor; 400 invalid role, target not enrolled, target
+        already on the team (anyone but the class instructor), or duplicate invite.
     """
     logger.debug(
         "instructor_add_member called | project_id=%s requester=%s target=%s role=%r",
@@ -1949,11 +1959,15 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
             )
         if role not in PROJECT_ROLES:
             raise HTTPException(status_code=400, detail=INVALID_ROLE_DETAIL)
+        if not is_instructor and role != ROLE_MEMBER:
+            raise HTTPException(status_code=403, detail=ADD_WITH_ROLE_DENIED)
         # No profile row and no enrollment read the same: nothing here says whether an id exists.
         if authz.get_enrollment_role(client, project["class_id"], tid) is None:
             raise HTTPException(status_code=400, detail=authz.USER_NOT_ENROLLED)
 
-        if tid in roles:  # already a member: change their role
+        if tid in roles and not is_instructor:
+            raise HTTPException(status_code=400, detail=ALREADY_MEMBER_DETAIL)
+        if tid in roles:  # the class instructor changes the role of someone on the team
             response = (
                 client.table("project_members")
                 .update({"role": role})
@@ -1976,7 +1990,7 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
             )
             return {"message": "Changed roles successfully", "member": target_user_id, "role": role}
 
-        if role == ROLE_MEMBER and not is_instructor:
+        if not is_instructor:  # an owner, Product Owner or admin invites them as a member
             pending = (
                 client.table("project_join_requests")
                 .select("id, invited_by")

@@ -207,11 +207,52 @@ def test_duplicate_pending_invite_or_request_is_rejected(db):
     assert exc2.value.status_code == 400 and "join request" in exc2.value.detail
 
 
-def test_elevated_member_can_add_with_a_non_member_role_directly(db):
-    out = projects.instructor_add_member(P1, S1, S4, role="scrum master")
-    assert out["message"] == "Added member successfully"
-    assert _members(db, P1)[S4] == "scrum master"
+ADD_WITH_ROLE_DENIED = "Only the class instructor can add someone with a role other than member"
+ALREADY_MEMBER = "This user is already a member of this project"
+
+
+@pytest.mark.parametrize("role", ["scrum master", "admin", "product owner", "owner"])
+def test_an_owner_product_owner_or_admin_only_invites_as_a_member(db, role):
+    with pytest.raises(HTTPException) as exc:
+        projects.instructor_add_member(P1, S1, S4, role=role)  # S1 = P1's product owner
+    assert (exc.value.status_code, exc.value.detail) == (403, ADD_WITH_ROLE_DENIED)
+    assert S4 not in _members(db, P1)
     assert db.rows("project_join_requests") == []
+    assert _num_members(db, P1) == 2
+
+
+@pytest.mark.parametrize(
+    ("project", "requester", "target", "role", "status", "detail"),
+    [
+        (P1, S1, S2, "admin", 403, ADD_WITH_ROLE_DENIED),  # making a teammate admin needs staff
+        (
+            P1,
+            S1,
+            S1,
+            "owner",
+            403,
+            ADD_WITH_ROLE_DENIED,
+        ),  # the Product Owner making themselves owner
+        (P2, S5, S3, "member", 400, ALREADY_MEMBER),  # the Product Owner demoting the Scrum Master
+        (P1, S1, S2, "member", 400, ALREADY_MEMBER),
+    ],
+)
+def test_an_owner_product_owner_or_admin_changes_no_role_here(
+    db, project, requester, target, role, status, detail
+):
+    before = dict(_members(db, project))
+    with pytest.raises(HTTPException) as exc:
+        projects.instructor_add_member(project, requester, target, role=role)
+    assert (exc.value.status_code, exc.value.detail) == (status, detail)
+    assert _members(db, project) == before
+    assert db.rows("project_join_requests") == []
+
+
+def test_the_class_instructor_adds_someone_with_a_role_directly(db):
+    projects.instructor_add_member(P1, INSTR, S4, role="admin")
+    assert _members(db, P1)[S4] == "admin"
+    assert db.rows("project_join_requests") == []
+    assert _num_members(db, P1) == 3
 
 
 NOT_ENROLLED_DETAIL = "User is not enrolled in this class"
