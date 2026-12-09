@@ -17,7 +17,7 @@ without leaving traces stranded when Vercel freezes the function.
   or out of range means 0: no traces, and the backend behaves as today. Suggested PROD value: 0.2.
 - Only requests that match an API route are sampled. `/health` (Orpheus probes it about 8,600 times
   a month), CORS preflights, unmatched paths, wrong-method requests and the scrum board connector's
-  `/mcp` paths are never traced.
+  paths (`/mcp` and its OAuth endpoints) are never traced.
 - A request's root span is named by its route template (`/api/projects/{project_id}`), and its HTTP
   method is an attribute (`http.request.method`).
 - Spans are scrubbed like error events.
@@ -34,7 +34,7 @@ without leaving traces stranded when Vercel freezes the function.
 
 ## 3. What sentry-sdk 3.0.1 does, and what that changes
 
-The handoff assumed transaction events. The pinned SDK differs in four ways that shape the design.
+The pinned SDK differs from the transaction events of older SDKs in four ways that shape the design.
 
 1. **Spans are streamed.** There are no transaction events, so `before_send_transaction` and
    `transaction_style` do not exist. A request's root span (the segment) and its children (each
@@ -56,17 +56,17 @@ The handoff assumed transaction events. The pinned SDK differs in four ways that
    a spike). `strict_trace_continuation: True` stops that: a request continues an incoming trace only
    when the trace's baggage names this Sentry organization, the `o<id>` in the DSN's host. The web
    client sends no trace headers, so no legitimate trace is lost.
-4. **The response must wait for spans that end after it.** The handoff proposed holding the final
-   `http.response.body` message. That does not hold here, for two reasons:
+4. **The response must wait for spans that end after it.** Holding back only the final
+   `http.response.body` message is not enough here, for two reasons:
    - Starlette's BaseHTTPMiddleware (slowapi, the security headers) sends the whole body with
      `more_body: True` and then an empty final message.
    - Vercel's legacy handler returns once it has read Content-Length bytes.
 
    So what must wait is the last message that carries bytes, and everything after it. And the SDK's
    request span ends inside `Starlette.__call__`, where the SDK patches in its ASGI middleware, after
-   the app's last message. So the wait has to wrap the app from outside that call. The handoff placed
-   the wrapper in `api/index.py`. A FastAPI subclass whose `__call__` wraps `super().__call__` does
-   the same job, and it has three advantages:
+   the app's last message. So the wait has to wrap the app from outside that call. A wrapper in
+   `api/index.py` could do it. A FastAPI subclass whose `__call__` wraps `super().__call__` does the
+   same job, and it has three advantages:
    - The exported `app` stays a FastAPI instance, so however Vercel's runtime tells ASGI from WSGI,
      it sees what it sees today.
    - Local runs and the tests go through the same code.
@@ -111,8 +111,9 @@ The sampler returns the rate when all of these hold, and 0 otherwise:
     scope while they match.
   - The app comes from `asgi_scope["app"]`, which the subclass in 4.4 sets before the SDK starts the
     request span (Starlette sets the same key, later).
-  - Plain Starlette routes are skipped. These are the connector's `/mcp` paths, which Orpheus has no
-    use for and whose requests carry a student's board content.
+  - Plain Starlette routes are skipped. These are the connector's paths (`MCP_PATHS`: `/mcp`, its
+    OAuth endpoints and their metadata), which Orpheus has no use for: `/mcp` requests carry a
+    student's board content, and the OAuth endpoints handle tokens.
   - A wrong method is a partial match (405), so it is not traced.
 
 Any exception returns 0. Matching costs about 0.1 ms, and only when the rate is above 0.
@@ -180,7 +181,7 @@ traced tests, so that spans reach the transport only through the flush under tes
 - **Naming.** The segment's name and `http.route` are the template, its `http.request.method` is the
   method, and its source is `route`, for a probe route and for `/api/projects/{project_id}`.
 - **Sampler zero cases at rate 1.** `/health`, a preflight, an unmatched path, a wrong method and
-  `/mcp` produce no segment, no flush and no held message.
+  the connector's paths produce no segment, no flush and no held message.
 - **Delivery order.** Covered for a JSON response, a 204, an unhandled error, a streamed response and
   a file response sent with `pathsend`: each response's last bytes go out after its spans are flushed.
   A failing flush still sends the whole response.

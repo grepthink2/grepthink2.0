@@ -346,8 +346,9 @@ def sample_request(sampling_context: Mapping[str, Any], *, rate: float) -> float
     """``traces_sampler``: trace ``rate`` of the requests that match an API route, and nothing else.
 
     Not traced: ``/health``, CORS preflights, paths that match no route or not with this
-    method, the scrum board connector's ``/mcp`` paths (plain Starlette routes), and
-    anything that is not a request. Any failure means 0.
+    method, the scrum board connector's paths (``MCP_PATHS``: ``/mcp`` and its OAuth
+    endpoints, plain Starlette routes), and anything that is not a request. Any failure
+    means 0.
     """
     if rate <= 0.0:
         return 0.0
@@ -370,7 +371,7 @@ def _matches_an_api_route(sampling_context: Mapping[str, Any]) -> bool:
     probe = dict(scope)  # FastAPI's included routers write into the scope while matching
     for route in routes:
         if isinstance(route, Route) and not isinstance(route, APIRoute):
-            continue  # a plain Starlette route: the /mcp connector's paths
+            continue  # a plain Starlette route: one of the scrum board connector's MCP_PATHS
         if route.matches(probe)[0] is Match.FULL:
             return True
     return False

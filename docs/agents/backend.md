@@ -72,9 +72,9 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   review text out of exception and log messages, and out of span names: nothing can recognise
   those.
 - **Traces are opt-in and delivered before the response completes.** `SENTRY_TRACES_SAMPLE_RATE`
-  samples requests that match a FastAPI route (never `/health`, preflights, unmatched paths or
-  `/mcp`). The sampler reads the routes from the app, and `TracedFastAPI` holds a traced
-  response's last bytes until its spans reach Sentry, so `app` in `app/main.py` stays a
+  samples requests that match a FastAPI route (never `/health`, preflights, unmatched paths or the
+  connector's `MCP_PATHS`). The sampler reads the routes from the app, and `TracedFastAPI` holds a
+  traced response's last bytes until its spans reach Sentry, so `app` in `app/main.py` stays a
   `TracedFastAPI`.
 - **Rate limiting** (slowapi) is per route: `@limiter.limit(...)` (+ a `request: Request` param)
   sits on the auth routes, contact, the issue form, `GET /api/institutions`, message sending, the

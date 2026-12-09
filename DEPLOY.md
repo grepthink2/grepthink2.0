@@ -272,8 +272,8 @@ Sentry's own alert rules do the paging: email on a new issue and on an error spi
 requests is traced, for the Orpheus dashboard's request counts and durations:
 
 - Only requests that match an API route. `/health` (the uptime probe), CORS preflights,
-  unmatched paths, wrong methods and the scrum board connector's `/mcp` paths are never
-  traced.
+  unmatched paths, wrong methods and the scrum board connector's paths (`/mcp` and its OAuth
+  endpoints) are never traced.
 - Each traced request is one root span named by its route template
   (`/api/projects/{project_id}`), with the method in `http.request.method`, plus one child
   span per Supabase call.
