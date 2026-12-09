@@ -1,13 +1,16 @@
-"""Error reporting to Sentry. Optional: nothing starts unless ``SENTRY_DSN`` is set.
+"""Errors and request traces to Sentry. Optional: nothing starts unless ``SENTRY_DSN`` is set.
 
 What is sent
-    Error events only. Tracing, profiling and release-health sessions stay off, which
-    keeps the project inside Sentry's free tier. The SDK never collects request bodies
-    or local variables, and ``before_send`` scrubs every event before it leaves the
-    process: cookies, query strings and all but a few harmless request headers; the
+    Error events; and, only when ``SENTRY_TRACES_SAMPLE_RATE`` is a number above 0, that
+    share of the requests that match an API route, each as a span named by its route
+    template plus a span for each outgoing call (Supabase). Profiling and release-health
+    sessions stay off. The SDK never collects request bodies or local variables, and
+    ``before_send`` and ``before_send_span`` scrub every event and span before it leaves
+    the process: cookies, query strings and all but a few harmless request headers; the
     values of credential-like environment variables (Supabase keys, the SMTP password,
     AI and GitHub/GitLab tokens, and whatever is added later); and anything shaped like
-    an email address, IPv4 address, JWT or provider token.
+    an email address, IPv4 address, JWT or provider token. An incoming trace header neither
+    starts nor samples a trace unless it carries this Sentry organization's id.
 
 When it is sent
     The SDK sends from a background thread, but Vercel may freeze the function as soon
@@ -16,13 +19,18 @@ When it is sent
     before the response starts. The catch-all 500 handler waits for delivery before it
     answers (``report_unhandled_exception``), and ``SentryFlushMiddleware`` holds back
     any other response until the events captured while producing it are delivered. A
-    request that captured nothing is not delayed, and no wait lasts longer than
+    request's spans are complete only after its response is, so ``TracedFastAPI`` holds a
+    traced response's last bytes until its spans are delivered. A request that captured
+    nothing and is not traced is not delayed, and no wait lasts longer than
     ``FLUSH_TIMEOUT_SECONDS``.
 """
 
 from __future__ import annotations
 
+import contextlib
+import functools
 import logging
+import math
 import os
 import re
 import threading
@@ -30,10 +38,17 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 import sentry_sdk
+from fastapi import FastAPI
+from fastapi.routing import APIRoute
+from sentry_sdk.integrations.fastapi import FastApiIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.integrations.starlette import StarletteIntegration
 from sentry_sdk.utils import event_from_exception
 from starlette.concurrency import run_in_threadpool
+from starlette.routing import Match, Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+logger = logging.getLogger(__name__)
 
 # The longest a response waits for its events to reach Sentry.
 FLUSH_TIMEOUT_SECONDS = 2.0
@@ -83,10 +98,23 @@ def init_sentry(**overrides: Any) -> bool:
         "data_collection": _COLLECT_NOTHING_PRIVATE,
         "max_request_body_size": "never",
         "before_send": before_send,
-        # An error the app logs is an issue in Sentry. The SDK no longer makes one by default.
-        "integrations": [LoggingIntegration(event_level=logging.ERROR)],
-        # Errors only. Profiling is off unless a profile session sample rate is set.
-        "traces_sample_rate": 0.0,
+        "before_send_span": before_send_span,
+        "integrations": [
+            # An error the app logs is an issue in Sentry. The SDK no longer makes one by default.
+            LoggingIntegration(event_level=logging.ERROR),
+            # One span per request plus its outgoing calls, none per middleware: the SDK's
+            # default, set here so an upgrade cannot multiply the spans each request costs.
+            StarletteIntegration(middleware_spans=False),
+            FastApiIntegration(middleware_spans=False),
+        ],
+        # Traces: the sampler decides every request, even with the rate at 0, so an incoming
+        # "sampled" sentry-trace header cannot turn tracing on (the SDK would follow it
+        # otherwise). Profiling is off unless a profile session sample rate is set.
+        "traces_sampler": functools.partial(sample_request, rate=traces_sample_rate()),
+        "traces_sample_rate": 0.0,  # ignored once a sampler is set; kept at 0 for clarity
+        # Continue an incoming trace only when its baggage names this organization (the
+        # DSN's o<id>): otherwise a header's sentry-sample_rand could choose what is traced.
+        "strict_trace_continuation": True,
         "auto_session_tracking": False,
         # No sentry-trace / baggage headers on requests to Supabase or anyone else.
         "trace_propagation_targets": [],
@@ -280,6 +308,113 @@ def _scrub(value: Any, redact: Callable[[str], str], *, by_name: bool) -> Any:
     return value
 
 
+# ------------------------------------------------------------------------------- traces
+
+# Never traced, whatever the rate: the uptime probe (Orpheus calls it every few minutes).
+_UNTRACED_PATHS = frozenset({"/health"})
+
+# The name a traced request gets when it matched no route (see ``before_send_span``).
+_UNROUTED = "<unrouted request>"
+
+# Span attributes never sent: query strings, fragments, the client's address.
+_DROPPED_SPAN_ATTRIBUTES = frozenset(
+    {"http.query", "url.query", "http.fragment", "url.fragment", "client.address"}
+)
+_HEADER_ATTRIBUTE = re.compile(r"http\.(?:request|response)\.header\.(.+)")
+
+
+def traces_sample_rate() -> float:
+    """The share of requests to trace, from ``SENTRY_TRACES_SAMPLE_RATE``.
+
+    0 (off) unless it is a number from 0 to 1. A value that is set but invalid logs a
+    warning, without echoing the value.
+    """
+    raw = os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "").strip()
+    if not raw:
+        return 0.0
+    try:
+        rate = float(raw)
+    except ValueError:
+        rate = math.nan
+    if not 0.0 <= rate <= 1.0:  # NaN fails every comparison
+        logger.warning("SENTRY_TRACES_SAMPLE_RATE is not a number from 0 to 1; traces stay off")
+        return 0.0
+    return rate
+
+
+def sample_request(sampling_context: Mapping[str, Any], *, rate: float) -> float:
+    """``traces_sampler``: trace ``rate`` of the requests that match an API route, and nothing else.
+
+    Not traced: ``/health``, CORS preflights, paths that match no route or not with this
+    method, the scrum board connector's ``/mcp`` paths (plain Starlette routes), and
+    anything that is not a request. Any failure means 0.
+    """
+    if rate <= 0.0:
+        return 0.0
+    try:
+        return rate if _matches_an_api_route(sampling_context) else 0.0
+    except Exception:
+        return 0.0
+
+
+def _matches_an_api_route(sampling_context: Mapping[str, Any]) -> bool:
+    if (sampling_context.get("transaction_context") or {}).get("op") != "http.server":
+        return False
+    scope = sampling_context.get("asgi_scope")
+    if not isinstance(scope, Mapping) or scope.get("type") != "http":
+        return False
+    if scope.get("method") == "OPTIONS" or scope.get("path") in _UNTRACED_PATHS:
+        return False
+    # TracedFastAPI puts itself here before the SDK starts the request span.
+    routes = getattr(getattr(scope.get("app"), "router", None), "routes", None) or ()
+    probe = dict(scope)  # FastAPI's included routers write into the scope while matching
+    for route in routes:
+        if isinstance(route, Route) and not isinstance(route, APIRoute):
+            continue  # a plain Starlette route: the /mcp connector's paths
+        if route.matches(probe)[0] is Match.FULL:
+            return True
+    return False
+
+
+def before_send_span(span: dict[str, Any], hint: dict[str, Any]) -> dict[str, Any]:
+    """Scrub an outgoing span as ``before_send`` scrubs an event (see the module doc).
+
+    The SDK sends the original span if this raises, so a failure sends it with no name
+    and no attributes instead. Spans are not counted as queued events:
+    ``SentryFlushMiddleware`` waits for errors only, and ``TracedFastAPI`` delivers a
+    traced request's spans.
+    """
+    try:
+        return _scrub_span(span)
+    except Exception:
+        return {"name": _FILTERED, "attributes": {}}
+
+
+def _scrub_span(span: Mapping[str, Any]) -> dict[str, Any]:
+    redact = _redactor(os.environ)
+    attributes: dict[str, Any] = {}
+    for key, value in (span.get("attributes") or {}).items():
+        if key in _DROPPED_SPAN_ATTRIBUTES or (key.startswith("user.") and key != "user.id"):
+            continue
+        header = _HEADER_ATTRIBUTE.fullmatch(key)
+        if header:
+            if header.group(1).lower() not in _SAFE_HEADERS:
+                value = [_FILTERED]
+        elif not key.startswith("sentry.") and _SENSITIVE_NAME.search(key):
+            value = _FILTERED
+        elif key == "url.full" and isinstance(value, str):
+            value = value.split("?", 1)[0].split("#", 1)[0]
+        attributes[key] = _scrub(value, redact, by_name=False)
+    name = span.get("name")
+    if isinstance(name, str):
+        name = redact(name)
+    if span.get("is_segment") and attributes.get("sentry.segment.name.source") != "route":
+        # The sampler traces routed requests only; this keeps a raw path out of the name anyway.
+        name = _UNROUTED
+        attributes["sentry.segment.name"] = _UNROUTED
+    return {**span, "name": name, "attributes": attributes}
+
+
 # ----------------------------------------------------------------------------- delivery
 
 # Error events handed to the transport since the process started (counted in before_send).
@@ -326,7 +461,8 @@ class SentryFlushMiddleware:
     delivers before the response starts, and again before its last chunk if something
     was captured while the body streamed. It waits whenever any event was queued since
     the last check (a concurrent request's event can cause an extra, harmless wait); a
-    request during which nothing was captured is not delayed.
+    request during which nothing was captured is not delayed. It waits for error events
+    only; a traced request's spans are delivered by ``TracedFastAPI``.
     """
 
     def __init__(self, app: ASGIApp) -> None:
@@ -349,3 +485,65 @@ class SentryFlushMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_after_delivery)
+
+
+class TracedFastAPI(FastAPI):
+    """FastAPI, holding a traced response's last bytes until its trace has reached Sentry.
+
+    Vercel may freeze the function once a response is complete, and a request's spans are
+    finished only when the SDK's request span ends: inside ``Starlette.__call__``, where
+    the SDK patches in its ASGI middleware, after the app has sent its last message. So
+    the wait wraps ``super().__call__``. On a traced request the latest message that
+    carries bytes, and everything after it, waits until the app returns and
+    ``sentry_sdk.flush`` has run; earlier messages go out as they come, so a streamed body
+    still streams. An untraced request passes straight through.
+
+    It also puts the app in the scope before the SDK starts the request span, for the
+    traces sampler (Starlette sets the same key, later). ``app.main`` builds the app with
+    this class; ``api/index.py`` exports it unchanged, so Vercel's runtime still sees a
+    FastAPI app.
+    """
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await super().__call__(scope, receive, send)
+            return
+        scope["app"] = self
+        held: list[Message] = []
+        traced: bool | None = None
+
+        async def send_or_hold(message: Message) -> None:
+            nonlocal traced
+            if traced is None:
+                span = sentry_sdk.get_current_span()
+                traced = span is not None and span.sampled is True
+            if not traced:
+                await send(message)
+                return
+            if _carries_bytes(message):
+                while held:  # everything before this message may go now
+                    await send(held.pop(0))
+            held.append(message)
+
+        try:
+            await super().__call__(scope, receive, send_or_hold)
+        except Exception:
+            await _send_after_delivery(held, send)
+            raise
+        await _send_after_delivery(held, send)
+
+
+def _carries_bytes(message: Message) -> bool:
+    if message["type"] == "http.response.body":
+        return bool(message.get("body"))
+    return message["type"] in ("http.response.pathsend", "http.response.zerocopysend")
+
+
+async def _send_after_delivery(held: list[Message], send: Send) -> None:
+    """Deliver what the SDK has queued, spans included, then send the held messages, each once."""
+    if not held:
+        return
+    with contextlib.suppress(Exception):  # a failed delivery must not cost the response
+        await _deliver_queued_events()
+    while held:
+        await send(held.pop(0))

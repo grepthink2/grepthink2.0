@@ -26,7 +26,7 @@ from app.classes.url import router as classes_router
 from app.config import settings
 from app.contact.url import router as contact_router
 from app.core.errors import install_exception_handlers
-from app.core.sentry import SentryFlushMiddleware, init_sentry
+from app.core.sentry import SentryFlushMiddleware, TracedFastAPI, init_sentry
 from app.documents.url import router as documents_router
 from app.health.url import router as health_router
 from app.institutions.url import router as institutions_router
@@ -87,7 +87,9 @@ async def lifespan(app: FastAPI):
 # before the app is built so the SDK's FastAPI integration can instrument it.
 sentry_enabled = init_sentry()
 
-app = FastAPI(
+# FastAPI plus one thing: a request traced to Sentry (SENTRY_TRACES_SAMPLE_RATE) completes
+# only after its trace is delivered. Untraced requests pass straight through.
+app = TracedFastAPI(
     title="GrepThink 2.0 API",
     description="Backend API for GrepThink 2.0",
     version="2.0.0",

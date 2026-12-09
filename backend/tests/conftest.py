@@ -18,8 +18,10 @@ os.environ.setdefault("SUPABASE_KEY", "test-anon-key")
 os.environ.setdefault("SUPABASE_JWT_SECRET", "test-jwt-secret-please-do-not-use-in-prod")
 os.environ.setdefault("CORS_ORIGINS", "http://localhost:5173")
 # Never report to a real Sentry project, even when the repo-root .env has a DSN
-# (load_dotenv leaves variables that are already set alone).
+# (load_dotenv leaves variables that are already set alone), and never trace requests:
+# the Sentry tests turn each on themselves (tests/test_core_sentry.py).
 os.environ["SENTRY_DSN"] = ""
+os.environ["SENTRY_TRACES_SAMPLE_RATE"] = ""
 # Never call a real model either, even when the .env has AI keys. Tests that need AI
 # configured set it on `settings` themselves (tests/test_scrum_ai_draft.py).
 os.environ["AI_API_KEY"] = ""
