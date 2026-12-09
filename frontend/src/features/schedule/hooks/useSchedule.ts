@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, type ApiScheduleLens } from '@/lib/api';
 import type { ScheduleItemData } from '../scheduleModel';
 import { toScheduleItems } from '../scheduleApi';
+import { onScheduleChanged } from '../scheduleChanged';
 
 export interface ScheduleAnswer {
   lens: ApiScheduleLens;
@@ -33,7 +34,8 @@ interface Settled {
  * The caller's schedule items in one class for [from, to), mapped for the schedule components. No
  * request without a class or while `enabled` is false. A new range for the same class keeps the last
  * answer on screen until the new one lands, and keeps it beside the error if that request fails;
- * another class starts from loading. An answer to a request a newer one replaced is dropped.
+ * another class starts from loading. An answer to a request a newer one replaced is dropped. A
+ * change announced for the class (`announceScheduleChanged`) asks again.
  */
 export function useSchedule(
   classId: string | null | undefined,
@@ -66,6 +68,13 @@ export function useSchedule(
   }, [key, classId, fromIso, toIso]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+
+  // A write elsewhere on the page (office hours) changed this class's schedule: ask again, keeping
+  // the answer on screen until the new one lands.
+  useEffect(() => {
+    if (!classId || !enabled) return undefined;
+    return onScheduleChanged(classId, retry);
+  }, [classId, enabled, retry]);
 
   if (!key) return { status: 'idle', answer: null, reloading: false, error: false, retry };
   const answer = last && last.classId === classId ? last.answer : null;

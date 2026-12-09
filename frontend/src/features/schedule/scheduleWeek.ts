@@ -79,7 +79,7 @@ export function parseDayParam(value: string | null): string | null {
 }
 
 /** The kinds the schedule sends this round, each a filter chip in the agenda. */
-export const AGENDA_KINDS: readonly ScheduleKind[] = ['ta_meeting', 'meeting', 'final_review', 'deadline', 'sprint'];
+export const AGENDA_KINDS: readonly ScheduleKind[] = ['ta_meeting', 'meeting', 'final_review', 'office_hours', 'deadline', 'sprint'];
 
 /** The id of an agenda day's heading, for `aria-labelledby` and for scrolling to `?day=`. */
 export const agendaDayId = (key: string): string => `gt-sched-day-${key}`;

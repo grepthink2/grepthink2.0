@@ -94,6 +94,7 @@
 .gt-sched-item--cancelled .gt-sched-item__title { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--gt-text-tertiary); }
 .gt-sched-item--cancelled .gt-sched-item__tile { background: var(--gt-gray-100); color: var(--gt-text-tertiary); border-color: transparent; }
 .gt-sched-item--cancelled .gt-sched-item__time, .gt-sched-item--cancelled .gt-sched-item__meta { opacity: 0.55; }
+.gt-sched-item--cancelled .gt-sched-item__range, .gt-sched-item--cancelled .gt-sched-item__start { text-decoration: line-through; text-decoration-thickness: 1px; }
 .gt-sched-item--tbd .gt-sched-item__time { padding-top: 3px; }
 
 /* deadline marker — lighter than any meeting: no tile fill, one line */

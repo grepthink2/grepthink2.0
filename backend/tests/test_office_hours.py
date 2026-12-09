@@ -183,6 +183,12 @@ def test_everyone_in_the_class_reads_every_hosts_slots_by_day_in_three_reads(db)
     assert db.executes == 3  # the class, the caller's enrollment, the slots with their embeds
 
 
+def test_the_list_over_http(client: TestClient, db):
+    response = client.get(f"/api/classes/{CLASS}/office-hours", headers=_as(S1))
+    assert response.status_code == 200
+    assert response.json()["office_hours"][0] == TA_SLOT
+
+
 @pytest.mark.parametrize("caller", [INSTR, TA, TA2, S1])
 def test_the_instructor_and_everyone_enrolled_read_the_list(db, caller):
     out = controller.list_office_hours(CLASS, caller)
