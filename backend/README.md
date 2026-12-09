@@ -58,7 +58,7 @@ backend/
 │   │   ├── db.py            # get_client() (failures raise DatabaseError), fan_out(), retries
 │   │   ├── authz.py         # Class and project access checks
 │   │   ├── errors.py        # DatabaseError types; handlers answer {"detail", "code"}
-│   │   └── sentry.py        # Optional Sentry error reporting (SENTRY_DSN)
+│   │   └── sentry.py        # Optional Sentry errors and sampled traces (SENTRY_DSN)
 │   ├── jobs/
 │   │   └── email_dispatch.py   # In-process outbox dispatch, only while EMAIL_DISPATCH_SECRET is unset
 │   ├── outbox/              # Email outbox: enqueue, dispatcher, kinds, preferences, Maileroo webhook

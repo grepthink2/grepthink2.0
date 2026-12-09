@@ -135,7 +135,7 @@ backend/app/<feature>/{url,views,controller,models}.py   # one module per featur
   core/db.py         # get_client() (database failures raise DatabaseError), fan_out()
   core/authz.py      # class and project access checks shared by controllers
   core/errors.py     # DatabaseError types and handlers; error bodies carry "detail" and "code"
-  core/sentry.py     # optional Sentry reporting (SENTRY_DSN): event scrubbing, delivery before the response
+  core/sentry.py     # optional Sentry reporting (SENTRY_DSN, traces with SENTRY_TRACES_SAMPLE_RATE): scrubbing, delivery before the response
   core/events.py     # record(kind, ...) → events table; DB failures never raise; ids and enums only in meta
   analytics/         # per-institution dashboard: SQL functions (RPC) + nightly analytics_daily rollup
   schedule/          # GET /api/schedule: a caller's items in one class (TA meetings expanded per week), by lens

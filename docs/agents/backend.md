@@ -65,11 +65,17 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   `__all__`, which stops ruff deleting the import as unused. Keep tool settings out of a
   `backend/pyproject.toml`: Vercel reads that file as a dependency source, and deployments
   install from `requirements.txt`.
-- **Sentry scrubs by name and by shape.** With `SENTRY_DSN` set, `app/core/sentry.py` filters
-  the values of env vars whose names look like credentials (`KEY`, `SECRET`, `TOKEN`,
-  `PASSWORD`, ...) and anything shaped like an email, IP address, JWT or provider token. Name
-  new credentials that way, and keep names, grades and review text out of exception and log
-  messages: nothing can recognise those.
+- **Sentry scrubs by name and by shape.** With `SENTRY_DSN` set, `app/core/sentry.py` filters,
+  in error events and in trace spans alike, the values of env vars whose names look like
+  credentials (`KEY`, `SECRET`, `TOKEN`, `PASSWORD`, ...) and anything shaped like an email, IP
+  address, JWT or provider token. Name new credentials that way, and keep names, grades and
+  review text out of exception and log messages, and out of span names: nothing can recognise
+  those.
+- **Traces are opt-in and delivered before the response completes.** `SENTRY_TRACES_SAMPLE_RATE`
+  samples requests that match a FastAPI route (never `/health`, preflights, unmatched paths or
+  `/mcp`). The sampler reads the routes from the app, and `TracedFastAPI` holds a traced
+  response's last bytes until its spans reach Sentry, so `app` in `app/main.py` stays a
+  `TracedFastAPI`.
 - **Rate limiting** (slowapi) is per route: `@limiter.limit(...)` (+ a `request: Request` param)
   sits on the auth routes, contact, the issue form, `GET /api/institutions`, message sending, the
   `/api/email` dispatch, webhook and unsubscribe routes, the scrum board's PR refresh and AI drafts,
