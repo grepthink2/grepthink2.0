@@ -20,8 +20,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.core.errors import DatabaseError
 from app.schedule import controller as schedule
 from tests.fake_supabase import FakeSupabase
+from tests.office_hours_support import RELATIONS as OFFICE_HOURS_RELATIONS
+from tests.office_hours_support import office_hours_row
 
 SCHOOL = "00000000-0000-4000-8000-0000000000e8"
 INSTR = "10000000-0000-0000-0000-000000000001"
@@ -94,7 +97,10 @@ def db(monkeypatch):
     school = {"id": SCHOOL, "name": "Test U", "timezone": "Etc/GMT+8", "email_domains": []}
     monkeypatch.setattr(institutions, "_cache", (float("inf"), [school]))
     fake = FakeSupabase(
-        relations={("projects", "project_members"): ("id", "project_id", True)},
+        relations={
+            ("projects", "project_members"): ("id", "project_id", True),
+            **OFFICE_HOURS_RELATIONS,
+        },
         profiles=[_profile(uid) for uid in NAMES],
         classes=[
             {
@@ -311,7 +317,7 @@ def test_a_student_sees_their_teams_meetings_review_sprint_and_the_deadlines(db)
             TSR_DEADLINE,
         ],
     }
-    assert db.executes == 10
+    assert db.executes == 11
 
 
 def test_a_student_on_two_teams_gets_both_teams_items(db):
@@ -333,7 +339,7 @@ def test_a_student_on_two_teams_gets_both_teams_items(db):
 def test_a_student_on_no_team_gets_the_deadlines_only(db):
     out = schedule.get_schedule(S3, CLASS, LO, HI)
     assert out == {"lens": "student", "items": [TSR_DEADLINE]}
-    assert db.executes == 7  # nothing to read in a second wave
+    assert db.executes == 8  # nothing to read in a second wave
 
 
 def test_a_student_whose_team_holds_no_review_slot_has_no_final_review(db):
@@ -365,7 +371,7 @@ def test_a_ta_sees_the_teams_they_run_and_review_and_the_class_sprints(db):
             TSR_DEADLINE,
         ],
     }
-    assert db.executes == 9
+    assert db.executes == 10
 
 
 def test_a_review_ta_sees_the_review_and_their_own_teams_meeting(db):
@@ -393,7 +399,7 @@ def test_an_instructor_sees_every_booked_review_the_deadlines_and_the_class_spri
             TSR_DEADLINE,
         ],
     }
-    assert db.executes == 8
+    assert db.executes == 9
 
 
 @pytest.mark.parametrize(
@@ -478,3 +484,163 @@ def test_a_sprint_edge_carries_the_schools_calendar_day(db, monkeypatch):
         if it["kind"] == "sprint"
     ]
     assert edges == [("2026-11-09", "2026-11-08T19:00:00+00:00")]
+
+
+# -------------------------------------------------------------------- office hours ----
+
+OH_TARA = "f0000000-0000-0000-0000-000000000001"
+OH_INES = "f0000000-0000-0000-0000-000000000002"
+
+
+def _with_office_hours(db: FakeSupabase) -> None:
+    """Tara's Mondays at 1 PM in BE 312; the instructor's Fridays at 10 AM on Zoom, called off on
+    Nov 13 (and on Nov 6, before the week asked for)."""
+    db.rows("office_hours").extend(
+        [
+            office_hours_row(
+                OH_TARA, CLASS, TA, "monday", "13:00:00", location="BE 312", note="Bring questions"
+            ),
+            office_hours_row(
+                OH_INES,
+                CLASS,
+                INSTR,
+                "friday",
+                "10:00:00",
+                minutes=30,
+                zoom_url="https://z.example",
+            ),
+        ]
+    )
+    db.rows("office_hour_cancellations").extend(
+        [
+            {"office_hour_id": OH_INES, "day": "2026-11-06"},
+            {"office_hour_id": OH_INES, "day": "2026-11-13"},
+        ]
+    )
+
+
+def office_hours_item(oid, day, starts_at, minutes, host, **extra):
+    start = datetime.fromisoformat(starts_at)
+    return {
+        "id": f"office_hours:{oid}:{day}",
+        "kind": "office_hours",
+        "title": "Office hours",
+        "starts_at": starts_at,
+        "ends_at": (start + timedelta(minutes=minutes)).isoformat(),
+        "all_day": False,
+        "office_hour_id": oid,
+        "host": host,
+        "recurrence_label": f"Weekly · {start.astimezone(schedule.ZoneInfo('Etc/GMT+8')):%a}",
+        **extra,
+    }
+
+
+def tara_monday(you=False):
+    return office_hours_item(
+        OH_TARA,
+        "2026-11-09",
+        "2026-11-09T21:00:00+00:00",
+        60,
+        person(TA, you=you, role="TA"),
+        location="BE 312",
+        zoom_url=None,
+        note="Bring questions",
+    )
+
+
+def ines_friday(you=False):
+    return office_hours_item(
+        OH_INES,
+        "2026-11-13",
+        "2026-11-13T18:00:00+00:00",
+        30,
+        person(INSTR, you=you, role="Instructor"),
+        location=None,
+        zoom_url="https://z.example",
+        note=None,
+        status="cancelled",
+    )
+
+
+@pytest.mark.parametrize(
+    ("caller", "lens", "you"),
+    [
+        (S1, "student", None),
+        (S3, "student", None),  # on no team: office hours are the class's, not a team's
+        (TA2, "ta", None),
+        (TA, "ta", TA),
+        (INSTR, "instructor", INSTR),
+    ],
+)
+def test_every_lens_sees_every_hosts_office_hours_with_cancelled_weeks_marked(
+    db, caller, lens, you
+):
+    _with_office_hours(db)
+    out = schedule.get_schedule(caller, CLASS, LO, HI)
+    assert out["lens"] == lens
+    assert [it for it in out["items"] if it["kind"] == "office_hours"] == [
+        tara_monday(you=you == TA),
+        ines_friday(you=you == INSTR),
+    ]
+
+
+def test_office_hours_cost_no_extra_round_trip(db):
+    _with_office_hours(db)
+    schedule.get_schedule(S3, CLASS, LO, HI)
+    assert db.executes == 8  # the host's profile and the cancellations come embedded
+
+
+def test_an_open_week_carries_no_status(db):
+    _with_office_hours(db)
+    later = schedule.get_schedule(S3, CLASS, LO + timedelta(days=7), HI + timedelta(days=7))
+    friday = next(it for it in later["items"] if it["office_hour_id"] == OH_INES)
+    assert friday["starts_at"] == "2026-11-20T18:00:00+00:00"
+    assert "status" not in friday
+
+
+def test_a_viewer_outside_the_schools_zone_gets_the_same_campus_times(db):
+    # A week asked for from UTC+5: their Monday starts at 19:00 UTC on Sunday, and the meetings
+    # are still at 1 PM and 10 AM on the school's clock.
+    _with_office_hours(db)
+    lo = datetime(2026, 11, 8, 19, tzinfo=UTC)
+    items = schedule.get_schedule(S1, CLASS, lo, lo + timedelta(days=7))["items"]
+    assert [it["starts_at"] for it in items if it["kind"] == "office_hours"] == [
+        "2026-11-09T21:00:00+00:00",
+        "2026-11-13T18:00:00+00:00",
+    ]
+
+
+def test_office_hours_posted_mid_week_start_from_the_day_they_were_posted(db):
+    _with_office_hours(db)
+    tara = next(r for r in db.rows("office_hours") if r["id"] == OH_TARA)
+    tara["created_at"] = "2026-11-10T18:00:00+00:00"  # Tuesday: this Monday has passed
+    items = schedule.get_schedule(S1, CLASS, LO, HI + timedelta(days=7))["items"]
+    assert [it["id"] for it in items if it.get("office_hour_id") == OH_TARA] == [
+        f"office_hours:{OH_TARA}:2026-11-16"
+    ]
+
+
+class _NoOfficeHoursTable(FakeSupabase):
+    def __init__(self, base: FakeSupabase, pg_code: str):
+        super().__init__(relations=base.relations, **base.store)
+        self.pg_code = pg_code
+
+    def table(self, name):
+        if name == "office_hours":
+            raise DatabaseError(
+                operation="read", target=name, pg_code=self.pg_code, pg_message="no such table"
+            )
+        return super().table(name)
+
+
+@pytest.mark.parametrize("pg_code", ["PGRST205", "42P01"])
+def test_the_schedule_works_before_the_office_hours_table_exists(db, monkeypatch, pg_code):
+    monkeypatch.setattr("app.core.db.service_client", _NoOfficeHoursTable(db, pg_code))
+    out = schedule.get_schedule(S3, CLASS, LO, HI)
+    assert out == {"lens": "student", "items": [TSR_DEADLINE]}
+
+
+def test_any_other_failure_reading_office_hours_is_raised(db, monkeypatch):
+    monkeypatch.setattr("app.core.db.service_client", _NoOfficeHoursTable(db, "57014"))
+    with pytest.raises(DatabaseError):
+        schedule.get_schedule(S3, CLASS, LO, HI)
