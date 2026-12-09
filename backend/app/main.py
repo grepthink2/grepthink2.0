@@ -38,6 +38,7 @@ from app.mcp.url import router as mcp_router
 from app.messages.url import router as messages_router
 from app.middleware import SecurityHeadersMiddleware
 from app.notifications.url import router as notifications_router
+from app.office_hours.url import router as office_hours_router
 from app.outbox.url import router as email_router
 from app.profiles.url import router as profiles_router
 from app.projects.url import router as projects_router
@@ -143,6 +144,7 @@ for router in (
     scrum_router,
     documents_router,
     schedule_router,
+    office_hours_router,
     search_router,
     mcp_router,
 ):

@@ -264,7 +264,7 @@ def test_removing_a_student_clears_their_class_state(db):
     # The memberships are deleted without being read first: class, projects, membership
     # delete, recount read + 1 update, join requests, assigned TA, review TAs, enrollment.
     assert [q["op"] for q in db.queries if q["table"] == "project_members"][0] == "delete"
-    assert db.executes <= 9, _trace(db)
+    assert db.executes <= 10, _trace(db)  # with the delete of any office hours they hosted
     assert _members(db, P1) == [S3, S4]
     assert _num_members(db, P1) == 2  # recounted from the rows, not decremented from 9
     # the pending request is cancelled; the approved one stays
@@ -277,8 +277,10 @@ def test_removing_a_ta_clears_their_team_assignment_and_review_claims(db):
     assert next(p for p in db.rows("projects") if p["id"] == P3)["assigned_ta_id"] is None
     assert [r["id"] for r in db.rows("project_review_tas")] == ["prt-2"]
     assert TA1 not in {e["user_id"] for e in db.rows("class_enrollments")}
-    # on no team: no recount; class, projects, delete, requests, TA, reviews, enrollment
-    assert db.executes <= 7, _trace(db)
+    # on no team: no recount; class, projects, delete, requests, TA, reviews, office hours,
+    # enrollment
+    assert db.executes <= 8, _trace(db)
+    assert ("office_hours", "delete") in [(q["table"], q["op"]) for q in db.queries]
 
 
 def test_a_student_can_leave_once(db):
@@ -286,7 +288,7 @@ def test_a_student_can_leave_once(db):
     assert out == {"message": "You have left the class", "class_id": CLASS}
     assert _members(db, P1) == [S1, S3]
     assert _num_members(db, P1) == 2
-    assert db.executes <= 9, _trace(db)
+    assert db.executes <= 10, _trace(db)
 
     db.reset_counter()
     with pytest.raises(HTTPException) as exc:

@@ -39,13 +39,15 @@ from uuid import UUID
 from fastapi import HTTPException
 
 from app.core import authz
-from app.core.db import fan_out, get_client
-from app.core.errors import DatabaseConflictError
+from app.core.db import MISSING_TABLE_CODES, fan_out, get_client
+from app.core.errors import DatabaseConflictError, DatabaseError
 from app.utils.profiles import PROFILE_SELECT, profile_display_name
 
 logger = logging.getLogger(__name__)
 
 ENROLLMENT_ROLE_STUDENT = "student"
+#: app/office_hours' table, named here so this module does not import that one.
+OFFICE_HOURS_TABLE = "office_hours"
 ENROLLMENT_ROLE_TA = "ta"
 
 #: 400: the late-window permission is for a TA of the class; the target is a student or not
@@ -154,12 +156,24 @@ def promote_to_ta(instructor_id: str, class_id: UUID, target_user_id: UUID) -> d
         raise HTTPException(status_code=500, detail="Failed to promote TA")
 
 
+def delete_office_hours_of(client, class_id: str, user_id: str) -> None:
+    """Delete the office hours ``user_id`` hosts in the class: only the instructor and the class's
+    TAs hold them. Nothing to do while the table does not exist yet (its migration unapplied)."""
+    try:
+        client.table(OFFICE_HOURS_TABLE).delete().eq("class_id", class_id).eq(
+            "host_id", user_id
+        ).execute()
+    except DatabaseError as exc:
+        if exc.pg_code not in MISSING_TABLE_CODES:
+            raise
+
+
 def demote_ta(instructor_id: str, class_id: UUID, target_user_id: UUID) -> dict:
     """Demote a TA back to a regular student and clear their project assignments.
 
-    The three writes are not transactional, so they run in the order that fails
-    safe: the TA's team assignments and review claims are cleared BEFORE the role
-    flips. If a later write fails, the user is still a TA with nothing assigned —
+    The writes are not transactional, so they run in the order that fails
+    safe: the TA's team assignments, review claims and office hours in the class
+    are cleared BEFORE the role flips. If a later write fails, the user is still a TA with nothing assigned —
     never a student who still holds a team's assigned-TA (meeting, attendance,
     TSR-review) privileges. The role flip also withdraws the late-window permission
     (``can_extend_deadlines``) in the same update, so the CHECK that ties it to the
@@ -188,6 +202,7 @@ def demote_ta(instructor_id: str, class_id: UUID, target_user_id: UUID) -> dict:
             "assigned_ta_id", tid
         ).execute()
         client.table("project_review_tas").delete().eq("class_id", cid).eq("user_id", tid).execute()
+        delete_office_hours_of(client, cid, tid)
         client.table("class_enrollments").update(
             {"enrollment_role": ENROLLMENT_ROLE_STUDENT, "can_extend_deadlines": False}
         ).eq("id", enrollment["id"]).execute()
