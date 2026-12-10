@@ -9,8 +9,9 @@ What is sent
     the process: cookies, query strings and all but a few harmless request headers; the
     values of credential-like environment variables (Supabase keys, the SMTP password,
     AI and GitHub/GitLab tokens, and whatever is added later); and anything shaped like
-    an email address, IPv4 address, JWT or provider token. An incoming trace header neither
-    starts nor samples a trace unless it carries this Sentry organization's id.
+    an email address, IPv4 address, JWT or provider token, or the token in a calendar feed's
+    path. An incoming trace header neither starts nor samples a trace unless it carries this
+    Sentry organization's id.
 
 When it is sent
     The SDK sends from a background thread, but Vercel may freeze the function as soon
@@ -150,7 +151,7 @@ _SAFE_HEADERS = frozenset(
 # personal data. Deliberately broad: filtering a harmless value costs little.
 _SENSITIVE_NAME = re.compile(
     r"pass|pwd|secret|token|auth|cookie|session|credential|signature|private|bearer|jwt|dsn"
-    r"|email|phone|apikey|(?:^|[^a-z])key(?:[^a-z]|$)",
+    r"|email|phone|apikey|nonce|(?:^|[^a-z])key(?:[^a-z]|$)",
     re.IGNORECASE,
 )
 
@@ -189,6 +190,17 @@ _PATTERNS: tuple[tuple[tuple[str, ...], re.Pattern[str], str], ...] = (
         "[ip]",
     ),
 )
+
+# A calendar feed's path, /api/calendar/<token>.ics: the token is the feed's only credential.
+_FEED_TOKEN = re.compile(r"(/api/calendar/)[^/\s\"'<>?#]+(\.ics)")
+
+
+def redact_feed_token(text: str) -> str:
+    """``text`` with the token of any calendar feed path in it filtered. For our own logs too."""
+    if "/api/calendar/" not in text:
+        return text
+    return _FEED_TOKEN.sub(rf"\1{_FILTERED}\2", text)
+
 
 # A run of non-space characters, for finding URLs and paths that carry a query string.
 _URL_LIKE = re.compile(r"[^\s\"'<>]+")
@@ -270,6 +282,7 @@ def _redactor(environ: Mapping[str, str]) -> Callable[[str], str]:
     )
 
     def redact(text: str) -> str:
+        text = redact_feed_token(text)
         for secret in secrets:
             if secret in text:
                 text = text.replace(secret, _FILTERED)

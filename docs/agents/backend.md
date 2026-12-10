@@ -79,10 +79,13 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
 - **Rate limiting** (slowapi) is per route: `@limiter.limit(...)` (+ a `request: Request` param)
   sits on the auth routes, contact, the issue form, `GET /api/institutions`, message sending, the
   `/api/email` dispatch, webhook and unsubscribe routes, the scrum board's PR refresh and AI drafts,
-  stats, analytics, the search index, a document's save and finalize, and a person's profile. The
-  search index's, the documents' and the profile's limits are per signed-in user
+  stats, analytics, the search index, a document's save and finalize, a person's profile and the
+  calendar feed. The search index's, the documents' and the profile's limits are per signed-in user
   (`key_func=_search_rate_key` in `app/search/views.py`, `_documents_rate_key` in
-  `app/documents/views.py`, `_profiles_rate_key` in `app/profiles/views.py`): on Vercel every request
+  `app/documents/views.py`, `_profiles_rate_key` in `app/profiles/views.py`), and the calendar feed's
+  per link, by a hash of its token under one shared scope (`_feed_rate_key` in
+  `app/calendar_feed/views.py`; slowapi's default scope is the path, which holds the token, and a
+  key by the user the token names would let a forged token spend a classmate's bucket): on Vercel every request
   arrives from the proxy's address, so a limit keyed by address is one bucket for everybody. Add one
   to any new public or abuse-prone endpoint.
 - **`classes.course_code` is the code that joins a class**, the instructor's "Access Code". It is

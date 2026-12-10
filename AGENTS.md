@@ -131,7 +131,7 @@ review shape below, not the skill's own.
 ```
 backend/app/<feature>/{url,views,controller,models}.py   # one module per feature
   health auth classes institutions projects assignments tsr staffing
-  messages profiles contact issues notifications tas attendance team_meetings office_hours stats outbox scrum analytics search schedule mcp documents
+  messages profiles contact issues notifications tas attendance team_meetings office_hours stats outbox scrum analytics search schedule calendar_feed mcp documents
   core/db.py         # get_client() (database failures raise DatabaseError), fan_out()
   core/authz.py      # class and project access checks shared by controllers
   core/errors.py     # DatabaseError types and handlers; error bodies carry "detail" and "code"
@@ -140,6 +140,7 @@ backend/app/<feature>/{url,views,controller,models}.py   # one module per featur
   analytics/         # per-institution dashboard: SQL functions (RPC) + nightly analytics_daily rollup
   schedule/          # GET /api/schedule: a caller's items in one class (TA meetings expanded per week), by lens
   office_hours/      # weekly office hours of the instructor and TAs, with called-off weeks (office_hour_cancellations)
+  calendar_feed/     # a person's private .ics link (calendar_feeds): signed token, the feed built from schedule's builder
   mcp/               # scrum board MCP connector at /mcp (mcp SDK): tools, its own OAuth server, fill controller
   documents/         # a team's documents: kinds registry, revisions, finalize with a frozen snapshot, Markdown
   outbox/             # email outbox: enqueue, dispatcher, kinds, preferences, Maileroo webhook, and its
@@ -273,8 +274,8 @@ Routers are registered in `app/main.py` under these prefixes: `/api` (auth: `log
 `/api/issues` (public issue form → GitHub issue), `/api/notifications`, `/api/tas`, `/api/stats`, `/api/analytics` (scope, dashboard), `/api/email`
 (outbox dispatch, Maileroo webhook, unsubscribe, email preferences), `/api/scrum` +
 `/api/projects/{id}/scrum` (scrum board), `/api/projects/{project_id}/meetings` (a team's one-off
-meetings), `/api/search` (`index`), `/api/schedule` (a caller's items in one class for a range), `/api/classes/{class_id}/office-hours` and `/api/office-hours/{id}` (office hours and their cancelled dates), `/api/projects/{project_id}/documents`,
-`/api/documents` and `/api/classes/{class_id}/documents` (a team's project documents), plus attendance routes under `/api`. Outside `/api`: `/mcp` (the scrum
+meetings), `/api/search` (`index`), `/api/schedule` (a caller's items in one class for a range), `/api/classes/{class_id}/office-hours` and `/api/office-hours/{id}` (office hours and their cancelled dates), `/api/calendar/feed` (the caller's calendar subscription link: show, create or reset, turn off), `/api/projects/{project_id}/documents`,
+`/api/documents` and `/api/classes/{class_id}/documents` (a team's project documents), plus attendance routes under `/api`. Outside the signed-in surface: `GET /api/calendar/{token}.ics`, the public calendar feed, whose signed token is its only credential (`app/calendar_feed`). Outside `/api`: `/mcp` (the scrum
 board MCP connector, `app/mcp`), its OAuth metadata (`/.well-known/oauth-protected-resource/mcp`,
 `/.well-known/oauth-authorization-server`) and its OAuth endpoints (`/register`, `/authorize`, `/token`, `/revoke`).
 The full agent-facing action catalog (method, params, role) lives at

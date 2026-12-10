@@ -22,6 +22,10 @@ vi.mock('@/lib/api', async () => {
   };
 });
 
+vi.mock('@/lib/api/calendarFeed', () => ({
+  calendarFeedApi: { getCalendarFeed: vi.fn().mockResolvedValue({ enabled: false, path: null, last_fetched_at: null }) },
+}));
+
 import Settings from '../Settings';
 
 const current = () => screen.getAllByRole('button').filter((button) => button.getAttribute('aria-current') === 'true');
@@ -34,6 +38,7 @@ describe('Settings — the section it opens on', () => {
 
   it.each([
     ['email', 'Email'],
+    ['calendar', 'Calendar'],
     ['apps', 'Connected apps'],
     ['profile', 'Profile'],
   ] as const)('is %s when asked', (section, label) => {

@@ -171,6 +171,10 @@ class Settings:
     # Signs unsubscribe links. Unset: a key derived from SUPABASE_JWT_SECRET is used.
     EMAIL_UNSUBSCRIBE_SECRET: str = os.environ.get("EMAIL_UNSUBSCRIBE_SECRET", "").strip()
 
+    # Signs calendar subscription links (app/calendar_feed). Unset: a key derived from
+    # SUPABASE_JWT_SECRET is used. Changing it stops every calendar link already handed out.
+    CALENDAR_FEED_SECRET: str = os.environ.get("CALENDAR_FEED_SECRET", "").strip()
+
     # The two category emails, each off until it is turned on here: the deadline reminders
     # (app.outbox.reminders) and the unread message digests (app.outbox.digests). On, the dispatch
     # tick queues them; off, it queues none and skips any still waiting in the outbox. A person's

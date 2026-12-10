@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Camera, UserPen, Mail, CheckCircle, AlertCircle, Plug } from 'lucide-react';
+import { X, Camera, UserPen, Mail, CalendarDays, CheckCircle, AlertCircle, Plug } from 'lucide-react';
 import { LinkedinIcon as Linkedin, GithubIcon as Github } from '@/components/icons/BrandIcons';
 import { useAuth } from '@/lib/auth';
 import { useClass } from '@/lib/classContext';
@@ -15,6 +15,10 @@ import ChangeEmailModal from '@features/app/components/Settings/ChangeEmailModal
 import EmailPreferences from '@features/app/components/Settings/EmailPreferences';
 import ConnectedApps from '@features/app/components/Settings/ConnectedApps';
 import './Settings.scss';
+
+// Its own chunk, loaded when the section opens: what it needs stays out of the list of files the
+// first download carries for Settings.
+const CalendarFeed = lazy(() => import('@features/app/components/Settings/CalendarFeed'));
 
 interface SettingsProps {
   isOpen: boolean;
@@ -277,6 +281,17 @@ const SettingsModal: React.FC<{ onClose: () => void; initialSection: SettingsSec
             <li>
               <button
                 type="button"
+                className={`settings-modal__nav-item${activeSection === 'calendar' ? ' settings-modal__nav-item--active' : ''}`}
+                aria-current={activeSection === 'calendar' ? 'true' : undefined}
+                onClick={() => setActiveSection('calendar')}
+              >
+                <CalendarDays size={16} />
+                Calendar
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
                 className={`settings-modal__nav-item${activeSection === 'apps' ? ' settings-modal__nav-item--active' : ''}`}
                 aria-current={activeSection === 'apps' ? 'true' : undefined}
                 onClick={() => setActiveSection('apps')}
@@ -476,6 +491,19 @@ const SettingsModal: React.FC<{ onClose: () => void; initialSection: SettingsSec
           {activeSection === 'email' && (
             <div className="settings-modal__section">
               <EmailPreferences />
+            </div>
+          )}
+          {activeSection === 'calendar' && (
+            <div className="settings-modal__section">
+              <Suspense
+                fallback={
+                  <p className="settings-modal__pref-status" role="status">
+                    Loading…
+                  </p>
+                }
+              >
+                <CalendarFeed />
+              </Suspense>
             </div>
           )}
           {activeSection === 'apps' && (

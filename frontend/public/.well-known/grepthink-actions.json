@@ -446,6 +446,21 @@
       "method": "PUT", "endpoint": "/api/email/preferences",
       "params": {"preferences": "object<enum(reminders|digests), boolean>!"}, "uiRoute": "/app/settings/email"
     },
+    {
+      "id": "get_calendar_feed", "title": "Show my calendar subscription link", "role": "any",
+      "method": "GET", "endpoint": "/api/calendar/feed", "uiRoute": "/app/settings/calendar",
+      "note": "Answers {enabled, path, last_fetched_at}. path (/api/calendar/<token>.ics, on the API's origin) is null while the link is off; last_fetched_at is when a calendar app last read it (written at most once an hour), null before then. The link is private: whoever holds it reads the calendar without signing in."
+    },
+    {
+      "id": "create_calendar_feed", "title": "Create or reset my calendar subscription link", "role": "any",
+      "method": "POST", "endpoint": "/api/calendar/feed", "uiRoute": "/app/settings/calendar",
+      "note": "Turns the link on, or replaces it: the old link stops working at once. The feed holds the TA meetings, team meetings, final reviews and office hours the caller sees on Home, for every active class, from 30 days back. Answers {enabled, path, last_fetched_at}."
+    },
+    {
+      "id": "delete_calendar_feed", "title": "Turn off my calendar subscription link", "role": "any",
+      "method": "DELETE", "endpoint": "/api/calendar/feed", "uiRoute": "/app/settings/calendar",
+      "note": "The link stops working; calendars subscribed to it stop updating. Answers 204."
+    },
 
     {
       "id": "view_scrum_board", "title": "View the scrum board (sprints, stories, tasks, burnup)", "role": "any",

@@ -22,6 +22,7 @@ from app.analytics.url import router as analytics_router
 from app.assignments.url import router as assignments_router
 from app.attendance.url import router as attendance_router
 from app.auth.url import router as auth_router
+from app.calendar_feed.url import router as calendar_feed_router
 from app.classes.url import router as classes_router
 from app.config import settings
 from app.contact.url import router as contact_router
@@ -145,6 +146,7 @@ for router in (
     documents_router,
     schedule_router,
     office_hours_router,
+    calendar_feed_router,
     search_router,
     mcp_router,
 ):

@@ -109,16 +109,31 @@ def host_role(row: dict, class_row: dict) -> str:
     return ROLE_INSTRUCTOR_LABEL if is_instructor else ROLE_TA_LABEL
 
 
-def host_person(row: dict, class_row: dict, viewer: str) -> dict | None:
-    """The host as the schedule names people, from the embedded profile (``None`` without one)."""
+def person_name(profile: dict, *, email_fallback: bool = True) -> str | None:
+    """A profile's first and last name. Without either: its email when ``email_fallback`` (Home
+    names everyone somehow), else ``None`` (the calendar feed, which leaves the app, names no one
+    by their address)."""
+    first = (profile.get("first_name") or "").strip()
+    last = (profile.get("last_name") or "").strip()
+    name = f"{first} {last}".strip()
+    if name or not email_fallback:
+        return name or None
+    return profile.get("email") or ""
+
+
+def host_person(
+    row: dict, class_row: dict, viewer: str, *, email_fallback: bool = True
+) -> dict | None:
+    """The host as the schedule names people, from the embedded profile (``None`` without one).
+
+    ``email_fallback`` as in ``person_name``.
+    """
     profile = row.get("host")
     if not profile:
         return None
-    first = (profile.get("first_name") or "").strip()
-    last = (profile.get("last_name") or "").strip()
     return {
         "id": str(row["host_id"]),
-        "name": f"{first} {last}".strip() or profile.get("email") or "",
+        "name": person_name(profile, email_fallback=email_fallback),
         "avatar_url": profile.get("image_url"),
         "you": str(row["host_id"]) == viewer,
         "role": host_role(row, class_row),
