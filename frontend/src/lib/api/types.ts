@@ -855,6 +855,17 @@ export interface ApiNotificationsPage {
 // ----- Email preferences and unsubscribe -----------------------------------
 
 /** One category of optional email and whether this account gets it (GET /api/email/preferences). */
+/**
+ * The signed-in user's calendar subscription link (GET /api/calendar/feed). `path` is on the API's
+ * origin (`/api/calendar/<token>.ics`), null while the link is off; `last_fetched_at` is when a
+ * calendar app last read it, at most hourly, null before the first time.
+ */
+export interface ApiCalendarFeed {
+  enabled: boolean;
+  path: string | null;
+  last_fetched_at: string | null;
+}
+
 export interface ApiEmailPreference {
   category: string;
   /** The category's name, e.g. "Deadline reminders". */
