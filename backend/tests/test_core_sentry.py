@@ -974,3 +974,16 @@ def test_the_exported_app_is_a_traced_fastapi():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert module.app is app
+
+
+def test_a_calendar_feed_nonce_is_filtered_by_its_name():
+    # A frame's locals or an extra carrying the row: the nonce alone re-signs the feed's link.
+    event = {
+        "extra": {"nonce": "a-calendar-feed-nonce-value", "row": {"nonce": "another-nonce-value"}},
+        "exception": {
+            "values": [{"stacktrace": {"frames": [{"vars": {"nonce": "frame-nonce-value"}}]}}]
+        },
+    }
+    scrubbed = repr(before_send(event, {}))
+    assert "nonce-value" not in scrubbed
+    assert scrubbed.count("[Filtered]") == 3

@@ -151,7 +151,7 @@ _SAFE_HEADERS = frozenset(
 # personal data. Deliberately broad: filtering a harmless value costs little.
 _SENSITIVE_NAME = re.compile(
     r"pass|pwd|secret|token|auth|cookie|session|credential|signature|private|bearer|jwt|dsn"
-    r"|email|phone|apikey|(?:^|[^a-z])key(?:[^a-z]|$)",
+    r"|email|phone|apikey|nonce|(?:^|[^a-z])key(?:[^a-z]|$)",
     re.IGNORECASE,
 )
 

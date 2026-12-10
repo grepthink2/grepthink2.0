@@ -155,6 +155,15 @@ def test_each_person_has_their_own_link(db, client):
     assert client.get(theirs).status_code == 404
 
 
+def test_the_routes_that_answer_the_link_are_never_cached(db, client):
+    for response in (
+        client.get("/api/calendar/feed", headers=_auth()),
+        client.post("/api/calendar/feed", headers=_auth()),
+        client.delete("/api/calendar/feed", headers=_auth()),
+    ):
+        assert response.headers["cache-control"] == "no-store"
+
+
 def test_without_a_key_the_link_cannot_be_created(db, client, monkeypatch):
     # The sign-in still verifies: only the feed has no key.
     monkeypatch.setattr(feed, "_signing_key", lambda: None)

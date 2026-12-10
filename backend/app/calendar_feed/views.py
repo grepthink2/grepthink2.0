@@ -8,6 +8,8 @@ link.
 
 from __future__ import annotations
 
+import hashlib
+
 from fastapi import Depends, HTTPException, Request, Response, status
 from slowapi.util import get_remote_address
 
@@ -19,30 +21,41 @@ from app.limiter import limiter
 CACHE_CONTROL = "private, max-age=300"
 
 
-def get_feed(user_id: str = Depends(require_user)) -> dict:
+#: The account routes answer the link itself: no cache keeps a copy.
+NO_STORE = "no-store"
+
+
+def get_feed(response: Response, user_id: str = Depends(require_user)) -> dict:
+    response.headers["Cache-Control"] = NO_STORE
     return controller.get_feed(user_id)
 
 
-def create_feed(user_id: str = Depends(require_user)) -> dict:
+def create_feed(response: Response, user_id: str = Depends(require_user)) -> dict:
+    response.headers["Cache-Control"] = NO_STORE
     return controller.create_feed(user_id)
 
 
 def delete_feed(user_id: str = Depends(require_user)) -> Response:
     controller.delete_feed(user_id)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return Response(status_code=status.HTTP_204_NO_CONTENT, headers={"Cache-Control": NO_STORE})
 
 
 def _feed_rate_key(request: Request) -> str:
-    """The rate-limit bucket of a feed request: the user the token names.
+    """The rate-limit bucket of a feed request: a hash of the whole token.
 
-    On Vercel every request arrives from the proxy's address, so a limit keyed by address would
-    be one bucket shared by everybody. A token that names no user falls back to the address.
+    Not the user the token names, which anyone who knows a classmate's id could spend with forged
+    tokens; and not the address, which on Vercel is the proxy's for every request. A digest, so the
+    token is neither stored as a key nor written in slowapi's "exceeded" log line. The address only
+    when there is no token at all.
     """
-    user = controller.token_user(request.path_params.get("token"))
-    return f"calendar-feed:{user}" if user else get_remote_address(request)
+    token = request.path_params.get("token")
+    if not token:
+        return get_remote_address(request)
+    return "calendar-feed:" + hashlib.sha256(token.encode()).hexdigest()[:32]
 
 
-@limiter.limit("20/minute", key_func=_feed_rate_key)
+# One fixed scope for every link: slowapi's default scope is the request's path, the token itself.
+@limiter.shared_limit("20/minute", scope="calendar-feed", key_func=_feed_rate_key)
 def get_feed_ics(request: Request, token: str) -> Response:
     body = controller.feed_ics(token)
     if body is None:

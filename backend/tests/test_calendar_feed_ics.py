@@ -408,6 +408,43 @@ def test_uids_stay_the_same_from_fetch_to_fetch(db, client, monkeypatch):
         }
 
 
+def _without_names(db, *uids):
+    for profile in db.rows("profiles"):
+        if profile["id"] in uids:
+            profile["first_name"] = profile["last_name"] = None
+
+
+def test_a_person_with_no_name_is_left_out_not_shown_by_their_email(db, client):
+    _without_names(db, TA, TA2)
+    events = _events(_fetch(client, S1))
+    text = repr(events)
+    assert "@example.edu" not in text and "tara" not in text.lower()
+
+    meeting = events[f"ta-{SL1}-20261110@grepthink2.com"]
+    assert meeting["SUMMARY"] == "TA meeting · Alpha"
+    assert meeting["DESCRIPTION"] == "CSE 115A\\nZoom: https://zoom.example/1"
+    review = events[f"final-review-{P1}@grepthink2.com"]
+    assert "Reviewers" not in review["DESCRIPTION"]
+    hours = events[f"office-hours-{OH1}-20261109@grepthink2.com"]
+    assert hours["SUMMARY"] == "Office hours"
+
+
+def test_a_reviewer_with_a_name_is_kept_beside_one_without(db, client):
+    _without_names(db, TA)
+    review = _events(_fetch(client, S1))[f"final-review-{P1}@grepthink2.com"]
+    assert "Reviewers: Theo Lee\\n" in review["DESCRIPTION"]
+
+
+def test_home_still_names_a_person_by_their_email(db):
+    from app.schedule import controller as schedule
+
+    _without_names(db, TA)
+    lo = datetime(2026, 11, 9, 8, tzinfo=UTC)
+    items = schedule.get_schedule(S1, CA, lo, lo + timedelta(days=7))["items"]
+    hosts = {it["kind"]: it["host"]["name"] for it in items if it.get("host")}
+    assert hosts["ta_meeting"] == hosts["office_hours"] == "tara@example.edu"
+
+
 def test_the_response_is_a_private_calendar(db, client):
     response = client.get(_path(S1))
     assert response.headers["content-type"] == "text/calendar; charset=utf-8"
@@ -491,13 +528,44 @@ def test_a_failed_fetch_note_never_fails_the_feed(db, client, monkeypatch):
     assert "BEGIN:VEVENT" in response.text
 
 
-def test_the_feed_is_rate_limited_per_link_owner(db, client):
+def test_the_feed_is_rate_limited_per_link(db, client):
     mine = _path(S1)
+    forged = f"/api/calendar/{S1}.{'A' * 43}.ics"  # S1's id, anyone's guess at a signature
+    for _ in range(25):
+        assert client.get(forged).status_code in (404, 429)
+    # Someone spending forged tokens for S1 does not touch S1's own link.
     for _ in range(20):
         assert client.get(mine).status_code == 200
+    # One token is still limited.
     assert client.get(mine).status_code == 429
-    # Every request comes from the same address, as on Vercel: another person is not limited.
+    assert client.get(forged).status_code == 429
+    # Every request comes from the same address, as on Vercel: another link is not limited.
     assert client.get(_path(S2)).status_code == 200
+
+
+def test_the_rate_limit_keeps_the_token_out_of_its_bucket_and_its_log(db, client, caplog):
+    from app.calendar_feed.views import _feed_rate_key
+
+    path = _path(S1)
+    token = path.removeprefix("/api/calendar/").removesuffix(".ics")
+    with caplog.at_level(logging.INFO):
+        for _ in range(21):
+            client.get(path)
+    logged = "\n".join(r.getMessage() for r in caplog.records if r.name.startswith("slowapi"))
+    assert "exceeded" in logged
+    assert token.split(".")[1] not in logged
+
+    class _Request:
+        def __init__(self, token):
+            self.path_params = {"token": token} if token is not None else {}
+            self.client = type("C", (), {"host": "203.0.113.9"})()
+            self.headers = {}
+
+    key = _feed_rate_key(_Request(token))
+    assert key.startswith("calendar-feed:") and token.split(".")[1] not in key
+    assert key == _feed_rate_key(_Request(token))
+    assert key != _feed_rate_key(_Request(f"{S1}.{'A' * 43}"))  # same user, another token
+    assert _feed_rate_key(_Request(None)) == "203.0.113.9"
 
 
 # --------------------------------------------------------- the token's trail ----

@@ -153,18 +153,22 @@ def _iso(instant: datetime) -> str:
     return instant.astimezone(UTC).isoformat()
 
 
-def _person(profiles: dict[str, dict], user_id, viewer: str, **extra) -> dict | None:
-    """A person as the items name them; ``None`` for no one, or for an account that is gone."""
+def _person(
+    profiles: dict[str, dict], user_id, viewer: str, *, email_fallback: bool = True, **extra
+) -> dict | None:
+    """A person as the items name them; ``None`` for no one, or for an account that is gone.
+
+    The name is ``office_hours.person_name``'s: the email stands in for a missing name only with
+    ``email_fallback``, else the name is ``None``.
+    """
     if not user_id:
         return None
     profile = profiles.get(str(user_id))
     if profile is None:
         return None
-    first = (profile.get("first_name") or "").strip()
-    last = (profile.get("last_name") or "").strip()
     return {
         "id": str(user_id),
-        "name": f"{first} {last}".strip() or profile.get("email") or "",
+        "name": office_hours.person_name(profile, email_fallback=email_fallback),
         "avatar_url": profile.get("image_url"),
         "you": str(user_id) == viewer,
         **extra,
@@ -304,6 +308,7 @@ def class_items(
     *,
     kinds: frozenset[str] = KINDS,
     attendance: bool = True,
+    email_fallback: bool = True,
 ) -> list[dict]:
     """The items of ``kinds`` one caller's ``lens`` gets in a class, over ``[start, end)``.
 
@@ -313,7 +318,16 @@ def class_items(
     lo, hi = start.astimezone(UTC), end.astimezone(UTC)
     reads = fan_out(class_reads(client, str(class_row["id"]), lo, hi, kinds))
     return build_items(
-        client, class_row, lens, user_id, lo, hi, reads, kinds=kinds, attendance=attendance
+        client,
+        class_row,
+        lens,
+        user_id,
+        lo,
+        hi,
+        reads,
+        kinds=kinds,
+        attendance=attendance,
+        email_fallback=email_fallback,
     )
 
 
@@ -328,12 +342,16 @@ def build_items(
     *,
     kinds: frozenset[str] = KINDS,
     attendance: bool = True,
+    email_fallback: bool = True,
 ) -> list[dict]:
     """The items from ``class_reads``'s results, in start order.
 
     A second wave reads the people the items name, the attendance for the TA-meeting
     occurrences (unless ``attendance`` is off) and a student's sprints: at most three requests.
+    Without ``email_fallback`` a person with no first or last name has no name (``None``), rather
+    than their email.
     """
+    named = {"email_fallback": email_fallback}
     cid, uid = str(class_row["id"]), str(user_id)
     zone = institution_timezone(class_row.get("institution_id"))
 
@@ -478,7 +496,7 @@ def build_items(
             "team_name": project.get("name"),
             "location": slot.get("location"),
             "zoom_url": slot.get("zoom_url"),
-            "host": _person(profiles, project.get("assigned_ta_id"), uid, role="TA"),
+            "host": _person(profiles, project.get("assigned_ta_id"), uid, role="TA", **named),
             "recurrence_label": f"Weekly · {WEEKDAY_SHORT[day.weekday()]}",
         }
         if attendance:
@@ -506,7 +524,7 @@ def build_items(
                 "team_name": project.get("name"),
                 "location": m.get("location"),
                 "zoom_url": m.get("zoom_url"),
-                "host": _person(profiles, m.get("created_by"), uid, role="Organizer"),
+                "host": _person(profiles, m.get("created_by"), uid, role="Organizer", **named),
                 "note": m.get("note"),
                 "scope": "team",
             }
@@ -515,8 +533,8 @@ def build_items(
     for project, s, e in reviews:
         pid = str(project["id"])
         reviewers = [
-            _person(profiles, project.get("assigned_ta_id"), uid, slot="home"),
-            _person(profiles, review_ta_of.get(pid), uid, slot="review"),
+            _person(profiles, project.get("assigned_ta_id"), uid, slot="home", **named),
+            _person(profiles, review_ta_of.get(pid), uid, slot="review", **named),
         ]
         items.append(
             {
@@ -545,7 +563,7 @@ def build_items(
             "location": row.get("location"),
             "zoom_url": row.get("zoom_url"),
             "note": row.get("note"),
-            "host": office_hours.host_person(row, class_row, uid),
+            "host": office_hours.host_person(row, class_row, uid, **named),
             "recurrence_label": f"Weekly · {WEEKDAY_SHORT[day.weekday()]}",
         }
         if cancelled:

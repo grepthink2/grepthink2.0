@@ -365,7 +365,16 @@ def feed_ics(token: str) -> str | None:
         jobs[str(class_row["id"])] = lambda row=class_row, lens=lens, lo=bounds[0], hi=bounds[1]: (
             row,
             schedule.class_items(
-                client, row, lens, user, lo, hi, kinds=FEED_KINDS, attendance=False
+                client,
+                row,
+                lens,
+                user,
+                lo,
+                hi,
+                kinds=FEED_KINDS,
+                attendance=False,
+                # A name only from first and last name: the file leaves the app.
+                email_fallback=False,
             ),
         )
     events = []
