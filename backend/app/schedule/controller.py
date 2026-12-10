@@ -39,8 +39,12 @@ Round trips: one wave reads the class, the caller's enrollment, the teams with t
 the Review TAs, the published assignments, both kinds of meeting and the office hours (their hosts'
 profiles and cancelled days embedded); a second reads the people named on the items, the
 attendance for the TA-meeting occurrences, and a student's sprints. Two waves, at most eleven
-requests. Before the office hours tables exist the schedule is sent without them. The school's zone comes from the institutions list, which its
-in-process cache usually answers without a query.
+requests. Before the office hours tables exist the schedule is sent without them. The school's
+zone comes from the institutions list, which its in-process cache usually answers without a query.
+
+The builder (``class_items``, or ``class_reads`` then ``build_items``) serves any caller that
+already holds a class row and a lens, over any range, and for fewer kinds: the calendar feed
+(``app/calendar_feed``) builds its events from it, so Home and a person's calendar never disagree.
 """
 
 from __future__ import annotations
@@ -77,7 +81,8 @@ FINAL_REVIEW_MINUTES = 60
 #: The longest team meeting the database allows (meetings_team_meeting_shape).
 _LONGEST_TEAM_MEETING = timedelta(minutes=240)
 
-_CLASS_COLUMNS = (
+#: The class columns the items need.
+CLASS_COLUMNS = (
     "id, created_by, term, start_date, end_date, institution_id, meetings_per_week, "
     "meeting_duration_minutes, review_zoom_url, sprints_start_on, sprint_count, sprint_frequency"
 )
@@ -206,10 +211,15 @@ def _deadline_items(assignments: Iterable[dict], lo: datetime, hi: datetime) -> 
         }
 
 
-# ----------------------------------------------------------------- endpoint ----
+# ------------------------------------------------------------------ builder ----
+
+#: Every kind of item the schedule holds. A caller may ask for fewer (the calendar feed leaves the
+#: deadlines and sprints out), and a kind left out costs no read.
+KINDS = frozenset({"ta_meeting", "meeting", "final_review", "office_hours", "deadline", "sprint"})
 
 
-def _lens(class_row: dict, enrollment_role: str | None, user_id: str) -> str:
+def lens_of(class_row: dict, enrollment_role: str | None, user_id: str) -> str:
+    """The caller's lens in a class: instructor, TA or student. 403 for someone not in it."""
     if str(class_row.get("created_by")) == user_id:
         return LENS_INSTRUCTOR
     if enrollment_role is None:
@@ -217,83 +227,120 @@ def _lens(class_row: dict, enrollment_role: str | None, user_id: str) -> str:
     return LENS_TA if enrollment_role == authz.ROLE_TA else LENS_STUDENT
 
 
-def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict:
-    """The caller's schedule items in one class that overlap ``[start, end)``.
+def class_reads(
+    client, class_id: str, lo: datetime, hi: datetime, kinds: frozenset[str] = KINDS
+) -> dict:
+    """The first wave's reads for one class, as ``fan_out`` jobs: only those ``kinds`` need.
 
-    Who can call: the class instructor or anyone enrolled in the class.
-    Returns: ``{"lens": "student" | "ta" | "instructor", "items": [...]}``, items in start order.
-    Raises: 404 when the class does not exist; 403 when the caller is neither.
+    Teams (with their member ids), Review TAs, published assignments, weekly slots, team meetings
+    and office hours: at most six requests, all independent of the caller.
     """
-    client = get_client()
-    cid, uid = str(class_id), str(user_id)
-    lo, hi = start.astimezone(UTC), end.astimezone(UTC)
+    cid = class_id
+    jobs: dict = {}
+    if kinds & {"ta_meeting", "meeting", "final_review", "sprint"}:
+        jobs["projects"] = lambda: (
+            (client.table("projects").select(_PROJECT_COLUMNS).eq("class_id", cid).execute()).data
+            or []
+        )
+    if "final_review" in kinds:
+        jobs["review_tas"] = lambda: (
+            (
+                client.table(REVIEW_TA_TABLE)
+                .select("project_id, user_id")
+                .eq("class_id", cid)
+                .execute()
+            ).data
+            or []
+        )
+    if "deadline" in kinds:
+        jobs["assignments"] = lambda: (
+            (
+                client.table("assignments")
+                .select("id, Title, assignment_type, due_at")
+                .eq("class_id", cid)
+                .eq("status", "publish")
+                .execute()
+            ).data
+            or []
+        )
+    if "ta_meeting" in kinds:
+        # TA code reads weekly rows only: a team meeting is never one.
+        jobs["slots"] = lambda: (
+            (
+                client.table("meetings")
+                .select(_SLOT_COLUMNS)
+                .eq("class_id", cid)
+                .eq("cadence", "weekly")
+                .execute()
+            ).data
+            or []
+        )
+    if "meeting" in kinds:
+        jobs["team_meetings"] = lambda: (
+            (
+                client.table("meetings")
+                .select(_TEAM_MEETING_COLUMNS)
+                .eq("class_id", cid)
+                .eq("kind", "team_meeting")
+                .eq("cadence", "once")
+                .gte("scheduled_at", _iso(lo - _LONGEST_TEAM_MEETING))
+                .lt("scheduled_at", _iso(hi))
+                .execute()
+            ).data
+            or []
+        )
+    if "office_hours" in kinds:
+        jobs["office_hours"] = lambda: _office_hours_rows(client, cid)
+    return jobs
 
-    first = fan_out(
-        {
-            "class": lambda: authz.load_class(client, cid, _CLASS_COLUMNS),
-            "enrollment_role": lambda: authz.get_enrollment_role(client, cid, uid),
-            "projects": lambda: (
-                (
-                    client.table("projects").select(_PROJECT_COLUMNS).eq("class_id", cid).execute()
-                ).data
-                or []
-            ),
-            "review_tas": lambda: (
-                (
-                    client.table(REVIEW_TA_TABLE)
-                    .select("project_id, user_id")
-                    .eq("class_id", cid)
-                    .execute()
-                ).data
-                or []
-            ),
-            "assignments": lambda: (
-                (
-                    client.table("assignments")
-                    .select("id, Title, assignment_type, due_at")
-                    .eq("class_id", cid)
-                    .eq("status", "publish")
-                    .execute()
-                ).data
-                or []
-            ),
-            # TA code reads weekly rows only: a team meeting is never one.
-            "slots": lambda: (
-                (
-                    client.table("meetings")
-                    .select(_SLOT_COLUMNS)
-                    .eq("class_id", cid)
-                    .eq("cadence", "weekly")
-                    .execute()
-                ).data
-                or []
-            ),
-            "team_meetings": lambda: (
-                (
-                    client.table("meetings")
-                    .select(_TEAM_MEETING_COLUMNS)
-                    .eq("class_id", cid)
-                    .eq("kind", "team_meeting")
-                    .eq("cadence", "once")
-                    .gte("scheduled_at", _iso(lo - _LONGEST_TEAM_MEETING))
-                    .lt("scheduled_at", _iso(hi))
-                    .execute()
-                ).data
-                or []
-            ),
-            "office_hours": lambda: _office_hours_rows(client, cid),
-        }
+
+def class_items(
+    client,
+    class_row: dict,
+    lens: str,
+    user_id: str,
+    start: datetime,
+    end: datetime,
+    *,
+    kinds: frozenset[str] = KINDS,
+    attendance: bool = True,
+) -> list[dict]:
+    """The items of ``kinds`` one caller's ``lens`` gets in a class, over ``[start, end)``.
+
+    For a caller who already holds the class row (read with ``CLASS_COLUMNS``) and knows their
+    lens; no range limit. Two waves: ``class_reads``, then ``build_items``'s.
+    """
+    lo, hi = start.astimezone(UTC), end.astimezone(UTC)
+    reads = fan_out(class_reads(client, str(class_row["id"]), lo, hi, kinds))
+    return build_items(
+        client, class_row, lens, user_id, lo, hi, reads, kinds=kinds, attendance=attendance
     )
-    class_row = first["class"]
-    if class_row is None:
-        raise HTTPException(status_code=404, detail=authz.CLASS_NOT_FOUND)
-    lens = _lens(class_row, first["enrollment_role"], uid)
+
+
+def build_items(
+    client,
+    class_row: dict,
+    lens: str,
+    user_id: str,
+    lo: datetime,
+    hi: datetime,
+    reads: dict,
+    *,
+    kinds: frozenset[str] = KINDS,
+    attendance: bool = True,
+) -> list[dict]:
+    """The items from ``class_reads``'s results, in start order.
+
+    A second wave reads the people the items name, the attendance for the TA-meeting
+    occurrences (unless ``attendance`` is off) and a student's sprints: at most three requests.
+    """
+    cid, uid = str(class_row["id"]), str(user_id)
     zone = institution_timezone(class_row.get("institution_id"))
 
-    projects = {str(p["id"]): p for p in first["projects"]}
+    projects = {str(p["id"]): p for p in reads.get("projects", [])}
     review_ta_of = {
         str(r["project_id"]): str(r["user_id"])
-        for r in first["review_tas"]
+        for r in reads.get("review_tas", [])
         if r.get("project_id") and r.get("user_id")
     }
     if lens == LENS_STUDENT:
@@ -307,11 +354,13 @@ def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict
         review_teams = meeting_teams | {pid for pid, ta in review_ta_of.items() if ta == uid}
     else:
         meeting_teams, team_meeting_teams, review_teams = set(), set(), set(projects)
+    if "final_review" not in kinds:
+        review_teams = set()
 
     # TA meetings: the slots of the lens's teams, expanded over the range.
     meetings_per_week = int(class_row.get("meetings_per_week") or 1)
     occurrences = []  # (slot, day, start, end, week)
-    for slot in first["slots"]:
+    for slot in reads.get("slots", []):
         if str(slot.get("project_id")) not in meeting_teams:
             continue
         if int(slot.get("sequence") or 1) > meetings_per_week:
@@ -333,7 +382,7 @@ def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict
             occurrences.append((slot, day, s, e, _current_term_week(class_row, day)))
 
     team_meetings = []
-    for m in first["team_meetings"]:
+    for m in reads.get("team_meetings", []):
         if str(m.get("project_id")) not in team_meeting_teams:
             continue
         s = deadlines.parse_ts(m.get("scheduled_at"))
@@ -354,7 +403,7 @@ def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict
 
     # Office hours: every slot in the class, for every lens, each with its host's profile.
     office_hour_items = []  # (row, day, start, end, cancelled)
-    for row in first["office_hours"]:
+    for row in reads.get("office_hours", []):
         called_off = office_hours.cancelled_days(row)
         for day, s, e in office_hours.occurrences(row, class_row, zone, lo, hi):
             office_hour_items.append((row, day, s, e, day in called_off))
@@ -386,9 +435,9 @@ def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict
             (client.table("profiles").select(_PROFILE_COLUMNS).in_("id", people_ids).execute()).data
             or []
         )
-    if slot_ids:
+    if slot_ids and attendance:
         jobs["attendance"] = attendance_rows
-    if lens == LENS_STUDENT and meeting_teams:
+    if lens == LENS_STUDENT and meeting_teams and "sprint" in kinds:
         jobs["sprints"] = lambda: (
             (
                 client.table("sprints")
@@ -418,11 +467,6 @@ def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict
     for slot, day, s, e, week in occurrences:
         project = projects[str(slot["project_id"])]
         sid = str(slot["id"])
-        if lens == LENS_STUDENT:
-            attendance = own_status.get((sid, week)) or "unmarked"
-        else:
-            total = len(_member_ids(project))
-            attendance = {"present": present.get((sid, week), 0), "total": total}
         item = {
             "id": f"ta_meeting:{sid}:{day.isoformat()}",
             "kind": "ta_meeting",
@@ -436,8 +480,13 @@ def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict
             "zoom_url": slot.get("zoom_url"),
             "host": _person(profiles, project.get("assigned_ta_id"), uid, role="TA"),
             "recurrence_label": f"Weekly · {WEEKDAY_SHORT[day.weekday()]}",
-            "attendance": attendance,
         }
+        if attendance:
+            if lens == LENS_STUDENT:
+                item["attendance"] = own_status.get((sid, week)) or "unmarked"
+            else:
+                total = len(_member_ids(project))
+                item["attendance"] = {"present": present.get((sid, week), 0), "total": total}
         if meetings_per_week > 1:
             item["meeting_index"] = int(slot.get("sequence") or 1)
             item["meetings_per_week"] = meetings_per_week
@@ -503,9 +552,9 @@ def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict
             item["status"] = "cancelled"
         items.append(item)
 
-    items.extend(_deadline_items(first["assignments"], lo, hi))
+    items.extend(_deadline_items(reads.get("assignments", []), lo, hi))
 
-    if lens == LENS_STUDENT:
+    if "sprint" in kinds and lens == LENS_STUDENT:
         seen = set()
         for sprint in second.get("sprints", []):
             for edge, column in (("start", "starts_at"), ("end", "ends_at")):
@@ -524,10 +573,39 @@ def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict
                         project_id=str(sprint["project_id"]),
                     )
                 )
-    else:
+    elif "sprint" in kinds:
         for name, edge, day in class_sprint_edges(class_row):
             if day_touches(day, zone, lo, hi):
                 items.append(_sprint_item(f"sprint:{cid}:{name}:{edge}", name, edge, day, zone))
 
     items.sort(key=lambda it: (deadlines.parse_ts(it["starts_at"]), it["kind"], it["id"]))
-    return {"lens": lens, "items": items}
+    return items
+
+
+# ----------------------------------------------------------------- endpoint ----
+
+
+def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict:
+    """The caller's schedule items in one class that overlap ``[start, end)``.
+
+    Who can call: the class instructor or anyone enrolled in the class.
+    Returns: ``{"lens": "student" | "ta" | "instructor", "items": [...]}``, items in start order.
+    Raises: 404 when the class does not exist; 403 when the caller is neither.
+    """
+    client = get_client()
+    cid, uid = str(class_id), str(user_id)
+    lo, hi = start.astimezone(UTC), end.astimezone(UTC)
+
+    # The class and the caller's enrollment ride in the same wave as the class's own reads.
+    first = fan_out(
+        {
+            "class": lambda: authz.load_class(client, cid, CLASS_COLUMNS),
+            "enrollment_role": lambda: authz.get_enrollment_role(client, cid, uid),
+            **class_reads(client, cid, lo, hi),
+        }
+    )
+    class_row = first["class"]
+    if class_row is None:
+        raise HTTPException(status_code=404, detail=authz.CLASS_NOT_FOUND)
+    lens = lens_of(class_row, first["enrollment_role"], uid)
+    return {"lens": lens, "items": build_items(client, class_row, lens, uid, lo, hi, first)}
