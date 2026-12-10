@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { ApiOfficeHours } from '@/lib/api';
 import {
   EMPTY_FORM,
+  cancellationsToSend,
   changesOf,
   fmtLength,
   fmtOccurrence,
   formOf,
+  openOccurrences,
   problemOf,
   slotWhen,
   toInput,
@@ -89,6 +91,11 @@ describe('the request', () => {
     });
   });
 
+  it('sends the Zoom link with a lower-case scheme, the rest as typed', () => {
+    expect(toInput(form({ zoomUrl: ' HTTPS://ucsc.zoom.us/j/AbC?pwd=XyZ ' })).zoom_url).toBe('https://ucsc.zoom.us/j/AbC?pwd=XyZ');
+    expect(zoomUrlProblem('HTTPS://ucsc.zoom.us/j/1')).toBeNull();
+  });
+
   it('sends only what an edit changes', () => {
     const s = slot();
     expect(changesOf(s, formOf(s))).toEqual({});
@@ -125,6 +132,28 @@ describe('how a slot reads', () => {
 
   it('says a length in hours and minutes', () => {
     expect([15, 60, 90, 120].map(fmtLength)).toEqual(['15 min', '1 h', '1 h 30 min', '2 h']);
+  });
+});
+
+describe('the cancelled dates sent', () => {
+  it('leaves out a ticked day that is no longer a meeting, so the backend clears it', () => {
+    // Nov 17 is a stale cancellation (a Tuesday from an old day of the week).
+    expect(cancellationsToSend(slot(), new Set(['2026-11-23', '2026-11-17', '2026-11-16']), CAMPUS, NOW)).toEqual([
+      '2026-11-16',
+      '2026-11-23',
+    ]);
+  });
+
+  it('leaves out a meeting that is already past at the school, as when the dialog stays open overnight', () => {
+    // Tue Nov 17, 00:30 at the school: Monday's meeting is yesterday's.
+    const late = new Date('2026-11-17T08:30:00Z');
+    expect(openOccurrences(slot(), CAMPUS, late).map((o) => o.day)).toEqual(['2026-11-23']);
+    expect(cancellationsToSend(slot(), new Set(['2026-11-16', '2026-11-23']), CAMPUS, late)).toEqual(['2026-11-23']);
+  });
+
+  it('keeps today’s meeting open to be called off', () => {
+    const monday = new Date('2026-11-16T22:00:00Z'); // Mon Nov 16, 2 PM at the school: it has started
+    expect(openOccurrences(slot(), CAMPUS, monday).map((o) => o.day)).toEqual(['2026-11-16', '2026-11-23']);
   });
 });
 

@@ -19,10 +19,12 @@ import {
   MAX_SLOTS,
   NOTE_MAX,
   WEEKDAYS,
+  cancellationsToSend,
   changesOf,
   fmtLength,
   fmtOccurrence,
   formOf,
+  openOccurrences,
   problemOf,
   slotWhen,
   toInput,
@@ -411,7 +413,7 @@ function CancelDates({
     setProblem(null);
     onBusy(true);
     try {
-      onSaved(await api.setOfficeHoursCancellations(slot.id, [...days].sort()));
+      onSaved(await api.setOfficeHoursCancellations(slot.id, cancellationsToSend(slot, days, schoolZone, now)));
     } catch (err) {
       setProblem(problemOf(err, 'Couldn’t save the dates. Try again.'));
     } finally {
@@ -419,7 +421,8 @@ function CancelDates({
     }
   };
 
-  if (!slot.occurrences.length) {
+  const open = openOccurrences(slot, schoolZone, now);
+  if (!open.length) {
     return <p className="gt-oh__empty">These office hours have no meetings left this term.</p>;
   }
   return (
@@ -429,7 +432,7 @@ function CancelDates({
       {when.campus && <p className="gt-oh__hint">Times in your zone; campus time is {when.campus}.</p>}
       <fieldset className="gt-oh-dates__list">
         <legend className="gt-oh__sr">Cancelled weeks</legend>
-        {slot.occurrences.map((o) => (
+        {open.map((o) => (
           <Checkbox
             key={o.day}
             label={fmtOccurrence(o.starts_at, zone)}

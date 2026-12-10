@@ -295,8 +295,6 @@ def test_a_host_holds_at_most_ten_slots_in_a_class(db):
 @pytest.mark.parametrize(
     ("fields", "message"),
     [
-        ({"location": None}, "Give a room or a Zoom link"),
-        ({"location": "   "}, "Give a room or a Zoom link"),
         ({"day_of_week": "someday"}, "day_of_week"),
         ({"start_time": "25:00"}, "start_time"),
         ({"start_time": "15:30:15"}, "hours and minutes"),
@@ -323,14 +321,30 @@ def test_a_zoom_link_alone_is_a_place_and_blank_text_is_none():
     assert (slot.location, slot.zoom_url, slot.note) == (None, "https://ucsc.zoom.us/j/1", None)
 
 
-def test_a_slot_without_a_place_is_a_422_over_http(client: TestClient, db):
+@pytest.mark.parametrize("place", [{}, {"location": "   ", "zoom_url": ""}])
+def test_a_slot_without_a_place_is_a_422_before_anything_is_read(client: TestClient, db, place):
     response = client.post(
         f"/api/classes/{CLASS}/office-hours",
-        json={"day_of_week": "monday", "start_time": "09:00"},
+        json={"day_of_week": "monday", "start_time": "09:00", **place},
         headers=_as(TA),
     )
-    assert response.status_code == 422
-    assert _writes(db) == []
+    # The same plain detail an edit answers, so the form shows it either way.
+    assert (response.status_code, response.json()["detail"]) == (422, controller.PLACE_REQUIRED)
+    assert db.executes == 0
+
+
+def test_an_edit_that_leaves_no_place_answers_the_same_detail_over_http(client: TestClient, db):
+    response = client.patch(
+        f"/api/office-hours/{OH_INSTR}", json={"zoom_url": None}, headers=_as(INSTR)
+    )
+    assert (response.status_code, response.json()["detail"]) == (422, controller.PLACE_REQUIRED)
+
+
+def test_a_zoom_link_keeps_its_path_and_gets_a_lower_case_scheme():
+    # urlsplit reads the scheme in any case; the table's CHECK wants "https://".
+    slot = _new(location=None, zoom_url="HTTPS://ucsc.zoom.us/j/AbC?pwd=XyZ")
+    assert slot.zoom_url == "https://ucsc.zoom.us/j/AbC?pwd=XyZ"
+    assert OfficeHoursUpdate(zoom_url="Https://z.example/J").zoom_url == "https://z.example/J"
 
 
 @pytest.mark.parametrize("field", ["day_of_week", "start_time", "duration_minutes"])
@@ -382,6 +396,18 @@ def test_the_place_can_change_as_long_as_one_remains(db):
         db,
     )
     assert _slot(db, OH_INSTR)["zoom_url"] == "https://ucsc.zoom.us/j/oh"
+
+
+def test_an_edit_cannot_move_a_slot_to_another_class_or_host(client: TestClient, db):
+    response = client.patch(
+        f"/api/office-hours/{OH_TA}",
+        json={"note": "Moved", "class_id": OTHER_CLASS, "host_id": TA2},
+        headers=_as(TA),
+    )
+    assert response.status_code == 200
+    stored = _slot(db, OH_TA)
+    assert (stored["class_id"], stored["host_id"], stored["note"]) == (CLASS, TA, "Moved")
+    assert (response.json()["class_id"], response.json()["host"]["id"]) == (CLASS, TA)
 
 
 def test_an_edit_that_names_no_field_is_400_before_anything_is_read(client: TestClient, db):
@@ -457,8 +483,64 @@ def test_the_host_sets_the_cancelled_dates_in_one_request(client: TestClient, db
         ("2026-11-30", True),
     ]
     assert _cancelled(db, OH_TA) == ["2026-11-02", "2026-11-16", "2026-11-30"]
-    assert db.executes == 3  # the slot, one delete, one insert
+    assert db.executes == 3  # the slot, one delete, one upsert
     json.dumps(db.rows("office_hour_cancellations"))
+
+
+def _stale(db: FakeSupabase) -> None:
+    """Cancelled days that are no longer meetings of OH_TA: a Tuesday from before its day changed,
+    and a Monday past the term's last day."""
+    db.rows("office_hour_cancellations").extend(
+        [
+            {"office_hour_id": OH_TA, "day": "2026-11-17"},
+            {"office_hour_id": OH_TA, "day": "2026-12-07"},
+        ]
+    )
+
+
+def test_the_slot_shows_only_cancelled_days_that_are_meetings(db):
+    _stale(db)
+    out = controller.list_office_hours(CLASS, TA)["office_hours"]
+    assert next(o for o in out if o["id"] == OH_TA)["cancelled_days"] == [
+        "2026-11-16",
+        "2026-11-23",
+    ]
+
+
+def test_a_stale_cancelled_day_does_not_block_a_save_and_is_cleared(db):
+    _stale(db)
+    out = controller.set_cancellations(
+        OH_TA, TA, CancellationsUpdate(days=["2026-11-16", "2026-11-30"])
+    )
+    assert out["cancelled_days"] == ["2026-11-16", "2026-11-30"]
+    assert _cancelled(db, OH_TA) == ["2026-11-02", "2026-11-16", "2026-11-30"]
+    assert db.executes == 3  # the slot, one delete, one upsert
+
+
+def test_only_the_days_being_added_must_be_meetings(db):
+    _stale(db)
+    # Nov 17 is cancelled already: sending it back is no error, and it is not shown.
+    out = controller.set_cancellations(
+        OH_TA, TA, CancellationsUpdate(days=["2026-11-16", "2026-11-17"])
+    )
+    assert out["cancelled_days"] == ["2026-11-16"]
+
+
+def test_a_week_called_off_twice_at_once_is_stored_once(db, monkeypatch):
+    load = controller._load
+
+    def load_then_race(client, oid):
+        row = load(client, oid)
+        # Another request calls off Nov 30 after this one read the slot.
+        db.rows("office_hour_cancellations").append({"office_hour_id": OH_TA, "day": "2026-11-30"})
+        return row
+
+    monkeypatch.setattr(controller, "_load", load_then_race)
+    out = controller.set_cancellations(
+        OH_TA, TA, CancellationsUpdate(days=["2026-11-16", "2026-11-23", "2026-11-30"])
+    )
+    assert out["cancelled_days"] == ["2026-11-16", "2026-11-23", "2026-11-30"]
+    assert _cancelled(db, OH_TA) == ["2026-11-02", "2026-11-16", "2026-11-23", "2026-11-30"]
 
 
 def test_no_days_restores_every_upcoming_week_and_leaves_the_past(db):

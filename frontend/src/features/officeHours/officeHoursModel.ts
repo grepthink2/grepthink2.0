@@ -2,8 +2,8 @@
  * Office hours, pure: the form's fields and rules (the backend's, app/office_hours/models.py), the
  * request it sends, and how a slot reads in the viewer's zone with the campus time beside it.
  */
-import type { ApiOfficeHours, ApiWeekday, OfficeHoursInput } from '@/lib/api';
-import { fmtTimeRange, zoneDiffers, zoneLabel } from '@features/schedule/scheduleModel';
+import type { ApiOfficeHours, ApiOfficeHoursOccurrence, ApiWeekday, OfficeHoursInput } from '@/lib/api';
+import { dayKey, fmtTimeRange, zoneDiffers, zoneLabel } from '@features/schedule/scheduleModel';
 
 export const LOCATION_MAX = 120;
 export const ZOOM_URL_MAX = 500;
@@ -85,17 +85,39 @@ export function validate(form: OfficeHoursForm): OfficeHoursErrors {
   return errors;
 }
 
+/** A link's scheme in lower case, the rest as typed: the table's CHECK reads `https://` exactly. */
+const lowerScheme = (url: string): string => url.replace(/^[a-z][a-z0-9+.-]*:/i, (scheme) => scheme.toLowerCase());
+
 /** The request body: text trimmed, blanks as null. */
 export function toInput(form: OfficeHoursForm): OfficeHoursInput {
   const text = (v: string): string | null => v.trim() || null;
+  const zoom = text(form.zoomUrl);
   return {
     day_of_week: form.day,
     start_time: form.start,
     duration_minutes: form.duration,
     location: text(form.location),
-    zoom_url: text(form.zoomUrl),
+    zoom_url: zoom && lowerScheme(zoom),
     note: text(form.note),
   };
+}
+
+/**
+ * The slot's meetings its host can still call off: today's and later ones at the school. A dialog
+ * left open past the school's midnight still holds yesterday's meeting in its copy of the slot.
+ */
+export function openOccurrences(slot: ApiOfficeHours, schoolZone: string, now: Date): ApiOfficeHoursOccurrence[] {
+  const today = dayKey(now, schoolZone);
+  return slot.occurrences.filter((o) => o.day >= today);
+}
+
+/**
+ * The cancelled days to send: the ticked ones that are still open meetings, sorted. A day that is
+ * not (a stale cancellation, or a meeting already past) is left out, and the backend clears it.
+ */
+export function cancellationsToSend(slot: ApiOfficeHours, ticked: ReadonlySet<string>, schoolZone: string, now: Date): string[] {
+  const open = new Set(openOccurrences(slot, schoolZone, now).map((o) => o.day));
+  return [...ticked].filter((day) => open.has(day)).sort();
 }
 
 /** Only the fields an edit changes (PATCH sends no more). */

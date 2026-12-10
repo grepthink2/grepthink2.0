@@ -236,6 +236,27 @@ describe('Your office hours', () => {
     expect(await screen.findByRole('dialog', { name: 'Your office hours' })).toBeInTheDocument();
   });
 
+  it('sends no stale cancelled day back, so a save goes through and clears it', async () => {
+    // A cancellation from before the slot moved off Tuesdays: no longer one of its meetings.
+    api.listOfficeHours.mockResolvedValue({ office_hours: [mine({ cancelled_days: ['2026-11-16', '2026-11-17'] })] });
+    api.setOfficeHoursCancellations.mockResolvedValue(mine());
+    open();
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Yours' })).getByRole('button', { name: 'Cancel dates' }));
+    const dialog = screen.getByRole('dialog', { name: 'Cancel dates' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save dates' }));
+    expect(api.setOfficeHoursCancellations).toHaveBeenCalledWith('oh-mine', ['2026-11-16']);
+  });
+
+  it('shows the backend’s room-or-Zoom refusal of an edit', async () => {
+    api.updateOfficeHours.mockRejectedValue(new HttpError(422, 'Give a room or a Zoom link'));
+    open();
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Yours' })).getByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit office hours' });
+    await userEvent.type(within(dialog).getByLabelText(/Zoom link/), 'https://ucsc.zoom.us/j/2');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await within(dialog).findByText('Give a room or a Zoom link')).toBeInTheDocument();
+  });
+
   it('deletes the host’s own slot after a confirm', async () => {
     api.deleteOfficeHours.mockResolvedValue(undefined);
     open();

@@ -167,7 +167,6 @@ def _out(row: dict, class_row: dict, viewer: str, zone: ZoneInfo) -> dict:
     """A slot as the API shows it, with its meetings from today on, each marked when cancelled."""
     called_off = cancelled_days(row)
     meetings = upcoming(row, class_row, zone)
-    today = _today(zone)
     return {
         "id": str(row["id"]),
         "class_id": str(row["class_id"]),
@@ -178,7 +177,9 @@ def _out(row: dict, class_row: dict, viewer: str, zone: ZoneInfo) -> dict:
         "location": row.get("location"),
         "zoom_url": row.get("zoom_url"),
         "note": row.get("note"),
-        "cancelled_days": sorted(d.isoformat() for d in called_off if d >= today),
+        # Only days that are still meetings: a cancellation left from an old day of the week or a
+        # longer term is not one the host can see or restore.
+        "cancelled_days": [day.isoformat() for day, _, _ in meetings if day in called_off],
         "occurrences": [
             {
                 "day": day.isoformat(),
@@ -280,9 +281,12 @@ def create_office_hours(class_id: UUID, user_id: str, data: OfficeHoursCreate) -
 
     Who can call: the class instructor or a class TA.
     Returns: the new slot.
-    Raises: 404 no such class; 403 a student of the class (``ONLY_STAFF_POST``) or someone not in
-    it; 409 when the caller already holds ``MAX_SLOTS_PER_HOST`` slots in the class.
+    Raises: 422 with neither a room nor a Zoom link (before anything is read, the same detail an
+    edit answers); 404 no such class; 403 a student of the class (``ONLY_STAFF_POST``) or someone
+    not in it; 409 when the caller already holds ``MAX_SLOTS_PER_HOST`` slots in the class.
     """
+    if data.location is None and data.zoom_url is None:
+        raise HTTPException(status_code=422, detail=PLACE_REQUIRED)
     client = get_client()
     cid, uid = str(class_id), str(user_id)
     reads = fan_out(
@@ -402,9 +406,11 @@ def delete_office_hours(office_hour_id: UUID, user_id: str) -> None:
 def set_cancellations(office_hour_id: UUID, user_id: str, data: CancellationsUpdate) -> dict:
     """Make ``data.days`` the slot's cancelled days from today on (in the school's zone).
 
-    Each day must be one of the slot's meetings from today through the term's last day. A day that
-    is cancelled now and not named is restored; days before today are left as they are. At most one
-    delete and one insert.
+    Each day being added must be one of the slot's meetings from today through the term's last day.
+    A day cancelled from today on and not named is restored, a stale one too (a day that is no
+    longer a meeting, left by an old day of the week or a longer term); days before today are left
+    as they are. At most one delete and one upsert, which skips a day another request called off
+    meanwhile.
 
     Who can call: the host.
     Returns: the slot as it is now.
@@ -420,12 +426,12 @@ def set_cancellations(office_hour_id: UUID, user_id: str, data: CancellationsUpd
     today = _today(zone)
 
     wanted = set(data.days)
-    meeting_days = {day for day, _, _ in upcoming(row, class_row, zone)}
-    if not wanted <= meeting_days:
-        raise HTTPException(status_code=422, detail=NOT_AN_UPCOMING_DAY)
     current = {d for d in cancelled_days(row) if d >= today}
-    restore = sorted(current - wanted)
     cancel = sorted(wanted - current)
+    meeting_days = {day for day, _, _ in upcoming(row, class_row, zone)}
+    if not set(cancel) <= meeting_days:
+        raise HTTPException(status_code=422, detail=NOT_AN_UPCOMING_DAY)
+    restore = sorted(current - wanted)
 
     oid = str(row["id"])
     if restore:
@@ -433,8 +439,10 @@ def set_cancellations(office_hour_id: UUID, user_id: str, data: CancellationsUpd
             "day", [d.isoformat() for d in restore]
         ).execute()
     if cancel:
-        client.table(CANCELLATIONS).insert(
-            [{"office_hour_id": oid, "day": d.isoformat()} for d in cancel]
+        client.table(CANCELLATIONS).upsert(
+            [{"office_hour_id": oid, "day": d.isoformat()} for d in cancel],
+            on_conflict="office_hour_id,day",
+            ignore_duplicates=True,
         ).execute()
     kept = [c for c in (row.get(CANCELLATIONS) or []) if _parse_day(c.get("day")) not in restore]
     row = {**row, CANCELLATIONS: kept + [{"day": d.isoformat()} for d in cancel]}

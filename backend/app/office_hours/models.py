@@ -22,7 +22,6 @@ from pydantic import (
     Field,
     StringConstraints,
     field_validator,
-    model_validator,
 )
 
 LOCATION_MAX_LENGTH = 120
@@ -53,7 +52,8 @@ def _lower(value):
 
 
 def _zoom_url(url: str | None) -> str | None:
-    """A Zoom link, kept as typed (stripped); blank is none.
+    """A Zoom link, kept as typed (stripped) but for its scheme, which is stored lower case (the
+    table's CHECK reads ``https://`` exactly); blank is none.
 
     The web client renders it as a link's ``href``, so only a full ``https://`` address with a host
     passes: a ``javascript:`` or ``data:`` URL would run in GrepThink's origin when clicked.
@@ -66,7 +66,7 @@ def _zoom_url(url: str | None) -> str | None:
     if parts.scheme != "https" or not parts.hostname:
         raise ValueError("Enter the full link, like https://ucsc.zoom.us/j/…")
     _ = parts.port  # raises ValueError for a port that is not a number up to 65535
-    return url
+    return parts.scheme + url[len(parts.scheme) :]
 
 
 def _on_the_minute(value: time) -> time:
@@ -108,11 +108,8 @@ class OfficeHoursCreate(BaseModel):
     zoom_url: ZoomUrl = None
     note: Note = None
 
-    @model_validator(mode="after")
-    def _has_a_place(self) -> OfficeHoursCreate:
-        if self.location is None and self.zoom_url is None:
-            raise ValueError(PLACE_REQUIRED)
-        return self
+    # Neither a room nor a Zoom link is refused by the controller, with the same plain 422 detail
+    # an edit answers, so the web form shows the message either way.
 
 
 class OfficeHoursUpdate(BaseModel):

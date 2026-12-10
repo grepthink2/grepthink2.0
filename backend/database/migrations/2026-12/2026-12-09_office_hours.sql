@@ -18,9 +18,10 @@
 --     writes both tables with the service role.
 --
 -- EXPAND, idempotent, one transaction: a re-run skips the tables and the indexes, and drops each CHECK and adds
--- it again by name. GET /api/schedule reads office_hours on every Home load, so apply this on DEV before the
--- branch is tested there, and on PROD before the release that ships it; until then the schedule answers a
--- database error. Update supabase/schema.sql once it is applied.
+-- it again by name. GET /api/schedule reads office_hours on every Home load; until the tables exist it
+-- leaves office hours out, and the office-hours routes answer a database error. Apply this on DEV before
+-- the branch is tested there, and on PROD before the release that ships it. Update supabase/schema.sql
+-- once it is applied.
 --
 -- Applied: DEV —
 --          PROD —
