@@ -37,6 +37,7 @@ PUBLIC = {
     ("post", "/api/email/webhooks/maileroo"),  # Maileroo's signature; 503 while unconfigured
     ("get", "/api/email/unsubscribe"),  # the signed token in an unsubscribe link
     ("post", "/api/email/unsubscribe"),  # same token; one-click unsubscribe (RFC 8058)
+    ("get", "/api/calendar/{token}.ics"),  # the signed token in a calendar subscription link
 }
 
 

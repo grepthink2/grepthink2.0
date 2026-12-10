@@ -31,7 +31,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from app.core.sentry import report_unhandled_exception
+from app.core.sentry import redact_feed_token, report_unhandled_exception
 
 logger = logging.getLogger(__name__)
 
@@ -159,7 +159,7 @@ async def _app_error(request: Request, exc: AppError) -> JSONResponse:
             "Database %s failed | %s %s target=%s pg_code=%s message=%s",
             exc.operation,
             request.method,
-            request.url.path,
+            redact_feed_token(request.url.path),
             exc.target,
             exc.pg_code,
             exc.pg_message,
@@ -180,7 +180,7 @@ async def _unhandled_exception(request: Request, exc: Exception) -> JSONResponse
     logger.error(
         "Unhandled exception | %s %s",
         request.method,
-        request.url.path,
+        redact_feed_token(request.url.path),
         exc_info=exc,
     )
     return JSONResponse(
