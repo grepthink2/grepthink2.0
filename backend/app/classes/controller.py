@@ -34,6 +34,7 @@ from app.scrum.controller import (
     sprints_with_work,
 )
 from app.scrum.schedule import Schedule, latest_sprint_end, schedule_end, schedule_problem
+from app.tas.controller import delete_office_hours_of
 from app.utils.class_banner import upload_class_banner
 from app.utils.generators import generate_course_code, normalize_course_code
 from app.utils.profiles import profile_display_name
@@ -2137,7 +2138,8 @@ def _purge_student_from_class(client, class_id: UUID, student_id: str) -> None:
     - Removes them from every project in the class (project_members) and
       recounts each affected project's num_members from its remaining rows.
     - Cancels all pending project_join_requests for projects in this class.
-    - Removes any TA project assignments for the user in the class.
+    - Removes any TA project assignments for the user in the class, and the
+      office hours they hosted there.
     - Removes the class_enrollments row.
 
     The membership delete returns the rows it removed, which name the affected
@@ -2175,6 +2177,8 @@ def _purge_student_from_class(client, class_id: UUID, student_id: str) -> None:
     client.table("project_review_tas").delete().eq("class_id", cid).eq(
         "user_id", student_id
     ).execute()
+    # Only the instructor and the class's TAs host office hours.
+    delete_office_hours_of(client, cid, student_id)
 
     # Remove class enrollment.
     client.table("class_enrollments").delete().eq("class_id", cid).eq(

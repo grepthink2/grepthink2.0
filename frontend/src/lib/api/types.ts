@@ -1780,14 +1780,14 @@ export interface ApiMcpConnection {
 /** The caller's role in the class, which decides what their schedule holds. */
 export type ApiScheduleLens = 'student' | 'ta' | 'instructor';
 
-/** Someone a schedule item names: a TA meeting's TA, a team meeting's organizer, a reviewer. */
+/** Someone a schedule item names: a TA meeting's TA, a team meeting's organizer, an office hours host, a reviewer. */
 export interface ApiSchedulePerson {
   id: string;
   name: string;
   avatar_url: string | null;
   /** The caller. */
   you: boolean;
-  /** "TA" or "Organizer". */
+  /** "TA" or "Organizer"; an office hours host is "TA" or "Instructor". */
   role?: string;
   /** Final reviews: the Home TA or the Review TA. */
   slot?: 'home' | 'review';
@@ -1799,7 +1799,7 @@ export interface ApiSchedulePerson {
  */
 export interface ApiScheduleItem {
   id: string;
-  kind: 'ta_meeting' | 'meeting' | 'final_review' | 'deadline' | 'sprint';
+  kind: 'ta_meeting' | 'meeting' | 'final_review' | 'office_hours' | 'deadline' | 'sprint';
   title: string;
   starts_at: string;
   ends_at: string | null;
@@ -1810,18 +1810,18 @@ export interface ApiScheduleItem {
   team_name?: string | null;
   location?: string | null;
   zoom_url?: string | null;
-  /** ta_meeting (its TA) and meeting (its organizer). */
+  /** ta_meeting (its TA), meeting (its organizer) and office_hours (its host). */
   host?: ApiSchedulePerson | null;
   /** final_review: the Home TA, then the Review TA, each once known. */
   reviewers?: ApiSchedulePerson[];
-  /** ta_meeting: "Weekly · Tue". */
+  /** ta_meeting and office_hours: "Weekly · Tue". */
   recurrence_label?: string;
   /** ta_meeting, when the class meets more than once a week. */
   meeting_index?: number;
   meetings_per_week?: number;
   /** ta_meeting: the caller's own status (student lens) or the team's tally (staff), as recorded so far. */
   attendance?: 'present' | 'late' | 'absent' | 'unmarked' | { present: number; total: number };
-  /** meeting */
+  /** meeting and office_hours */
   note?: string | null;
   scope?: 'team' | 'class';
   /** deadline */
@@ -1829,10 +1829,56 @@ export interface ApiScheduleItem {
   assignment_type?: string | null;
   /** sprint */
   sprint?: { name: string; edge: 'start' | 'end' };
+  /** office_hours: the slot this occurrence belongs to. */
+  office_hour_id?: string;
+  /** office_hours: present, as 'cancelled', only on a week the host called off. */
+  status?: 'cancelled';
 }
 
 /** GET /api/schedule?class_id=&from=&to= */
 export interface ApiSchedule {
   lens: ApiScheduleLens;
   items: ApiScheduleItem[];
+}
+
+export type ApiWeekday = 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday';
+
+/** One meeting of a weekly office hours slot, from today on. */
+export interface ApiOfficeHoursOccurrence {
+  /** The school's calendar day ('YYYY-MM-DD'). */
+  day: string;
+  starts_at: string;
+  ends_at: string;
+  cancelled: boolean;
+}
+
+/** A weekly office hours slot: GET /api/classes/:classId/office-hours lists them; a write answers one. */
+export interface ApiOfficeHours {
+  id: string;
+  class_id: string;
+  /** Its host; role "TA" or "Instructor". */
+  host: ApiSchedulePerson | null;
+  day_of_week: ApiWeekday;
+  /** Campus time (the school's zone), 'HH:MM'. */
+  start_time: string;
+  duration_minutes: number;
+  location: string | null;
+  zoom_url: string | null;
+  note: string | null;
+  /** The days called off from today on. */
+  cancelled_days: string[];
+  /** Its meetings from today through the term's last day. */
+  occurrences: ApiOfficeHoursOccurrence[];
+  updated_at: string | null;
+}
+
+/** POST /api/classes/:classId/office-hours, and (any subset) PATCH /api/office-hours/:id. */
+export interface OfficeHoursInput {
+  day_of_week: ApiWeekday;
+  /** 'HH:MM', campus time. */
+  start_time: string;
+  duration_minutes: number;
+  location: string | null;
+  zoom_url: string | null;
+  note: string | null;
 }

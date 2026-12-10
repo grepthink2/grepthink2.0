@@ -78,7 +78,7 @@ describe('ScheduleAgenda', () => {
     );
     const chips = screen.getByRole('group', { name: 'Filter by kind' });
     expect(within(chips).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'TA meetings', 'Meetings', 'Final reviews', 'Deadlines', 'Sprints',
+      'TA meetings', 'Meetings', 'Final reviews', 'Office hours', 'Deadlines', 'Sprints',
     ]);
     fireEvent.click(within(chips).getByRole('button', { name: 'Deadlines' }));
     expect(screen.queryByText('Planning')).not.toBeInTheDocument();

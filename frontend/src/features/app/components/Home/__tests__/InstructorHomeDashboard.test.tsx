@@ -16,7 +16,7 @@ const classContext = vi.hoisted(() => ({
 
 const auth = vi.hoisted(() => ({ canCreateClasses: true }));
 
-vi.mock('@/lib/classContext', () => ({ useClass: () => classContext }));
+vi.mock('@/lib/classContext', () => ({ useClass: () => classContext, useSelectedClassRole: () => 'instructor' }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => auth }));
 const api = vi.hoisted(() => ({
   getClassesAttentionSummary: vi.fn(() => Promise.resolve({ classes: [] })),
@@ -98,6 +98,8 @@ describe('InstructorHomeDashboard', () => {
     const card = screen.getByRole('heading', { name: 'Schedule' }).closest('section')!;
     expect(await within(card).findByRole('link', { name: 'TSR 4 due' })).toHaveAttribute('href', '/app/modules/tsr/a1');
     expect(screen.getAllByRole('region', { name: 'Schedule' })).toEqual([card]);
+    // The instructor posts and manages office hours from the card's header.
+    expect(within(card).getByRole('button', { name: 'Office hours' })).toBeInTheDocument();
     expect(api.getSchedule).toHaveBeenCalledWith('taught', expect.any(Date), expect.any(Date), expect.any(AbortSignal));
     const [main, aside] = [...container.querySelectorAll('.instructor-home__column')];
     const headings = (column: Element) => [...column.querySelectorAll('h2')].map((h) => h.textContent?.trim());

@@ -15,6 +15,13 @@ Read this before changing attendance, TA assignment, team meetings, final review
   filters `kind = 'team_meeting'`, and a CHECK (`meetings_team_meeting_shape`) ties `team_meeting`
   to `cadence = 'once'`, so the weekly filter never sees a team row. TA code must never read team
   rows: keep `cadence = 'weekly'` on every new TA query.
+- **Office hours live in their own table, not in `meetings`.** `office_hours` holds the
+  instructor's and each TA's weekly slots (day, campus start time, length, room or Zoom link, note),
+  and `office_hour_cancellations` the single weeks a host called off (`app/office_hours`). The host
+  is the caller's token, never the body; only the host edits or cancels weeks, the host or the class
+  instructor deletes. Demoting a TA, or a TA leaving the class, deletes their office hours there.
+  Every lens of `GET /api/schedule` shows them, a called-off week with `status: "cancelled"`; the
+  schedule skips them while the table is missing, so the code runs before the SQL is applied.
 - **`projects.final_review_at` has one writer.** Only the SQL functions `book_final_review_slot`
   and `release_final_review_slot` set it, called over `.rpc()` from `app/tas/review_slots.py`, so
   a team's time moves with its slot in one transaction. Never update it directly.

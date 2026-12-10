@@ -1,0 +1,30 @@
+/* GrepThink · office hours: the "Your office hours" dialog (OfficeHoursModal). BEM `.gt-oh*` classes and
+   `--gt-*` tokens only (lint:design). The buttons, fields, checkboxes and alerts are the shared kit
+   (components/); the rules below only lay them out. */
+.gt-oh { display: flex; flex-direction: column; gap: 20px; font-family: var(--gt-font-sans); color: var(--gt-text-primary); }
+.gt-oh__section { display: flex; flex-direction: column; gap: 8px; }
+.gt-oh__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gt-oh__title { margin: 0; font-size: 14px; font-weight: var(--gt-weight-semibold); }
+.gt-oh__hint { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--gt-text-secondary); }
+.gt-oh__empty { margin: 0; padding: 12px 0; font-size: 13px; color: var(--gt-text-tertiary); }
+.gt-oh__state { display: flex; justify-content: center; padding: 24px 0; }
+.gt-oh__list { list-style: none; margin: 0; padding: 0; }
+.gt-oh__sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.gt-oh-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.gt-oh-row + .gt-oh-row { border-top: 1px solid var(--gt-border-subtle); }
+.gt-oh-row__main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gt-oh-row__host { font-size: 13px; font-weight: var(--gt-weight-semibold); }
+.gt-oh-row__when { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.gt-oh-row__day { font-weight: var(--gt-weight-medium); }
+.gt-oh-row__campus, .gt-oh-row__place { font-size: 12.5px; color: var(--gt-text-tertiary); }
+.gt-oh-row__note { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--gt-text-secondary); overflow-wrap: anywhere; }
+.gt-oh-row__called { font-size: 12px; font-weight: var(--gt-weight-medium); color: var(--gt-warning-text); }
+.gt-oh-row__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex-shrink: 0; }
+
+.gt-oh-form { display: flex; flex-direction: column; gap: 14px; }
+.gt-oh-form__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 560px) { .gt-oh-form__row { grid-template-columns: 1fr; } }
+
+.gt-oh-dates { display: flex; flex-direction: column; gap: 10px; }
+.gt-oh-dates__list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; border: 0; }

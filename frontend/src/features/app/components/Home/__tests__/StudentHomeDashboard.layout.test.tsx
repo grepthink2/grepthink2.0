@@ -20,7 +20,7 @@ const classContext = vi.hoisted(() => ({
   selectedClass: null as { id: string; name: string } | null,
   classes: [] as { id: string; name: string }[],
 }));
-vi.mock('@/lib/classContext', () => ({ useClass: () => classContext }));
+vi.mock('@/lib/classContext', () => ({ useClass: () => classContext, useSelectedClassRole: () => 'student' }));
 vi.mock('@/lib/auth', () => ({ useUser: () => ({ user: { id: 'me' } }) }));
 const preview = vi.hoisted(() => ({ isPreviewing: false }));
 vi.mock('@/lib/previewContext', () => ({ usePreview: () => preview }));
@@ -156,6 +156,8 @@ describe('StudentHomeDashboard schedule', () => {
     expect(api.getSchedule).toHaveBeenCalledWith('c1', expect.any(Date), expect.any(Date), expect.any(AbortSignal));
     expect(screen.getByRole('button', { name: 'This week' })).toBeDisabled();
     expect(screen.queryByRole('group', { name: 'Filter by kind' })).not.toBeInTheDocument();
+    // Office hours are posted by the class's staff: a student has no button for them.
+    expect(screen.queryByRole('button', { name: 'Office hours' })).not.toBeInTheDocument();
   });
 
   it('asks nothing with no class selected', async () => {

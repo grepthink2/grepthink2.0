@@ -50,6 +50,11 @@
   margin-bottom: $spacing-md;
 }
 
+/* The schedule card's header: the title, and the Office hours button at the far end. */
+.instructor-home__card-header--spread {
+  justify-content: space-between;
+}
+
 .instructor-home__card-title {
   display: inline-flex;
   align-items: center;

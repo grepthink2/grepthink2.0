@@ -15,6 +15,9 @@ is computed that those modules would disagree with:
 * **Sprint edge**: an all-day rule on the day a sprint starts or ends, sent as that day in the
   school's calendar (``date``): the team's own sprints for a student and the class's schedule
   (``app.scrum.schedule``) for staff.
+* **Office hours**: a host's weekly slot (``office_hours``, ``app/office_hours``), expanded like a
+  TA meeting (``app.schedule.recurrence``). A week the host called off
+  (``office_hour_cancellations``) is still sent, with ``status: "cancelled"``.
 
 What each lens gets:
 
@@ -26,32 +29,42 @@ meeting       their teams'     none                         none
 final_review  their teams'     where Home TA or Review TA   every booked team
 deadline      published        published                    published
 sprint        their teams'     the class schedule           the class schedule
+office_hours  every host's     every host's                 every host's
 ============  ===============  ===========================  ===================
 
 Access: the class instructor or anyone enrolled; 404 for no such class, 403 otherwise. The lens is
 the caller's role in the class.
 
 Round trips: one wave reads the class, the caller's enrollment, the teams with their member ids,
-the Review TAs, the published assignments and both kinds of meeting; a second reads the people
-named on the items, the attendance for the TA-meeting occurrences, and a student's sprints. Two
-waves, at most ten requests. The school's zone comes from the institutions list, which its
+the Review TAs, the published assignments, both kinds of meeting and the office hours (their hosts'
+profiles and cancelled days embedded); a second reads the people named on the items, the
+attendance for the TA-meeting occurrences, and a student's sprints. Two waves, at most eleven
+requests. Before the office hours tables exist the schedule is sent without them. The school's zone comes from the institutions list, which its
 in-process cache usually answers without a query.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 
 from app.assignments import deadlines
-from app.attendance.controller import _current_term_week, _parse_date, _parse_time
-from app.classes import terms
+from app.attendance.controller import _current_term_week, _parse_date
 from app.core import authz
-from app.core.db import fan_out, get_client
+from app.core.db import MISSING_TABLE_CODES, fan_out, get_client
+from app.core.errors import DatabaseError
 from app.institutions.controller import institution_timezone
+from app.office_hours import controller as office_hours
+from app.schedule.recurrence import (
+    WEEKDAY_SHORT,
+    midnight,
+    occurrence_bounds,
+    overlaps,
+    weekly_occurrences,
+)
 from app.scrum import schedule as sprint_schedule
 from app.tas.controller import REVIEW_TA_TABLE
 
@@ -63,9 +76,6 @@ LENS_INSTRUCTOR = "instructor"
 FINAL_REVIEW_MINUTES = 60
 #: The longest team meeting the database allows (meetings_team_meeting_shape).
 _LONGEST_TEAM_MEETING = timedelta(minutes=240)
-
-_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
-_WEEKDAY_SHORT = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 _CLASS_COLUMNS = (
     "id, created_by, term, start_date, end_date, institution_id, meetings_per_week, "
@@ -85,22 +95,6 @@ _PROFILE_COLUMNS = "id, email, first_name, last_name, image_url"
 # ------------------------------------------------------------------ calendar ----
 
 
-def midnight(day: date, zone: ZoneInfo) -> datetime:
-    """The first instant of ``day`` in ``zone``, in UTC."""
-    return datetime(day.year, day.month, day.day, tzinfo=zone).astimezone(UTC)
-
-
-def overlaps(start: datetime, end: datetime | None, lo: datetime, hi: datetime) -> bool:
-    """Whether an item overlaps the range ``[lo, hi)``.
-
-    A timed item does when it starts before ``hi`` and ends after ``lo``. A point in time (no
-    end, or an end at its start) does when it falls inside the range.
-    """
-    if end is None or end <= start:
-        return lo <= start < hi
-    return start < hi and end > lo
-
-
 def day_touches(day: date, zone: ZoneInfo, lo: datetime, hi: datetime) -> bool:
     """Whether ``day``, in the school's ``zone``, shares any instant with ``[lo, hi)``."""
     return overlaps(midnight(day, zone), midnight(day + timedelta(days=1), zone), lo, hi)
@@ -109,60 +103,6 @@ def day_touches(day: date, zone: ZoneInfo, lo: datetime, hi: datetime) -> bool:
 def deadline_instant(due_at: datetime) -> datetime:
     """Where a deadline lists: the last minute of its closing day, one minute before ``due_at``."""
     return due_at - timedelta(minutes=1)
-
-
-def occurrence_bounds(class_row: dict, slot_created_at, zone: ZoneInfo) -> tuple[date, date] | None:
-    """The first and last day a weekly slot meets, or ``None`` when it never does.
-
-    From the later of the class's ``start_date`` and the day the slot was created (in the school's
-    zone), so a slot set in week 4 has no earlier meetings, through the term's last day. A class
-    with no ``start_date`` has no term weeks to key attendance to, so its slots never meet here.
-    """
-    start = _parse_date(class_row.get("start_date"))
-    if start is None:
-        return None
-    last = terms.term_last_day(class_row.get("term"), start, _parse_date(class_row.get("end_date")))
-    created = deadlines.parse_ts(slot_created_at) if slot_created_at else None
-    first = max(start, created.astimezone(zone).date()) if created else start
-    if last is None or first > last:
-        return None
-    return first, last
-
-
-def weekly_occurrences(
-    *,
-    day_of_week: str | None,
-    start_time: str | None,
-    length_minutes: int,
-    first_day: date,
-    last_day: date,
-    zone: ZoneInfo,
-    lo: datetime,
-    hi: datetime,
-) -> list[tuple[date, datetime, datetime]]:
-    """``(day, start, end)`` of each meeting of a weekly slot that overlaps ``[lo, hi)``.
-
-    The slot meets on ``day_of_week`` at the wall-clock ``start_time`` in the school's ``zone``,
-    every week from ``first_day`` through ``last_day``. A slot with no day or no time has none.
-    """
-    name = (day_of_week or "").strip().lower()
-    weekday = _WEEKDAYS.index(name) if name in _WEEKDAYS else None
-    clock = _parse_time(start_time)
-    if weekday is None or clock is None:
-        return []
-    at = time.fromisoformat(clock)
-    length = timedelta(minutes=max(int(length_minutes), 1))
-    # Only the days the range can reach: a meeting that starts the day before `lo` may run into it.
-    day = max(first_day, lo.astimezone(zone).date() - timedelta(days=1))
-    stop = min(last_day, hi.astimezone(zone).date())
-    out = []
-    while day <= stop:
-        if day.weekday() == weekday:
-            start = datetime.combine(day, at, tzinfo=zone).astimezone(UTC)
-            if overlaps(start, start + length, lo, hi):
-                out.append((day, start, start + length))
-        day += timedelta(days=1)
-    return out
 
 
 def class_sprint_edges(class_row: dict) -> list[tuple[str, str, date]]:
@@ -183,6 +123,22 @@ def class_sprint_edges(class_row: dict) -> list[tuple[str, str, date]]:
         name = sprint_schedule.SPRINT_NAME.format(k=k)
         edges += [(name, "start", starts), (name, "end", ends)]
     return edges
+
+
+def _office_hours_rows(client, class_id: str) -> list[dict]:
+    """The class's office hours with their hosts and cancelled days, or none while the table is
+    missing (its migration not applied yet): Home's schedule keeps working without them."""
+    try:
+        return (
+            client.table(office_hours.TABLE)
+            .select(office_hours.SELECT)
+            .eq("class_id", class_id)
+            .execute()
+        ).data or []
+    except DatabaseError as exc:
+        if exc.pg_code in MISSING_TABLE_CODES:
+            return []
+        raise
 
 
 # -------------------------------------------------------------------- items ----
@@ -325,6 +281,7 @@ def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict
                 ).data
                 or []
             ),
+            "office_hours": lambda: _office_hours_rows(client, cid),
         }
     )
     class_row = first["class"]
@@ -394,6 +351,13 @@ def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict
         e = s + timedelta(minutes=FINAL_REVIEW_MINUTES)
         if overlaps(s, e, lo, hi):
             reviews.append((projects[pid], s, e))
+
+    # Office hours: every slot in the class, for every lens, each with its host's profile.
+    office_hour_items = []  # (row, day, start, end, cancelled)
+    for row in first["office_hours"]:
+        called_off = office_hours.cancelled_days(row)
+        for day, s, e in office_hours.occurrences(row, class_row, zone, lo, hi):
+            office_hour_items.append((row, day, s, e, day in called_off))
 
     # Second wave: the people the items name, attendance, a student's own sprints.
     people = {projects[str(slot["project_id"])].get("assigned_ta_id") for slot, *_ in occurrences}
@@ -471,7 +435,7 @@ def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict
             "location": slot.get("location"),
             "zoom_url": slot.get("zoom_url"),
             "host": _person(profiles, project.get("assigned_ta_id"), uid, role="TA"),
-            "recurrence_label": f"Weekly · {_WEEKDAY_SHORT[day.weekday()]}",
+            "recurrence_label": f"Weekly · {WEEKDAY_SHORT[day.weekday()]}",
             "attendance": attendance,
         }
         if meetings_per_week > 1:
@@ -519,6 +483,25 @@ def get_schedule(user_id: str, class_id, start: datetime, end: datetime) -> dict
                 "reviewers": [r for r in reviewers if r is not None],
             }
         )
+
+    for row, day, s, e, cancelled in office_hour_items:
+        item = {
+            "id": f"office_hours:{row['id']}:{day.isoformat()}",
+            "kind": "office_hours",
+            "title": "Office hours",
+            "starts_at": _iso(s),
+            "ends_at": _iso(e),
+            "all_day": False,
+            "office_hour_id": str(row["id"]),
+            "location": row.get("location"),
+            "zoom_url": row.get("zoom_url"),
+            "note": row.get("note"),
+            "host": office_hours.host_person(row, class_row, uid),
+            "recurrence_label": f"Weekly · {WEEKDAY_SHORT[day.weekday()]}",
+        }
+        if cancelled:
+            item["status"] = "cancelled"
+        items.append(item)
 
     items.extend(_deadline_items(first["assignments"], lo, hi))
 
