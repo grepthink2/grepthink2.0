@@ -23,7 +23,7 @@
 -- the branch is tested there, and on PROD before the release that ships it. Update supabase/schema.sql
 -- once it is applied.
 --
--- Applied: DEV —
+-- Applied: DEV — 2026-12-09
 --          PROD —
 --
 -- PREFLIGHT (expect no rows; on a re-run, exactly the two tables):
