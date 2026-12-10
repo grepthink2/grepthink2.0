@@ -22,6 +22,18 @@ Read this before changing attendance, TA assignment, team meetings, final review
   instructor deletes. Demoting a TA, or a TA leaving the class, deletes their office hours there.
   Every lens of `GET /api/schedule` shows them, a called-off week with `status: "cancelled"`; the
   schedule skips them while the table is missing, so the code runs before the SQL is applied.
+- **The calendar feed is built from the schedule's builder.** `GET /api/calendar/{token}.ics`
+  (`app/calendar_feed`) calls `app.schedule.controller.class_items` once per active class the person
+  teaches or is enrolled in (at most 20, newest first), by that class's lens, so it never disagrees with
+  Home: TA meetings, team meetings, final reviews and office hours, no deadlines and no sprint days, and
+  no called-off office-hours week. It reaches from 30 days back through two weeks past the class's last
+  day (finals week); weekly items stop at the last day by their own rule. Every time is UTC, and UIDs
+  (`ta-<slot>-<YYYYMMDD>`, `team-meeting-<id>`, `final-review-<project>`, `office-hours-<id>-<YYYYMMDD>`,
+  each `@grepthink2.com`) stay the same from fetch to fetch. The token is `<user id>.<HMAC of the user id
+  and calendar_feeds.nonce>`: anything wrong with it is a plain 404, a reset writes a new nonce (the old
+  link dies), and the token is filtered from Sentry and our logs (`app.core.sentry.redact_feed_token`).
+  A change to what the schedule's builder reads or returns reaches the feed too: keep `class_reads`'
+  kinds and the feed's `to_event` in step.
 - **`projects.final_review_at` has one writer.** Only the SQL functions `book_final_review_slot`
   and `release_final_review_slot` set it, called over `.rpc()` from `app/tas/review_slots.py`, so
   a team's time moves with its slot in one transaction. Never update it directly.
