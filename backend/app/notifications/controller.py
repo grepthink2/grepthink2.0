@@ -647,8 +647,9 @@ def ensure_scrum_master_rotation_notifications(user_id: str, reads: dict | None 
     team and sprint, when a sprint has ended with the same scrum master.
 
     Marks their unread nudges read once those are no longer due: the role changed, the sprint
-    ended, they no longer manage the team, or the team is gone. Writes nothing when nothing
-    changed. ``reads`` are ``_reminder_reads``'s; without them it makes its own. Never raises.
+    ended, they no longer manage the team, or the team is gone. Deletes all but one of a team's
+    nudges from its current sprint, which two first pages at once can write. Writes nothing when
+    nothing changed. ``reads`` are ``_reminder_reads``'s; without them it makes its own. Never raises.
     """
     try:
         if reads is None:
@@ -670,7 +671,25 @@ def ensure_scrum_master_rotation_notifications(user_id: str, reads: dict | None 
             return entry is not None and deadlines.parse_ts(nudge["created_at"]) >= entry[2]
 
         stale = [n["id"] for n in nudges if n.get("read_at") is None and not this_sprints(n)]
-        nudged = {str(n["project_id"]) for n in nudges if this_sprints(n)}
+        current: dict[str, list[dict]] = {}
+        for nudge in nudges:
+            if this_sprints(nudge):
+                current.setdefault(str(nudge["project_id"]), []).append(nudge)
+        nudged = set(current)
+        # Two first pages at once can each write a team's nudge: keep one, a read one if any is
+        # read, else the oldest, ordered so that racing passes keep the same row.
+        extra = [
+            n["id"]
+            for team_nudges in current.values()
+            for n in sorted(
+                team_nudges,
+                key=lambda n: (
+                    n.get("read_at") is None,
+                    deadlines.parse_ts(n["created_at"]),
+                    str(n["id"]),
+                ),
+            )[1:]
+        ]
         rows = [
             {
                 "user_id": user_id,
@@ -697,6 +716,15 @@ def ensure_scrum_master_rotation_notifications(user_id: str, reads: dict | None 
                 .in_("id", stale)
                 .eq("user_id", user_id)
                 .is_("read_at", "null")
+                .execute()
+            )
+        if extra:
+            (
+                _client()
+                .table("notifications")
+                .delete()
+                .in_("id", extra)
+                .eq("user_id", user_id)
                 .execute()
             )
         if rows:

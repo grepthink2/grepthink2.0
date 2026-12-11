@@ -375,3 +375,57 @@ def test_a_failed_rotation_check_never_fails_the_list(db, monkeypatch):
     monkeypatch.setattr(notifications, "institution_timezone", down)
     out = notifications.list_notifications(ME)
     assert out["notifications"] == [] and _nudges(db) == []
+
+
+def _nudge(id: str, created_at: str, read_at: str | None = None) -> dict:
+    return {
+        "id": id,
+        "user_id": ME,
+        "type": "scrum_master_rotation",
+        "title": "Rotate your scrum master?",
+        "body": BODY,
+        "entity_type": "project",
+        "entity_id": TEAM,
+        "class_id": CLASS,
+        "project_id": TEAM,
+        "created_at": created_at,
+        "read_at": read_at,
+    }
+
+
+def test_two_tabs_nudges_in_one_sprint_are_cut_to_one(db):
+    # Two first pages at once each wrote one: Sprint 2 began Oct 12, 08:00 UTC.
+    db.rows("notifications").extend(
+        [_nudge("n-b", "2026-10-13T20:00:00+00:00"), _nudge("n-a", "2026-10-13T20:00:00+00:00")]
+    )
+    db.reset_counter()
+    _check()
+    assert [(q["table"], q["op"]) for q in _writes(db)] == [("notifications", "delete")]
+    assert [n["id"] for n in _nudges(db)] == ["n-a"]  # the same created_at: the lower id
+    db.reset_counter()
+    _check()
+    assert _writes(db) == []
+
+
+def test_a_read_duplicate_is_kept_over_an_older_unread_one(db):
+    db.rows("notifications").extend(
+        [
+            _nudge("n-old", "2026-10-12T20:00:00+00:00"),
+            _nudge("n-new", "2026-10-13T20:00:00+00:00", read_at="2026-10-13T21:00:00+00:00"),
+        ]
+    )
+    _check()
+    assert [n["id"] for n in _nudges(db)] == ["n-new"]
+
+
+def test_earlier_sprints_nudges_are_not_duplicates(db):
+    db.rows("notifications").extend(
+        [
+            _nudge("n-sprint-1", "2026-09-30T20:00:00+00:00", read_at="2026-09-30T21:00:00+00:00"),
+            _nudge("n-sprint-2", "2026-10-13T20:00:00+00:00"),
+        ]
+    )
+    db.reset_counter()
+    _check()
+    assert _writes(db) == []
+    assert [n["id"] for n in _nudges(db)] == ["n-sprint-1", "n-sprint-2"]
