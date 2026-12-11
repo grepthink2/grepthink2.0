@@ -112,7 +112,7 @@ To add a new feature, create a folder under `app/` with `url.py`, `views.py`, `c
 | `/api/classes` | Classes, enrollments, invites, class students and projects |
 | `/api/projects` | Projects, members, roles, join requests |
 | `/api/assignments` | Assignments; TSR listing/editing under assignment scope (`class_id` query on list) |
-| `/api/tsrs` | Submit and list TSRs by project |
+| `/api/tsrs` | Submit a TSR |
 | `/api/staffing` | Interest forms, instructor preference views, assign / unassign / auto-assign |
 | `/api/messages` | Direct and team messaging: inbox, send message, conversation messages, mark read |
 

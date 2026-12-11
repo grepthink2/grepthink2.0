@@ -90,8 +90,8 @@ const TSR: ApiAssignmentDetail = {
   due_at: '2026-10-09T07:00:00.000Z',
   accept_until: null,
   teams: [
-    { id: 'p-falcon', name: 'Team Falcon', submitted: true },
-    { id: 'p-hawk', name: 'Team Hawk', submitted: false },
+    { id: 'p-falcon', name: 'Team Falcon', submitted: true, scrum_master_id: null },
+    { id: 'p-hawk', name: 'Team Hawk', submitted: false, scrum_master_id: 'u-hawk-sm' },
   ],
 };
 
@@ -136,6 +136,7 @@ describe('AssignmentDetail', () => {
       name: 'TSR 3',
       projectId: 'p-hawk', // the first team without a submission
       projectName: 'Team Hawk',
+      scrumMasterId: 'u-hawk-sm',
       dueAt: TSR.due_at,
       openDate: '2026-10-05',
       acceptUntil: null,
@@ -149,8 +150,25 @@ describe('AssignmentDetail', () => {
     renderAt({ pathname: '/app/assignments/a-tsr', state: { projectId: 'p-falcon', projectName: 'Team Falcon' } });
 
     const { assignment } = await propsOf('tsrs');
-    expect([assignment.projectId, assignment.projectName]).toEqual(['p-falcon', 'Team Falcon']);
+    expect([assignment.projectId, assignment.projectName, assignment.scrumMasterId]).toEqual([
+      'p-falcon',
+      'Team Falcon',
+      null,
+    ]);
     expect(store.picks).toEqual([]); // its class was already selected
+  });
+
+  it("leaves the TSR's scrum master unknown when an older backend sends none", async () => {
+    store.select(HOME.id);
+    vi.mocked(api.getAssignment).mockResolvedValue({
+      ...TSR,
+      teams: [{ id: 'p-falcon', name: 'Team Falcon', submitted: false }],
+    });
+    renderAt('/app/assignments/a-tsr');
+
+    const { assignment } = await propsOf('tsrs');
+    expect(assignment.projectId).toBe('p-falcon');
+    expect(assignment.scrumMasterId).toBeUndefined();
   });
 
   it('shows "View class as student" its preview team when the class has none for the reader', async () => {
@@ -159,7 +177,11 @@ describe('AssignmentDetail', () => {
     renderAt({ pathname: '/app/assignments/a-tsr', state: { projectName: 'Preview Mode' } });
 
     const { assignment } = await propsOf('tsrs');
-    expect([assignment.projectId, assignment.projectName]).toEqual(['', 'Preview Mode']);
+    expect([assignment.projectId, assignment.projectName, assignment.scrumMasterId]).toEqual([
+      '',
+      'Preview Mode',
+      null,
+    ]);
   });
 
   it('opens a feedback form with its class', async () => {

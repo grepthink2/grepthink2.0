@@ -145,7 +145,6 @@ const METHODS = [
   'getProjectMembers',
   'getProjectPendingInvites',
   'getProjectTAs',
-  'getProjectTsrs',
   'getProjects',
   'getReviewSlots',
   'getSchedule',

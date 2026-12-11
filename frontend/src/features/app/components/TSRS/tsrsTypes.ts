@@ -3,7 +3,6 @@ export interface TeamMember {
   name: string;
   role: string;
   isCurrentUser: boolean;
-  isScrumMaster: boolean;
 }
 
 export interface TsrsAssignment {
@@ -18,6 +17,11 @@ export interface TsrsAssignment {
   openDate?: string | null;
   /** The late window's end from the backend; null or missing when there is none or it is not known. */
   acceptUntil?: string | null;
+  /**
+   * The TSR's scrum master, who answers its Scrum Master step; null when it has none. Undefined when
+   * the backend does not say (an older one): then whoever holds the scrum master role today answers.
+   */
+  scrumMasterId?: string | null;
 }
 
 export type TsrsTab = 'contributions' | 'team_feedback' | 'scrum_master';

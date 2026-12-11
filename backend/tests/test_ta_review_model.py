@@ -42,6 +42,7 @@ def db(monkeypatch):
         relations={
             ("projects", "classes"): ("class_id", "id", False),
             ("projects", "project_members"): ("id", "project_id", True),
+            ("projects", "scrum_master_terms"): ("id", "project_id", True),
         },
         profiles=[
             _profile(INSTR, "Ina"),

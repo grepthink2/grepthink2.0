@@ -7,6 +7,7 @@ import type {
   ApiFeedbackOverview,
   ApiFeedbackSubmission,
   ApiMySubmissions,
+  ApiTsrOverviewProject,
   CreateAssignmentPayload,
   SubmitFeedbackPayload,
   UpdateAssignmentPayload,
@@ -78,7 +79,7 @@ export const assignmentsApi = {
   getAssignmentTsrOverview: async (assignmentId: string) => {
     return apiRequest<{
       assignment: ApiAssignment;
-      projects: { id: string; name: string }[];
+      projects: ApiTsrOverviewProject[];
       entries: ApiAssignmentTsrEntry[];
       non_submitters_by_project: Record<string, { id: string; name: string }[]>;
     }>(`/api/assignments/${assignmentId}/tsr-overview`);

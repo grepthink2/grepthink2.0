@@ -21,7 +21,7 @@ export type NotificationTone = 'message' | 'team' | 'attention' | 'deadline' | '
 /** The tile's lucide icon, by key (NotificationIcon maps each to its component). */
 export type NotificationIconKey =
   | 'message' | 'mention' | 'userPlus' | 'userSearch' | 'userX' | 'folderPlus' | 'userMinus' | 'fileCheck'
-  | 'roster' | 'mailX' | 'userPen' | 'lateWindow' | 'bell';
+  | 'roster' | 'mailX' | 'userPen' | 'lateWindow' | 'scrumMaster' | 'bell';
 
 export interface NotificationKind {
   /** Said before the title to a screen reader ("Message", "Join request"). */
@@ -43,6 +43,7 @@ export const NOTIFICATION_KINDS: Record<ApiNotification['type'], NotificationKin
   email_undeliverable: { label: 'Email not delivered', icon: 'mailX', tone: 'attention' },
   complete_profile: { label: 'Profile', icon: 'userPen', tone: 'neutral' },
   late_window_opened: { label: 'Late window', icon: 'lateWindow', tone: 'deadline' },
+  scrum_master_rotation: { label: 'Scrum master', icon: 'scrumMaster', tone: 'team' },
 };
 
 const FALLBACK_KIND: NotificationKind = { label: 'Notification', icon: 'bell', tone: 'neutral' };
@@ -168,7 +169,8 @@ export function routeFor(n: ApiNotification): NotificationRoute {
       return { kind: 'page', path: '/app/home', state: { openRequests: true } };
     case 'join_request_unreviewed':
     case 'project_created':
-    case 'member_removed': {
+    case 'member_removed':
+    case 'scrum_master_rotation': {
       const projectId = n.entity_type === 'project' && id ? id : n.team?.id;
       return projectId ? { kind: 'page', path: `/app/projects/${projectId}` } : null;
     }

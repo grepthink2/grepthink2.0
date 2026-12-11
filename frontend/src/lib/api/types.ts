@@ -566,6 +566,14 @@ export interface ApiTSR {
   created_at?: string;
 }
 
+/** A team in an assignment's TSR overview (GET /api/assignments/:id/tsr-overview). */
+export interface ApiTsrOverviewProject {
+  id: string;
+  name: string;
+  /** The team's scrum master when the TSR opened; null when it had none. Missing from older backends. */
+  scrum_master_id?: string | null;
+}
+
 /** TSR row returned by GET/PATCH /api/assignments/:id/tsrs */
 export interface ApiAssignmentTsrEntry {
   tsr_id: string;
@@ -620,6 +628,8 @@ export interface ApiAssignmentTeam {
   id: string;
   name: string;
   submitted: boolean;
+  /** Who answers this TSR's Scrum Master step on this team: its scrum master when the TSR opened; null when it had none. Missing from older backends. */
+  scrum_master_id?: string | null;
 }
 
 /**
@@ -789,6 +799,8 @@ export interface ApiNotification {
    * document.
    * `late_window_opened`: a late window opened, or now ends later, on an assignment of a class the
    * reader is a student in (TAs set them on TSRs only); `entity_id` is the class.
+   * `scrum_master_rotation`: a sprint ended on a team the reader can change the scrum master of, and
+   * the team kept its scrum master; `entity_id` is the project.
    */
   type:
     | 'join_request'
@@ -802,6 +814,7 @@ export interface ApiNotification {
     | 'email_undeliverable'
     | 'document_finalized'
     | 'late_window_opened'
+    | 'scrum_master_rotation'
     | 'mention';
   title: string;
   body: string;
