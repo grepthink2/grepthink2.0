@@ -45,11 +45,13 @@ zone comes from the institutions list, which its in-process cache usually answer
 The builder (``class_items``, or ``class_reads`` then ``build_items``) serves any caller that
 already holds a class row and a lens, over any range, and for fewer kinds: the calendar feed
 (``app/calendar_feed``) builds its events from it, so Home and a person's calendar never disagree.
+``team_items`` asks the same builder for the items of named teams, as a member gets them but with
+no people and no attendance read: the Discord reminders (``app/discord``) are planned from it.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -260,7 +262,7 @@ def class_reads(
         jobs["assignments"] = lambda: (
             (
                 client.table("assignments")
-                .select("id, Title, assignment_type, due_at")
+                .select("id, Title, assignment_type, due_at, open_date")
                 .eq("class_id", cid)
                 .eq("status", "publish")
                 .execute()
@@ -343,6 +345,7 @@ def build_items(
     kinds: frozenset[str] = KINDS,
     attendance: bool = True,
     email_fallback: bool = True,
+    teams: Collection[str] | None = None,
 ) -> list[dict]:
     """The items from ``class_reads``'s results, in start order.
 
@@ -350,8 +353,14 @@ def build_items(
     occurrences (unless ``attendance`` is off) and a student's sprints: at most three requests.
     Without ``email_fallback`` a person with no first or last name has no name (``None``), rather
     than their email.
+
+    With ``teams`` (``team_items``) the items are those teams', as a member of each gets them,
+    whoever ``user_id`` is: no people and no attendance are read, each sprint edge is kept per
+    team, and each item carries ``source``, the stored fields it was built from.
     """
     named = {"email_fallback": email_fallback}
+    by_team = teams is not None
+    attendance = attendance and not by_team
     cid, uid = str(class_row["id"]), str(user_id)
     zone = institution_timezone(class_row.get("institution_id"))
 
@@ -361,7 +370,10 @@ def build_items(
         for r in reads.get("review_tas", [])
         if r.get("project_id") and r.get("user_id")
     }
-    if lens == LENS_STUDENT:
+    if by_team:
+        mine = {str(pid) for pid in teams} & set(projects)
+        meeting_teams, team_meeting_teams, review_teams = mine, mine, mine
+    elif lens == LENS_STUDENT:
         mine = {pid for pid, p in projects.items() if uid in _member_ids(p)}
         meeting_teams, team_meeting_teams, review_teams = mine, mine, mine
     elif lens == LENS_TA:
@@ -431,7 +443,7 @@ def build_items(
     people |= {m.get("created_by") for m, *_ in team_meetings}
     for p, *_ in reviews:
         people |= {p.get("assigned_ta_id"), review_ta_of.get(str(p["id"]))}
-    people_ids = sorted({str(i) for i in people if i})
+    people_ids = [] if by_team else sorted({str(i) for i in people if i})
     slot_ids = sorted({str(slot["id"]) for slot, *_ in occurrences})
     weeks = sorted({week for *_, week in occurrences})
     lo_day, hi_day = lo.astimezone(zone).date(), hi.astimezone(zone).date()
@@ -455,7 +467,7 @@ def build_items(
         )
     if slot_ids and attendance:
         jobs["attendance"] = attendance_rows
-    if lens == LENS_STUDENT and meeting_teams and "sprint" in kinds:
+    if (by_team or lens == LENS_STUDENT) and meeting_teams and "sprint" in kinds:
         jobs["sprints"] = lambda: (
             (
                 client.table("sprints")
@@ -508,10 +520,17 @@ def build_items(
         if meetings_per_week > 1:
             item["meeting_index"] = int(slot.get("sequence") or 1)
             item["meetings_per_week"] = meetings_per_week
+        if by_team:
+            item["source"] = {
+                "id": sid,
+                "day_of_week": slot.get("day_of_week"),
+                "start_time": slot.get("start_time"),
+            }
         items.append(item)
 
     for m, s, e in team_meetings:
         project = projects.get(str(m["project_id"])) or {}
+        source = {"source": {"id": str(m["id"]), "scheduled_at": m.get("scheduled_at")}}
         items.append(
             {
                 "id": f"meeting:{m['id']}",
@@ -527,6 +546,7 @@ def build_items(
                 "host": _person(profiles, m.get("created_by"), uid, role="Organizer", **named),
                 "note": m.get("note"),
                 "scope": "team",
+                **(source if by_team else {}),
             }
         )
 
@@ -536,6 +556,7 @@ def build_items(
             _person(profiles, project.get("assigned_ta_id"), uid, slot="home", **named),
             _person(profiles, review_ta_of.get(pid), uid, slot="review", **named),
         ]
+        source = {"source": {"project_id": pid, "final_review_at": project.get("final_review_at")}}
         items.append(
             {
                 "id": f"final_review:{pid}",
@@ -548,6 +569,7 @@ def build_items(
                 "team_name": project.get("name"),
                 "zoom_url": class_row.get("review_zoom_url"),
                 "reviewers": [r for r in reviewers if r is not None],
+                **(source if by_team else {}),
             }
         )
 
@@ -572,15 +594,22 @@ def build_items(
 
     items.extend(_deadline_items(reads.get("assignments", []), lo, hi))
 
-    if "sprint" in kinds and lens == LENS_STUDENT:
+    if "sprint" in kinds and (by_team or lens == LENS_STUDENT):
         seen = set()
         for sprint in second.get("sprints", []):
             for edge, column in (("start", "starts_at"), ("end", "ends_at")):
                 day = _parse_date(sprint.get(column))
+                # A student on two teams sees a day both teams' sprints share once; asked for by
+                # team, each team keeps its own.
                 key = (sprint.get("name"), edge, day)
+                if by_team:
+                    key = (str(sprint["project_id"]), *key)
                 if day is None or key in seen or not day_touches(day, zone, lo, hi):
                     continue
                 seen.add(key)
+                extra = {"project_id": str(sprint["project_id"])}
+                if by_team:
+                    extra["source"] = {"id": str(sprint["id"]), column: sprint.get(column)}
                 items.append(
                     _sprint_item(
                         f"sprint:{sprint['id']}:{edge}",
@@ -588,7 +617,7 @@ def build_items(
                         edge,
                         day,
                         zone,
-                        project_id=str(sprint["project_id"]),
+                        **extra,
                     )
                 )
     elif "sprint" in kinds:
@@ -598,6 +627,46 @@ def build_items(
 
     items.sort(key=lambda it: (deadlines.parse_ts(it["starts_at"]), it["kind"], it["id"]))
     return items
+
+
+#: The kinds of item that belong to one team: what ``team_items`` answers.
+TEAM_KINDS = frozenset({"ta_meeting", "meeting", "final_review", "sprint"})
+
+
+def team_items(
+    client,
+    class_row: dict,
+    project_ids: Collection[str],
+    lo: datetime,
+    hi: datetime,
+    reads: dict,
+) -> list[dict]:
+    """The items of exactly those teams over ``[lo, hi)``, as a member of each gets them.
+
+    For a job that acts for a team and no person (the Discord reminders): ``reads`` is
+    ``class_reads``'s results, and one more request at most reads the teams' sprints. No attendance
+    and no people are read, so a meeting's ``host`` is ``None`` and a review has no ``reviewers``.
+    Every item has its ``project_id`` and ``source``, the stored fields it was built from:
+
+    * ``ta_meeting``: ``{"id", "day_of_week", "start_time"}`` (the weekly slot)
+    * ``meeting``: ``{"id", "scheduled_at"}``
+    * ``final_review``: ``{"project_id", "final_review_at"}``
+    * ``sprint``: ``{"id", "starts_at"}`` or ``{"id", "ends_at"}``, by its edge
+    """
+    items = build_items(
+        client,
+        class_row,
+        LENS_STUDENT,
+        "",
+        lo.astimezone(UTC),
+        hi.astimezone(UTC),
+        reads,
+        kinds=TEAM_KINDS,
+        attendance=False,
+        email_fallback=False,
+        teams=project_ids,
+    )
+    return [item for item in items if item["kind"] in TEAM_KINDS]
 
 
 # ----------------------------------------------------------------- endpoint ----
