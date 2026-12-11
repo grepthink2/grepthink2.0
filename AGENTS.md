@@ -29,14 +29,22 @@ review shape below, not the skill's own.
   1. Agree a spec with the maintainer, and commit it in the feature's first pull request under
      `docs/superpowers/specs/` (no separate pull request for the spec).
   2. Write a plan. It stays local: `docs/superpowers/plans/` is gitignored.
-  3. Implement it with one implementer, yourself or one subagent.
-  4. Run one whole-branch review, and fix what it finds before the pull request. Don't review after
+  3. **Stop, and hand the plan to the maintainer.** Link it, say which model each subagent would run
+     on, and wait until the maintainer has read it and says to build. An approved spec is not that
+     word. Nothing is implemented before it, by you or by a subagent.
+  4. Implement it with one implementer, yourself or one subagent.
+  5. Run one whole-branch review, and fix what it finds before the pull request. Don't review after
      every task.
+- **Subagents run on Opus.** Start an implementer, a reviewer or any other subagent with
+  `model: "opus"` (a cheaper model still for a search or a read), never on the session's own model
+  when that one costs more, unless the maintainer names a model for it. A subagent started without a
+  model takes the session's, which can spend the maintainer's usage many times faster.
 - **Review a single task on its own** only for SQL functions and migrations, authorization checks,
   and anything that can lose or corrupt data.
 - **A failure whose cause you don't know:** reproduce it before changing code.
-- **What to ask about:** ask the maintainer before anything that touches PROD and before merging.
-  Decide everything else yourself, and say what you decided in the pull request.
+- **What to ask about:** ask the maintainer before anything that touches PROD, before building from a
+  plan (step 3 above), and before merging. Decide everything else yourself, and say what you decided
+  in the pull request.
 
 **Verify before you claim.**
 - The gates are the coverage variants under "Before you commit". CI runs the same ones on every pull
