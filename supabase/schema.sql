@@ -1458,6 +1458,42 @@ $$;
 ALTER FUNCTION "public"."trg_dm_participants"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."trg_project_members_scrum_master_terms"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  -- A term ends when its holder stops being the scrum master or leaves the team.
+  IF TG_OP IN ('UPDATE', 'DELETE') AND OLD.role = 'scrum master'
+     AND OLD.project_id IS NOT NULL AND OLD.user_id IS NOT NULL
+     AND (TG_OP = 'DELETE'
+          OR NEW.role IS DISTINCT FROM 'scrum master'
+          OR NEW.project_id IS DISTINCT FROM OLD.project_id
+          OR NEW.user_id IS DISTINCT FROM OLD.user_id) THEN
+    -- now() is when the transaction began, which can be before the term started (a promotion
+    -- that committed while this write waited on its lock, or a backfilled start): never end a
+    -- term before it started, or the order CHECK would refuse the membership write.
+    UPDATE public.scrum_master_terms SET ended_at = greatest(now(), started_at)
+     WHERE project_id = OLD.project_id AND user_id = OLD.user_id AND ended_at IS NULL;
+  END IF;
+  -- A term starts when someone becomes the scrum master.
+  IF TG_OP IN ('INSERT', 'UPDATE') AND NEW.role = 'scrum master'
+     AND NEW.project_id IS NOT NULL AND NEW.user_id IS NOT NULL
+     AND (TG_OP = 'INSERT'
+          OR OLD.role IS DISTINCT FROM 'scrum master'
+          OR NEW.project_id IS DISTINCT FROM OLD.project_id
+          OR NEW.user_id IS DISTINCT FROM OLD.user_id) THEN
+    INSERT INTO public.scrum_master_terms (project_id, user_id)
+    VALUES (NEW.project_id, NEW.user_id);
+  END IF;
+  RETURN NULL;
+END
+$$;
+
+
+ALTER FUNCTION "public"."trg_project_members_scrum_master_terms"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."trg_project_members_sync"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     SET "search_path" TO 'public'
@@ -2249,6 +2285,19 @@ CREATE TABLE IF NOT EXISTS "public"."scrum_counters" (
 ALTER TABLE "public"."scrum_counters" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."scrum_master_terms" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "project_id" "uuid" NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "started_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "ended_at" timestamp with time zone,
+    CONSTRAINT "scrum_master_terms_order" CHECK ((("ended_at" IS NULL) OR ("ended_at" >= "started_at")))
+);
+
+
+ALTER TABLE "public"."scrum_master_terms" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."scrum_repos" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "project_id" "uuid" NOT NULL,
@@ -2684,6 +2733,11 @@ ALTER TABLE ONLY "public"."scrum_comments"
 
 ALTER TABLE ONLY "public"."scrum_counters"
     ADD CONSTRAINT "scrum_counters_pkey" PRIMARY KEY ("project_id");
+
+
+
+ALTER TABLE ONLY "public"."scrum_master_terms"
+    ADD CONSTRAINT "scrum_master_terms_pkey" PRIMARY KEY ("id");
 
 
 
@@ -3145,6 +3199,10 @@ CREATE INDEX "scrum_comments_task_idx" ON "public"."scrum_comments" USING "btree
 
 
 
+CREATE INDEX "scrum_master_terms_project_idx" ON "public"."scrum_master_terms" USING "btree" ("project_id", "started_at");
+
+
+
 CREATE INDEX "scrum_repos_project_idx" ON "public"."scrum_repos" USING "btree" ("project_id");
 
 
@@ -3198,6 +3256,10 @@ CREATE OR REPLACE TRIGGER "messages_bump_last_message" AFTER INSERT ON "public".
 
 
 CREATE OR REPLACE TRIGGER "profiles_role_sanitizer_trig" BEFORE INSERT OR UPDATE ON "public"."profiles" FOR EACH ROW EXECUTE FUNCTION "public"."profiles_role_sanitizer"();
+
+
+
+CREATE OR REPLACE TRIGGER "project_members_scrum_master_terms" AFTER INSERT OR DELETE OR UPDATE OF "role", "project_id", "user_id" ON "public"."project_members" FOR EACH ROW EXECUTE FUNCTION "public"."trg_project_members_scrum_master_terms"();
 
 
 
@@ -3716,6 +3778,16 @@ ALTER TABLE ONLY "public"."scrum_counters"
 
 
 
+ALTER TABLE ONLY "public"."scrum_master_terms"
+    ADD CONSTRAINT "scrum_master_terms_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."scrum_master_terms"
+    ADD CONSTRAINT "scrum_master_terms_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."scrum_repos"
     ADD CONSTRAINT "scrum_repos_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE CASCADE;
 
@@ -3967,6 +4039,9 @@ ALTER TABLE "public"."scrum_comments" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."scrum_counters" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."scrum_master_terms" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."scrum_repos" ENABLE ROW LEVEL SECURITY;
 
 
@@ -4175,6 +4250,11 @@ GRANT ALL ON FUNCTION "public"."trg_dm_participants"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."trg_project_members_scrum_master_terms"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."trg_project_members_scrum_master_terms"() TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."trg_project_members_sync"() TO "anon";
 GRANT ALL ON FUNCTION "public"."trg_project_members_sync"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."trg_project_members_sync"() TO "service_role";
@@ -4367,6 +4447,10 @@ GRANT ALL ON TABLE "public"."scrum_comments" TO "service_role";
 
 
 GRANT ALL ON TABLE "public"."scrum_counters" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."scrum_master_terms" TO "service_role";
 
 
 

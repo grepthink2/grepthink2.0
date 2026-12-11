@@ -24,8 +24,8 @@
 -- overview reads, the bell's first page), so apply this on DEV before the branch is tested there and
 -- on PROD before the release that ships it. Update supabase/schema.sql once it is applied.
 --
--- Applied: DEV —
---          PROD —
+-- Applied: DEV 2026-12-10 (by Claude, via the Supabase connector, after a rolled-back rehearsal)
+--          PROD — pending
 --
 -- PREFLIGHT (on a first run expect no rows from any of these):
 --
