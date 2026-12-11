@@ -1,0 +1,18 @@
+// The page Discord returns the browser to: one centred block. Tokens only, so no @use.
+
+.discord-callback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gt-space-md);
+  min-height: 40vh;
+  width: 100%;
+  font-family: var(--gt-font-sans);
+  color: var(--gt-text-secondary);
+
+  &__text {
+    margin: 0;
+    font-size: var(--gt-text-body);
+  }
+}

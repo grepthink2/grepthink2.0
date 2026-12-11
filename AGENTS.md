@@ -29,14 +29,22 @@ review shape below, not the skill's own.
   1. Agree a spec with the maintainer, and commit it in the feature's first pull request under
      `docs/superpowers/specs/` (no separate pull request for the spec).
   2. Write a plan. It stays local: `docs/superpowers/plans/` is gitignored.
-  3. Implement it with one implementer, yourself or one subagent.
-  4. Run one whole-branch review, and fix what it finds before the pull request. Don't review after
+  3. **Stop, and hand the plan to the maintainer.** Link it, say which model each subagent would run
+     on, and wait until the maintainer has read it and says to build. An approved spec is not that
+     word. Nothing is implemented before it, by you or by a subagent.
+  4. Implement it with one implementer, yourself or one subagent.
+  5. Run one whole-branch review, and fix what it finds before the pull request. Don't review after
      every task.
+- **Subagents run on Opus.** Start an implementer, a reviewer or any other subagent with
+  `model: "opus"` (a cheaper model still for a search or a read), never on the session's own model
+  when that one costs more, unless the maintainer names a model for it. A subagent started without a
+  model takes the session's, which can spend the maintainer's usage many times faster.
 - **Review a single task on its own** only for SQL functions and migrations, authorization checks,
   and anything that can lose or corrupt data.
 - **A failure whose cause you don't know:** reproduce it before changing code.
-- **What to ask about:** ask the maintainer before anything that touches PROD and before merging.
-  Decide everything else yourself, and say what you decided in the pull request.
+- **What to ask about:** ask the maintainer before anything that touches PROD, before building from a
+  plan (step 3 above), and before merging. Decide everything else yourself, and say what you decided
+  in the pull request.
 
 **Verify before you claim.**
 - The gates are the coverage variants under "Before you commit". CI runs the same ones on every pull
@@ -88,6 +96,7 @@ review shape below, not the skill's own.
 | The scrum board or its MCP connector | [docs/agents/scrum.md](docs/agents/scrum.md): sprints, status, burnup, move-in, connector tokens |
 | A team's project documents (sprint reports, release summary, test plan and report) | [docs/agents/documents.md](docs/agents/documents.md): the kinds registry, revisions, finalize, who may |
 | Attendance, TAs, meetings, final reviews, deadlines, the schedule, any date | [docs/agents/meetings-and-time.md](docs/agents/meetings-and-time.md) |
+| A team's Discord channel, its reminders or the `discord_*` tables | [docs/agents/discord.md](docs/agents/discord.md): who may, the webhook's secret, the windows, the claim, what breaks a connection |
 | A release, or the Supabase, Vercel or Cloudflare CLI | [docs/agents/release-and-ops.md](docs/agents/release-and-ops.md) |
 | Sign-up, login, email verification | `AUTH.md` |
 | Deploys, environments, applying migrations | `DEPLOY.md` |
@@ -131,7 +140,7 @@ review shape below, not the skill's own.
 ```
 backend/app/<feature>/{url,views,controller,models}.py   # one module per feature
   health auth classes institutions projects assignments tsr staffing
-  messages profiles contact issues notifications tas attendance team_meetings office_hours stats outbox scrum analytics search schedule calendar_feed mcp documents
+  messages profiles contact issues notifications tas attendance team_meetings office_hours stats outbox scrum analytics search schedule calendar_feed mcp documents discord
   core/db.py         # get_client() (database failures raise DatabaseError), fan_out()
   core/authz.py      # class and project access checks shared by controllers
   core/errors.py     # DatabaseError types and handlers; error bodies carry "detail" and "code"
@@ -143,6 +152,8 @@ backend/app/<feature>/{url,views,controller,models}.py   # one module per featur
   calendar_feed/     # a person's private .ics link (calendar_feeds): signed token, the feed built from schedule's builder
   mcp/               # scrum board MCP connector at /mcp (mcp SDK): tools, its own OAuth server, fill controller
   documents/         # a team's documents: kinds registry, revisions, finalize with a frozen snapshot, Markdown
+  discord/           # a team's Discord channel: the install (signed state), the webhook's calls, and the
+                     # reminders the dispatch tick plans from the schedule and posts (off until DISCORD_REMINDERS)
   outbox/             # email outbox: enqueue, dispatcher, kinds, preferences, Maileroo webhook, and its
                       # producers: scheduled invites, deadline reminders, message digests (each off by setting)
   emails/             # every email's templates (Jinja2), parts, tokens and sample data; render_email()
@@ -163,6 +174,8 @@ frontend/src/
                       # rows and folding, where a row opens), useNotifications (views, paging, optimistic mark read)
   features/people/    # a person's page (/app/people/:userId): PersonPage (a lazy route), its header, teams and
                       # staff links, and peopleModel.ts (labels, paths, link checks, who sees what)
+  features/discord/   # a team's Discord card (DiscordCard, lazy, on the team's page for its members), the install's
+                      # callback route (/app/discord/callback, lazy) and discordModel.ts (toggles, the way back)
   features/releases/  # release notes: notes/<version>.md (the newest = package.json's version), parser, version,
                       # seenStore + useWhatsNew (the per-browser dot), WhatsNewModal (its feed is a lazy chunk)
   features/schedule/  # schedule model + rows; Home's schedule card, the week from today (HomeScheduleCard lazy-loads
@@ -174,6 +187,7 @@ frontend/src/
   lib/institutions.ts   # useInstitutions(): the public schools list, fetched once
   lib/schoolEmail.ts   # isSchoolEmail(): .edu or an institution domain
   lib/lazyModal.ts    # load a heavy modal's code the first time it opens
+  lib/links.ts        # isHttpLink(): the API's rule for a meeting link (a TA slot's Zoom link)
   lib/openClassSelector.ts # openClassSelector(): the shell opens its class selector (NoClassSelected)
   lib/openSettings.ts # openSettings(section): the shell opens Settings on that section (/app/settings/<section> too)
   lib/profileSaved.ts # announceProfileSaved(): Settings saved a profile, so a page showing it asks again
@@ -275,7 +289,8 @@ Routers are registered in `app/main.py` under these prefixes: `/api` (auth: `log
 (outbox dispatch, Maileroo webhook, unsubscribe, email preferences), `/api/scrum` +
 `/api/projects/{id}/scrum` (scrum board), `/api/projects/{project_id}/meetings` (a team's one-off
 meetings), `/api/search` (`index`), `/api/schedule` (a caller's items in one class for a range), `/api/classes/{class_id}/office-hours` and `/api/office-hours/{id}` (office hours and their cancelled dates), `/api/calendar/feed` (the caller's calendar subscription link: show, create or reset, turn off), `/api/projects/{project_id}/documents`,
-`/api/documents` and `/api/classes/{class_id}/documents` (a team's project documents), plus attendance routes under `/api`. Outside the signed-in surface: `GET /api/calendar/{token}.ics`, the public calendar feed, whose signed token is its only credential (`app/calendar_feed`). Outside `/api`: `/mcp` (the scrum
+`/api/documents` and `/api/classes/{class_id}/documents` (a team's project documents), `/api/projects/{project_id}/discord`
+and `/api/discord/connections` (a team's Discord channel), plus attendance routes under `/api`. Outside the signed-in surface: `GET /api/calendar/{token}.ics`, the public calendar feed, whose signed token is its only credential (`app/calendar_feed`). Outside `/api`: `/mcp` (the scrum
 board MCP connector, `app/mcp`), its OAuth metadata (`/.well-known/oauth-protected-resource/mcp`,
 `/.well-known/oauth-authorization-server`) and its OAuth endpoints (`/register`, `/authorize`, `/token`, `/revoke`).
 The full agent-facing action catalog (method, params, role) lives at

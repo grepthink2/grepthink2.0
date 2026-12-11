@@ -291,10 +291,15 @@ def dispatch_tick(*, budget_seconds: float) -> dict[str, int | bool]:
     docstring) stops the run (``paused``). ``unavailable`` when the outbox is not migrated yet.
     Never raises for a single row; a claim that fails for another reason is raised.
 
+    Before any of that, Discord's reminder steps run (``app.discord.tick``), inside a short budget
+    of their own. They do not depend on the outbox: an email producer that stops the run does not
+    stop them, and their failure is logged and stops nothing here.
+
     Returns:
         Counts: ``expanded`` (what the producers queued: invite jobs turned into rows, and the
         reminder and digest rows), ``claimed``, ``sent``, ``retried``, ``failed``, ``skipped``
-        (rows), and the flags ``unavailable`` and ``paused``.
+        (rows), the flags ``unavailable`` and ``paused``, and Discord's ``discord_planned``
+        (reminders queued) and ``discord_posted`` (messages posted).
     """
     deadline = _monotonic() + budget_seconds
     counts: dict[str, int | bool] = {
@@ -306,8 +311,11 @@ def dispatch_tick(*, budget_seconds: float) -> dict[str, int | bool]:
         "skipped": 0,
         "unavailable": False,
         "paused": False,
+        "discord_planned": 0,
+        "discord_posted": 0,
     }
     client = get_client()
+    counts.update(_discord_steps(client, deadline))
 
     for producer in _producers():
         try:
@@ -393,6 +401,24 @@ def deliver_now(rows: Sequence[OutboxRow]) -> dict[str, str]:
         else:
             outcomes[row_id] = "sent"
     return outcomes
+
+
+def _discord_steps(client, deadline: float) -> dict[str, int]:
+    """Discord's reminder steps of a tick (``app.discord.tick.run``): what they queued and posted.
+    Whatever goes wrong in them is logged here, with no row's data, and the tick goes on."""
+    # Imported here, not at the top: it imports this module.
+    from app.discord import tick as discord_tick
+
+    try:
+        return discord_tick.run(client, deadline)
+    except DatabaseUnavailableError as err:
+        logger.warning(
+            "discord: reminder steps skipped, the database is unavailable | pg_code=%s",
+            err.pg_code,
+        )
+    except Exception:
+        logger.exception("discord: reminder steps failed")
+    return {}
 
 
 def _producers() -> tuple[Callable[[Any, float], int], ...]:

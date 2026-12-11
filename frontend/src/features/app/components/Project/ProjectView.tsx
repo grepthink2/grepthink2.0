@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Brush,
   Check,
@@ -30,6 +30,7 @@ import RequestModal from './RequestModal';
 import MemberManagerModal from './MemberManagerModal';
 import EditProjectModal, { type EditProjectTab } from '../EditProject/EditProjectModal';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
+import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
 import { TeamMeetingsList } from '../TeamMeetings/TeamMeetingsList';
 import { toProjectMeetingPayload, toTeamMeeting } from '../TeamMeetings/teamMeetingRows';
 import { showTeamMeetingsCard, type TeamMeeting, type TeamMeetingPayload } from '../TeamMeetings/teamMeetingsModel';
@@ -39,6 +40,9 @@ import type { ApiProject, ApiProjectMember, ApiProjectTA } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { useSchoolTimezone } from '@/lib/institutions';
 import { getMemberCopyEmail } from '@/features/app/utils/memberUtils';
+
+// The team's Discord card, for its members: a chunk of its own, loaded when one opens the page.
+const DiscordCard = lazy(() => import('@features/discord/DiscordCard'));
 
 /** Stacks skeleton rows with the cards' inner rhythm. */
 const SKELETON_STACK: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 'var(--gt-space-sm)' };
@@ -310,6 +314,10 @@ const ProjectView: React.FC<ProjectViewProps> = ({
   // The class instructor and class TAs may manage project admins.
   const canManageAdmins = Boolean(classId) && (classRole === 'instructor' || classRole === 'ta');
 
+  // The Discord card is for the team's own members (a row in the member list, whatever its role):
+  // the API answers anyone else, class staff included, with a 403.
+  const viewerIsMember = Boolean(user?.id) && projectMembers.some((m) => m.user_id === user?.id);
+
   // Team meetings: every member reads them, only the team's Product Owner changes them. Times show on
   // the viewer's clock, with the school's zone (its institution's) for campus time.
   const viewerIsProductOwner = userRoleOnProject === 'product owner';
@@ -574,6 +582,14 @@ const ProjectView: React.FC<ProjectViewProps> = ({
                   onRetry={teamMeetings.retry}
                 />
               </section>
+            )}
+            {projectId && viewerIsMember && (
+              // A card that fails to load leaves the page as it is.
+              <ErrorBoundary fallback={null} resetKey={projectId}>
+                <Suspense fallback={null}>
+                  <DiscordCard projectId={projectId} />
+                </Suspense>
+              </ErrorBoundary>
             )}
             {selectedRoles.length > 0 && (
               <section className="project-view__card project-view__roles" aria-labelledby={rolesId}>

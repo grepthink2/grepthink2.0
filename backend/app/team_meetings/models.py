@@ -9,12 +9,12 @@ as the same instant in UTC, the way it is stored.
 
 from __future__ import annotations
 
-import unicodedata
 from datetime import UTC, datetime
 from typing import Annotated, Literal
-from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, AwareDatetime, BaseModel, StringConstraints, field_validator
+
+from app.utils.links import http_link
 
 TITLE_MAX_LENGTH = 80
 LOCATION_MAX_LENGTH = 120
@@ -26,32 +26,9 @@ DEFAULT_DURATION_MINUTES = 60
 #: is the narrower list the design settled on.
 Duration = Literal[15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 240]
 
-#: What a link can't contain: control and format characters, surrogates, private use and every kind
-#: of space (the same set as a class's "Tasks - External" link, ``app.classes.models``). Any of
-#: them breaks the link, or the calendar file that will carry it.
-_REFUSED_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Co", "Zs", "Zl", "Zp"})
-
 
 def _blank_to_none(value: str | None) -> str | None:
     return value or None
-
-
-def _zoom_url(url: str | None) -> str | None:
-    """A Zoom link, kept as typed (the caller has stripped it); blank is none.
-
-    The web client renders it as a link's ``href``, so only a full ``http(s)://`` address with a
-    host passes: a ``javascript:`` or ``data:`` URL would run in GrepThink's origin when clicked.
-    """
-    if not url:
-        return None
-    if any(unicodedata.category(ch) in _REFUSED_CATEGORIES for ch in url):
-        raise ValueError("The link can't contain spaces or control characters")
-    parts = urlsplit(url)  # raises ValueError for a malformed IPv6 host
-    # urlsplit only finds a host after "//", so "https:example.org" has none.
-    if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise ValueError("Enter the full link, like https://ucsc.zoom.us/j/…")
-    _ = parts.port  # raises ValueError for a port that is not a number up to 65535
-    return url
 
 
 def _utc(value: datetime) -> datetime:
@@ -75,7 +52,7 @@ Location = Annotated[
 ZoomUrl = Annotated[
     str | None,
     StringConstraints(strip_whitespace=True, max_length=ZOOM_URL_MAX_LENGTH),
-    AfterValidator(_zoom_url),
+    AfterValidator(http_link),
 ]
 Note = Annotated[
     str | None,

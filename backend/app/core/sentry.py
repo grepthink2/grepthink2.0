@@ -10,7 +10,7 @@ What is sent
     values of credential-like environment variables (Supabase keys, the SMTP password,
     AI and GitHub/GitLab tokens, and whatever is added later); and anything shaped like
     an email address, IPv4 address, JWT or provider token, or the token in a calendar feed's
-    path. An incoming trace header neither starts nor samples a trace unless it carries this
+    path or a Discord webhook's address. An incoming trace header neither starts nor samples a trace unless it carries this
     Sentry organization's id.
 
 When it is sent
@@ -202,6 +202,17 @@ def redact_feed_token(text: str) -> str:
     return _FEED_TOKEN.sub(rf"\1{_FILTERED}\2", text)
 
 
+# A Discord webhook's address, .../webhooks/<id>/<token>: whoever holds the token posts to the channel.
+_WEBHOOK_TOKEN = re.compile(r"(/webhooks/\d+/)[^/\s\"'<>?#]+")
+
+
+def redact_webhook_token(text: str) -> str:
+    """``text`` with the token of any Discord webhook address in it filtered. For our own logs too."""
+    if "/webhooks/" not in text:
+        return text
+    return _WEBHOOK_TOKEN.sub(rf"\1{_FILTERED}", text)
+
+
 # A run of non-space characters, for finding URLs and paths that carry a query string.
 _URL_LIKE = re.compile(r"[^\s\"'<>]+")
 
@@ -282,7 +293,7 @@ def _redactor(environ: Mapping[str, str]) -> Callable[[str], str]:
     )
 
     def redact(text: str) -> str:
-        text = redact_feed_token(text)
+        text = redact_webhook_token(redact_feed_token(text))
         for secret in secrets:
             if secret in text:
                 text = text.replace(secret, _FILTERED)

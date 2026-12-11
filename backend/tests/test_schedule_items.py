@@ -644,3 +644,112 @@ def test_any_other_failure_reading_office_hours_is_raised(db, monkeypatch):
     monkeypatch.setattr("app.core.db.service_client", _NoOfficeHoursTable(db, "57014"))
     with pytest.raises(DatabaseError):
         schedule.get_schedule(S3, CLASS, LO, HI)
+
+
+# ------------------------------------------------------- one team's items ----
+
+
+def _team_items(db, project_ids, lo=LO, hi=HI):
+    class_row = db.rows("classes")[0]
+    reads = schedule.fan_out(schedule.class_reads(db, CLASS, lo, hi, schedule.TEAM_KINDS))
+    db.reset_counter()
+    return schedule.team_items(db, class_row, project_ids, lo, hi, reads)
+
+
+def test_team_items_gives_only_those_teams_and_reads_no_people_or_attendance(db):
+    items = _team_items(db, [P1, P2])
+
+    assert [(it["kind"], it["project_id"]) for it in items] == [
+        ("sprint", P1),
+        ("sprint", P2),
+        ("ta_meeting", P1),
+        ("meeting", P1),
+        ("meeting", P2),
+        ("ta_meeting", P2),
+        ("final_review", P1),
+    ]  # Beta's sprint ends Nov 20, outside the week
+    assert {q["table"] for q in db.queries} == {"sprints"}  # no profiles, no attendance
+    assert db.executes == 1
+    assert all("attendance" not in it for it in items)
+    assert all(it.get("host") is None for it in items if it["kind"] in ("ta_meeting", "meeting"))
+    assert [it["reviewers"] for it in items if it["kind"] == "final_review"] == [[]]
+
+
+def test_team_items_are_the_items_a_member_gets_with_what_they_were_built_from(db):
+    as_member = {
+        it["id"]: it
+        for it in schedule.get_schedule(S1, CLASS, LO, HI)["items"]
+        if "project_id" in it
+    }
+    items = {it["id"]: it for it in _team_items(db, [P1])}
+
+    assert set(items) == set(as_member)
+    for item_id, item in items.items():
+        for field in ("kind", "title", "starts_at", "ends_at", "project_id", "zoom_url"):
+            assert item.get(field) == as_member[item_id].get(field), (item_id, field)
+    sources = {it["kind"]: it["source"] for it in items.values()}
+    assert sources == {
+        "ta_meeting": {"id": SLOT1, "day_of_week": "tuesday", "start_time": "15:00:00"},
+        "meeting": {"id": TM1, "scheduled_at": "2026-11-11T02:00:00+00:00"},
+        "final_review": {"project_id": P1, "final_review_at": "2026-11-12T22:00:00+00:00"},
+        "sprint": {"id": "sp-4", "starts_at": "2026-11-09"},
+    }
+
+
+def test_team_items_keep_each_teams_sprint_when_two_share_a_name_and_a_day(db):
+    db.rows("sprints").append(
+        {
+            "id": "sp-4-beta",
+            "project_id": P2,
+            "name": "Sprint 4",
+            "starts_at": "2026-11-09",
+            "ends_at": "2026-11-22",
+        }
+    )
+
+    starts = [
+        (it["project_id"], it["source"])
+        for it in _team_items(db, [P1, P2])
+        if it["kind"] == "sprint" and it["sprint"] == {"name": "Sprint 4", "edge": "start"}
+    ]
+
+    assert sorted(starts) == [
+        (P1, {"id": "sp-4", "starts_at": "2026-11-09"}),
+        (P2, {"id": "sp-4-beta", "starts_at": "2026-11-09"}),
+    ]
+
+
+def test_team_items_for_a_team_that_is_not_in_the_class_are_none(db):
+    assert _team_items(db, ["d0000000-0000-0000-0000-00000000dead"]) == []
+    assert db.executes == 0
+
+
+def test_team_items_hold_no_deadlines_or_office_hours(db):
+    class_row = db.rows("classes")[0]
+    reads = schedule.fan_out(schedule.class_reads(db, CLASS, LO, HI))  # every kind read
+
+    kinds = {it["kind"] for it in schedule.team_items(db, class_row, [P1], LO, HI, reads)}
+
+    assert kinds == {"ta_meeting", "meeting", "final_review", "sprint"}
+
+
+def test_the_assignments_read_carries_the_open_date(db):
+    selected = []
+    real_table = db.table
+
+    def table(name):
+        query = real_table(name)
+        if name == "assignments":
+            real_select = query.select
+
+            def select(columns="*", **kwargs):
+                selected.append(columns)
+                return real_select(columns, **kwargs)
+
+            query.select = select
+        return query
+
+    db.table = table
+    schedule.fan_out(schedule.class_reads(db, CLASS, LO, HI, frozenset({"deadline"})))
+
+    assert selected and "open_date" in selected[0]

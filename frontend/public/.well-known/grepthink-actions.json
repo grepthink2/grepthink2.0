@@ -345,7 +345,8 @@
     {
       "id": "set_project_meeting", "title": "Set a project's Zoom link + meeting slot", "role": "instructor|meeting-ta",
       "method": "PATCH", "endpoint": "/api/projects/{project_id}/meeting",
-      "params": {"zoom_url": "string", "meeting_day": "weekday", "meeting_time": "string"}, "multiStep": true
+      "params": {"zoom_url": "a full http(s):// link ('' clears it)", "meeting_day": "weekday", "meeting_time": "string"}, "multiStep": true,
+      "note": "Answers the slot itself. A link that is not a full http(s) address is a 422."
     },
     {
       "id": "view_ta_schedule", "title": "View weekly TA meeting schedule", "role": "instructor|ta|student",
@@ -461,6 +462,41 @@
       "id": "delete_calendar_feed", "title": "Turn off my calendar subscription link", "role": "any",
       "method": "DELETE", "endpoint": "/api/calendar/feed", "uiRoute": "/app/settings/calendar",
       "note": "The link stops working; calendars subscribed to it stop updating. Answers 204."
+    },
+    {
+      "id": "get_discord_connection", "title": "Show a team's Discord connection", "role": "project-member",
+      "method": "GET", "endpoint": "/api/projects/{project_id}/discord", "uiRoute": "/app/projects/{projectId}",
+      "note": "Answers {project_id, connected, state (active|broken, null while not connected), sending, channel_url, connected_at, toggles {ta_meetings, team_meetings, final_review, deadlines, sprints}}. sending is whether GrepThink posts reminders yet. Never the channel's webhook. Team members only: class staff who are not on the team get 403, and a team that does not exist is 404. Every Discord route answers 404 while the feature is off."
+    },
+    {
+      "id": "authorize_discord", "title": "Start connecting a team to a Discord channel", "role": "project-member",
+      "method": "POST", "endpoint": "/api/projects/{project_id}/discord/authorize", "uiRoute": "/app/projects/{projectId}",
+      "rateLimit": "10/min per user", "multiStep": true,
+      "note": "Answers {url}: Discord's install screen, where the person picks a channel of their server. Discord then returns the browser to /app/discord/callback, which finishes the install. The link is good for ten minutes and only for the person who asked."
+    },
+    {
+      "id": "connect_discord", "title": "Finish connecting a team to a Discord channel", "role": "project-member",
+      "method": "POST", "endpoint": "/api/discord/connections", "uiRoute": "/app/discord/callback",
+      "params": {"code": "string! (from Discord's return)", "state": "string! (from Discord's return)"},
+      "rateLimit": "10/min per user", "multiStep": true,
+      "note": "The team comes from the signed state, and the answer names it (project_id); the caller must be the person who started and still on that team. Answers 201 with the connection, as get_discord_connection does. 400 'This Discord link has expired. Start again from your team's page.' for a wrong, expired or other person's state; 400 'Discord did not accept the connection. Start again from your team's page.' for a code Discord refuses (a reloaded callback); 409 'That channel is already connected to another team.'; 503 while Discord is not answering. Connecting a team that is already connected replaces its channel and keeps its toggles."
+    },
+    {
+      "id": "update_discord_toggles", "title": "Choose which reminders a team's Discord channel gets", "role": "project-member",
+      "method": "PATCH", "endpoint": "/api/projects/{project_id}/discord", "uiRoute": "/app/projects/{projectId}",
+      "params": {"toggles": "object<enum(ta_meetings|team_meetings|final_review|deadlines|sprints), boolean>!"},
+      "note": "A kind not named stays as it is. TA meetings and team meetings are posted 1 hour before; the final review at 9 AM school time the day before and 1 hour before; deadlines at 9 AM on the last day; sprint start and end at 9 AM that day. Answers the connection. 409 'Connect Discord first.' when the team is not connected."
+    },
+    {
+      "id": "disconnect_discord", "title": "Disconnect a team from its Discord channel", "role": "project-member",
+      "method": "DELETE", "endpoint": "/api/projects/{project_id}/discord", "uiRoute": "/app/projects/{projectId}",
+      "note": "Answers 204. Nothing more is posted to the channel, and reminders still queued for it are dropped."
+    },
+    {
+      "id": "send_discord_test", "title": "Post a test message to a team's Discord channel", "role": "project-member",
+      "method": "POST", "endpoint": "/api/projects/{project_id}/discord/test", "uiRoute": "/app/projects/{projectId}",
+      "rateLimit": "10/min per user",
+      "note": "Posts 'GrepThink is connected to this channel.' and answers {sent: true}, whether or not reminders are being sent yet. 409 'Connect Discord first.' when the team is not connected; 409 'Discord stopped accepting posts for this channel. Connect again.' when the integration was removed in Discord (the connection is then broken); 502 when Discord does not take the message."
     },
 
     {

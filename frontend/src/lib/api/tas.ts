@@ -8,6 +8,7 @@ import type {
   ApiFinalReviewDetail,
   ApiFinalReviewNotes,
   ApiFinalReviewSchedule,
+  ApiProjectMeetingSlot,
   ApiProjectTA,
   ApiReviewSlotBooking,
   ApiReviewSlots,
@@ -136,16 +137,19 @@ export const tasApi = {
 
   /**
    * Set a team's weekly TA meeting slot (day/time/Zoom) for a given meeting-in-week
-   * (PATCH /api/projects/:id/meeting). A team's own meetings are projectsApi's *ProjectMeeting(s).
+   * (PATCH /api/projects/:id/meeting); answers the slot. A link that is not a full http(s)
+   * address is a 422. A team's own meetings are projectsApi's *ProjectMeeting(s).
    */
   updateProjectMeetingSlot: async (
     projectId: string,
     data: { meeting_in_week?: number; zoom_url?: string | null; meeting_day?: string | null; meeting_time?: string | null },
-  ) => {
-    return apiRequest<{ message: string; meeting: { meeting_id: string; meeting_in_week: number; meeting_day: string | null; meeting_time: string | null; zoom_url: string | null } }>(
+  ): Promise<ApiProjectMeetingSlot> => {
+    const res = await apiRequest<ApiProjectMeetingSlot | { message: string; meeting: ApiProjectMeetingSlot }>(
       `/api/projects/${projectId}/meeting`,
       { method: 'PATCH', body: JSON.stringify(data) },
     );
+    // An older backend answers {message, meeting}.
+    return 'meeting' in res ? res.meeting : res;
   },
 
   /** Instructor: enrolled students with their class-TA flag (attendance UI). */

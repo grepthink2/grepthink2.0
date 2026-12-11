@@ -123,6 +123,16 @@ export interface ApiTeamMeeting {
   viewer_status?: AttendanceStatus | null;
 }
 
+/** A team's weekly TA meeting slot, as PATCH /api/projects/{project_id}/meeting answers it. */
+export interface ApiProjectMeetingSlot {
+  project_id: string;
+  meeting_id: string;
+  meeting_in_week: number;
+  meeting_day: string | null;
+  meeting_time: string | null;
+  zoom_url: string | null;
+}
+
 export interface ApiTAMeetingSchedule {
   class_id: string;
   week_number: number;
@@ -877,6 +887,26 @@ export interface ApiCalendarFeed {
   enabled: boolean;
   path: string | null;
   last_fetched_at: string | null;
+}
+
+/** A reminder kind a team switches on or off for its Discord channel. */
+export type DiscordToggle = 'ta_meetings' | 'team_meetings' | 'final_review' | 'deadlines' | 'sprints';
+
+/**
+ * A team's Discord connection (GET /api/projects/{project_id}/discord). Not connected: `connected`
+ * false, `state`, `channel_url` and `connected_at` null, every toggle on. `state` turns 'broken'
+ * when Discord stops accepting posts for the channel, until the team connects again. `sending` is
+ * whether GrepThink posts reminders yet (its backend setting). A webhook gives no channel name, so
+ * `channel_url` is a link to the channel.
+ */
+export interface ApiDiscordConnection {
+  project_id: string;
+  connected: boolean;
+  state: 'active' | 'broken' | null;
+  sending: boolean;
+  channel_url: string | null;
+  connected_at: string | null;
+  toggles: Record<DiscordToggle, boolean>;
 }
 
 export interface ApiEmailPreference {

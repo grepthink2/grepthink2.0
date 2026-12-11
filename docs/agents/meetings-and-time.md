@@ -34,6 +34,21 @@ Read this before changing attendance, TA assignment, team meetings, final review
   link dies), and the token is filtered from Sentry and our logs (`app.core.sentry.redact_feed_token`).
   A change to what the schedule's builder reads or returns reaches the feed too: keep `class_reads`'
   kinds and the feed's `to_event` in step.
+- **The Discord reminders are built from the schedule's builder too.** `team_items(client, class_row,
+  project_ids, lo, hi, reads)` answers the items of named teams as a member of each gets them (TA
+  meetings, team meetings, the final review, sprint edges), with no attendance and no people read, each
+  sprint edge kept per team, and each item with `source`, the stored fields it was built from.
+  `app/discord/reminders.py` plans a team's posts from it and `app/discord/posts.py` reads those
+  fields again before posting, so a change to an item's shape or to `class_reads` (which now selects an
+  assignment's `open_date`) reaches them: `docs/agents/discord.md`.
+- **A meeting link is checked by one function.** `app.utils.links.http_link` (a full `http(s)://`
+  address with a host, no spaces or control characters) validates a team meeting's link, an office
+  hours slot's (which also wants `https`) and a TA slot's when it is saved
+  (`PATCH /api/projects/{project_id}/meeting`, a 422 otherwise; a blank still clears the link and an
+  omitted field leaves it). Slot links saved before that check, and the class's final review link
+  (`tas.controller.set_review_zoom`), are stored as typed, so anything that shows one checks it again:
+  a Discord post leaves a link that fails `is_http_link` off its line. `lib/links.ts` holds the same
+  rule for the web client.
 - **`projects.final_review_at` has one writer.** Only the SQL functions `book_final_review_slot`
   and `release_final_review_slot` set it, called over `.rpc()` from `app/tas/review_slots.py`, so
   a team's time moves with its slot in one transaction. Never update it directly.
