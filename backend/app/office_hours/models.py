@@ -10,7 +10,6 @@ controller for an edit, which can only tell once it has the stored row.
 
 from __future__ import annotations
 
-import unicodedata
 from datetime import date, time
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -23,6 +22,8 @@ from pydantic import (
     StringConstraints,
     field_validator,
 )
+
+from app.utils.links import NOT_A_FULL_LINK, http_link
 
 LOCATION_MAX_LENGTH = 120
 ZOOM_URL_MAX_LENGTH = 500
@@ -38,10 +39,6 @@ PLACE_REQUIRED = "Give a room or a Zoom link"
 
 Weekday = Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
-#: What a link can't contain: control and format characters, surrogates, private use and every kind
-#: of space. Any of them breaks the link, or the calendar file that will carry it.
-_REFUSED_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Co", "Zs", "Zl", "Zp"})
-
 
 def _blank_to_none(value: str | None) -> str | None:
     return value or None
@@ -55,18 +52,16 @@ def _zoom_url(url: str | None) -> str | None:
     """A Zoom link, kept as typed (stripped) but for its scheme, which is stored lower case (the
     table's CHECK reads ``https://`` exactly); blank is none.
 
-    The web client renders it as a link's ``href``, so only a full ``https://`` address with a host
-    passes: a ``javascript:`` or ``data:`` URL would run in GrepThink's origin when clicked.
+    The shared check (``app.utils.links.http_link``) refuses anything that is not a full address
+    with a host; office hours take ``https://`` only.
     """
-    if not url:
+    link = http_link(url)
+    if link is None:
         return None
-    if any(unicodedata.category(ch) in _REFUSED_CATEGORIES for ch in url):
-        raise ValueError("The link can't contain spaces or control characters")
-    parts = urlsplit(url)  # raises ValueError for a malformed IPv6 host
-    if parts.scheme != "https" or not parts.hostname:
-        raise ValueError("Enter the full link, like https://ucsc.zoom.us/j/…")
-    _ = parts.port  # raises ValueError for a port that is not a number up to 65535
-    return parts.scheme + url[len(parts.scheme) :]
+    scheme = urlsplit(link).scheme
+    if scheme != "https":
+        raise ValueError(NOT_A_FULL_LINK)
+    return scheme + link[len(scheme) :]
 
 
 def _on_the_minute(value: time) -> time:

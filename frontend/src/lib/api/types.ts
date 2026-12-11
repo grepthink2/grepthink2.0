@@ -123,6 +123,16 @@ export interface ApiTeamMeeting {
   viewer_status?: AttendanceStatus | null;
 }
 
+/** A team's weekly TA meeting slot, as PATCH /api/projects/{project_id}/meeting answers it. */
+export interface ApiProjectMeetingSlot {
+  project_id: string;
+  meeting_id: string;
+  meeting_in_week: number;
+  meeting_day: string | null;
+  meeting_time: string | null;
+  zoom_url: string | null;
+}
+
 export interface ApiTAMeetingSchedule {
   class_id: string;
   week_number: number;

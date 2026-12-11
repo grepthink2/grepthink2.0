@@ -344,7 +344,8 @@
     {
       "id": "set_project_meeting", "title": "Set a project's Zoom link + meeting slot", "role": "instructor|meeting-ta",
       "method": "PATCH", "endpoint": "/api/projects/{project_id}/meeting",
-      "params": {"zoom_url": "string", "meeting_day": "weekday", "meeting_time": "string"}, "multiStep": true
+      "params": {"zoom_url": "a full http(s):// link ('' clears it)", "meeting_day": "weekday", "meeting_time": "string"}, "multiStep": true,
+      "note": "Answers the slot itself. A link that is not a full http(s) address is a 422."
     },
     {
       "id": "view_ta_schedule", "title": "View weekly TA meeting schedule", "role": "instructor|ta|student",
