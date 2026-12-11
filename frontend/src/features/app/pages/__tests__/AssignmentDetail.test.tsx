@@ -158,6 +158,19 @@ describe('AssignmentDetail', () => {
     expect(store.picks).toEqual([]); // its class was already selected
   });
 
+  it("leaves the TSR's scrum master unknown when an older backend sends none", async () => {
+    store.select(HOME.id);
+    vi.mocked(api.getAssignment).mockResolvedValue({
+      ...TSR,
+      teams: [{ id: 'p-falcon', name: 'Team Falcon', submitted: false }],
+    });
+    renderAt('/app/assignments/a-tsr');
+
+    const { assignment } = await propsOf('tsrs');
+    expect(assignment.projectId).toBe('p-falcon');
+    expect(assignment.scrumMasterId).toBeUndefined();
+  });
+
   it('shows "View class as student" its preview team when the class has none for the reader', async () => {
     store.select(HOME.id);
     vi.mocked(api.getAssignment).mockResolvedValue({ ...TSR, teams: [] });

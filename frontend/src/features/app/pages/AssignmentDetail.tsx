@@ -46,17 +46,17 @@ function instructorPath(detail: ApiAssignmentDetail): string {
 
 /**
  * The team a TSR is for: the one the opened row named, else the first the caller has not submitted
- * for, else their first, with the TSR's scrum master on it. With none (the instructor previewing),
- * the row's label alone, and no scrum master.
+ * for, else their first, with the TSR's scrum master on it (undefined when an older backend does
+ * not say). With none (the instructor previewing), the row's label alone, and no scrum master.
  */
 function teamFor(
   teams: ApiAssignmentTeam[],
   state: AssignmentDetailState,
-): { id: string; name: string; scrumMasterId: string | null } {
+): { id: string; name: string; scrumMasterId: string | null | undefined } {
   const chosen =
     teams.find((team) => team.id === state.projectId) ?? teams.find((team) => !team.submitted) ?? teams[0];
   return chosen
-    ? { id: chosen.id, name: chosen.name, scrumMasterId: chosen.scrum_master_id ?? null }
+    ? { id: chosen.id, name: chosen.name, scrumMasterId: chosen.scrum_master_id }
     : { id: state.projectId ?? '', name: state.projectName ?? '', scrumMasterId: null };
 }
 

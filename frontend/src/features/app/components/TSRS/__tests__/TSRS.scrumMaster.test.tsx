@@ -28,7 +28,7 @@ function members(scrumMaster: string) {
   };
 }
 
-async function renderForm(scrumMasterId: string | null) {
+async function renderForm(scrumMasterId: string | null | undefined) {
   render(
     <MemoryRouter>
       <TSRS assignment={{ ...ASSIGNMENT, scrumMasterId }} />
@@ -55,9 +55,21 @@ describe('TSRS Scrum Master step', () => {
     expect(screen.queryByRole('button', { name: 'Scrum Master' })).not.toBeInTheDocument();
   });
 
-  it('hides the step when the TSR has no scrum master', async () => {
+  it('hides the step when the TSR has no scrum master, even from the live scrum master', async () => {
     api.getProjectMembers.mockResolvedValue(members('me'));
     await renderForm(null);
+    expect(screen.queryByRole('button', { name: 'Scrum Master' })).not.toBeInTheDocument();
+  });
+
+  it("follows the live role when an older backend names no TSR's scrum master", async () => {
+    api.getProjectMembers.mockResolvedValue(members('me'));
+    await renderForm(undefined);
+    expect(screen.getByRole('button', { name: 'Scrum Master' })).toBeInTheDocument();
+  });
+
+  it("hides the step from a member when an older backend names no TSR's scrum master", async () => {
+    api.getProjectMembers.mockResolvedValue(members('teammate'));
+    await renderForm(undefined);
     expect(screen.queryByRole('button', { name: 'Scrum Master' })).not.toBeInTheDocument();
   });
 });
