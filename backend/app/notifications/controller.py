@@ -7,15 +7,19 @@ import binascii
 import logging
 import re
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 
+from app.assignments import deadlines
 from app.core import db as core_db
 from app.core.db import fan_out, get_client
 from app.core.errors import DatabaseError, DatabaseUnavailableError
+from app.institutions.controller import institution_timezone
+from app.scrum.schedule import sprint_status
+from app.tsr.scrum_master import TERMS_EMBED
 from app.utils.mentions import render_mentions_plain
 from app.utils.profiles import needs_roster_email, profile_name
 
@@ -35,6 +39,7 @@ NOTIFICATION_TYPES = frozenset(
         "mention",
         "document_finalized",
         "late_window_opened",
+        "scrum_master_rotation",
     }
 )
 
@@ -497,6 +502,203 @@ def dismiss_roster_upload_notification(user_id: str, class_id: str) -> None:
         )
 
 
+#: A team as the rotation nudge reads it: its members, its sprints and its scrum master terms.
+_ROTATION_TEAM = (
+    "id, name, class_id, project_members(user_id, role), sprints(name, starts_at, ends_at), "
+    f"{TERMS_EMBED}"
+)
+
+
+def _rotation_skipped(user_id: str, what: str, exc: Exception) -> None:
+    """A skipped rotation check is logged at its failure's level: an outage is a warning."""
+    log = logger.warning if isinstance(exc, DatabaseUnavailableError) else logger.error
+    log("Scrum master rotation check skipped | user_id=%s step=%s", user_id, what, exc_info=exc)
+
+
+def _reminder_reads(client, user_id: str) -> dict:
+    """The first page's reminder reads, side by side.
+
+    ``classes``: the classes the user created, ``id, name, institution_id`` and nothing embedded
+    (the roster reminder's read; a failure raises, as it always has). ``managed``: the user's
+    memberships as a team's owner, Product Owner or admin, each with its team. ``nudges``: the
+    user's rotation nudges. A failed ``managed`` or ``nudges`` read is ``None``, which skips the
+    nudge and never the list.
+    """
+
+    def classes() -> list[dict]:
+        return (
+            client.table("classes")
+            .select("id, name, institution_id")
+            .eq("created_by", user_id)
+            .execute()
+        ).data or []
+
+    def managed() -> list[dict]:
+        return (
+            client.table("project_members")
+            .select(f"project_id, role, projects({_ROTATION_TEAM}, classes(institution_id))")
+            .eq("user_id", user_id)
+            .in_("role", list(ELEVATED_PROJECT_ROLES))
+            .execute()
+        ).data or []
+
+    def nudges() -> list[dict]:
+        return (
+            client.table("notifications")
+            .select("id, project_id, created_at, read_at")
+            .eq("user_id", user_id)
+            .eq("type", "scrum_master_rotation")
+            .execute()
+        ).data or []
+
+    def soft(what: str, read):
+        try:
+            return read()
+        except Exception as exc:
+            _rotation_skipped(user_id, what, exc)
+            return None
+
+    return fan_out(
+        {
+            "classes": classes,
+            "managed": lambda: soft("managed", managed),
+            "nudges": lambda: soft("nudges", nudges),
+        }
+    )
+
+
+def _class_teams(client, classes: list[dict]) -> list[dict]:
+    """The teams of the classes the user created, each with its school's id
+    (``institution_id``): one read, and none when they created no class. Only the rotation nudge
+    reads them, inside its own ``try``, so a failure here never fails the list."""
+    if not classes:
+        return []
+    schools = {str(c["id"]): c.get("institution_id") for c in classes}
+    rows = (
+        client.table("projects").select(_ROTATION_TEAM).in_("class_id", list(schools)).execute()
+    ).data or []
+    return [{**team, "institution_id": schools.get(str(team.get("class_id")))} for team in rows]
+
+
+def _rotation_teams(class_teams: list[dict], managed: list[dict]) -> dict[str, dict]:
+    """The teams whose scrum master the user can change, by id, each with its school's id
+    (``institution_id``): those they are an owner, Product Owner or admin of, and, in the
+    classes they created (``class_teams``), those with none of the three. A membership row
+    without a person counts for nobody."""
+    teams: dict[str, dict] = {}
+    for row in managed:
+        team = row.get("projects")
+        if team:
+            school = (team.get("classes") or {}).get("institution_id")
+            teams[str(team["id"])] = {**team, "institution_id": school}
+    for team in class_teams:
+        if not any(
+            m.get("user_id") and m.get("role") in ELEVATED_PROJECT_ROLES
+            for m in team.get("project_members") or []
+        ):
+            teams.setdefault(str(team["id"]), team)
+    return teams
+
+
+def _rotation_due(team: dict, now: datetime, zone: ZoneInfo) -> tuple[str, datetime] | None:
+    """The name of the sprint that ended and the start of the active sprint's first day, when the
+    team's nudge is due; else ``None``. Dates are in ``zone``, the school's.
+
+    Due when a sprint is active today (the one that started last, A), some sprint ended before A
+    started (the latest, P), the team has two members or more and a scrum master, and that scrum
+    master's term started before the start of P's last day: a hand-over on P's last day, at its
+    review, counts as a rotation.
+    """
+    today = now.astimezone(zone).date()
+    sprints = [
+        (date.fromisoformat(s["starts_at"]), date.fromisoformat(s["ends_at"]), s.get("name") or "")
+        for s in team.get("sprints") or []
+    ]
+    active = [s for s in sprints if sprint_status(s[0], s[1], today) == "active"]
+    if not active:
+        return None
+    a_starts = max(s[0] for s in active)
+    ended = [s for s in sprints if s[1] < a_starts]
+    if not ended:
+        return None
+    previous = max(ended, key=lambda s: (s[1], s[0]))
+    people = [m for m in team.get("project_members") or [] if m.get("user_id")]
+    holders = {str(m["user_id"]) for m in people if m.get("role") == "scrum master"}
+    if len(people) < 2 or not holders:
+        return None
+    started = [
+        deadlines.parse_ts(t["started_at"])
+        for t in team.get("scrum_master_terms") or []
+        if t.get("ended_at") is None and t.get("started_at") and str(t.get("user_id")) in holders
+    ]
+    if not started or max(started) >= deadlines.opens_at(previous[1], zone):
+        return None
+    return previous[2], deadlines.opens_at(a_starts, zone)
+
+
+def ensure_scrum_master_rotation_notifications(user_id: str, reads: dict | None = None) -> None:
+    """Nudge the user to rotate the scrum master of each team they can change it on, once per
+    team and sprint, when a sprint has ended with the same scrum master.
+
+    Marks their unread nudges read once those are no longer due: the role changed, the sprint
+    ended, they no longer manage the team, or the team is gone. Writes nothing when nothing
+    changed. ``reads`` are ``_reminder_reads``'s; without them it makes its own. Never raises.
+    """
+    try:
+        if reads is None:
+            reads = _reminder_reads(_client(), user_id)
+        managed, nudges = reads.get("managed"), reads.get("nudges")
+        if managed is None or nudges is None:
+            return
+        class_teams = _class_teams(_client(), reads.get("classes") or [])
+        now = _now()
+        due: dict[str, tuple[dict, str, datetime]] = {}
+        for team_id, team in _rotation_teams(class_teams, managed).items():
+            found = _rotation_due(team, now, institution_timezone(team.get("institution_id")))
+            if found:
+                due[team_id] = (team, *found)
+
+        def this_sprints(nudge: dict) -> bool:
+            """Whether the nudge is for a due team and was made in its current sprint."""
+            entry = due.get(str(nudge.get("project_id") or ""))
+            return entry is not None and deadlines.parse_ts(nudge["created_at"]) >= entry[2]
+
+        stale = [n["id"] for n in nudges if n.get("read_at") is None and not this_sprints(n)]
+        nudged = {str(n["project_id"]) for n in nudges if this_sprints(n)}
+        rows = [
+            {
+                "user_id": user_id,
+                "type": "scrum_master_rotation",
+                "title": "Rotate your scrum master?",
+                "body": (
+                    f"{ended} of {team.get('name') or 'your team'} has ended and the team still "
+                    "has the same scrum master. If you rotate the role, pick the next one in "
+                    "Edit Project → Team."
+                ),
+                "entity_type": "project",
+                "entity_id": team_id,
+                "class_id": team.get("class_id"),
+                "project_id": team_id,
+            }
+            for team_id, (team, ended, _first_day) in due.items()
+            if team_id not in nudged
+        ]
+        if stale:
+            (
+                _client()
+                .table("notifications")
+                .update({"read_at": now.isoformat()})
+                .in_("id", stale)
+                .eq("user_id", user_id)
+                .is_("read_at", "null")
+                .execute()
+            )
+        if rows:
+            _insert_notifications(rows)
+    except Exception as exc:
+        _rotation_skipped(user_id, "check", exc)
+
+
 def notify_join_request(
     *,
     project_id: str,
@@ -794,7 +996,7 @@ _CHANNEL_SUFFIX = {"team_ta": "TAs", "team_instructor": "Instructor"}
 
 
 def _now() -> datetime:
-    """The clock the list's 30-day window reads (tests patch it)."""
+    """The clock the list's 30-day window and the rotation nudge read (tests patch it)."""
     return datetime.now(UTC)
 
 
