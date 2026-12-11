@@ -16,6 +16,7 @@ from app.database.client import (
 )
 from app.institutions.controller import institution_timezone
 from app.notifications import controller as notifications
+from app.tsr.scrum_master import NOT_TSR_SCRUM_MASTER, TERMS_EMBED, tsr_bounds, tsr_scrum_master
 from app.utils.profiles import PROFILE_SELECT, profile_display_name
 
 logger = logging.getLogger(__name__)
@@ -943,7 +944,9 @@ def update_tsr_entry(
 
     Who can update:
     - The evaluator who originally submitted the TSR, while the assignment's
-      submission window is open (403 otherwise, see ``_require_window_open``).
+      submission window is open (403 otherwise, see ``_require_window_open``), and Scrum Master
+      answers only when they are the TSR's scrum master (``app.tsr.scrum_master``; 403
+      otherwise); the instructor's are not checked.
     - The class instructor, at any time.
 
     At least one field must be provided. Returns the updated TSR entry in the
@@ -961,7 +964,7 @@ def update_tsr_entry(
             client.table("TSRs")
             .select(
                 "id, evaluator_id, evaluatee_id, project_id, assignment_id, "
-                "projects(class_id, classes(created_by)), "
+                f"projects(class_id, classes(created_by), {TERMS_EMBED}), "
                 f"assignment:assignments(id, class_id, {WINDOW_COLUMNS}, classes(institution_id))"
             )
             .eq("id", str(tsr_id))
@@ -1010,7 +1013,15 @@ def update_tsr_entry(
             window = tsr.get("assignment")
             if not window:  # no assignment to check against: fail closed rather than skip it
                 raise HTTPException(status_code=404, detail="Assignment not found")
-            _require_window_open(window, (window.get("classes") or {}).get("institution_id"))
+            institution_id = (window.get("classes") or {}).get("institution_id")
+            _require_window_open(window, institution_id)
+            # Scrum Master answers (an empty string is an answer) come only from the TSR's scrum
+            # master: who held the role when the assignment opened.
+            answers = (scrum_master_tickets, scrum_master_assessment, scrum_master_notes)
+            if any(answer is not None for answer in answers):
+                bounds = tsr_bounds(window, institution_timezone(institution_id))
+                if tsr_scrum_master(project.get("scrum_master_terms") or [], *bounds) != user_id:
+                    raise HTTPException(status_code=403, detail=NOT_TSR_SCRUM_MASTER)
 
         # The update answers with the row and both people; a self-review names one person twice.
         result = (

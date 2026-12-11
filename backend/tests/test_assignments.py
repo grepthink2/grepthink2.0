@@ -339,6 +339,27 @@ def test_the_instructor_edits_any_tsr_entry_and_the_event_says_so(db):
     }
 
 
+def test_an_evaluators_scrum_master_answers_follow_the_tsrs_scrum_master(db, clock):
+    clock(NOW_BEFORE)
+    _rotate_p1_to_s1(db, "2026-01-03T18:00:00+00:00")  # after TSR 1 opened: S2 keeps its step
+    db.reset_counter()
+    entry = assignments.update_tsr_entry(S2, A_TSR, "t-s2", scrum_master_notes="ran standups")
+    assert entry["scrum_master_notes"] == "ran standups"
+    assert db.executes == 3, _trace(db)
+    db.reset_counter()
+    with pytest.raises(HTTPException) as exc:
+        assignments.update_tsr_entry(S1, A_TSR, "t-new", scrum_master_notes="")
+    assert (exc.value.status_code, exc.value.detail) == (403, NOT_TSR_SCRUM_MASTER)
+    assert _trace(db) == ["TSRs:select"]
+    assert next(r for r in db.rows("TSRs") if r["id"] == "t-new")["scrum_master_notes"] is None
+
+
+def test_the_instructor_edits_scrum_master_answers_whatever_the_terms(db):
+    db.rows("scrum_master_terms").clear()
+    entry = assignments.update_tsr_entry(INSTR, A_TSR, "t-new", scrum_master_tickets="T-7")
+    assert entry["scrum_master_tickets"] == "T-7"
+
+
 def test_self_review_edit_names_both_sides(db, clock):
     clock(NOW_BEFORE)
     db.rows("TSRs").append(

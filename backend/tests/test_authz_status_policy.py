@@ -550,6 +550,11 @@ CASES = {
         403,
         TSR_EDIT_DENIED,
     ),
+    "assignments.update_tsr/scrum-master-step-from-a-member": (
+        lambda db: assignments.update_tsr_entry(S1, A_TSR, TSR, scrum_master_notes="n"),
+        403,
+        TSR_SCRUM_MASTER_ONLY,
+    ),
     # app.staffing
     "staffing.pref_by_student/missing-class": (
         lambda db: staffing.pref_by_student(INSTR, MISSING_CLASS),
