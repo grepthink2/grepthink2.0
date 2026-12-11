@@ -30,6 +30,12 @@ os.environ["AI_BASE_URL"] = ""
 # test would otherwise read their tables. Their own tests turn them on (tests/test_outbox_*).
 os.environ["EMAIL_DEADLINE_REMINDERS"] = ""
 os.environ["EMAIL_MESSAGE_DIGESTS"] = ""
+# Discord stays off, as it ships, whatever the .env says: no application and no reminder posts.
+# Its own tests set these on `settings` (tests/test_discord_*).
+os.environ["DISCORD_CLIENT_ID"] = ""
+os.environ["DISCORD_CLIENT_SECRET"] = ""
+os.environ["DISCORD_STATE_SECRET"] = ""
+os.environ["DISCORD_REMINDERS"] = ""
 
 import jwt  # noqa: E402
 import pytest  # noqa: E402

@@ -182,6 +182,17 @@ class Settings:
     EMAIL_DEADLINE_REMINDERS: bool = _on_or_off("EMAIL_DEADLINE_REMINDERS", default=False)
     EMAIL_MESSAGE_DIGESTS: bool = _on_or_off("EMAIL_MESSAGE_DIGESTS", default=False)
 
+    # Discord for teams (app/discord). The client id and secret are the Discord application's:
+    # with either unset the feature is off (no card on the team's page, the routes answer 404).
+    # DISCORD_STATE_SECRET signs the install's `state`; unset, a key derived from
+    # SUPABASE_JWT_SECRET is used. DISCORD_REMINDERS turns the reminder posts on: off (the
+    # default), the dispatch tick plans and posts none and skips any still queued; a person's own
+    # "Send a test message" works either way.
+    DISCORD_CLIENT_ID: str = os.environ.get("DISCORD_CLIENT_ID", "").strip()
+    DISCORD_CLIENT_SECRET: str = os.environ.get("DISCORD_CLIENT_SECRET", "").strip()
+    DISCORD_STATE_SECRET: str = os.environ.get("DISCORD_STATE_SECRET", "").strip()
+    DISCORD_REMINDERS: bool = _on_or_off("DISCORD_REMINDERS", default=False)
+
     # Public URL of this API (https://api.example.com), for the one-click unsubscribe link in
     # the List-Unsubscribe header. Unset: emails carry only the frontend unsubscribe page link.
     PUBLIC_API_URL: str = (os.environ.get("PUBLIC_API_URL") or "").strip().rstrip("/")
