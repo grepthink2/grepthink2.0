@@ -286,3 +286,25 @@ each team carries `scrum_master_id`; `view_tsr_overview` says each project does.
   the new holder answers it, even if the old one ran the week it covers. The instructor can edit.
 - **The nudge appears when the bell is read.** A user who opens no page while the sprint is active
   never sees it. It is not emailed.
+
+## 9. Amendments
+
+**2026-12-10, while planning the implementation.**
+
+- **D3, the membership read.** `POST /api/tsrs` reads the project, the enrollment and the
+  assignment one after another, so there were no side-by-side reads to join. The team's members
+  and scrum master terms come embedded in the project read instead, and the route keeps its six
+  requests.
+- **D7, the check script.** The deleted routes' entries in `backend/scripts/check_api_client.py`
+  are in `UNCALLED`, not `SERVER_ONLY`. `GET /api/tsrs/{project_id}` is in neither list, because
+  `getProjectTsrs` called it.
+- **D8, the cost.** The nudge also reads the user's own rotation nudges, to send one per sprint and
+  to clear them. So its wave holds three reads:
+  - the classes the user created, which is the roster reminder's read, shared and as light as
+    today;
+  - the teams they manage;
+  - their nudges.
+
+  A student's first page costs seven requests instead of five, in the same number of waves. The
+  teams of the classes a user created are read after that wave, and only when there are some.
+  Nothing the nudge reads can fail the list, the new table included.
