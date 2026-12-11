@@ -429,3 +429,40 @@ def test_earlier_sprints_nudges_are_not_duplicates(db):
     _check()
     assert _writes(db) == []
     assert [n["id"] for n in _nudges(db)] == ["n-sprint-1", "n-sprint-2"]
+
+
+def _teams_reads(db) -> int:
+    return sum(1 for q in db.queries if q["table"] == "projects" and q["op"] == "select")
+
+
+def test_an_instructor_whose_classes_have_ended_pays_no_teams_read(db):
+    _member(db, ME)["role"] = "member"  # with no owner left, INSTR's nudge would be due
+    db.rows("classes")[0]["end_date"] = "2026-09-30"  # its last sprint week ended Sun Oct 4
+    db.reset_counter()
+    _check(INSTR)
+    assert db.executes == 3 and _teams_reads(db) == 0
+    assert _nudges(db, INSTR) == []
+
+
+def test_a_class_without_an_end_date_still_nudges(db):
+    _member(db, ME)["role"] = "member"
+    db.rows("classes")[0]["end_date"] = None
+    _check(INSTR)
+    assert len(_nudges(db, INSTR)) == 1
+
+
+@pytest.mark.parametrize(
+    ("now", "read"),
+    [
+        (datetime(2026, 10, 18, 20, tzinfo=UTC), True),  # Sun Oct 18, noon at the school
+        (datetime(2026, 10, 19, 8, 30, tzinfo=UTC), False),  # Mon Oct 19, 00:30 at the school
+    ],
+)
+def test_a_class_ending_on_a_friday_is_read_through_that_weeks_sunday(db, monkeypatch, now, read):
+    _member(db, ME)["role"] = "member"
+    db.rows("classes")[0]["end_date"] = "2026-10-16"  # a Friday
+    _at(monkeypatch, now)
+    db.reset_counter()
+    _check(INSTR)
+    assert _teams_reads(db) == (1 if read else 0)
+    assert len(_nudges(db, INSTR)) == (1 if read else 0)

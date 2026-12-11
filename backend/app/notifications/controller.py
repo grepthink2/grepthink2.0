@@ -18,7 +18,7 @@ from app.core import db as core_db
 from app.core.db import fan_out, get_client
 from app.core.errors import DatabaseError, DatabaseUnavailableError
 from app.institutions.controller import institution_timezone
-from app.scrum.schedule import sprint_status
+from app.scrum.schedule import latest_sprint_end, sprint_status
 from app.tsr.scrum_master import TERMS_EMBED
 from app.utils.mentions import render_mentions_plain
 from app.utils.profiles import needs_roster_email, profile_name
@@ -522,17 +522,17 @@ def _rotation_skipped(user_id: str, what: str, exc: Exception) -> None:
 def _reminder_reads(client, user_id: str) -> dict:
     """The first page's reminder reads, side by side.
 
-    ``classes``: the classes the user created, ``id, name, institution_id`` and nothing embedded
-    (the roster reminder's read; a failure raises, as it always has). ``managed``: the user's
-    memberships as a team's owner, Product Owner or admin, each with its team. ``nudges``: the
-    user's rotation nudges. A failed ``managed`` or ``nudges`` read is ``None``, which skips the
+    ``classes``: the classes the user created, ``id, name, institution_id, end_date`` and nothing
+    embedded (the roster reminder's read; a failure raises, as it always has). ``managed``: the
+    user's memberships as a team's owner, Product Owner or admin, each with its team. ``nudges``:
+    the user's rotation nudges. A failed ``managed`` or ``nudges`` read is ``None``, which skips the
     nudge and never the list.
     """
 
     def classes() -> list[dict]:
         return (
             client.table("classes")
-            .select("id, name, institution_id")
+            .select("id, name, institution_id, end_date")
             .eq("created_by", user_id)
             .execute()
         ).data or []
@@ -571,13 +571,23 @@ def _reminder_reads(client, user_id: str) -> dict:
     )
 
 
-def _class_teams(client, classes: list[dict]) -> list[dict]:
-    """The teams of the classes the user created, each with its school's id
-    (``institution_id``): one read, and none when they created no class. Only the rotation nudge
-    reads them, inside its own ``try``, so a failure here never fails the list."""
-    if not classes:
+def _class_running(cls: dict, now: datetime) -> bool:
+    """Whether a class's last sprint week (through the Sunday of its last day of classes) has not
+    ended by today in its school's zone. A class with no ``end_date`` is running."""
+    end_date = cls.get("end_date")
+    if not end_date:
+        return True
+    today = now.astimezone(institution_timezone(cls.get("institution_id"))).date()
+    return latest_sprint_end(date.fromisoformat(end_date)) >= today
+
+
+def _class_teams(client, classes: list[dict], now: datetime) -> list[dict]:
+    """The teams of the classes the user created whose last sprint week is not over, each with
+    its school's id (``institution_id``): one read, and none when no such class is left. Only the
+    rotation nudge reads them, inside its own ``try``, so a failure here never fails the list."""
+    schools = {str(c["id"]): c.get("institution_id") for c in classes if _class_running(c, now)}
+    if not schools:
         return []
-    schools = {str(c["id"]): c.get("institution_id") for c in classes}
     rows = (
         client.table("projects").select(_ROTATION_TEAM).in_("class_id", list(schools)).execute()
     ).data or []
@@ -657,8 +667,8 @@ def ensure_scrum_master_rotation_notifications(user_id: str, reads: dict | None 
         managed, nudges = reads.get("managed"), reads.get("nudges")
         if managed is None or nudges is None:
             return
-        class_teams = _class_teams(_client(), reads.get("classes") or [])
         now = _now()
+        class_teams = _class_teams(_client(), reads.get("classes") or [], now)
         due: dict[str, tuple[dict, str, datetime]] = {}
         for team_id, team in _rotation_teams(class_teams, managed).items():
             found = _rotation_due(team, now, institution_timezone(team.get("institution_id")))
