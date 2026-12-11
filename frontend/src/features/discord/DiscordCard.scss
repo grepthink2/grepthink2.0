@@ -1,0 +1,77 @@
+// The team page's Discord card. It sits in the page's aside among cards the page draws itself
+// (.project-view__card), so the kit Card takes their edge, padding and title size here.
+// Tokens only, so no @use.
+
+.discord-card {
+  border: 1px solid var(--gt-border);
+  min-width: 0;
+
+  .gt-card__header {
+    align-items: center;
+    flex-wrap: wrap;
+    padding: var(--gt-space-lg) var(--gt-space-lg) var(--gt-space-sm);
+    border-bottom: none;
+  }
+
+  .gt-card__title {
+    margin: 0;
+    font-size: var(--gt-text-body-lg);
+    letter-spacing: 0;
+  }
+
+  .gt-card__body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--gt-space-md);
+    padding: var(--gt-space-sm) var(--gt-space-lg) var(--gt-space-lg);
+  }
+
+  &__intro {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--gt-space-md);
+    width: 100%;
+  }
+
+  &__text {
+    margin: 0;
+    color: var(--gt-text-secondary);
+    font-size: var(--gt-text-body);
+  }
+
+  &__quiet {
+    margin: 0;
+    color: var(--gt-text-tertiary);
+    font-size: var(--gt-text-caption);
+  }
+
+  &__problem {
+    margin: 0;
+    color: var(--gt-text-secondary);
+    font-size: var(--gt-text-caption);
+  }
+
+  &__toggles {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gt-space-sm);
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .discord-card {
+    .gt-card__header {
+      padding: var(--gt-space-md) var(--gt-space-md) var(--gt-space-sm);
+    }
+
+    .gt-card__body {
+      padding: var(--gt-space-sm) var(--gt-space-md) var(--gt-space-md);
+    }
+  }
+}

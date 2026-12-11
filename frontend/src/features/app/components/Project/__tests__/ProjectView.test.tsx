@@ -26,6 +26,10 @@ vi.mock('@/lib/classContext', () => ({
   useClassRole: () => 'student',
 }));
 vi.mock('@features/messages/components/MessageButton', () => ({ MessageButton: () => null }));
+// The Discord card is a lazy chunk with its own requests: a stand-in says whether the page asks for it.
+vi.mock('@features/discord/DiscordCard', () => ({
+  default: ({ projectId }: { projectId: string }) => <div data-testid="discord-card">{projectId}</div>,
+}));
 
 import ProjectView from '../ProjectView';
 
@@ -422,5 +426,38 @@ describe('ProjectView — the team meetings card', () => {
     expect(await screen.findByText('Meeting added.')).toBeInTheDocument();
     // The page answers the tab with the new meeting, so focus lands on its row.
     expect(screen.getByRole('button', { name: 'Edit Retro' })).toHaveFocus();
+  });
+});
+
+describe('ProjectView — the Discord card', () => {
+  const me = { user_id: 'creator', project_role: 'member', joined_at: '2026-10-01' } as ApiProjectMember;
+
+  it('is loaded for a member of the team, below the team meetings card', async () => {
+    renderView({ projectMembers: [teammate, me], userRoleOnProject: 'member' });
+
+    const card = await screen.findByTestId('discord-card');
+    expect(card).toHaveTextContent('p1');
+    expect(card.closest('.project-view__aside')).not.toBeNull();
+  });
+
+  it('is loaded for a member whose role is not set', async () => {
+    renderView({ projectMembers: [{ ...me, project_role: '' }], userRoleOnProject: null });
+
+    expect(await screen.findByTestId('discord-card')).toBeInTheDocument();
+  });
+
+  it('is not rendered for someone who is not on the team', async () => {
+    renderView({ projectMembers: [teammate], userRoleOnProject: null });
+
+    // The page has settled once the delete button of an abandoned project would have shown or not.
+    await act(async () => {});
+    expect(screen.queryByTestId('discord-card')).not.toBeInTheDocument();
+  });
+
+  it('is not rendered without a project (the Create Project preview)', async () => {
+    renderView({ projectId: undefined, project: null, projectMembers: [me] });
+
+    await act(async () => {});
+    expect(screen.queryByTestId('discord-card')).not.toBeInTheDocument();
   });
 });
