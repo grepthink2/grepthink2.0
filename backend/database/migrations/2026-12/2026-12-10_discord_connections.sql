@@ -24,7 +24,8 @@
 -- reads them. Apply this on DEV before the branch is tested there, and on PROD before the release that
 -- ships it. Update supabase/schema.sql once it is applied.
 --
--- Applied: DEV —
+-- Applied: DEV — 2026-12-10 (verified by catalog check: both tables with RLS on and no policies, their
+--                 ten constraints and six indexes, no grants to anon or authenticated)
 --          PROD —
 --
 -- PREFLIGHT (expect no rows; on a re-run, exactly the two tables):
