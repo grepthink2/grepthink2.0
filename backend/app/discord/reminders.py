@@ -1,9 +1,10 @@
 """Planning a team's Discord reminders from its schedule.
 
-At most every five minutes the dispatch tick calls ``plan_due`` (``app.discord.tick``). It pages the
-active connections, groups them by class, and for each active class builds the connected teams'
-items with the schedule's builder (``app.schedule.controller.team_items``), so a reminder never
-disagrees with Home or a person's calendar. Every reminder whose window is open, or opens in the
+The dispatch tick calls ``plan_due`` (``app.discord.tick``) five minutes after the last run that
+got through every class. It pages the active connections, groups them by class, and for each
+active class builds the connected teams' items with the schedule's builder
+(``app.schedule.controller.team_items``), so a reminder never disagrees with Home or a person's
+calendar. Every reminder whose window is open, or opens in the
 next ``PLAN_AHEAD``, becomes a ``discord_posts`` row; delivery (``app.discord.posts``) posts it.
 
 Each reminder has a window, and the first tick inside it posts it; after the window it is dropped:
@@ -24,7 +25,13 @@ deadline                        morning    9:00 AM school time on the  9:00 PM t
 ==============================  =========  ==========================  ===========================
 
 A row's ``dedupe_key`` names the team, the item, the instant it is about and which reminder, so
-planning twice queues once and a moved meeting, review or deadline gets a new reminder. Its
+planning twice queues once and a moved meeting, review or deadline gets a new reminder. A row
+that delivery skipped (the connection broke, the toggle was off, the class was closed) is put back
+to ``pending`` by the first run that produces its key again, so reconnecting inside a window still
+gets that window's reminder.
+
+The classes are planned in turn, starting one further along each minute, and a run cut short by
+its time says so: the tick plans again at the next minute instead of waiting five. Its
 ``payload`` holds what the line shows and ``source``, the stored fields it was planned from, which
 delivery reads again before posting.
 
@@ -280,27 +287,79 @@ def _class_reminders(
     return [r for r in open_now(found, now) if (r.project_id, r.kind) in on]
 
 
-def plan_due(client, now: datetime, *, stop_at: float | None = None) -> int:
-    """Queue the reminders whose window is open or opens in the next ``PLAN_AHEAD``; returns how
-    many rows were inserted (a reminder queued before is not inserted again).
+@dataclass(frozen=True)
+class Planned:
+    """What one planning run did: the rows it inserted, the skipped rows it put back, and whether
+    it got through every class (a run cut short by its time is planned again at the next tick)."""
+
+    inserted: int = 0
+    revived: int = 0
+    finished: bool = True
+
+    @property
+    def queued(self) -> int:
+        return self.inserted + self.revived
+
+
+def _in_turn(classes: list[dict], now: datetime) -> list[dict]:
+    """``classes`` by id, starting one further along each minute: a run that has time for a few
+    begins where the last one did not, whichever process runs it."""
+    ordered = sorted(classes, key=lambda row: str(row["id"]))
+    if not ordered:
+        return ordered
+    first = int(now.timestamp() // 60) % len(ordered)
+    return ordered[first:] + ordered[:first]
+
+
+def _revive(client, keys: list[str]) -> int:
+    """Put back to ``pending`` the rows among ``keys`` that are ``skipped``; returns how many.
+
+    A row is skipped when its team's connection broke, its toggle was off or its class was closed.
+    The keys are the ones this run produced, so each is valid again now (the connection active,
+    the toggle on, the class active, the window open), and the insert left the row alone because
+    its key exists. A row that was sent, is being sent or failed is never touched.
+    """
+    revived = 0
+    for some in chunks(keys):
+        res = (
+            client.table("discord_posts")
+            .update({"status": "pending", "last_error": None, "locked_until": None})
+            .in_("dedupe_key", list(some))
+            .eq("status", "skipped")
+            .execute()
+        )
+        revived += len(res.data or [])
+    return revived
+
+
+def plan_due(client, now: datetime, *, stop_at: float | None = None) -> Planned:
+    """Queue the reminders whose window is open or opens in the next ``PLAN_AHEAD``.
+
+    A reminder queued before is not inserted again; one that was skipped and is valid again is
+    put back to ``pending`` (``_revive``). The answer says how many of each, and whether every
+    class was planned.
 
     Round trips: the connections (paged), their classes, then per active class its five reads
-    and its teams' sprints, and one insert for everything. No class is started once the clock
-    (``outbox._monotonic``) passes ``stop_at``; the next run picks up what this one left.
+    and its teams' sprints, one insert for everything, and an update per hundred keys. The classes
+    are taken in turn (``_in_turn``). Nothing is read once the clock (``outbox._monotonic``) has
+    passed ``stop_at``, and no class is started after it: what was found by then is still queued,
+    and the run answers that it did not finish.
     """
+    if stop_at is not None and outbox._monotonic() >= stop_at:
+        return Planned(finished=False)
     connections = _connections(client)
     if not connections:
-        return 0
+        return Planned()
     by_class: dict[str, list[dict]] = {}
     for row in connections:
         class_id = (row.get("projects") or {}).get("class_id")
         if class_id:
             by_class.setdefault(str(class_id), []).append(row)
-    classes = _active_classes(client, sorted(by_class))
+    classes = _in_turn(_active_classes(client, sorted(by_class)), now)
 
     found: list[Reminder] = []
     planned = 0
-    for class_row in sorted(classes, key=lambda row: str(row["id"])):
+    for class_row in classes:
         if stop_at is not None and outbox._monotonic() >= stop_at:
             logger.warning(
                 "discord: planning ran out of time | classes=%d planned=%d", len(classes), planned
@@ -308,8 +367,9 @@ def plan_due(client, now: datetime, *, stop_at: float | None = None) -> int:
             break
         found += _class_reminders(client, class_row, by_class[str(class_row["id"])], now)
         planned += 1
+    finished = planned == len(classes)
     if not found:
-        return 0
+        return Planned(finished=finished)
     rows = [
         {
             "project_id": r.project_id,
@@ -329,8 +389,13 @@ def plan_due(client, now: datetime, *, stop_at: float | None = None) -> int:
         .execute()
     )
     inserted = len(res.data or [])
-    if inserted:
+    revived = _revive(client, [r.dedupe_key for r in found])
+    if inserted or revived:
         logger.info(
-            "discord: queued | classes=%d teams=%d rows=%d", planned, len(connections), inserted
+            "discord: queued | classes=%d teams=%d inserted=%d revived=%d",
+            planned,
+            len(connections),
+            inserted,
+            revived,
         )
-    return inserted
+    return Planned(inserted=inserted, revived=revived, finished=finished)

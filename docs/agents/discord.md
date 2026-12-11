@@ -93,28 +93,55 @@ window posts it; after the window it is dropped. "School time" is the class's sc
 - `dedupe_key` is `kind:project:ref:instant:which` and unique, so planning twice queues once, and a
   moved meeting, review or deadline has a new key and gets a new reminder. Nothing is queued from the
   pages that write meetings, slots or bookings.
+- **A skipped row comes back when it is valid again.** After its insert, a planning run puts back to
+  `pending` (`last_error` and `locked_until` cleared) every row whose key it produced in that run and
+  whose status is `skipped`. What the planner produces is valid at that moment (connection active,
+  toggle on, class active, window open), so a team that reconnects inside a window, or switches a
+  toggle back on, still gets that window's reminder. A `sent`, `sending` or `failed` row is never put
+  back, and a row skipped after its window is never produced again.
 
 ## The tick
 
 `outbox.controller.dispatch_tick` calls `discord.tick.run` first, before the email producers and
-inside its own `try`, and adds `discord_planned` and `discord_posted` to its answer. An email producer
-that stops the run (`OutboxUnavailable`) does not stop Discord's steps, and their failure never stops
-email. The steps take at most 2 seconds of the run (`TICK_SECONDS`) and 10 messages (`TICK_POSTS`).
+inside its own `try`, and adds `discord_planned` (rows inserted or put back) and `discord_posted`
+(messages) to its answer. An email producer that stops the run (`OutboxUnavailable`) does not stop
+Discord's steps, and their failure never stops email. The steps take at most 2 seconds of the run
+(`TICK_SECONDS`), never past the run's own deadline, and are independent of each other: whatever
+stops one is logged and the other still runs.
 
-1. **Plan** (`reminders.plan_due`), at most every 5 minutes per process: page the active connections,
-   read their classes, and per active class the schedule's five reads plus the connected teams'
-   sprints; one insert for everything, duplicates ignored.
-2. **Deliver** (`posts.deliver_due`), every tick: with nothing due it is one read.
+1. **Deliver** (`posts.deliver_due`), every tick, first: at most 10 messages (`TICK_POSTS`) in at most
+   half of the 2 seconds. With nothing due it is one read; with no time left it reads nothing.
+2. **Plan** (`reminders.plan_due`), until the 2 seconds are up, when the last run that **got through
+   every class** was 5 minutes ago or more (`tick._planned`, a `producing.memo`, so
+   `producing.forget_runs` clears it in tests). It pages the active connections, reads their classes,
+   and per active class the schedule's five reads plus the connected teams' sprints; then one insert
+   for everything, duplicates ignored, and an update per hundred keys that puts skipped rows back.
+   - The classes are taken by id, **starting one further along each minute**
+     (`int(now.timestamp() // 60) % len(classes)`), whichever instance runs the tick.
+   - A run that runs out of time still queues what it found and answers that it did not finish. It
+     is not stamped, and neither is a run that fails, so the next tick plans again and begins with
+     another class: no class waits behind the others.
 
+What one tick plans, the next ticks post: a reminder is queued ten minutes before its window opens.
 Before the tables exist the steps do nothing, quietly (`MISSING_TABLE_CODES`).
 
 ## The claim
 
 Several ticks can run at once. A row is claimed before it is posted: one conditional `UPDATE` moves it
 from `pending` to `sending` with a 60-second lease (`locked_until`), and only the tick whose update
-returns the row posts it. A row left `sending` past its lease is claimed again by the same kind of
-update. It is one statement, not a SQL function. A post whose answer never came back is tried again,
-so a reminder can, rarely, appear twice; that is better than one that never appears.
+returns the row posts it. It is one statement, not a SQL function. A skip is written the same
+conditional way, so a row another tick took meanwhile is left to that tick.
+
+- **A team's rows are claimed just before its post and written right after it.** Delivery reads the
+  due rows, checks them, and then goes team by team: claim the lines that fit one message, post, write
+  their outcome. So a row is never claimed without being posted (the eleventh line, a team past the
+  post cap or the time, are simply not claimed), and a failure later in the run, which stops the run,
+  leaves the teams already posted as they are.
+- **A lost lease counts as an attempt.** A row left `sending` past its lease is claimed again by the
+  same kind of update, with `attempts + 1`; once that reaches `MAX_ATTEMPTS` (5) the row is `failed`
+  with `lease_expired` instead. With the retries below, no row is posted more than 5 times.
+- A post whose answer never came back is tried again, so a reminder can, rarely, appear twice; that
+  is better than one that never appears.
 
 The test double enforces no constraint: the unique keys, the cascades and the claim are checked
 against DEV, inside a transaction that rolls back, never against PROD.
@@ -125,10 +152,11 @@ Before a post each claimed row is checked again (`posts._checked`, one wave of r
 on, its window is open, the connection is `active` and the kind's toggle on, the class is `active`, and
 the row its `payload.source` names still holds the planned fields (a slot's day and time, a meeting's
 `scheduled_at`, the team's `final_review_at`, a published assignment's `due_at`, a sprint's day).
-Anything else is `skipped`, with the reason in `last_error`.
+Anything else is `skipped`, with the reason in `last_error` (`expired`, `not_connected`, `toggle_off`,
+`class_closed`, `changed`, `reminders_off`; `connection_broken` when a 404 skipped the queue).
 
-A team's rows are one message, a line each, at most 10 lines and 2000 characters; the rest go back to
-`pending` for a later tick.
+A team's rows are one message, a line each, at most 10 lines and 2000 characters; the rest stay
+`pending`, unclaimed, for a later tick.
 
 ## What breaks a connection
 
@@ -141,7 +169,8 @@ A team's rows are one message, a line each, at most 10 lines and 2000 characters
 | any other 4xx | `failed`, `last_error` its status code (`http_400`), never Discord's words |
 
 Removing the integration in the server's settings is what makes a 404. The test message breaks the
-connection the same way, and is refused without a request once it is `broken`.
+connection the same way, and is refused without a request once it is `broken`. Connecting again makes
+it `active`, and the next planning run puts back the skipped rows whose window is still open.
 
 ## What a person typed
 
@@ -150,8 +179,20 @@ A meeting's title, a room, a sprint's or an assignment's name reaches a channel 
 to 100 characters. Every message is sent with `allowed_mentions: {"parse": []}`, so nothing pings, and
 `flags: 4`, so links show no preview. A link is the label's target, never printed: "Join on Zoom"
 appears only when the stored link passes `app.utils.links.is_http_link` (the check a link gets when it
-is saved) and holds none of `<>()` or a space. No line names a person, and a payload holds what its
+is saved), holds none of `<>()` or a space, and is at most 500 characters (`MAX_LINK_LENGTH`: a longer
+one would take the line past Discord's limit, so the line goes out without it). No line names a person, and a payload holds what its
 line shows and its `source`, nothing more.
+
+## Known limits
+
+- Nothing prunes `discord_posts`: sent, skipped and failed rows stay.
+- Disconnecting and connecting again inside a window posts that window's reminders again: the queue
+  goes with the connection, so nothing remembers they were sent.
+- A bare web address typed into a title is auto-linked by Discord. It shows no preview, and nothing
+  in a post can ping.
+- With `DISCORD_REMINDERS` off, queued rows wait; they post only if it is back on inside their window.
+- A post's room, title and link are as they were when it was planned, at most about ten minutes
+  before its window opened. Only the fields in `source` are read again.
 
 ## Still to settle against a real Discord server
 

@@ -11,6 +11,7 @@ import pytest
 from app.config import settings
 from app.core.errors import DatabaseError
 from app.discord import posts, reminders, tick
+from app.discord.reminders import Planned
 from app.outbox import controller as outbox
 from app.outbox import producing
 from tests.discord_support import Discord, connection
@@ -107,21 +108,42 @@ def _run(db, clock, budget: float = 30.0) -> dict:
     return tick.run(db, clock.mono + budget)
 
 
-def test_a_tick_plans_then_delivers(db, clock, discord, monkeypatch):
-    planned = []
+def test_a_tick_delivers_then_plans_each_inside_its_share_of_the_time(
+    db, clock, discord, monkeypatch
+):
+    order = []
+
+    def deliver(client, now, *, max_posts, stop_at):
+        order.append(("deliver", now, stop_at))
+        return 2
 
     def plan(client, now, *, stop_at):
-        planned.append((now, stop_at))
+        order.append(("plan", now, stop_at))
+        return Planned(inserted=3, revived=1)
+
+    monkeypatch.setattr(posts, "deliver_due", deliver)
+    monkeypatch.setattr(reminders, "plan_due", plan)
+
+    assert _run(db, clock) == {"discord_planned": 4, "discord_posted": 2}
+
+    # Delivery first, with half of the steps' two seconds; planning until the two are up.
+    assert order == [
+        ("deliver", NOW_UTC, 1000.0 + tick.TICK_SECONDS / 2),
+        ("plan", NOW_UTC, 1000.0 + tick.TICK_SECONDS),
+    ]
+
+
+def test_what_one_tick_plans_the_next_tick_posts(db, clock, discord, monkeypatch):
+    def plan(client, now, *, stop_at):
         client.table("discord_posts").insert(post()).execute()
-        return 1
+        return Planned(inserted=1)
 
     monkeypatch.setattr(reminders, "plan_due", plan)
 
-    assert _run(db, clock) == {"discord_planned": 1, "discord_posted": 1}
+    assert _run(db, clock) == {"discord_planned": 1, "discord_posted": 0}
+    clock.mono += 60
+    assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 1}
 
-    assert planned == [
-        (NOW_UTC, 1000.0 + tick.TICK_SECONDS)
-    ]  # its own two seconds of the tick's thirty
     assert len(discord.made("POST")) == 1
     assert db.rows("discord_posts")[0]["status"] == "sent"
 
@@ -130,7 +152,7 @@ def test_planning_runs_at_most_every_five_minutes_and_delivery_every_tick(
     db, clock, discord, monkeypatch
 ):
     runs = []
-    monkeypatch.setattr(reminders, "plan_due", lambda *a, **k: runs.append(1) or 0)
+    monkeypatch.setattr(reminders, "plan_due", lambda *a, **k: runs.append(1) or Planned())
     delivered = []
     monkeypatch.setattr(posts, "deliver_due", lambda *a, **k: delivered.append(k) or 0)
 
@@ -146,14 +168,163 @@ def test_planning_runs_at_most_every_five_minutes_and_delivery_every_tick(
     assert tick.PLAN_EVERY_SECONDS == 300
 
 
+def test_a_plan_cut_short_is_not_stamped_so_the_next_tick_plans_again(
+    db, clock, discord, monkeypatch
+):
+    answers = [Planned(inserted=1, finished=False), Planned(inserted=1, finished=True)]
+    runs = []
+
+    def plan(client, now, *, stop_at):
+        runs.append(clock.mono)
+        return answers[min(len(runs), len(answers)) - 1]
+
+    monkeypatch.setattr(reminders, "plan_due", plan)
+    monkeypatch.setattr(posts, "deliver_due", lambda *a, **k: 0)
+
+    _run(db, clock)  # cut short
+    clock.mono += 60
+    _run(db, clock)  # so this tick plans again, and finishes
+    clock.mono += 60
+    _run(db, clock)  # stamped a minute ago: not yet
+    assert runs == [1000.0, 1060.0]
+
+    clock.mono += tick.PLAN_EVERY_SECONDS
+    _run(db, clock)
+    assert len(runs) == 3
+
+
+def test_a_plan_that_fails_is_not_stamped_either(db, clock, discord, monkeypatch):
+    runs = []
+
+    def broken(*_args, **_kwargs):
+        runs.append(1)
+        raise ValueError("a bug in the planner")
+
+    monkeypatch.setattr(reminders, "plan_due", broken)
+
+    _run(db, clock)
+    clock.mono += 60
+    _run(db, clock)
+
+    assert len(runs) == 2
+
+
+def test_forgetting_runs_lets_the_next_tick_plan(db, clock, discord, monkeypatch):
+    runs = []
+    monkeypatch.setattr(reminders, "plan_due", lambda *a, **k: runs.append(1) or Planned())
+
+    _run(db, clock)
+    producing.forget_runs()
+    _run(db, clock)
+
+    assert len(runs) == 2
+
+
+def test_over_successive_ticks_every_class_is_planned_and_then_posted(
+    db, clock, discord, monkeypatch
+):
+    # Three classes, and a clock that leaves each planning run time for one. No stand-ins.
+    from app.institutions import controller as institutions
+
+    school = "00000000-0000-4000-8000-0000000000e8"
+    row = {"id": school, "name": "Test U", "timezone": "Etc/GMT+8", "email_domains": []}
+    monkeypatch.setattr(institutions, "_cache", (float("inf"), [row]))
+    term = {
+        "institution_id": school,
+        "created_by": "x",
+        "term": "fall",
+        "start_date": "2026-09-28",
+        "end_date": "2026-12-04",
+        "meetings_per_week": 1,
+        "meeting_duration_minutes": 30,
+        "review_zoom_url": None,
+        "sprints_start_on": None,
+        "sprint_count": None,
+        "sprint_frequency": None,
+        "status": "active",
+    }
+    slot = {
+        "kind": "ta_meeting",
+        "cadence": "weekly",
+        "sequence": 1,
+        "day_of_week": "tuesday",
+        "start_time": "15:00:00",
+        "duration_minutes": 30,
+        "zoom_url": None,
+        "location": None,
+        "scheduled_at": None,
+        "created_at": "2026-09-20T18:00:00+00:00",
+    }
+    db.store["classes"] = [
+        {"id": f"c0000000-0000-0000-0000-00000000000{n}", **term} for n in (1, 2, 3)
+    ]
+    db.store["projects"] = [
+        {
+            "id": f"d0000000-0000-0000-0000-00000000000{n}",
+            "class_id": f"c0000000-0000-0000-0000-00000000000{n}",
+            "name": f"Team {n}",
+            "assigned_ta_id": None,
+            "final_review_at": None,
+        }
+        for n in (1, 2, 3)
+    ]
+    db.store["meetings"] = [
+        {
+            "id": f"e0000000-0000-0000-0000-00000000000{n}",
+            "class_id": f"c0000000-0000-0000-0000-00000000000{n}",
+            "project_id": f"d0000000-0000-0000-0000-00000000000{n}",
+            **slot,
+        }
+        for n in (1, 2, 3)
+    ]
+    db.store["discord_connections"] = [
+        connection(
+            f"d0000000-0000-0000-0000-00000000000{n}",
+            channel_id=f"220000000000000000{n}",
+            webhook_id=f"110000000000000000{n}",
+        )
+        for n in (1, 2, 3)
+    ]
+    real_plan = reminders.plan_due
+
+    def one_class_a_run(client, now, *, stop_at):
+        # The budget clock moves a second each time the planner reads it: on its way in, before
+        # its first class, and before its second, by when its time is up.
+        ticks = iter(range(10_000))
+        monkeypatch.setattr(outbox, "_monotonic", lambda: clock.mono + next(ticks))
+        try:
+            return real_plan(client, now, stop_at=clock.mono + 1.5)
+        finally:
+            monkeypatch.setattr(outbox, "_monotonic", clock.monotonic)
+
+    monkeypatch.setattr(reminders, "plan_due", one_class_a_run)
+
+    planned = []
+    for minute in range(4):
+        at = NOW_UTC.replace(minute=NOW_UTC.minute + minute)
+        monkeypatch.setattr("app.assignments.deadlines.now_utc", lambda at=at: at)
+        planned.append(_run(db, clock)["discord_planned"])
+        clock.mono += 60
+
+    # A class a tick for three ticks, each tick planning again because the last was cut short.
+    assert planned[:3] == [1, 1, 1]
+    assert {row["project_id"] for row in db.rows("discord_posts")} == {
+        f"d0000000-0000-0000-0000-00000000000{n}" for n in (1, 2, 3)
+    }
+    assert [row["status"] for row in db.rows("discord_posts")] == ["sent"] * 3
+    assert len(discord.made("POST")) == 3
+
+
 def test_the_tick_never_outlasts_the_dispatch_run(db, clock, discord, monkeypatch):
     stops = []
-    monkeypatch.setattr(reminders, "plan_due", lambda *a, **k: 0)
+    monkeypatch.setattr(
+        reminders, "plan_due", lambda *a, stop_at, **k: stops.append(stop_at) or Planned()
+    )
     monkeypatch.setattr(posts, "deliver_due", lambda *a, stop_at, **k: stops.append(stop_at) or 0)
 
     tick.run(db, clock.mono + 0.5)  # the dispatch run has half a second left
 
-    assert stops == [1000.5]
+    assert stops == [1000.5, 1000.5]
 
 
 @pytest.mark.parametrize(
@@ -215,16 +386,62 @@ def test_a_planning_failure_does_not_stop_delivery(db, clock, discord, monkeypat
     assert any("planning failed" in r.getMessage() for r in caplog.records)
 
 
-def test_any_other_database_error_is_raised_to_the_dispatch_run(db, clock, monkeypatch):
-    monkeypatch.setattr(reminders, "plan_due", lambda *a, **k: 0)
+@pytest.mark.parametrize(
+    "error",
+    [
+        DatabaseError(operation="read", target="discord_connections", pg_code="42501"),
+        DatabaseError(operation="read", target="classes", pg_code="57014"),
+        RuntimeError("anything else"),
+    ],
+)
+def test_no_planning_failure_of_any_kind_stops_delivery(db, clock, discord, monkeypatch, error):
+    def broken(*_args, **_kwargs):
+        raise error
 
-    def denied(*_args, **_kwargs):
-        raise DatabaseError(operation="read", target="discord_posts", pg_code="42501")
+    monkeypatch.setattr(reminders, "plan_due", broken)
+    db.rows("discord_posts").append(post())
 
-    monkeypatch.setattr(posts, "deliver_due", denied)
+    assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 1}
+    assert db.rows("discord_posts")[0]["status"] == "sent"
 
-    with pytest.raises(DatabaseError):
-        _run(db, clock)
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        DatabaseError(operation="read", target="discord_posts", pg_code="42501"),
+        RuntimeError("the database went away part of the way through"),
+    ],
+)
+def test_a_delivery_failure_does_not_stop_planning(db, clock, monkeypatch, caplog, error):
+    planned = []
+    monkeypatch.setattr(
+        reminders, "plan_due", lambda *a, **k: planned.append(1) or Planned(inserted=2)
+    )
+
+    def broken(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(posts, "deliver_due", broken)
+
+    assert _run(db, clock) == {"discord_planned": 2, "discord_posted": 0}
+    assert planned == [1]
+    assert any("delivery failed" in r.getMessage() for r in caplog.records)
+
+
+def test_a_database_outage_is_a_warning_not_an_error(db, clock, monkeypatch, caplog):
+    from app.core.errors import DatabaseUnavailableError
+
+    def outage(*_args, **_kwargs):
+        raise DatabaseUnavailableError(operation="read", target="discord_posts", pg_code="57014")
+
+    monkeypatch.setattr(posts, "deliver_due", outage)
+    monkeypatch.setattr(reminders, "plan_due", outage)
+
+    assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 0}
+    assert [r.levelname for r in caplog.records if r.name == "app.discord.tick"] == [
+        "WARNING",
+        "WARNING",
+    ]
 
 
 # ---------------------------------------------- inside the dispatch run ----
@@ -294,14 +511,16 @@ def test_tick_failure_does_not_stop_email(db, clock, discord, monkeypatch, caplo
 def test_a_slow_discord_cannot_take_the_email_budget(db, clock, discord, monkeypatch):
     # Discord's steps end at their own two seconds; email keeps the rest of the run's thirty.
     stops = []
-    monkeypatch.setattr(reminders, "plan_due", lambda *a, **k: 0)
+    monkeypatch.setattr(
+        reminders, "plan_due", lambda *a, stop_at, **k: stops.append(stop_at) or Planned()
+    )
     monkeypatch.setattr(posts, "deliver_due", lambda *a, stop_at, **k: stops.append(stop_at) or 0)
     deadlines = []
     monkeypatch.setattr(outbox, "_producers", lambda: (lambda c, d: deadlines.append(d) or 0,))
 
     _dispatch()
 
-    assert stops == [1000.0 + tick.TICK_SECONDS]
+    assert stops == [1000.0 + tick.TICK_SECONDS / 2, 1000.0 + tick.TICK_SECONDS]
     assert deadlines == [1030.0]
 
 
@@ -341,8 +560,11 @@ def test_a_real_plan_and_delivery_post_one_message(db, clock, discord, monkeypat
         location="E2-506",
         created_at="2026-09-20T18:00:00+00:00",
     )
-    # The school is on UTC-8: Tue Nov 10, 3 PM there is 23:00 UTC, and NOW is 22:05.
-    assert _run(db, clock) == {"discord_planned": 1, "discord_posted": 1}
+    # The school is on UTC-8: Tue Nov 10, 3 PM there is 23:00 UTC, and NOW is 22:05. The row one
+    # tick plans, the next tick posts.
+    assert _run(db, clock) == {"discord_planned": 1, "discord_posted": 0}
+    clock.mono += 60
+    assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 1}
 
     [request] = discord.made("POST")
     content = httpx.Response(200, content=request.content).json()["content"]

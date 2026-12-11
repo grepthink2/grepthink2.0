@@ -499,6 +499,51 @@ def test_losing_a_race_for_the_channel_is_the_same_409(
     assert len(discord.made("DELETE")) == 1
 
 
+def test_a_database_failure_while_looking_for_the_channels_holder_deletes_the_new_webhook(
+    client: TestClient, db, discord, monkeypatch
+):
+    from app.core.errors import DatabaseError
+
+    real_table = db.table
+
+    def table(name):
+        query = real_table(name)
+        if name == "discord_connections":
+            real_neq = query.neq
+
+            def neq(column, value):  # only the read for another team's hold on the channel
+                raise DatabaseError(operation="read", target=name, pg_code="57014")
+
+            query.neq = neq
+            del real_neq
+        return query
+
+    monkeypatch.setattr(db, "table", table)
+
+    response = _connect(client)
+
+    assert response.status_code == 500
+    assert db.rows("discord_connections") == []
+    [deleted] = discord.made("DELETE")
+    assert deleted.url.path == f"/api/v10/webhooks/{WEBHOOK_ID}/{WEBHOOK_TOKEN}"
+    assert db.rows("events") == []
+
+
+def test_a_database_failure_while_storing_deletes_the_new_webhook(
+    client: TestClient, db, discord, monkeypatch
+):
+    def lost(*_args, **_kwargs):
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(controller, "_store", lost)
+
+    with pytest.raises(RuntimeError):
+        _connect(client)
+
+    [deleted] = discord.made("DELETE")
+    assert deleted.url.path == f"/api/v10/webhooks/{WEBHOOK_ID}/{WEBHOOK_TOKEN}"
+
+
 def test_connecting_logs_no_code_state_or_token(client: TestClient, db, discord, caplog):
     caplog.set_level(logging.DEBUG)
     value = _state()

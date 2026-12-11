@@ -215,6 +215,19 @@ def _store(client, project_id: str, user_id: str, webhook: api.Webhook) -> dict:
     return (res.data or [{}])[0]
 
 
+def _held_by_another_team(client, channel_id: str, project_id: str) -> bool:
+    """Whether a team other than ``project_id`` is connected to the channel: one channel, one team."""
+    rows = (
+        client.table("discord_connections")
+        .select("project_id")
+        .eq("channel_id", channel_id)
+        .neq("project_id", project_id)
+        .limit(1)
+        .execute()
+    ).data or []
+    return bool(rows)
+
+
 def connect(user_id: str, code: object, state: object) -> dict:
     """Finish an install: trade Discord's ``code`` for the channel's webhook and store it.
 
@@ -249,27 +262,20 @@ def connect(user_id: str, code: object, state: object) -> dict:
     except api.DiscordUnavailable:
         raise HTTPException(status_code=503, detail=DISCORD_UNAVAILABLE) from None
 
-    holders = (
-        client.table("discord_connections")
-        .select("project_id")
-        .eq("channel_id", webhook.channel_id)
-        .neq("project_id", project_id)
-        .limit(1)
-        .execute()
-    ).data or []
-    if holders:
-        api.delete_webhook(webhook.id, webhook.token)
-        raise HTTPException(status_code=409, detail=CHANNEL_TAKEN)
+    # From here on Discord holds a webhook nothing else knows about: whatever stops the connection
+    # from being stored (another team's channel, a lost race for it, a database failure) deletes it.
+    row = None
     try:
-        row = _store(client, project_id, user_id, webhook)
+        if not _held_by_another_team(client, webhook.channel_id, project_id):
+            row = _store(client, project_id, user_id, webhook)
     except DatabaseConflictError:
-        # Another team took the channel between the read and the write.
-        api.delete_webhook(webhook.id, webhook.token)
-        raise HTTPException(status_code=409, detail=CHANNEL_TAKEN) from None
+        pass  # another team took the channel between the read and the write
     except Exception:
-        # Not stored, so nothing will ever use the webhook: do not leave it in the channel.
         api.delete_webhook(webhook.id, webhook.token)
         raise
+    if row is None:
+        api.delete_webhook(webhook.id, webhook.token)
+        raise HTTPException(status_code=409, detail=CHANNEL_TAKEN)
 
     if previous is not None and previous.get("webhook_id") != webhook.id:
         api.delete_webhook(previous["webhook_id"], previous["webhook_token"])

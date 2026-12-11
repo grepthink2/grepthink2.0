@@ -120,10 +120,10 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   conversations its reader still belongs to and has neither read nor hidden since their newest
   message (`last_message_at`, as the inbox counts); both re-check that when sent.
 - **The dispatch tick also runs Discord's reminders.** `dispatch_tick` calls `app.discord.tick.run`
-  first, before the email producers and inside its own `try`: it plans a team's reminders from the
-  schedule (at most every 5 minutes) and posts the ones that are due to the team's channel, in at most
-  2 seconds and 10 messages, and its counts (`discord_planned`, `discord_posted`) join the tick's
-  answer. It does nothing while `DISCORD_REMINDERS` is off or the Discord application is not set, an
+  first, before the email producers and inside its own `try`: it posts the reminders that are due to
+  each team's channel (at most 10 messages), then plans the next ones from the schedule (5 minutes
+  after the last run that got through every class), in at most 2 seconds in all, and its counts
+  (`discord_planned`, `discord_posted`) join the tick's answer. It does nothing while `DISCORD_REMINDERS` is off or the Discord application is not set, an
   email producer that stops the run does not stop it, and its failure never stops email. Details:
   `docs/agents/discord.md`.
 - **Every email is rendered by `app.emails`.** `render_email(name, data, recipient_email=...)` returns

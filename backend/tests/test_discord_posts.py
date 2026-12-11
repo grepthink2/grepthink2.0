@@ -7,6 +7,7 @@ clock (``outbox._monotonic``) stands still unless a test moves it.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 from datetime import UTC, datetime, timedelta
@@ -240,6 +241,22 @@ def test_hour_line_has_zoom_only_for_a_real_link():
         assert posts.line("ta_meeting", _payload(zoom_url=stored)) == without, stored
 
 
+def test_a_link_too_long_for_a_line_is_left_off():
+    long_link = "https://ucsc.zoom.us/j/" + "9" * (1968 - len("https://ucsc.zoom.us/j/"))
+    assert len(long_link) == 1968
+    at_the_limit = "https://ucsc.zoom.us/j/" + "9" * (
+        posts.MAX_LINK_LENGTH - len("https://ucsc.zoom.us/j/")
+    )
+
+    assert posts.MAX_LINK_LENGTH == 500
+    assert "Join on Zoom" not in posts.line("ta_meeting", _payload(zoom_url=long_link))
+    assert "Join on Zoom" not in posts.line("ta_meeting", _payload(zoom_url=at_the_limit + "9"))
+    assert f"[Join on Zoom]({at_the_limit})" in posts.line(
+        "ta_meeting", _payload(zoom_url=at_the_limit)
+    )
+    assert "Open in GrepThink" in posts.line("ta_meeting", _payload(zoom_url=long_link))
+
+
 def test_a_line_without_a_room_has_none():
     assert posts.line(
         "meeting", _payload(title="Sprint planning", location=None, zoom_url=None)
@@ -373,7 +390,27 @@ def test_expired_lease_is_claimed_again(db):
 
     assert [r["id"] for r in held] == [stale["id"]]
     assert _row(db, stale)["locked_until"] == (NOW + posts.LEASE).isoformat()
+    assert (held[0]["attempts"], _row(db, stale)["attempts"]) == (2, 2)  # the lost try counts
     assert _row(db, leased)["locked_until"] == (NOW + timedelta(seconds=30)).isoformat()
+
+
+def test_a_lease_lost_for_the_last_time_fails_the_row_and_is_not_held(db):
+    spent = post(
+        status="sending",
+        locked_until=(NOW - timedelta(seconds=1)).isoformat(),
+        attempts=posts.MAX_ATTEMPTS - 1,
+    )
+    _queue(db, spent)
+
+    assert posts.claim(db, NOW, limit=10) == []
+
+    stored = _row(db, spent)
+    assert (stored["status"], stored["attempts"], stored["last_error"], stored["locked_until"]) == (
+        "failed",
+        posts.MAX_ATTEMPTS,
+        "lease_expired",
+        None,
+    )
 
 
 def test_two_ticks_take_an_expired_lease_once(db):
@@ -627,6 +664,35 @@ def test_a_message_never_passes_discords_length(db, discord):
     assert all(_row(db, r)["status"] in ("sent", "pending") for r in rows)
 
 
+def test_a_row_with_a_very_long_link_is_still_sent_without_it(db, discord):
+    long_link = "https://ucsc.zoom.us/j/" + "9" * (1968 - len("https://ucsc.zoom.us/j/"))
+    [row] = _queue(db, post(payload=_payload(zoom_url=long_link)))
+
+    assert _deliver(db) == 1
+
+    content = _content(discord.made("POST")[0])
+    assert "Join on Zoom" not in content and "Open in GrepThink" in content
+    assert _row(db, row)["status"] == "sent"
+
+
+def test_a_skipped_row_another_tick_took_meanwhile_is_left_to_it(db, discord, monkeypatch):
+    # The toggle is off, so this run would skip the row; another tick claims it first.
+    db.rows("discord_connections")[0]["remind_ta_meetings"] = False
+    [row] = _queue(db, post())
+    real_checked = posts._checked
+
+    def claimed_meanwhile(client, rows, now):
+        result = real_checked(client, rows, now)
+        _row(db, row).update(status="sending", locked_until=(NOW + posts.LEASE).isoformat())
+        return result
+
+    monkeypatch.setattr(posts, "_checked", claimed_meanwhile)
+
+    _deliver(db)
+
+    assert _row(db, row)["status"] == "sending"
+
+
 def test_skipped_rows_are_marked_and_not_posted(db, discord):
     db.rows("discord_connections")[0]["remind_ta_meetings"] = False
     [row] = _queue(db, post())
@@ -760,12 +826,158 @@ def test_delivery_stops_at_its_post_cap_and_puts_the_rest_back(db, discord):
 
 def test_delivery_stops_when_its_time_is_up(db, discord, monkeypatch):
     rows = _queue(db, post(), deadline_post(P2))
-    clock = iter([1000.0] + [3000.0] * 20)
+    # Read on the way in, and before each team: the second team finds the time up.
+    clock = iter([1000.0, 1000.0] + [3000.0] * 20)
     monkeypatch.setattr(outbox, "_monotonic", lambda: next(clock))
 
     assert _deliver(db, stop_at=2000.0) == 1
 
     assert sorted(_row(db, r)["status"] for r in rows) == ["pending", "sent"]
+    waiting = next(_row(db, r) for r in rows if _row(db, r)["status"] == "pending")
+    assert (waiting["locked_until"], waiting["attempts"]) == (None, 0)
+
+
+def test_delivery_claims_nothing_when_its_time_has_passed(db, discord):
+    [row] = _queue(db, post())
+
+    assert _deliver(db, stop_at=1000.0) == 0  # the clock stands at 1000
+
+    assert db.executes == 0
+    assert discord.requests == []
+    assert _row(db, row) == row
+
+
+def test_delivery_never_claims_a_row_it_does_not_post(db, discord):
+    # A run of one post takes the first team's rows; the other team's are read with them and
+    # never claimed.
+    rows = _queue(db, post(), post(), post(), deadline_post(P2), deadline_post(P2))
+    writes: list[set[str]] = []
+    real_table = db.table
+
+    def table(name):
+        query = real_table(name)
+        if name == "discord_posts":
+            real_update = query.update
+
+            def update(payload, **kwargs):
+                writes.append({str(payload.get("status"))})
+                return real_update(payload, **kwargs)
+
+            query.update = update
+        return query
+
+    db.table = table
+
+    assert _deliver(db, max_posts=1) == 1
+
+    statuses = [_row(db, r)["status"] for r in rows]
+    assert statuses.count("sent") == 3 and statuses.count("pending") == 2
+    assert all(
+        (_row(db, r)["locked_until"], _row(db, r)["attempts"]) == (None, 0)
+        for r in rows
+        if _row(db, r)["status"] == "pending"
+    )
+    # Nothing was ever written back to pending: only the claim and the outcome.
+    assert writes == [{"sending"}, {"sent"}]
+
+
+# ------------------------------------------- a failure part of the way through ----
+
+
+def _three_teams(db) -> tuple[dict, dict, dict]:
+    """A due post for each of three teams, P1's window ending first and P3's last."""
+    p3 = "d0000000-0000-0000-0000-000000000003"
+    db.rows("projects").append({"id": p3, "class_id": CLASS, "final_review_at": None})
+    db.rows("discord_connections").append(
+        connection(p3, channel_id="2200000000000000033", webhook_id="1100000000000000003")
+    )
+    first = post()
+    second = deadline_post(P2)
+    third = {**deadline_post(p3), "expires_at": "2026-11-11T06:00:00+00:00"}
+    _queue(db, first, second, third)
+    return first, second, third
+
+
+def test_each_teams_rows_are_written_right_after_its_post(db, discord, monkeypatch):
+    first, second, third = _three_teams(db)
+    real_write = posts._write
+    calls = []
+
+    def failing_second(client, changes):
+        calls.append(len(changes))
+        if len(calls) == 2:
+            raise RuntimeError("the database went away")
+        return real_write(client, changes)
+
+    monkeypatch.setattr(posts, "_write", failing_second)
+
+    with pytest.raises(RuntimeError):
+        _deliver(db)
+
+    assert _row(db, first)["status"] == "sent"  # written before the second team was posted
+    assert _row(db, second)["status"] == "sending"  # posted, its outcome not written
+    assert _row(db, third)["status"] == "pending"  # the run stopped: never claimed, never posted
+    assert len(discord.made("POST")) == 2
+
+
+def test_a_failure_marking_a_connection_broken_leaves_earlier_teams_written(
+    db, discord, monkeypatch
+):
+    first, second, third = _three_teams(db)
+    discord.posts = [httpx.Response(204), httpx.Response(404)]
+
+    def failing(*_args, **_kwargs):
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(posts, "mark_broken", failing)
+
+    with pytest.raises(RuntimeError):
+        _deliver(db)
+
+    assert _row(db, first)["status"] == "sent"
+    assert _row(db, third)["status"] == "pending"
+    assert len(discord.made("POST")) == 2
+
+
+def test_no_row_is_posted_more_than_five_times_even_when_no_outcome_is_ever_written(
+    db, discord, monkeypatch
+):
+    [row] = _queue(db, post(expires_at="2026-11-11T05:00:00+00:00"))
+
+    def lost(*_args, **_kwargs):
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(posts, "_write", lost)
+    now = NOW
+    for _ in range(posts.MAX_ATTEMPTS + 3):
+        with contextlib.suppress(RuntimeError):
+            _deliver(db, now=now)
+        now += posts.LEASE + timedelta(seconds=1)
+
+    assert len(discord.made("POST")) == posts.MAX_ATTEMPTS
+    stored = _row(db, row)
+    assert (stored["status"], stored["attempts"], stored["last_error"]) == (
+        "failed",
+        posts.MAX_ATTEMPTS,
+        "lease_expired",
+    )
+
+
+def test_a_reclaimed_row_that_discord_refuses_again_counts_both_tries(db, discord):
+    [row] = _queue(
+        db,
+        post(
+            status="sending",
+            locked_until=(NOW - timedelta(seconds=1)).isoformat(),
+            attempts=1,
+            expires_at="2026-11-11T05:00:00+00:00",
+        ),
+    )
+    discord.posts = [httpx.Response(503)]
+
+    _deliver(db)
+
+    assert (_row(db, row)["status"], _row(db, row)["attempts"]) == ("pending", 3)
 
 
 def test_delivery_logs_ids_and_statuses_only(db, discord, caplog):

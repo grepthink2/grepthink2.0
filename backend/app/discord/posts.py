@@ -1,19 +1,25 @@
 """Delivering a team's queued Discord posts.
 
-Every dispatch tick calls ``deliver_due`` (``app.discord.tick``). It claims the rows that are due,
+Every dispatch tick calls ``deliver_due`` (``app.discord.tick``). It reads the rows that are due,
 soonest window end first, checks each again, and posts each team's rows as one message, a line
-per reminder.
+per reminder. A team's rows are claimed just before its post and their outcome is written right
+after it, so a failure part of the way through leaves the teams already posted as they are, and
+a row is never claimed without being posted.
 
 **Claiming.** Several ticks can run at once, so a row is claimed before it is posted: one
 conditional update moves it from ``pending`` to ``sending`` with a lease (``LEASE``), and only the
 tick whose update returns the row posts it. A row left ``sending`` past its lease is claimed
-again the same way. A post whose answer never came back is therefore tried again, so a reminder
-can, rarely, appear twice; that is better than one that never appears.
+again the same way, and that lost try counts as an attempt: a row whose attempts reach
+``MAX_ATTEMPTS`` is ``failed``, so none is posted more than ``MAX_ATTEMPTS`` times. A post whose
+answer never came back is therefore tried again, so a reminder can, rarely, appear twice; that is
+better than one that never appears. A skip is written the same conditional way, so a row another
+tick has taken meanwhile is left to that tick.
 
 **A post is true when sent** (``still_true``): the setting is on, the row's window is still
 open, the team's connection is active and the kind's toggle on, the class is still active, and
 the row its ``source`` names still holds the fields the reminder was planned from. Anything else
-is ``skipped``. A moved meeting has a new key and gets a new reminder from the planner.
+is ``skipped``. A moved meeting has a new key and gets a new reminder from the planner, which
+also puts a skipped row back once it is valid again (``app.discord.reminders``).
 
 **What Discord answers** decides the row: 2xx ``sent``; 404 breaks the connection and skips every
 row still queued for the team (a webhook that answers 404 must not be used again); 429, a 5xx or
@@ -24,7 +30,8 @@ with its status code, never Discord's words.
 **Text a person typed** (a meeting's title, a room, a sprint's or an assignment's name) reaches
 the channel as plain text: its Markdown is made literal, it is one line, and it is cut
 (``escape``). A link is the label's target, never printed, and only when it passes the check a
-link gets when it is saved (``app.utils.links``). No line names a person.
+link gets when it is saved (``app.utils.links``) and is no longer than ``MAX_LINK_LENGTH``. No
+line names a person.
 
 Logs name ids, counts and status codes: never a webhook's token, a title or a room.
 """
@@ -34,7 +41,7 @@ from __future__ import annotations
 import logging
 import re
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -74,6 +81,9 @@ MAX_LINES = 10
 RETRY_FLOOR = timedelta(seconds=60)
 #: Discord's limit on a message's content.
 MAX_CONTENT = 2000
+#: The longest address a line links to. A stored link may be far longer (a class's review link has
+#: no limit of its own), and one that long would take the line past ``MAX_CONTENT``.
+MAX_LINK_LENGTH = 500
 
 _POST_COLUMNS = "id, project_id, kind, payload, due_at, expires_at, status, locked_until, attempts"
 _CONNECTION_COLUMNS = (
@@ -122,8 +132,9 @@ def _unix(value: object) -> int | None:
 
 
 def _link(label: str, url: object) -> str | None:
-    """``[label](url)`` when ``url`` is a full link that cannot break out of the brackets."""
-    if not is_http_link(url) or _BREAKS_A_LINK.search(str(url)):
+    """``[label](url)`` when ``url`` is a full link, short enough for a line, that cannot break
+    out of the brackets."""
+    if not is_http_link(url) or len(str(url)) > MAX_LINK_LENGTH or _BREAKS_A_LINK.search(str(url)):
         return None
     return f"[{label}]({url})"
 
@@ -183,50 +194,82 @@ def _due_rows(client, now: datetime, limit: int) -> list[dict]:
     ).data or []
 
 
+def _lease_is_over(row: Mapping, now: datetime) -> bool:
+    """Whether ``row`` was left ``sending`` by a tick whose lease has run out."""
+    if row.get("status") != "sending":
+        return False
+    locked = deadlines.parse_ts(row.get("locked_until"))
+    return locked is not None and locked < now
+
+
+def _claimable(rows: list[dict], now: datetime) -> list[dict]:
+    """The rows this tick may take: pending, or left ``sending`` past their lease. A row another
+    tick holds is not ours to post, to skip or to fail."""
+    return [r for r in rows if r.get("status") == "pending" or _lease_is_over(r, now)]
+
+
+def _take(client, rows: list[dict], now: datetime, change: Callable[[dict], dict]) -> list[dict]:
+    """Write ``change(row)`` to each of ``rows``, but only to a row still as it was read: pending,
+    or ``sending`` past its lease. Answers the rows written, as written, in their order.
+
+    Each update names the state the row was read in, so of two ticks that read the same row only
+    one gets it back. Rows with the same change share one update.
+    """
+    groups: dict[tuple, tuple[dict, bool, list[str]]] = {}
+    for row in rows:
+        fields = change(row)
+        stale = row.get("status") == "sending"
+        key = (stale, *sorted((name, str(value)) for name, value in fields.items()))
+        groups.setdefault(key, (fields, stale, []))[2].append(str(row["id"]))
+    if not groups:
+        return []
+
+    def write(fields: dict, stale: bool, ids: list[str]):
+        def run() -> list[dict]:
+            query = client.table("discord_posts").update(fields).in_("id", ids)
+            if stale:
+                query = query.eq("status", "sending").lt("locked_until", now.isoformat())
+            else:
+                query = query.eq("status", "pending")
+            return query.execute().data or []
+
+        return run
+
+    answered = fan_out({str(n): write(*group) for n, group in enumerate(groups.values())})
+    taken = {str(r["id"]): r for written in answered.values() for r in written}
+    return [taken[str(r["id"])] for r in rows if str(r["id"]) in taken]
+
+
+def _spent(row: Mapping, now: datetime) -> bool:
+    """Whether taking ``row`` again would pass ``MAX_ATTEMPTS``: its lease ran out, and the try
+    that lost it was its last."""
+    return _lease_is_over(row, now) and int(row.get("attempts") or 0) + 1 >= MAX_ATTEMPTS
+
+
 def _hold(client, rows: list[dict], now: datetime) -> list[dict]:
     """Claim ``rows`` for this tick: the ones a conditional update returns, in their order.
 
-    A pending row is held by moving it to ``sending``; a row another tick left ``sending`` past
-    its lease, by renewing that lease. Each update names the state the row was read in, so of
-    two ticks that read the same row only one gets it back.
+    A pending row is held by moving it to ``sending``. A row another tick left ``sending`` past
+    its lease is held by renewing the lease, and the try that lost it counts as an attempt; when
+    that was its last, the row is ``failed`` instead and is not held.
     """
-    lease = {"status": "sending", "locked_until": (now + LEASE).isoformat()}
-    pending = [str(r["id"]) for r in rows if r.get("status") == "pending"]
-    stale = [
-        str(r["id"])
-        for r in rows
-        if r.get("status") == "sending"
-        and (locked := deadlines.parse_ts(r.get("locked_until"))) is not None
-        and locked < now
-    ]
-    jobs = {}
-    if pending:
-        jobs["pending"] = lambda: (
-            (
-                client.table("discord_posts")
-                .update(lease)
-                .in_("id", pending)
-                .eq("status", "pending")
-                .execute()
-            ).data
-            or []
-        )
-    if stale:
-        jobs["stale"] = lambda: (
-            (
-                client.table("discord_posts")
-                .update(lease)
-                .in_("id", stale)
-                .eq("status", "sending")
-                .lt("locked_until", now.isoformat())
-                .execute()
-            ).data
-            or []
-        )
-    if not jobs:
-        return []
-    held = {str(r["id"]): r for answered in fan_out(jobs).values() for r in answered}
-    return [held[str(r["id"])] for r in rows if str(r["id"]) in held]
+    lease = (now + LEASE).isoformat()
+
+    def change(row: dict) -> dict:
+        if row.get("status") == "pending":
+            return {"status": "sending", "locked_until": lease}
+        attempts = int(row.get("attempts") or 0) + 1
+        if attempts >= MAX_ATTEMPTS:
+            return {
+                "status": "failed",
+                "attempts": attempts,
+                "last_error": "lease_expired",
+                "locked_until": None,
+            }
+        return {"status": "sending", "locked_until": lease, "attempts": attempts}
+
+    taken = _take(client, _claimable(rows, now), now, change)
+    return [row for row in taken if row.get("status") == "sending"]
 
 
 def claim(client, now: datetime, limit: int) -> list[dict]:
@@ -377,9 +420,6 @@ def _write(client, changes: list[tuple[dict, dict]]) -> None:
     )
 
 
-_RELEASED = {"status": "pending", "locked_until": None}
-
-
 def _after(row: dict, result: api.PostResult, now: datetime) -> dict:
     """What a posted row becomes, by Discord's answer (``gone`` is the whole team's: see
     ``deliver_due``)."""
@@ -404,7 +444,8 @@ def _after(row: dict, result: api.PostResult, now: datetime) -> dict:
 
 def _message(rows: list[dict]) -> tuple[str, list[dict], list[dict], list[dict]]:
     """``(content, posted, waiting, unshowable)`` for one team's rows: at most ``MAX_LINES``
-    lines and ``MAX_CONTENT`` characters in the message; the rest wait for a later tick."""
+    lines and ``MAX_CONTENT`` characters in the message; the rest wait for a later tick. A row
+    whose payload gives no line can never be posted."""
     lines: list[str] = []
     posted: list[dict] = []
     waiting: list[dict] = []
@@ -428,36 +469,64 @@ def _message(rows: list[dict]) -> tuple[str, list[dict], list[dict], list[dict]]
 def deliver_due(client, now: datetime, *, max_posts: int, stop_at: float) -> int:
     """Post the reminders that are due; returns how many messages were sent.
 
-    One message per team, a line per reminder. Stops starting posts at ``max_posts`` messages or
-    once the budget clock (``outbox._monotonic``) reaches ``stop_at``: what it claimed and did
-    not post goes back to ``pending``, its attempts not spent. With nothing due this is one read.
+    One message per team, a line per reminder, the team whose window ends soonest first. Nothing
+    is read once the budget clock (``outbox._monotonic``) has reached ``stop_at``, and no team is
+    started after it or after ``max_posts`` messages. A team's rows are claimed just before its
+    post, so what this run does not post is never claimed, and written right after it, so a
+    failure later in the run (which stops it) leaves that team as it is. With nothing due this is
+    one read.
     """
-    rows = claim(client, now, max_posts * MAX_LINES)
+    if max_posts <= 0 or outbox._monotonic() >= stop_at:
+        return 0
+    rows = _claimable(_due_rows(client, now, max_posts * MAX_LINES), now)
     if not rows:
         return 0
-    send, skip, connections = _checked(client, rows, now)
-    changes: list[tuple[dict, dict]] = [
-        (row, {"status": "skipped", "last_error": reason, "locked_until": None})
-        for row, reason in skip
-    ]
+
+    # What will not be posted, whatever happens next: a row whose lease was lost for the last
+    # time, and a row that is no longer true.
+    spent = [row for row in rows if _spent(row, now)]
+    send, skip, connections = _checked(client, [r for r in rows if not _spent(r, now)], now)
+    reasons = {str(row["id"]): reason for row, reason in skip}
+    if spent:
+        _hold(client, spent, now)
+    if skip:
+        _take(
+            client,
+            [row for row, _ in skip],
+            now,
+            lambda row: {
+                "status": "skipped",
+                "last_error": reasons[str(row["id"])],
+                "locked_until": None,
+            },
+        )
+
     by_team: dict[str, list[dict]] = {}
-    for row in send:  # in claim order: the team whose window ends soonest goes first
+    for row in send:  # in the read's order: the team whose window ends soonest goes first
         by_team.setdefault(str(row["project_id"]), []).append(row)
 
     sent = attempted = 0
     counts = {"sent": 0, "gone": 0, "retry": 0, "failed": 0}
     for project_id, team_rows in by_team.items():
         if attempted >= max_posts or outbox._monotonic() >= stop_at:
-            changes += [(row, _RELEASED) for row in team_rows]
+            break
+        # The lines that fit one message; the others wait, unclaimed, for a later tick.
+        _, chosen, _waiting, unshowable = _message(team_rows)
+        if unshowable:
+            _take(
+                client,
+                unshowable,
+                now,
+                lambda _row: {
+                    "status": "failed",
+                    "last_error": "bad_payload",
+                    "locked_until": None,
+                },
+            )
+        held = _hold(client, chosen, now)
+        if not held:
             continue
-        content, posted, waiting, unshowable = _message(team_rows)
-        changes += [(row, _RELEASED) for row in waiting]
-        changes += [
-            (row, {"status": "failed", "last_error": "bad_payload", "locked_until": None})
-            for row in unshowable
-        ]
-        if not posted:
-            continue
+        content, posted, _, _ = _message(held)
         connection = connections[project_id]
         attempted += 1
         result = api.execute_webhook(connection["webhook_id"], connection["webhook_token"], content)
@@ -465,19 +534,18 @@ def deliver_due(client, now: datetime, *, max_posts: int, stop_at: float) -> int
         if result.outcome == "gone":
             # The webhook must not be used again: the team's rows, these and any others still
             # queued, are skipped with the connection.
-            changes = [
-                (row, fields) for row, fields in changes if str(row["project_id"]) != project_id
-            ]
             mark_broken(client, project_id, now)
             continue
         if result.outcome == "sent":
             sent += 1
-        changes += [(row, _after(row, result, now)) for row in posted]
-    _write(client, changes)
+        # Written before the next team is posted. If this fails the run stops here: the rows stay
+        # claimed, and the tick that takes them after their lease counts the lost try.
+        _write(client, [(row, _after(row, result, now)) for row in posted])
     logger.info(
-        "discord: delivered | claimed=%d skipped=%d sent=%d gone=%d retry=%d failed=%d",
+        "discord: delivered | due=%d skipped=%d spent=%d sent=%d gone=%d retry=%d failed=%d",
         len(rows),
         len(skip),
+        len(spent),
         counts["sent"],
         counts["gone"],
         counts["retry"],
