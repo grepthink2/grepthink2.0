@@ -318,6 +318,8 @@ def plan_due(client, now: datetime, *, stop_at: float | None = None) -> int:
             "payload": r.payload,
             "due_at": _iso(r.due_at),
             "expires_at": _iso(r.expires_at),
+            "status": "pending",
+            "attempts": 0,
         }
         for r in found
     ]

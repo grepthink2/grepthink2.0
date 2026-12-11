@@ -458,6 +458,8 @@ def test_plan_queues_what_opens_in_the_next_ten_minutes(db):
         "dedupe_key": f"ta_meeting:{P1}:{SLOT1}:2026-11-10T23:00:00+00:00:hour",
         "due_at": "2026-11-10T22:00:00+00:00",
         "expires_at": "2026-11-10T23:00:00+00:00",
+        "status": "pending",
+        "attempts": 0,
         "payload": {
             "which": "hour",
             "title": "TA meeting",

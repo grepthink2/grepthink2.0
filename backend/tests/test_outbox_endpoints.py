@@ -422,6 +422,8 @@ def test_a_dispatch_sends_a_due_scheduled_invite_end_to_end(client, dispatch_on,
         "skipped": 0,
         "unavailable": False,
         "paused": False,
+        "discord_planned": 0,
+        "discord_posted": 0,
     }
     assert sorted((m.to, m.subject) for m in mail.sent) == [
         ("ann@ucsc.edu", "Welcome to CSE 115C"),
