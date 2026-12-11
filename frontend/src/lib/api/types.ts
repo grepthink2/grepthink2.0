@@ -876,6 +876,26 @@ export interface ApiCalendarFeed {
   last_fetched_at: string | null;
 }
 
+/** A reminder kind a team switches on or off for its Discord channel. */
+export type DiscordToggle = 'ta_meetings' | 'team_meetings' | 'final_review' | 'deadlines' | 'sprints';
+
+/**
+ * A team's Discord connection (GET /api/projects/{project_id}/discord). Not connected: `connected`
+ * false, `state`, `channel_url` and `connected_at` null, every toggle on. `state` turns 'broken'
+ * when Discord stops accepting posts for the channel, until the team connects again. `sending` is
+ * whether GrepThink posts reminders yet (its backend setting). A webhook gives no channel name, so
+ * `channel_url` is a link to the channel.
+ */
+export interface ApiDiscordConnection {
+  project_id: string;
+  connected: boolean;
+  state: 'active' | 'broken' | null;
+  sending: boolean;
+  channel_url: string | null;
+  connected_at: string | null;
+  toggles: Record<DiscordToggle, boolean>;
+}
+
 export interface ApiEmailPreference {
   category: string;
   /** The category's name, e.g. "Deadline reminders". */

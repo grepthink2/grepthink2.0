@@ -28,6 +28,7 @@ from app.config import settings
 from app.contact.url import router as contact_router
 from app.core.errors import install_exception_handlers
 from app.core.sentry import SentryFlushMiddleware, TracedFastAPI, init_sentry
+from app.discord.url import router as discord_router
 from app.documents.url import router as documents_router
 from app.health.url import router as health_router
 from app.institutions.url import router as institutions_router
@@ -147,6 +148,7 @@ for router in (
     schedule_router,
     office_hours_router,
     calendar_feed_router,
+    discord_router,
     search_router,
     mcp_router,
 ):
