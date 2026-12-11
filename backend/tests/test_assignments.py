@@ -549,8 +549,8 @@ def test_a_student_opens_a_tsr_with_their_teams_and_what_they_submitted(teams_db
     assert (out["id"], out["Title"], out["class_id"]) == (A_TSR, "TSR 1", CLASS)
     assert out["due_at"] == "2026-01-09T08:00:00+00:00"
     assert out["teams"] == [
-        {"id": P1, "name": "Alpha", "submitted": True},
-        {"id": other, "name": "alpha two", "submitted": False},
+        {"id": P1, "name": "Alpha", "submitted": True, "scrum_master_id": S2},
+        {"id": other, "name": "alpha two", "submitted": False, "scrum_master_id": None},
     ]
 
 
@@ -559,7 +559,7 @@ def test_a_tsr_row_without_a_team_counts_for_every_team(teams_db):
         {"id": "t-legacy", "assignment_id": A_TSR, "project_id": None, "evaluator_id": S3}
     )
     assert assignments.get_assignment(S3, A_TSR)["teams"] == [
-        {"id": P2, "name": "Beta", "submitted": True}
+        {"id": P2, "name": "Beta", "submitted": True, "scrum_master_id": None}
     ]
 
 
@@ -583,6 +583,16 @@ def test_a_tsr_takes_at_most_five_requests(teams_db):
     teams_db.reset_counter()
     assignments.get_assignment(S1, A_TSR)
     assert teams_db.executes == 5, _trace(teams_db)
+
+
+def test_each_team_names_the_scrum_master_its_tsr_opened_with(teams_db):
+    assert assignments.get_assignment(S1, A_TSR)["teams"][0]["scrum_master_id"] == S2
+    _rotate_p1_to_s1(teams_db, "2026-01-03T18:00:00+00:00")  # handed on while TSR 1 was open
+    assert assignments.get_assignment(S1, A_TSR)["teams"][0]["scrum_master_id"] == S2
+    earlier = "2025-12-20T00:00:00+00:00"  # handed on before it opened
+    teams_db.rows("scrum_master_terms")[0]["ended_at"] = earlier
+    teams_db.rows("scrum_master_terms")[1]["started_at"] = earlier
+    assert assignments.get_assignment(S1, A_TSR)["teams"][0]["scrum_master_id"] == S1
 
 
 def test_the_instructor_opens_any_status_without_teams(teams_db):

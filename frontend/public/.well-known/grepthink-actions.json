@@ -226,7 +226,7 @@
     {
       "id": "get_assignment", "title": "Open one assignment, with my teams for a TSR", "role": "student|ta|instructor",
       "method": "GET", "endpoint": "/api/assignments/{assignment_id}", "uiRoute": "/app/assignments/{assignment_id}",
-      "note": "What a deadline reminder's link opens. The class instructor gets any status; a student or TA of the class a published assignment. A draft, and an assignment in a class the caller is not in, answer 404 'Assignment not found', as a missing one does. For a TSR, teams lists the caller's teams in the class, each with whether they have submitted for it."
+      "note": "What a deadline reminder's link opens. The class instructor gets any status; a student or TA of the class a published assignment. A draft, and an assignment in a class the caller is not in, answer 404 'Assignment not found', as a missing one does. For a TSR, teams lists the caller's teams in the class, each with whether they have submitted for it and scrum_master_id: who answers its Scrum Master step (the team's scrum master when the TSR opened), or null."
     },
     {
       "id": "submit_tsr", "title": "Submit a Team Status Report about a teammate", "role": "project-member",

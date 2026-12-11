@@ -861,8 +861,9 @@ ASSIGNMENT_NOT_FOUND = "Assignment not found"
 def get_assignment(user_id: str, assignment_id: UUID) -> dict:
     """One assignment, for the page that opens it by its id (``/app/assignments/<id>``, the link
     a deadline reminder carries), with ``teams``: for a TSR, the caller's teams in its class, each
-    ``{id, name, submitted}`` (whether the caller has a TSR row for it; a row with no team counts
-    for every team), by name; ``[]`` otherwise and for the instructor.
+    ``{id, name, submitted, scrum_master_id}`` (whether the caller has a TSR row for it, a row with
+    no team counting for every team, and the TSR's scrum master on that team
+    (``app.tsr.scrum_master``), or None), by name; ``[]`` otherwise and for the instructor.
 
     Who can call: the class instructor, whatever the status; anyone enrolled in the class
     (student or TA) once it is published. Anyone else gets the 404 of an assignment that does not
@@ -882,14 +883,14 @@ def get_assignment(user_id: str, assignment_id: UUID) -> dict:
     cid = str(assignment.get("class_id"))
     is_tsr = assignment.get("assignment_type") == "tsr"
     jobs = {
-        "class": lambda: authz.load_class(client, cid),
+        "class": lambda: authz.load_class(client, cid, "id, created_by, institution_id"),
         "role": lambda: authz.get_enrollment_role(client, cid, user_id),
     }
     if is_tsr:
         jobs["teams"] = lambda: (
             (
                 client.table("project_members")
-                .select("project_id, projects(id, name, class_id)")
+                .select(f"project_id, projects(id, name, class_id, {TERMS_EMBED})")
                 .eq("user_id", user_id)
                 .execute()
             ).data
@@ -915,6 +916,7 @@ def get_assignment(user_id: str, assignment_id: UUID) -> dict:
 
     teams: list[dict] = []
     if is_tsr and not is_instructor:
+        bounds = tsr_bounds(assignment, institution_timezone(cls.get("institution_id")))
         evaluated = {
             str(r["project_id"]).lower() if r.get("project_id") else None for r in reads["tsrs"]
         }
@@ -923,7 +925,16 @@ def get_assignment(user_id: str, assignment_id: UUID) -> dict:
             if str(team.get("class_id")) != cid:
                 continue
             submitted = None in evaluated or str(team.get("id")).lower() in evaluated
-            teams.append({"id": team["id"], "name": team.get("name") or "", "submitted": submitted})
+            teams.append(
+                {
+                    "id": team["id"],
+                    "name": team.get("name") or "",
+                    "submitted": submitted,
+                    "scrum_master_id": tsr_scrum_master(
+                        team.get("scrum_master_terms") or [], *bounds
+                    ),
+                }
+            )
         teams.sort(key=lambda team: (team["name"].lower(), str(team["id"])))
     return {**{key: assignment.get(key) for key in _DETAIL_COLUMNS.split(", ")}, "teams": teams}
 
