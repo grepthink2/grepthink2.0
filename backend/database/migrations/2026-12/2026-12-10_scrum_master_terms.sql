@@ -11,7 +11,9 @@
 --     or the person deletes their terms.
 --   * The trigger function is SECURITY DEFINER: when an account is deleted, the cascade removes its
 --     memberships and the trigger runs as the role that deleted the account, which holds no
---     privileges on this table. Its search_path is pinned, and no client role may execute it.
+--     privileges on this table. Its search_path is pinned, its table names are schema-qualified,
+--     and no client role may execute it. A term is never closed before it started, so the order
+--     CHECK cannot refuse a membership write.
 --   * Backfill: each of today's scrum masters gets an open term from when they joined the team (when
 --     they took the role is recorded nowhere).
 --   * RLS on and no policies, and the browser roles get nothing (2026-09-21 lock-down): the backend
@@ -78,7 +80,10 @@ BEGIN
           OR NEW.role IS DISTINCT FROM 'scrum master'
           OR NEW.project_id IS DISTINCT FROM OLD.project_id
           OR NEW.user_id IS DISTINCT FROM OLD.user_id) THEN
-    UPDATE scrum_master_terms SET ended_at = now()
+    -- now() is when the transaction began, which can be before the term started (a promotion
+    -- that committed while this write waited on its lock, or a backfilled start): never end a
+    -- term before it started, or the order CHECK would refuse the membership write.
+    UPDATE public.scrum_master_terms SET ended_at = greatest(now(), started_at)
      WHERE project_id = OLD.project_id AND user_id = OLD.user_id AND ended_at IS NULL;
   END IF;
   -- A term starts when someone becomes the scrum master.
@@ -88,7 +93,8 @@ BEGIN
           OR OLD.role IS DISTINCT FROM 'scrum master'
           OR NEW.project_id IS DISTINCT FROM OLD.project_id
           OR NEW.user_id IS DISTINCT FROM OLD.user_id) THEN
-    INSERT INTO scrum_master_terms (project_id, user_id) VALUES (NEW.project_id, NEW.user_id);
+    INSERT INTO public.scrum_master_terms (project_id, user_id)
+    VALUES (NEW.project_id, NEW.user_id);
   END IF;
   RETURN NULL;
 END
