@@ -799,6 +799,8 @@ export interface ApiNotification {
    * document.
    * `late_window_opened`: a late window opened, or now ends later, on an assignment of a class the
    * reader is a student in (TAs set them on TSRs only); `entity_id` is the class.
+   * `scrum_master_rotation`: a sprint ended on a team the reader can change the scrum master of, and
+   * the team kept its scrum master; `entity_id` is the project.
    */
   type:
     | 'join_request'
@@ -812,6 +814,7 @@ export interface ApiNotification {
     | 'email_undeliverable'
     | 'document_finalized'
     | 'late_window_opened'
+    | 'scrum_master_rotation'
     | 'mention';
   title: string;
   body: string;

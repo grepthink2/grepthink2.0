@@ -57,7 +57,7 @@ describe('kinds', () => {
     const types: ApiNotification['type'][] = [
       'message', 'mention', 'join_request', 'join_request_unreviewed', 'join_rejected', 'project_created',
       'member_removed', 'document_finalized', 'upload_roster', 'email_undeliverable', 'complete_profile',
-      'late_window_opened',
+      'late_window_opened', 'scrum_master_rotation',
     ];
     for (const type of types) {
       expect(NOTIFICATION_KINDS[type].label).toBeTruthy();
@@ -157,8 +157,8 @@ describe('where a row opens', () => {
     }
   });
 
-  it('opens the team\'s page for an unreviewed request, a new team and a teammate who left', () => {
-    for (const type of ['join_request_unreviewed', 'project_created', 'member_removed'] as const) {
+  it('opens the team\'s page for an unreviewed request, a new team, a teammate who left and a nudge to rotate the scrum master', () => {
+    for (const type of ['join_request_unreviewed', 'project_created', 'member_removed', 'scrum_master_rotation'] as const) {
       expect(routeFor(note({ id: type, type }))).toEqual({ kind: 'page', path: '/app/projects/p1' });
     }
     expect(routeFor(note({ id: 'gone', type: 'member_removed', entity_type: null, entity_id: null, team: null }))).toBeNull();
