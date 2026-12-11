@@ -324,13 +324,14 @@ def test_a_cursor_reads_round_trip():
 def test_the_list_costs_the_reminders_the_page_and_the_count_and_one_more_for_messages(db):
     db.rows("notifications").append(_row(1, "2026-11-24T12:00:00+00:00"))
     notifications.list_notifications(ME)
-    # ME's profile and its reminder's cleanup, the classes ME owns, then the page and the count.
-    assert db.executes == 5
+    # ME's profile and its reminder's cleanup; then side by side the classes ME owns, the teams
+    # ME manages and ME's rotation nudges; then the page and the count.
+    assert db.executes == 7
 
     db.rows("notifications").append(_message(2, DM, "2026-11-24T13:00:00+00:00"))
     db.reset_counter()
     notifications.list_notifications(ME)
-    assert db.executes == 6  # and the page's conversations
+    assert db.executes == 8  # and the page's conversations
     assert [q["table"] for q in db.queries][-1] == "conversations"
 
 

@@ -453,17 +453,21 @@ def _class_has_roster(client, class_id: str) -> bool:
     return bool(res.data)
 
 
-def ensure_roster_upload_notifications(user_id: str) -> None:
+def ensure_roster_upload_notifications(user_id: str, classes: list[dict] | None = None) -> None:
     """Remind a class's instructor to upload the roster CSV for each of their classes without one.
 
     Decided by ``classes.created_by`` alone, like every other class-instructor check, never by
     ``profiles.role``: an account whose role is ``student`` can own a class, and an
-    ``instructor`` account that is only a TA or student somewhere owns none. An account that
-    owns no class costs one read.
+    ``instructor`` account that is only a TA or student somewhere owns none. An account that owns
+    no class costs one read, or none when the caller passes the classes it read (``classes``: rows
+    with ``id`` and ``name``).
     """
     client = _client()
-    classes_res = client.table("classes").select("id, name").eq("created_by", user_id).execute()
-    for cls in classes_res.data or []:
+    if classes is None:
+        classes = (
+            client.table("classes").select("id, name").eq("created_by", user_id).execute()
+        ).data or []
+    for cls in classes:
         class_id = cls["id"]
         class_name = (cls.get("name") or "").strip() or "your class"
         if _class_has_roster(client, class_id):
@@ -1078,16 +1082,22 @@ def list_notifications(
     team and actor (joined on read; ``None`` once deleted), a message row its conversation, and
     every row the messages it stands for (``message_count``, 1 when it holds none).
 
-    Every read is filtered by ``user_id``. Round trips: on the first page the two reminders as
-    before, then the page and the count together, then the page's conversations when it holds
-    messages; a later page (a ``cursor``) runs no reminders.
+    Every read is filtered by ``user_id``. Round trips: on the first page the profile reminder's
+    read and cleanup; then side by side the classes the user owns, the teams they manage and their
+    rotation nudges, which the roster reminder and the rotation nudge share (each writes only what
+    changed), and the teams of those classes when there are some; then the page and the count
+    together; then the page's conversations when it holds messages. A later page (a ``cursor``)
+    runs no reminders.
     """
     after = _decode_cursor(cursor) if cursor is not None else None
     if after is None:
         # The reminders are the first page's: they may write notifications, and both reads below
-        # must see them. A later page is the page and the count.
+        # must see them. Their reads go side by side, and one classes read serves the roster
+        # reminder and the rotation nudge. A later page is the page and the count.
         ensure_profile_completion_notification(user_id)
-        ensure_roster_upload_notifications(user_id)
+        reminder_reads = _reminder_reads(_client(), user_id)
+        ensure_roster_upload_notifications(user_id, classes=reminder_reads["classes"])
+        ensure_scrum_master_rotation_notifications(user_id, reminder_reads)
 
     client = _client()
 

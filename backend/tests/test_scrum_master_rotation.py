@@ -15,7 +15,7 @@ import pytest
 from app.core.errors import DatabaseUnavailableError
 from app.institutions import controller as institutions
 from app.notifications import controller as notifications
-from tests.conftest import UCSC_INSTITUTION
+from tests.conftest import UCSC_INSTITUTION, header_for
 from tests.fake_supabase import FakeSupabase
 
 ME = "00000000-0000-4000-8000-0000000000f1"  # TEAM's owner
@@ -347,3 +347,25 @@ def test_a_failed_teams_read_skips_the_nudge_and_never_raises(db):
     db.table = table
     _check(INSTR)
     assert _nudges(db, INSTR) == []
+
+
+def test_the_bells_first_page_shows_the_nudge(db, client):
+    res = client.get("/api/notifications", headers=header_for("ana@ucsc.edu", sub=ME))
+    assert res.status_code == 200, res.text
+    [item] = res.json()["notifications"]
+    assert (item["type"], item["title"], item["team"], item["class"]) == (
+        "scrum_master_rotation",
+        "Rotate your scrum master?",
+        {"id": TEAM, "name": "Trailhead"},
+        {"id": CLASS, "name": "CSE 115B"},
+    )
+    assert res.json()["unread_count"] == 1
+
+
+def test_a_failed_rotation_check_never_fails_the_list(db, monkeypatch):
+    def down(_institution_id):
+        raise DatabaseUnavailableError(operation="read", target="institutions")
+
+    monkeypatch.setattr(notifications, "institution_timezone", down)
+    out = notifications.list_notifications(ME)
+    assert out["notifications"] == [] and _nudges(db) == []
