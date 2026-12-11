@@ -1,3 +1,4 @@
+import { DiscordIcon } from '@components/icons/BrandIcons';
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
@@ -14,6 +15,13 @@ import { leaveSiteTo } from '@/lib/leaveSite';
 import { TOGGLES, problemOf, rememberConnectingTeam } from './discordModel';
 import './DiscordCard.scss';
 
+/** The card's heading: Discord's mark, then its name (the mark is decoration; the name is the heading's text). */
+const TITLE = (
+  <span className="discord-card__title">
+    <DiscordIcon size={18} />
+    Discord
+  </span>
+);
 const BROKEN = 'Discord stopped accepting posts for this channel. Connect again.';
 const CONNECT_FAILED = "Couldn't start connecting. Try again.";
 const SAVE_FAILED = "Couldn't save that change. Try again.";
@@ -106,7 +114,7 @@ export default function DiscordCard({ projectId }: { projectId: string }) {
 
   if (load.status === 'error') {
     return (
-      <Card className="discord-card" title="Discord">
+      <Card className="discord-card" title={TITLE}>
         <EmptyState
           variant="error"
           titleAs="p"
@@ -185,7 +193,7 @@ export default function DiscordCard({ projectId }: { projectId: string }) {
   return (
     <Card
       className="discord-card"
-      title="Discord"
+      title={TITLE}
       subtitle={active ? 'Connected' : undefined}
       actions={
         connection.connected ? (
