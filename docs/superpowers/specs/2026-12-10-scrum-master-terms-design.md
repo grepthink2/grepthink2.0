@@ -308,3 +308,24 @@ each team carries `scrum_master_id`; `view_tsr_overview` says each project does.
   A student's first page costs seven requests instead of five, in the same number of waves. The
   teams of the classes a user created are read after that wave, and only when there are some.
   Nothing the nudge reads can fail the list, the new table included.
+
+**2026-12-10, after the branch review.**
+
+- **D8, when it is due.** A hand-over counts as a rotation from the start of P's middle day (its
+  first day plus half its length, rounded down), not from the start of its last day. Class sprints
+  run Monday to Sunday and reviews fall on weekdays, so the last-day rule nudged teams that had
+  rotated at their review. A hand-over in P's first half still gets the nudge: that holder ran P.
+- **D8, once per sprint.** Two tabs that reconnect together can each write the same nudge. When a
+  team has more than one nudge from its current sprint, the next check deletes all but one (a read
+  one if there is one, else the oldest), as the profile reminder does with its duplicates.
+- **D8, the cost.** The classes read gains `end_date`. The teams of a class the user created are
+  read only until the class's last sprint week is over (`latest_sprint_end` of its `end_date`, in
+  the school's zone), so an instructor's first page stops growing with every past term. A class with
+  no end date is always read.
+- **D8, recipients: unchanged, and an accepted limit.** In a class whose teams the instructor
+  staffs, no team has an owner, Product Owner or admin, so the instructor gets one nudge per team at
+  each sprint boundary, and the bell does not fold them. They stay one per team: only the
+  instructor can change those teams' scrum masters, and each row opens its team.
+- **The form, against an older backend.** When the backend does not say who a TSR's scrum master is
+  (one deployed before this change), the form falls back to today's role, as it did before; `null`
+  still means the team had none.
