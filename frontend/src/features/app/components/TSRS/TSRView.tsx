@@ -5,7 +5,7 @@ import React, {
   useState,
 } from 'react';
 import { ChevronDown, Search, Shield, Users } from 'lucide-react';
-import { api, type ApiAssignmentTsrEntry } from '@/lib/api';
+import { api, type ApiAssignmentTsrEntry, type ApiTsrOverviewProject } from '@/lib/api';
 import StatTooltip from '@features/app/components/Project/Assign/StatTooltip';
 import NonSubmittersList from '@features/app/components/NonSubmittersList/NonSubmittersList';
 import { Badge } from '@/components/Badge/Badge';
@@ -38,20 +38,17 @@ function memberDisplayName(
   return full || email || fallback || 'Unknown';
 }
 
-function isScrumMasterRole(role?: string | null): boolean {
-  return role?.trim().toLowerCase() === 'scrum master';
-}
-
 interface MemberNameProps {
   name?: string | null;
   userId?: string;
-  scrumMasterIds: ReadonlySet<string>;
+  /** The TSR's scrum master (badged); null when it had none. */
+  scrumMasterId: string | null;
   /** The row's late mark, shown in the one cell that stands for the submission. */
   lateStatus?: ReturnType<typeof tsrLateStatus>;
 }
 
-const MemberName: React.FC<MemberNameProps> = ({ name, userId, scrumMasterIds, lateStatus }) => {
-  const isScrumMaster = Boolean(userId && scrumMasterIds.has(userId));
+const MemberName: React.FC<MemberNameProps> = ({ name, userId, scrumMasterId, lateStatus }) => {
+  const isScrumMaster = Boolean(userId) && userId === scrumMasterId;
 
   return (
     <span className="tsr-view__name-cell">
@@ -252,13 +249,12 @@ const SearchDropdown: React.FC<SearchDropdownProps> = ({
 const TSRView: React.FC<TSRViewProps> = ({ assignmentId }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
+  const [projects, setProjects] = useState<ApiTsrOverviewProject[]>([]);
   const [entries, setEntries] = useState<ApiAssignmentTsrEntry[]>([]);
   /** The assignment's deadline, which marks late submissions; null when it has none. */
   const [dueAt, setDueAt] = useState<string | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [members, setMembers] = useState<TsrViewMember[]>([]);
-  const [scrumMasterIds, setScrumMasterIds] = useState<ReadonlySet<string>>(new Set());
   /** The team (and overview entries) the member list last settled for. */
   const [membersLoadedFor, setMembersLoadedFor] = useState<{
     projectId: string;
@@ -311,7 +307,6 @@ const TSRView: React.FC<TSRViewProps> = ({ assignmentId }) => {
     setPrevProjectId(selectedProjectId);
     if (!selectedProjectId) {
       setMembers([]);
-      setScrumMasterIds(new Set());
       setFocalMemberId('');
     }
   }
@@ -340,20 +335,12 @@ const TSRView: React.FC<TSRViewProps> = ({ assignmentId }) => {
         }
         roster.sort((a, b) => a.name.localeCompare(b.name));
         setMembers(roster);
-        setScrumMasterIds(
-          new Set(
-            apiMembers
-              .filter((m) => isScrumMasterRole(m.project_role))
-              .map((m) => m.user_id),
-          ),
-        );
         setFocalMemberId(ALL_MEMBERS_ID);
         setMembersLoadedFor({ projectId: selectedProjectId, entries });
       })
       .catch(() => {
         if (cancelled) return;
         setMembers([]);
-        setScrumMasterIds(new Set());
         setMembersLoadedFor({ projectId: selectedProjectId, entries });
       });
     return () => { cancelled = true; };
@@ -367,6 +354,9 @@ const TSRView: React.FC<TSRViewProps> = ({ assignmentId }) => {
   const isOverview = focalMemberId === ALL_MEMBERS_ID;
   const focalMember = isOverview ? undefined : members.find((m) => m.id === focalMemberId);
   const selectedProject = projects.find((p) => p.id === selectedProjectId);
+  // The TSR's scrum master: who held the role when it opened (from the overview), not today's holder.
+  const scrumMasterId = selectedProject?.scrum_master_id ?? null;
+  const focalIsScrumMaster = scrumMasterId !== null && focalMemberId === scrumMasterId;
 
   const visibleRows = useMemo(() => {
     if (isOverview) {
@@ -492,7 +482,7 @@ const TSRView: React.FC<TSRViewProps> = ({ assignmentId }) => {
                   >
                     <span className="tsr-view__mode-btn-label">
                       About {focalName}
-                      {scrumMasterIds.has(focalMemberId) && (
+                      {focalIsScrumMaster && (
                         <StatTooltip label="Scrum Master">
                           <Shield size={14} className="tsr-view__sm-badge" aria-hidden />
                         </StatTooltip>
@@ -506,7 +496,7 @@ const TSRView: React.FC<TSRViewProps> = ({ assignmentId }) => {
                   >
                     <span className="tsr-view__mode-btn-label">
                       From {focalName}
-                      {scrumMasterIds.has(focalMemberId) && (
+                      {focalIsScrumMaster && (
                         <StatTooltip label="Scrum Master">
                           <Shield size={14} className="tsr-view__sm-badge" aria-hidden />
                         </StatTooltip>
@@ -569,7 +559,7 @@ const TSRView: React.FC<TSRViewProps> = ({ assignmentId }) => {
                               <MemberName
                                 name={row.evaluator_name}
                                 userId={row.evaluator_id}
-                                scrumMasterIds={scrumMasterIds}
+                                scrumMasterId={scrumMasterId}
                                 lateStatus={tsrLateStatus(row, dueAt)}
                               />
                             </td>
@@ -577,7 +567,7 @@ const TSRView: React.FC<TSRViewProps> = ({ assignmentId }) => {
                               <MemberName
                                 name={row.evaluatee_name}
                                 userId={row.evaluatee_id}
-                                scrumMasterIds={scrumMasterIds}
+                                scrumMasterId={scrumMasterId}
                               />
                             </td>
                           </>
@@ -587,7 +577,7 @@ const TSRView: React.FC<TSRViewProps> = ({ assignmentId }) => {
                             <MemberName
                               name={viewMode === 'about' ? row.evaluator_name : row.evaluatee_name}
                               userId={viewMode === 'about' ? row.evaluator_id : row.evaluatee_id}
-                              scrumMasterIds={scrumMasterIds}
+                              scrumMasterId={scrumMasterId}
                               lateStatus={tsrLateStatus(row, dueAt)}
                             />
                           </td>
