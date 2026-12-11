@@ -63,6 +63,9 @@ development reads (only the repo-root `.env` is read — see `README.md`).
 | `EMAIL_UNSUBSCRIBE_SECRET` | signs unsubscribe links (default: a key derived from `SUPABASE_JWT_SECRET`). Set it on PROD before the first reminder or digest email goes out: changing the key later — or rotating the JWT secret while relying on the default — breaks every link already sent |
 | `CALENDAR_FEED_SECRET` | optional; signs calendar subscription links (Settings → Calendar; default: a key derived from `SUPABASE_JWT_SECRET`). Changing it — or rotating the JWT secret while relying on the default — stops every calendar link already handed out, and each person has to create theirs again |
 | `EMAIL_DEADLINE_REMINDERS` | optional, default off; `1` turns on the deadline reminders: the dispatch tick emails each student who has not submitted a TSR, feedback form or interest form at 9 AM school time on the day it closes, and before a late window closes. Off again, it queues none and skips any still queued. See **Email delivery** before turning it on |
+| `DISCORD_CLIENT_ID` `DISCORD_CLIENT_SECRET` | optional; the Discord application's client id and secret (see **Discord**). With either unset the feature is off: no Discord card on a team's page, and its routes answer 404 |
+| `DISCORD_STATE_SECRET` | optional; signs the `state` of a Discord install, which lives ten minutes (default: a key derived from `SUPABASE_JWT_SECRET`). Changing it only fails the installs in progress |
+| `DISCORD_REMINDERS` | optional, default off; `1` turns on the reminder posts to connected channels. Off again, the dispatch tick plans and posts none, and what is still queued is dropped as its window passes. See **Discord** before turning it on |
 | `EMAIL_MESSAGE_DIGESTS` | optional, default off; `1` turns on the unread message digests: at most one a day to someone whose unread messages have waited over an hour, between 8 AM and 9 PM their time. Off again, as above |
 | `PUBLIC_API_URL` | this API's public URL (`https://api.grepthink2.com`), for the one-click `List-Unsubscribe` header and the scrum board MCP connector's address (`<url>/mcp`). **Required for the connector:** without it `/mcp` answers 503 on Vercel. Must be the same host as the frontend's `VITE_API_URL`, which the board's "Connect an AI assistant" note shows. The connector issues its own tokens: keep Supabase's OAuth server (Authentication → OAuth server) **off** on DEV and PROD; a token it issued could change a student's password through Supabase Auth |
 | `SENTRY_DSN` | optional; turns on error reporting to Sentry (see **Error tracking**). Unset means off |
@@ -242,6 +245,37 @@ skipped ("turned off"). Watch them with `SELECT kind, status, last_error, count(
 WHERE kind IN ('deadline_reminder', 'message_digest') GROUP BY 1, 2, 3;` — a student's several reminders
 of one run go out as one email, so the others read `skipped` with `sent with <row id>`, and rows read
 `pending` with `waiting for <row id>` or `quiet hours` while they wait.
+
+## Discord
+
+A team connects one channel of its own Discord server from the team's page and gets its reminders there
+(`app/discord/`, `docs/agents/discord.md`). Each environment needs a Discord application of its own,
+created by hand:
+
+1. Apply `backend/database/migrations/2026-12/2026-12-10_discord_connections.sql` (DEV, then PROD).
+   Until the tables exist the Discord routes answer a database error and the tick's Discord steps do
+   nothing.
+2. In Discord's developer portal, create an application. Under **OAuth2**, add the redirect address
+   `<FRONTEND_URL>/app/discord/callback`, exactly as the backend's `FRONTEND_URL` spells it (on PROD
+   the canonical `www` host, since the apex redirects there; `http://localhost:5173/app/discord/callback`
+   for a local backend). It needs no bot, and no privileged intent. The install asks for the scopes
+   `webhook.incoming applications.commands`.
+3. Set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` on the backend project and redeploy. `FRONTEND_URL`
+   must be the address of step 2: the backend builds the redirect address from it (from the first
+   `CORS_ORIGINS` entry when it is unset), and Discord refuses one that differs by a character. The
+   card now shows on a team's page for its members, who can connect a channel and send the test message.
+4. Turn the reminders on with `DISCORD_REMINDERS=1` only once the `pg_cron` dispatch schedule runs and
+   `EMAIL_DISPATCH_SECRET` is set (**Email delivery**, steps 3 and 4). The reminders are planned and
+   posted on the dispatch tick: an hour-before reminder has an hour to go out, and without the schedule
+   the in-process loop runs only while a request keeps an instance awake, so a reminder would go
+   whenever the next request came, or not at all. The card says "Reminders are not being sent yet."
+   until the setting is on.
+
+To stop the posts at once, turn `DISCORD_REMINDERS` off. Watch them with `SELECT kind, status,
+last_error, count(*) FROM discord_posts GROUP BY 1, 2, 3;` (`skipped` rows say why: `toggle_off`,
+`changed`, `expired`, `class_closed`, `not_connected`, `connection_broken`), and broken connections with
+`SELECT project_id, broken_at FROM discord_connections WHERE state = 'broken';`. Never select
+`webhook_token` into a log, a ticket or a chat: whoever holds it can post to that team's channel.
 
 ## Error tracking (Sentry)
 
