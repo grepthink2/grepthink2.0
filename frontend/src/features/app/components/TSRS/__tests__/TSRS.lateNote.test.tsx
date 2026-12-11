@@ -126,7 +126,7 @@ describe('TSRS submission window', () => {
         { user_id: 'teammate', email: 'teammate@ucsc.edu', project_role: 'member' },
       ],
     });
-    renderForm(ASSIGNMENT, onTime);
+    renderForm({ ...ASSIGNMENT, scrumMasterId: 'me' }, onTime);
     expect(await screen.findByText('This assignment is closed')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next' })); // team feedback, prefilled

@@ -46,12 +46,18 @@ function instructorPath(detail: ApiAssignmentDetail): string {
 
 /**
  * The team a TSR is for: the one the opened row named, else the first the caller has not submitted
- * for, else their first. With none (the instructor previewing), the row's label alone.
+ * for, else their first, with the TSR's scrum master on it. With none (the instructor previewing),
+ * the row's label alone, and no scrum master.
  */
-function teamFor(teams: ApiAssignmentTeam[], state: AssignmentDetailState): { id: string; name: string } {
+function teamFor(
+  teams: ApiAssignmentTeam[],
+  state: AssignmentDetailState,
+): { id: string; name: string; scrumMasterId: string | null } {
   const chosen =
     teams.find((team) => team.id === state.projectId) ?? teams.find((team) => !team.submitted) ?? teams[0];
-  return chosen ? { id: chosen.id, name: chosen.name } : { id: state.projectId ?? '', name: state.projectName ?? '' };
+  return chosen
+    ? { id: chosen.id, name: chosen.name, scrumMasterId: chosen.scrum_master_id ?? null }
+    : { id: state.projectId ?? '', name: state.projectName ?? '', scrumMasterId: null };
 }
 
 /**
@@ -165,6 +171,7 @@ const AssignmentDetail: React.FC = () => {
     name,
     dueDate,
     projectName: team.name,
+    scrumMasterId: team.scrumMasterId,
     projectId: team.id,
     dueAt,
     openDate,

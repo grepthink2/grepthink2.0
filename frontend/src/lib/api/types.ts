@@ -620,6 +620,8 @@ export interface ApiAssignmentTeam {
   id: string;
   name: string;
   submitted: boolean;
+  /** Who answers this TSR's Scrum Master step on this team: its scrum master when the TSR opened; null when it had none. Missing from older backends. */
+  scrum_master_id?: string | null;
 }
 
 /**
