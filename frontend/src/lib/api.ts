@@ -18,6 +18,7 @@ import { notificationsApi } from './api/notifications';
 import { interestApi } from './api/interest';
 import { staffingApi } from './api/staffing';
 import { scheduleApi } from './api/schedule';
+import { officeHoursApi } from './api/officeHours';
 import { scrumApi } from './api/scrum';
 import { documentsApi } from './api/documents';
 import { analyticsApi } from './api/analytics';
@@ -41,6 +42,7 @@ export const api = {
   ...interestApi,
   ...staffingApi,
   ...scheduleApi,
+  ...officeHoursApi,
   ...scrumApi,
   ...documentsApi,
   ...analyticsApi,

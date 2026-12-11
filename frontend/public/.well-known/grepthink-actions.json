@@ -115,6 +115,11 @@
       "method": "GET", "endpoint": "/api/projects?class_id={class_id}", "uiRoute": "/app/projects | /app/browse-projects"
     },
     {
+      "id": "get_project", "title": "Open a project", "role": "student|ta|instructor",
+      "method": "GET", "endpoint": "/api/projects/{project_id}", "uiRoute": "/app/projects/{projectId}",
+      "note": "Returns {project}: the project's row plus user_role, the caller's role on the team (null when they are not on it, or are on it with no role); sentiment is null for everyone but the class instructor. The class instructor and anyone enrolled in the class, student or TA, read it; everyone else 403 'You do not have access to this class', and a project that does not exist is 404."
+    },
+    {
       "id": "edit_project", "title": "Edit a project", "role": "owner|product owner|admin|instructor",
       "method": "PATCH", "endpoint": "/api/projects/{project_id}",
       "params": {"name": "string", "description": "string (markdown)", "team_size": "int", "image_url": "string", "sponsor_*": "string"}, "multiStep": true
@@ -128,11 +133,12 @@
       "id": "request_join_project", "title": "Request to join a project", "role": "student",
       "method": "POST", "endpoint": "/api/projects/request-join",
       "params": {"project_id": "uuid!", "message": "string"},
-      "note": "The student stays on their current team while the request is pending; acceptance moves them out of any other team in the class and tells its product owner."
+      "note": "Answers the request as saved: {id, project_id, user_id, request_status: 'pending', invited_by: null, message (the note)}. Only someone enrolled in the project's class may ask (403 'You are not enrolled in this class' otherwise). The student stays on their current team while the request is pending; acceptance moves them out of any other team in the class and tells its product owner, and is refused (400 'User is not enrolled in this class') if their enrollment ended meanwhile."
     },
     {
-      "id": "accept_join_request", "title": "Accept a join request", "role": "owner|product owner|admin|instructor",
-      "method": "POST", "endpoint": "/api/projects/accept-request", "params": {"request_id": "uuid!", "user_id": "uuid!"}
+      "id": "accept_join_request", "title": "Accept a join request or a team invitation", "role": "owner|product owner|admin|instructor|student",
+      "method": "POST", "endpoint": "/api/projects/accept-request", "params": {"request_id": "uuid!", "user_id": "uuid!"},
+      "note": "A student's request is accepted by the class instructor or the team's owner, Product Owner or admin; a team invitation by the student invited. Answers the new membership {project_id, user_id, role}: role is 'scrum master' when the team had none, else 'member'. 400 'User is not enrolled in this class' when the student's enrollment ended after the request or invitation."
     },
     {
       "id": "reject_join_request", "title": "Reject a join request", "role": "owner|product owner|admin|instructor",
@@ -141,7 +147,12 @@
     {
       "id": "add_project_member", "title": "Add a member / invite to team", "role": "owner|product owner|admin|instructor",
       "method": "POST", "endpoint": "/api/projects/{project_id}/members",
-      "params": {"user_id": "uuid!", "role": "string"}, "note": "Instructor adds immediately; owner/PO/admin create a pending invite."
+      "params": {"user_id": "uuid!", "role": "string"}, "note": "The class instructor adds the user with role immediately, or changes the role of someone already on the team; a team has one owner, Product Owner and Scrum Master, so naming one makes the previous holder a member. An owner, Product Owner or admin only invites a newcomer as a member (the invitee accepts with accept_join_request): any other role answers 403 'Only the class instructor can add someone with a role other than member', and someone already on the team 400 'This user is already a member of this project' (roles change through assign_product_owner, assign_scrum_master and assign_admin). Answers the membership as saved, {project_id, user_id, role} (a member added to a team with no Scrum Master becomes 'scrum master'), or for an invitation the invitation itself, {id, project_id, user_id, request_status: 'pending', invited_by}. role is one of owner, product owner, scrum master, admin, member (default member; anything else 400 'Invalid project role'). The user must be enrolled in the project's class: 400 'User is not enrolled in this class' otherwise, the same answer as for an id with no account."
+    },
+    {
+      "id": "list_project_members", "title": "List a project's members", "role": "instructor|ta|student",
+      "method": "GET", "endpoint": "/api/projects/{project_id}/members",
+      "note": "Returns {members}: each {user_id, email, project_role, joined_at, first_name, last_name, linkedin, github, image_url}, plus edu_email for the class instructor, the class's TAs and the caller's own row. The class instructor and anyone enrolled in the class read it; everyone else 403, and a project that does not exist is 404."
     },
     {
       "id": "remove_project_member", "title": "Remove a project member", "role": "instructor",
@@ -215,14 +226,14 @@
     {
       "id": "get_assignment", "title": "Open one assignment, with my teams for a TSR", "role": "student|ta|instructor",
       "method": "GET", "endpoint": "/api/assignments/{assignment_id}", "uiRoute": "/app/assignments/{assignment_id}",
-      "note": "What a deadline reminder's link opens. The class instructor gets any status; a student or TA of the class a published assignment. A draft, and an assignment in a class the caller is not in, answer 404 'Assignment not found', as a missing one does. For a TSR, teams lists the caller's teams in the class, each with whether they have submitted for it."
+      "note": "What a deadline reminder's link opens. The class instructor gets any status; a student or TA of the class a published assignment. A draft, and an assignment in a class the caller is not in, answer 404 'Assignment not found', as a missing one does. For a TSR, teams lists the caller's teams in the class, each with whether they have submitted for it and scrum_master_id: who answers its Scrum Master step (the team's scrum master when the TSR opened), or null."
     },
     {
       "id": "submit_tsr", "title": "Submit a Team Status Report about a teammate", "role": "project-member",
       "method": "POST", "endpoint": "/api/tsrs",
       "params": {"project_id": "uuid!", "evaluatee_id": "uuid!", "percent_contribution": "int!", "positive_feedback": "string!", "constructive_feedback": "string", "scrum_master_tickets": "string", "scrum_master_assessment": "string", "scrum_master_notes": "string", "week": "int", "assignment_id": "uuid"},
       "uiRoute": "/app/assignments/{id}", "multiStep": true,
-      "note": "403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
+      "note": "403 'Not a member of this project' unless the caller is on the team; 400 'That person is not on this team' when the evaluatee is not (a self-review is fine); 403 'Only this TSR's scrum master can answer the Scrum Master step' when any scrum_master_* field, an empty string too, comes from anyone but the TSR's scrum master (get_assignment's scrum_master_id for the team; without assignment_id, today's scrum master). 403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
     },
     {
       "id": "submit_feedback", "title": "Submit a feedback survey", "role": "student",
@@ -232,7 +243,8 @@
     },
     {
       "id": "view_tsr_overview", "title": "View TSR responses for an assignment", "role": "instructor",
-      "method": "GET", "endpoint": "/api/assignments/{assignment_id}/tsr-overview", "uiRoute": "/app/modules/tsr/{id}"
+      "method": "GET", "endpoint": "/api/assignments/{assignment_id}/tsr-overview", "uiRoute": "/app/modules/tsr/{id}",
+      "note": "Each project carries scrum_master_id: the team's scrum master when the TSR opened (who answered its Scrum Master step), or null."
     },
 
     {
@@ -258,7 +270,8 @@
     },
     {
       "id": "staffing_assign", "title": "Assign a student to a project", "role": "instructor",
-      "method": "POST", "endpoint": "/api/staffing/{class_id}/assign", "params": {"user_id": "uuid!", "project_id": "uuid!"}, "uiRoute": "/app/assign-projects"
+      "method": "POST", "endpoint": "/api/staffing/{class_id}/assign", "params": {"user_id": "uuid!", "project_id": "uuid!"}, "uiRoute": "/app/assign-projects",
+      "note": "Moves the student onto the project from any other team of theirs in the class. Answers {project_id, user_id, role, previous_project_ids}: the membership as saved ('scrum master' when the team had none) and the teams they left (empty when they were already on this one, which changes nothing). The student must be enrolled in the class: 400 'User is not enrolled in this class' otherwise, the same answer as for an id with no account."
     },
     {
       "id": "staffing_unassign", "title": "Unassign a student from a project", "role": "instructor",
@@ -332,18 +345,54 @@
     {
       "id": "set_project_meeting", "title": "Set a project's Zoom link + meeting slot", "role": "instructor|meeting-ta",
       "method": "PATCH", "endpoint": "/api/projects/{project_id}/meeting",
-      "params": {"zoom_url": "string", "meeting_day": "weekday", "meeting_time": "string"}, "multiStep": true
+      "params": {"zoom_url": "a full http(s):// link ('' clears it)", "meeting_day": "weekday", "meeting_time": "string"}, "multiStep": true,
+      "note": "Answers the slot itself. A link that is not a full http(s) address is a 422."
     },
     {
       "id": "view_ta_schedule", "title": "View weekly TA meeting schedule", "role": "instructor|ta|student",
       "method": "GET", "endpoint": "/api/classes/{class_id}/ta-schedule?week={week}", "uiRoute": "/app/ta-meetings"
     },
     {
-      "id": "view_schedule", "title": "Show my schedule in a class: TA meetings, team meetings, final reviews, deadlines and sprint edges", "role": "any",
+      "id": "view_schedule", "title": "Show my schedule in a class: TA meetings, team meetings, final reviews, office hours, deadlines and sprint edges", "role": "any",
       "method": "GET", "endpoint": "/api/schedule?class_id={class_id}&from={from}&to={to}",
       "params": {"class_id": "uuid! (query — a class the caller teaches or is enrolled in)", "from": "datetime! (query — ISO instant with an offset)", "to": "datetime! (query — after from, at most 42 days later)"},
       "uiRoute": "/app/home",
       "note": "Answers {lens, items}: what the caller's role in the class (student, ta, instructor) sees. 422 for a range without an offset, backwards, or over 42 days."
+    },
+    {
+      "id": "list_office_hours", "title": "List a class's office hours", "role": "any",
+      "method": "GET", "endpoint": "/api/classes/{class_id}/office-hours",
+      "uiRoute": "/app/home",
+      "note": "Answers {office_hours}: every host's weekly slot in the class (the instructor's and the TAs'), by day and time, each with its host, its campus start_time (HH:MM), its meetings from today through the term's last day ({day, starts_at, ends_at, cancelled}) and its cancelled_days from today on. The class instructor or anyone enrolled; anyone else gets 403."
+    },
+    {
+      "id": "create_office_hours", "title": "Post weekly office hours", "role": "ta|instructor",
+      "method": "POST", "endpoint": "/api/classes/{class_id}/office-hours",
+      "params": {"day_of_week": "enum(monday|tuesday|wednesday|thursday|friday|saturday|sunday)!", "start_time": "string! (HH:MM, campus time)", "duration_minutes": "int (15-240, default 60)", "location": "string (room, <= 120)", "zoom_url": "string (https link, <= 500)", "note": "string (<= 500)"},
+      "uiRoute": "/app/home → Schedule → Office hours",
+      "multiStep": true,
+      "note": "The caller hosts them: the class instructor or a class TA. A room or a Zoom link is required (422). At most 10 per host and class (409). Answers 201 with the slot."
+    },
+    {
+      "id": "update_office_hours", "title": "Change your office hours", "role": "ta|instructor",
+      "method": "PATCH", "endpoint": "/api/office-hours/{office_hour_id}",
+      "params": {"day_of_week": "enum(monday|...|sunday)", "start_time": "string (HH:MM, campus time)", "duration_minutes": "int (15-240)", "location": "string (null or blank clears)", "zoom_url": "string (null or blank clears)", "note": "string (null or blank clears)"},
+      "uiRoute": "/app/home → Schedule → Office hours",
+      "multiStep": true,
+      "note": "The host only. A new day of the week drops the cancelled dates from today on. The slot must keep a room or a Zoom link (422). A slot of a class the caller is not in is 404."
+    },
+    {
+      "id": "delete_office_hours", "title": "Remove office hours", "role": "ta|instructor",
+      "method": "DELETE", "endpoint": "/api/office-hours/{office_hour_id}",
+      "uiRoute": "/app/home → Schedule → Office hours",
+      "note": "The host, or the class instructor for a TA's. Answers 204. A slot of a class the caller is not in is 404."
+    },
+    {
+      "id": "set_office_hours_cancellations", "title": "Call off or restore single weeks of office hours", "role": "ta|instructor",
+      "method": "PUT", "endpoint": "/api/office-hours/{office_hour_id}/cancellations",
+      "params": {"days": "date[]! (YYYY-MM-DD, campus calendar; the full set of cancelled days from today on)"},
+      "uiRoute": "/app/home → Schedule → Office hours → Cancel dates",
+      "note": "The host only. Each day must be one of the slot's meetings from today through the term's last day (422 otherwise); a day left out is restored, and earlier days are left as they were. Answers the slot."
     },
     {
       "id": "mark_attendance", "title": "Mark one member present/late/absent", "role": "instructor|meeting-ta",
@@ -398,6 +447,56 @@
       "id": "update_email_preferences", "title": "Turn reminder or digest emails on or off", "role": "any",
       "method": "PUT", "endpoint": "/api/email/preferences",
       "params": {"preferences": "object<enum(reminders|digests), boolean>!"}, "uiRoute": "/app/settings/email"
+    },
+    {
+      "id": "get_calendar_feed", "title": "Show my calendar subscription link", "role": "any",
+      "method": "GET", "endpoint": "/api/calendar/feed", "uiRoute": "/app/settings/calendar",
+      "note": "Answers {enabled, path, last_fetched_at}. path (/api/calendar/<token>.ics, on the API's origin) is null while the link is off; last_fetched_at is when a calendar app last read it (written at most once an hour), null before then. The link is private: whoever holds it reads the calendar without signing in."
+    },
+    {
+      "id": "create_calendar_feed", "title": "Create or reset my calendar subscription link", "role": "any",
+      "method": "POST", "endpoint": "/api/calendar/feed", "uiRoute": "/app/settings/calendar",
+      "note": "Turns the link on, or replaces it: the old link stops working at once. The feed holds the TA meetings, team meetings, final reviews and office hours the caller sees on Home, for every active class, from 30 days back. Answers {enabled, path, last_fetched_at}."
+    },
+    {
+      "id": "delete_calendar_feed", "title": "Turn off my calendar subscription link", "role": "any",
+      "method": "DELETE", "endpoint": "/api/calendar/feed", "uiRoute": "/app/settings/calendar",
+      "note": "The link stops working; calendars subscribed to it stop updating. Answers 204."
+    },
+    {
+      "id": "get_discord_connection", "title": "Show a team's Discord connection", "role": "project-member",
+      "method": "GET", "endpoint": "/api/projects/{project_id}/discord", "uiRoute": "/app/projects/{projectId}",
+      "note": "Answers {project_id, connected, state (active|broken, null while not connected), sending, channel_url, connected_at, toggles {ta_meetings, team_meetings, final_review, deadlines, sprints}}. sending is whether GrepThink posts reminders yet. Never the channel's webhook. Team members only: class staff who are not on the team get 403, and a team that does not exist is 404. Every Discord route answers 404 while the feature is off."
+    },
+    {
+      "id": "authorize_discord", "title": "Start connecting a team to a Discord channel", "role": "project-member",
+      "method": "POST", "endpoint": "/api/projects/{project_id}/discord/authorize", "uiRoute": "/app/projects/{projectId}",
+      "rateLimit": "10/min per user", "multiStep": true,
+      "note": "Answers {url}: Discord's install screen, where the person picks a channel of their server. Discord then returns the browser to /app/discord/callback, which finishes the install. The link is good for ten minutes and only for the person who asked."
+    },
+    {
+      "id": "connect_discord", "title": "Finish connecting a team to a Discord channel", "role": "project-member",
+      "method": "POST", "endpoint": "/api/discord/connections", "uiRoute": "/app/discord/callback",
+      "params": {"code": "string! (from Discord's return)", "state": "string! (from Discord's return)"},
+      "rateLimit": "10/min per user", "multiStep": true,
+      "note": "The team comes from the signed state, and the answer names it (project_id); the caller must be the person who started and still on that team. Answers 201 with the connection, as get_discord_connection does. 400 'This Discord link has expired. Start again from your team's page.' for a wrong, expired or other person's state; 400 'Discord did not accept the connection. Start again from your team's page.' for a code Discord refuses (a reloaded callback); 409 'That channel is already connected to another team.'; 503 while Discord is not answering. Connecting a team that is already connected replaces its channel and keeps its toggles."
+    },
+    {
+      "id": "update_discord_toggles", "title": "Choose which reminders a team's Discord channel gets", "role": "project-member",
+      "method": "PATCH", "endpoint": "/api/projects/{project_id}/discord", "uiRoute": "/app/projects/{projectId}",
+      "params": {"toggles": "object<enum(ta_meetings|team_meetings|final_review|deadlines|sprints), boolean>!"},
+      "note": "A kind not named stays as it is. TA meetings and team meetings are posted 1 hour before; the final review at 9 AM school time the day before and 1 hour before; deadlines at 9 AM on the last day; sprint start and end at 9 AM that day. Answers the connection. 409 'Connect Discord first.' when the team is not connected."
+    },
+    {
+      "id": "disconnect_discord", "title": "Disconnect a team from its Discord channel", "role": "project-member",
+      "method": "DELETE", "endpoint": "/api/projects/{project_id}/discord", "uiRoute": "/app/projects/{projectId}",
+      "note": "Answers 204. Nothing more is posted to the channel, and reminders still queued for it are dropped."
+    },
+    {
+      "id": "send_discord_test", "title": "Post a test message to a team's Discord channel", "role": "project-member",
+      "method": "POST", "endpoint": "/api/projects/{project_id}/discord/test", "uiRoute": "/app/projects/{projectId}",
+      "rateLimit": "10/min per user",
+      "note": "Posts 'GrepThink is connected to this channel.' and answers {sent: true}, whether or not reminders are being sent yet. 409 'Connect Discord first.' when the team is not connected; 409 'Discord stopped accepting posts for this channel. Connect again.' when the integration was removed in Discord (the connection is then broken); 502 when Discord does not take the message."
     },
 
     {

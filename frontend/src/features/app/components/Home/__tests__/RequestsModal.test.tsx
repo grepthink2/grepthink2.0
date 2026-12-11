@@ -81,7 +81,7 @@ describe('RequestsModal', () => {
   it('clears the error when the action is retried', async () => {
     vi.mocked(api.acceptProjectJoinRequest)
       .mockRejectedValueOnce(new Error('Request failed'))
-      .mockResolvedValue({ message: 'Request accepted', user_id: 'user-2' });
+      .mockResolvedValue({ project_id: 'project-1', user_id: 'user-2', role: 'member' });
     const user = userEvent.setup();
     render(requestsModal(true));
     await failAction(user, 'Accept');

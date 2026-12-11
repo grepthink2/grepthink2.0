@@ -11,6 +11,11 @@ BaseHTTPMiddleware sends the whole body before its empty closing chunk. The deli
 execute ``app/main.py`` afresh with a fake DSN and a transport that records instead of
 sending, then drive the app the way an ASGI server does, noting when the response starts
 and when it completes.
+
+Traces are opt-in (``SENTRY_TRACES_SAMPLE_RATE``). The recording transport keeps span items
+too, and the traced tests switch off the SDK's span batching thread, so a request's spans
+reach the transport only through the flush under test: the timeline then shows whether a
+traced response's last bytes waited for its spans.
 """
 
 from __future__ import annotations
@@ -18,37 +23,62 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import importlib.util
+import inspect
 import json
 import logging
+from pathlib import Path
 
+import httpx
 import pytest
 import sentry_sdk
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, HTTPException, Response
+from fastapi.responses import FileResponse, StreamingResponse
+from sentry_sdk._span_batcher import SpanBatcher
 from sentry_sdk.transport import Transport
 
 import app.core.sentry as sentry_module
 import app.main as main_module
-from app.core.sentry import SentryFlushMiddleware, before_send, init_sentry
+from app.core.sentry import (
+    SentryFlushMiddleware,
+    TracedFastAPI,
+    before_send,
+    before_send_span,
+    init_sentry,
+    sample_request,
+    traces_sample_rate,
+)
 from tests.conftest import make_token
 
 FAKE_DSN = "https://public@example.invalid/1"
 COMMIT_SHA = "0123456789abcdef0123456789abcdef01234567"
 
+SUPABASE_REST = "https://test.supabase.co/rest/v1/profiles"
+SERVICE_KEY = make_token(sub="service-role")  # JWT-shaped, like Supabase's legacy keys
+# An incoming trace header that says "sampled", for a trace this backend never started.
+FORGED_TRACE_ID = "0123456789abcdef0123456789abcdef"
+FORGED_SENTRY_TRACE = f"{FORGED_TRACE_ID}-0123456789abcdef-1".encode()
+
 
 class RecordingTransport(Transport):
-    """Keeps error events instead of sending them; notes events and flushes on a timeline."""
+    """Keeps events and spans instead of sending them; notes them and flushes on a timeline."""
 
-    def __init__(self, timeline: list[str]) -> None:
-        super().__init__()
+    def __init__(self, timeline: list[str], options: dict | None = None) -> None:
+        super().__init__(options)
         self.timeline = timeline
         self.events: list[dict] = []
+        self.spans: list[dict] = []
 
     def capture_envelope(self, envelope) -> None:
         event = envelope.get_event()
         if event is not None:
             self.events.append(event)
             self.timeline.append("event")
+        spans = [
+            s for item in envelope.items if item.type == "span" for s in item.payload.json["items"]
+        ]
+        if spans:
+            self.spans.extend(spans)
+            self.timeline.append("spans")
 
     def flush(self, timeout, callback=None) -> None:
         self.timeline.append("flush")
@@ -108,8 +138,26 @@ def main_app_with_sentry() -> FastAPI:
         def fine():
             return {"ok": True}
 
-        for endpoint in (boom, unavailable, logged, streamed, fine):
+        def probe(item_id: str):
+            # An outgoing call shaped like a Supabase query: its span must carry neither the
+            # query nor the keys.
+            with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))) as c:
+                c.get(
+                    SUPABASE_REST,
+                    params={"select": "*", "email": "eq.jane.doe@ucsc.edu"},
+                    headers={"apikey": SERVICE_KEY, "Authorization": f"Bearer {SERVICE_KEY}"},
+                )
+            return {"ok": True}
+
+        def empty():
+            return Response(status_code=204)
+
+        def file():
+            return FileResponse(Path(__file__))
+
+        for endpoint in (boom, unavailable, logged, streamed, fine, empty, file):
             main.app.add_api_route(f"/{endpoint.__name__}", endpoint, methods=["GET"])
+        main.app.add_api_route("/api/probe/{item_id}", probe, methods=["GET"])
         _get(main.app, "/fine", [])  # build the routes now rather than in the first test
     _stop_sentry()
     return main.app
@@ -127,10 +175,58 @@ def sentry_app(
     return main_app_with_sentry, transport
 
 
+@pytest.fixture
+def traced_app(
+    main_app_with_sentry, monkeypatch, stop_sentry
+) -> tuple[FastAPI, RecordingTransport]:
+    """That app with every routed request traced, sending to a fresh recording transport.
+
+    The SDK's span batcher sends a finished trace from its own thread as well; that loop is
+    switched off here, so spans reach the transport only through the flush under test.
+    """
+    monkeypatch.setattr(SpanBatcher, "_flush_loop", lambda self: None)
+    monkeypatch.setenv("SENTRY_DSN", FAKE_DSN)
+    monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", "1")
+    transport = RecordingTransport([])
+    assert init_sentry(transport=transport) is True
+    return main_app_with_sentry, transport
+
+
+def _attr(span: dict, name: str):
+    """An attribute's value as sent: each one travels as ``{"type": ..., "value": ...}``."""
+    return span.get("attributes", {}).get(name, {}).get("value")
+
+
+def _segments(transport: RecordingTransport) -> list[dict]:
+    return [span for span in transport.spans if span.get("is_segment")]
+
+
 def _get(app: FastAPI, path: str, timeline: list[str]) -> tuple[int, bytes]:
     """GET ``path`` as an ASGI server would, noting on ``timeline`` when the response starts and completes."""
+    return _request(app, path, timeline)
+
+
+def _request(
+    app: FastAPI,
+    path: str,
+    timeline: list[str],
+    *,
+    method: str = "GET",
+    query: bytes = b"",
+    headers: tuple[tuple[bytes, bytes], ...] = (),
+    extensions: dict | None = None,
+    note_body: bool = False,
+) -> tuple[int, bytes]:
+    """Send a request as an ASGI server would, noting when the response starts and completes.
+
+    With ``note_body``, every chunk that carries bytes is noted as ``"body"`` too, and so is
+    an ``http.response.pathsend`` message, which also completes the response.
+    """
     status: list[int] = []
     body = bytearray()
+    request_headers = list(headers)
+    if not any(name == b"host" for name, _ in request_headers):
+        request_headers.insert(0, (b"host", b"testserver"))
 
     async def serve() -> None:
         finished = asyncio.Event()
@@ -150,24 +246,34 @@ def _get(app: FastAPI, path: str, timeline: list[str]) -> tuple[int, bytes]:
                 timeline.append("response started")
             elif message["type"] == "http.response.body":
                 body.extend(message.get("body", b""))
+                if note_body and message.get("body"):
+                    timeline.append("body")
                 if not message.get("more_body", False):
                     timeline.append("response complete")
                     finished.set()
+            elif message["type"] == "http.response.pathsend":
+                body.extend(Path(message["path"]).read_bytes())
+                if note_body:
+                    timeline.append("body")
+                timeline.append("response complete")
+                finished.set()
 
         scope = {
             "type": "http",
             "asgi": {"version": "3.0"},
             "http_version": "1.1",
-            "method": "GET",
+            "method": method,
             "scheme": "http",
             "path": path,
             "raw_path": path.encode(),
-            "query_string": b"",
+            "query_string": query,
             "root_path": "",
-            "headers": [(b"host", b"testserver")],
+            "headers": request_headers,
             "client": ("127.0.0.1", 50000),
             "server": ("testserver", 80),
         }
+        if extensions is not None:
+            scope["extensions"] = extensions
         # Starlette re-raises an unhandled error after sending its 500, for the server to log.
         with contextlib.suppress(RuntimeError):
             await app(scope, receive, send)
@@ -412,3 +518,472 @@ def test_before_send_copes_with_unexpected_shapes():
     scrubbed = before_send(event, {})
 
     assert "jane.doe@ucsc.edu" not in repr(scrubbed)
+
+
+# --------------------------------------------------------------------------------- traces
+
+
+@pytest.mark.parametrize(
+    ("raw", "rate", "warns"),
+    [
+        (None, 0.0, False),
+        ("", 0.0, False),
+        ("  ", 0.0, False),
+        ("0", 0.0, False),
+        ("abc", 0.0, True),
+        ("nan", 0.0, True),
+        ("inf", 0.0, True),
+        ("-0.1", 0.0, True),
+        ("1.01", 0.0, True),
+        ("0.2", 0.2, False),
+        (" 1 ", 1.0, False),
+    ],
+)
+def test_the_traces_sample_rate_is_off_unless_it_is_a_number_from_0_to_1(
+    monkeypatch, caplog, raw, rate, warns
+):
+    if raw is None:
+        monkeypatch.delenv("SENTRY_TRACES_SAMPLE_RATE", raising=False)
+    else:
+        monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", raw)
+
+    with caplog.at_level(logging.WARNING, logger="app.core.sentry"):
+        assert traces_sample_rate() == rate
+
+    warnings = [r for r in caplog.records if r.name == "app.core.sentry"]
+    assert len(warnings) == (1 if warns else 0)
+    for record in warnings:
+        assert record.levelno == logging.WARNING
+        assert raw.strip() not in record.getMessage()  # the value is not echoed
+
+
+def test_the_sampler_and_the_span_scrubber_are_installed_even_with_traces_off(
+    monkeypatch, stop_sentry
+):
+    monkeypatch.setenv("SENTRY_DSN", FAKE_DSN)
+
+    assert init_sentry(transport=RecordingTransport([])) is True
+
+    client = sentry_sdk.get_client()
+    options = client.options
+    assert callable(options["traces_sampler"])
+    assert options["traces_sampler"]({"transaction_context": {"op": "http.server"}}) == 0.0
+    assert options["before_send_span"] is before_send_span
+    assert options["strict_trace_continuation"] is True
+    assert options["trace_propagation_targets"] == []
+    assert options["auto_session_tracking"] is False
+    assert options["profile_session_sample_rate"] is None
+    assert client.integrations["starlette"].middleware_spans is False
+    assert client.integrations["fastapi"].middleware_spans is False
+
+
+def test_with_the_rate_unset_an_incoming_sampled_trace_header_sends_no_spans(sentry_app):
+    """Without a sampler, the SDK would follow the header and send this request's spans."""
+    app, transport = sentry_app
+
+    status, _ = _request(
+        app,
+        "/api/probe/abc",
+        transport.timeline,
+        headers=((b"sentry-trace", FORGED_SENTRY_TRACE),),
+        note_body=True,
+    )
+    sentry_sdk.flush()
+
+    assert status == 200
+    assert transport.spans == []
+    # Not held either: nothing waited before the response completed.
+    assert transport.timeline == ["response started", "body", "response complete", "flush"]
+
+
+@pytest.mark.parametrize(
+    ("path", "name"),
+    [
+        ("/api/probe/abc", "/api/probe/{item_id}"),
+        ("/api/projects/0b5c3e0e-1111-4222-8333-444455556666", "/api/projects/{project_id}"),
+    ],
+)
+def test_a_traced_request_is_named_by_its_route_template(traced_app, path, name):
+    app, transport = traced_app
+
+    _request(app, path, transport.timeline)
+
+    (segment,) = _segments(transport)
+    assert segment["name"] == name
+    assert _attr(segment, "http.route") == name
+    assert _attr(segment, "sentry.segment.name") == name
+    assert _attr(segment, "sentry.segment.name.source") == "route"
+    assert _attr(segment, "http.request.method") == "GET"
+    assert _attr(segment, "sentry.op") == "http.server"
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "headers"),
+    [
+        ("GET", "/health", ()),
+        (
+            "OPTIONS",
+            "/api/probe/abc",
+            (
+                (b"origin", b"http://localhost:5173"),
+                (b"access-control-request-method", b"GET"),
+            ),
+        ),
+        ("GET", "/api/nope", ()),  # no route: 404
+        ("DELETE", "/api/probe/abc", ()),  # the route, not with this method: 405
+        # The scrum board connector's paths (plain Starlette routes).
+        ("POST", "/mcp", ()),
+        ("GET", "/.well-known/oauth-protected-resource/mcp", ()),
+    ],
+)
+def test_only_requests_that_match_an_api_route_are_traced(traced_app, method, path, headers):
+    app, transport = traced_app
+
+    _request(app, path, transport.timeline, method=method, headers=headers, note_body=True)
+
+    # Not held: the response went out as the app sent it.
+    assert transport.timeline == ["response started", "body", "response complete"]
+    sentry_sdk.flush()
+    assert transport.spans == []
+
+
+@pytest.mark.parametrize(
+    ("path", "extensions", "timeline"),
+    [
+        # A JSON response starts, and its body waits for the trace.
+        (
+            "/api/probe/abc",
+            None,
+            ["response started", "spans", "flush", "body", "response complete"],
+        ),
+        # A response without a body waits whole.
+        ("/empty", None, ["spans", "flush", "response started", "response complete"]),
+        # An unhandled error waits once for its event (the 500 handler) and once for its trace.
+        (
+            "/boom",
+            None,
+            ["event", "flush", "response started", "spans", "flush", "body", "response complete"],
+        ),
+        # A streamed body still streams: only the last chunk waits. The error logged between
+        # the chunks is delivered by SentryFlushMiddleware before the closing message.
+        (
+            "/streamed",
+            None,
+            [
+                "response started",
+                "event",
+                "body",
+                "flush",
+                "spans",
+                "flush",
+                "body",
+                "response complete",
+            ],
+        ),
+        # A file the server sends itself (pathsend) waits for the trace too.
+        (
+            "/file",
+            {"http.response.pathsend": {}},
+            ["response started", "spans", "flush", "body", "response complete"],
+        ),
+        ("/file", None, ["response started", "spans", "flush", "body", "response complete"]),
+    ],
+)
+def test_a_traced_response_completes_only_after_its_spans_are_delivered(
+    traced_app, path, extensions, timeline
+):
+    app, transport = traced_app
+
+    status, body = _request(app, path, transport.timeline, extensions=extensions, note_body=True)
+
+    assert transport.timeline == timeline
+    (segment,) = _segments(transport)
+    assert _attr(segment, "http.route") == path.replace("abc", "{item_id}")
+    if path == "/boom":
+        assert status == 500
+        assert json.loads(body) == {"detail": "Internal server error", "code": "internal_error"}
+        assert len(transport.events) == 1
+    elif path == "/file":
+        assert body == Path(__file__).read_bytes()
+
+
+def test_a_failed_delivery_still_sends_the_whole_response(traced_app, monkeypatch):
+    app, transport = traced_app
+
+    def flush(*args, **kwargs):
+        raise RuntimeError("Sentry is unreachable")
+
+    monkeypatch.setattr(sentry_sdk, "flush", flush)
+
+    status, body = _request(app, "/api/probe/abc", transport.timeline, note_body=True)
+
+    assert status == 200
+    assert json.loads(body) == {"ok": True}
+    assert transport.timeline == ["response started", "body", "response complete"]
+
+
+@pytest.mark.parametrize("message_type", ["http.response.pathsend", "http.response.zerocopysend"])
+def test_a_file_sent_by_the_server_counts_as_the_bytes_that_wait(message_type):
+    assert sentry_module._carries_bytes({"type": message_type})
+    assert not sentry_module._carries_bytes({"type": "http.response.body", "body": b""})
+    assert not sentry_module._carries_bytes({"type": "http.response.start", "status": 200})
+
+
+def test_spans_carry_no_credentials_and_no_personal_data(traced_app):
+    app, transport = traced_app
+    access_token = make_token(sub="user-abc")
+    oidc_token = make_token(sub="vercel-oidc")
+
+    status, _ = _request(
+        app,
+        "/api/probe/jane.doe@ucsc.edu",
+        transport.timeline,
+        query=b"email=someone%40example.com&token=letmein-123456",
+        headers=(
+            (b"host", b"api.grepthink2.com"),
+            (b"authorization", f"Bearer {access_token}".encode()),
+            (b"cookie", f"sb-access-token={access_token}".encode()),
+            (b"apikey", SERVICE_KEY.encode()),
+            (b"x-forwarded-for", b"198.51.100.9"),
+            (b"x-real-ip", b"198.51.100.9"),
+            (b"x-vercel-ip-city", b"Santa%20Cruz"),
+            (b"x-vercel-oidc-token", oidc_token.encode()),
+            (b"referer", b"https://grepthink2.com/app?email=jane%40ucsc.edu"),
+            (b"baggage", b"sentry-user=jane%40ucsc.edu"),
+            (b"user-agent", b"Mozilla/5.0"),
+        ),
+    )
+
+    assert status == 200
+    sent = json.dumps(transport.spans)
+    for value in [
+        "jane.doe",
+        "jane%40",
+        "someone",
+        "example.com",
+        "198.51.100.9",
+        "127.0.0.1",
+        "Santa",
+        access_token,
+        oidc_token,
+        SERVICE_KEY,
+        "letmein",
+        "eq.",
+    ]:
+        assert value not in sent, value
+    # What a dashboard needs survives.
+    (segment,) = _segments(transport)
+    assert segment["name"] == "/api/probe/{item_id}"
+    assert _attr(segment, "url.full") == "http://api.grepthink2.com/api/probe/[email]"
+    assert _attr(segment, "http.request.header.user-agent") == ["Mozilla/5.0"]
+    assert _attr(segment, "http.request.header.x-forwarded-for") == ["[Filtered]"]
+    (call,) = [span for span in transport.spans if not span.get("is_segment")]
+    assert call["name"] == f"GET {SUPABASE_REST}"
+    assert _attr(call, "sentry.op") == "http.client"
+    assert call["trace_id"] == segment["trace_id"]
+
+
+def test_before_send_span_strips_credentials_and_personal_data(monkeypatch):
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", SERVICE_KEY)
+    span = {
+        "trace_id": FORGED_TRACE_ID,
+        "span_id": "0123456789abcdef",
+        "is_segment": False,
+        "name": f"GET {SUPABASE_REST}?email=eq.jane.doe%40ucsc.edu",
+        "attributes": {
+            "http.request.header.user-agent": ["Mozilla/5.0"],
+            "http.request.header.apikey": [SERVICE_KEY],
+            "http.request.header.X-Forwarded-For": ["198.51.100.9"],
+            "http.response.header.content-type": ["application/json"],
+            "http.response.header.set-cookie": ["sb-access-token=abc"],
+            "url.full": f"{SUPABASE_REST}?email=eq.jane.doe%40ucsc.edu#top",
+            "http.query": "email=eq.jane.doe%40ucsc.edu",
+            "url.query": "email=eq.jane.doe%40ucsc.edu",
+            "http.fragment": "top",
+            "url.fragment": "top",
+            "client.address": "198.51.100.9",
+            "user.id": "user-abc",
+            "user.email": "jane.doe@ucsc.edu",
+            "user.ip_address": "198.51.100.9",
+            "db.password": "correct horse battery staple",
+            "sentry.environment": "production",
+            "note": f"retrying with {SERVICE_KEY}",
+            "recipients": ["jane.doe@ucsc.edu", "the team"],
+            "http.response.status_code": 200,
+            "sentry.is_localhost": False,
+            "ports": [80, 443],
+        },
+    }
+
+    scrubbed = before_send_span(span, {})
+
+    attributes = scrubbed["attributes"]
+    assert scrubbed["name"] == f"GET {SUPABASE_REST}?[Filtered]"
+    assert attributes["http.request.header.user-agent"] == ["Mozilla/5.0"]
+    assert attributes["http.request.header.apikey"] == ["[Filtered]"]
+    assert attributes["http.request.header.X-Forwarded-For"] == ["[Filtered]"]
+    assert attributes["http.response.header.content-type"] == ["application/json"]
+    assert attributes["http.response.header.set-cookie"] == ["[Filtered]"]
+    assert attributes["url.full"] == SUPABASE_REST
+    for dropped in (
+        "http.query",
+        "url.query",
+        "http.fragment",
+        "url.fragment",
+        "client.address",
+        "user.email",
+        "user.ip_address",
+    ):
+        assert dropped not in attributes, dropped
+    assert attributes["user.id"] == "user-abc"
+    assert attributes["db.password"] == "[Filtered]"
+    assert attributes["sentry.environment"] == "production"
+    assert attributes["note"] == "retrying with [Filtered]"
+    assert attributes["recipients"] == ["[email]", "the team"]
+    assert attributes["http.response.status_code"] == 200
+    assert attributes["sentry.is_localhost"] is False
+    assert attributes["ports"] == [80, 443]
+    assert (scrubbed["trace_id"], scrubbed["span_id"], scrubbed["is_segment"]) == (
+        FORGED_TRACE_ID,
+        "0123456789abcdef",
+        False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("is_segment", "source", "name"),
+    [
+        (True, "url", "<unrouted request>"),
+        (True, None, "<unrouted request>"),
+        (True, "route", "/api/probe/{item_id}"),
+        (False, "url", "/api/probe/{item_id}"),
+    ],
+)
+def test_a_segment_not_named_by_its_route_is_renamed(is_segment, source, name):
+    attributes = {"sentry.segment.name": "/api/probe/{item_id}"}
+    if source is not None:
+        attributes["sentry.segment.name.source"] = source
+    span = {"is_segment": is_segment, "name": "/api/probe/{item_id}", "attributes": attributes}
+
+    scrubbed = before_send_span(span, {})
+
+    assert scrubbed["name"] == name
+    if is_segment:
+        assert scrubbed["attributes"]["sentry.segment.name"] == name
+
+
+def test_before_send_span_copes_with_unexpected_shapes():
+    assert before_send_span({"name": None, "attributes": None}, {}) == {
+        "name": None,
+        "attributes": {},
+    }
+    # A failure sends the span with nothing in it: the SDK would send the original otherwise.
+    span = {"name": "jane.doe@ucsc.edu", "attributes": {1: "jane.doe@ucsc.edu"}}
+    assert before_send_span(span, {}) == {"name": "[Filtered]", "attributes": {}}
+
+
+def test_a_span_that_cannot_be_scrubbed_is_sent_empty(traced_app, monkeypatch):
+    app, transport = traced_app
+
+    def broken(environ):
+        raise RuntimeError("scrubbing failed")
+
+    monkeypatch.setattr(sentry_module, "_redactor", broken)
+
+    _request(app, "/api/probe/jane.doe@ucsc.edu", transport.timeline)
+
+    assert len(transport.spans) == 2
+    for span in transport.spans:
+        assert span["name"] == "[Filtered]"
+        assert "attributes" not in span  # an empty attribute dict is not sent at all
+    assert "jane.doe" not in json.dumps(transport.spans)
+
+
+def test_a_forged_incoming_trace_is_not_continued(main_app_with_sentry, monkeypatch, stop_sentry):
+    """Only a trace whose baggage names this organization (the DSN's o<id>) is continued."""
+    dsn = "https://public@o1.ingest.example.invalid/1"
+    monkeypatch.setattr(SpanBatcher, "_flush_loop", lambda self: None)
+    monkeypatch.setenv("SENTRY_DSN", dsn)
+    monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", "1")
+    transport = RecordingTransport([], options={"dsn": dsn})
+    assert init_sentry(transport=transport) is True
+
+    _request(
+        main_app_with_sentry,
+        "/fine",
+        transport.timeline,
+        headers=(
+            (b"sentry-trace", FORGED_SENTRY_TRACE),
+            (b"baggage", f"sentry-trace_id={FORGED_TRACE_ID},sentry-sample_rand=0.000001".encode()),
+        ),
+    )
+
+    (segment,) = _segments(transport)
+    assert segment["trace_id"] != FORGED_TRACE_ID
+
+
+class _RoutesThatRaise:
+    def __iter__(self):
+        raise RuntimeError("routes unavailable")
+
+
+class _Explodes(dict):
+    def get(self, *args, **kwargs):
+        raise AssertionError("read the sampling context")
+
+
+@pytest.mark.parametrize(
+    "sampling_context",
+    [
+        {},
+        {"transaction_context": {"op": "queue.task"}, "asgi_scope": {"type": "http"}},
+        {"transaction_context": {"op": "http.server"}},
+        {"transaction_context": {"op": "http.server"}, "asgi_scope": {"type": "websocket"}},
+        {
+            "transaction_context": {"op": "http.server"},
+            "asgi_scope": {"type": "http", "method": "GET", "path": "/fine"},
+        },
+        {
+            "transaction_context": {"op": "http.server"},
+            "asgi_scope": {
+                "type": "http",
+                "method": "GET",
+                "path": "/fine",
+                "app": type("App", (), {"router": type("R", (), {"routes": _RoutesThatRaise()})}),
+            },
+        },
+        _Explodes(),
+    ],
+)
+def test_the_sampler_traces_nothing_it_cannot_match_to_a_route(sampling_context):
+    assert sample_request(sampling_context, rate=1.0) == 0.0
+
+
+def test_the_sampler_reads_nothing_with_the_rate_at_0():
+    assert sample_request(_Explodes(), rate=0.0) == 0.0
+
+
+def test_the_exported_app_is_a_traced_fastapi():
+    app = main_module.app
+    assert isinstance(app, TracedFastAPI)
+    assert isinstance(app, FastAPI)
+    assert inspect.iscoroutinefunction(app.__call__)
+    # Vercel serves backend/api/index.py's app: the same object.
+    index = Path(main_module.__file__).parents[1] / "api" / "index.py"
+    spec = importlib.util.spec_from_file_location("vercel_index", index)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.app is app
+
+
+def test_a_calendar_feed_nonce_is_filtered_by_its_name():
+    # A frame's locals or an extra carrying the row: the nonce alone re-signs the feed's link.
+    event = {
+        "extra": {"nonce": "a-calendar-feed-nonce-value", "row": {"nonce": "another-nonce-value"}},
+        "exception": {
+            "values": [{"stacktrace": {"frames": [{"vars": {"nonce": "frame-nonce-value"}}]}}]
+        },
+    }
+    scrubbed = repr(before_send(event, {}))
+    assert "nonce-value" not in scrubbed
+    assert scrubbed.count("[Filtered]") == 3

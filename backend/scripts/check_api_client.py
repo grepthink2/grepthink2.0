@@ -49,6 +49,9 @@ SERVER_ONLY: dict[tuple[str, str], str] = {
     ("GET", "/health"): "liveness probe for uptime checks and deploy smoke tests",
     ("POST", "/api/email/dispatch"): "pg_cron runs the email outbox (Bearer EMAIL_DISPATCH_SECRET)",
     ("POST", "/api/email/webhooks/maileroo"): "Maileroo posts delivery and bounce events",
+    ("GET", "/api/calendar/{token}.ics"): (
+        "calendar apps read the subscription link; the web client only shows it"
+    ),
 }
 
 # Routes that nothing in frontend/src has ever called, found when this check was added
@@ -73,8 +76,6 @@ UNCALLED: dict[tuple[str, str], str] = {
         "a team's end-of-quarter reviewers; the Final Reviews page uses only the POST and DELETE"
         " beside it"
     ),
-    ("GET", "/api/tsrs/{project_id}/received"): "the TSRs a member received in a project",
-    ("GET", "/api/tsrs/{project_id}/submitted"): "the TSRs a member submitted in a project",
 }
 
 HTTP_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")

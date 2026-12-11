@@ -56,6 +56,8 @@ export function toScheduleItem(lens: ApiScheduleLens, it: ApiScheduleItem): Sche
   if (it.note) out.note = it.note;
   if (it.scope) out.scope = it.scope;
   if (it.sprint) out.sprint = it.sprint;
+  // A week its host called off: listed, marked, with no Join.
+  if (it.status === 'cancelled') out.status = 'cancelled';
   if (it.kind === 'deadline') {
     const href = deadlineHref(lens, it);
     if (href) out.href = href;

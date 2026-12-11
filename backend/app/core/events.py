@@ -39,6 +39,7 @@ KINDS = frozenset(
         "board_agent_fill",
         "document_created",
         "document_finalized",
+        "discord_connected",
     }
 )
 

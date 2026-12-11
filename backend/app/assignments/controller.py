@@ -16,6 +16,7 @@ from app.database.client import (
 )
 from app.institutions.controller import institution_timezone
 from app.notifications import controller as notifications
+from app.tsr.scrum_master import NOT_TSR_SCRUM_MASTER, TERMS_EMBED, tsr_bounds, tsr_scrum_master
 from app.utils.profiles import PROFILE_SELECT, profile_display_name
 
 logger = logging.getLogger(__name__)
@@ -860,8 +861,9 @@ ASSIGNMENT_NOT_FOUND = "Assignment not found"
 def get_assignment(user_id: str, assignment_id: UUID) -> dict:
     """One assignment, for the page that opens it by its id (``/app/assignments/<id>``, the link
     a deadline reminder carries), with ``teams``: for a TSR, the caller's teams in its class, each
-    ``{id, name, submitted}`` (whether the caller has a TSR row for it; a row with no team counts
-    for every team), by name; ``[]`` otherwise and for the instructor.
+    ``{id, name, submitted, scrum_master_id}`` (whether the caller has a TSR row for it, a row with
+    no team counting for every team, and the TSR's scrum master on that team
+    (``app.tsr.scrum_master``), or None), by name; ``[]`` otherwise and for the instructor.
 
     Who can call: the class instructor, whatever the status; anyone enrolled in the class
     (student or TA) once it is published. Anyone else gets the 404 of an assignment that does not
@@ -881,14 +883,14 @@ def get_assignment(user_id: str, assignment_id: UUID) -> dict:
     cid = str(assignment.get("class_id"))
     is_tsr = assignment.get("assignment_type") == "tsr"
     jobs = {
-        "class": lambda: authz.load_class(client, cid),
+        "class": lambda: authz.load_class(client, cid, "id, created_by, institution_id"),
         "role": lambda: authz.get_enrollment_role(client, cid, user_id),
     }
     if is_tsr:
         jobs["teams"] = lambda: (
             (
                 client.table("project_members")
-                .select("project_id, projects(id, name, class_id)")
+                .select(f"project_id, projects(id, name, class_id, {TERMS_EMBED})")
                 .eq("user_id", user_id)
                 .execute()
             ).data
@@ -914,6 +916,7 @@ def get_assignment(user_id: str, assignment_id: UUID) -> dict:
 
     teams: list[dict] = []
     if is_tsr and not is_instructor:
+        bounds = tsr_bounds(assignment, institution_timezone(cls.get("institution_id")))
         evaluated = {
             str(r["project_id"]).lower() if r.get("project_id") else None for r in reads["tsrs"]
         }
@@ -922,7 +925,16 @@ def get_assignment(user_id: str, assignment_id: UUID) -> dict:
             if str(team.get("class_id")) != cid:
                 continue
             submitted = None in evaluated or str(team.get("id")).lower() in evaluated
-            teams.append({"id": team["id"], "name": team.get("name") or "", "submitted": submitted})
+            teams.append(
+                {
+                    "id": team["id"],
+                    "name": team.get("name") or "",
+                    "submitted": submitted,
+                    "scrum_master_id": tsr_scrum_master(
+                        team.get("scrum_master_terms") or [], *bounds
+                    ),
+                }
+            )
         teams.sort(key=lambda team: (team["name"].lower(), str(team["id"])))
     return {**{key: assignment.get(key) for key in _DETAIL_COLUMNS.split(", ")}, "teams": teams}
 
@@ -943,7 +955,9 @@ def update_tsr_entry(
 
     Who can update:
     - The evaluator who originally submitted the TSR, while the assignment's
-      submission window is open (403 otherwise, see ``_require_window_open``).
+      submission window is open (403 otherwise, see ``_require_window_open``), and Scrum Master
+      answers only when they are the TSR's scrum master (``app.tsr.scrum_master``; 403
+      otherwise); the instructor's are not checked.
     - The class instructor, at any time.
 
     At least one field must be provided. Returns the updated TSR entry in the
@@ -961,7 +975,7 @@ def update_tsr_entry(
             client.table("TSRs")
             .select(
                 "id, evaluator_id, evaluatee_id, project_id, assignment_id, "
-                "projects(class_id, classes(created_by)), "
+                f"projects(class_id, classes(created_by), {TERMS_EMBED}), "
                 f"assignment:assignments(id, class_id, {WINDOW_COLUMNS}, classes(institution_id))"
             )
             .eq("id", str(tsr_id))
@@ -1010,7 +1024,15 @@ def update_tsr_entry(
             window = tsr.get("assignment")
             if not window:  # no assignment to check against: fail closed rather than skip it
                 raise HTTPException(status_code=404, detail="Assignment not found")
-            _require_window_open(window, (window.get("classes") or {}).get("institution_id"))
+            institution_id = (window.get("classes") or {}).get("institution_id")
+            _require_window_open(window, institution_id)
+            # Scrum Master answers (an empty string is an answer) come only from the TSR's scrum
+            # master: who held the role when the assignment opened.
+            answers = (scrum_master_tickets, scrum_master_assessment, scrum_master_notes)
+            if any(answer is not None for answer in answers):
+                bounds = tsr_bounds(window, institution_timezone(institution_id))
+                if tsr_scrum_master(project.get("scrum_master_terms") or [], *bounds) != user_id:
+                    raise HTTPException(status_code=403, detail=NOT_TSR_SCRUM_MASTER)
 
         # The update answers with the row and both people; a self-review names one person twice.
         result = (
@@ -1176,7 +1198,8 @@ def get_instructor_tsr_overview(user_id: str, assignment_id: UUID) -> dict:
     TSR responses for an assignment, grouped by project.
 
     The class instructor sees every project; a class TA sees the teams they are
-    the assigned TA of. Returns the assignment row, the visible projects, every
+    the assigned TA of. Returns the assignment row, the visible projects (each with
+    ``scrum_master_id``, the TSR's scrum master on that team, or None), every
     TSR entry (latest row per evaluator/evaluatee/project) and, per project with
     members, who has not submitted yet.
 
@@ -1209,12 +1232,14 @@ def get_instructor_tsr_overview(user_id: str, assignment_id: UUID) -> dict:
         cid = str(assignment["class_id"])
         reads = fan_out(
             {
-                "class": lambda: authz.load_class(client, cid),
+                "class": lambda: authz.load_class(client, cid, "id, created_by, institution_id"),
                 "role": lambda: authz.get_enrollment_role(client, cid, user_id),
                 "projects": lambda: (
                     (
                         client.table("projects")
-                        .select("id, name, assigned_ta_id, project_members(user_id)")
+                        .select(
+                            f"id, name, assigned_ta_id, project_members(user_id), {TERMS_EMBED}"
+                        )
                         .eq("class_id", cid)
                         .order("name")
                         .execute()
@@ -1261,9 +1286,18 @@ def get_instructor_tsr_overview(user_id: str, assignment_id: UUID) -> dict:
             ns_list.sort(key=lambda x: x["name"])
             non_submitters_by_project[pid] = ns_list
 
+        # Each team's scrum master for this TSR: who held the role when it opened.
+        bounds = tsr_bounds(assignment, institution_timezone(reads["class"].get("institution_id")))
         return {
             "assignment": assignment,
-            "projects": [{"id": p["id"], "name": p.get("name")} for p in projects],
+            "projects": [
+                {
+                    "id": p["id"],
+                    "name": p.get("name"),
+                    "scrum_master_id": tsr_scrum_master(p.get("scrum_master_terms") or [], *bounds),
+                }
+                for p in projects
+            ],
             "entries": [_serialize_tsr_entry(r, profile_map) for r in rows],
             "non_submitters_by_project": non_submitters_by_project,
         }

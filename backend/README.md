@@ -58,7 +58,7 @@ backend/
 │   │   ├── db.py            # get_client() (failures raise DatabaseError), fan_out(), retries
 │   │   ├── authz.py         # Class and project access checks
 │   │   ├── errors.py        # DatabaseError types; handlers answer {"detail", "code"}
-│   │   └── sentry.py        # Optional Sentry error reporting (SENTRY_DSN)
+│   │   └── sentry.py        # Optional Sentry errors and sampled traces (SENTRY_DSN)
 │   ├── jobs/
 │   │   └── email_dispatch.py   # In-process outbox dispatch, only while EMAIL_DISPATCH_SECRET is unset
 │   ├── outbox/              # Email outbox: enqueue, dispatcher, kinds, preferences, Maileroo webhook
@@ -112,7 +112,7 @@ To add a new feature, create a folder under `app/` with `url.py`, `views.py`, `c
 | `/api/classes` | Classes, enrollments, invites, class students and projects |
 | `/api/projects` | Projects, members, roles, join requests |
 | `/api/assignments` | Assignments; TSR listing/editing under assignment scope (`class_id` query on list) |
-| `/api/tsrs` | Submit and list TSRs by project |
+| `/api/tsrs` | Submit a TSR |
 | `/api/staffing` | Interest forms, instructor preference views, assign / unassign / auto-assign |
 | `/api/messages` | Direct and team messaging: inbox, send message, conversation messages, mark read |
 

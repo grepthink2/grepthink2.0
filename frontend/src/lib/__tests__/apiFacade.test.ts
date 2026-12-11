@@ -14,6 +14,7 @@ import { interestApi } from '../api/interest';
 import { mcpApi } from '../api/mcp';
 import { messagesApi } from '../api/messages';
 import { notificationsApi } from '../api/notifications';
+import { officeHoursApi } from '../api/officeHours';
 import { profilesApi } from '../api/profiles';
 import { projectsApi } from '../api/projects';
 import { scheduleApi } from '../api/schedule';
@@ -35,6 +36,7 @@ const DOMAINS: Record<string, object> = {
   mcpApi,
   messagesApi,
   notificationsApi,
+  officeHoursApi,
   profilesApi,
   projectsApi,
   scheduleApi,
@@ -67,6 +69,7 @@ const METHODS = [
   'createAssignment',
   'createClass',
   'createDocument',
+  'createOfficeHours',
   'createProject',
   'createProjectMeeting',
   'createProjectTsr',
@@ -80,6 +83,7 @@ const METHODS = [
   'deleteConversation',
   'deleteDocument',
   'deleteManualRosterEntry',
+  'deleteOfficeHours',
   'deleteProject',
   'deleteProjectMeeting',
   'deleteReviewSlot',
@@ -141,7 +145,6 @@ const METHODS = [
   'getProjectMembers',
   'getProjectPendingInvites',
   'getProjectTAs',
-  'getProjectTsrs',
   'getProjects',
   'getReviewSlots',
   'getSchedule',
@@ -160,6 +163,7 @@ const METHODS = [
   'inviteStudent',
   'joinClass',
   'leaveClass',
+  'listOfficeHours',
   'loginCheck',
   'markAllNotificationsRead',
   'markAllPresent',
@@ -187,6 +191,7 @@ const METHODS = [
   'setAssignmentLateWindow',
   'setClassTA',
   'setMeetingCadence',
+  'setOfficeHoursCancellations',
   'setReviewTA',
   'setReviewWindow',
   'setReviewZoom',
@@ -204,6 +209,7 @@ const METHODS = [
   'updateClassSprints',
   'updateClassStatus',
   'updateEmailPreferences',
+  'updateOfficeHours',
   'updateProject',
   'updateProjectMeeting',
   'updateProjectMeetingSlot',

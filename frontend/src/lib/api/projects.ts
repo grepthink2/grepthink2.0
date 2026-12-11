@@ -3,10 +3,12 @@ import { apiRequest } from './client';
 import { supabase } from '../supabaseClient';
 import type {
   ApiIncomingJoinRequest,
+  ApiJoinRequestRow,
   ApiProject,
   ApiProjectJoinRequest,
   ApiProjectMeeting,
   ApiProjectMember,
+  ApiProjectMembership,
   ApiProjectPendingInvite,
   ApiTSR,
   CreateProjectPayload,
@@ -29,12 +31,18 @@ export const projectsApi = {
     return apiRequest<{ projects: ApiProject[] }>(`/api/projects${query ? `?${query}` : ''}`);
   },
 
-  requestJoinProject: async (projectId: string, message?: string) => {
+  /** Ask to join a project; answers the request as saved. */
+  requestJoinProject: async (projectId: string, message?: string): Promise<ApiJoinRequestRow> => {
     const trimmed = message?.trim();
-    return apiRequest<{ message: string; request: { id: string; project_id: string; user_id: string }; project: ApiProject }>('/api/projects/request-join', {
-      method: 'POST',
-      body: JSON.stringify({ project_id: projectId, message: trimmed ? trimmed : null }),
-    });
+    const res = await apiRequest<ApiJoinRequestRow | { message: string; request: ApiJoinRequestRow }>(
+      '/api/projects/request-join',
+      {
+        method: 'POST',
+        body: JSON.stringify({ project_id: projectId, message: trimmed ? trimmed : null }),
+      },
+    );
+    // An older backend answers {message, request, project}.
+    return 'request' in res ? res.request : res;
   },
 
   getProjectJoinRequests: async (projectId: string) => {
@@ -75,19 +83,21 @@ export const projectsApi = {
     });
   },
 
-  getProjectTsrs: async (projectId: string) => {
-    return apiRequest<{ tsrs: ApiTSR[] }>(`/api/tsrs/${projectId}`);
-  },
-
-  acceptProjectJoinRequest: async (requestId: string) => {
+  /** Accept a join request or a team invitation; answers the new membership as saved. */
+  acceptProjectJoinRequest: async (requestId: string): Promise<ApiProjectMembership | null> => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       throw new Error('No authenticated user available');
     }
-    return apiRequest<{ message: string; user_id: string }>('/api/projects/accept-request', {
-      method: 'POST',
-      body: JSON.stringify({ request_id: requestId, user_id: user.id }),
-    });
+    const res = await apiRequest<ApiProjectMembership | { message: string; user_id: string }>(
+      '/api/projects/accept-request',
+      {
+        method: 'POST',
+        body: JSON.stringify({ request_id: requestId, user_id: user.id }),
+      },
+    );
+    // An older backend answers {message, user_id}, which names no team or role.
+    return 'project_id' in res ? res : null;
   },
 
   rejectProjectJoinRequest: async (requestId: string) => {
@@ -136,12 +146,25 @@ export const projectsApi = {
     return 'project' in res ? res.project : res;
   },
 
-  /** Add a member to a project (instructor or authorized role). */
-  addProjectMember: async (projectId: string, data: { user_id: string; role?: string }) => {
-    return apiRequest<{ message: string; request?: { id: string } }>(`/api/projects/${projectId}/members`, {
+  /**
+   * Add someone to a project, or invite them. The class instructor's add answers the membership as
+   * saved; an owner's, Product Owner's or admin's answers the invitation, which has `invited_by`.
+   */
+  addProjectMember: async (
+    projectId: string,
+    data: { user_id: string; role?: string },
+  ): Promise<ApiProjectMembership | ApiJoinRequestRow> => {
+    const res = await apiRequest<
+      | ApiProjectMembership
+      | ApiJoinRequestRow
+      | { message: string; request?: ApiJoinRequestRow | null; role?: string }
+    >(`/api/projects/${projectId}/members`, {
       method: 'POST',
       body: JSON.stringify(data),
     });
+    if ('project_id' in res) return res;
+    // An older backend answers {message, request} for an invitation and {message, user_id, role} otherwise.
+    return res.request ?? { project_id: projectId, user_id: data.user_id, role: res.role ?? data.role ?? 'member' };
   },
 
   /** Remove a member from a project (instructor or authorized role). */

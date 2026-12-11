@@ -16,6 +16,7 @@ from fastapi import HTTPException
 
 from app.core.db import fan_out
 from app.projects import controller as projects
+from tests.conftest import make_token
 from tests.fake_supabase import FakeSupabase
 
 INSTR, OTHER_INSTR = "instr", "instr-2"
@@ -83,6 +84,7 @@ def _project(pid, class_id, name, **extra) -> dict:
         "sponsor_company": None,
         "image_url": None,
         "assigned_ta_id": None,
+        "sentiment": None,
     }
     row.update(extra)
     return row
@@ -142,6 +144,7 @@ def db(monkeypatch):
                 num_members=2,
                 sponsor_company="Acme",
                 image_url="alpha.png",
+                sentiment="positive",
             ),
             _project(P2, CLASS, "Beta", num_members=None, team_size=4),
             _project(P3, OTHER_CLASS, "Gamma", num_members=1),
@@ -228,20 +231,94 @@ def _denied(fn, *args) -> tuple[int, str]:
 # ---------------------------------------------------------------- get_project_by_id
 
 
-def test_project_by_id_returns_the_row_plus_the_callers_role(db):
-    p1 = next(p for p in db.rows("projects") if p["id"] == P1)
-    assert projects.get_project_by_id(P1, S1) == {**p1, "user_role": "product owner"}
-    assert projects.get_project_by_id(P1, OUTSIDER) == {**p1, "user_role": None}
-    assert projects.get_project_by_id(P1) == p1  # no user -> no user_role key
-    assert _denied(projects.get_project_by_id, "no-such-project", S1) == (404, "Project not found")
+NOT_CLASS_MEMBER = "You do not have access to this class"
+TA = "ta-1"
+
+
+@pytest.fixture
+def with_ta(db):
+    """TA: a TA of CLASS, on no team."""
+    db.rows("class_enrollments").append(
+        {"id": "e-ta", "class_id": CLASS, "user_id": TA, "enrollment_role": "ta"}
+    )
+
+
+@pytest.mark.parametrize(
+    ("pid", "viewer", "user_role"),
+    [
+        (P1, S1, "product owner"),  # on the team
+        (P1, S6, None),  # a classmate on no team
+        (P1, S3, None),  # a classmate on another team
+        (P1, INSTR, None),  # the class instructor, who is not enrolled
+        (P1, TA, None),  # a TA of the class
+        (P3, S5, "admin"),  # enrolled in CLASS first: the matching enrollment is not the first
+        (P3, OTHER_INSTR, None),  # OTHER_CLASS's instructor
+    ],
+)
+def test_project_by_id_returns_the_row_plus_the_callers_role(db, with_ta, pid, viewer, user_role):
+    row = next(p for p in db.rows("projects") if p["id"] == pid)
+    out = projects.get_project_by_id(pid, viewer)
+    assert out == {**row, "user_role": user_role, "sentiment": out["sentiment"]}
+
+
+@pytest.mark.parametrize(("viewer", "sentiment"), [(INSTR, "positive"), (S1, None), (TA, None)])
+def test_only_the_class_instructor_sees_a_projects_sentiment(db, with_ta, viewer, sentiment):
+    assert projects.get_project_by_id(P1, viewer)["sentiment"] == sentiment
+
+
+@pytest.mark.parametrize(
+    ("pid", "viewer"),
+    [
+        (P1, OUTSIDER),  # in no class
+        (P1, OTHER_INSTR),  # an instructor account, of another class
+        (P3, S6),  # enrolled in CLASS only, reading a project of OTHER_CLASS
+        (P3, INSTR),  # CLASS's instructor, reading a project of OTHER_CLASS
+    ],
+)
+def test_project_by_id_refuses_someone_outside_its_class(db, pid, viewer):
+    assert _denied(projects.get_project_by_id, pid, viewer) == (403, NOT_CLASS_MEMBER)
+
+
+def test_project_by_id_follows_the_class_not_the_team(db):
+    """A membership row left behind after the enrollment ended does not open the project."""
+    enrollments = db.rows("class_enrollments")
+    enrollments[:] = [e for e in enrollments if (e["class_id"], e["user_id"]) != (CLASS, S1)]
+    assert _denied(projects.get_project_by_id, P1, S1) == (403, NOT_CLASS_MEMBER)
+
+
+def test_project_by_id_answers_a_missing_project_before_access(db):
+    for viewer in (S1, OUTSIDER):
+        assert _denied(projects.get_project_by_id, "no-such-project", viewer) == (
+            404,
+            "Project not found",
+        )
 
 
 def test_project_by_id_budget(db, waves):
-    projects.get_project_by_id(P1, S1)
-    assert db.executes <= 2 and _one_wave(db, waves), (waves, _trace(db))
-    db.reset_counter()
-    projects.get_project_by_id(P1)
-    assert db.executes == 1, _trace(db)
+    for viewer in (S1, INSTR):
+        db.reset_counter()
+        waves.clear()
+        projects.get_project_by_id(P1, viewer)
+        assert db.executes <= 3 and _one_wave(db, waves), (viewer, waves, _trace(db))
+
+
+def test_the_project_route_refuses_someone_outside_the_class(db, client):
+    pid = "00000000-0000-4000-8000-0000000000a1"  # the route takes a UUID
+    db.rows("projects").append(_project(pid, CLASS, "Gamma", description="private plans"))
+
+    outsider = client.get(
+        f"/api/projects/{pid}", headers={"Authorization": f"Bearer {make_token(sub=OUTSIDER)}"}
+    )
+    assert outsider.status_code == 403
+    assert outsider.json()["detail"] == NOT_CLASS_MEMBER
+    assert "private plans" not in outsider.text
+
+    classmate = client.get(
+        f"/api/projects/{pid}", headers={"Authorization": f"Bearer {make_token(sub=S6)}"}
+    )
+    assert classmate.status_code == 200
+    assert classmate.json()["project"]["description"] == "private plans"
+    assert classmate.json()["project"]["user_role"] is None
 
 
 # ------------------------------------------------- get_pending_team_invites_for_user
@@ -491,9 +568,8 @@ def test_reject_denials_write_nothing(db):
 
 def test_request_to_join_creates_a_pending_request_and_notifies_the_owner(db):
     out = projects.request_to_join_project(P2, S6, "  hello team  ")
-    assert out["message"] == "Join request submitted successfully"
-    assert out["project"] == {"id": P2, "name": "Beta", "class_id": CLASS}
-    assert _without_id(out["request"]) == {
+    # the request itself; its message is the requester's note
+    assert _without_id(out) == {
         "project_id": P2,
         "user_id": S6,
         "request_status": "pending",
@@ -502,7 +578,7 @@ def test_request_to_join_creates_a_pending_request_and_notifies_the_owner(db):
         "invited_by": None,
         "message": "hello team",
     }
-    assert _request_row(db, out["request"]["id"])["user_id"] == S6
+    assert _request_row(db, out["id"])["user_id"] == S6
     assert [_without_id(n) for n in db.rows("notifications")] == [
         {
             "user_id": S3,  # P2's owner
@@ -541,15 +617,15 @@ def test_a_request_nobody_on_the_team_can_review_goes_to_the_class_instructor(db
         }
     ]
     # the usual path plus one read of the project's class for its instructor
-    assert db.executes <= 8, _trace(db)
+    assert db.executes <= 9, _trace(db)
 
 
 def test_request_to_join_budget(db, waves):
     projects.request_to_join_project(P2, S6)
-    # one wave (project, memberships, pending row) + the insert, then
+    # one wave (project, memberships, pending row, enrollments) + the insert, then
     # notify_join_request: owners, requester profile, one insert per owner
-    assert waves == [3], waves
-    assert db.executes <= 7, _trace(db)
+    assert waves == [4], waves
+    assert db.executes <= 8, _trace(db)
 
 
 def _team_of(db, uid, class_projects=(P1, P2)) -> set[str]:
@@ -560,7 +636,7 @@ def _team_of(db, uid, class_projects=(P1, P2)) -> set[str]:
 
 def test_request_to_join_keeps_the_student_on_their_team_until_it_is_accepted(db):
     out = projects.request_to_join_project(P2, S2, "   ")  # S2 is on P1 (product owner S1)
-    assert (out["request"]["project_id"], out["request"]["message"]) == (P2, None)
+    assert (out["project_id"], out["message"]) == (P2, None)
     assert _team_of(db, S2) == {P1}
     assert next(p for p in db.rows("projects") if p["id"] == P1)["num_members"] == 2
     assert [(n["user_id"], n["title"]) for n in db.rows("notifications")] == [
@@ -571,7 +647,7 @@ def test_request_to_join_keeps_the_student_on_their_team_until_it_is_accepted(db
 
 def test_accepting_the_request_moves_the_student_and_tells_the_old_product_owner(db):
     out = projects.request_to_join_project(P2, S2)
-    projects.accept_join_request(out["request"]["id"], S3)  # P2's owner accepts
+    projects.accept_join_request(out["id"], S3)  # P2's owner accepts
     assert _team_of(db, S2) == {P2}
     assert next(p for p in db.rows("projects") if p["id"] == P1)["num_members"] == 1
     left = [n for n in db.rows("notifications") if n["type"] == "member_removed"]
@@ -585,9 +661,9 @@ def test_accepting_the_request_moves_the_student_and_tells_the_old_product_owner
 def test_a_request_that_is_not_accepted_leaves_the_student_on_their_team(db, outcome):
     out = projects.request_to_join_project(P2, S2)
     if outcome == "rejected by the owner":
-        projects.reject_join_request(out["request"]["id"], S3)
+        projects.reject_join_request(out["id"], S3)
     else:
-        projects.cancel_my_join_request(out["request"]["id"], S2)
+        projects.cancel_my_join_request(out["id"], S2)
     assert _team_of(db, S2) == {P1}
     assert next(p for p in db.rows("projects") if p["id"] == P1)["num_members"] == 2
 

@@ -23,8 +23,22 @@ ROLE_ADMIN = "admin"
 ROLE_SCRUM_MASTER = "scrum master"
 ROLE_MEMBER = "member"
 
+#: Every value ``project_members.role`` may hold.
+PROJECT_ROLES = frozenset(
+    (ROLE_OWNER, ROLE_PRODUCT_OWNER, ROLE_ADMIN, ROLE_SCRUM_MASTER, ROLE_MEMBER)
+)
+INVALID_ROLE_DETAIL = "Invalid project role"
+#: 403: an owner, Product Owner or admin invites a newcomer as a member; only the class instructor
+#: adds someone with another role (or changes a role) through the add-member endpoint.
+ADD_WITH_ROLE_DENIED = "Only the class instructor can add someone with a role other than member"
+#: 400: someone already on the team is not added again. Their role changes through the assign and
+#: remove role endpoints, which carry their own rules.
+ALREADY_MEMBER_DETAIL = "This user is already a member of this project"
+
 # The "elevated" set used by most write actions on a project.
 ELEVATED_ROLES = (ROLE_OWNER, ROLE_PRODUCT_OWNER, ROLE_ADMIN)
+# Roles a team has one holder of: giving one to someone makes any other holder a member.
+ONE_HOLDER_ROLES = (ROLE_OWNER, ROLE_PRODUCT_OWNER, ROLE_SCRUM_MASTER)
 
 REVIEW_DENIED_DETAIL = "Only the class instructor or project owners/admins can review join requests"
 
@@ -563,32 +577,55 @@ def get_projects_for_user(user_id: str, class_id: UUID = None) -> list:
         raise HTTPException(status_code=500, detail="Failed to fetch projects")
 
 
-def get_project_by_id(project_id: UUID, user_id: str = None) -> dict:
+def get_project_by_id(project_id: UUID, user_id: str) -> dict:
     """
-    Get a specific project by ID.
+    A project's row plus the caller's ``project_members.role`` as ``user_role`` (``None`` when
+    they are not on the team, or are on it with no role), for anyone who can see its class: the
+    class instructor, or someone enrolled in it as a student or TA. A membership row alone does
+    not open the project. ``sentiment`` is the class instructor's alone, as on the class's
+    project cards: it is ``None`` for everyone else.
 
-    Args:
-        project_id: Project unique identifier
-        user_id: Optional user ID; adds the caller's project role as ``user_role``
-            (``None`` for non-members)
-
-    The project row and the caller's role are read concurrently (one wave).
+    The project (its class owner embedded), the caller's role on it and the caller's
+    enrollments are read concurrently: three reads, one round trip of latency.
 
     Raises:
-        HTTPException: 404 if the project does not exist; 500 on database error
+        HTTPException: 404 if the project does not exist; 403 if the caller is neither the class
+        instructor nor enrolled in the class; 500 on database error.
     """
     try:
         client = get_client()
         pid = str(project_id)
-        jobs = {"project": lambda: authz.load_project(client, pid, columns="*")}
-        if user_id:
-            jobs["role"] = lambda: authz.get_project_role(client, pid, user_id)
-        reads = fan_out(jobs)
+        reads = fan_out(
+            {
+                "project": lambda: authz.load_project(
+                    client, pid, columns="*", class_columns="created_by"
+                ),
+                "role": lambda: authz.get_project_role(client, pid, user_id),
+                "enrollments": lambda: (
+                    (
+                        client.table("class_enrollments")
+                        .select("class_id, enrollment_role")
+                        .eq("user_id", str(user_id))
+                        .execute()
+                    ).data
+                    or []
+                ),
+            }
+        )
 
-        project = reads["project"]
-        if user_id:
-            project["user_role"] = reads["role"]
-        return project
+        project = {k: v for k, v in reads["project"].items() if k != "classes"}
+        enrollment_role = next(
+            (
+                e.get("enrollment_role") or authz.ROLE_STUDENT
+                for e in reads["enrollments"]
+                if str(e.get("class_id")) == str(project.get("class_id"))
+            ),
+            None,
+        )
+        _require_class_access(reads["project"].get("classes"), enrollment_role, user_id)
+        if str(_class_owner(reads["project"])) != str(user_id):
+            project["sentiment"] = None
+        return {**project, "user_role": reads["role"]}
     except HTTPException:
         raise
     except Exception:
@@ -803,13 +840,15 @@ def request_to_join_project(project_id: UUID, user_id: str, message: str | None 
         message: Optional note from the requester, shown to the reviewers
 
     Returns:
-        Dictionary with message and request data
+        The join request as saved (a ``project_join_requests`` row); its ``message`` is the
+        requester's note.
 
     Raises:
-        HTTPException: If project not found, already a member, or pending request exists
+        HTTPException: 404 if the project is not found, 403 if the caller is not enrolled in
+        its class, 400 if already a member or a pending request exists
 
     Every check reads in one concurrent wave: the project, the caller's
-    memberships and any pending row for this project. A rejected request
+    memberships, any pending row for this project and the caller's enrollments. A rejected request
     therefore writes nothing.
     """
     try:
@@ -848,6 +887,15 @@ def request_to_join_project(project_id: UUID, user_id: str, message: str | None 
                     ).data
                     or []
                 ),
+                "enrolled_in": lambda: (
+                    (
+                        client.table("class_enrollments")
+                        .select("class_id")
+                        .eq("user_id", user_id)
+                        .execute()
+                    ).data
+                    or []
+                ),
             }
         )
 
@@ -855,6 +903,8 @@ def request_to_join_project(project_id: UUID, user_id: str, message: str | None 
             raise HTTPException(status_code=404, detail=authz.PROJECT_NOT_FOUND)
         project = reads["project"][0]
         new_project_name = project.get("name", "the new project")
+        if str(project.get("class_id")) not in {str(e["class_id"]) for e in reads["enrolled_in"]}:
+            raise HTTPException(status_code=403, detail=authz.NOT_ENROLLED)
 
         memberships = reads["memberships"]
         if any(str(m.get("project_id")) == pid for m in memberships):
@@ -908,11 +958,7 @@ def request_to_join_project(project_id: UUID, user_id: str, message: str | None 
             user_id,
             request_id,
         )
-        return {
-            "message": "Join request submitted successfully",
-            "request": result.data[0],
-            "project": project,
-        }
+        return result.data[0]
     except HTTPException:
         raise
     except Exception:
@@ -930,10 +976,17 @@ def accept_join_request(request_id: UUID, reviewer_id: str) -> dict:
       **owner** / **product owner** / **admin** may accept.
     - **Team invite** (``invited_by`` set): only the invitee (``user_id`` on the row) may accept.
 
+    The user joining must still be enrolled in the project's class (400 otherwise): an enrollment
+    can end while a request or invite waits. It is read alongside the class's projects.
+
+    Returns the new membership as saved, ``{project_id, user_id, role}``: ``scrum master`` when
+    the team had none, else ``member``.
+
     The request row is read with its project and class embedded, the class's
     projects/members are read once and reused for the leave-previous-team
-    step, the scrum-master check and the ``num_members`` write — about 11
-    round trips when the student changes teams, 8 when they do not (was 13-17).
+    step and the scrum-master check, and ``num_members`` is recounted from the
+    saved rows — about 13 round trips when the student changes teams, 10 when
+    they do not.
     The writes are still not transactional (see CODE_REVIEW.md #10).
     """
     try:
@@ -978,9 +1031,24 @@ def accept_join_request(request_id: UUID, reviewer_id: str) -> dict:
         class_projects: list[dict] = []
         class_members: list[dict] = []
         if class_id:
-            class_projects = (
-                client.table("projects").select("id, name").eq("class_id", str(class_id)).execute()
-            ).data or []
+            reads = fan_out(
+                {
+                    "projects": lambda: (
+                        (
+                            client.table("projects")
+                            .select("id, name")
+                            .eq("class_id", str(class_id))
+                            .execute()
+                        ).data
+                        or []
+                    ),
+                    "enrollment": lambda: authz.get_enrollment_role(client, class_id, new_user),
+                }
+            )
+            # Enrollment can end while a request or invite waits; only the class joins its teams.
+            if reads["enrollment"] is None:
+                raise HTTPException(status_code=400, detail=authz.USER_NOT_ENROLLED)
+            class_projects = reads["projects"]
             class_members = (
                 client.table("project_members")
                 .select("project_id, user_id, role")
@@ -1014,12 +1082,15 @@ def accept_join_request(request_id: UUID, reviewer_id: str) -> dict:
         client.table("project_members").insert(
             {"project_id": pid, "user_id": new_user, "role": ROLE_MEMBER}
         ).execute()
+        new_role = ROLE_MEMBER
         if not any(m.get("role") == ROLE_SCRUM_MASTER for m in team):
             client.table("project_members").update({"role": ROLE_SCRUM_MASTER}).eq(
                 "project_id", pid
             ).eq("user_id", new_user).execute()
+            new_role = ROLE_SCRUM_MASTER
             logger.info("Auto-assigned scrum master | project_id=%s user_id=%s", pid, new_user)
-        set_num_members(client, pid, len(team) + 1)
+        # Counted from the rows saved, so another join at the same moment is not lost.
+        recount_num_members(client, [pid])
 
         logger.info(
             "Join request accepted | request_id=%s project_id=%s new_member=%s reviewer=%s",
@@ -1028,7 +1099,7 @@ def accept_join_request(request_id: UUID, reviewer_id: str) -> dict:
             new_user,
             reviewer_id,
         )
-        return {"message": "Join request accepted successfully", "user_id": join_request["user_id"]}
+        return {"project_id": pid, "user_id": new_user, "role": new_role}
     except HTTPException:
         raise
     except Exception:
@@ -1378,12 +1449,23 @@ def _give_exclusive_role(
 ) -> None:
     """Make ``target_user_id`` the only holder of ``role``: one demotion statement
     for every other current holder, then one promotion."""
+    _demote_other_holders(client, project_id, roles, target_user_id, role)
+    _set_role(client, str(project_id), str(target_user_id), role)
+
+
+def _demote_other_holders(
+    client, project_id: str, roles: dict[str, str], target_user_id: str, role: str
+) -> None:
+    """Make every holder of ``role`` but ``target_user_id`` a member, in one statement.
+
+    Runs only when ``role`` is in :data:`ONE_HOLDER_ROLES` and ``roles`` (``{user_id: role}``)
+    shows another holder; otherwise it makes no round trip.
+    """
     pid, tid = str(project_id), str(target_user_id)
-    if any(uid != tid and r == role for uid, r in roles.items()):
+    if role in ONE_HOLDER_ROLES and any(uid != tid and r == role for uid, r in roles.items()):
         client.table("project_members").update({"role": ROLE_MEMBER}).eq("project_id", pid).eq(
             "role", role
         ).neq("user_id", tid).execute()
-    _set_role(client, pid, tid, role)
 
 
 def _drop_role(
@@ -1482,21 +1564,33 @@ def remove_admin(project_id: UUID, requester_id: str, target_user_id: str) -> di
     return _role_endpoint("remove admin", go)
 
 
-def get_project_members(project_id: UUID) -> list:
+#: Who may see a member's school email (``profiles.edu_email``) besides the member: the class
+#: instructor and the class's TAs. Classmates see the login email, which the members panel uses
+#: for its mail link and "Copy all emails".
+_SCHOOL_EMAIL_VIEWERS = (authz.ROLE_INSTRUCTOR, authz.ROLE_TA)
+
+
+def get_project_members(project_id: UUID, user_id: str) -> list:
     """
-    Get all members of a project with their profile fields — one embedded read.
+    Members of a project with their public profile fields, for anyone who can see its class.
+
+    The project, its class owner and its members come in one embedded read; a caller who is not
+    the class instructor costs one more read for their enrollment. Each member carries the login
+    ``email``; ``edu_email`` goes only to the class instructor, the class's TAs and the member
+    themselves. The account role (``profiles.role``) is not returned.
 
     Raises:
-        HTTPException: 404 if the project does not exist; 500 on database error.
+        HTTPException: 404 if the project does not exist; 403 if the caller is neither the class
+        instructor nor enrolled in the class; 500 on database error.
     """
     try:
         client = get_client()
         res = (
             client.table("projects")
             .select(
-                "id, project_members(user_id, role, created_at, "
-                "profiles(id, email, role, first_name, last_name, linkedin, github, "
-                "image_url, edu_email))"
+                "id, class_id, classes(created_by), project_members(user_id, role, created_at, "
+                "profiles(id, email, first_name, last_name, linkedin, github, image_url, "
+                "edu_email))"
             )
             .eq("id", str(project_id))
             .limit(1)
@@ -1504,25 +1598,36 @@ def get_project_members(project_id: UUID) -> list:
         )
         if not res.data:
             raise HTTPException(status_code=404, detail=authz.PROJECT_NOT_FOUND)
+        project = res.data[0]
+        class_row = project.get("classes")
+        if str(_class_owner(project)) == str(user_id):
+            viewer_role = authz.ROLE_INSTRUCTOR
+        else:
+            viewer_role = (
+                authz.get_enrollment_role(client, project["class_id"], user_id)
+                if class_row
+                else None
+            )
+            _require_class_access(class_row, viewer_role, user_id)
+        sees_school_emails = viewer_role in _SCHOOL_EMAIL_VIEWERS
 
         result = []
-        for member in res.data[0].get("project_members") or []:
+        for member in project.get("project_members") or []:
             user_info = member.get("profiles") or {}
-            result.append(
-                {
-                    "user_id": member["user_id"],
-                    "email": user_info.get("email"),
-                    "user_role": user_info.get("role"),
-                    "project_role": member.get("role"),
-                    "joined_at": member.get("created_at"),
-                    "first_name": user_info.get("first_name"),
-                    "last_name": user_info.get("last_name"),
-                    "linkedin": user_info.get("linkedin"),
-                    "github": user_info.get("github"),
-                    "image_url": user_info.get("image_url"),
-                    "edu_email": user_info.get("edu_email"),
-                }
-            )
+            row = {
+                "user_id": member["user_id"],
+                "email": user_info.get("email"),
+                "project_role": member.get("role"),
+                "joined_at": member.get("created_at"),
+                "first_name": user_info.get("first_name"),
+                "last_name": user_info.get("last_name"),
+                "linkedin": user_info.get("linkedin"),
+                "github": user_info.get("github"),
+                "image_url": user_info.get("image_url"),
+            }
+            if sees_school_emails or str(member["user_id"]) == str(user_id):
+                row["edu_email"] = user_info.get("edu_email")
+            result.append(row)
         return result
     except HTTPException:
         raise
@@ -1831,22 +1936,34 @@ def get_incoming_join_requests(user_id: str, class_id: UUID) -> list:
 
 def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: str, role="member"):
     """
-    Add or promote a project member.
+    Add someone to a project, or invite them.
 
-    - **Class instructor**: always adds ``role`` immediately (used for staffing / roster).
-    - **Owner / product owner / admin** (not the class instructor): adding ``member``
-      creates a **pending team invitation**; the user must accept via the same
-      accept-request endpoint used for join requests.
+    - **Class instructor**: adds the user with ``role`` immediately (used for staffing and the
+      roster), or changes the role of someone already on the team.
+    - **Owner / product owner / admin** (not the class instructor): only invites a newcomer as a
+      ``member``; the user joins by accepting the invitation (the accept-request endpoint join
+      requests use). Any other role is 403 :data:`ADD_WITH_ROLE_DENIED`, and someone already on
+      the team is 400 :data:`ALREADY_MEMBER_DETAIL`: roles change through the assign and remove
+      role endpoints.
 
-    Two reads (project with its class owner embedded, the project's members)
-    decide authorisation, whether the target is already a member, whether a
-    scrum master exists and the new ``num_members`` value; then 1-3 writes.
+    ``role`` must be one of :data:`PROJECT_ROLES` (``None`` means ``member``), and the target
+    must be enrolled in the project's class (as a student or a TA). A target with no account
+    gets the same refusal as one outside the class.
 
-    Returns one of three shapes: ``Changed roles`` (existing member),
-    ``Invitation sent`` (elevated member adding a member), ``Added member``.
+    Two reads (the project with its class owner and members embedded, then the
+    target's enrollment) decide authorisation, whether the target is already a
+    member and whether a scrum master exists; then 1-3 writes. Giving someone a
+    one-holder role (:data:`ONE_HOLDER_ROLES`) makes its previous holder a member, and
+    an add recounts ``num_members`` from the saved rows (one more read).
+
+    Returns the membership as saved, ``{project_id, user_id, role}`` (a newcomer added as a
+    member is ``scrum master`` when the team had none), when the user was added or their role
+    changed; the invitation (the ``project_join_requests`` row) when the caller invited them.
 
     Raises:
-        HTTPException: 404 missing project, 403 no permission, 400 duplicate invite.
+        HTTPException: 404 missing project; 403 no permission, or a role other than member
+        from anyone but the class instructor; 400 invalid role, target not enrolled, target
+        already on the team (anyone but the class instructor), or duplicate invite.
     """
     logger.debug(
         "instructor_add_member called | project_id=%s requester=%s target=%s role=%r",
@@ -1855,15 +1972,20 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
         target_user_id,
         role,
     )
+    if role is None:
+        role = ROLE_MEMBER
     try:
         client = get_client()
         pid, tid, rid = str(project_id), str(target_user_id), str(requester_id)
         project = authz.load_project(
-            client, pid, columns="id, class_id", class_columns="created_by"
+            client,
+            pid,
+            columns="id, class_id, project_members(user_id, role)",
+            class_columns="created_by",
         )
         is_instructor = str(_class_owner(project)) == rid
 
-        members = _project_member_rows(client, pid)
+        members = project.get("project_members") or []
         roles = {str(m["user_id"]): m.get("role") for m in members}
         if not is_instructor and roles.get(rid) not in ELEVATED_ROLES:
             logger.warning(
@@ -1877,8 +1999,17 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
                 status_code=403,
                 detail="Only instructors, product owners, and admins can add members",
             )
+        if role not in PROJECT_ROLES:
+            raise HTTPException(status_code=400, detail=INVALID_ROLE_DETAIL)
+        if not is_instructor and role != ROLE_MEMBER:
+            raise HTTPException(status_code=403, detail=ADD_WITH_ROLE_DENIED)
+        # No profile row and no enrollment read the same: nothing here says whether an id exists.
+        if authz.get_enrollment_role(client, project["class_id"], tid) is None:
+            raise HTTPException(status_code=400, detail=authz.USER_NOT_ENROLLED)
 
-        if tid in roles:  # already a member: change their role
+        if tid in roles and not is_instructor:
+            raise HTTPException(status_code=400, detail=ALREADY_MEMBER_DETAIL)
+        if tid in roles:  # the class instructor changes the role of someone on the team
             response = (
                 client.table("project_members")
                 .update({"role": role})
@@ -1886,22 +2017,17 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
                 .eq("project_id", pid)
                 .execute()
             )
-            # only one scrum master or owner: demote the previous holder(s) in one statement
-            if role in (ROLE_SCRUM_MASTER, ROLE_OWNER) and any(
-                uid != tid and r == role for uid, r in roles.items()
-            ):
-                client.table("project_members").update({"role": ROLE_MEMBER}).neq(
-                    "user_id", tid
-                ).eq("project_id", pid).eq("role", role).execute()
+            # one owner, Product Owner and Scrum Master: the previous holder becomes a member
+            _demote_other_holders(client, pid, roles, tid, role)
             logger.info(
                 "Changed roles | project_id=%s affected_rows=%d role=%r",
                 project_id,
                 len(response.data) if response.data else 0,
                 role,
             )
-            return {"message": "Changed roles successfully", "member": target_user_id, "role": role}
+            return {"project_id": pid, "user_id": tid, "role": role}
 
-        if role == ROLE_MEMBER and not is_instructor:
+        if not is_instructor:  # an owner, Product Owner or admin invites them as a member
             pending = (
                 client.table("project_join_requests")
                 .select("id, invited_by")
@@ -1940,20 +2066,18 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
                 target_user_id,
                 requester_id,
             )
-            return {
-                "message": "Invitation sent; user must accept before joining",
-                "request": ins.data[0] if ins.data else None,
-                "user_id": tid,
-                "role": role,
-            }
+            return ins.data[0]
 
         client.table("project_members").insert(
             {"project_id": pid, "user_id": tid, "role": role}
         ).execute()
+        _demote_other_holders(client, pid, roles, tid, role)
         if role == ROLE_MEMBER and not any(r == ROLE_SCRUM_MASTER for r in roles.values()):
             _set_role(client, pid, tid, ROLE_SCRUM_MASTER)
+            role = ROLE_SCRUM_MASTER
             logger.info("Auto-assigned scrum master | project_id=%s user_id=%s", pid, tid)
-        set_num_members(client, pid, len(members) + 1)
+        # Counted from the rows saved, so another add at the same moment is not lost.
+        recount_num_members(client, [pid])
 
         logger.info(
             "Member added | project_id=%s user_id=%s role=%r added_by=%s",
@@ -1962,7 +2086,7 @@ def instructor_add_member(project_id: UUID, requester_id: str, target_user_id: s
             role,
             requester_id,
         )
-        return {"message": "Added member successfully", "user_id": target_user_id, "role": role}
+        return {"project_id": pid, "user_id": tid, "role": role}
     except HTTPException:
         raise
     except Exception:

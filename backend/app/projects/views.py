@@ -86,6 +86,7 @@ def get_incoming_join_requests(
 
 
 def get_project(project_id: UUID, user_id: str = Depends(require_user)):
+    """A project and the caller's role on it, for its class instructor or anyone enrolled."""
     project = controller.get_project_by_id(project_id, user_id)
     return {"project": project}
 
@@ -147,7 +148,13 @@ def get_project_pending_invites(project_id: UUID, user_id: str = Depends(require
 
 
 def get_project_members(project_id: UUID, user_id: str = Depends(require_user)):
-    members = controller.get_project_members(project_id)
+    """
+    Members of a project, for the class instructor and anyone enrolled in its class.
+
+    Each member has the login ``email``; ``edu_email`` is included only for the class instructor,
+    the class's TAs and the member's own row.
+    """
+    members = controller.get_project_members(project_id, user_id)
     return {"members": members}
 
 
@@ -168,12 +175,17 @@ def add_project_member(
     user_id: str = Depends(require_user),
 ):
     """
-    Add someone to a project or change their role if they are already a member.
+    Add someone to a project, or invite them.
 
-    - **Class instructor**: adds or updates the role **immediately**.
-    - **Owner / product owner / admin** (not the class instructor): adding role
-      **member** creates a **pending team invite**; the invitee accepts via
-      ``POST /api/projects/accept-request``.
+    - **Class instructor**: adds the user with ``role`` **immediately**, or changes the role of
+      someone already on the team.
+    - **Owner / product owner / admin** (not the class instructor): invites a newcomer as a
+      **member** (a **pending team invite**; the invitee accepts via
+      ``POST /api/projects/accept-request``). Any other role is 403 and someone already on the
+      team is 400: roles change through the assign and remove role endpoints.
+
+    The user must be enrolled in the project's class (400 otherwise, the same answer as for an
+    id with no account), and ``role`` must be one of the five project roles.
     """
     result = controller.instructor_add_member(
         project_id=project_id,

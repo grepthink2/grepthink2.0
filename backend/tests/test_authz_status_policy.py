@@ -54,6 +54,7 @@ NOT_LATE_WINDOW_EDITOR = "Only the instructor or a TA with permission may change
 NOT_MEETING_EDITOR = "Only the class instructor or this team's assigned TA can edit this team"
 TSR_OVERVIEW_DENIED = "You do not have access to this assignment's TSR responses"
 TSR_EDIT_DENIED = "Only the TSR submitter or class instructor can update this TSR"
+TSR_SCRUM_MASTER_ONLY = "Only this TSR's scrum master can answer the Scrum Master step"
 FINAL_REVIEW_STAFF_ONLY = "Only the instructor or class TAs can access final-review details"
 WRONG_SCORER = "You cannot enter scores for this role on this team"
 NOTES_REVIEW_TA_ONLY = "Only the team's Review TA or the instructor can edit review notes"
@@ -258,6 +259,7 @@ def db(monkeypatch):
         relations={
             ("projects", "classes"): ("class_id", "id", False),
             ("projects", "project_members"): ("id", "project_id", True),
+            ("projects", "scrum_master_terms"): ("id", "project_id", True),
             ("conversations", "projects"): ("project_id", "id", False),
             ("project_join_requests", "projects"): ("project_id", "id", False),
             ("TSRs", "projects"): ("project_id", "id", False),
@@ -356,7 +358,7 @@ def _signups_open(call):
     return run
 
 
-def _tsr(project_id: str) -> CreateTSRRequest:
+def _tsr(project_id: str, **answers: str) -> CreateTSRRequest:
     return CreateTSRRequest(
         evaluatee_id=S1,
         project_id=project_id,
@@ -364,6 +366,7 @@ def _tsr(project_id: str) -> CreateTSRRequest:
         percent_contribution=50,
         positive_feedback="p",
         constructive_feedback="c",
+        **answers,
     )
 
 
@@ -546,6 +549,11 @@ CASES = {
         lambda db: assignments.update_tsr_entry(OTHER_INSTR, A_TSR, TSR, positive_feedback="nope"),
         403,
         TSR_EDIT_DENIED,
+    ),
+    "assignments.update_tsr/scrum-master-step-from-a-member": (
+        lambda db: assignments.update_tsr_entry(S1, A_TSR, TSR, scrum_master_notes="n"),
+        403,
+        TSR_SCRUM_MASTER_ONLY,
     ),
     # app.staffing
     "staffing.pref_by_student/missing-class": (
@@ -949,8 +957,24 @@ CASES = {
         403,
         NOT_CLASS_MEMBER,
     ),
+    # A project is read by its class: the class instructor or anyone enrolled in it.
+    "projects.get/missing-project": (
+        lambda db: projects.get_project_by_id(MISSING_PROJECT, INSTR),
+        404,
+        PROJECT_NOT_FOUND,
+    ),
+    "projects.get/outsider": (
+        lambda db: projects.get_project_by_id(P1, OUTSIDER),
+        403,
+        NOT_CLASS_MEMBER,
+    ),
+    "projects.get/other-instructor": (
+        lambda db: projects.get_project_by_id(P1, OTHER_INSTR),
+        403,
+        NOT_CLASS_MEMBER,
+    ),
     "projects.members/missing-project": (
-        lambda db: projects.get_project_members(MISSING_PROJECT),
+        lambda db: projects.get_project_members(MISSING_PROJECT, INSTR),
         404,
         PROJECT_NOT_FOUND,
     ),
@@ -966,6 +990,13 @@ CASES = {
         lambda db: projects.instructor_add_member(P1, S1, SM2, role="member"),
         403,
         "Only instructors, product owners, and admins can add members",
+    ),
+    # A team's owner, Product Owner or admin invites a newcomer as a member; only the class
+    # instructor adds someone with a role.
+    "projects.add_member/product-owner-with-a-role": (
+        lambda db: projects.instructor_add_member(P2, PO2, S1, role="admin"),
+        403,
+        "Only the class instructor can add someone with a role other than member",
     ),
     "projects.remove_member/missing-project": (
         lambda db: projects.instructor_remove_member(MISSING_PROJECT, INSTR, S1),
@@ -1011,15 +1042,15 @@ CASES = {
         403,
         NOT_ENROLLED,
     ),
-    "tsr.view/missing-project": (
-        lambda db: tsr.view_tsrs(S1, MISSING_PROJECT),
-        404,
-        PROJECT_NOT_FOUND,
-    ),
-    "tsr.view/not-a-member": (
-        lambda db: tsr.view_tsrs(OUTSIDER, P1),
+    "tsr.create/not-a-member": (
+        lambda db: tsr.create_tsr(SM2, _tsr(P1)),  # enrolled in CLASS, on P2
         403,
         NOT_PROJECT_MEMBER,
+    ),
+    "tsr.create/scrum-master-step-from-a-member": (
+        lambda db: tsr.create_tsr(S1, _tsr(P1, scrum_master_notes="n")),
+        403,
+        TSR_SCRUM_MASTER_ONLY,
     ),
     # app.schedule: the class instructor or anyone enrolled reads their own schedule
     "schedule.get/missing-class": (

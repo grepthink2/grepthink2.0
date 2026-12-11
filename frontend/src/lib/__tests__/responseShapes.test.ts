@@ -20,6 +20,7 @@ import { assignmentsApi } from '../api/assignments';
 import { classesApi } from '../api/classes';
 import { projectsApi } from '../api/projects';
 import { scrumApi } from '../api/scrum';
+import { tasApi } from '../api/tas';
 
 const TASK: ApiScrumTask = {
   id: 't1',
@@ -306,5 +307,29 @@ describe('updateAssignmentTsr', () => {
     expect(path).toBe('/api/assignments/a1/tsrs/tsr1');
     expect(init.method).toBe('PATCH');
     expect(JSON.parse(init.body)).toEqual({ positive_feedback: 'Steady work' });
+  });
+});
+
+describe('updateProjectMeetingSlot', () => {
+  const SLOT = {
+    project_id: 'p1',
+    meeting_id: 'm1',
+    meeting_in_week: 1,
+    meeting_day: 'tuesday',
+    meeting_time: '3:00 PM',
+    zoom_url: 'https://ucsc.zoom.us/j/1',
+  };
+
+  it.each([
+    ['the slot itself', SLOT],
+    ['{ message, meeting }', { message: 'Meeting updated successfully', meeting: SLOT }],
+  ])('answers the slot when the backend sends %s', async (_shape, body) => {
+    apiRequest.mockResolvedValue(body);
+    const fields = { meeting_in_week: 1, zoom_url: 'https://ucsc.zoom.us/j/1' };
+    await expect(tasApi.updateProjectMeetingSlot('p1', fields)).resolves.toEqual(SLOT);
+    const [path, init] = apiRequest.mock.calls[0];
+    expect(path).toBe('/api/projects/p1/meeting');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(init.body)).toEqual(fields);
   });
 });

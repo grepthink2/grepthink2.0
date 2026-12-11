@@ -29,7 +29,7 @@ describe('SettingsRedirect', () => {
     asked.mockReset();
   });
 
-  it.each(['email', 'profile', 'apps'])('goes Home from /app/settings/%s and asks for that section', (section) => {
+  it.each(['email', 'profile', 'calendar', 'apps'])('goes Home from /app/settings/%s and asks for that section', (section) => {
     renderAt(`/app/settings/${section}`);
     expect(screen.getByTestId('at')).toHaveTextContent('/app/home');
     expect(asked).toHaveBeenCalledWith(section);

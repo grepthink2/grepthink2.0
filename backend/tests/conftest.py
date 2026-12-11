@@ -18,8 +18,10 @@ os.environ.setdefault("SUPABASE_KEY", "test-anon-key")
 os.environ.setdefault("SUPABASE_JWT_SECRET", "test-jwt-secret-please-do-not-use-in-prod")
 os.environ.setdefault("CORS_ORIGINS", "http://localhost:5173")
 # Never report to a real Sentry project, even when the repo-root .env has a DSN
-# (load_dotenv leaves variables that are already set alone).
+# (load_dotenv leaves variables that are already set alone), and never trace requests:
+# the Sentry tests turn each on themselves (tests/test_core_sentry.py).
 os.environ["SENTRY_DSN"] = ""
+os.environ["SENTRY_TRACES_SAMPLE_RATE"] = ""
 # Never call a real model either, even when the .env has AI keys. Tests that need AI
 # configured set it on `settings` themselves (tests/test_scrum_ai_draft.py).
 os.environ["AI_API_KEY"] = ""
@@ -28,6 +30,12 @@ os.environ["AI_BASE_URL"] = ""
 # test would otherwise read their tables. Their own tests turn them on (tests/test_outbox_*).
 os.environ["EMAIL_DEADLINE_REMINDERS"] = ""
 os.environ["EMAIL_MESSAGE_DIGESTS"] = ""
+# Discord stays off, as it ships, whatever the .env says: no application and no reminder posts.
+# Its own tests set these on `settings` (tests/test_discord_*).
+os.environ["DISCORD_CLIENT_ID"] = ""
+os.environ["DISCORD_CLIENT_SECRET"] = ""
+os.environ["DISCORD_STATE_SECRET"] = ""
+os.environ["DISCORD_REMINDERS"] = ""
 
 import jwt  # noqa: E402
 import pytest  # noqa: E402

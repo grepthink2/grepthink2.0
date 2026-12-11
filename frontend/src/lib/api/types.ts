@@ -123,6 +123,16 @@ export interface ApiTeamMeeting {
   viewer_status?: AttendanceStatus | null;
 }
 
+/** A team's weekly TA meeting slot, as PATCH /api/projects/{project_id}/meeting answers it. */
+export interface ApiProjectMeetingSlot {
+  project_id: string;
+  meeting_id: string;
+  meeting_in_week: number;
+  meeting_day: string | null;
+  meeting_time: string | null;
+  zoom_url: string | null;
+}
+
 export interface ApiTAMeetingSchedule {
   class_id: string;
   week_number: number;
@@ -459,10 +469,30 @@ export interface ApiProjectPendingInvite {
   invited_at?: string;
 }
 
+/** A team membership as saved (`project_members`): what adding, accepting and placing someone answer. */
+export interface ApiProjectMembership {
+  project_id: string;
+  user_id: string;
+  /** `owner`, `product owner`, `scrum master`, `admin` or `member`. */
+  role: string;
+}
+
+/**
+ * A join request or a team invitation as saved (a `project_join_requests` row): what asking to join
+ * and inviting someone answer. `invited_by` is set on an invitation; `message` is the requester's note.
+ */
+export interface ApiJoinRequestRow {
+  id: string;
+  project_id: string;
+  user_id: string;
+  request_status: string;
+  invited_by: string | null;
+  message?: string | null;
+}
+
 export interface ApiProjectMember {
   user_id: string;
   email?: string;
-  user_role?: string;
   project_role: string;
   joined_at: string;
   first_name?: string;
@@ -470,6 +500,7 @@ export interface ApiProjectMember {
   linkedin?: string;
   github?: string;
   image_url?: string;
+  /** The school email: only for the class instructor, the class's TAs and the member's own row. */
   edu_email?: string | null;
 }
 
@@ -545,6 +576,14 @@ export interface ApiTSR {
   created_at?: string;
 }
 
+/** A team in an assignment's TSR overview (GET /api/assignments/:id/tsr-overview). */
+export interface ApiTsrOverviewProject {
+  id: string;
+  name: string;
+  /** The team's scrum master when the TSR opened; null when it had none. Missing from older backends. */
+  scrum_master_id?: string | null;
+}
+
 /** TSR row returned by GET/PATCH /api/assignments/:id/tsrs */
 export interface ApiAssignmentTsrEntry {
   tsr_id: string;
@@ -599,6 +638,8 @@ export interface ApiAssignmentTeam {
   id: string;
   name: string;
   submitted: boolean;
+  /** Who answers this TSR's Scrum Master step on this team: its scrum master when the TSR opened; null when it had none. Missing from older backends. */
+  scrum_master_id?: string | null;
 }
 
 /**
@@ -768,6 +809,8 @@ export interface ApiNotification {
    * document.
    * `late_window_opened`: a late window opened, or now ends later, on an assignment of a class the
    * reader is a student in (TAs set them on TSRs only); `entity_id` is the class.
+   * `scrum_master_rotation`: a sprint ended on a team the reader can change the scrum master of, and
+   * the team kept its scrum master; `entity_id` is the project.
    */
   type:
     | 'join_request'
@@ -781,6 +824,7 @@ export interface ApiNotification {
     | 'email_undeliverable'
     | 'document_finalized'
     | 'late_window_opened'
+    | 'scrum_master_rotation'
     | 'mention';
   title: string;
   body: string;
@@ -834,6 +878,37 @@ export interface ApiNotificationsPage {
 // ----- Email preferences and unsubscribe -----------------------------------
 
 /** One category of optional email and whether this account gets it (GET /api/email/preferences). */
+/**
+ * The signed-in user's calendar subscription link (GET /api/calendar/feed). `path` is on the API's
+ * origin (`/api/calendar/<token>.ics`), null while the link is off; `last_fetched_at` is when a
+ * calendar app last read it, at most hourly, null before the first time.
+ */
+export interface ApiCalendarFeed {
+  enabled: boolean;
+  path: string | null;
+  last_fetched_at: string | null;
+}
+
+/** A reminder kind a team switches on or off for its Discord channel. */
+export type DiscordToggle = 'ta_meetings' | 'team_meetings' | 'final_review' | 'deadlines' | 'sprints';
+
+/**
+ * A team's Discord connection (GET /api/projects/{project_id}/discord). Not connected: `connected`
+ * false, `state`, `channel_url` and `connected_at` null, every toggle on. `state` turns 'broken'
+ * when Discord stops accepting posts for the channel, until the team connects again. `sending` is
+ * whether GrepThink posts reminders yet (its backend setting). A webhook gives no channel name, so
+ * `channel_url` is a link to the channel.
+ */
+export interface ApiDiscordConnection {
+  project_id: string;
+  connected: boolean;
+  state: 'active' | 'broken' | null;
+  sending: boolean;
+  channel_url: string | null;
+  connected_at: string | null;
+  toggles: Record<DiscordToggle, boolean>;
+}
+
 export interface ApiEmailPreference {
   category: string;
   /** The category's name, e.g. "Deadline reminders". */
@@ -963,6 +1038,12 @@ export interface ApiStaffingPlacement {
   project_id: string;
   project_name: string | null;
   interest_value: number;
+}
+
+/** What placing a student on a team answers (POST /api/staffing/{class_id}/assign). */
+export interface ApiStaffingAssignResult extends ApiProjectMembership {
+  /** The class's other teams the student left; empty when they were already on this one. */
+  previous_project_ids: string[];
 }
 
 // ----- Scrum board (app/scrum backend) --------------------------------------
@@ -1753,14 +1834,14 @@ export interface ApiMcpConnection {
 /** The caller's role in the class, which decides what their schedule holds. */
 export type ApiScheduleLens = 'student' | 'ta' | 'instructor';
 
-/** Someone a schedule item names: a TA meeting's TA, a team meeting's organizer, a reviewer. */
+/** Someone a schedule item names: a TA meeting's TA, a team meeting's organizer, an office hours host, a reviewer. */
 export interface ApiSchedulePerson {
   id: string;
   name: string;
   avatar_url: string | null;
   /** The caller. */
   you: boolean;
-  /** "TA" or "Organizer". */
+  /** "TA" or "Organizer"; an office hours host is "TA" or "Instructor". */
   role?: string;
   /** Final reviews: the Home TA or the Review TA. */
   slot?: 'home' | 'review';
@@ -1772,7 +1853,7 @@ export interface ApiSchedulePerson {
  */
 export interface ApiScheduleItem {
   id: string;
-  kind: 'ta_meeting' | 'meeting' | 'final_review' | 'deadline' | 'sprint';
+  kind: 'ta_meeting' | 'meeting' | 'final_review' | 'office_hours' | 'deadline' | 'sprint';
   title: string;
   starts_at: string;
   ends_at: string | null;
@@ -1783,18 +1864,18 @@ export interface ApiScheduleItem {
   team_name?: string | null;
   location?: string | null;
   zoom_url?: string | null;
-  /** ta_meeting (its TA) and meeting (its organizer). */
+  /** ta_meeting (its TA), meeting (its organizer) and office_hours (its host). */
   host?: ApiSchedulePerson | null;
   /** final_review: the Home TA, then the Review TA, each once known. */
   reviewers?: ApiSchedulePerson[];
-  /** ta_meeting: "Weekly · Tue". */
+  /** ta_meeting and office_hours: "Weekly · Tue". */
   recurrence_label?: string;
   /** ta_meeting, when the class meets more than once a week. */
   meeting_index?: number;
   meetings_per_week?: number;
   /** ta_meeting: the caller's own status (student lens) or the team's tally (staff), as recorded so far. */
   attendance?: 'present' | 'late' | 'absent' | 'unmarked' | { present: number; total: number };
-  /** meeting */
+  /** meeting and office_hours */
   note?: string | null;
   scope?: 'team' | 'class';
   /** deadline */
@@ -1802,10 +1883,56 @@ export interface ApiScheduleItem {
   assignment_type?: string | null;
   /** sprint */
   sprint?: { name: string; edge: 'start' | 'end' };
+  /** office_hours: the slot this occurrence belongs to. */
+  office_hour_id?: string;
+  /** office_hours: present, as 'cancelled', only on a week the host called off. */
+  status?: 'cancelled';
 }
 
 /** GET /api/schedule?class_id=&from=&to= */
 export interface ApiSchedule {
   lens: ApiScheduleLens;
   items: ApiScheduleItem[];
+}
+
+export type ApiWeekday = 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday';
+
+/** One meeting of a weekly office hours slot, from today on. */
+export interface ApiOfficeHoursOccurrence {
+  /** The school's calendar day ('YYYY-MM-DD'). */
+  day: string;
+  starts_at: string;
+  ends_at: string;
+  cancelled: boolean;
+}
+
+/** A weekly office hours slot: GET /api/classes/:classId/office-hours lists them; a write answers one. */
+export interface ApiOfficeHours {
+  id: string;
+  class_id: string;
+  /** Its host; role "TA" or "Instructor". */
+  host: ApiSchedulePerson | null;
+  day_of_week: ApiWeekday;
+  /** Campus time (the school's zone), 'HH:MM'. */
+  start_time: string;
+  duration_minutes: number;
+  location: string | null;
+  zoom_url: string | null;
+  note: string | null;
+  /** The days called off from today on. */
+  cancelled_days: string[];
+  /** Its meetings from today through the term's last day. */
+  occurrences: ApiOfficeHoursOccurrence[];
+  updated_at: string | null;
+}
+
+/** POST /api/classes/:classId/office-hours, and (any subset) PATCH /api/office-hours/:id. */
+export interface OfficeHoursInput {
+  day_of_week: ApiWeekday;
+  /** 'HH:MM', campus time. */
+  start_time: string;
+  duration_minutes: number;
+  location: string | null;
+  zoom_url: string | null;
+  note: string | null;
 }

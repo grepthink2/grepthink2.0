@@ -3,7 +3,7 @@
  * `openClassSelector` asks it for the class selector. A page calls this for "Edit profile"; it
  * knows nothing about the shell or the modal.
  */
-export type SettingsSection = 'profile' | 'email' | 'apps';
+export type SettingsSection = 'profile' | 'email' | 'calendar' | 'apps';
 
 export const OPEN_SETTINGS_EVENT = 'gt:open-settings';
 

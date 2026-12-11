@@ -1458,6 +1458,42 @@ $$;
 ALTER FUNCTION "public"."trg_dm_participants"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."trg_project_members_scrum_master_terms"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  -- A term ends when its holder stops being the scrum master or leaves the team.
+  IF TG_OP IN ('UPDATE', 'DELETE') AND OLD.role = 'scrum master'
+     AND OLD.project_id IS NOT NULL AND OLD.user_id IS NOT NULL
+     AND (TG_OP = 'DELETE'
+          OR NEW.role IS DISTINCT FROM 'scrum master'
+          OR NEW.project_id IS DISTINCT FROM OLD.project_id
+          OR NEW.user_id IS DISTINCT FROM OLD.user_id) THEN
+    -- now() is when the transaction began, which can be before the term started (a promotion
+    -- that committed while this write waited on its lock, or a backfilled start): never end a
+    -- term before it started, or the order CHECK would refuse the membership write.
+    UPDATE public.scrum_master_terms SET ended_at = greatest(now(), started_at)
+     WHERE project_id = OLD.project_id AND user_id = OLD.user_id AND ended_at IS NULL;
+  END IF;
+  -- A term starts when someone becomes the scrum master.
+  IF TG_OP IN ('INSERT', 'UPDATE') AND NEW.role = 'scrum master'
+     AND NEW.project_id IS NOT NULL AND NEW.user_id IS NOT NULL
+     AND (TG_OP = 'INSERT'
+          OR OLD.role IS DISTINCT FROM 'scrum master'
+          OR NEW.project_id IS DISTINCT FROM OLD.project_id
+          OR NEW.user_id IS DISTINCT FROM OLD.user_id) THEN
+    INSERT INTO public.scrum_master_terms (project_id, user_id)
+    VALUES (NEW.project_id, NEW.user_id);
+  END IF;
+  RETURN NULL;
+END
+$$;
+
+
+ALTER FUNCTION "public"."trg_project_members_scrum_master_terms"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."trg_project_members_sync"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     SET "search_path" TO 'public'
@@ -1602,6 +1638,17 @@ CREATE TABLE IF NOT EXISTS "public"."attendance" (
 ALTER TABLE "public"."attendance" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."calendar_feeds" (
+    "user_id" "uuid" NOT NULL,
+    "nonce" "text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "last_fetched_at" timestamp with time zone
+);
+
+
+ALTER TABLE "public"."calendar_feeds" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."class_enrollments" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "class_id" "uuid" NOT NULL,
@@ -1715,6 +1762,50 @@ ALTER TABLE ONLY "public"."conversations" REPLICA IDENTITY FULL;
 
 
 ALTER TABLE "public"."conversations" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."discord_connections" (
+    "project_id" "uuid" NOT NULL,
+    "guild_id" "text" NOT NULL,
+    "channel_id" "text" NOT NULL,
+    "webhook_id" "text" NOT NULL,
+    "webhook_token" "text" NOT NULL,
+    "connected_by" "uuid",
+    "remind_ta_meetings" boolean DEFAULT true NOT NULL,
+    "remind_team_meetings" boolean DEFAULT true NOT NULL,
+    "remind_final_review" boolean DEFAULT true NOT NULL,
+    "remind_deadlines" boolean DEFAULT true NOT NULL,
+    "remind_sprints" boolean DEFAULT true NOT NULL,
+    "state" "text" DEFAULT 'active'::"text" NOT NULL,
+    "broken_at" timestamp with time zone,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "discord_connections_state_valid" CHECK (("state" = ANY (ARRAY['active'::"text", 'broken'::"text"])))
+);
+
+
+ALTER TABLE "public"."discord_connections" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."discord_posts" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "project_id" "uuid" NOT NULL,
+    "kind" "text" NOT NULL,
+    "dedupe_key" "text" NOT NULL,
+    "payload" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "due_at" timestamp with time zone NOT NULL,
+    "expires_at" timestamp with time zone NOT NULL,
+    "status" "text" DEFAULT 'pending'::"text" NOT NULL,
+    "locked_until" timestamp with time zone,
+    "attempts" integer DEFAULT 0 NOT NULL,
+    "last_error" "text",
+    "sent_at" timestamp with time zone,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "discord_posts_kind_valid" CHECK (("kind" = ANY (ARRAY['ta_meeting'::"text", 'meeting'::"text", 'final_review'::"text", 'deadline'::"text", 'sprint'::"text"]))),
+    CONSTRAINT "discord_posts_status_valid" CHECK (("status" = ANY (ARRAY['pending'::"text", 'sending'::"text", 'sent'::"text", 'skipped'::"text", 'failed'::"text"])))
+);
+
+
+ALTER TABLE "public"."discord_posts" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."edu_email_verifications" (
@@ -2042,6 +2133,40 @@ ALTER TABLE ONLY "public"."notifications" REPLICA IDENTITY FULL;
 ALTER TABLE "public"."notifications" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."office_hour_cancellations" (
+    "office_hour_id" "uuid" NOT NULL,
+    "day" "date" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."office_hour_cancellations" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."office_hours" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "class_id" "uuid" NOT NULL,
+    "host_id" "uuid" NOT NULL,
+    "day_of_week" "text" NOT NULL,
+    "start_time" time without time zone NOT NULL,
+    "duration_minutes" integer DEFAULT 60 NOT NULL,
+    "location" "text",
+    "zoom_url" "text",
+    "note" "text",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "office_hours_day_valid" CHECK (("lower"("day_of_week") = ANY (ARRAY['monday'::"text", 'tuesday'::"text", 'wednesday'::"text", 'thursday'::"text", 'friday'::"text", 'saturday'::"text", 'sunday'::"text"]))),
+    CONSTRAINT "office_hours_duration_valid" CHECK ((("duration_minutes" >= 15) AND ("duration_minutes" <= 240))),
+    CONSTRAINT "office_hours_location_length" CHECK ((("location" IS NULL) OR ("char_length"("location") <= 120))),
+    CONSTRAINT "office_hours_note_length" CHECK ((("note" IS NULL) OR ("char_length"("note") <= 500))),
+    CONSTRAINT "office_hours_place_given" CHECK ((("location" IS NOT NULL) OR ("zoom_url" IS NOT NULL))),
+    CONSTRAINT "office_hours_zoom_url_valid" CHECK ((("zoom_url" IS NULL) OR (("char_length"("zoom_url") <= 500) AND ("zoom_url" ~~ 'https://%'::"text"))))
+);
+
+
+ALTER TABLE "public"."office_hours" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."pending_invites" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "class_id" "uuid" NOT NULL,
@@ -2249,6 +2374,19 @@ CREATE TABLE IF NOT EXISTS "public"."scrum_counters" (
 ALTER TABLE "public"."scrum_counters" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."scrum_master_terms" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "project_id" "uuid" NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "started_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "ended_at" timestamp with time zone,
+    CONSTRAINT "scrum_master_terms_order" CHECK ((("ended_at" IS NULL) OR ("ended_at" >= "started_at")))
+);
+
+
+ALTER TABLE "public"."scrum_master_terms" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."scrum_repos" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "project_id" "uuid" NOT NULL,
@@ -2417,6 +2555,11 @@ ALTER TABLE ONLY "public"."attendance"
 
 
 
+ALTER TABLE ONLY "public"."calendar_feeds"
+    ADD CONSTRAINT "calendar_feeds_pkey" PRIMARY KEY ("user_id");
+
+
+
 ALTER TABLE ONLY "public"."class_enrollments"
     ADD CONSTRAINT "class_enrollments_class_id_user_id_key" UNIQUE ("class_id", "user_id");
 
@@ -2454,6 +2597,26 @@ ALTER TABLE ONLY "public"."conversations"
 
 ALTER TABLE ONLY "public"."conversations"
     ADD CONSTRAINT "conversations_unique_pair" UNIQUE ("user_a", "user_b");
+
+
+
+ALTER TABLE ONLY "public"."discord_connections"
+    ADD CONSTRAINT "discord_connections_channel_id_key" UNIQUE ("channel_id");
+
+
+
+ALTER TABLE ONLY "public"."discord_connections"
+    ADD CONSTRAINT "discord_connections_pkey" PRIMARY KEY ("project_id");
+
+
+
+ALTER TABLE ONLY "public"."discord_posts"
+    ADD CONSTRAINT "discord_posts_dedupe_key_key" UNIQUE ("dedupe_key");
+
+
+
+ALTER TABLE ONLY "public"."discord_posts"
+    ADD CONSTRAINT "discord_posts_pkey" PRIMARY KEY ("id");
 
 
 
@@ -2607,6 +2770,16 @@ ALTER TABLE ONLY "public"."notifications"
 
 
 
+ALTER TABLE ONLY "public"."office_hour_cancellations"
+    ADD CONSTRAINT "office_hour_cancellations_pkey" PRIMARY KEY ("office_hour_id", "day");
+
+
+
+ALTER TABLE ONLY "public"."office_hours"
+    ADD CONSTRAINT "office_hours_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."pending_invites"
     ADD CONSTRAINT "pending_invites_pkey" PRIMARY KEY ("id");
 
@@ -2684,6 +2857,11 @@ ALTER TABLE ONLY "public"."scrum_comments"
 
 ALTER TABLE ONLY "public"."scrum_counters"
     ADD CONSTRAINT "scrum_counters_pkey" PRIMARY KEY ("project_id");
+
+
+
+ALTER TABLE ONLY "public"."scrum_master_terms"
+    ADD CONSTRAINT "scrum_master_terms_pkey" PRIMARY KEY ("id");
 
 
 
@@ -2798,6 +2976,14 @@ CREATE INDEX "conversations_user_a_idx" ON "public"."conversations" USING "btree
 
 
 CREATE INDEX "conversations_user_b_idx" ON "public"."conversations" USING "btree" ("user_b");
+
+
+
+CREATE INDEX "discord_posts_due_idx" ON "public"."discord_posts" USING "btree" ("due_at") WHERE ("status" = ANY (ARRAY['pending'::"text", 'sending'::"text"]));
+
+
+
+CREATE INDEX "discord_posts_project_id_idx" ON "public"."discord_posts" USING "btree" ("project_id");
 
 
 
@@ -3093,6 +3279,14 @@ CREATE INDEX "notifications_user_unread_idx" ON "public"."notifications" USING "
 
 
 
+CREATE INDEX "office_hours_class_idx" ON "public"."office_hours" USING "btree" ("class_id");
+
+
+
+CREATE INDEX "office_hours_host_idx" ON "public"."office_hours" USING "btree" ("host_id");
+
+
+
 CREATE INDEX "pending_invites_send_at_idx" ON "public"."pending_invites" USING "btree" ("send_at") WHERE (("cancelled" = false) AND ("sent" = false));
 
 
@@ -3142,6 +3336,10 @@ CREATE INDEX "scrum_comments_story_idx" ON "public"."scrum_comments" USING "btre
 
 
 CREATE INDEX "scrum_comments_task_idx" ON "public"."scrum_comments" USING "btree" ("task_id", "created_at");
+
+
+
+CREATE INDEX "scrum_master_terms_project_idx" ON "public"."scrum_master_terms" USING "btree" ("project_id", "started_at");
 
 
 
@@ -3198,6 +3396,10 @@ CREATE OR REPLACE TRIGGER "messages_bump_last_message" AFTER INSERT ON "public".
 
 
 CREATE OR REPLACE TRIGGER "profiles_role_sanitizer_trig" BEFORE INSERT OR UPDATE ON "public"."profiles" FOR EACH ROW EXECUTE FUNCTION "public"."profiles_role_sanitizer"();
+
+
+
+CREATE OR REPLACE TRIGGER "project_members_scrum_master_terms" AFTER INSERT OR DELETE OR UPDATE OF "role", "project_id", "user_id" ON "public"."project_members" FOR EACH ROW EXECUTE FUNCTION "public"."trg_project_members_scrum_master_terms"();
 
 
 
@@ -3276,6 +3478,11 @@ ALTER TABLE ONLY "public"."attendance"
 
 
 
+ALTER TABLE ONLY "public"."calendar_feeds"
+    ADD CONSTRAINT "calendar_feeds_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."class_enrollments"
     ADD CONSTRAINT "class_enrollments_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "public"."classes"("id") ON DELETE CASCADE;
 
@@ -3338,6 +3545,21 @@ ALTER TABLE ONLY "public"."conversations"
 
 ALTER TABLE ONLY "public"."conversations"
     ADD CONSTRAINT "conversations_user_b_fkey" FOREIGN KEY ("user_b") REFERENCES "public"."profiles"("id");
+
+
+
+ALTER TABLE ONLY "public"."discord_connections"
+    ADD CONSTRAINT "discord_connections_connected_by_fkey" FOREIGN KEY ("connected_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."discord_connections"
+    ADD CONSTRAINT "discord_connections_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."discord_posts"
+    ADD CONSTRAINT "discord_posts_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "public"."discord_connections"("project_id") ON DELETE CASCADE;
 
 
 
@@ -3561,6 +3783,21 @@ ALTER TABLE ONLY "public"."notifications"
 
 
 
+ALTER TABLE ONLY "public"."office_hour_cancellations"
+    ADD CONSTRAINT "office_hour_cancellations_office_hour_id_fkey" FOREIGN KEY ("office_hour_id") REFERENCES "public"."office_hours"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."office_hours"
+    ADD CONSTRAINT "office_hours_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "public"."classes"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."office_hours"
+    ADD CONSTRAINT "office_hours_host_id_fkey" FOREIGN KEY ("host_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."pending_invites"
     ADD CONSTRAINT "pending_invites_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "public"."classes"("id") ON DELETE CASCADE;
 
@@ -3716,6 +3953,16 @@ ALTER TABLE ONLY "public"."scrum_counters"
 
 
 
+ALTER TABLE ONLY "public"."scrum_master_terms"
+    ADD CONSTRAINT "scrum_master_terms_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."scrum_master_terms"
+    ADD CONSTRAINT "scrum_master_terms_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."scrum_repos"
     ADD CONSTRAINT "scrum_repos_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE CASCADE;
 
@@ -3821,6 +4068,9 @@ ALTER TABLE "public"."assignments" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."attendance" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."calendar_feeds" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."class_enrollments" ENABLE ROW LEVEL SECURITY;
 
 
@@ -3855,6 +4105,12 @@ CREATE POLICY "conversations_select_participant" ON "public"."conversations" FOR
    FROM "public"."conversation_participants" "cp"
   WHERE (("cp"."conversation_id" = "conversations"."id") AND ("cp"."user_id" = ( SELECT "auth"."uid"() AS "uid"))))));
 
+
+
+ALTER TABLE "public"."discord_connections" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."discord_posts" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."edu_email_verifications" ENABLE ROW LEVEL SECURITY;
@@ -3927,6 +4183,12 @@ CREATE POLICY "notifications_select_own" ON "public"."notifications" FOR SELECT 
 
 
 
+ALTER TABLE "public"."office_hour_cancellations" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."office_hours" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."pending_invites" ENABLE ROW LEVEL SECURITY;
 
 
@@ -3965,6 +4227,9 @@ ALTER TABLE "public"."scrum_comments" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."scrum_counters" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."scrum_master_terms" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."scrum_repos" ENABLE ROW LEVEL SECURITY;
@@ -4175,6 +4440,11 @@ GRANT ALL ON FUNCTION "public"."trg_dm_participants"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."trg_project_members_scrum_master_terms"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."trg_project_members_scrum_master_terms"() TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."trg_project_members_sync"() TO "anon";
 GRANT ALL ON FUNCTION "public"."trg_project_members_sync"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."trg_project_members_sync"() TO "service_role";
@@ -4213,6 +4483,10 @@ GRANT ALL ON TABLE "public"."attendance" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."calendar_feeds" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."class_enrollments" TO "service_role";
 
 
@@ -4236,6 +4510,14 @@ GRANT ALL ON TABLE "public"."conversation_reads" TO "service_role";
 
 GRANT ALL ON TABLE "public"."conversations" TO "service_role";
 GRANT SELECT ON TABLE "public"."conversations" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."discord_connections" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."discord_posts" TO "service_role";
 
 
 
@@ -4321,6 +4603,14 @@ GRANT SELECT ON TABLE "public"."notifications" TO "authenticated";
 
 
 
+GRANT ALL ON TABLE "public"."office_hour_cancellations" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."office_hours" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."pending_invites" TO "service_role";
 
 
@@ -4367,6 +4657,10 @@ GRANT ALL ON TABLE "public"."scrum_comments" TO "service_role";
 
 
 GRANT ALL ON TABLE "public"."scrum_counters" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."scrum_master_terms" TO "service_role";
 
 
 

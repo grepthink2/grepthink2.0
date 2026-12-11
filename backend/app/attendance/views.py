@@ -41,7 +41,7 @@ def assign_project_ta(
 def update_project_meeting(
     project_id: UUID, data: UpdateProjectMeetingRequest, user_id: str = Depends(require_user)
 ):
-    meeting = controller.upsert_meeting(
+    return controller.upsert_meeting(
         project_id,
         user_id,
         meeting_in_week=data.meeting_in_week,
@@ -49,7 +49,6 @@ def update_project_meeting(
         meeting_day=data.meeting_day,
         meeting_time=data.meeting_time,
     )
-    return {"message": "Meeting updated successfully", "meeting": meeting}
 
 
 def set_meeting_cadence(

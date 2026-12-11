@@ -15,6 +15,40 @@ Read this before changing attendance, TA assignment, team meetings, final review
   filters `kind = 'team_meeting'`, and a CHECK (`meetings_team_meeting_shape`) ties `team_meeting`
   to `cadence = 'once'`, so the weekly filter never sees a team row. TA code must never read team
   rows: keep `cadence = 'weekly'` on every new TA query.
+- **Office hours live in their own table, not in `meetings`.** `office_hours` holds the
+  instructor's and each TA's weekly slots (day, campus start time, length, room or Zoom link, note),
+  and `office_hour_cancellations` the single weeks a host called off (`app/office_hours`). The host
+  is the caller's token, never the body; only the host edits or cancels weeks, the host or the class
+  instructor deletes. Demoting a TA, or a TA leaving the class, deletes their office hours there.
+  Every lens of `GET /api/schedule` shows them, a called-off week with `status: "cancelled"`; the
+  schedule skips them while the table is missing, so the code runs before the SQL is applied.
+- **The calendar feed is built from the schedule's builder.** `GET /api/calendar/{token}.ics`
+  (`app/calendar_feed`) calls `app.schedule.controller.class_items` once per active class the person
+  teaches or is enrolled in (at most 20, newest first), by that class's lens, so it never disagrees with
+  Home: TA meetings, team meetings, final reviews and office hours, no deadlines and no sprint days, and
+  no called-off office-hours week. It reaches from 30 days back through two weeks past the class's last
+  day (finals week); weekly items stop at the last day by their own rule. Every time is UTC, and UIDs
+  (`ta-<slot>-<YYYYMMDD>`, `team-meeting-<id>`, `final-review-<project>`, `office-hours-<id>-<YYYYMMDD>`,
+  each `@grepthink2.com`) stay the same from fetch to fetch. The token is `<user id>.<HMAC of the user id
+  and calendar_feeds.nonce>`: anything wrong with it is a plain 404, a reset writes a new nonce (the old
+  link dies), and the token is filtered from Sentry and our logs (`app.core.sentry.redact_feed_token`).
+  A change to what the schedule's builder reads or returns reaches the feed too: keep `class_reads`'
+  kinds and the feed's `to_event` in step.
+- **The Discord reminders are built from the schedule's builder too.** `team_items(client, class_row,
+  project_ids, lo, hi, reads)` answers the items of named teams as a member of each gets them (TA
+  meetings, team meetings, the final review, sprint edges), with no attendance and no people read, each
+  sprint edge kept per team, and each item with `source`, the stored fields it was built from.
+  `app/discord/reminders.py` plans a team's posts from it and `app/discord/posts.py` reads those
+  fields again before posting, so a change to an item's shape or to `class_reads` (which now selects an
+  assignment's `open_date`) reaches them: `docs/agents/discord.md`.
+- **A meeting link is checked by one function.** `app.utils.links.http_link` (a full `http(s)://`
+  address with a host, no spaces or control characters) validates a team meeting's link, an office
+  hours slot's (which also wants `https`) and a TA slot's when it is saved
+  (`PATCH /api/projects/{project_id}/meeting`, a 422 otherwise; a blank still clears the link and an
+  omitted field leaves it). Slot links saved before that check, and the class's final review link
+  (`tas.controller.set_review_zoom`), are stored as typed, so anything that shows one checks it again:
+  a Discord post leaves a link that fails `is_http_link` off its line. `lib/links.ts` holds the same
+  rule for the web client.
 - **`projects.final_review_at` has one writer.** Only the SQL functions `book_final_review_slot`
   and `release_final_review_slot` set it, called over `.rpc()` from `app/tas/review_slots.py`, so
   a team's time moves with its slot in one transaction. Never update it directly.

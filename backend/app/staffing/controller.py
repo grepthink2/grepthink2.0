@@ -22,8 +22,9 @@ backend/cse115b Project staffing.xlsx:
 Project assignments themselves live in ``project_members`` so the rest of
 the system (TSRs, project pages, etc.) keeps working unchanged. Membership
 rows are written directly here in bulk and ``projects.num_members`` is
-rewritten from the member rows via ``app.projects.controller.set_num_members``
-— the same helper every other membership write uses.
+rewritten from the member rows via ``app.projects.controller.set_num_members``,
+or recounted from the saved rows with ``recount_num_members`` where a single
+placement could race another write.
 """
 
 from __future__ import annotations
@@ -38,7 +39,12 @@ from fastapi import HTTPException
 from app.core import authz
 from app.core.db import get_client
 from app.database.client import query_pool
-from app.projects.controller import ROLE_MEMBER, ROLE_SCRUM_MASTER, set_num_members
+from app.projects.controller import (
+    ROLE_MEMBER,
+    ROLE_SCRUM_MASTER,
+    recount_num_members,
+    set_num_members,
+)
 from app.staffing.models import RankedProject
 
 logger = logging.getLogger(__name__)
@@ -1045,13 +1051,18 @@ def assign_user(
     Reads the class's projects and memberships once (2 round trips), then
     inserts the new membership **before** deleting the old ones — a failure
     can leave a student on two teams for a moment, never on none — and
-    rewrites ``num_members`` for every touched project from the rows it
-    already holds. ~7 round trips (was ~18).
+    recounts ``num_members`` for every touched project from the rows saved
+    (one read for all of them). ~8 round trips (was ~18).
+
+    Returns the membership as saved, ``{project_id, user_id, role}`` (``scrum master`` when the
+    team had none), with ``previous_project_ids``: the class's other teams the user left (empty
+    when they were already on this one, which changes nothing).
 
     Raises:
         HTTPException 404 — class / project not found.
         HTTPException 403 — caller is not the class instructor.
-        HTTPException 400 — project belongs to a different class.
+        HTTPException 400 — project belongs to a different class, or the user
+        is not enrolled in the class (the same answer for an account that does not exist).
     """
     _require_class_instructor(user_id, class_id)
     client = get_client()
@@ -1064,32 +1075,32 @@ def assign_user(
 
     previous = _projects_of(members, tid)
     if pid in previous:
+        current = next(
+            m for m in members if str(m["project_id"]) == pid and str(m.get("user_id")) == tid
+        )
         return {
-            "message": "User already assigned to this project",
-            "user_id": tid,
             "project_id": pid,
+            "user_id": tid,
+            "role": current.get("role"),
+            "previous_project_ids": [],
         }
 
+    # Only someone enrolled in the class goes on one of its teams; a missing account reads the same.
+    if authz.get_enrollment_role(client, class_id, tid) is None:
+        raise HTTPException(status_code=400, detail=authz.USER_NOT_ENROLLED)
+
     team = [m for m in members if str(m["project_id"]) == pid]
+    role = _team_role_for_newcomer(team)
     try:
         client.table("project_members").insert(
-            {"project_id": pid, "user_id": tid, "role": _team_role_for_newcomer(team)}
+            {"project_id": pid, "user_id": tid, "role": role}
         ).execute()
         if previous:
             client.table("project_members").delete().eq("user_id", tid).in_(
                 "project_id", previous
             ).execute()
-        set_num_members(client, pid, len(team) + 1)
-        for old_pid in previous:
-            set_num_members(
-                client,
-                old_pid,
-                sum(
-                    1
-                    for m in members
-                    if str(m["project_id"]) == old_pid and str(m.get("user_id")) != tid
-                ),
-            )
+        # Counted from the rows saved, so another change at the same moment is not lost.
+        recount_num_members(client, [pid, *previous])
     except HTTPException:
         raise
     except Exception:
@@ -1103,13 +1114,7 @@ def assign_user(
         pid,
         len(previous),
     )
-    return {
-        "message": "User assigned to project",
-        "user_id": tid,
-        "project_id": pid,
-        "previous_project_ids": previous,
-        "added": {"message": "Added member successfully", "user_id": tid, "role": ROLE_MEMBER},
-    }
+    return {"project_id": pid, "user_id": tid, "role": role, "previous_project_ids": previous}
 
 
 def unassign_user(

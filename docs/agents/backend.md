@@ -58,6 +58,14 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   the schema that is live, and an upsert needs a unique constraint that already exists.
 - **`projects.num_members` is derived.** After any `project_members` write call
   `projects.controller.recount_num_members(client, project_ids)`; never read-modify-write it.
+- **`scrum_master_terms` has one writer.** Only the trigger on `project_members`
+  (`trg_project_members_scrum_master_terms`) writes it: a term opens when someone becomes a team's
+  scrum master and closes when they stop or leave the team. Python only reads it, embedded under
+  `projects` (`app.tsr.scrum_master.TERMS_EMBED`). A TSR's scrum master (who answers its Scrum
+  Master step, and whom the staff view badges) comes from the terms through
+  `app/tsr/scrum_master.py` (`tsr_scrum_master`), never from the live `project_members.role`: the
+  role moves on, and the TSR keeps whoever held it when it opened. The fake client runs no
+  triggers, so tests seed terms directly.
 
 ## Platform
 
@@ -65,18 +73,30 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   `__all__`, which stops ruff deleting the import as unused. Keep tool settings out of a
   `backend/pyproject.toml`: Vercel reads that file as a dependency source, and deployments
   install from `requirements.txt`.
-- **Sentry scrubs by name and by shape.** With `SENTRY_DSN` set, `app/core/sentry.py` filters
-  the values of env vars whose names look like credentials (`KEY`, `SECRET`, `TOKEN`,
-  `PASSWORD`, ...) and anything shaped like an email, IP address, JWT or provider token. Name
-  new credentials that way, and keep names, grades and review text out of exception and log
-  messages: nothing can recognise those.
+- **Sentry scrubs by name and by shape.** With `SENTRY_DSN` set, `app/core/sentry.py` filters,
+  in error events and in trace spans alike, the values of env vars whose names look like
+  credentials (`KEY`, `SECRET`, `TOKEN`, `PASSWORD`, ...) and anything shaped like an email, IP
+  address, JWT or provider token, the token in a calendar feed's path and the token in a Discord
+  webhook's address. Name new credentials that way, and keep names, grades and
+  review text out of exception and log messages, and out of span names: nothing can recognise
+  those.
+- **Traces are opt-in and delivered before the response completes.** `SENTRY_TRACES_SAMPLE_RATE`
+  samples requests that match a FastAPI route (never `/health`, preflights, unmatched paths or the
+  connector's `MCP_PATHS`). The sampler reads the routes from the app, and `TracedFastAPI` holds a
+  traced response's last bytes until its spans reach Sentry, so `app` in `app/main.py` stays a
+  `TracedFastAPI`.
 - **Rate limiting** (slowapi) is per route: `@limiter.limit(...)` (+ a `request: Request` param)
   sits on the auth routes, contact, the issue form, `GET /api/institutions`, message sending, the
   `/api/email` dispatch, webhook and unsubscribe routes, the scrum board's PR refresh and AI drafts,
-  stats, analytics, the search index, a document's save and finalize, and a person's profile. The
-  search index's, the documents' and the profile's limits are per signed-in user
+  stats, analytics, the search index, a document's save and finalize, a person's profile, the
+  calendar feed, and starting or finishing a Discord install and its test message. The search index's,
+  the documents', the profile's and Discord's limits are per signed-in user
   (`key_func=_search_rate_key` in `app/search/views.py`, `_documents_rate_key` in
-  `app/documents/views.py`, `_profiles_rate_key` in `app/profiles/views.py`): on Vercel every request
+  `app/documents/views.py`, `_profiles_rate_key` in `app/profiles/views.py`, `_discord_rate_key` in
+  `app/discord/views.py`), and the calendar feed's
+  per link, by a hash of its token under one shared scope (`_feed_rate_key` in
+  `app/calendar_feed/views.py`; slowapi's default scope is the path, which holds the token, and a
+  key by the user the token names would let a forged token spend a classmate's bucket): on Vercel every request
   arrives from the proxy's address, so a limit keyed by address is one bucket for everybody. Add one
   to any new public or abuse-prone endpoint.
 - **`classes.course_code` is the code that joins a class**, the instructor's "Access Code". It is
@@ -107,6 +127,13 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   marks dropped, who keeps their enrollment) who have not submitted; a digest only lists
   conversations its reader still belongs to and has neither read nor hidden since their newest
   message (`last_message_at`, as the inbox counts); both re-check that when sent.
+- **The dispatch tick also runs Discord's reminders.** `dispatch_tick` calls `app.discord.tick.run`
+  first, before the email producers and inside its own `try`: it posts the reminders that are due to
+  each team's channel (at most 10 messages), then plans the next ones from the schedule (5 minutes
+  after the last run that got through every class), in at most 2 seconds in all, and its counts
+  (`discord_planned`, `discord_posted`) join the tick's answer. It does nothing while `DISCORD_REMINDERS` is off or the Discord application is not set, an
+  email producer that stops the run does not stop it, and its failure never stops email. Details:
+  `docs/agents/discord.md`.
 - **Every email is rendered by `app.emails`.** `render_email(name, data, recipient_email=...)` returns
   the subject, the plain text and the HTML from a Jinja2 template pair in `app/emails/templates/`
   (`<name>.txt` holds the subject, the preheader, the footer's reason line and the text; `<name>.html`

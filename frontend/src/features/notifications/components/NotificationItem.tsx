@@ -1,7 +1,7 @@
 import { lazy, Suspense, useId, type KeyboardEvent } from 'react';
 import {
   AtSign, Bell, CalendarClock, Check, ClipboardList, FileCheck, FolderPlus, MailX, MessageSquareText, UserMinus,
-  UserPen, UserPlus, UserRoundSearch, UserX, type LucideIcon,
+  Shield, UserPen, UserPlus, UserRoundSearch, UserX, type LucideIcon,
 } from 'lucide-react';
 import { IconButton } from '@/components/IconButton/IconButton';
 import { NewDot } from '@/components/NewDot/NewDot';
@@ -26,6 +26,7 @@ const ICONS: Record<NotificationIconKey, LucideIcon> = {
   mailX: MailX,
   userPen: UserPen,
   lateWindow: CalendarClock,
+  scrumMaster: Shield,
   bell: Bell,
 };
 

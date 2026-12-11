@@ -61,10 +61,15 @@ development reads (only the repo-root `.env` is read — see `README.md`).
 | `MAILEROO_API_URL` | optional; the Maileroo API base (default `https://smtp.maileroo.com/api/v2`) |
 | `MAILEROO_WEBHOOK_SECRET` | optional; the Maileroo webhook's shared secret (bounces, complaints). Unset, the webhook answers 503 and Maileroo retries |
 | `EMAIL_UNSUBSCRIBE_SECRET` | signs unsubscribe links (default: a key derived from `SUPABASE_JWT_SECRET`). Set it on PROD before the first reminder or digest email goes out: changing the key later — or rotating the JWT secret while relying on the default — breaks every link already sent |
+| `CALENDAR_FEED_SECRET` | optional; signs calendar subscription links (Settings → Calendar; default: a key derived from `SUPABASE_JWT_SECRET`). Changing it — or rotating the JWT secret while relying on the default — stops every calendar link already handed out, and each person has to create theirs again |
 | `EMAIL_DEADLINE_REMINDERS` | optional, default off; `1` turns on the deadline reminders: the dispatch tick emails each student who has not submitted a TSR, feedback form or interest form at 9 AM school time on the day it closes, and before a late window closes. Off again, it queues none and skips any still queued. See **Email delivery** before turning it on |
+| `DISCORD_CLIENT_ID` `DISCORD_CLIENT_SECRET` | optional; the Discord application's client id and secret (see **Discord**). With either unset the feature is off: no Discord card on a team's page, and its routes answer 404 |
+| `DISCORD_STATE_SECRET` | optional; signs the `state` of a Discord install, which lives ten minutes (default: a key derived from `SUPABASE_JWT_SECRET`). Changing it only fails the installs in progress |
+| `DISCORD_REMINDERS` | optional, default off; `1` turns on the reminder posts to connected channels. Off again, the dispatch tick plans and posts none, and what is still queued is dropped as its window passes. See **Discord** before turning it on |
 | `EMAIL_MESSAGE_DIGESTS` | optional, default off; `1` turns on the unread message digests: at most one a day to someone whose unread messages have waited over an hour, between 8 AM and 9 PM their time. Off again, as above |
 | `PUBLIC_API_URL` | this API's public URL (`https://api.grepthink2.com`), for the one-click `List-Unsubscribe` header and the scrum board MCP connector's address (`<url>/mcp`). **Required for the connector:** without it `/mcp` answers 503 on Vercel. Must be the same host as the frontend's `VITE_API_URL`, which the board's "Connect an AI assistant" note shows. The connector issues its own tokens: keep Supabase's OAuth server (Authentication → OAuth server) **off** on DEV and PROD; a token it issued could change a student's password through Supabase Auth |
 | `SENTRY_DSN` | optional; turns on error reporting to Sentry (see **Error tracking**). Unset means off |
+| `SENTRY_TRACES_SAMPLE_RATE` | optional, default off; a number from 0 to 1: the share of API requests whose traces (the request's duration, and one span per Supabase call) go to Sentry, for the Orpheus dashboard. Unset, blank or anything else: off. Needs `SENTRY_DSN`. Suggested `0.2` on Production; see **Error tracking** |
 | `ANALYTICS_ADMIN_EMAILS` | optional; comma-separated emails that may view every institution's analytics (`/app/analytics`), matched case-insensitively against the login email in the user's token (not a verified school email). Instructors see the institutions of the classes they created regardless. Blank by default. The allowlist relies on Supabase email confirmation staying ON: with it off, a signup or an email change can claim a listed address that has no account yet (see `AUTH.md`). List only addresses that already have accounts |
 | `GITHUB_TOKEN` | optional; a fine-grained token from the `grepthink2` account, limited to `grepthink2.0`, with Issues read and write, Pull requests read and Metadata read. The issue form (`POST /api/issues`) files reports with it, and the scrum board reads pull-request state with it (such a token also reads every public repository). Unset: issue reports arrive by email only, and PR reads are anonymous (60 an hour, shared across Vercel's egress). The backend reads it at start, so a new value needs a redeploy |
 | `GITHUB_ISSUES_REPO` | optional; the `owner/name` the issue form files into (default `grepthink2/grepthink2.0`). Reports carry the labels `from-web` and `needs-triage`, which must exist there |
@@ -241,14 +246,46 @@ WHERE kind IN ('deadline_reminder', 'message_digest') GROUP BY 1, 2, 3;` — a s
 of one run go out as one email, so the others read `skipped` with `sent with <row id>`, and rows read
 `pending` with `waiting for <row id>` or `quiet hours` while they wait.
 
+## Discord
+
+A team connects one channel of its own Discord server from the team's page and gets its reminders there
+(`app/discord/`, `docs/agents/discord.md`). Each environment needs a Discord application of its own,
+created by hand:
+
+1. Apply `backend/database/migrations/2026-12/2026-12-10_discord_connections.sql` (DEV, then PROD).
+   Until the tables exist the Discord routes answer a database error and the tick's Discord steps do
+   nothing.
+2. In Discord's developer portal, create an application. Under **OAuth2**, add the redirect address
+   `<FRONTEND_URL>/app/discord/callback`, exactly as the backend's `FRONTEND_URL` spells it (on PROD
+   the canonical `www` host, since the apex redirects there; `http://localhost:5173/app/discord/callback`
+   for a local backend). It needs no bot, and no privileged intent. The install asks for the scopes
+   `webhook.incoming applications.commands`.
+3. Set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` on the backend project and redeploy. `FRONTEND_URL`
+   must be the address of step 2: the backend builds the redirect address from it (from the first
+   `CORS_ORIGINS` entry when it is unset), and Discord refuses one that differs by a character. The
+   card now shows on a team's page for its members, who can connect a channel and send the test message.
+4. Turn the reminders on with `DISCORD_REMINDERS=1` only once the `pg_cron` dispatch schedule runs and
+   `EMAIL_DISPATCH_SECRET` is set (**Email delivery**, steps 3 and 4). The reminders are planned and
+   posted on the dispatch tick: an hour-before reminder has an hour to go out, and without the schedule
+   the in-process loop runs only while a request keeps an instance awake, so a reminder would go
+   whenever the next request came, or not at all. The card says "Reminders are not being sent yet."
+   until the setting is on.
+
+To stop the posts at once, turn `DISCORD_REMINDERS` off. Watch them with `SELECT kind, status,
+last_error, count(*) FROM discord_posts GROUP BY 1, 2, 3;` (`skipped` rows say why: `toggle_off`,
+`changed`, `expired`, `class_closed`, `not_connected`, `connection_broken`), and broken connections with
+`SELECT project_id, broken_at FROM discord_connections WHERE state = 'broken';`. Never select
+`webhook_token` into a log, a ticket or a chat: whoever holds it can post to that team's channel.
+
 ## Error tracking (Sentry)
 
 Optional: with `SENTRY_DSN` unset nothing is initialised, so local development, the
 tests and any deployment without it behave as before. With it set, `app/core/sentry.py`:
 
-- sends **error events only**. Tracing, profiling and release-health sessions stay off,
-  which keeps the project inside Sentry's free tier. Unhandled exceptions, 5xx responses
-  (including database failures) and anything logged at `ERROR` become events.
+- sends **error events**, and traces only when `SENTRY_TRACES_SAMPLE_RATE` is set
+  (**Traces**, below). Profiling and release-health sessions stay off. Unhandled
+  exceptions, 5xx responses (including database failures) and anything logged at `ERROR`
+  become events.
 - tags every event with an `environment` (`ENVIRONMENT`, else Vercel's `VERCEL_ENV`, so
   `production` or `preview`) and a `release`, the deployed commit (`VERCEL_GIT_COMMIT_SHA`;
   keep "Automatically expose System Environment Variables" on in the Vercel project).
@@ -266,11 +303,35 @@ tests and any deployment without it behave as before. With it set, `app/core/sen
 
 Sentry's own alert rules do the paging: email on a new issue and on an error spike.
 
+**Traces.** With `SENTRY_TRACES_SAMPLE_RATE` set to a number above 0, that share of the
+requests is traced, for the Orpheus dashboard's request counts and durations:
+
+- Only requests that match an API route. `/health` (the uptime probe), CORS preflights,
+  unmatched paths, wrong methods and the scrum board connector's paths (`/mcp` and its OAuth
+  endpoints) are never traced.
+- Each traced request is one root span named by its route template
+  (`/api/projects/{project_id}`), with the method in `http.request.method`, plus one child
+  span per Supabase call.
+- Spans are scrubbed like events: the same header allowlist (`X-Forwarded-For`, `Referer`,
+  `baggage` and the rest show `[Filtered]`), no query strings or fragments, no client
+  address, no user details but the id.
+- An incoming `sentry-trace` / `baggage` header continues a trace only when its baggage
+  carries this Sentry organization's id; any other header neither starts nor samples a
+  trace. The web client sends none.
+- A traced response's last bytes wait until its spans are delivered, at most 2 s.
+  **Added delay on Vercel: not measured yet** (see **Measuring the added delay**).
+  Untraced requests are not delayed.
+- Quota: spans count against the Sentry organization's monthly span quota (5M on the
+  free plan, shared with its other projects), about one span per request plus one per
+  Supabase call. Check usage during the first week, and lower the rate if it nears the
+  quota.
+
 **Checking delivery on a preview deployment.** Preview deployments get no environment
 variables today, so the app cannot even start there. For the check:
 
 1. Scope `SENTRY_DSN` to Preview as well as Production, and give Preview the **dev**
-   project's `SUPABASE_URL` and `SUPABASE_KEY`.
+   project's `SUPABASE_URL` and `SUPABASE_KEY`. To check traces as well, scope
+   `SENTRY_TRACES_SAMPLE_RATE=1` to Preview.
 2. On a throwaway branch, add a temporary route that refuses to fail in production:
 
    ```python
@@ -287,7 +348,19 @@ variables today, so the app cannot even start there. For the check:
    environment `preview`, handled `no`, and the preview's commit SHA as its release. The
    event's request has no query string, and `Cookie` (Vercel's sign-in cookie) and
    `X-Forwarded-For` show `[Filtered]`.
-5. Delete the branch, and remove the Preview-scoped variables if you do not want them.
+5. For traces, open `<preview URL>/api/institutions?email=someone%40example.com` while
+   signed in to Vercel.
+6. In Sentry, Explore → Traces, environment `preview`: a root span `/api/institutions`
+   with `http.request.method` `GET` and child spans for its calls to the dev Supabase
+   project. Its `url.full` has no query string, `X-Forwarded-For` shows `[Filtered]`, and
+   neither `someone` nor `example.com` appears anywhere.
+7. Delete the branch, and remove the Preview-scoped variables if you do not want them.
+
+**Measuring the added delay.** With `SENTRY_TRACES_SAMPLE_RATE=1` on a deployment, time
+20 requests to one traced route (the browser's network panel while signed in, or
+`curl -s -o /dev/null -w '%{time_total}\n' <url>`). Set the rate to 0, redeploy, and
+repeat. The difference of the two medians is the delay traces add; write it into
+**Traces** above.
 
 ## Known serverless caveats
 

@@ -21,6 +21,7 @@ import type { AppOutletContext } from '@/features/app/appOutletContext';
 import RequestsModal from './RequestsModal';
 import MoveInInvite from '@features/connector/components/MoveInInvite';
 import { HomeScheduleCard } from '@features/schedule/components/HomeScheduleCard';
+import { OfficeHoursButton } from '@features/officeHours/OfficeHoursButton';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
@@ -388,6 +389,7 @@ const StudentHomeDashboard: React.FC = () => {
               <h2 id="schedule-heading" className="student-home__card-title">
                 Schedule
               </h2>
+              <OfficeHoursButton classId={classId} schoolZone={schoolZone} />
             </div>
             <HomeScheduleCard classId={classId} schoolZone={schoolZone} preview={isPreviewing} />
           </section>

@@ -171,12 +171,27 @@ class Settings:
     # Signs unsubscribe links. Unset: a key derived from SUPABASE_JWT_SECRET is used.
     EMAIL_UNSUBSCRIBE_SECRET: str = os.environ.get("EMAIL_UNSUBSCRIBE_SECRET", "").strip()
 
+    # Signs calendar subscription links (app/calendar_feed). Unset: a key derived from
+    # SUPABASE_JWT_SECRET is used. Changing it stops every calendar link already handed out.
+    CALENDAR_FEED_SECRET: str = os.environ.get("CALENDAR_FEED_SECRET", "").strip()
+
     # The two category emails, each off until it is turned on here: the deadline reminders
     # (app.outbox.reminders) and the unread message digests (app.outbox.digests). On, the dispatch
     # tick queues them; off, it queues none and skips any still waiting in the outbox. A person's
     # own choice in Settings -> Email applies on top.
     EMAIL_DEADLINE_REMINDERS: bool = _on_or_off("EMAIL_DEADLINE_REMINDERS", default=False)
     EMAIL_MESSAGE_DIGESTS: bool = _on_or_off("EMAIL_MESSAGE_DIGESTS", default=False)
+
+    # Discord for teams (app/discord). The client id and secret are the Discord application's:
+    # with either unset the feature is off (no card on the team's page, the routes answer 404).
+    # DISCORD_STATE_SECRET signs the install's `state`; unset, a key derived from
+    # SUPABASE_JWT_SECRET is used. DISCORD_REMINDERS turns the reminder posts on: off (the
+    # default), the dispatch tick plans and posts none and skips any still queued; a person's own
+    # "Send a test message" works either way.
+    DISCORD_CLIENT_ID: str = os.environ.get("DISCORD_CLIENT_ID", "").strip()
+    DISCORD_CLIENT_SECRET: str = os.environ.get("DISCORD_CLIENT_SECRET", "").strip()
+    DISCORD_STATE_SECRET: str = os.environ.get("DISCORD_STATE_SECRET", "").strip()
+    DISCORD_REMINDERS: bool = _on_or_off("DISCORD_REMINDERS", default=False)
 
     # Public URL of this API (https://api.example.com), for the one-click unsubscribe link in
     # the List-Unsubscribe header. Unset: emails carry only the frontend unsubscribe page link.

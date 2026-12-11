@@ -401,6 +401,34 @@ $settings-close-size: 30px;
     color: $text-tertiary;
   }
 
+  // The Calendar section: the link beside its Copy button, the how-to lines, the actions.
+  &__calendar-link {
+    display: flex;
+    align-items: flex-end;
+    gap: $spacing-sm;
+
+    > :first-child {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  &__calendar-steps {
+    margin: 0;
+    padding-left: $spacing-lg;
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-xs;
+    font-size: $font-size-sm;
+    color: $text-secondary;
+  }
+
+  &__calendar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-sm;
+  }
+
   &__pref-status {
     margin: 0;
     font-size: $font-size-base;

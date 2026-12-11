@@ -1,6 +1,7 @@
 import React, { useEffect, useEffectEvent, useState } from 'react';
 import { X } from 'lucide-react';
 import { api } from '@/lib/api';
+import { fieldRefusal, isHttpLink, LINK_ERROR } from '@/lib/links';
 import { WEEKDAYS, formatMeeting, type TeamMeetingItem } from './taTypes';
 import './AddZoomModal.scss';
 
@@ -65,12 +66,18 @@ const AddZoomModal: React.FC<AddZoomModalProps> = ({ isOpen, team, meetingInWeek
 
   const handleSave = async () => {
     if (!team) return;
+    const link = zoomUrl.trim();
+    // The API's rule, checked before sending: a blank clears the link, anything else is a full one.
+    if (link && !isHttpLink(link)) {
+      setError(LINK_ERROR);
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
     try {
       const payload = {
         meeting_in_week: meetingInWeek ?? 1,
-        zoom_url: zoomUrl.trim(),
+        zoom_url: link,
         meeting_day: meetingDay || null,
         meeting_time: meetingTime.trim() || null,
       };
@@ -82,7 +89,8 @@ const AddZoomModal: React.FC<AddZoomModalProps> = ({ isOpen, team, meetingInWeek
       });
       handleClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save meeting');
+      // A 422 on the link carries the API's words in a list, not in the error's message.
+      setError(fieldRefusal(err, 'zoom_url') ?? (err instanceof Error ? err.message : 'Failed to save meeting'));
     } finally {
       setIsSubmitting(false);
     }
@@ -149,7 +157,7 @@ const AddZoomModal: React.FC<AddZoomModalProps> = ({ isOpen, team, meetingInWeek
           </div>
         </div>
 
-        {error && <div className="zoom-modal__error">{error}</div>}
+        {error && <div className="zoom-modal__error" role="alert">{error}</div>}
 
         <div className="zoom-modal__actions">
           <button type="button" className="zoom-modal__cancel" onClick={handleClose} disabled={isSubmitting}>

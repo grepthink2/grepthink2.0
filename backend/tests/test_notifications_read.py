@@ -121,9 +121,10 @@ def test_the_list_and_unread_count_come_back_with_each_rows_names(db):
         "message_count",
     }
     assert out["unread_count"] == 2
-    # ME's profile and its reminder's cleanup, the classes ME owns, then the list and the count.
+    # ME's profile and its reminder's cleanup; the classes ME owns, the teams ME manages and ME's
+    # rotation nudges; then the list and the count.
     # (These rows' conversation ids are not UUIDs, so there is no conversation to read.)
-    assert db.executes == 5
+    assert db.executes == 7
 
 
 def test_the_list_and_its_unread_count_are_read_in_one_wave(db):
@@ -138,7 +139,10 @@ def test_the_list_and_its_unread_count_are_read_in_one_wave(db):
             run = query.execute
 
             def execute():
-                if query._op == "select":  # the reminders' cleanup is a delete
+                # The page and its count; the reminders' reads and cleanup run before them.
+                if query._op == "select" and (
+                    query._count is not None or query._select == notifications._LIST_COLUMNS
+                ):
                     barrier.wait()
                 return run()
 

@@ -48,7 +48,6 @@ const PREVIEW_MEMBERS: TeamMember[] = [1, 2, 3, 4].map((n) => ({
   name: `Team Member ${n}`,
   role: 'student',
   isCurrentUser: n === 1,
-  isScrumMaster: false,
 }));
 
 interface TSRSProps {
@@ -109,7 +108,6 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone }) => {
           name: m.email ?? m.user_id,
           role: m.project_role,
           isCurrentUser: m.user_id === userId,
-          isScrumMaster: m.project_role === 'scrum master',
         }));
         setLoadedMembers(teamMembers);
         setMembersResult({ key: requestKey, error: null });
@@ -205,8 +203,12 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone }) => {
     if (hasPrior) setIsEditMode(true);
   }
 
-  const currentUser   = members.find((m) => m.isCurrentUser);
-  const isScrumMaster = currentUser?.isScrumMaster ?? false;
+  // The TSR's scrum master answers its Scrum Master step, even after handing the role on. An older
+  // backend does not name them (undefined): then today's holder of the role does, as before.
+  const isScrumMaster =
+    assignment.scrumMasterId === undefined
+      ? members.find((m) => m.isCurrentUser)?.role === 'scrum master'
+      : Boolean(userId) && assignment.scrumMasterId === userId;
 
   // Late = first submitted at or after the deadline: the server closes on-time submissions at
   // due_at exactly. Editing later does not change submitted_at.

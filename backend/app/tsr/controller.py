@@ -3,64 +3,20 @@ TSR business logic
 """
 
 import logging
-from uuid import UUID
 
 from fastapi import HTTPException
 
 from app.assignments.controller import WINDOW_COLUMNS, _require_window_open
 from app.core import authz, events
 from app.core.db import get_client
+from app.institutions.controller import institution_timezone
 from app.tsr.models import CreateTSRRequest
-from app.utils.profiles import PROFILE_SELECT, profile_display_name
+from app.tsr.scrum_master import NOT_TSR_SCRUM_MASTER, TERMS_EMBED, tsr_bounds, tsr_scrum_master
 
 logger = logging.getLogger(__name__)
 
-
-TSR_FIELDS = (
-    "id, evaluator_id, evaluatee_id, project_id, week, "
-    "percent_contribution, positive_feedback, constructive_feedback, "
-    "scrum_master_tickets, scrum_master_assessment, scrum_master_notes, "
-    "assignment_id, created_at"
-)
-
-
-def _enrich_tsrs(client, tsrs: list) -> list:
-    """Attach evaluator_email and evaluatee_email to each TSR dict."""
-    all_ids = list(
-        {r["evaluator_id"] for r in tsrs if r.get("evaluator_id")}
-        | {r["evaluatee_id"] for r in tsrs if r.get("evaluatee_id")}
-    )
-    if not all_ids:
-        return tsrs
-    profiles = client.table("profiles").select(PROFILE_SELECT).in_("id", all_ids).execute()
-    profile_map = {p["id"]: p for p in (profiles.data or [])}
-    for tsr in tsrs:
-        ev_profile = profile_map.get(tsr.get("evaluator_id"), {})
-        ee_profile = profile_map.get(tsr.get("evaluatee_id"), {})
-        tsr["evaluator_email"] = ev_profile.get("email")
-        tsr["evaluator_name"] = profile_display_name(ev_profile)
-        tsr["evaluatee_email"] = ee_profile.get("email")
-        tsr["evaluatee_name"] = profile_display_name(ee_profile)
-    return tsrs
-
-
-def _get_project_role(client, project_id: str, user_id: str) -> str:
-    """Return the user's role in a project.
-
-    Raises 403 if the user is not a member, or 404 if the project does not exist
-    (read only when denying: a missing project has no members either).
-    """
-    membership = (
-        client.table("project_members")
-        .select("role")
-        .eq("project_id", project_id)
-        .eq("user_id", user_id)
-        .execute()
-    )
-    if not membership.data:
-        authz.load_project(client, project_id, columns="id")
-        raise HTTPException(status_code=403, detail=authz.NOT_PROJECT_MEMBER)
-    return membership.data[0]["role"]
+#: 400: a TSR about someone who is not on the submitter's team.
+EVALUATEE_NOT_ON_TEAM = "That person is not on this team"
 
 
 def create_tsr(user_id: str, data: CreateTSRRequest) -> dict:
@@ -69,28 +25,41 @@ def create_tsr(user_id: str, data: CreateTSRRequest) -> dict:
 
     Validates:
     - The project exists.
-    - The evaluator (submitting user) is enrolled in the class the project belongs to.
+    - The evaluator (submitting user) is enrolled in the class the project belongs to and is a
+      member of the project (403); the evaluatee is a member too (400; a self-review is fine).
     - If assignment_id is provided, it must belong to the same class, have assignment_type='tsr'
       and be published, and now must be inside its submission window (403 otherwise, see
       ``_require_window_open``).
+    - Scrum Master answers (any scrum_master_* field that is not None, an empty string included)
+      come only from the TSR's scrum master (``app.tsr.scrum_master``): who held the role when the
+      assignment opened, or today's holder without an assignment (403 otherwise).
+
+    Round trips: the project (its class, members and scrum master terms embedded), the
+    enrollment, the assignment, the existing-row lookup, the write and the event.
 
     Records ``tsr_submitted`` for a first submission and ``tsr_updated`` when it replaces one.
     """
     try:
         client = get_client()
 
-        # Resolve project → class (and the class's school, whose zone the window is in)
+        # Resolve project → class (and the class's school, whose zone the window is in), with the
+        # team's members and scrum master terms for the checks below.
         project_result = (
             client.table("projects")
-            .select("id, class_id, classes(institution_id)")
+            .select(
+                f"id, class_id, classes(institution_id), project_members(user_id), {TERMS_EMBED}"
+            )
             .eq("id", str(data.project_id))
             .execute()
         )
         if not project_result.data:
             raise HTTPException(status_code=404, detail=authz.PROJECT_NOT_FOUND)
 
-        class_id = project_result.data[0].get("class_id")
-        institution_id = (project_result.data[0].get("classes") or {}).get("institution_id")
+        project = project_result.data[0]
+        class_id = project.get("class_id")
+        institution_id = (project.get("classes") or {}).get("institution_id")
+        # A membership row's user_id is nullable: such a row is nobody.
+        team = {str(m["user_id"]) for m in project.get("project_members") or [] if m.get("user_id")}
 
         # Evaluator must be enrolled in the class
         enrollment = (
@@ -103,7 +72,14 @@ def create_tsr(user_id: str, data: CreateTSRRequest) -> dict:
         if not enrollment.data:
             raise HTTPException(status_code=403, detail=authz.NOT_ENROLLED)
 
+        # Both people must be on the team; a self-review names one person twice.
+        if user_id not in team:
+            raise HTTPException(status_code=403, detail=authz.NOT_PROJECT_MEMBER)
+        if str(data.evaluatee_id) not in team:
+            raise HTTPException(status_code=400, detail=EVALUATEE_NOT_ON_TEAM)
+
         # Validate assignment_id if provided
+        assignment: dict | None = None
         if data.assignment_id:
             assignment_result = (
                 client.table("assignments")
@@ -126,6 +102,18 @@ def create_tsr(user_id: str, data: CreateTSRRequest) -> dict:
             if assignment.get("status") != "publish":
                 raise HTTPException(status_code=400, detail="Assignment is not published")
             _require_window_open(assignment, institution_id)
+
+        # Scrum Master answers (an empty string is an answer) come only from the TSR's scrum
+        # master: who held the role when the assignment opened, or today's without an assignment.
+        answers = (data.scrum_master_tickets, data.scrum_master_assessment, data.scrum_master_notes)
+        if any(answer is not None for answer in answers):
+            bounds = (
+                tsr_bounds(assignment, institution_timezone(institution_id))
+                if assignment
+                else (None, None)
+            )
+            if tsr_scrum_master(project.get("scrum_master_terms") or [], *bounds) != user_id:
+                raise HTTPException(status_code=403, detail=NOT_TSR_SCRUM_MASTER)
 
         tsr_data = {
             "evaluator_id": user_id,
@@ -217,135 +205,3 @@ def create_tsr(user_id: str, data: CreateTSRRequest) -> dict:
             data.evaluatee_id,
         )
         raise HTTPException(status_code=500, detail="Failed to create TSR")
-
-
-def view_tsrs(user_id: str, project_id: UUID) -> list:
-    """
-    View all TSRs for a project.
-    Admin / scrum master see everything; others see only their own submitted TSRs.
-    """
-    try:
-        client = get_client()
-
-        user_role = _get_project_role(client, str(project_id), user_id)
-
-        if user_role in ("admin", "scrum master"):
-            result = (
-                client.table("TSRs")
-                .select(TSR_FIELDS)
-                .eq("project_id", str(project_id))
-                .order("week")
-                .order("created_at")
-                .execute()
-            )
-        else:
-            result = (
-                client.table("TSRs")
-                .select(TSR_FIELDS)
-                .eq("project_id", str(project_id))
-                .eq("evaluator_id", user_id)
-                .order("week")
-                .order("created_at")
-                .execute()
-            )
-
-        return _enrich_tsrs(client, result.data or [])
-    except HTTPException:
-        raise
-    except Exception:
-        logger.exception("Error fetching TSRs | project_id=%s user_id=%s", project_id, user_id)
-        raise HTTPException(status_code=500, detail="Failed to fetch TSRs")
-
-
-def get_tsrs_submitted_by(
-    requester_id: str,
-    project_id: UUID,
-    target_user_id: str | None = None,
-    week: int | None = None,
-) -> list:
-    """
-    TSRs submitted (evaluator) by a user in a project.
-    Any member sees their own; admin/scrum master can specify target_user_id.
-    Optionally filtered by week.
-    """
-    try:
-        client = get_client()
-
-        requester_role = _get_project_role(client, str(project_id), requester_id)
-        subject_id = target_user_id or requester_id
-
-        if subject_id != requester_id and requester_role not in ("admin", "scrum master"):
-            raise HTTPException(
-                status_code=403,
-                detail="Only admins and scrum masters can view another member's submitted TSRs",
-            )
-
-        query = (
-            client.table("TSRs")
-            .select(TSR_FIELDS)
-            .eq("project_id", str(project_id))
-            .eq("evaluator_id", subject_id)
-        )
-        if week is not None:
-            query = query.eq("week", week)
-
-        result = query.order("week").order("created_at").execute()
-        return _enrich_tsrs(client, result.data or [])
-    except HTTPException:
-        raise
-    except Exception:
-        logger.exception(
-            "Error fetching submitted TSRs | project_id=%s requester=%s subject=%s week=%s",
-            project_id,
-            requester_id,
-            target_user_id or requester_id,
-            week,
-        )
-        raise HTTPException(status_code=500, detail="Failed to fetch submitted TSRs")
-
-
-def get_tsrs_received_by(
-    requester_id: str,
-    project_id: UUID,
-    target_user_id: str | None = None,
-    week: int | None = None,
-) -> list:
-    """
-    TSRs received (evaluatee) by a user in a project.
-    Any member sees their own; admin/scrum master can specify target_user_id.
-    Optionally filtered by week.
-    """
-    try:
-        client = get_client()
-
-        requester_role = _get_project_role(client, str(project_id), requester_id)
-        subject_id = target_user_id or requester_id
-
-        if subject_id != requester_id and requester_role not in ("admin", "scrum master"):
-            raise HTTPException(
-                status_code=403,
-                detail="Only admins and scrum masters can view another member's received TSRs",
-            )
-
-        query = (
-            client.table("TSRs")
-            .select(TSR_FIELDS)
-            .eq("project_id", str(project_id))
-            .eq("evaluatee_id", subject_id)
-        )
-        if week is not None:
-            query = query.eq("week", week)
-
-        result = query.order("week").order("created_at").execute()
-        return _enrich_tsrs(client, result.data or [])
-    except HTTPException:
-        raise
-    except Exception:
-        logger.exception(
-            "Error fetching received TSRs | project_id=%s requester=%s subject=%s week=%s",
-            project_id,
-            requester_id,
-            target_user_id or requester_id,
-            week,
-        )
-        raise HTTPException(status_code=500, detail="Failed to fetch received TSRs")

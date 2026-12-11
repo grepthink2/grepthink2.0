@@ -22,11 +22,13 @@ from app.analytics.url import router as analytics_router
 from app.assignments.url import router as assignments_router
 from app.attendance.url import router as attendance_router
 from app.auth.url import router as auth_router
+from app.calendar_feed.url import router as calendar_feed_router
 from app.classes.url import router as classes_router
 from app.config import settings
 from app.contact.url import router as contact_router
 from app.core.errors import install_exception_handlers
-from app.core.sentry import SentryFlushMiddleware, init_sentry
+from app.core.sentry import SentryFlushMiddleware, TracedFastAPI, init_sentry
+from app.discord.url import router as discord_router
 from app.documents.url import router as documents_router
 from app.health.url import router as health_router
 from app.institutions.url import router as institutions_router
@@ -38,6 +40,7 @@ from app.mcp.url import router as mcp_router
 from app.messages.url import router as messages_router
 from app.middleware import SecurityHeadersMiddleware
 from app.notifications.url import router as notifications_router
+from app.office_hours.url import router as office_hours_router
 from app.outbox.url import router as email_router
 from app.profiles.url import router as profiles_router
 from app.projects.url import router as projects_router
@@ -87,7 +90,9 @@ async def lifespan(app: FastAPI):
 # before the app is built so the SDK's FastAPI integration can instrument it.
 sentry_enabled = init_sentry()
 
-app = FastAPI(
+# FastAPI plus one thing: a request traced to Sentry (SENTRY_TRACES_SAMPLE_RATE) completes
+# only after its trace is delivered. Untraced requests pass straight through.
+app = TracedFastAPI(
     title="GrepThink 2.0 API",
     description="Backend API for GrepThink 2.0",
     version="2.0.0",
@@ -141,6 +146,9 @@ for router in (
     scrum_router,
     documents_router,
     schedule_router,
+    office_hours_router,
+    calendar_feed_router,
+    discord_router,
     search_router,
     mcp_router,
 ):

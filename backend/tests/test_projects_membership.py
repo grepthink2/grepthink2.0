@@ -23,6 +23,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.projects import controller as projects
+from tests.conftest import make_token
 from tests.fake_supabase import FakeSupabase
 
 INSTR = "instr"
@@ -145,23 +146,24 @@ def _num_members(db, pid):
 
 def test_instructor_adds_member_promotes_to_scrum_master_when_none_and_syncs_count(db):
     out = projects.instructor_add_member(P1, INSTR, S4, role="member")
-    assert out == {"message": "Added member successfully", "user_id": S4, "role": "member"}
+    # the membership as saved, so the promotion shows
+    assert out == {"project_id": P1, "user_id": S4, "role": "scrum master"}
     assert _members(db, P1)[S4] == "scrum master"  # first member of a team without one
     assert _num_members(db, P1) == 3  # derived from rows, not incremented blindly
-    assert db.executes <= 5, [q["table"] + ":" + q["op"] for q in db.queries]
+    assert db.executes <= 6, [q["table"] + ":" + q["op"] for q in db.queries]
 
 
 def test_instructor_adds_member_keeps_role_when_scrum_master_exists(db):
     projects.instructor_add_member(P2, INSTR, S4, role="member")
     assert _members(db, P2)[S4] == "member"
     assert _num_members(db, P2) == 3
-    assert db.executes <= 4
+    assert db.executes <= 5
 
 
 def test_precheck_is_scoped_to_the_project(db):
     """BUG-1 regression: S1 is a member of P1 only, so adding S1 to P2 is a NEW membership."""
     out = projects.instructor_add_member(P2, INSTR, S1, role="member")
-    assert out["message"] == "Added member successfully"
+    assert out == {"project_id": P2, "user_id": S1, "role": "member"}
     assert S1 in _members(db, P2)
     assert _members(db, P1)[S1] == "product owner"  # untouched
 
@@ -169,7 +171,7 @@ def test_precheck_is_scoped_to_the_project(db):
 def test_role_change_targets_the_target_not_the_requester(db):
     """BUG-2 regression."""
     out = projects.instructor_add_member(P1, INSTR, S2, role="admin")
-    assert out == {"message": "Changed roles successfully", "member": S2, "role": "admin"}
+    assert out == {"project_id": P1, "user_id": S2, "role": "admin"}
     assert _members(db, P1) == {S1: "product owner", S2: "admin"}
     assert INSTR not in _members(db, P1)
     assert db.executes <= 3
@@ -184,12 +186,12 @@ def test_scrum_master_change_demotes_previous_holder_but_not_target(db):
 
 def test_elevated_member_adding_a_member_creates_a_pending_invite(db):
     out = projects.instructor_add_member(P1, S1, S4, role="member")  # S1 = product owner
-    assert out["message"] == "Invitation sent; user must accept before joining"
-    assert out["user_id"] == S4 and out["role"] == "member"
-    assert out["request"]["invited_by"] == S1
     assert S4 not in _members(db, P1)
     reqs = db.rows("project_join_requests")
     assert len(reqs) == 1 and reqs[0]["request_status"] == "pending"
+    # the invitation itself
+    assert out == reqs[0]
+    assert (out["project_id"], out["user_id"], out["invited_by"]) == (P1, S4, S1)
     assert db.executes <= 4
 
 
@@ -206,11 +208,130 @@ def test_duplicate_pending_invite_or_request_is_rejected(db):
     assert exc2.value.status_code == 400 and "join request" in exc2.value.detail
 
 
-def test_elevated_member_can_add_with_a_non_member_role_directly(db):
-    out = projects.instructor_add_member(P1, S1, S4, role="scrum master")
-    assert out["message"] == "Added member successfully"
-    assert _members(db, P1)[S4] == "scrum master"
+ADD_WITH_ROLE_DENIED = "Only the class instructor can add someone with a role other than member"
+ALREADY_MEMBER = "This user is already a member of this project"
+
+
+@pytest.mark.parametrize("role", ["scrum master", "admin", "product owner", "owner"])
+def test_an_owner_product_owner_or_admin_only_invites_as_a_member(db, role):
+    with pytest.raises(HTTPException) as exc:
+        projects.instructor_add_member(P1, S1, S4, role=role)  # S1 = P1's product owner
+    assert (exc.value.status_code, exc.value.detail) == (403, ADD_WITH_ROLE_DENIED)
+    assert S4 not in _members(db, P1)
     assert db.rows("project_join_requests") == []
+    assert _num_members(db, P1) == 2
+
+
+@pytest.mark.parametrize(
+    ("project", "requester", "target", "role", "status", "detail"),
+    [
+        (P1, S1, S2, "admin", 403, ADD_WITH_ROLE_DENIED),  # making a teammate admin needs staff
+        (
+            P1,
+            S1,
+            S1,
+            "owner",
+            403,
+            ADD_WITH_ROLE_DENIED,
+        ),  # the Product Owner making themselves owner
+        (P2, S5, S3, "member", 400, ALREADY_MEMBER),  # the Product Owner demoting the Scrum Master
+        (P1, S1, S2, "member", 400, ALREADY_MEMBER),
+    ],
+)
+def test_an_owner_product_owner_or_admin_changes_no_role_here(
+    db, project, requester, target, role, status, detail
+):
+    before = dict(_members(db, project))
+    with pytest.raises(HTTPException) as exc:
+        projects.instructor_add_member(project, requester, target, role=role)
+    assert (exc.value.status_code, exc.value.detail) == (status, detail)
+    assert _members(db, project) == before
+    assert db.rows("project_join_requests") == []
+
+
+def test_the_class_instructor_adds_someone_with_a_role_directly(db):
+    out = projects.instructor_add_member(P1, INSTR, S4, role="admin")
+    assert out == {"project_id": P1, "user_id": S4, "role": "admin"}
+    assert _members(db, P1)[S4] == "admin"
+    assert db.rows("project_join_requests") == []
+    assert _num_members(db, P1) == 3
+
+
+def _someone_joins_meanwhile(db, pid, uid):
+    """Another request puts ``uid`` on ``pid`` while the code under test writes its own row."""
+
+    def trigger(fake, row):
+        if str(row.get("project_id")) == pid and row.get("user_id") != uid:
+            fake.rows("project_members").append(
+                {"id": f"m-{uid}", "project_id": pid, "user_id": uid, "role": "member"}
+            )
+
+    db.triggers[("project_members", "insert")] = trigger
+
+
+def test_an_add_counts_the_rows_saved_not_the_rows_read(db):
+    _someone_joins_meanwhile(db, P1, S5)
+    projects.instructor_add_member(P1, INSTR, S4, role="member")
+    assert len(_members(db, P1)) == 4
+    assert _num_members(db, P1) == 4
+
+
+@pytest.mark.parametrize(
+    ("project", "target", "role", "previous"),
+    [
+        (P1, S2, "product owner", S1),  # P1's Product Owner is S1
+        (P2, S5, "scrum master", S3),  # P2's Scrum Master is S3
+    ],
+)
+def test_the_instructor_naming_a_one_holder_role_demotes_the_previous_holder(
+    db, project, target, role, previous
+):
+    out = projects.instructor_add_member(project, INSTR, target, role=role)
+    assert out == {"project_id": project, "user_id": target, "role": role}
+    assert _members(db, project)[previous] == "member"
+    assert [uid for uid, r in _members(db, project).items() if r == role] == [target]
+
+
+def test_the_instructor_adding_a_newcomer_with_a_one_holder_role_demotes_the_previous_holder(db):
+    projects.instructor_add_member(P1, INSTR, S4, role="product owner")
+    assert _members(db, P1) == {S1: "member", S2: "member", S4: "product owner"}
+
+
+NOT_ENROLLED_DETAIL = "User is not enrolled in this class"
+
+
+@pytest.mark.parametrize("requester", [INSTR, S1])  # S1 = product owner (invites)
+@pytest.mark.parametrize("target", [OUTSIDER, "no-such-account"])
+def test_nobody_outside_the_class_is_added_or_invited(db, requester, target):
+    with pytest.raises(HTTPException) as exc:
+        projects.instructor_add_member(P1, requester, target, role="member")
+    # an account outside the class and a missing account get the same answer
+    assert (exc.value.status_code, exc.value.detail) == (400, NOT_ENROLLED_DETAIL)
+    assert target not in _members(db, P1)
+    assert db.rows("project_join_requests") == []
+    assert _num_members(db, P1) == 2
+
+
+def test_the_class_instructor_is_not_added_to_a_team(db):
+    with pytest.raises(HTTPException) as exc:
+        projects.instructor_add_member(P1, INSTR, INSTR, role="admin")
+    assert (exc.value.status_code, exc.value.detail) == (400, NOT_ENROLLED_DETAIL)
+
+
+@pytest.mark.parametrize("role", ["superuser", "Admin", "", "instructor"])
+@pytest.mark.parametrize("target", [S4, S2])  # a newcomer and an existing member
+def test_only_the_stored_project_roles_are_accepted(db, role, target):
+    before = dict(_members(db, P1))
+    with pytest.raises(HTTPException) as exc:
+        projects.instructor_add_member(P1, INSTR, target, role=role)
+    assert (exc.value.status_code, exc.value.detail) == (400, "Invalid project role")
+    assert _members(db, P1) == before
+
+
+def test_a_missing_role_means_member(db):
+    out = projects.instructor_add_member(P2, INSTR, S4, role=None)
+    assert out["role"] == "member"
+    assert _members(db, P2)[S4] == "member"
 
 
 # --------------------------------------------------------- instructor_remove_member
@@ -388,15 +509,16 @@ def test_my_projects_without_class_filter(db):
 # --------------------------------------------------------------- get_project_members
 
 
-def test_project_members_in_one_query_with_full_shape(db):
-    out = projects.get_project_members(P1)
-    assert db.executes == 1
+def _member(out, uid):
+    return next(m for m in out if m["user_id"] == uid)
+
+
+def test_a_teammate_sees_login_emails_but_no_school_email_or_account_role(db):
+    out = projects.get_project_members(P1, S2)
     assert {m["user_id"] for m in out} == {S1, S2}
-    s1 = next(m for m in out if m["user_id"] == S1)
-    assert s1 == {
+    assert _member(out, S1) == {
         "user_id": S1,
         "email": "s1@ucsc.edu",
-        "user_role": "student",
         "project_role": "product owner",
         "joined_at": "2026-01-03T00:00:00+00:00",
         "first_name": "S1",
@@ -404,13 +526,51 @@ def test_project_members_in_one_query_with_full_shape(db):
         "linkedin": None,
         "github": None,
         "image_url": None,
-        "edu_email": "s1@ucsc.edu",
     }
+    # their own row carries their school email
+    assert _member(out, S2)["edu_email"] == "s2@ucsc.edu"
+    assert all("user_role" not in m for m in out)
+    assert db.executes <= 2, [q["table"] + ":" + q["op"] for q in db.queries]
+
+
+def test_a_classmate_on_another_team_sees_the_same_fields_as_a_teammate(db):
+    out = projects.get_project_members(P1, S3)
+    assert all("edu_email" not in m and "user_role" not in m for m in out)
+    assert _member(out, S1)["email"] == "s1@ucsc.edu"
+
+
+@pytest.mark.parametrize("viewer", [INSTR, TA1])
+def test_class_staff_see_school_emails(db, viewer):
+    out = projects.get_project_members(P1, viewer)
+    assert _member(out, S1)["edu_email"] == "s1@ucsc.edu"
+    assert all("user_role" not in m for m in out)
+    assert db.executes <= 2, [q["table"] + ":" + q["op"] for q in db.queries]
+
+
+def test_the_members_route_refuses_someone_outside_the_class(db, client):
+    pid = "00000000-0000-4000-8000-0000000000a1"  # the route takes a UUID
+    db.rows("projects").append({"id": pid, "class_id": CLASS, "name": "Gamma"})
+    db.rows("project_members").append(
+        {"id": "m-g", "project_id": pid, "user_id": S1, "role": "owner", "created_at": None}
+    )
+    res = client.get(
+        f"/api/projects/{pid}/members",
+        headers={"Authorization": f"Bearer {make_token(sub=OUTSIDER)}"},
+    )
+    assert res.status_code == 403
+    assert "s1@ucsc.edu" not in res.text
+
+
+def test_someone_outside_the_class_cannot_read_a_team(db):
+    with pytest.raises(HTTPException) as exc:
+        projects.get_project_members(P1, OUTSIDER)
+    assert exc.value.status_code == 403
+    assert exc.value.detail == "You do not have access to this class"
 
 
 def test_an_empty_team_has_no_members(db):
     db.rows("projects").append({"id": "p-empty", "class_id": CLASS, "name": "Empty"})
-    assert projects.get_project_members("p-empty") == []
+    assert projects.get_project_members("p-empty", INSTR) == []
 
 
 # ------------------------------------------------------------- accept_join_request
@@ -427,7 +587,7 @@ def test_accept_student_request_moves_them_and_notifies_old_product_owner(db):
         }
     )
     out = projects.accept_join_request("r1", INSTR)
-    assert out == {"message": "Join request accepted successfully", "user_id": S3}
+    assert out == {"project_id": P1, "user_id": S3, "role": "scrum master"}  # the membership
     assert _members(db, P1)[S3] == "scrum master"  # P1 had no scrum master
     assert S3 not in _members(db, P2)
     assert _num_members(db, P1) == 3 and _num_members(db, P2) == 1
@@ -443,7 +603,7 @@ def test_accept_student_request_moves_them_and_notifies_old_product_owner(db):
     }
     assert notes[0].get("actor_id") == S3
     assert "Beta" in notes[0]["body"] and "Alpha" in notes[0]["body"]
-    assert db.executes <= 11, [q["table"] + ":" + q["op"] for q in db.queries]
+    assert db.executes <= 13, [q["table"] + ":" + q["op"] for q in db.queries]
 
 
 def test_the_product_owner_accepts_a_request_once(db):
@@ -467,8 +627,54 @@ def test_the_invitee_accepts_a_team_invite(db):
     db.rows("project_join_requests").append(
         {"id": "r2", "project_id": P1, "user_id": S4, "request_status": "pending", "invited_by": S1}
     )
-    projects.accept_join_request("r2", S4)
+    out = projects.accept_join_request("r2", S4)
+    assert out == {"project_id": P1, "user_id": S4, "role": "scrum master"}
     assert S4 in _members(db, P1)
+
+
+def test_nobody_outside_the_class_asks_to_join_a_team(db):
+    with pytest.raises(HTTPException) as exc:
+        projects.request_to_join_project(P1, OUTSIDER, "let me in")
+    assert (exc.value.status_code, exc.value.detail) == (403, "You are not enrolled in this class")
+    assert db.rows("project_join_requests") == []
+
+
+@pytest.mark.parametrize("invited_by", [None, S1])  # a request, and a team invite
+def test_a_request_or_invite_for_someone_no_longer_enrolled_is_not_accepted(db, invited_by):
+    db.rows("project_join_requests").append(
+        {
+            "id": "r9",
+            "project_id": P1,
+            "user_id": S4,
+            "request_status": "pending",
+            "invited_by": invited_by,
+        }
+    )
+    db.rows("class_enrollments")[:] = [
+        e for e in db.rows("class_enrollments") if e["user_id"] != S4
+    ]
+    with pytest.raises(HTTPException) as exc:
+        projects.accept_join_request("r9", S4 if invited_by else S1)
+    assert (exc.value.status_code, exc.value.detail) == (400, "User is not enrolled in this class")
+    assert S4 not in _members(db, P1)
+    assert db.rows("project_join_requests")[0]["request_status"] == "pending"
+    assert _num_members(db, P1) == 2
+
+
+def test_an_acceptance_counts_the_rows_saved_not_the_rows_read(db):
+    db.rows("project_join_requests").append(
+        {
+            "id": "r1",
+            "project_id": P1,
+            "user_id": S4,
+            "request_status": "pending",
+            "invited_by": None,
+        }
+    )
+    _someone_joins_meanwhile(db, P1, S5)
+    projects.accept_join_request("r1", INSTR)
+    assert len(_members(db, P1)) == 4
+    assert _num_members(db, P1) == 4
 
 
 # ------------------------------------------------------------------- delete_project
