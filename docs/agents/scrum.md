@@ -16,7 +16,7 @@ Read this before changing `backend/app/scrum`, `backend/app/mcp`, `frontend/src/
   that has started, else the first (`_select_sprint`).
   Nothing writes or reads the stored `sprints.status` column: `update_sprint` drops a `status`.
 - **Sprint dates drive the bell's rotation nudge.** When one of a team's sprints is active and the
-  team still has the scrum master it had before the previous sprint's last day, its owner, Product
+  team still has the scrum master it had before the previous sprint's middle day, its owner, Product
   Owner and admins (or, with none of them, the class instructor) get one `scrum_master_rotation`
   notification for that sprint (`app/notifications/controller.py`,
   `ensure_scrum_master_rotation_notifications`, run on the bell's first page). It reads every

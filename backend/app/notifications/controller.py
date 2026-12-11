@@ -610,8 +610,9 @@ def _rotation_due(team: dict, now: datetime, zone: ZoneInfo) -> tuple[str, datet
 
     Due when a sprint is active today (the one that started last, A), some sprint ended before A
     started (the latest, P), the team has two members or more and a scrum master, and that scrum
-    master's term started before the start of P's last day: a hand-over on P's last day, at its
-    review, counts as a rotation.
+    master's term started before the start of P's middle day. A hand-over in P's second half (at
+    its review, say) is the rotation for the next sprint; one in its first half is not, because
+    that holder ran P.
     """
     today = now.astimezone(zone).date()
     sprints = [
@@ -635,7 +636,8 @@ def _rotation_due(team: dict, now: datetime, zone: ZoneInfo) -> tuple[str, datet
         for t in team.get("scrum_master_terms") or []
         if t.get("ended_at") is None and t.get("started_at") and str(t.get("user_id")) in holders
     ]
-    if not started or max(started) >= deadlines.opens_at(previous[1], zone):
+    middle = previous[0] + (previous[1] - previous[0]) // 2
+    if not started or max(started) >= deadlines.opens_at(middle, zone):
         return None
     return previous[2], deadlines.opens_at(a_starts, zone)
 

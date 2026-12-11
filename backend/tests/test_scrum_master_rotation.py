@@ -247,11 +247,17 @@ def test_one_teammate_is_nothing_to_rotate_and_a_row_without_a_person_counts_for
 @pytest.mark.parametrize(
     ("started_at", "nudged"),
     [
-        ("2026-10-11T07:59:59+00:00", True),  # the last second of Oct 10, school time
-        ("2026-10-11T08:00:00+00:00", False),  # Sprint 1's last day: a hand-over at its review
+        # Sprint 1 runs Mon Sep 28 to Sun Oct 11; its middle day is Sun Oct 4.
+        ("2026-10-09T20:00:00+00:00", False),  # Fri Oct 9, at its review: the team rotated
+        ("2026-09-28T17:00:00+00:00", True),  # Sep 28, at its planning: that holder ran Sprint 1
+        ("2026-10-04T08:00:00+00:00", False),  # the start of the middle day, school time
+        ("2026-10-04T07:59:59+00:00", True),  # one second before it
     ],
 )
-def test_a_hand_over_on_the_sprints_last_day_counts_as_a_rotation(db, started_at, nudged):
+def test_a_hand_over_in_the_sprints_second_half_counts_as_a_rotation(
+    db, monkeypatch, started_at, nudged
+):
+    _at(monkeypatch, datetime(2026, 10, 12, 20, tzinfo=UTC))  # Mon Oct 12, Sprint 2's first day
     db.rows("scrum_master_terms")[0]["started_at"] = started_at
     _check()
     assert len(_nudges(db)) == (1 if nudged else 0)
