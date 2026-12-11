@@ -58,6 +58,14 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   the schema that is live, and an upsert needs a unique constraint that already exists.
 - **`projects.num_members` is derived.** After any `project_members` write call
   `projects.controller.recount_num_members(client, project_ids)`; never read-modify-write it.
+- **`scrum_master_terms` has one writer.** Only the trigger on `project_members`
+  (`trg_project_members_scrum_master_terms`) writes it: a term opens when someone becomes a team's
+  scrum master and closes when they stop or leave the team. Python only reads it, embedded under
+  `projects` (`app.tsr.scrum_master.TERMS_EMBED`). A TSR's scrum master (who answers its Scrum
+  Master step, and whom the staff view badges) comes from the terms through
+  `app/tsr/scrum_master.py` (`tsr_scrum_master`), never from the live `project_members.role`: the
+  role moves on, and the TSR keeps whoever held it when it opened. The fake client runs no
+  triggers, so tests seed terms directly.
 
 ## Platform
 
