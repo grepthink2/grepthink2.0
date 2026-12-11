@@ -388,6 +388,26 @@ Needs a Discord application and a test server from the maintainer.
   one-screen install; a spike result that needs two screens changes the connect flow only.
 - **`discord_connected` is recorded from A** (5.7 lists it with B's `discord_command`).
 
+**2026-12-10, from the whole-branch review of A:**
+
+- **With `DISCORD_REMINDERS` off, queued rows wait; they are not skipped** (5.1 said skipped). Nothing
+  is planned or posted while it is off, and a row posts only if the setting is back on inside its
+  window.
+- **A skipped reminder comes back when it is valid again.** A team that reconnects after a broken
+  connection, or switches a toggle back on, inside a window gets that window's reminder: each planning
+  run puts back the skipped rows it would queue now.
+- **Delivery runs before planning in a tick, and planning takes turns.** A planning run that could not
+  reach every class starts with a different class on the next tick, so no class waits forever.
+- **A row is posted at most five times,** a lost lease counting as an attempt.
+- **Known limits, accepted:** nothing prunes `discord_posts`; disconnecting and connecting again inside
+  a window posts that window's reminders again; a bare web address typed into a title is linked by
+  Discord (no preview, no ping); a post shows the room, title and link as they were when it was planned,
+  at most about ten minutes earlier.
+- **The migration's constraints were checked on DEV** on 2026-12-10, in a block that rolled back: one
+  channel per team, the `state` and `kind` lists, one row per `dedupe_key`, a post needing a
+  connection, a reconnect keeping a toggle, the claim giving a row to one taker, a disconnect clearing
+  the queue, RLS on and no grants to browser roles. Nothing was applied.
+
 ## 10. Left to the builder
 
 File layout inside `app/discord`, the exact key and payload shapes, column types, per-tick caps and
