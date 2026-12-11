@@ -210,7 +210,10 @@ export default function DiscordCard({ projectId }: { projectId: string }) {
     >
       {!connection.connected && (
         <div className="discord-card__intro">
-          <p className="discord-card__text">Get your team&apos;s reminders in a Discord channel.</p>
+          <p className="discord-card__text">
+            Get your team&apos;s reminders in a Discord channel. Whoever connects it needs the Manage Server
+            permission in that Discord server.
+          </p>
           {connectError && <Alert tone="error">{connectError}</Alert>}
           <ConnectButton projectId={projectId} onFailed={setConnectError} />
         </div>

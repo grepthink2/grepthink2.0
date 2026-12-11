@@ -408,6 +408,15 @@ Needs a Discord application and a test server from the maintainer.
   connection, a reconnect keeping a toggle, the claim giving a row to one taker, a disconnect clearing
   the queue, RLS on and no grants to browser roles. Nothing was applied.
 
+**2026-12-11, the spike's answers for A (7), from a test server against DEV:**
+
+- **One install screen** asks for `webhook.incoming` and `applications.commands` together and picks the
+  server and the channel, so the connect flow stands as built.
+- **The person connecting needs the Manage Server permission** in that Discord server. The card says so.
+- **`flags: 4` hides link previews** on a webhook's post.
+- Still open, for B: `identify` on the same screen, the timing of the interactions route (7.3), and
+  registering commands without a bot token (7.4).
+
 ## 10. Left to the builder
 
 File layout inside `app/discord`, the exact key and payload shapes, column types, per-tick caps and

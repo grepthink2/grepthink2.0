@@ -194,11 +194,16 @@ line shows and its `source`, nothing more.
 - A post's room, title and link are as they were when it was planned, at most about ten minutes
   before its window opened. Only the fields in `source` are read again.
 
-## Still to settle against a real Discord server
+## Settled against a real Discord server
 
-Not yet run (it needs a Discord application and a test server); it gates the merge, not the code:
+Checked on 2026-12-10 with a Discord application and a test server, against DEV:
 
-1. Whether `webhook.incoming` and `applications.commands` share one install screen. If not, connecting
-   takes two screens, and `api.SCOPES` and the connect flow change.
-2. Which permission the installing person needs in their own server, so the card can say it.
-3. Whether `flags: 4` hides link previews on a webhook's post.
+1. `webhook.incoming` and `applications.commands` share one install screen: it asks to create
+   commands and to add a webhook, and picks the server and the channel. Connecting is one screen.
+2. The person connecting needs the Manage Server permission in that Discord server. The card says so.
+3. `flags: 4` hides link previews on a webhook's post: a reminder with a meeting link and the
+   GrepThink link showed both as links, with no preview card.
+4. Connecting a team again replaces its webhook: the old one is deleted at Discord (204).
+
+Not checked yet, and needed before the commands: `identify` on the same screen, the timing of the
+interactions route on a deployment, and registering commands without a bot token.

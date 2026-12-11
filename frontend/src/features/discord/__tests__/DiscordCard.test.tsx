@@ -85,7 +85,8 @@ describe('DiscordCard — whether it shows', () => {
 describe('DiscordCard — not connected', () => {
   it('says what it does and offers to connect', async () => {
     show(NOT_CONNECTED);
-    expect(await screen.findByText("Get your team's reminders in a Discord channel.")).toBeInTheDocument();
+    const intro = await screen.findByText(/Get your team's reminders in a Discord channel\./);
+    expect(intro).toHaveTextContent('needs the Manage Server permission in that Discord server.');
     expect(screen.getByRole('button', { name: 'Connect Discord' })).toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(screen.queryByText('Connected')).not.toBeInTheDocument();
