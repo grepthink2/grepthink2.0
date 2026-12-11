@@ -76,8 +76,6 @@ UNCALLED: dict[tuple[str, str], str] = {
         "a team's end-of-quarter reviewers; the Final Reviews page uses only the POST and DELETE"
         " beside it"
     ),
-    ("GET", "/api/tsrs/{project_id}/received"): "the TSRs a member received in a project",
-    ("GET", "/api/tsrs/{project_id}/submitted"): "the TSRs a member submitted in a project",
 }
 
 HTTP_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")

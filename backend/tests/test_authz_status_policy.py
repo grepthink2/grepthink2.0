@@ -1052,16 +1052,6 @@ CASES = {
         403,
         TSR_SCRUM_MASTER_ONLY,
     ),
-    "tsr.view/missing-project": (
-        lambda db: tsr.view_tsrs(S1, MISSING_PROJECT),
-        404,
-        PROJECT_NOT_FOUND,
-    ),
-    "tsr.view/not-a-member": (
-        lambda db: tsr.view_tsrs(OUTSIDER, P1),
-        403,
-        NOT_PROJECT_MEMBER,
-    ),
     # app.schedule: the class instructor or anyone enrolled reads their own schedule
     "schedule.get/missing-class": (
         lambda db: schedule.get_schedule(S1, MISSING_CLASS, SCHEDULE_FROM, SCHEDULE_TO),

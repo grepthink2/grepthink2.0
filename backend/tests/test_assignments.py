@@ -1073,6 +1073,13 @@ def test_without_an_assignment_only_todays_scrum_master_sends_answers(db, clock)
     assert (exc.value.status_code, exc.value.detail) == (403, NOT_TSR_SCRUM_MASTER)
 
 
+@pytest.mark.parametrize("suffix", ["", "/submitted", "/received"])
+def test_the_project_wide_tsr_reads_are_gone(db, client, suffix):
+    # S2, P1's scrum master, is the caller these routes answered for.
+    res = client.get(f"/api/tsrs/{P1}{suffix}", headers=header_for(f"{S2}@ucsc.edu", sub=S2))
+    assert res.status_code == 404
+
+
 def test_a_tsr_with_scrum_master_answers_keeps_its_six_requests(db, clock):
     clock(NOW_BEFORE)
     _forget_s2_reviews(db)

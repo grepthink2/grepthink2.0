@@ -83,10 +83,6 @@ export const projectsApi = {
     });
   },
 
-  getProjectTsrs: async (projectId: string) => {
-    return apiRequest<{ tsrs: ApiTSR[] }>(`/api/tsrs/${projectId}`);
-  },
-
   /** Accept a join request or a team invitation; answers the new membership as saved. */
   acceptProjectJoinRequest: async (requestId: string): Promise<ApiProjectMembership | null> => {
     const { data: { user } } = await supabase.auth.getUser();
