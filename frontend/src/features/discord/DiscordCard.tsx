@@ -31,6 +31,15 @@ type Load =
 function ConnectButton({ projectId, onFailed }: { projectId: string; onFailed: (message: string | null) => void }) {
   const [opening, setOpening] = useState(false);
 
+  // Going to Discord leaves the button busy while the page unloads. Coming Back can restore this
+  // page from the browser's back-forward cache exactly as it was left, busy button and all, and
+  // `pageshow` is what says the page is on screen again.
+  useEffect(() => {
+    const ready = () => setOpening(false);
+    window.addEventListener('pageshow', ready);
+    return () => window.removeEventListener('pageshow', ready);
+  }, []);
+
   const connect = async () => {
     setOpening(true);
     onFailed(null);

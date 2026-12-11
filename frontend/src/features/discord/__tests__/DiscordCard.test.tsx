@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiDiscordConnection } from '@/lib/api';
@@ -100,6 +100,36 @@ describe('DiscordCard — not connected', () => {
     await waitFor(() => expect(leaveSiteTo).toHaveBeenCalledWith('https://discord.com/oauth2/authorize?state=s'));
     expect(discordApi.getDiscordAuthorizeUrl).toHaveBeenCalledWith('p1');
     expect(window.sessionStorage.getItem('grepthink:discord:connecting')).toBe('p1');
+  });
+
+  it('is ready again when the person comes Back from Discord to the page as it was left', async () => {
+    discordApi.getDiscordAuthorizeUrl.mockResolvedValue({ url: 'https://discord.com/oauth2/authorize' });
+    const { user } = show(NOT_CONNECTED);
+
+    const connect = await screen.findByRole('button', { name: 'Connect Discord' });
+    await user.click(connect);
+    await waitFor(() => expect(leaveSiteTo).toHaveBeenCalled());
+    expect(connect).toHaveAttribute('aria-busy', 'true'); // busy while the browser leaves
+
+    // The browser restores the page from its back-forward cache, state and all.
+    act(() => {
+      window.dispatchEvent(new Event('pageshow'));
+    });
+
+    expect(connect).not.toHaveAttribute('aria-busy', 'true');
+    await user.click(connect);
+    expect(discordApi.getDiscordAuthorizeUrl).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops listening for the page being shown once it is gone', async () => {
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const { unmount } = show(NOT_CONNECTED);
+    await screen.findByRole('button', { name: 'Connect Discord' });
+
+    unmount();
+
+    expect(remove.mock.calls.some(([type]) => type === 'pageshow')).toBe(true);
+    remove.mockRestore();
   });
 
   it('still connects when the browser refuses storage', async () => {
