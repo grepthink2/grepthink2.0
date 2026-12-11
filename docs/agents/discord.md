@@ -2,8 +2,8 @@
 
 Read this before changing anything under `backend/app/discord/` or `frontend/src/features/discord/`, the
 schedule's `team_items`, or the two `discord_*` tables. The design is
-`docs/superpowers/specs/2026-12-10-discord-integration-design.md`; slash commands and account linking
-(its sections 5.6 to 5.8) are not built yet.
+`docs/superpowers/specs/2026-12-10-discord-integration-design.md`; its slash commands and account
+linking are not built yet.
 
 ## What it is
 
