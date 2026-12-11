@@ -54,6 +54,7 @@ NOT_LATE_WINDOW_EDITOR = "Only the instructor or a TA with permission may change
 NOT_MEETING_EDITOR = "Only the class instructor or this team's assigned TA can edit this team"
 TSR_OVERVIEW_DENIED = "You do not have access to this assignment's TSR responses"
 TSR_EDIT_DENIED = "Only the TSR submitter or class instructor can update this TSR"
+TSR_SCRUM_MASTER_ONLY = "Only this TSR's scrum master can answer the Scrum Master step"
 FINAL_REVIEW_STAFF_ONLY = "Only the instructor or class TAs can access final-review details"
 WRONG_SCORER = "You cannot enter scores for this role on this team"
 NOTES_REVIEW_TA_ONLY = "Only the team's Review TA or the instructor can edit review notes"
@@ -258,6 +259,7 @@ def db(monkeypatch):
         relations={
             ("projects", "classes"): ("class_id", "id", False),
             ("projects", "project_members"): ("id", "project_id", True),
+            ("projects", "scrum_master_terms"): ("id", "project_id", True),
             ("conversations", "projects"): ("project_id", "id", False),
             ("project_join_requests", "projects"): ("project_id", "id", False),
             ("TSRs", "projects"): ("project_id", "id", False),
@@ -356,7 +358,7 @@ def _signups_open(call):
     return run
 
 
-def _tsr(project_id: str) -> CreateTSRRequest:
+def _tsr(project_id: str, **answers: str) -> CreateTSRRequest:
     return CreateTSRRequest(
         evaluatee_id=S1,
         project_id=project_id,
@@ -364,6 +366,7 @@ def _tsr(project_id: str) -> CreateTSRRequest:
         percent_contribution=50,
         positive_feedback="p",
         constructive_feedback="c",
+        **answers,
     )
 
 
@@ -1033,6 +1036,16 @@ CASES = {
         lambda db: tsr.create_tsr(OUTSIDER, _tsr(P1)),
         403,
         NOT_ENROLLED,
+    ),
+    "tsr.create/not-a-member": (
+        lambda db: tsr.create_tsr(SM2, _tsr(P1)),  # enrolled in CLASS, on P2
+        403,
+        NOT_PROJECT_MEMBER,
+    ),
+    "tsr.create/scrum-master-step-from-a-member": (
+        lambda db: tsr.create_tsr(S1, _tsr(P1, scrum_master_notes="n")),
+        403,
+        TSR_SCRUM_MASTER_ONLY,
     ),
     "tsr.view/missing-project": (
         lambda db: tsr.view_tsrs(S1, MISSING_PROJECT),

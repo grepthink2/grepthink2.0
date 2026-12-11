@@ -14,8 +14,8 @@ class CreateTSRRequest(BaseModel):
     evaluator_id is derived from the auth token.
     project_id and week identify which project/sprint this belongs to.
     assignment_id optionally links this TSR to a specific TSR-type assignment.
-    Scrum Master fields are optional and are only populated by the project's
-    scrum master.
+    Scrum Master fields are optional, and only the TSR's scrum master may send them
+    (``app.tsr.scrum_master``).
     """
 
     evaluatee_id: UUID

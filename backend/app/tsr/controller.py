@@ -10,10 +10,15 @@ from fastapi import HTTPException
 from app.assignments.controller import WINDOW_COLUMNS, _require_window_open
 from app.core import authz, events
 from app.core.db import get_client
+from app.institutions.controller import institution_timezone
 from app.tsr.models import CreateTSRRequest
+from app.tsr.scrum_master import NOT_TSR_SCRUM_MASTER, TERMS_EMBED, tsr_bounds, tsr_scrum_master
 from app.utils.profiles import PROFILE_SELECT, profile_display_name
 
 logger = logging.getLogger(__name__)
+
+#: 400: a TSR about someone who is not on the submitter's team.
+EVALUATEE_NOT_ON_TEAM = "That person is not on this team"
 
 
 TSR_FIELDS = (
@@ -69,28 +74,41 @@ def create_tsr(user_id: str, data: CreateTSRRequest) -> dict:
 
     Validates:
     - The project exists.
-    - The evaluator (submitting user) is enrolled in the class the project belongs to.
+    - The evaluator (submitting user) is enrolled in the class the project belongs to and is a
+      member of the project (403); the evaluatee is a member too (400; a self-review is fine).
     - If assignment_id is provided, it must belong to the same class, have assignment_type='tsr'
       and be published, and now must be inside its submission window (403 otherwise, see
       ``_require_window_open``).
+    - Scrum Master answers (any scrum_master_* field that is not None, an empty string included)
+      come only from the TSR's scrum master (``app.tsr.scrum_master``): who held the role when the
+      assignment opened, or today's holder without an assignment (403 otherwise).
+
+    Round trips: the project (its class, members and scrum master terms embedded), the
+    enrollment, the assignment, the existing-row lookup, the write and the event.
 
     Records ``tsr_submitted`` for a first submission and ``tsr_updated`` when it replaces one.
     """
     try:
         client = get_client()
 
-        # Resolve project → class (and the class's school, whose zone the window is in)
+        # Resolve project → class (and the class's school, whose zone the window is in), with the
+        # team's members and scrum master terms for the checks below.
         project_result = (
             client.table("projects")
-            .select("id, class_id, classes(institution_id)")
+            .select(
+                f"id, class_id, classes(institution_id), project_members(user_id), {TERMS_EMBED}"
+            )
             .eq("id", str(data.project_id))
             .execute()
         )
         if not project_result.data:
             raise HTTPException(status_code=404, detail=authz.PROJECT_NOT_FOUND)
 
-        class_id = project_result.data[0].get("class_id")
-        institution_id = (project_result.data[0].get("classes") or {}).get("institution_id")
+        project = project_result.data[0]
+        class_id = project.get("class_id")
+        institution_id = (project.get("classes") or {}).get("institution_id")
+        # A membership row's user_id is nullable: such a row is nobody.
+        team = {str(m["user_id"]) for m in project.get("project_members") or [] if m.get("user_id")}
 
         # Evaluator must be enrolled in the class
         enrollment = (
@@ -103,7 +121,14 @@ def create_tsr(user_id: str, data: CreateTSRRequest) -> dict:
         if not enrollment.data:
             raise HTTPException(status_code=403, detail=authz.NOT_ENROLLED)
 
+        # Both people must be on the team; a self-review names one person twice.
+        if user_id not in team:
+            raise HTTPException(status_code=403, detail=authz.NOT_PROJECT_MEMBER)
+        if str(data.evaluatee_id) not in team:
+            raise HTTPException(status_code=400, detail=EVALUATEE_NOT_ON_TEAM)
+
         # Validate assignment_id if provided
+        assignment: dict | None = None
         if data.assignment_id:
             assignment_result = (
                 client.table("assignments")
@@ -126,6 +151,18 @@ def create_tsr(user_id: str, data: CreateTSRRequest) -> dict:
             if assignment.get("status") != "publish":
                 raise HTTPException(status_code=400, detail="Assignment is not published")
             _require_window_open(assignment, institution_id)
+
+        # Scrum Master answers (an empty string is an answer) come only from the TSR's scrum
+        # master: who held the role when the assignment opened, or today's without an assignment.
+        answers = (data.scrum_master_tickets, data.scrum_master_assessment, data.scrum_master_notes)
+        if any(answer is not None for answer in answers):
+            bounds = (
+                tsr_bounds(assignment, institution_timezone(institution_id))
+                if assignment
+                else (None, None)
+            )
+            if tsr_scrum_master(project.get("scrum_master_terms") or [], *bounds) != user_id:
+                raise HTTPException(status_code=403, detail=NOT_TSR_SCRUM_MASTER)
 
         tsr_data = {
             "evaluator_id": user_id,

@@ -233,7 +233,7 @@
       "method": "POST", "endpoint": "/api/tsrs",
       "params": {"project_id": "uuid!", "evaluatee_id": "uuid!", "percent_contribution": "int!", "positive_feedback": "string!", "constructive_feedback": "string", "scrum_master_tickets": "string", "scrum_master_assessment": "string", "scrum_master_notes": "string", "week": "int", "assignment_id": "uuid"},
       "uiRoute": "/app/assignments/{id}", "multiStep": true,
-      "note": "403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
+      "note": "403 'Not a member of this project' unless the caller is on the team; 400 'That person is not on this team' when the evaluatee is not (a self-review is fine); 403 'Only this TSR's scrum master can answer the Scrum Master step' when any scrum_master_* field, an empty string too, comes from anyone but the TSR's scrum master (get_assignment's scrum_master_id for the team; without assignment_id, today's scrum master). 403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
     },
     {
       "id": "submit_feedback", "title": "Submit a feedback survey", "role": "student",

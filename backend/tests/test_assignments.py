@@ -20,6 +20,7 @@ from app.assignments import deadlines
 from app.core import authz
 from app.tsr import controller as tsr_controller
 from app.tsr.models import CreateTSRRequest
+from app.tsr.scrum_master import NOT_TSR_SCRUM_MASTER
 from tests.conftest import ISTINYE_INSTITUTION, header_for
 from tests.fake_supabase import FakeSupabase
 
@@ -62,7 +63,8 @@ def _profile(uid: str, first: str, role: str = "student") -> dict:
 @pytest.fixture
 def db(monkeypatch):
     """P1 (TA1) = {S1, S2}; P2 = {S3}; P3 has no members. S1 submitted TSRs about
-    S2 (twice: an old and a newer row) and a feedback response; S2 reviewed S1."""
+    S2 (twice: an old and a newer row) and a feedback response; S2 reviewed S1.
+    S2 has been P1's scrum master since before TSR 1 opened."""
     fake = FakeSupabase(
         profiles=[
             _profile(INSTR, "Ina", "instructor"),
@@ -92,6 +94,15 @@ def db(monkeypatch):
             {"project_id": P1, "user_id": S1, "role": "member"},
             {"project_id": P1, "user_id": S2, "role": "scrum master"},
             {"project_id": P2, "user_id": S3, "role": "member"},
+        ],
+        scrum_master_terms=[
+            {
+                "id": "term-s2",
+                "project_id": P1,
+                "user_id": S2,
+                "started_at": "2025-12-01T00:00:00+00:00",
+                "ended_at": None,
+            },
         ],
         assignments=[
             {
@@ -203,6 +214,7 @@ def db(monkeypatch):
         relations={
             ("projects", "classes"): ("class_id", "id", False),
             ("projects", "project_members"): ("id", "project_id", True),
+            ("projects", "scrum_master_terms"): ("id", "project_id", True),
             ("TSRs", "projects"): ("project_id", "id", False),
             ("TSRs", "assignments"): ("assignment_id", "id", False),
             ("TSRs", "profiles!TSRs_evaluator_id_fkey"): ("evaluator_id", "id", False),
@@ -212,6 +224,17 @@ def db(monkeypatch):
     )
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
     return fake
+
+
+def _rotate_p1_to_s1(db, at: str) -> None:
+    """S2 hands P1's scrum master role to S1 at ``at``, as the trigger on project_members records it."""
+    for member in db.rows("project_members"):
+        if member["project_id"] == P1:
+            member["role"] = "scrum master" if member["user_id"] == S1 else "member"
+    db.rows("scrum_master_terms")[0]["ended_at"] = at
+    db.rows("scrum_master_terms").append(
+        {"id": "term-s1", "project_id": P1, "user_id": S1, "started_at": at, "ended_at": None}
+    )
 
 
 # ------------------------------------------------------- assignment list
@@ -957,6 +980,91 @@ def test_a_week_based_submission_does_not_edit_an_assignment_linked_row(db, cloc
     assert [(e["kind"], e["meta"]["assignment_id"]) for e in db.rows("events")] == [
         ("tsr_submitted", A_TSR),
         ("tsr_submitted", None),
+    ]
+
+
+# ------------------------------ who may submit a TSR, and who answers its Scrum Master step
+
+
+def test_a_submitter_off_the_team_is_refused(db, clock):
+    clock(NOW_BEFORE)
+    # project_members.user_id is nullable: such a row is nobody.
+    db.rows("project_members").append({"project_id": P1, "user_id": None, "role": "member"})
+    with pytest.raises(HTTPException) as exc:
+        tsr_controller.create_tsr(S3, _tsr_request(S1))  # S3 is enrolled, on P2
+    assert (exc.value.status_code, exc.value.detail) == (403, authz.NOT_PROJECT_MEMBER)
+    assert _trace(db) == ["projects:select", "class_enrollments:select"]
+
+
+def test_a_review_of_someone_off_the_team_is_refused(db, clock):
+    clock(NOW_BEFORE)
+    with pytest.raises(HTTPException) as exc:
+        tsr_controller.create_tsr(S1, _tsr_request(S3))
+    assert (exc.value.status_code, exc.value.detail) == (400, "That person is not on this team")
+    assert db.rows("events") == []
+
+
+def test_a_self_review_is_accepted(db, clock):
+    clock(NOW_BEFORE)
+    row = tsr_controller.create_tsr(S1, _tsr_request(S1))
+    assert (row["evaluator_id"], row["evaluatee_id"]) == (S1, S1)
+
+
+def test_scrum_master_answers_come_only_from_the_tsrs_scrum_master(db, clock):
+    clock(NOW_BEFORE)
+    answered = _tsr_request(S2).model_copy(update={"scrum_master_notes": "ran standups"})
+    with pytest.raises(HTTPException) as exc:
+        tsr_controller.create_tsr(S1, answered)
+    assert (exc.value.status_code, exc.value.detail) == (403, NOT_TSR_SCRUM_MASTER)
+    assert not [q for q in db.queries if q["op"] != "select"]
+    # The same review without Scrum Master answers is S1's to send.
+    assert tsr_controller.create_tsr(S1, _tsr_request(S2))["evaluatee_id"] == S2
+
+
+def test_an_empty_scrum_master_answer_counts_as_an_answer(db, clock):
+    clock(NOW_BEFORE)
+    blank = _tsr_request(S2).model_copy(update={"scrum_master_tickets": ""})
+    with pytest.raises(HTTPException) as exc:
+        tsr_controller.create_tsr(S1, blank)
+    assert (exc.value.status_code, exc.value.detail) == (403, NOT_TSR_SCRUM_MASTER)
+
+
+def test_the_outgoing_scrum_master_answers_the_tsr_they_ran_after_handing_the_role_on(db, clock):
+    clock(NOW_BEFORE)
+    _forget_s2_reviews(db)
+    _rotate_p1_to_s1(db, "2026-01-03T18:00:00+00:00")  # TSR 1 opened Jan 1, 08:00 UTC
+    by_s2 = _tsr_request(S1).model_copy(update={"scrum_master_tickets": "T-9"})
+    assert tsr_controller.create_tsr(S2, by_s2)["scrum_master_tickets"] == "T-9"
+    by_s1 = _tsr_request(S2).model_copy(update={"scrum_master_tickets": "T-9"})
+    with pytest.raises(HTTPException) as exc:
+        tsr_controller.create_tsr(S1, by_s1)  # the incoming scrum master, on the older TSR
+    assert (exc.value.status_code, exc.value.detail) == (403, NOT_TSR_SCRUM_MASTER)
+
+
+def test_without_an_assignment_only_todays_scrum_master_sends_answers(db, clock):
+    clock(NOW_BEFORE)
+    _forget_s2_reviews(db)
+    weekly = _tsr_request(S1).model_copy(update={"assignment_id": None, "scrum_master_notes": "n"})
+    tsr_controller.create_tsr(S2, weekly)
+    _rotate_p1_to_s1(db, "2026-01-03T18:00:00+00:00")
+    with pytest.raises(HTTPException) as exc:
+        tsr_controller.create_tsr(S2, weekly)
+    assert (exc.value.status_code, exc.value.detail) == (403, NOT_TSR_SCRUM_MASTER)
+
+
+def test_a_tsr_with_scrum_master_answers_keeps_its_six_requests(db, clock):
+    clock(NOW_BEFORE)
+    _forget_s2_reviews(db)
+    db.reset_counter()
+    tsr_controller.create_tsr(S2, _tsr_request(S1).model_copy(update={"scrum_master_notes": "n"}))
+    # The team's members and terms come embedded in the project read.
+    assert _trace(db) == [
+        "projects:select",
+        "class_enrollments:select",
+        "assignments:select",
+        "TSRs:select",
+        "TSRs:insert",
+        "events:insert",
     ]
 
 
