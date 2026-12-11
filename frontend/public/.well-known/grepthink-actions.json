@@ -243,7 +243,8 @@
     },
     {
       "id": "view_tsr_overview", "title": "View TSR responses for an assignment", "role": "instructor",
-      "method": "GET", "endpoint": "/api/assignments/{assignment_id}/tsr-overview", "uiRoute": "/app/modules/tsr/{id}"
+      "method": "GET", "endpoint": "/api/assignments/{assignment_id}/tsr-overview", "uiRoute": "/app/modules/tsr/{id}",
+      "note": "Each project carries scrum_master_id: the team's scrum master when the TSR opened (who answered its Scrum Master step), or null."
     },
 
     {

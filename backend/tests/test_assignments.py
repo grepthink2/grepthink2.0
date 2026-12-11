@@ -425,9 +425,9 @@ def test_instructor_overview_shape_and_budget(db):
         "assignment_type",
     }
     assert out["projects"] == [
-        {"id": P1, "name": "Alpha"},
-        {"id": P2, "name": "Beta"},
-        {"id": P3, "name": "Gamma"},
+        {"id": P1, "name": "Alpha", "scrum_master_id": S2},
+        {"id": P2, "name": "Beta", "scrum_master_id": None},
+        {"id": P3, "name": "Gamma", "scrum_master_id": None},
     ]
     by_id = {e["tsr_id"]: e for e in out["entries"]}
     assert set(by_id) == {"t-new", "t-s2"}  # latest row per evaluator/evaluatee/project
@@ -439,9 +439,17 @@ def test_instructor_overview_shape_and_budget(db):
 
 def test_ta_overview_is_scoped_to_assigned_teams(db):
     out = assignments.get_instructor_tsr_overview(TA1, A_TSR)
-    assert out["projects"] == [{"id": P1, "name": "Alpha"}]
+    assert out["projects"] == [{"id": P1, "name": "Alpha", "scrum_master_id": S2}]
     assert {e["project_id"] for e in out["entries"]} == {P1}
     assert set(out["non_submitters_by_project"]) == {P1}
+    assert db.executes <= 6, _trace(db)
+
+
+def test_the_overview_names_the_scrum_master_each_tsr_opened_with(db):
+    _rotate_p1_to_s1(db, "2026-01-03T18:00:00+00:00")
+    db.reset_counter()
+    out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    assert {p["id"]: p["scrum_master_id"] for p in out["projects"]} == {P1: S2, P2: None, P3: None}
     assert db.executes <= 6, _trace(db)
 
 

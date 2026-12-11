@@ -1198,7 +1198,8 @@ def get_instructor_tsr_overview(user_id: str, assignment_id: UUID) -> dict:
     TSR responses for an assignment, grouped by project.
 
     The class instructor sees every project; a class TA sees the teams they are
-    the assigned TA of. Returns the assignment row, the visible projects, every
+    the assigned TA of. Returns the assignment row, the visible projects (each with
+    ``scrum_master_id``, the TSR's scrum master on that team, or None), every
     TSR entry (latest row per evaluator/evaluatee/project) and, per project with
     members, who has not submitted yet.
 
@@ -1231,12 +1232,14 @@ def get_instructor_tsr_overview(user_id: str, assignment_id: UUID) -> dict:
         cid = str(assignment["class_id"])
         reads = fan_out(
             {
-                "class": lambda: authz.load_class(client, cid),
+                "class": lambda: authz.load_class(client, cid, "id, created_by, institution_id"),
                 "role": lambda: authz.get_enrollment_role(client, cid, user_id),
                 "projects": lambda: (
                     (
                         client.table("projects")
-                        .select("id, name, assigned_ta_id, project_members(user_id)")
+                        .select(
+                            f"id, name, assigned_ta_id, project_members(user_id), {TERMS_EMBED}"
+                        )
                         .eq("class_id", cid)
                         .order("name")
                         .execute()
@@ -1283,9 +1286,18 @@ def get_instructor_tsr_overview(user_id: str, assignment_id: UUID) -> dict:
             ns_list.sort(key=lambda x: x["name"])
             non_submitters_by_project[pid] = ns_list
 
+        # Each team's scrum master for this TSR: who held the role when it opened.
+        bounds = tsr_bounds(assignment, institution_timezone(reads["class"].get("institution_id")))
         return {
             "assignment": assignment,
-            "projects": [{"id": p["id"], "name": p.get("name")} for p in projects],
+            "projects": [
+                {
+                    "id": p["id"],
+                    "name": p.get("name"),
+                    "scrum_master_id": tsr_scrum_master(p.get("scrum_master_terms") or [], *bounds),
+                }
+                for p in projects
+            ],
             "entries": [_serialize_tsr_entry(r, profile_map) for r in rows],
             "non_submitters_by_project": non_submitters_by_project,
         }
