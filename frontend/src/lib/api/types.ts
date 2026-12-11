@@ -566,7 +566,6 @@ export interface ApiTSR {
   created_at?: string;
 }
 
-/** TSR row returned by GET/PATCH /api/assignments/:id/tsrs */
 /** A team in an assignment's TSR overview (GET /api/assignments/:id/tsr-overview). */
 export interface ApiTsrOverviewProject {
   id: string;
@@ -575,6 +574,7 @@ export interface ApiTsrOverviewProject {
   scrum_master_id?: string | null;
 }
 
+/** TSR row returned by GET/PATCH /api/assignments/:id/tsrs */
 export interface ApiAssignmentTsrEntry {
   tsr_id: string;
   evaluator_id: string;
