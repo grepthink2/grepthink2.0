@@ -5,7 +5,7 @@ import { MOVE_IN_PROMPT } from '@features/connector/prompts';
 import ConnectAssistant from '../components/ConnectAssistant';
 import { connectorUrl } from '../utils/connectorUrl';
 
-const ADDRESS = 'https://api.grepthink2.com/mcp';
+const ADDRESS = 'https://api.grepthink.com/mcp';
 const TRIGGER = 'Connect an AI assistant';
 
 /** Whether the ⓘ is pulsing: ConnectAssistant marks the trigger's wrapper while it does. */
@@ -16,7 +16,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('ConnectAssistant', () => {
   it('builds the connector address from the API base', () => {
-    expect(connectorUrl('https://api.grepthink2.com', 'https://grepthink2.com')).toBe('https://api.grepthink2.com/mcp');
+    expect(connectorUrl('https://api.grepthink.com', 'https://www.grepthink.com')).toBe('https://api.grepthink.com/mcp');
     expect(connectorUrl('', 'http://localhost:5173')).toBe('http://localhost:5173/mcp');
   });
 

@@ -1,6 +1,6 @@
 {
   "generatedBy": "python -m app.emails.previews --write (in backend/)",
-  "imageUrl": "https://www.grepthink2.com/email/mark@2x.png",
+  "imageUrl": "https://www.grepthink.com/email/mark@2x.png",
   "parts": {
     "card": "EmailParts",
     "title": "Email parts",

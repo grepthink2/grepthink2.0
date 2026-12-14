@@ -6,7 +6,7 @@ import { MOVE_IN_BODY, MOVE_IN_PROMPT, MOVE_IN_TITLE } from '../prompts';
 
 afterEach(() => vi.restoreAllMocks());
 
-const ADDRESS = 'https://api.grepthink2.com/mcp';
+const ADDRESS = 'https://api.grepthink.com/mcp';
 
 const renderModal = (onClose = vi.fn()) =>
   render(<MoveInModal open onClose={onClose} teamName="Team One" connectorAddress={ADDRESS} />);

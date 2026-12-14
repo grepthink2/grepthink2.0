@@ -24,4 +24,4 @@ One template covers an email change at both addresses: under secure email change
 sends it to the old address and the new one, and nothing tells the template which is
 reading.
 
-The mark is served from `https://www.grepthink2.com/email/mark@2x.png` (`frontend/public/email/`).
+The mark is served from `https://www.grepthink.com/email/mark@2x.png` (`frontend/public/email/`).

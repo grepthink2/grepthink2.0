@@ -92,7 +92,7 @@ stylesheet to your page (on a canvas, in its `<helmet>`):
 - **Transparency/blur:** only the modal scrim (blur 4px) and white-alpha hovers on green.
 - **Corner radii:** 7 / 10 / 20 — note the deliberately odd 7px; never snap it to 8.
 
-## MARKETING SURFACE (grepthink2.com) — deliberate exceptions
+## MARKETING SURFACE (grepthink.com) — deliberate exceptions
 The public landing and contact pages are the one place the flat rules bend. Everything below is
 the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
 - **Where:** `/` and `/contact` only. Header, hero, solutions, three spotlight bands, closing band, footer.

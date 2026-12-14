@@ -1,6 +1,6 @@
 /* ============================================================
    GrepThink · Marketing tokens (the core palette)
-   The public site's colours (grepthink2.com: the landing and contact pages), as the design system
+   The public site's colours (grepthink.com: the landing and contact pages), as the design system
    lists them. The landing's own stylesheets read the Sass copy, features/landing/_landing-tokens.scss
    ($mkt-*), which also holds its gradients, shadows and motion; a test keeps every value here equal
    to that file's. The app does not load this file: none of these belongs in the signed-in app.

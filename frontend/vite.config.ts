@@ -7,7 +7,7 @@ import path from 'path'
 export default defineConfig(({ mode }) => {
   const apiTarget =
     mode === 'prod'
-      ? 'https://api.grepthink2.com'
+      ? 'https://api.grepthink.com'
       : 'http://localhost:5001';
   const { version } = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as { version: string };
 
