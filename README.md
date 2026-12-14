@@ -1,20 +1,20 @@
 <p align="center">
-  <a href="https://grepthink2.com"><img src="design/assets/grepthink-logo.svg" alt="GrepThink" width="420"></a>
+  <a href="https://www.grepthink.com"><img src="design/assets/grepthink-logo.svg" alt="GrepThink" width="420"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/grepthink2/grepthink2.0/actions/workflows/test.yml?query=branch%3Amain"><img alt="Tests on main" src="https://github.com/grepthink2/grepthink2.0/actions/workflows/test.yml/badge.svg?branch=main"></a>
   <a href="https://codecov.io/gh/grepthink2/grepthink2.0"><img alt="Coverage" src="https://codecov.io/gh/grepthink2/grepthink2.0/branch/main/graph/badge.svg"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
-  <a href="https://grepthink2.com"><img alt="grepthink2.com deployment" src="https://img.shields.io/github/deployments/grepthink2/grepthink2.0/Production%20%E2%80%93%20grepthink2-0-frontend?label=grepthink2.com&logo=vercel&logoColor=white"></a>
-  <a href="https://api.grepthink2.com/health"><img alt="api.grepthink2.com deployment" src="https://img.shields.io/github/deployments/grepthink2/grepthink2.0/Production%20%E2%80%93%20grepthink2-0-backend?label=api.grepthink2.com&logo=vercel&logoColor=white"></a>
+  <a href="https://www.grepthink.com"><img alt="grepthink.com deployment" src="https://img.shields.io/github/deployments/grepthink2/grepthink2.0/Production%20%E2%80%93%20grepthink2-0-frontend?label=grepthink.com&logo=vercel&logoColor=white"></a>
+  <a href="https://api.grepthink.com/health"><img alt="api.grepthink.com deployment" src="https://img.shields.io/github/deployments/grepthink2/grepthink2.0/Production%20%E2%80%93%20grepthink2-0-backend?label=api.grepthink.com&logo=vercel&logoColor=white"></a>
 </p>
 
 **GrepThink** is team-project management for software-engineering courses. Students form project
 teams and submit Team Status Reports (TSRs); TAs run the weekly meetings and review the submissions;
 instructors run classes, rosters and staffing. It is the platform behind UC Santa Cruz's CSE 115
-series, the v2 rebuild of [grepthink.com](https://www.grepthink.com), and it is live at
-[grepthink2.com](https://grepthink2.com).
+series, the v2 rebuild of the original GrepThink, and it is live at
+[grepthink.com](https://www.grepthink.com).
 
 ## What it does
 
@@ -162,7 +162,7 @@ requests.
 npm --prefix frontend run dev:prod
 ```
 
-This proxies `/api` to `https://api.grepthink2.com`. ⚠️ It only works if the root `.env`'s
+This proxies `/api` to `https://api.grepthink.com`. ⚠️ It only works if the root `.env`'s
 `VITE_SUPABASE_*` point at the **same** Supabase project the deployed API validates against.
 Otherwise you sign in to one project, send that token to an API checking another, and every call
 answers 401.

@@ -4,7 +4,7 @@
  *
  * A `javascript:` or `data:` address would run in this page, on this site's origin, with the
  * student's session in reach: those are refused here as well as by the backend, so a return address
- * an app registered can never become code on grepthink2.com.
+ * an app registered can never become code on grepthink.com.
  */
 const BLOCKED_SCHEMES = new Set(['javascript:', 'data:', 'vbscript:', 'file:', 'blob:', 'about:']);
 

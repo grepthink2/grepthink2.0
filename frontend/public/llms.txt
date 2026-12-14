@@ -3,7 +3,7 @@
 > Team-project management for the UCSC CSE 115 software-engineering series.
 > Instructors run classes and project teams; students join teams and submit
 > weekly peer evaluations (TSRs); TAs schedule meetings, take attendance, and
-> review TSRs. v2 of grepthink.com.
+> review TSRs. Live at https://www.grepthink.com.
 
 GrepThink is a single-page React app backed by a FastAPI + Supabase API. Almost
 everything below /app requires an authenticated session; write actions are

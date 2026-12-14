@@ -22,7 +22,7 @@ TEMPLATES = Path(__file__).parent / "templates"
 
 #: Where the emails' image is served. A constant, never ``frontend_url()``: a preview deploy's
 #: address would break the image in mail that outlives the deploy.
-IMAGE_URL = "https://www.grepthink2.com/email"
+IMAGE_URL = "https://www.grepthink.com/email"
 
 #: Zero-width filler after the preheader, so an inbox row shows the preheader and not the body.
 #: Written as character references: the source and the output hold no invisible character.

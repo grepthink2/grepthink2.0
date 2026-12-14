@@ -12,7 +12,7 @@ from app.outbox.rendered import Rendered
 SAMPLES_FILE = Path(__file__).parent / "samples.json"
 
 #: The addresses the samples link to: fixed, so a render never depends on the environment.
-SAMPLE_APP_URL = "https://www.grepthink2.com"
+SAMPLE_APP_URL = "https://www.grepthink.com"
 SAMPLE_UNSUBSCRIBE_URL = f"{SAMPLE_APP_URL}/unsubscribe?token=sample"
 
 

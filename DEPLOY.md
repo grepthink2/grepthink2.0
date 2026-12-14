@@ -16,17 +16,33 @@ changes — see **Database migrations** below.
 
 ## Domains and DNS
 
-Cloudflare is the registrar and DNS host for `grepthink2.com`. Vercel does not hold its DNS,
-so add records in Cloudflare and not on Vercel's side. Each Vercel project gets a DNS-only
-(grey cloud) record that its **Settings → Domains** page names:
+Cloudflare is the registrar and DNS host for `grepthink.com` and `grepthink2.com`. Vercel does
+not hold their DNS, so add records in Cloudflare and not on Vercel's side. Each Vercel project gets
+a DNS-only (grey cloud) record that its **Settings → Domains** page names.
+
+`grepthink.com` serves the product:
 
 | Name | Record | Serves |
 |---|---|---|
-| `grepthink2.com` | CNAME to the frontend project's target (Cloudflare flattens it at the apex) | redirects to www |
+| `grepthink.com` | CNAME to the frontend project's target (Cloudflare flattens it at the apex) | redirects to www |
 | `www` | CNAME to the frontend project's `….vercel-dns-017.com` | the web app (canonical) |
 | `api` | CNAME to the backend project's `….vercel-dns-017.com` | the API |
+| `grepthink.com` | MX to `route1`–`route3.mx.cloudflare.net` | Cloudflare Email Routing (inbound mail, forwarded) |
+| `grepthink.com`, `cf2024-1._domainkey`, `_dmarc` | TXT: SPF, DKIM, DMARC (`p=reject`) | Email Routing, and the policy for mail that claims this domain |
+
+`grepthink2.com` is the address the product had until December 2026. Keep the zone and these
+records:
+
+| Name | Record | Serves |
+|---|---|---|
+| `grepthink2.com`, `www` | CNAME to the frontend project's target | redirect to `www.grepthink.com` (set on the frontend project's Domains page) |
+| `api` | CNAME to the backend project's `….vercel-dns-017.com` | the API, still: unsubscribe links in emails already sent, calendar subscription links handed out before the move, and a connector or `pg_cron` dispatch job set up with this address all call this host. Never redirect or remove it |
 | `_vercel` | TXT `vc-domain-verify=<name>,…`, one per name | Vercel's proof that our team may use it |
-| `grepthink2.com`, `maileroo._domainkey`, `mta._domainkey`, `_dmarc` | TXT: SPF, DKIM, DMARC (`p=reject`) | Maileroo email delivery |
+| `grepthink2.com`, `maileroo._domainkey`, `mta._domainkey`, `_dmarc` | TXT: SPF, DKIM, DMARC (`p=reject`) | Maileroo email delivery: the app's emails are sent from this domain |
+| `tasks` | CNAME, with a `_railway-verify.tasks` TXT | a separate app hosted on Railway |
+
+A domain has one SPF record. If the app's sender moves to `@grepthink.com`, add Maileroo's DKIM
+records to that zone and merge its `include:` into the SPF record already there.
 
 To change records from a terminal, use `scripts/cloudflare.sh` (`token` once, then
 `<grepthink|grepthink2> verify`, `dns ls`, `dns add`, `dns rm`: the zone comes first, `grepthink` for
@@ -68,7 +84,7 @@ development reads (only the repo-root `.env` is read — see `README.md`).
 | `DISCORD_STATE_SECRET` | optional; signs the `state` of a Discord install, which lives ten minutes (default: a key derived from `SUPABASE_JWT_SECRET`). Changing it only fails the installs in progress |
 | `DISCORD_REMINDERS` | optional, default off; `1` turns on the reminder posts to connected channels. Off again, the dispatch tick plans and posts none, and what is still queued is dropped as its window passes. See **Discord** before turning it on |
 | `EMAIL_MESSAGE_DIGESTS` | optional, default off; `1` turns on the unread message digests: at most one a day to someone whose unread messages have waited over an hour, between 8 AM and 9 PM their time. Off again, as above |
-| `PUBLIC_API_URL` | this API's public URL (`https://api.grepthink2.com`), for the one-click `List-Unsubscribe` header and the scrum board MCP connector's address (`<url>/mcp`). **Required for the connector:** without it `/mcp` answers 503 on Vercel. Must be the same host as the frontend's `VITE_API_URL`, which the board's "Connect an AI assistant" note shows. The connector issues its own tokens: keep Supabase's OAuth server (Authentication → OAuth server) **off** on DEV and PROD; a token it issued could change a student's password through Supabase Auth |
+| `PUBLIC_API_URL` | this API's public URL (`https://api.grepthink.com`), for the one-click `List-Unsubscribe` header and the scrum board MCP connector's address (`<url>/mcp`). **Required for the connector:** without it `/mcp` answers 503 on Vercel. Must be the same host as the frontend's `VITE_API_URL`, which the board's "Connect an AI assistant" note shows. The connector issues its own tokens: keep Supabase's OAuth server (Authentication → OAuth server) **off** on DEV and PROD; a token it issued could change a student's password through Supabase Auth |
 | `SENTRY_DSN` | optional; turns on error reporting to Sentry (see **Error tracking**). Unset means off |
 | `SENTRY_TRACES_SAMPLE_RATE` | optional, default off; a number from 0 to 1: the share of API requests whose traces (the request's duration, and one span per Supabase call) go to Sentry, for the Orpheus dashboard. Unset, blank or anything else: off. Needs `SENTRY_DSN`. Suggested `0.2` on Production; see **Error tracking** |
 | `ANALYTICS_ADMIN_EMAILS` | optional; comma-separated emails that may view every institution's analytics (`/app/analytics`), matched case-insensitively against the login email in the user's token (not a verified school email). Instructors see the institutions of the classes they created regardless. Blank by default. The allowlist relies on Supabase email confirmation staying ON: with it off, a signup or an email change can claim a listed address that has no account yet (see `AUTH.md`). List only addresses that already have accounts |
@@ -81,7 +97,7 @@ development reads (only the repo-root `.env` is read — see `README.md`).
 |---|---|
 | `VITE_SUPABASE_URL` | same PROD project as the backend |
 | `VITE_SUPABASE_ANON_KEY` | anon key (public — it ships in the bundle) |
-| `VITE_API_URL` | backend project origin (`https://api.grepthink2.com`); must also appear in the backend's `CORS_ORIGINS` |
+| `VITE_API_URL` | backend project origin (`https://api.grepthink.com`); must also appear in the backend's `CORS_ORIGINS` |
 
 Only `VITE_`-prefixed variables reach the browser bundle. Never add
 `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_JWT_SECRET` to the **frontend** project.
@@ -151,7 +167,7 @@ shows what exists, not that a function's body matches the file. A PROD read need
 Record what it found on the `Applied:` line, for example `PROD — applied, verified 2026-11-19 (catalog check)`.
 
 Also for PROD, outside SQL:
-- **`PUBLIC_API_URL`** on the backend project must be the API's host with no path (`https://api.grepthink2.com`),
+- **`PUBLIC_API_URL`** on the backend project must be the API's host with no path (`https://api.grepthink.com`),
   the same host as the frontend's `VITE_API_URL`. It is the MCP connector's OAuth issuer, and without it `/mcp`
   answers 503.
 - **Supabase's own OAuth server** stays off (Authentication → OAuth Server). The connector issues its own tokens;

@@ -3,7 +3,9 @@
 Team-project management platform for the UCSC **CSE 115 series** (Software Engineering).
 Students join teams and submit Team Status Reports (TSRs: a weekly peer evaluation of each
 teammate); instructors run classes, rosters, and project teams; TAs run weekly meetings + take
-attendance and review TSRs. This is the v2 rebuild of [grepthink.com](https://www.grepthink.com).
+attendance and review TSRs. This is the v2 rebuild of
+GrepThink, live at [grepthink.com](https://www.grepthink.com); it ran at `grepthink2.com` until
+December 2026, and that domain now redirects.
 
 **Intended course model** (product intent, see caveat): **115A** = personal
 projects, students form their own teams; **115B/C** = sponsored projects, the
