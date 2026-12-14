@@ -28,9 +28,10 @@ so add records in Cloudflare and not on Vercel's side. Each Vercel project gets 
 | `_vercel` | TXT `vc-domain-verify=<name>,…`, one per name | Vercel's proof that our team may use it |
 | `grepthink2.com`, `maileroo._domainkey`, `mta._domainkey`, `_dmarc` | TXT: SPF, DKIM, DMARC (`p=reject`) | Maileroo email delivery |
 
-To change records from a terminal, use `scripts/cloudflare.sh` (`token` once, then `verify`,
-`dns ls`, `dns add`, `dns rm`). It needs an account API token with Zone → DNS → Edit and
-Zone → Zone → Read on this zone. It won't touch the apex, www or api records, or the email records. A project in
+To change records from a terminal, use `scripts/cloudflare.sh` (`token` once, then
+`<grepthink|grepthink2> verify`, `dns ls`, `dns add`, `dns rm`: the zone comes first, `grepthink` for
+`grepthink.com`, which Cloudflare also holds). It needs an account API token with Zone → DNS → Edit and
+Zone → Zone → Read on both zones. It won't touch a zone's apex, www or api records, or its email records. A project in
 another Vercel account can get its own subdomain from a CNAME plus a `_vercel` TXT for that
 name. Never add a TXT verifying the apex, www or api for another account: Vercel can treat
 that as a claim on the domain.
