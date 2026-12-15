@@ -3,6 +3,8 @@
 // Landing-only tokens (dark/branded surfaces so the white logo reads cleanly).
 $header-dark: #0c1f18;
 $header-dark-translucent: rgba(12, 31, 24, 0.82);
+// The phone menu's panel: denser than the pill, since it lies over the hero's text.
+$header-dark-panel: rgba(12, 31, 24, 0.95);
 
 // Shared easing/duration for the bar -> pill morph.
 $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
@@ -174,6 +176,92 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
     }
   }
 
+  // The phone menu (HeaderMenu.tsx): a menu button at the end of the bar over the kit's Popover and Menu.
+  // Hidden until 640px, where the text links leave the bar for it.
+  &__menu {
+    display: none;
+    position: relative;
+  }
+
+  // 36px square in the buttons' clothes; ::after is a 44px-tall hit area that reaches into the bar's
+  // padding on the right, never into Get started on the left.
+  &__menu-button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: $white;
+    cursor: pointer;
+    @include gt-transition(background);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -4px -8px -4px 0;
+    }
+
+    &:hover,
+    &[aria-expanded='true'] {
+      background: rgba(255, 255, 255, 0.12);
+    }
+  }
+
+  &__menu-icon {
+    position: relative;
+    display: inline-flex;
+
+    .gt-new-dot {
+      position: absolute;
+      top: -2px;
+      right: -3px;
+    }
+
+    .gt-new-dot--ring {
+      box-shadow: 0 0 0 2px $header-dark;
+    }
+  }
+
+  // The panel wears the pill's surface: the same dark (denser), blur and shadow, with rows in the nav
+  // links' type. It clears the bar's bottom edge, and sits closer under the pill.
+  &__menu .gt-popover {
+    min-width: 196px;
+    margin-top: 16px;
+    padding: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    background: $header-dark-panel;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+    color: $white;
+  }
+
+  &__menu .gt-menu {
+    min-width: 0;
+    padding: 0;
+  }
+
+  &__menu .gt-menu__item {
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 14px;
+    color: rgba(255, 255, 255, 0.88);
+    font-family: $primary-font;
+    font-size: $font-size-base;
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background: rgba(255, 255, 255, 0.1);
+      color: $white;
+    }
+  }
+
   // --- Scrolled: collapse into a centered floating pill ---------------------
   &--scrolled {
     padding: 12px 16px;
@@ -194,6 +282,10 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
 
     .landing-header__logo img {
       height: 38px;
+    }
+
+    .landing-header__menu .gt-popover {
+      margin-top: 14px;
     }
   }
 }
@@ -237,13 +329,39 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
   }
 }
 
+// Phones: the row of five needs about 575px beside the logo, so below 640px the text links (Features,
+// the "What's new" tab, Contact) leave the bar for the menu at its end. The logo, Sign in and Get started
+// stay, in the bar and in the pill.
+@media (max-width: 640px) {
+  .landing-header__link {
+    display: none;
+  }
+
+  .landing-header__menu {
+    display: inline-flex;
+  }
+
+  .landing-header__btn--primary {
+    padding-right: 12px;
+  }
+
+  // The pill: thinner margins, so it holds what the bar holds.
+  .landing-header--scrolled {
+    padding: 10px;
+  }
+
+  .landing-header--scrolled .landing-header__inner {
+    padding: 7px 10px 7px 16px;
+  }
+}
+
 @media (max-width: 400px) {
   .landing-header__inner {
-    gap: 0;
     padding: 14px 12px;
   }
 
-  .landing-header__logo img {
+  .landing-header__logo img,
+  .landing-header--scrolled .landing-header__logo img {
     height: 28px;
   }
 
@@ -251,57 +369,21 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
     gap: 2px;
   }
 
-  .landing-header__link {
-    font-size: 11px;
-    padding: 6px 6px;
-  }
-
   .landing-header__btn {
-    padding: 7px 9px;
-    font-size: 11px;
-
-    &--primary {
-      padding-right: 13px;
-    }
+    padding: 7px 10px;
+    font-size: 13px;
   }
 
-  // The tab's label does not fit beside the three essentials at 11px: the icon stands alone, and the
-  // name stays "What's new" (aria-label).
-  .landing-header__tab {
-    padding: 6px 5px;
-  }
-
-  // Codebase-side, for the design's fold-back: the icon-alone tab is 26px wide and the nav's gap is 2px,
-  // so a 44px-wide hit area would reach 9px into Contact beside it. Keep the 44px height, and widen it
-  // by at most half the gap on each side.
-  .landing-header__tab::after {
-    width: calc(100% + 2px);
-  }
-
-  .landing-header__tab-text {
-    display: none;
-  }
-
-  // The pill: thinner margins, so the four items and the logo fit inside it at 375px.
   .landing-header--scrolled {
     padding: 10px 8px;
   }
 
   .landing-header--scrolled .landing-header__inner {
-    padding: 6px 10px;
+    padding: 6px 8px 6px 14px;
   }
 }
 
-// Phones scroll into the bands anyway; the nav keeps its three essentials, and the "What's new" tab
-// becomes its first item.
-@media (max-width: 560px) {
-  .landing-header__link--features {
-    display: none;
-  }
-}
-
-// 320px with no horizontal scroll, in the bar and in the pill: a smaller logo, tighter gaps and
-// buttons; nothing hides.
+// 320px with no horizontal scroll, in the bar and in the pill: a smaller logo and tighter buttons.
 @media (max-width: 360px) {
   .landing-header__inner {
     padding: 12px 10px;
@@ -309,28 +391,15 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
 
   .landing-header__logo img,
   .landing-header--scrolled .landing-header__logo img {
-    height: 22px;
-  }
-
-  .landing-header__nav {
-    gap: 1px;
-  }
-
-  // The gap is 1px here: half of it on each side (see the 400px rule).
-  .landing-header__tab::after {
-    width: calc(100% + 1px);
-  }
-
-  .landing-header__link {
-    padding: 6px 5px;
+    height: 24px;
   }
 
   .landing-header__btn {
-    padding: 7px 5px;
+    padding: 7px 7px;
 
     &--primary {
-      padding-left: 8px;
-      padding-right: 8px;
+      padding-left: 9px;
+      padding-right: 9px;
     }
   }
 
@@ -339,7 +408,7 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   .landing-header--scrolled .landing-header__inner {
-    padding: 6px 8px;
+    padding: 6px 8px 6px 12px;
   }
 }
 
@@ -347,7 +416,8 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
   .landing-header,
   .landing-header__inner,
   .landing-header__logo img,
-  .landing-header__btn {
+  .landing-header__btn,
+  .landing-header__menu-button {
     transition: none;
   }
 }
