@@ -448,7 +448,7 @@ def test_before_send_strips_credentials_and_personal_data(monkeypatch):
             ]
         },
         "request": {
-            "url": f"https://api.grepthink2.com/api/check-email?email={encoded_email}",
+            "url": f"https://api.grepthink.com/api/check-email?email={encoded_email}",
             "method": "POST",
             "query_string": f"email={encoded_email}",
             "data": {"email": email, "password": "correct horse battery staple"},
@@ -499,7 +499,7 @@ def test_before_send_strips_credentials_and_personal_data(monkeypatch):
     assert exception["type"] == "RuntimeError"
     assert exception["stacktrace"]["frames"][0]["vars"]["attempt"] == 3
     assert scrubbed["request"]["method"] == "POST"
-    assert scrubbed["request"]["url"] == "https://api.grepthink2.com/api/check-email"
+    assert scrubbed["request"]["url"] == "https://api.grepthink.com/api/check-email"
     assert scrubbed["request"]["headers"]["User-Agent"] == "Mozilla/5.0"
     assert scrubbed["breadcrumbs"]["values"][0]["data"]["url"] == supabase_rest
     assert scrubbed["user"] == {"id": "user-abc"}
@@ -740,7 +740,7 @@ def test_spans_carry_no_credentials_and_no_personal_data(traced_app):
         transport.timeline,
         query=b"email=someone%40example.com&token=letmein-123456",
         headers=(
-            (b"host", b"api.grepthink2.com"),
+            (b"host", b"api.grepthink.com"),
             (b"authorization", f"Bearer {access_token}".encode()),
             (b"cookie", f"sb-access-token={access_token}".encode()),
             (b"apikey", SERVICE_KEY.encode()),
@@ -748,7 +748,7 @@ def test_spans_carry_no_credentials_and_no_personal_data(traced_app):
             (b"x-real-ip", b"198.51.100.9"),
             (b"x-vercel-ip-city", b"Santa%20Cruz"),
             (b"x-vercel-oidc-token", oidc_token.encode()),
-            (b"referer", b"https://grepthink2.com/app?email=jane%40ucsc.edu"),
+            (b"referer", b"https://www.grepthink.com/app?email=jane%40ucsc.edu"),
             (b"baggage", b"sentry-user=jane%40ucsc.edu"),
             (b"user-agent", b"Mozilla/5.0"),
         ),
@@ -774,7 +774,7 @@ def test_spans_carry_no_credentials_and_no_personal_data(traced_app):
     # What a dashboard needs survives.
     (segment,) = _segments(transport)
     assert segment["name"] == "/api/probe/{item_id}"
-    assert _attr(segment, "url.full") == "http://api.grepthink2.com/api/probe/[email]"
+    assert _attr(segment, "url.full") == "http://api.grepthink.com/api/probe/[email]"
     assert _attr(segment, "http.request.header.user-agent") == ["Mozilla/5.0"]
     assert _attr(segment, "http.request.header.x-forwarded-for") == ["[Filtered]"]
     (call,) = [span for span in transport.spans if not span.get("is_segment")]

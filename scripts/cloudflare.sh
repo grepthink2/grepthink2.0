@@ -1,42 +1,45 @@
 #!/usr/bin/env bash
 # This project's Cloudflare profile, the counterpart of scripts/supabase.sh and scripts/vercel.sh.
-# Cloudflare is grepthink2.com's registrar and DNS host; Vercel only serves the sites behind
-# DNS-only records, so DNS changes happen here (or in the Cloudflare dashboard), never in Vercel:
+# Cloudflare is the registrar and DNS host of grepthink.com and grepthink2.com; Vercel only serves
+# the sites behind DNS-only records, so DNS changes happen here (or in the Cloudflare dashboard),
+# never in Vercel. Every command but `token` names its zone first, `grepthink` (grepthink.com) or
+# `grepthink2` (grepthink2.com), so a record never lands in the zone you did not mean:
 #
-#   scripts/cloudflare.sh token                       save an account API token (once per machine)
-#   scripts/cloudflare.sh verify                      check the token and the zone it reaches
-#   scripts/cloudflare.sh dns ls [name]               list the zone's records, or one name's
-#   scripts/cloudflare.sh dns add <type> <name> <content> [--proxied]
-#   scripts/cloudflare.sh dns rm <record-id>
-#   scripts/cloudflare.sh get <api path>              any read-only call; :zone and :account expand
+#   scripts/cloudflare.sh token                              save an account API token (once per machine)
+#   scripts/cloudflare.sh <zone> verify                      check the token and the zone it reaches
+#   scripts/cloudflare.sh <zone> dns ls [name]               list the zone's records, or one name's
+#   scripts/cloudflare.sh <zone> dns add <type> <name> <content> [--proxied]
+#   scripts/cloudflare.sh <zone> dns rm <record-id>
+#   scripts/cloudflare.sh <zone> get <api path>              any read-only call; :zone and :account expand
 #
-#   e.g. scripts/cloudflare.sh dns add CNAME tasks 0123abcd.vercel-dns-017.com
-#        scripts/cloudflare.sh dns add TXT _vercel 'vc-domain-verify=tasks.grepthink2.com,…'
-#        scripts/cloudflare.sh get /zones/:zone/settings/ssl
+#   e.g. scripts/cloudflare.sh grepthink dns ls
+#        scripts/cloudflare.sh grepthink2 dns add CNAME tasks 0123abcd.vercel-dns-017.com
+#        scripts/cloudflare.sh grepthink2 dns add TXT _vercel 'vc-domain-verify=tasks.grepthink2.com,…'
+#        scripts/cloudflare.sh grepthink get /zones/:zone/settings/ssl
 #
-# Names are relative to the zone: `tasks` is tasks.grepthink2.com and `@` is the apex. Records are
-# DNS only unless --proxied, which is what Vercel expects.
+# Names are relative to the zone you named: with `grepthink2`, `tasks` is tasks.grepthink2.com and
+# `@` is the apex. Records are DNS only unless --proxied, which is what Vercel expects.
 #
 # Use an ACCOUNT API token (dashboard: Manage account → Account API tokens) with Zone → DNS → Edit
-# and Zone → Zone → Read on grepthink2.com only, never the Global API Key. Account tokens cannot
+# and Zone → Zone → Read on those two zones only, never the Global API Key. Account tokens cannot
 # call the Registrar API, so renewals stay in the dashboard. The token sits in
 # .cloudflare/api-token and reaches curl through a config on stdin, so it never appears on a
 # command line. .cloudflare/ is gitignored and lives in the main checkout, so every git worktree
 # shares it.
 #
-# The apex, www and api records serve PROD, and the _dmarc and *._domainkey records keep email
-# deliverable: this script will not remove them or add A/AAAA/CNAME records beside them. The
-# apex, www and api are already verified for our Vercel team, so a new `_vercel` TXT for one of
-# them can only be another account's claim, and is refused too.
+# In each zone the apex, www and api records serve PROD, and the _dmarc and *._domainkey records
+# keep email deliverable: this script will not remove them or add A/AAAA/CNAME records beside
+# them. The apex, www and api are already verified for our Vercel team, so a new `_vercel` TXT
+# for one of them can only be another account's claim, and is refused too.
 set -euo pipefail
 
-zone_name=grepthink2.com
 api=https://api.cloudflare.com/client/v4
-protected=("$zone_name" "www.$zone_name" "api.$zone_name")
 
 usage() {
-  echo "usage: scripts/cloudflare.sh token | verify | dns ls [name]" >&2
+  echo "usage: scripts/cloudflare.sh token" >&2
+  echo "       scripts/cloudflare.sh <grepthink|grepthink2> verify | dns ls [name]" >&2
   echo "       | dns add <type> <name> <content> [--proxied] | dns rm <record-id> | get <api path>" >&2
+  echo "The zone comes first: grepthink is grepthink.com, grepthink2 is grepthink2.com." >&2
   exit 2
 }
 
@@ -48,7 +51,6 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 main_checkout="$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)")"
 profile_dir="$main_checkout/.cloudflare"
 token_file="$profile_dir/api-token"
-ids_file="$profile_dir/zone" # "<zone id> <account id>", cached by the first lookup
 
 die() {
   printf '%s\n' "$@" >&2
@@ -59,7 +61,8 @@ if [[ "${1:-}" == token ]]; then
   mkdir -p "$profile_dir"
   chmod 700 "$profile_dir"
   echo "Create a token in the Cloudflare dashboard: Manage account → Account API tokens → Create"
-  echo "Token, with Zone → DNS → Edit and Zone → Zone → Read on $zone_name. Then paste it here."
+  echo "Token, with Zone → DNS → Edit and Zone → Zone → Read on grepthink.com and grepthink2.com."
+  echo "Then paste it here."
   read -rsp "API token (input hidden, paste once): " token
   echo
   token="$(printf '%s' "$token" | tr -d '[:space:]')"
@@ -76,10 +79,19 @@ if [[ "${1:-}" == token ]]; then
   fi
   (umask 077 && printf '%s\n' "$token" >"$token_file")
   chmod 600 "$token_file"
-  rm -f "$ids_file"
-  echo "Saved to $token_file. Check it with: scripts/cloudflare.sh verify"
+  rm -f "$profile_dir"/zone "$profile_dir"/zone-* # the ids the last token looked up
+  echo "Saved to $token_file. Check it with: scripts/cloudflare.sh grepthink verify"
   exit 0
 fi
+
+case "${1:-}" in
+  grepthink | grepthink.com) zone_name=grepthink.com ;;
+  grepthink2 | grepthink2.com) zone_name=grepthink2.com ;;
+  *) usage ;;
+esac
+shift
+protected=("$zone_name" "www.$zone_name" "api.$zone_name")
+ids_file="$profile_dir/zone-$zone_name" # "<zone id> <account id>", cached by the first lookup
 
 case "${1:-}" in verify | dns | get) ;; *) usage ;; esac
 command -v jq >/dev/null || die "scripts/cloudflare.sh needs jq."

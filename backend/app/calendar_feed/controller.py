@@ -52,7 +52,8 @@ TABLE = "calendar_feeds"
 PATH = "/api/calendar/{token}.ics"
 #: The calendar's name in the person's calendar app.
 CALENDAR_NAME = "GrepThink"
-#: The domain every UID ends in.
+#: The domain every UID ends in. It is an identifier, not an address: a calendar app matches an
+#: event it already holds by its UID, so this stays the same though the site moved to grepthink.com.
 UID_DOMAIN = "grepthink2.com"
 
 #: The kinds of schedule item the feed carries: no deadlines and no sprint days.

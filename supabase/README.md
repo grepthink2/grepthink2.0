@@ -148,7 +148,7 @@ before giving up and notifying whoever sent the invite. In this order:
   `pending` with a past `next_attempt_at` mean nothing is dispatching; `failed` rows carry
   `last_error`.
 - **Maileroo webhook (bounces and complaints):** in the Maileroo dashboard add a webhook for
-  `https://api.grepthink2.com/api/email/webhooks/maileroo` with the `failed`, `rejected`,
+  `https://api.grepthink.com/api/email/webhooks/maileroo` with the `failed`, `rejected`,
   `complained` and `delivered` events, then set its secret as `MAILEROO_WEBHOOK_SECRET` in Vercel.
   A bounced address (and a rejected one, when the reason names the recipient) lands in
   `email_suppressions` and is not emailed again. Before turning the webhook on, export Maileroo's

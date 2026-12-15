@@ -62,7 +62,7 @@ mcp = MCPServer(
     "grepthink",
     title="GrepThink scrum board",
     instructions=INSTRUCTIONS,
-    website_url="https://grepthink2.com",
+    website_url="https://www.grepthink.com",
     auth_server_provider=OAuthProvider(),
     auth=auth_settings(),
     # No subscriptions/listen: the connector sends no notifications, and a listen stream stays

@@ -20,7 +20,7 @@ def _parse_origins(raw: str | None) -> list[str]:
     Parse the CORS_ORIGINS env var into a list of origins.
 
     Format: comma-separated origin URLs, e.g.
-    ``http://localhost:5173,https://app.grepthink.com``.
+    ``http://localhost:5173,https://www.grepthink.com``.
 
     Whitespace is trimmed and empty entries are dropped. A literal ``*``
     is rejected — a wildcard origin combined with allow_credentials is a

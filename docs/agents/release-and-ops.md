@@ -34,9 +34,11 @@ account-wide login is never used. Each project is linked under `.vercel/<fronten
 The script refuses deploys (PROD deploys by merging to `main`). Use it for what the Vercel
 connector cannot do: `env ls production`, `logs`, `rollback`.
 
-DNS for `grepthink2.com` lives in Cloudflare, not Vercel: `scripts/cloudflare.sh verify | dns ls |
-dns add | dns rm | get` (once: `scripts/cloudflare.sh token`). It takes an account API token
-(Zone → DNS → Edit and Zone → Zone → Read on that zone; it refuses the Global API Key) from
-`.cloudflare/api-token` and hands it to curl on stdin, never on a command line. It will not
-remove or shadow the apex, www, api or email records, or add a `_vercel` TXT that verifies one
-of them for another Vercel account. Reads are fine; ask the maintainer before any DNS write.
+DNS for `grepthink.com` and `grepthink2.com` lives in Cloudflare, not Vercel:
+`scripts/cloudflare.sh <grepthink|grepthink2> verify | dns ls | dns add | dns rm | get` (once:
+`scripts/cloudflare.sh token`). The zone comes first on every command, so a record never lands in
+the other zone. It takes an account API token (Zone → DNS → Edit and Zone → Zone → Read on those
+two zones; it refuses the Global API Key) from `.cloudflare/api-token` and hands it to curl on
+stdin, never on a command line. In either zone it will not remove or shadow the apex, www, api or
+email records, or add a `_vercel` TXT that verifies one of them for another Vercel account. Reads
+are fine; ask the maintainer before any DNS write.

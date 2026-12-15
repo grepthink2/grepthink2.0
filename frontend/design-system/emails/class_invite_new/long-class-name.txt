@@ -10,7 +10,7 @@ School: UC Santa Cruz
 Instructor: Dana Whitfield
 
 Create your account:
-https://www.grepthink2.com/studentsignup
+https://www.grepthink.com/studentsignup
 
 Then join the class with this access code: K7Q2MX
 
@@ -20,4 +20,4 @@ Not expecting this? Ignore this email. Nothing happens unless you sign up.
 You got this because Dana Whitfield added sam.rivera@example.edu to the roster of CSE 115C: Software Design Project III, Sponsored Team Section.
 Sent to sam.rivera@example.edu
 Questions? Contact us:
-https://www.grepthink2.com/contact
+https://www.grepthink.com/contact
