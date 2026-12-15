@@ -114,25 +114,11 @@ describe('WhatsNewTab', () => {
     expect(dot()).toBeNull();
   });
 
-  it('shows the icon alone at 400px and below, under the same name', () => {
+  it('keeps a 44px hit area around the link-height tab', () => {
     render(<WhatsNewTab />);
-    expect(tab()).toHaveTextContent("What's new");
-    const [narrow] = cssRules('.landing-header__tab-text', 'max-width: 400px');
-    expect(narrow.getPropertyValue('display')).toBe('none');
     const [hit] = cssRules('.landing-header__tab::after');
     expect(hit.getPropertyValue('width')).toBe('max(100%, 44px)');
     expect(hit.getPropertyValue('height')).toBe('max(100%, 44px)');
-  });
-
-  it('keeps the hit area off its neighbours where the icon stands alone: 44px tall, at most half the gap wider', () => {
-    render(<WhatsNewTab />);
-    // The nav's gap is 2px at 400px and below, and 1px at 360px and below.
-    const [narrow] = cssRules('.landing-header__tab::after', 'max-width: 400px');
-    expect(narrow.getPropertyValue('width')).toBe('calc(100% + 2px)');
-    const [narrowest] = cssRules('.landing-header__tab::after', 'max-width: 360px');
-    expect(narrowest.getPropertyValue('width')).toBe('calc(100% + 1px)');
-    expect(cssRules('.landing-header__nav', 'max-width: 400px')[0].getPropertyValue('gap')).toBe('2px');
-    expect(cssRules('.landing-header__nav', 'max-width: 360px')[0].getPropertyValue('gap')).toBe('1px');
   });
 });
 
@@ -144,11 +130,11 @@ describe('the landing header', () => {
       </MemoryRouter>,
     );
 
-  it('puts the tab between Features and Contact', () => {
+  it('puts the tab between Features and Contact, and the menu button last', () => {
     renderHeader();
     const nav = screen.getByRole('navigation', { name: 'Primary' });
-    const items = Array.from(nav.children).map((el) => el.getAttribute('aria-label') ?? el.textContent);
-    expect(items).toEqual(['Features', "What's new", 'Contact', 'Sign in', 'Get started']);
+    const items = Array.from(nav.querySelectorAll('a, button')).map((el) => el.getAttribute('aria-label') ?? el.textContent);
+    expect(items).toEqual(['Features', "What's new", 'Contact', 'Sign in', 'Get started', 'Menu']);
   });
 
   it('sits below the modal: the chrome layer, under --gt-z-modal', () => {
@@ -159,9 +145,18 @@ describe('the landing header', () => {
     expect(layer('--gt-z-sidebar')).toBeLessThan(layer('--gt-z-modal'));
   });
 
-  it('keeps hiding Features at 560px and below', () => {
+  it('swaps the text links for the menu at 640px and below, and keeps Sign in and Get started', () => {
     renderHeader();
-    const [phone] = cssRules('.landing-header__link--features', 'max-width: 560px');
-    expect(phone.getPropertyValue('display')).toBe('none');
+    // Wider than a phone: the menu is not drawn.
+    expect(cssRules('.landing-header__menu')[0].getPropertyValue('display')).toBe('none');
+    const [links] = cssRules('.landing-header__link', 'max-width: 640px');
+    expect(links.getPropertyValue('display')).toBe('none');
+    const [menu] = cssRules('.landing-header__menu', 'max-width: 640px');
+    expect(menu.getPropertyValue('display')).toBe('inline-flex');
+    // Features, the tab and Contact are the text links; the two buttons are not.
+    const nav = screen.getByRole('navigation', { name: 'Primary' });
+    const hidden = Array.from(nav.querySelectorAll('.landing-header__link')).map((el) => el.getAttribute('aria-label') ?? el.textContent);
+    expect(hidden).toEqual(['Features', "What's new", 'Contact']);
+    expect(cssRules('.landing-header__btn', 'max-width: 640px').every((rule) => rule.getPropertyValue('display') === '')).toBe(true);
   });
 });

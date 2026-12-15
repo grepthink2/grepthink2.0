@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import logo from '@assets/grepthink l logo.svg?url';
 import SectionLink from './SectionLink';
+import HeaderMenu from './HeaderMenu';
 import WhatsNewTab from './WhatsNewTab';
 import { SECTION_IDS } from '../landing.config';
 import './Header.scss';
@@ -13,7 +14,9 @@ import './Header.scss';
  * user scrolls past `SCROLL_THRESHOLD`, collapses into a centered floating
  * pill. The morph is pure CSS (driven by the `--scrolled` modifier); this
  * component only owns the scroll-state boolean. The "What's new" tab sits
- * between Features and Contact, in both states.
+ * between Features and Contact, in both states. On phones (640px and below)
+ * the three text links leave the bar for the menu at its end (HeaderMenu), so
+ * the logo, Sign in and Get started always fit.
  */
 const SCROLL_THRESHOLD = 64;
 
@@ -47,10 +50,7 @@ const Header: React.FC = () => {
         </Link>
 
         <nav className="landing-header__nav" aria-label="Primary">
-          <SectionLink
-            sectionId={SECTION_IDS.scrum}
-            className="landing-header__link landing-header__link--features"
-          >
+          <SectionLink sectionId={SECTION_IDS.scrum} className="landing-header__link">
             Features
           </SectionLink>
           <WhatsNewTab />
@@ -63,6 +63,7 @@ const Header: React.FC = () => {
           <Link to="/select" className="landing-header__btn landing-header__btn--primary">
             Get started
           </Link>
+          <HeaderMenu />
         </nav>
       </div>
     </header>
