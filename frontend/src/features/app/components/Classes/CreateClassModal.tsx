@@ -548,9 +548,9 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
             )}
           </div>
 
-          {/* Error Message */}
+          {/* Error Message: mounted when it happens, so a screen reader announces it at once */}
           {error && (
-            <div className="create-class-modal__error">
+            <div className="create-class-modal__error" role="alert">
               {error}
             </div>
           )}

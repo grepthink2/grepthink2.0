@@ -326,7 +326,8 @@ describe('CreateClassModal — the roster file', () => {
     await fillCourse(user);
     await user.upload(fileInput(container), new File(['x'], 'roster.xlsx', { type: 'application/vnd.ms-excel' }));
 
-    expect(screen.getByText('Choose a .csv file for the roster')).toBeInTheDocument();
+    // Announced at once, as the alert() it replaces was.
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose a .csv file for the roster');
     expect(screen.getByText('Choose CSV File')).toBeInTheDocument();
     expect(window.alert).not.toHaveBeenCalled();
 
