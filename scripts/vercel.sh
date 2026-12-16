@@ -15,7 +15,10 @@
 # your account-wide Vercel login, and the token never appears on a command line. Each project
 # is linked in its own working directory (.vercel/frontend, .vercel/backend), so a command
 # always reaches the project you named; file paths you pass are relative to that directory.
-# Deploys are refused here: PROD deploys by merging to main. .vercel/ is gitignored and lives in
+# Only these commands run: env ls, domains ls, ls, inspect, logs, rollback and --help; the rest
+# (deploy, redeploy, promote, a bare path, env add or rm, domains add...) are refused, since PROD
+# deploys by merging to main. rollback is the one command allowed that changes PROD: it puts an
+# earlier production deployment back in front of the production domains. .vercel/ is gitignored and lives in
 # the main checkout, so every git worktree shares it. The CLI runs through npx at a pinned version.
 set -euo pipefail
 
@@ -61,14 +64,18 @@ esac
 target=$1
 shift
 (($#)) || usage
+# An allowlist: any other command (deploy, redeploy, promote, a bare path, which the CLI deploys,
+# env add or rm, domains add) is refused before the CLI starts.
+allowed=
 case "$1" in
-  -h | --help) ;;
-  deploy | -*)
-    echo "Refused: PROD deploys by merging to main, not from this script." >&2
-    echo "(A command that starts with a flag is a deploy too.)" >&2
-    exit 2
-    ;;
+  -h | --help | ls | inspect | logs | rollback) allowed=1 ;;
+  env | domains) if [[ "${2:-}" == ls ]]; then allowed=1; fi ;;
 esac
+if [[ -z "$allowed" ]]; then
+  echo "Refused: this script runs only env ls, domains ls, ls, inspect, logs, rollback and --help." >&2
+  echo "PROD deploys by merging to main; change a variable or a domain in the Vercel dashboard." >&2
+  exit 2
+fi
 if [[ ! -s "$auth_file" ]]; then
   echo "No Vercel token at $auth_file. Run: scripts/vercel.sh token" >&2
   exit 1
