@@ -316,6 +316,29 @@ def test_the_first_pick_fills_in_the_edu_email_for_an_edu_login(client, db):
     assert _profile(db)["edu_email"] == "ann@ucsc.edu"
 
 
+@pytest.mark.parametrize(
+    "email",
+    ["sam@ucsc.edu", "sam@stu.istinye.edu.tr"],
+    ids=["dot-edu", "institution-domain"],
+)
+def test_a_confirmed_password_signup_backfills_its_edu_email_and_answers_409(
+    client, db, with_istinye, email
+):
+    """A password signup's row comes from the signup trigger, with its role and no edu_email.
+    Once the email is confirmed the web client calls create-user, which fills the school email
+    in and answers 409 for the row that already exists."""
+    _profile(db).update({"role": "student", "email": email})
+
+    headers = header_for(email)
+
+    res = client.post("/api/create-user", headers=headers, json=_signup("student", email))
+
+    assert res.status_code == 409
+    assert res.json()["detail"] == "Profile already exists for this user"
+    assert _profile(db)["edu_email"] == email
+    assert _profile(db)["role"] == "student"
+
+
 def test_the_first_pick_survives_an_edu_address_someone_else_holds(client, db):
     _profile(db).update({"role": None, "email": "bo@ucsc.edu"})
     from app.core.errors import DatabaseConflictError

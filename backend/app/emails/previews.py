@@ -30,13 +30,11 @@ PARTS_CARD = "EmailParts"
 #: Supabase's variables (Go templates). ``{{ .SiteURL }}`` is the project's Site URL setting.
 SITE_URL = "{{ .SiteURL }}"
 _CONFIRM = SITE_URL + "/auth/confirm?token_hash={{ .TokenHash }}&type="
-#: name -> (file, the dashboard's template, the link the button opens)
+#: name -> (file, the dashboard's template, the link the button opens). The sign-up link carries
+#: no ``next``: ``/auth/confirm`` provisions the confirmed account and routes it to the profile
+#: step itself.
 SUPABASE = {
-    "supabase_confirm_signup": (
-        "confirm-signup.html",
-        "Confirm signup",
-        _CONFIRM + "email&next=/app/home",
-    ),
+    "supabase_confirm_signup": ("confirm-signup.html", "Confirm signup", _CONFIRM + "email"),
     "supabase_reset_password": ("reset-password.html", "Reset Password", _CONFIRM + "recovery"),
     "supabase_change_email": (
         "change-email.html",

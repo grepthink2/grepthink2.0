@@ -7,8 +7,11 @@ import type { ApiInstitution } from '@/lib/api';
 const IST: ApiInstitution = { id: 'ist', name: 'İstinye University', slug: 'istinye', email_domains: ['istinye.edu.tr'] };
 
 const signUp = vi.hoisted(() => vi.fn());
+const resend = vi.hoisted(() => vi.fn());
 const fetchInstitutions = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/supabaseClient', () => ({ supabase: { auth: { signUp, signInWithOAuth: vi.fn() } } }));
+vi.mock('@/lib/supabaseClient', () => ({
+  supabase: { auth: { signUp, resend, signInWithOAuth: vi.fn() } },
+}));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ getToken: vi.fn() }) }));
 vi.mock('@/lib/api', () => ({ api: { checkEmail: vi.fn(), createUser: vi.fn() } }));
 vi.mock('@/lib/institutions', () => ({ fetchInstitutions }));
@@ -98,5 +101,108 @@ describe('SignUp — school email check', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('SignUp — email confirmation', () => {
+  const redirect = () => `${window.location.origin}/auth/callback?source=signup`;
+
+  beforeEach(() => {
+    fetchInstitutions.mockResolvedValue([]);
+    resend.mockResolvedValue({ data: {}, error: null });
+  });
+
+  it('with confirmation off, creates the profile and goes on to the details step', async () => {
+    renderSignUp();
+    await signUpWith('ann@gmail.com');
+
+    await waitFor(() => expect(onAccountCreated).toHaveBeenCalledWith('ann@gmail.com'));
+    expect(api.createUser).toHaveBeenCalledWith({
+      userId: 'u1',
+      email: 'ann@gmail.com',
+      userType: 'student',
+    });
+    expect(signUp).toHaveBeenCalledWith({
+      email: 'ann@gmail.com',
+      password: 'long-enough-1',
+      options: { emailRedirectTo: redirect(), data: { role: 'student' } },
+    });
+    expect(screen.queryByText('Check your email')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a new account', { id: 'u1', identities: [{ id: 'i1' }] }],
+    ['an address that already has an account', { id: 'u1', identities: [] }],
+  ])('with confirmation on, shows the check-your-email panel for %s', async (_case, user) => {
+    signUp.mockResolvedValue({ data: { user, session: null }, error: null });
+    renderSignUp();
+    await signUpWith('ann@gmail.com');
+
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
+    expect(screen.getByText('ann@gmail.com')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(api.createUser).not.toHaveBeenCalled();
+    expect(onAccountCreated).not.toHaveBeenCalled();
+  });
+
+  it('resends the link, then waits 60 seconds before it can again', async () => {
+    signUp.mockResolvedValue({ data: { user: { id: 'u1' }, session: null }, error: null });
+    renderSignUp();
+    await signUpWith('ann@gmail.com');
+    await screen.findByRole('heading', { name: 'Check your email' });
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Resend the link' }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+
+      expect(resend).toHaveBeenCalledWith({
+        type: 'signup',
+        email: 'ann@gmail.com',
+        options: { emailRedirectTo: redirect() },
+      });
+      expect(screen.getByRole('button', { name: 'Resend in 60 s' })).toBeDisabled();
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Confirmation link sent. You can resend in 60 seconds.',
+      );
+
+      await act(() => vi.advanceTimersByTimeAsync(18_000));
+      expect(screen.getByRole('button', { name: 'Resend in 42 s' })).toBeDisabled();
+
+      await act(() => vi.advanceTimersByTimeAsync(42_000));
+      expect(screen.getByRole('button', { name: 'Resend the link' })).toBeEnabled();
+      expect(screen.getByRole('status')).toHaveTextContent('You can resend the link now.');
+      expect(resend).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows why a resend failed in the panel', async () => {
+    signUp.mockResolvedValue({ data: { user: { id: 'u1' }, session: null }, error: null });
+    resend.mockResolvedValue({ data: {}, error: { message: 'Email rate limit exceeded' } });
+    const user = userEvent.setup();
+    renderSignUp();
+    await signUpWith('ann@gmail.com');
+
+    await user.click(await screen.findByRole('button', { name: 'Resend the link' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email rate limit exceeded');
+    expect(screen.getByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('');
+  });
+
+  it('starts over with an empty form', async () => {
+    signUp.mockResolvedValue({ data: { user: { id: 'u1' }, session: null }, error: null });
+    const user = userEvent.setup();
+    renderSignUp();
+    await signUpWith('ann@gmail.com');
+
+    await user.click(await screen.findByRole('button', { name: 'Wrong address? Start over' }));
+
+    expect(screen.getByLabelText('Email')).toHaveValue('');
+    expect(screen.getByLabelText('Password')).toHaveValue('');
+    expect(screen.getByLabelText('Confirm Password')).toHaveValue('');
   });
 });

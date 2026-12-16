@@ -11,7 +11,7 @@ Merging changes neither dashboard.
 
 | File | Dashboard template | Subject | The button's link |
 | --- | --- | --- | --- |
-| `confirm-signup.html` | Confirm signup | Confirm your email | `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/app/home` |
+| `confirm-signup.html` | Confirm signup | Confirm your email | `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` |
 | `reset-password.html` | Reset Password | Reset your password | `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery` |
 | `change-email.html` | Change Email Address | Confirm your email change | `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email_change` |
 
