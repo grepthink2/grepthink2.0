@@ -1,8 +1,7 @@
 {
-  "$schema": "https://grepthink.com/schemas/agent-actions-v1.json",
   "version": "1",
   "name": "GrepThink 2.0",
-  "description": "Agent-facing catalog of user actions. All actions require a Supabase-authenticated session and are role-gated. Param syntax: 'type!' = required, 'type' = optional. The 'instructor' role tag means the class instructor (the class's creator) except on create_class, which is gated by the account's own instructor role (profiles.role) instead. 'any' = any signed-in user; 'ta' = a TA of the class; 'meeting-ta' = the team's meeting TA; 'project-member', 'owner', 'product owner', 'scrum master' and 'admin' are roles on the project; 'a|b' = either.",
+  "description": "Agent-facing catalog of user actions. Actions require a Supabase-authenticated session unless their role is public, and are role-gated. Param syntax: 'type!' = required, 'type' = optional. The 'instructor' role tag means the class instructor (the class's creator) except on create_class, which is gated by the account's own instructor role (profiles.role) instead. 'any' = any signed-in user; 'ta' = a TA of the class; 'meeting-ta' = the team's meeting TA; 'project-member', 'owner', 'product owner', 'scrum master' and 'admin' are roles on the project; 'a|b' = either.",
   "apiBase": "/api",
   "auth": {
     "type": "supabase-jwt",
@@ -12,9 +11,10 @@
   "roles": ["public", "any", "student", "ta", "meeting-ta", "instructor", "project-member", "owner", "product owner", "scrum master", "admin"],
   "actions": [
     {
-      "id": "create_user_profile", "title": "Provision profile after sign-up", "role": "public",
+      "id": "create_user_profile", "title": "Provision profile after sign-up", "role": "any",
       "method": "POST", "endpoint": "/api/create-user", "rateLimit": "20/min",
-      "params": {"userId": "string!", "email": "string!", "userType": "enum(student|instructor)!", "firstName": "string", "lastName": "string", "avatarUrl": "string"}
+      "params": {"userId": "string!", "email": "string!", "userType": "enum(student|instructor)!", "firstName": "string", "lastName": "string", "avatarUrl": "string"},
+      "note": "Needs the new account's own session: userId must be the token's user (sub), and the email written is the token's, which the body's email has to match."
     },
     {
       "id": "check_email", "title": "Check whether a .edu email is available", "role": "public",
@@ -53,7 +53,7 @@
       "params": {"course_code": "string!"}, "uiRoute": "/app → Join Class"
     },
     {
-      "id": "leave_class", "title": "Leave a class", "role": "student",
+      "id": "leave_class", "title": "Leave a class", "role": "student|ta",
       "method": "DELETE", "endpoint": "/api/classes/{class_id}/leave", "uiRoute": "/app/my-classes"
     },
     {
@@ -111,8 +111,9 @@
       "uiRoute": "/app/create-project", "multiStep": true
     },
     {
-      "id": "list_projects", "title": "List/browse projects in a class", "role": "any",
-      "method": "GET", "endpoint": "/api/projects?class_id={class_id}", "uiRoute": "/app/projects | /app/browse-projects"
+      "id": "list_projects", "title": "List/browse projects in a class", "role": "student|ta|instructor",
+      "method": "GET", "endpoint": "/api/projects?class_id={class_id}", "uiRoute": "/app/projects | /app/browse-projects",
+      "note": "The class instructor and anyone enrolled in the class, student or TA; everyone else 403 'You do not have access to this class', and a class that does not exist is 404."
     },
     {
       "id": "get_project", "title": "Open a project", "role": "student|ta|instructor",
@@ -155,15 +156,16 @@
       "note": "Returns {members}: each {user_id, email, project_role, joined_at, first_name, last_name, linkedin, github, image_url}, plus edu_email for the class instructor, the class's TAs and the caller's own row. The class instructor and anyone enrolled in the class read it; everyone else 403, and a project that does not exist is 404."
     },
     {
-      "id": "remove_project_member", "title": "Remove a project member", "role": "instructor",
-      "method": "DELETE", "endpoint": "/api/projects/{project_id}/members/{user_id}"
+      "id": "remove_project_member", "title": "Remove a project member", "role": "owner|product owner|admin|instructor",
+      "method": "DELETE", "endpoint": "/api/projects/{project_id}/members/{user_id}",
+      "note": "The class instructor or the team's owner, Product Owner or admin removes anyone; any member may also remove themselves (leave the team). Everyone else 403."
     },
     {
       "id": "assign_product_owner", "title": "Assign product owner", "role": "owner|product owner|admin|instructor",
       "method": "POST", "endpoint": "/api/projects/{project_id}/assign-product-owner", "params": {"user_id": "uuid!"}
     },
     {
-      "id": "remove_product_owner", "title": "Remove product owner (demote to member)", "role": "product owner|admin|instructor",
+      "id": "remove_product_owner", "title": "Remove product owner (demote to member)", "role": "owner|product owner|admin|instructor",
       "method": "POST", "endpoint": "/api/projects/{project_id}/remove-product-owner", "params": {"user_id": "uuid!"}
     },
     {
@@ -202,7 +204,7 @@
     {
       "id": "create_assignment", "title": "Create an assignment/module (TSR or feedback)", "role": "instructor",
       "method": "POST", "endpoint": "/api/assignments",
-      "params": {"class_id": "uuid!", "title": "string!", "open_date": "date", "close_date": "date", "status": "enum(draft|publish)", "assignment_type": "enum(tsr|feedback|interest_form)!"},
+      "params": {"class_id": "uuid!", "title": "string!", "open_date": "date!", "close_date": "date!", "status": "enum(draft|publish) (default draft)", "assignment_type": "enum(tsr|feedback|interest_form)"},
       "uiRoute": "/app/modules", "multiStep": true
     },
     {
@@ -220,8 +222,9 @@
       "note": "Changes accept_until and nothing else. A TA needs the class's late-window permission (set_ta_late_window_permission) and may change TSR assignments only (403 'TAs may change the late window of TSR assignments only'); anyone else but the class instructor gets 403 'Only the instructor or a TA with permission may change the late window'. The assignment must be published (400 'Only a published assignment can take a late window') and the time after its deadline, due_at (400 'accept_until must be after the deadline'; 400 'accept_until is out of range' for a time outside the years 1 to 9999 in UTC). Opening or extending the window notifies the class's students who have not submitted a TSR; for other assignment types, every student. Shortening or removing it tells nobody. Re-sending the current window writes nothing. Answers the assignment row."
     },
     {
-      "id": "list_assignments", "title": "List a class's assignments", "role": "any",
-      "method": "GET", "endpoint": "/api/assignments?class_id={class_id}", "uiRoute": "/app/assignments"
+      "id": "list_assignments", "title": "List a class's assignments", "role": "student|ta|instructor",
+      "method": "GET", "endpoint": "/api/assignments?class_id={class_id}", "uiRoute": "/app/assignments",
+      "note": "The class instructor sees every status; a student or TA of the class the published ones. Everyone else 403 'You are not enrolled in this class', and a class that does not exist is 404."
     },
     {
       "id": "get_assignment", "title": "Open one assignment, with my teams for a TSR", "role": "student|ta|instructor",
@@ -231,7 +234,7 @@
     {
       "id": "submit_tsr", "title": "Submit a Team Status Report about a teammate", "role": "project-member",
       "method": "POST", "endpoint": "/api/tsrs",
-      "params": {"project_id": "uuid!", "evaluatee_id": "uuid!", "percent_contribution": "int!", "positive_feedback": "string!", "constructive_feedback": "string", "scrum_master_tickets": "string", "scrum_master_assessment": "string", "scrum_master_notes": "string", "week": "int", "assignment_id": "uuid"},
+      "params": {"project_id": "uuid!", "evaluatee_id": "uuid!", "percent_contribution": "int!", "positive_feedback": "string!", "constructive_feedback": "string!", "scrum_master_tickets": "string", "scrum_master_assessment": "string", "scrum_master_notes": "string", "week": "int!", "assignment_id": "uuid"},
       "uiRoute": "/app/assignments/{id}", "multiStep": true,
       "note": "403 'Not a member of this project' unless the caller is on the team; 400 'That person is not on this team' when the evaluatee is not (a self-review is fine); 403 'Only this TSR's scrum master can answer the Scrum Master step' when any scrum_master_* field, an empty string too, comes from anyone but the TSR's scrum master (get_assignment's scrum_master_id for the team; without assignment_id, today's scrum master). 403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
     },
@@ -242,9 +245,9 @@
       "note": "403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
     },
     {
-      "id": "view_tsr_overview", "title": "View TSR responses for an assignment", "role": "instructor",
+      "id": "view_tsr_overview", "title": "View TSR responses for an assignment", "role": "instructor|meeting-ta",
       "method": "GET", "endpoint": "/api/assignments/{assignment_id}/tsr-overview", "uiRoute": "/app/modules/tsr/{id}",
-      "note": "Each project carries scrum_master_id: the team's scrum master when the TSR opened (who answered its Scrum Master step), or null."
+      "note": "The class instructor sees every team; a TA of the class only the teams they are the meeting TA of (none when they have none); everyone else 403 'You do not have access to this assignment's TSR responses'. Each project carries scrum_master_id: the team's scrum master when the TSR opened (who answered its Scrum Master step), or null."
     },
 
     {
@@ -265,7 +268,7 @@
     {
       "id": "submit_interest_form", "title": "Submit ranked project preferences", "role": "student",
       "method": "POST", "endpoint": "/api/staffing/{class_id}/submission",
-      "params": {"taking_115c": "bool", "previous_project_name": "string", "ranked_projects": "array of {project_id, interest_value, interest_reason}!", "work_with": "uuid[]", "dont_work_with": "uuid[]", "submitted": "bool!"},
+      "params": {"taking_115c": "bool", "previous_project_name": "string", "previous_project_link": "string", "notes": "string", "ranked_projects": "array of {project_id, interest_value (1-5), interest_reason} (default [])", "work_with": "uuid[]", "dont_work_with": "uuid[]", "submitted": "bool (default true)"},
       "uiRoute": "/app/assignments (interest form)", "multiStep": true
     },
     {
@@ -279,24 +282,31 @@
     },
 
     {
-      "id": "list_class_ta_roster", "title": "List enrolled students with TA flag", "role": "instructor",
-      "method": "GET", "endpoint": "/api/classes/{class_id}/tas"
+      "id": "list_class_ta_roster", "title": "List enrolled students with TA flag", "role": "student|ta|instructor",
+      "method": "GET", "endpoint": "/api/classes/{class_id}/tas",
+      "note": "Everyone enrolled, each flagged with whether they are a TA (for TA badges). The class instructor and anyone enrolled in the class read it; everyone else 403. The instructor's TA Management list, with each TA's teams and late-window permission, is list_class_tas."
     },
     {
       "id": "designate_class_ta", "title": "Designate/undesignate a class TA", "role": "instructor",
       "method": "POST", "endpoint": "/api/classes/{class_id}/tas",
       "params": {"user_id": "uuid!", "is_ta": "bool!"},
-      "note": "Writes class_enrollments.enrollment_role (the single source of truth shared with TA Review)."
+      "note": "Writes class_enrollments.enrollment_role (the single source of truth shared with TA Review). The same operation as TA Management's: is_ta=true runs promote_to_ta and is_ta=false runs demote_ta, so undesignating also clears the TA's meeting-TA teams, Review TA seats, office hours and late-window permission in the class."
     },
     {
       "id": "list_class_tas", "title": "List a class's TAs (TA Management)", "role": "instructor",
       "method": "GET", "endpoint": "/api/tas/classes/{class_id}",
       "uiRoute": "/app/ta-management",
-      "note": "Answers {tas: [{id, name, email, projects, can_extend_deadlines, late_windows_opened}]}, sorted by name; projects are the teams the TA is the meeting TA of. can_extend_deadlines is the TA's late-window permission (set_ta_late_window_permission); late_windows_opened counts the late windows that TA opened or moved in this class (the instructor's are not counted)."
+      "note": "The class instructor only (anyone enrolled reads list_class_ta_roster instead). Answers {tas: [{id, name, email, projects, can_extend_deadlines, late_windows_opened}]}, sorted by name; projects are the teams the TA is the meeting TA of. can_extend_deadlines is the TA's late-window permission (set_ta_late_window_permission); late_windows_opened counts the late windows that TA opened or moved in this class (the instructor's are not counted)."
     },
     {
       "id": "promote_to_ta", "title": "Promote a student to TA (TA Management)", "role": "instructor",
       "method": "POST", "endpoint": "/api/tas/classes/{class_id}/promote", "params": {"user_id": "uuid!"}
+    },
+    {
+      "id": "demote_ta", "title": "Demote a TA back to student (TA Management)", "role": "instructor",
+      "method": "POST", "endpoint": "/api/tas/classes/{class_id}/demote", "params": {"user_id": "uuid!"},
+      "uiRoute": "/app/ta-management",
+      "note": "Clears the TA's meeting-TA teams, Review TA seats and office hours in the class, then makes them a student, which also withdraws the late-window permission. Answers {user_id, enrollment_role: 'student'}. 400 'User is not enrolled in this class' for someone not enrolled."
     },
     {
       "id": "set_ta_late_window_permission", "title": "Let a TA open late windows (TA Management)", "role": "instructor",
@@ -309,7 +319,12 @@
       "id": "set_final_review_ta", "title": "Appoint a team's second end-of-quarter reviewer", "role": "instructor|ta",
       "method": "POST", "endpoint": "/api/tas/projects/{project_id}/review-tas",
       "params": {"user_id": "uuid (the instructor names the TA; a TA omits it to appoint themselves)"},
-      "note": "The team's assigned TA is the first reviewer. A TA can self-appoint only while the class review window is open."
+      "note": "The team's assigned TA is the first reviewer. A TA can self-appoint only while the class review window is open and the team holds a final-review slot."
+    },
+    {
+      "id": "release_final_review_ta", "title": "Release a team's second end-of-quarter reviewer", "role": "ta|instructor",
+      "method": "DELETE", "endpoint": "/api/tas/projects/{project_id}/review-tas/{target_user_id}",
+      "note": "The Review TA releases themselves, or the class instructor releases whoever holds the seat; everyone else 403 'Only the reviewer themselves or the instructor can remove this Review TA'. Answers {message, project_id, user_id}, whether or not that person held the seat."
     },
     {
       "id": "list_review_slots", "title": "List a class's final-review slots and the teams that booked them", "role": "instructor|ta|student",
@@ -345,7 +360,7 @@
     {
       "id": "set_project_meeting", "title": "Set a project's Zoom link + meeting slot", "role": "instructor|meeting-ta",
       "method": "PATCH", "endpoint": "/api/projects/{project_id}/meeting",
-      "params": {"zoom_url": "a full http(s):// link ('' clears it)", "meeting_day": "weekday", "meeting_time": "string"}, "multiStep": true,
+      "params": {"meeting_in_week": "int (default 1: which of the team's weekly meetings this slot is)", "zoom_url": "a full http(s):// link ('' clears it)", "meeting_day": "weekday", "meeting_time": "string"}, "multiStep": true,
       "note": "Answers the slot itself. A link that is not a full http(s) address is a 422."
     },
     {
@@ -397,16 +412,18 @@
     {
       "id": "mark_attendance", "title": "Mark one member present/late/absent", "role": "instructor|meeting-ta",
       "method": "PUT", "endpoint": "/api/projects/{project_id}/attendance",
-      "params": {"week_number": "int!", "person_id": "uuid!", "status": "enum(present|late|absent)!"}
+      "params": {"week_number": "int!", "meeting_in_week": "int (default 1: which of the week's meetings)", "person_id": "uuid!", "status": "enum(present|late|absent)!"}
     },
     {
       "id": "mark_all_present", "title": "Mark every team member present", "role": "instructor|meeting-ta",
-      "method": "POST", "endpoint": "/api/projects/{project_id}/attendance/mark-all-present", "params": {"week_number": "int!"}
+      "method": "POST", "endpoint": "/api/projects/{project_id}/attendance/mark-all-present", "params": {"week_number": "int!", "meeting_in_week": "int (default 1: which of the week's meetings)"}
     },
 
     {
-      "id": "send_message", "title": "Send a direct message", "role": "any",
-      "method": "POST", "endpoint": "/api/messages", "params": {"to_user_id": "uuid!", "body": "string!"}, "uiRoute": "/app/messages"
+      "id": "send_message", "title": "Send a direct message, or post to a conversation or team channel", "role": "any",
+      "method": "POST", "endpoint": "/api/messages", "rateLimit": "30/min",
+      "params": {"to_user_id": "uuid (a direct message to this person)", "conversation_id": "uuid (an existing conversation or team channel)", "body": "string! (1-1024 characters)"}, "uiRoute": "/app/messages",
+      "note": "Send exactly one of to_user_id and conversation_id: 400 'Provide exactly one of to_user_id or conversation_id' otherwise."
     },
     {
       "id": "list_conversations", "title": "List my conversations", "role": "any",
@@ -500,13 +517,13 @@
     },
 
     {
-      "id": "view_scrum_board", "title": "View the scrum board (sprints, stories, tasks, burnup)", "role": "any",
+      "id": "view_scrum_board", "title": "View the scrum board (sprints, stories, tasks, burnup)", "role": "project-member|instructor|ta|meeting-ta",
       "method": "GET", "endpoint": "/api/projects/{project_id}/scrum/board",
-      "params": {"sprint_id": "uuid (query — defaults to today's sprint: the one whose dates hold today, Pacific time, else the latest one that has started, else the first)", "unit": "enum(points|hours) (query — the burnup's unit; defaults to points when every task in the sprint has points, else hours; 422 'Burnup unit not available for this sprint' for one the sprint can't draw)"}, "uiRoute": "/app/projects/{projectId}/board",
+      "params": {"sprint_id": "uuid (query — defaults to today's sprint: the one whose dates hold today in the school's time zone, else the latest one that has started, else the first)", "unit": "enum(points|hours) (query — the burnup's unit; defaults to points when every task in the sprint has points, else hours; 422 'Burnup unit not available for this sprint' for one the sprint can't draw)"}, "uiRoute": "/app/projects/{projectId}/board",
       "note": "Team members get full read/write; class staff (instructor, class TAs, meeting TA) get read + comments; everyone else 403, and a project that does not exist is 404. Each sprint's status follows its dates, and its progress counts tasks, points and hours done over total. burnup carries unit, units_available (points only when the sprint has tasks and every one has points; hours always) and tasks_without_points beside its sprint and cumulative series. Each story carries estimate_hours, the sum of its tasks' whole-hour estimates (null when none has one). Every task carries depends_on (the tasks it depends on) and blocks (the tasks that depend on it), each named as {id, key, title, status, story_id, story_key, sprint_id} (sprint_id null = backlog); task_index lists every task of the project, any sprint or the backlog, in key order."
     },
     {
-      "id": "view_scrum_summary", "title": "View the current sprint's task counts for a project", "role": "any",
+      "id": "view_scrum_summary", "title": "View the current sprint's task counts for a project", "role": "project-member|instructor|ta|meeting-ta",
       "method": "GET", "endpoint": "/api/projects/{project_id}/scrum/summary", "uiRoute": "/app/projects/{projectId}",
       "note": "The sprint the board opens on (null before the first sprint), its tasks by status, the number of backlog stories, story_count (every story not archived, imported ones included) and connector_ready (an assistant can reach the MCP connector). Same readers as the board: team members and class staff (instructor, class TAs, meeting TA); everyone else 403, and a project that does not exist is 404. Unlike view_scrum_board, records no board view."
     },
@@ -581,26 +598,26 @@
       "method": "DELETE", "endpoint": "/api/scrum/tasks/{task_id}/dependencies/{depends_on_task_id}", "uiRoute": "/app/projects/{projectId}/board"
     },
     {
-      "id": "list_story_comments", "title": "List comments on a story", "role": "any",
+      "id": "list_story_comments", "title": "List comments on a story", "role": "project-member|instructor|ta|meeting-ta",
       "method": "GET", "endpoint": "/api/scrum/stories/{story_id}/comments", "uiRoute": "/app/projects/{projectId}/board"
     },
     {
-      "id": "create_story_comment", "title": "Comment on a story (@mentions notify)", "role": "any",
+      "id": "create_story_comment", "title": "Comment on a story (@mentions notify)", "role": "project-member|instructor|ta|meeting-ta",
       "method": "POST", "endpoint": "/api/scrum/stories/{story_id}/comments",
       "params": {"body_md": "string!"}, "uiRoute": "/app/projects/{projectId}/board"
     },
     {
-      "id": "list_task_comments", "title": "List comments on a task", "role": "any",
+      "id": "list_task_comments", "title": "List comments on a task", "role": "project-member|instructor|ta|meeting-ta",
       "method": "GET", "endpoint": "/api/scrum/tasks/{task_id}/comments", "uiRoute": "/app/projects/{projectId}/board"
     },
     {
-      "id": "create_task_comment", "title": "Comment on a task (@mentions notify)", "role": "any",
+      "id": "create_task_comment", "title": "Comment on a task (@mentions notify)", "role": "project-member|instructor|ta|meeting-ta",
       "method": "POST", "endpoint": "/api/scrum/tasks/{task_id}/comments",
       "params": {"body_md": "string!"}, "uiRoute": "/app/projects/{projectId}/board"
     },
     {
-      "id": "refresh_scrum_pr_states", "title": "Refresh cached PR/MR states for board tasks", "role": "any",
-      "method": "POST", "endpoint": "/api/projects/{project_id}/scrum/pr-refresh", "uiRoute": "/app/projects/{projectId}/board"
+      "id": "refresh_scrum_pr_states", "title": "Refresh cached PR/MR states for board tasks", "role": "project-member|instructor|ta|meeting-ta",
+      "method": "POST", "endpoint": "/api/projects/{project_id}/scrum/pr-refresh", "rateLimit": "10/min", "uiRoute": "/app/projects/{projectId}/board"
     },
     {
       "id": "ai_draft_scrum", "title": "AI-draft a story or a task breakdown", "role": "project-member",
@@ -608,7 +625,7 @@
       "params": {"kind": "enum(story|tasks)!", "prompt": "string!", "story_id": "uuid (story context when kind=tasks)"}, "uiRoute": "/app/projects/{projectId}/board"
     },
     {
-      "id": "list_scrum_repos", "title": "List the team's registered repos", "role": "any",
+      "id": "list_scrum_repos", "title": "List the team's registered repos", "role": "project-member|instructor|ta|meeting-ta",
       "method": "GET", "endpoint": "/api/projects/{project_id}/scrum/repos", "uiRoute": "/app/projects/{projectId}/board",
       "note": "Tokens are write-only; responses expose has_token booleans, never credentials."
     },

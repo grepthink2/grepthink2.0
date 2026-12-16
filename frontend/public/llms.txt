@@ -23,8 +23,8 @@ role-gated (instructor / TA / student).
   actually signed up.
 - **Project**: a team workspace inside a class. Project roles: owner, product owner,
   scrum master, admin, member.
-- **Assignment / Module**: an instructor-created task with open/close dates — either a
-  TSR round or a feedback survey.
+- **Assignment / Module**: an instructor-created task with open/close dates — a TSR
+  round, a feedback survey or an interest form.
 - **Late window**: a class-wide period after an assignment's deadline when late submissions
   are still accepted, opened by the instructor or by a TA the instructor allows.
 - **TSR (Team Status Report)**: a weekly peer evaluation a student submits about each
@@ -36,7 +36,13 @@ role-gated (instructor / TA / student).
   instructor posts and a team books. A team meeting is a one-off meeting the team's
   Product Owner schedules.
 - **Schedule**: the week ahead on Home: a person's TA meetings, team meetings, final
-  reviews, assignment deadlines and sprint starts and ends in one class.
+  reviews, office hours, assignment deadlines and sprint starts and ends in one class.
+- **Office hours**: the weekly hours the instructor and each TA post for a class, in a room
+  or on Zoom; a single week can be called off.
+- **Calendar subscription link**: a private .ics link a person adds to their calendar app,
+  holding their meetings, final reviews and office hours; whoever has the link can read it.
+- **Discord channel**: a team can connect one channel of its Discord server, where GrepThink
+  posts reminders of its meetings, final review, deadlines and sprints once reminders are on.
 - **Scrum board**: a team's sprints, ranked user stories with acceptance criteria, and
   tasks, with a burnup chart in task hours or points. The class sets the sprint schedule.
 - **Project documents**: a team's sprint reports, release summary, and test plan and
@@ -51,8 +57,10 @@ role-gated (instructor / TA / student).
   stories and tasks. Its own OAuth server issues tokens that only `/mcp` accepts.
 
 ## Acting as an agent
-All write actions under `/api` require a Supabase-authenticated session
-(`Authorization: Bearer <jwt>`) and are role-gated. A machine-readable catalog of
+Actions under `/api` require a Supabase-authenticated session
+(`Authorization: Bearer <jwt>`) unless their role is public, and are role-gated; the
+contact and issue forms, the email check and email unsubscribe are public POSTs. A
+machine-readable catalog of
 the available actions — workflow id, HTTP method + endpoint, required role, and form
 parameters — is published at:
 
