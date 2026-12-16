@@ -31,8 +31,12 @@ The same goes for Vercel: `scripts/vercel.sh frontend|backend <vercel args>` (on
 `scripts/vercel.sh token`), never bare `vercel` and never `vercel login`. The token lives in
 `.vercel/global/auth.json`, a repo-local global config (`--global-config`), so your
 account-wide login is never used. Each project is linked under `.vercel/<frontend|backend>`.
-The script refuses deploys (PROD deploys by merging to `main`). Use it for what the Vercel
-connector cannot do: `env ls production`, `logs`, `rollback`.
+The script runs only `env ls`, `domains ls`, `ls`, `inspect`, `logs`, `rollback` and `--help`,
+and refuses everything else before the CLI starts: `deploy`, `redeploy`, `promote`, a bare path
+(the CLI deploys it), `env add`/`rm`, `domains add`. PROD deploys by merging to `main`.
+`rollback` is the one allowed command that changes PROD: it puts an earlier production deployment
+back in front of the production domains, so ask the maintainer before you run it. Use the script
+for what the Vercel connector cannot do: `env ls production`, `logs`, `rollback`.
 
 DNS for `grepthink.com` and `grepthink2.com` lives in Cloudflare, not Vercel:
 `scripts/cloudflare.sh <grepthink|grepthink2> verify | dns ls | dns add | dns rm | get` (once:
