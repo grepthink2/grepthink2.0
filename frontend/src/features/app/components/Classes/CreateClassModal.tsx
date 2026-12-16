@@ -7,6 +7,8 @@ import { useClass } from '@/lib/classContext';
 import { isExternalTasksUrlRefusal, LINK_REFUSED_BY_API, parseExternalTasksUrl } from '@/lib/externalTasksUrl';
 import { useInstitutionsWithRetry } from '@/lib/institutions';
 import { isPastLatestLastDay } from '@/lib/lastDayOfClasses';
+import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
 import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
 import { Input } from '@/components/Input/Input';
 import { Select } from '@/components/Select/Select';
@@ -36,6 +38,14 @@ const DEFAULT_TSR_COUNT: Record<Term, number> = {
   Fall: 5, Winter: 5, Spring: 5, Summer: 3,
 };
 
+const NOT_A_CSV_FILE = 'Choose a .csv file for the roster';
+
+/** A class that was created while its roster upload failed: what the modal says until it closes. */
+interface RosterNotUploaded {
+  className: string;
+  reason: string;
+}
+
 const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) => {
   const [courseName, setCourseName] = useState('');
   const [selectedTerm, setSelectedTerm] = useState<Term>('Fall');
@@ -56,6 +66,9 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
   const [isClosing, setIsClosing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set once the class exists but its roster did not upload. The form is gone then, so the same
+  // form can never create the class a second time.
+  const [rosterNotUploaded, setRosterNotUploaded] = useState<RosterNotUploaded | null>(null);
 
   const navigate = useNavigate();
   // undefined: loading · null: couldn't load (retry asks again) · list
@@ -114,6 +127,8 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     setIsClosing(true);
     setTimeout(() => {
       setIsClosing(false);
+      // The next open starts at a new form, not at the class created before.
+      setRosterNotUploaded(null);
       onClose();
     }, 200); // Match animation duration
   }, [onClose]);
@@ -142,14 +157,40 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     };
   }, [isOpen]);
 
+  // Checked by the file's name: browsers report a .csv as text/csv, application/vnd.ms-excel (Windows
+  // with Excel) or no type at all. The API parses the file and says what is wrong with its contents.
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file && file.type === 'text/csv') {
-      setCsvFile(file);
-    } else {
-      alert('Please upload a CSV file');
+    const file = e.target.files?.[0] ?? null;
+    if (file && !file.name.toLowerCase().endsWith('.csv')) {
+      setCsvFile(null);
+      setError(NOT_A_CSV_FILE);
       e.target.value = '';
+      return;
     }
+    setCsvFile(file);
+    if (error === NOT_A_CSV_FILE) setError(null);
+  };
+
+  const resetForm = () => {
+    setChosenInstitutionId(null);
+    setCourseName('');
+    setSelectedTerm('Fall');
+    setTermStartDate('');
+    setTermEndDate('');
+    setTsrCount(DEFAULT_TSR_COUNT['Fall']);
+    setSprintCountText(String(DEFAULT_SPRINT_COUNT));
+    setSprintFrequency(DEFAULT_SPRINT_FREQUENCY);
+    setChosenSprintsStartOn(null);
+    setCsvFile(null);
+    setTasksUrl('');
+    setTasksUrlChecked(false);
+    setTasksUrlRefused(false);
+    setError(null);
+  };
+
+  const closeAndGo = (path: string) => {
+    handleClose();
+    navigate(path);
   };
 
   const handleCreateClass = async () => {
@@ -194,6 +235,7 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     setIsSubmitting(true);
     setError(null);
 
+    let createdId: string;
     try {
       const description = `${selectedTerm} term`;
       const created = await api.createClass({
@@ -210,34 +252,10 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
         sprints_start_on: sprintsStartOn,
       });
 
-      const createdId = created?.id;
-      if (!createdId) {
+      if (!created?.id) {
         throw new Error('Class was created but no class id was returned');
       }
-
-      // Refresh roster and select the new class in the sidebar
-      await refreshClasses(false, createdId);
-
-      if (csvFile) {
-        await api.uploadClassRoster(createdId, csvFile);
-      }
-
-      // Reset form and close
-      setChosenInstitutionId(null);
-      setCourseName('');
-      setSelectedTerm('Fall');
-      setTermStartDate('');
-      setTermEndDate('');
-      setTsrCount(DEFAULT_TSR_COUNT['Fall']);
-      setSprintCountText(String(DEFAULT_SPRINT_COUNT));
-      setSprintFrequency(DEFAULT_SPRINT_FREQUENCY);
-      setChosenSprintsStartOn(null);
-      setCsvFile(null);
-      setTasksUrl('');
-      setTasksUrlChecked(false);
-      setTasksUrlRefused(false);
-      handleClose();
-      navigate('/app/dashboard');
+      createdId = created.id;
     } catch (err) {
       console.error('Failed to create class:', err);
       if (isExternalTasksUrlRefusal(err)) {
@@ -246,9 +264,38 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
       } else {
         setError(err instanceof Error ? err.message : 'Failed to create class');
       }
-    } finally {
       setIsSubmitting(false);
+      return;
     }
+
+    // The class exists from here on: whatever fails below, this form never sends it again.
+    const className = courseName.trim();
+    const roster = csvFile;
+    resetForm();
+
+    try {
+      // Refresh the list and select the new class in the sidebar
+      await refreshClasses(false, createdId);
+    } catch (err) {
+      console.error('Failed to refresh classes after creating one:', err);
+    }
+
+    let rosterError: string | null = null;
+    if (roster) {
+      try {
+        await api.uploadClassRoster(createdId, roster);
+      } catch (err) {
+        console.error('Failed to upload the roster of a new class:', err);
+        rosterError = err instanceof Error && err.message ? err.message : "The roster couldn't be uploaded.";
+      }
+    }
+    setIsSubmitting(false);
+
+    if (rosterError !== null) {
+      setRosterNotUploaded({ className, reason: rosterError });
+      return;
+    }
+    closeAndGo('/app/dashboard');
   };
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -259,19 +306,46 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
 
   if (!isOpen && !isClosing) return null;
 
+  const header = (
+    <div className="create-class-modal__header">
+      <h1 className="create-class-modal__title">Add New Class</h1>
+      <button
+        className="create-class-modal__close-button"
+        onClick={handleClose}
+        aria-label="Close modal"
+      >
+        <X size={24} />
+      </button>
+    </div>
+  );
+
+  // The class was made and only its roster failed: no form, so no second Create Class.
+  if (rosterNotUploaded) {
+    return (
+      <div className={`create-class-modal-backdrop ${isClosing ? 'closing' : ''}`} onClick={handleBackdropClick}>
+        <div className={`create-class-modal ${isClosing ? 'closing' : ''}`}>
+          {header}
+          <div className="create-class-modal__content">
+            <Alert tone="error" title={`${rosterNotUploaded.className} was created, but its roster didn't upload`}>
+              <p>{rosterNotUploaded.reason}</p>
+              <p>Open Roster and choose Upload Roster to add the students from your CSV file.</p>
+            </Alert>
+            <div className="create-class-modal__actions">
+              <Button variant="outline" onClick={() => closeAndGo('/app/dashboard')}>
+                Done
+              </Button>
+              <Button onClick={() => closeAndGo('/app/roster')}>Open Roster</Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`create-class-modal-backdrop ${isClosing ? 'closing' : ''}`} onClick={handleBackdropClick}>
       <div className={`create-class-modal ${isClosing ? 'closing' : ''}`}>
-        <div className="create-class-modal__header">
-          <h1 className="create-class-modal__title">Add New Class</h1>
-          <button
-            className="create-class-modal__close-button"
-            onClick={handleClose}
-            aria-label="Close modal"
-          >
-            <X size={24} />
-          </button>
-        </div>
+        {header}
 
         <div className="create-class-modal__content">
           {/* School: loading, couldn't load (Try again asks again), a choice, or nothing when

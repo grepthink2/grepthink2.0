@@ -726,24 +726,32 @@ describe('ClassSettingsModal — sprints', () => {
   });
 });
 
-describe('ClassSettingsModal — Delete class', () => {
+describe('ClassSettingsModal — Hide from my classes', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it('asks first: Esc closes only the question, and Remove from my view hides the class', async () => {
+  it('says it hides the class in this browser, never that it deletes it', () => {
+    render(<ClassSettingsModal isOpen onClose={() => {}} classItem={job} />);
+    expect(screen.getByRole('heading', { name: 'Hide class' })).toBeInTheDocument();
+    expect(screen.getByText(/in this browser only/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
+  });
+
+  it('asks first: Esc closes only the question, and Hide from my classes hides the class', async () => {
     // The settings dialog closes on a timer, which a fake clock steps past. shouldAdvanceTime:
     // Testing Library ends each user-event call on a timer of its own.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const onClose = vi.fn();
     render(<ClassSettingsModal isOpen onClose={onClose} classItem={job} />);
-    const del = screen.getByRole('button', { name: 'Delete class' });
+    const del = screen.getByRole('button', { name: 'Hide from my classes' });
     await user.click(del);
-    const question = screen.getByRole('alertdialog', { name: 'Delete class?' });
-    expect(question).toHaveAccessibleDescription(/only hides it for you/);
+    const question = screen.getByRole('alertdialog', { name: 'Hide from my classes?' });
+    expect(question).toHaveAccessibleDescription(/in this browser\? The class is not deleted/);
+    expect(question).toHaveAccessibleDescription(/this browser can't show it again/);
     expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    expect(within(question).getByRole('button', { name: 'Remove from my view' })).toHaveClass('gt-button--danger');
+    expect(within(question).getByRole('button', { name: 'Hide from my classes' })).toHaveClass('gt-button--danger');
 
     await user.keyboard('{Escape}');
     expect(del).toHaveFocus();
@@ -753,7 +761,7 @@ describe('ClassSettingsModal — Delete class', () => {
     expect(ctx.hideClassFromUI).not.toHaveBeenCalled();
 
     await user.click(del);
-    await user.click(screen.getByRole('button', { name: 'Remove from my view' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Hide from my classes' }));
     expect(ctx.hideClassFromUI).toHaveBeenCalledWith('job-191');
     await act(() => vi.advanceTimersByTimeAsync(200));
     expect(onClose).toHaveBeenCalledTimes(1);

@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { useState } from 'react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiInstitution } from '@/lib/api';
 import { cssRules } from '@/test/cssRules';
@@ -191,6 +192,149 @@ describe('CreateClassModal — the class just created', () => {
 
     await waitFor(() => expect(api.uploadClassRoster).toHaveBeenCalledWith('new', roster));
     expect(refreshClasses).toHaveBeenCalledWith(false, 'new');
+  });
+});
+
+describe('CreateClassModal — a roster that fails to upload', () => {
+  const fileInput = (container: HTMLElement) => container.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const roster = () => new File(['Student Name,Email\n'], 'roster.csv', { type: 'text/csv' });
+  /** Where the router is, so a test can see where Done and Open Roster went. */
+  const Here = () => <p data-testid="here">{useLocation().pathname}</p>;
+
+  function Harness({ onClose }: { onClose: () => void }) {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Open again
+        </button>
+        <CreateClassModal
+          isOpen={open}
+          onClose={() => {
+            setOpen(false);
+            onClose();
+          }}
+        />
+        <Here />
+      </>
+    );
+  }
+
+  function renderHarness(onClose = vi.fn()) {
+    return render(
+      <MemoryRouter initialEntries={['/app/my-classes']}>
+        <Harness onClose={onClose} />
+      </MemoryRouter>,
+    );
+  }
+
+  beforeEach(() => {
+    state.institutions = []; // no school to pick
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(api.uploadClassRoster).mockRejectedValue(new Error('Row 3 has no email'));
+  });
+  afterEach(() => vi.restoreAllMocks()); // the console spy
+
+  it('says the class was created and the roster did not upload, and offers no second Create Class', async () => {
+    const user = userEvent.setup();
+    const { container } = renderHarness();
+    await fillCourse(user);
+    await user.upload(fileInput(container), roster());
+    await user.click(submit());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("SE 301 was created, but its roster didn't upload");
+    expect(alert).toHaveTextContent('Row 3 has no email');
+    expect(alert).toHaveTextContent('Open Roster and choose Upload Roster');
+    expect(screen.queryByRole('button', { name: 'Create Class' })).not.toBeInTheDocument();
+    expect(api.createClass).toHaveBeenCalledTimes(1);
+    expect(refreshClasses).toHaveBeenCalledWith(false, 'new'); // the new class is selected all the same
+  });
+
+  it('Open Roster closes the modal and goes to Roster', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const { container } = renderHarness(onClose);
+    await fillCourse(user);
+    await user.upload(fileInput(container), roster());
+    await user.click(submit());
+    await user.click(await screen.findByRole('button', { name: 'Open Roster' }));
+
+    expect(screen.getByTestId('here')).toHaveTextContent('/app/roster');
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('Done closes the modal, and the next open is a new, empty form', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const { container } = renderHarness(onClose);
+    await fillCourse(user);
+    await user.upload(fileInput(container), roster());
+    await user.click(submit());
+    await user.click(await screen.findByRole('button', { name: 'Done' }));
+
+    expect(screen.getByTestId('here')).toHaveTextContent('/app/dashboard');
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(screen.queryByPlaceholderText('e.g., CSE 115A')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Open again' }));
+    expect(screen.getByPlaceholderText('e.g., CSE 115A')).toHaveValue('');
+    expect(screen.getByText('Choose CSV File')).toBeInTheDocument();
+    expect(submit()).toBeDisabled();
+    expect(screen.queryByText(/was created, but its roster/)).not.toBeInTheDocument();
+    expect(api.createClass).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CreateClassModal — the roster file', () => {
+  const fileInput = (container: HTMLElement) => container.querySelector<HTMLInputElement>('input[type="file"]')!;
+
+  beforeEach(() => {
+    state.institutions = []; // no school to pick
+    vi.spyOn(window, 'alert').mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks()); // the alert spy
+
+  it.each([
+    ['application/vnd.ms-excel', 'as Windows reports one with Excel installed'],
+    ['', 'with no type at all'],
+  ])('takes a .csv file typed %j, %s', async (type) => {
+    const user = userEvent.setup();
+    const roster = new File(['Student Name,Email\n'], 'Roster.CSV', { type });
+    const { container } = render(
+      <MemoryRouter>
+        <CreateClassModal isOpen onClose={() => {}} />
+      </MemoryRouter>,
+    );
+    await fillCourse(user);
+    await user.upload(fileInput(container), roster);
+    expect(screen.getByText('Roster.CSV')).toBeInTheDocument();
+    await user.click(submit());
+
+    await waitFor(() => expect(api.uploadClassRoster).toHaveBeenCalledWith('new', roster));
+    expect(window.alert).not.toHaveBeenCalled();
+  });
+
+  it('refuses a file that is not a .csv in the form, not in a browser alert', async () => {
+    // The picker's accept already hides other files; a drop or "All files" can still pick one.
+    const user = userEvent.setup({ applyAccept: false });
+    const { container } = render(
+      <MemoryRouter>
+        <CreateClassModal isOpen onClose={() => {}} />
+      </MemoryRouter>,
+    );
+    await fillCourse(user);
+    await user.upload(fileInput(container), new File(['x'], 'roster.xlsx', { type: 'application/vnd.ms-excel' }));
+
+    expect(screen.getByText('Choose a .csv file for the roster')).toBeInTheDocument();
+    expect(screen.getByText('Choose CSV File')).toBeInTheDocument();
+    expect(window.alert).not.toHaveBeenCalled();
+
+    const roster = new File(['Student Name,Email\n'], 'roster.csv', { type: 'text/csv' });
+    await user.upload(fileInput(container), roster);
+    expect(screen.queryByText('Choose a .csv file for the roster')).not.toBeInTheDocument();
+    await user.click(submit());
+    await waitFor(() => expect(api.uploadClassRoster).toHaveBeenCalledWith('new', roster));
   });
 });
 
