@@ -219,6 +219,7 @@ const METHODS = [
   'updateStory',
   'uploadClassRoster',
   'upsertAttendance',
+  'verifyEduEmail',
 ];
 
 describe('api facade', () => {

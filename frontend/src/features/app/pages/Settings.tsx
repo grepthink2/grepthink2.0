@@ -10,6 +10,8 @@ import { announceProfileSaved } from '@/lib/profileSaved';
 import { isSchoolEmail } from '@/lib/schoolEmail';
 import { supabase } from '@/lib/supabaseClient';
 import { apiRequest, api, type ApiProfile } from '@/lib/api';
+import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
 import EduVerifyModal from '@features/app/components/Settings/EduVerifyModal';
 import ChangeEmailModal from '@features/app/components/Settings/ChangeEmailModal';
 import EmailPreferences from '@features/app/components/Settings/EmailPreferences';
@@ -65,10 +67,17 @@ const SettingsModal: React.FC<{ onClose: () => void; initialSection: SettingsSec
   const [saveStatus, setSaveStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
 
+  // Save sends every Profile field, so it waits for the saved profile: a form filled from
+  // anything else would overwrite the photo and links with what it guessed.
+  const [profileLoad, setProfileLoad] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const [loadAttempt, setLoadAttempt] = useState(0);
+
   useEffect(() => {
     if (!user) return;
+    let cancelled = false;
     apiRequest<ApiProfile>('/api/profiles/me')
       .then((profile) => {
+        if (cancelled) return;
         setFirstName(profile.first_name ?? '');
         setLastName(profile.last_name ?? '');
         setAvatarUrl(profile.image_url ?? null);
@@ -76,19 +85,20 @@ const SettingsModal: React.FC<{ onClose: () => void; initialSection: SettingsSec
         setGithub(profile.github ?? '');
         setEduEmail(profile.edu_email ?? '');
         originalEduEmailRef.current = profile.edu_email ?? '';
+        setProfileLoad('loaded');
+        setSaveStatus('idle');
       })
       .catch(() => {
-        const meta = (user.user_metadata ?? {}) as Record<string, string>;
-        setFirstName(meta.first_name || '');
-        setLastName(meta.last_name || '');
-        setAvatarUrl(meta.image_url || null);
-        setLinkedIn(meta.linkedin || '');
-        setGithub(meta.github || '');
-        setEduEmail('');
-        originalEduEmailRef.current = '';
-      })
-      .finally(() => setSaveStatus('idle'));
-  }, [user]);
+        if (cancelled) return;
+        setProfileLoad('error');
+      });
+    return () => { cancelled = true; };
+  }, [user, loadAttempt]);
+
+  const retryProfileLoad = () => {
+    setProfileLoad('loading');
+    setLoadAttempt((n) => n + 1);
+  };
 
   useEffect(() => {
     document.body.style.overflow = 'hidden';
@@ -126,7 +136,7 @@ const SettingsModal: React.FC<{ onClose: () => void; initialSection: SettingsSec
   };
 
   const handleSave = async () => {
-    if (!user) return;
+    if (!user || profileLoad !== 'loaded') return;
     setSaving(true);
     setSaveStatus('idle');
     setErrorMessage('');
@@ -310,6 +320,20 @@ const SettingsModal: React.FC<{ onClose: () => void; initialSection: SettingsSec
               <div className="settings-modal__section">
                 <h3 className="settings-modal__section-title">Profile</h3>
 
+                {profileLoad === 'error' && (
+                  <Alert
+                    tone="error"
+                    title="Couldn't load your profile"
+                    actions={
+                      <Button size="sm" variant="outline" onClick={retryProfileLoad}>
+                        Try again
+                      </Button>
+                    }
+                  >
+                    Saving is off until it loads, so nothing you saved before is overwritten.
+                  </Alert>
+                )}
+
                 {/* Avatar */}
                 <div className="settings-modal__avatar-row">
                   <div className="settings-modal__avatar">
@@ -481,7 +505,7 @@ const SettingsModal: React.FC<{ onClose: () => void; initialSection: SettingsSec
                   type="button"
                   className="settings-modal__save"
                   onClick={handleSave}
-                  disabled={saving}
+                  disabled={saving || profileLoad !== 'loaded'}
                 >
                   {saving ? 'Saving…' : 'Save Changes'}
                 </button>
