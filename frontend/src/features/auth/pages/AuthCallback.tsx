@@ -5,7 +5,7 @@
  * automatically detects the ?code= parameter on this page and exchanges
  * it for a session — using the PKCE verifier it stored in localStorage
  * when signInWithOAuth was called. We listen for the resulting SIGNED_IN
- * event and then route the user:
+ * event and then route the user (`pathAfterCallback` in `afterSignIn.ts`):
  *
  *   - to /select (role selection) if this is their first login and no
  *     profile row exists yet.
@@ -13,14 +13,18 @@
  *     that sent them to log in (lib/returnTo.ts).
  *   - back to /login with an error message on any failure.
  *
+ * A password sign-up's confirmation link lands here too when the dashboard's "Confirm signup"
+ * template still uses `{{ .ConfirmationURL }}` (SignUp's `emailRedirectTo`, `?source=signup`).
+ * That account gets the routing AuthConfirm gives a `token_hash` link: create-user, then the
+ * profile step or the app.
+ *
  * We also check getSession() immediately on mount in case the SDK already
  * finished the exchange synchronously (e.g. the user refreshed the page).
  */
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { takeReturnTo } from '@/lib/returnTo';
+import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabaseClient';
-import { api, apiRequest, type ApiProfile } from '@/lib/api';
 
 const AuthCallback: React.FC = () => {
   const navigate = useNavigate();
@@ -28,6 +32,10 @@ const AuthCallback: React.FC = () => {
 
   React.useEffect(() => {
     let cancelled = false;
+    // The routing is its own chunk (this page is in the entry chunk), fetched while the SDK
+    // exchanges the code.
+    const afterSignIn = import('@features/auth/afterSignIn');
+    afterSignIn.catch(() => undefined); // a failed load is handled where it is awaited
 
     const redirectToLogin = (reason: string) => {
       if (cancelled) return;
@@ -49,48 +57,20 @@ const AuthCallback: React.FC = () => {
     //   source=login   → new users are rejected with a friendly error
     const source = url.searchParams.get('source');
 
-    const routeUser = async () => {
+    const routeUser = async (session: Session) => {
       if (cancelled) return;
+      // Signed in whatever happens next: a failure sends them to the app, where Home shows
+      // the backend's state.
+      let next: string | { loginError: string } = '/app/home';
       try {
-        const me = await api.loginCheck();
-        if (cancelled) return;
-
-        if (!me.role) {
-          // No profile row → this is a brand-new Google account.
-          if (source === 'login') {
-            // Reject: they must sign up first and choose a role.
-            redirectToLogin(
-              'No account found for this Google address. Please sign up first and choose a role.',
-            );
-          } else {
-            // signup flow (or unknown source) → let them pick a role.
-            navigate('/select', { replace: true });
-          }
-          return;
-        }
-
-        // A profile row exists (role set by the signup trigger) but the
-        // email-confirmation flow skips the in-orchestrator name step, so the
-        // row may have no name yet. Send those users to finish their profile.
-        try {
-          const profile = await apiRequest<ApiProfile>('/api/profiles/me');
-          if (cancelled) return;
-          if (!profile.first_name?.trim() || !profile.last_name?.trim()) {
-            navigate('/complete-profile', { replace: true });
-            return;
-          }
-        } catch {
-          // Profile fetch failed — fall through to the app rather than block.
-        }
-
-        // A connected app's consent page (OAuthConsent) that sent them to log in, else home.
-        navigate(takeReturnTo() ?? '/app/home', { replace: true });
+        const { pathAfterCallback } = await afterSignIn;
+        next = await pathAfterCallback(session.user, source);
       } catch (err) {
-        console.error('[AuthCallback] loginCheck failed:', err);
-        // Signed in but backend unreachable — send them to the app
-        // anyway; Home.tsx will surface the backend status.
-        if (!cancelled) navigate('/app/home', { replace: true });
+        console.error('[AuthCallback] routing failed:', err);
       }
+      if (cancelled) return;
+      if (typeof next === 'string') navigate(next, { replace: true });
+      else redirectToLogin(next.loginError);
     };
 
     // Listen for the SIGNED_IN event the SDK fires after it auto-exchanges
@@ -102,7 +82,7 @@ const AuthCallback: React.FC = () => {
         // USER_UPDATED fires after email confirmation links are clicked.
         if ((event === 'SIGNED_IN' || event === 'USER_UPDATED') && session) {
           subscription.unsubscribe();
-          routeUser();
+          void routeUser(session);
         }
       },
     );
@@ -113,7 +93,7 @@ const AuthCallback: React.FC = () => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (cancelled || !session) return;
       subscription.unsubscribe();
-      routeUser();
+      void routeUser(session);
     });
 
     // Safety net: redirect to login if nothing resolves within 15 s.

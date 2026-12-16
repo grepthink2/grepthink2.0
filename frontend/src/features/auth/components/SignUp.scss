@@ -293,3 +293,40 @@
   font-size: 14px;
   text-align: center;
 }
+
+// "Check your email": replaces the form once a confirmation link is sent
+// Fits a phone with a margin, and a long address wraps instead of widening the card. Two classes,
+// so AccountDetails.scss's own `.container` (loaded after this file in SignUpOrchestrator) cannot
+// override the width or the phone padding.
+.container.checkEmail {
+  width: min(543px, calc(100vw - 2rem));
+  max-width: 100%;
+  min-width: 0;
+
+  @media (max-width: 480px) {
+    padding: 32px 24px;
+  }
+}
+
+.checkEmail {
+  .subtext {
+    overflow-wrap: anywhere;
+  }
+
+  &__alert {
+    margin-bottom: 16px;
+  }
+
+  &__links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 24px;
+
+    // The darker green keeps AA contrast on the card's grey.
+    .gt-button--ghost {
+      color: var(--gt-primary-hover);
+    }
+  }
+}

@@ -5,8 +5,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const supabase = vi.hoisted(() => ({ auth: { verifyOtp: vi.fn() } }));
 vi.mock('@/lib/supabaseClient', () => ({ supabase }));
 vi.mock('@features/auth/components/GradientBackGroundWrapper', () => ({ default: () => null }));
+const api = vi.hoisted(() => ({ createUser: vi.fn() }));
+const apiRequest = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  api,
+  apiRequest,
+}));
 
+import { ApiError } from '@/lib/api';
 import AuthConfirm from '../AuthConfirm';
+
+const SAM = {
+  id: 'u1',
+  email: 'sam.rivera@ucsc.edu',
+  user_metadata: { role: 'instructor' },
+  app_metadata: { provider: 'email' },
+};
 
 function renderAt(url: string) {
   return render(
@@ -15,6 +30,9 @@ function renderAt(url: string) {
         <Route path="/auth/confirm" element={<AuthConfirm />} />
         <Route path="/app/home" element={<p>the app home</p>} />
         <Route path="/reset-password" element={<p>the reset form</p>} />
+        <Route path="/complete-profile" element={<p>the profile step</p>} />
+        <Route path="/oauth/consent" element={<p>consent page</p>} />
+        <Route path="/elsewhere" element={<p>somewhere else</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -22,7 +40,10 @@ function renderAt(url: string) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  sessionStorage.clear();
   supabase.auth.verifyOtp.mockResolvedValue({ data: {}, error: null });
+  api.createUser.mockResolvedValue({ message: '', email: SAM.email, role: 'instructor' });
+  apiRequest.mockResolvedValue({ first_name: 'Sam', last_name: 'Rivera' });
 });
 
 describe('AuthConfirm', () => {
@@ -31,12 +52,14 @@ describe('AuthConfirm', () => {
 
     expect(await screen.findByText('the app home')).toBeInTheDocument();
     expect(supabase.auth.verifyOtp).toHaveBeenCalledWith({ token_hash: 'abc', type: 'email_change' });
+    expect(api.createUser).not.toHaveBeenCalled();
   });
 
   it('still sends a password recovery link to the reset form', async () => {
     renderAt('/auth/confirm?token_hash=abc&type=recovery');
 
     expect(await screen.findByText('the reset form')).toBeInTheDocument();
+    expect(api.createUser).not.toHaveBeenCalled();
   });
 
   it("shows Supabase's error for a link it refuses", async () => {
@@ -45,5 +68,65 @@ describe('AuthConfirm', () => {
     renderAt('/auth/confirm?token_hash=abc&type=email_change');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Token has expired');
+    expect(screen.getByRole('button', { name: 'Request a new reset link' })).toBeInTheDocument();
+  });
+});
+
+describe('AuthConfirm — a sign-up confirmation', () => {
+  it.each(['email', 'signup'])(
+    'type=%s provisions the profile and sends a nameless account to the profile step',
+    async (type) => {
+      supabase.auth.verifyOtp.mockResolvedValue({ data: { user: SAM, session: null }, error: null });
+      apiRequest.mockResolvedValue({ first_name: '', last_name: null });
+
+      renderAt(`/auth/confirm?token_hash=abc&type=${type}`);
+
+      expect(await screen.findByText('the profile step')).toBeInTheDocument();
+      expect(supabase.auth.verifyOtp).toHaveBeenCalledWith({ token_hash: 'abc', type });
+      expect(api.createUser).toHaveBeenCalledWith({
+        userId: 'u1',
+        email: 'sam.rivera@ucsc.edu',
+        userType: 'instructor',
+      });
+      expect(apiRequest).toHaveBeenCalledWith('/api/profiles/me');
+    },
+  );
+
+  it('ignores next and treats a 409 from create-user as done', async () => {
+    supabase.auth.verifyOtp.mockResolvedValue({
+      data: { user: { ...SAM, user_metadata: {} }, session: null },
+      error: null,
+    });
+    api.createUser.mockRejectedValue(new ApiError(409, 'Profile already exists for this user', ''));
+
+    renderAt('/auth/confirm?token_hash=abc&type=email&next=/elsewhere');
+
+    expect(await screen.findByText('the app home')).toBeInTheDocument();
+    expect(api.createUser).toHaveBeenCalledWith({
+      userId: 'u1',
+      email: 'sam.rivera@ucsc.edu',
+      userType: 'student',
+    });
+  });
+
+  it('goes back to the saved return path once the profile has a name', async () => {
+    sessionStorage.setItem('gt:returnTo', '/oauth/consent?authorization_id=auth-1');
+    supabase.auth.verifyOtp.mockResolvedValue({ data: { user: SAM, session: null }, error: null });
+
+    renderAt('/auth/confirm?token_hash=abc&type=email');
+
+    expect(await screen.findByText('consent page')).toBeInTheDocument();
+  });
+
+  it('offers to log in or sign up again, not a reset link, for a refused link', async () => {
+    supabase.auth.verifyOtp.mockResolvedValue({ data: {}, error: { message: 'Token has expired' } });
+
+    renderAt('/auth/confirm?token_hash=abc&type=email');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This link is invalid or has expired.');
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign up again' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Request a new reset link' })).not.toBeInTheDocument();
+    expect(api.createUser).not.toHaveBeenCalled();
   });
 });

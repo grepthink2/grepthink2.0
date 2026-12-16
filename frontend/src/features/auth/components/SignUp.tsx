@@ -4,6 +4,10 @@
  * This component handles the email-based user registration process.
  * It provides a form for users to enter their email and password,
  * with password visibility toggle functionality and password confirmation.
+ *
+ * With email confirmation on, `signUp` returns no session: the form gives way to a "check your
+ * email" panel, and the link it sent finishes the account (AuthConfirm or AuthCallback, then
+ * `/complete-profile`). With it off, the session comes back at once and the details step follows.
  */
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -12,6 +16,8 @@ import { useAuth } from '@/lib/auth';
 import { api, type ApiInstitution } from '@/lib/api';
 import { fetchInstitutions } from '@/lib/institutions';
 import { isSchoolEmail } from '@/lib/schoolEmail';
+import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
 import './SignUp.scss';
 import eyeIcon from '@assets/ph_eye.svg?url';
 import eyeSlashIcon from '@assets/eye-slash.svg?url';
@@ -26,6 +32,14 @@ interface SignUpProps {
 
 /** How long a submit waits for the schools list before it lets the backend decide. */
 const SCHOOLS_LIST_WAIT_MS = 3_000;
+
+/** How long Resend stays disabled after a press. */
+const RESEND_WAIT_SECONDS = 60;
+
+/** Where the confirmation link returns when the dashboard's template is Supabase's default. */
+function confirmationRedirect(): string {
+  return `${window.location.origin}/auth/callback?source=signup`;
+}
 
 /**
  * The schools list for the submit's school-email check: `[]` (unknown) when it could not load or
@@ -61,11 +75,53 @@ const SignUp: React.FC<SignUpProps> = ({ userType, embedded = false, onAccountCr
   const [error, setError] = React.useState<string>('');
   const [isLoading, setIsLoading] = React.useState(false);
 
+  // The address a confirmation link went to: set, the "check your email" panel replaces the form.
+  const [sentTo, setSentTo] = React.useState<string | null>(null);
+  const [resendError, setResendError] = React.useState('');
+  const [resendSecondsLeft, setResendSecondsLeft] = React.useState(0);
+  // A resend went out: the status line announces the wait, then that Resend is back.
+  const [resent, setResent] = React.useState(false);
+
   // Ask for the schools list while the form is filled in, so the submit rarely waits for it.
   React.useEffect(() => {
     void fetchInstitutions();
   }, []);
-  
+
+  // Count Resend's wait down a second at a time, while there is one.
+  const resendWaiting = resendSecondsLeft > 0;
+  React.useEffect(() => {
+    if (!resendWaiting) return;
+    const timer = setInterval(() => setResendSecondsLeft((left) => Math.max(0, left - 1)), 1_000);
+    return () => clearInterval(timer);
+  }, [resendWaiting]);
+
+  const handleResend = async () => {
+    if (!sentTo) return;
+    setResendError('');
+    setResent(false);
+    setResendSecondsLeft(RESEND_WAIT_SECONDS);
+    try {
+      const { error: resendFailure } = await supabase.auth.resend({
+        type: 'signup',
+        email: sentTo,
+        options: { emailRedirectTo: confirmationRedirect() },
+      });
+      if (resendFailure) setResendError(resendFailure.message);
+      else setResent(true);
+    } catch (err: unknown) {
+      setResendError(err instanceof Error ? err.message : 'Could not send the link. Please try again.');
+    }
+  };
+
+  const handleStartOver = () => {
+    setSentTo(null);
+    setResendError('');
+    setResent(false);
+    setResendSecondsLeft(0);
+    setFormData({ email: '', password: '', confirmPassword: '' });
+    setError('');
+  };
+
   // Handler for form input changes
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -145,6 +201,7 @@ const SignUp: React.FC<SignUpProps> = ({ userType, embedded = false, onAccountCr
         email: formData.email,
         password: formData.password,
         options: {
+          emailRedirectTo: confirmationRedirect(),
           data: {
             role: userType,
           },
@@ -158,6 +215,14 @@ const SignUp: React.FC<SignUpProps> = ({ userType, embedded = false, onAccountCr
       if (!data.user) {
         setError('Failed to create account. Please try again.');
         setIsLoading(false);
+        return;
+      }
+
+      // Confirmation is on: the account waits for its link. An address that already has an
+      // account comes back the same way (no identities, nothing sent), and gets the same panel,
+      // so the form never tells anyone whether an address is taken.
+      if (!data.session || data.user.identities?.length === 0) {
+        setSentTo(formData.email);
         return;
       }
 
@@ -204,6 +269,49 @@ const SignUp: React.FC<SignUpProps> = ({ userType, embedded = false, onAccountCr
     : userType === 'student' 
     ? 'Create a Student Account'
     : 'Create an Account';
+
+  if (sentTo) {
+    return (
+      <div className={embedded ? 'embeddedWrapper' : 'pageWrapper'}>
+        <div className="container checkEmail">
+          <h1 className="header">Check your email</h1>
+          <p className="subtext">
+            We sent a link to <strong>{sentTo}</strong>. Open it on any device to finish creating
+            your account.
+          </p>
+          {resendError && (
+            <Alert tone="error" className="checkEmail__alert">
+              {resendError}
+            </Alert>
+          )}
+          {/* Changes only when the wait starts and ends, not every second. */}
+          <p className="gt-visually-hidden" role="status" aria-live="polite">
+            {resent
+              ? resendWaiting
+                ? `Confirmation link sent. You can resend in ${RESEND_WAIT_SECONDS} seconds.`
+                : 'You can resend the link now.'
+              : ''}
+          </p>
+          <Button
+            size="lg"
+            fullWidth
+            disabled={resendSecondsLeft > 0}
+            onClick={() => void handleResend()}
+          >
+            {resendSecondsLeft > 0 ? `Resend in ${resendSecondsLeft} s` : 'Resend the link'}
+          </Button>
+          <div className="checkEmail__links">
+            <Button variant="ghost" size="sm" onClick={handleStartOver}>
+              Wrong address? Start over
+            </Button>
+            <Button variant="ghost" size="sm" onClick={handleLogin}>
+              Back to login
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={embedded ? 'embeddedWrapper' : 'pageWrapper'}>

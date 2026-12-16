@@ -3,19 +3,27 @@
  * email confirmation, a login email change). Uses verifyOtp so the flow works
  * when the user opens the link in a different browser or device — unlike PKCE
  * ?code= exchange.
+ *
+ * A sign-up confirmation (`type` `email` or `signup`) ignores `next`: the confirmed account is
+ * provisioned and routed like any sign-up (`afterSignIn.ts`), to the profile step while it has
+ * no name. A recovery link goes to `next` or the reset form, an email change to `next` or the app.
  */
 import React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabaseClient';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
+import { pathAfterConfirmedSignUp } from '@features/auth/afterSignIn';
 import './AuthConfirm.scss';
+
+const SIGNUP_TYPES: ReadonlySet<string> = new Set(['email', 'signup']);
 
 const AuthConfirm: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [status, setStatus] = React.useState('Confirming your link…');
   const [error, setError] = React.useState('');
+  const isSignUp = SIGNUP_TYPES.has(searchParams.get('type') ?? '');
 
   React.useEffect(() => {
     // Supabase Site URL may include /auth/confirm, producing a doubled path in
@@ -47,16 +55,26 @@ const AuthConfirm: React.FC = () => {
         return;
       }
 
-      const { error: verifyError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+      const { data, error: verifyError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
       if (cancelled) return;
 
       if (verifyError) {
-        setError(verifyError.message);
+        setError(
+          SIGNUP_TYPES.has(type)
+            ? 'This link is invalid or has expired.'
+            : verifyError.message,
+        );
         setStatus('');
         return;
       }
 
       setStatus('Success! Redirecting…');
+      if (SIGNUP_TYPES.has(type)) {
+        const user = data.user ?? data.session?.user;
+        const path = user ? await pathAfterConfirmedSignUp(user) : '/login';
+        if (!cancelled) navigate(path, { replace: true });
+        return;
+      }
       const destination = next.startsWith('/') ? next : `/${next}`;
       navigate(destination, { replace: true });
     };
@@ -79,20 +97,41 @@ const AuthConfirm: React.FC = () => {
               <p className="authConfirm__error" role="alert">
                 {error}
               </p>
-              <button
-                type="button"
-                className="authConfirm__button"
-                onClick={() => navigate('/forgot-password')}
-              >
-                Request a new reset link
-              </button>
-              <button
-                type="button"
-                className="authConfirm__link"
-                onClick={() => navigate('/login')}
-              >
-                Back to login
-              </button>
+              {isSignUp ? (
+                <>
+                  <button
+                    type="button"
+                    className="authConfirm__button"
+                    onClick={() => navigate('/login')}
+                  >
+                    Log in
+                  </button>
+                  <button
+                    type="button"
+                    className="authConfirm__link"
+                    onClick={() => navigate('/select')}
+                  >
+                    Sign up again
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="authConfirm__button"
+                    onClick={() => navigate('/forgot-password')}
+                  >
+                    Request a new reset link
+                  </button>
+                  <button
+                    type="button"
+                    className="authConfirm__link"
+                    onClick={() => navigate('/login')}
+                  >
+                    Back to login
+                  </button>
+                </>
+              )}
             </>
           )}
         </div>
