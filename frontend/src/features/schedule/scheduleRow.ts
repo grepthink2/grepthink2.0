@@ -47,7 +47,7 @@ export interface ScheduleRow {
   startShort: string;
   endStr: string | null;
   parts: MetaPart[];
-  /** Host (with a role) and reviewers (Home TA / Review TA). */
+  /** Host (with a role) and reviewers (Meeting TA / Review TA). */
   people: SchedulePerson[];
   /** A student's own status on a past TA meeting. */
   attendanceBadge: BadgeStatus | null;
@@ -95,7 +95,7 @@ export function scheduleRow(item: ScheduleItemData, { lens, now, zone, schoolZon
   if (item.host && item.kind !== 'final_review') {
     people.push({ ...item.host, role: item.host.role || (item.kind === 'meeting' ? 'Organizer' : item.kind === 'ta_meeting' ? 'TA' : undefined) });
   }
-  (item.reviewers ?? []).forEach((r) => people.push({ ...r, role: r.slot === 'home' ? 'Home TA' : 'Review TA' }));
+  (item.reviewers ?? []).forEach((r) => people.push({ ...r, role: r.slot === 'home' ? 'Meeting TA' : 'Review TA' }));
 
   return {
     meta,

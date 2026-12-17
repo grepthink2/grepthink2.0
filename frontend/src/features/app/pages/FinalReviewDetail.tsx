@@ -36,12 +36,12 @@ const COLUMN_LABELS: Record<SetAllColumn, string> = {
 };
 
 /** Honest copy for a note-blocked row on a role OTHER than the viewer's own
- * noteRole (e.g. an instructor blocked from clearing a Home TA's row over
- * the Home TA's own note) — that note isn't rendered as an editable input
+ * noteRole (e.g. an instructor blocked from clearing a Meeting TA's row over
+ * the Meeting TA's own note) — that note isn't rendered as an editable input
  * for this viewer at all, so "remove or save the note first" would point at
  * a control that doesn't exist for them. Says what's blocking it instead. */
 const OTHER_ROLE_NOTE_BLOCK_MESSAGE: Record<FinalReviewScoreRole, string> = {
-  home: "A Home TA note exists on this row — its scores can't be cleared from here.",
+  home: "A Meeting TA note exists on this row — its scores can't be cleared from here.",
   review: "A Review TA note exists on this row — its scores can't be cleared from here.",
   instructor: "An instructor note exists on this row — its scores can't be cleared from here.",
 };
@@ -66,7 +66,7 @@ const ScoreInput: React.FC<{
   onChange: (v: string) => void;
   label: string;
   disabled?: boolean;
-  /** Marks the cell aria-invalid (a partial Home TA row's empty fields). */
+  /** Marks the cell aria-invalid (a partial Meeting TA row's empty fields). */
   invalid?: boolean;
   /** Enter commits, mirroring the adjacent "Apply"/confirm button. */
   onEnter?: () => void;
@@ -375,7 +375,7 @@ const FinalReviewDetail: React.FC = () => {
 
   /** Builds the score-save jobs from current drafts. Returns null (and sets
    * actionError) on a validation failure; otherwise an array — possibly
-   * empty — of per-role upserts. Blanking a previously-saved Home TA triple
+   * empty — of per-role upserts. Blanking a previously-saved Meeting TA triple
    * or overall sends explicit nulls so the backend clears that row instead
    * of silently keeping the old value — UNLESS that would also drop a
    * non-empty note (clearBlockedByNote), in which case the student is left
@@ -583,12 +583,12 @@ const FinalReviewDetail: React.FC = () => {
   }
 
   const roleLabel: Record<string, string> = {
-    instructor: 'Instructor', home: "You're the Home TA", review: "You're the Review TA", ta: 'Read-only',
+    instructor: 'Instructor', home: "You're the Meeting TA", review: "You're the Review TA", ta: 'Read-only',
   };
 
   const otherRoleNotes = (sid: string): { label: string; text: string }[] => {
     const out: { label: string; text: string }[] = [];
-    const labels: Record<FinalReviewScoreRole, string> = { home: 'Home', review: 'Review', instructor: 'Prof' };
+    const labels: Record<FinalReviewScoreRole, string> = { home: 'Meeting', review: 'Review', instructor: 'Prof' };
     (['home', 'review', 'instructor'] as const).forEach((role) => {
       if (role === noteRole) return;
       const text = savedRow(role, sid)?.notes;
@@ -597,7 +597,7 @@ const FinalReviewDetail: React.FC = () => {
     return out;
   };
 
-  // Entry-time validation for the Home TA triple (all-or-nothing): a row
+  // Entry-time validation for the Meeting TA triple (all-or-nothing): a row
   // with 1–2 of product/team/scrum filled marks its empty cells invalid
   // immediately and blocks the scores save, rather than erroring after the
   // fact at save time.
@@ -676,7 +676,7 @@ const FinalReviewDetail: React.FC = () => {
           {slot ? `${formatReviewDay(slot)} · ${formatReviewTime(slot)}` : 'Not scheduled'}
         </span>
         <span className="frd__meta-item">
-          Home TA: <strong>{detail.home_ta?.name ?? '—'}</strong>
+          Meeting TA: <strong>{detail.home_ta?.name ?? '—'}</strong>
         </span>
         <span className="frd__meta-item">
           Review TA: <strong>{detail.review_ta?.name ?? 'Open'}</strong>
@@ -696,7 +696,7 @@ const FinalReviewDetail: React.FC = () => {
       <section className="frd__card">
         <div className="frd__card-head">
           <h3 className="frd__card-title">Scores</h3>
-          <span className="frd__card-hint">1.0–5.0 in steps of 0.1 · Home TA scores product / team / scrum; Review TA and instructor give one overall.</span>
+          <span className="frd__card-hint">1.0–5.0 in steps of 0.1 · Meeting TA scores product / team / scrum; Review TA and instructor give one overall.</span>
         </div>
 
         <div className="frd__grid-wrap">
@@ -705,10 +705,10 @@ const FinalReviewDetail: React.FC = () => {
               <thead>
                 <tr className="frd__grid-groups">
                   <th />
-                  <th colSpan={3} className={canEditHome ? 'frd__col--editable' : ''}>Home TA</th>
+                  <th colSpan={3} className={canEditHome ? 'frd__col--editable' : ''}>Meeting TA</th>
                   <th className={canEditReview ? 'frd__col--editable' : ''}>Review TA</th>
                   <th className={canEditInstructor ? 'frd__col--editable' : ''}>Instructor</th>
-                  {noteRole && <th>Note ({noteRole === 'instructor' ? 'Prof' : noteRole === 'home' ? 'Home' : 'Review'})</th>}
+                  {noteRole && <th>Note ({noteRole === 'instructor' ? 'Prof' : noteRole === 'home' ? 'Meeting' : 'Review'})</th>}
                 </tr>
                 <tr>
                   <th className="frd__col-student">Student</th>
