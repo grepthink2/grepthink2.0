@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import * as deltaFormat from '@/lib/deltaFormat';
-import { dateLabel, deltaPoints, percent, rangeLabel, signedPercent, weekLabel } from '../analyticsFormat';
+import { dateLabel, percent, rangeLabel, weekLabel } from '../analyticsFormat';
 
 describe('analyticsFormat', () => {
   it('formats rates', () => {
     expect(percent(0.82)).toBe('82%');
     expect(percent(0.8249, 1)).toBe('82.5%');
     expect(percent(null)).toBe('—');
-  });
-  it('re-exports the delta helpers StatCard shares (lib/deltaFormat, tested there)', () => {
-    expect(signedPercent).toBe(deltaFormat.signedPercent);
-    expect(deltaPoints).toBe(deltaFormat.deltaPoints);
   });
   it('labels weeks and ranges without a time zone shift', () => {
     expect(weekLabel('2026-09-07')).toBe('Sep 7');

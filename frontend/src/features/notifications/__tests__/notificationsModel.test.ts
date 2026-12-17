@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiNotification } from '@/lib/api';
+import { announcement, bellLabel } from '../bellModel';
 import {
   NOTIFICATION_KINDS,
-  announcement,
-  bellLabel,
   dayBucket,
   entriesFor,
   formatFull,

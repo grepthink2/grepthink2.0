@@ -1,6 +1,6 @@
 /**
  * The bell's pure logic: its name and what its live region says. Apart from notificationsModel.ts
- * (which re-exports it) because the bell is in the app's first download and the panel is not: the
+ * because the bell is in the app's first download and the panel is not: the
  * bundler would otherwise put the whole model, shared by both, in the first download.
  */
 
