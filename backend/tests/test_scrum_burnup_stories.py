@@ -15,8 +15,8 @@ from postgrest.exceptions import APIError
 
 from app.scrum import controller
 from tests import fake_supabase
+from tests.mcp_support import SPRINT_PLANNED, fill_request, mcp_db, run_fill
 from tests.scrum_support import PID, UID, pin_today, scrum_db
-from tests.test_mcp_controller import SPRINT_PLANNED, _db, _fill, _req
 
 TODAY = date(2026, 9, 10)
 SPRINT = {
@@ -181,14 +181,14 @@ def test_the_connectors_fill_records_the_stories_of_a_sprint_it_does_not_rebuild
         "archived_at": None,
         "created_at": "2026-10-20T00:00:00Z",
     }
-    fake = _db(
+    fake = mcp_db(
         monkeypatch,
         user_stories=[planned],
         tasks=[_task("tp", "planned-1", "done", hours=3)],
     )
     pin_today(monkeypatch, date(2026, 10, 20))  # the sprint starts on the 26th
 
-    _fill(_req(stories=[{"title": "Ahead", "sprint": SPRINT_PLANNED}]))
+    run_fill(fill_request(stories=[{"title": "Ahead", "sprint": SPRINT_PLANNED}]))
 
     [snap] = fake.rows("sprint_burnup_days")
     assert snap["sprint_id"] == SPRINT_PLANNED

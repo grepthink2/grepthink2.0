@@ -1,11 +1,12 @@
 """Pure sprint-schedule arithmetic and the sprint status rule (no I/O — callers pass dates).
 
-A class's schedule (spec D20) is the first sprint's first day, a sprint count and a frequency.
+A class's schedule (D20 of docs/superpowers/specs/2026-10-22-sprint-plan-docs-design.md) is the
+first sprint's first day, a sprint count and a frequency.
 Sprint k starts k-1 weeks after that day (weekly), 2(k-1) weeks after it (biweekly), or on the
 same day of the month k-1 calendar months later, clamped to that month's last day (monthly).
 Every sprint ends the day before the next one starts, the last one the day before sprint
 count+1 would start, so the windows cover the schedule with no gap and no overlap. A sprint's
-status follows from its dates and today (spec D22), never from a stored column.
+status follows from its dates and today (D22 of the same spec), never from a stored column.
 """
 
 from __future__ import annotations

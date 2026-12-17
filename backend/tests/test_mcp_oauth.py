@@ -17,8 +17,8 @@ from fastapi.testclient import TestClient
 from app.assignments import deadlines
 from app.main import app
 from tests.conftest import make_token
+from tests.mcp_support import mcp_db
 from tests.scrum_support import UID
-from tests.test_mcp_controller import _db
 
 REDIRECT = "https://claude.ai/api/mcp/auth_callback"
 OTHER = "00000000-0000-0000-0000-0000000000ee"
@@ -31,7 +31,7 @@ MCP_HEADERS = {
 
 @pytest.fixture
 def db(monkeypatch):
-    return _db(monkeypatch)
+    return mcp_db(monkeypatch)
 
 
 @pytest.fixture

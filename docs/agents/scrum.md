@@ -58,3 +58,13 @@ Read this before changing `backend/app/scrum`, `backend/app/mcp`, `frontend/src/
   Students end a grant in Settings → Connected apps. ⚠️ `/register` accepts any redirect URI for now: a
   known safety issue to revisit. Supabase's own OAuth server stays off on every project: a token it
   issued would carry the student's whole account, and nothing on our side can fence Supabase Auth.
+- **The connector's answers go to an outside app, so they carry neither access codes nor emails.**
+  `list_my_projects` gives a class by its name, term and year, never `classes.course_code` (the code
+  that joins it), and `get_board_context` names a teammate by `profile_name` or "A teammate"
+  (`mcp.controller.NAMELESS_MEMBER`), never by email. The app's own screens still show classmates'
+  emails; only what the connector sends changes. A project with no `estimate_scale` reads as
+  `scrum.models.DEFAULT_ESTIMATE_SCALE`, the column's default, in the board's AI draft and in the
+  connector alike.
+  The connector imports the board's rules by their public names at the end of `scrum/controller.py`
+  (the block it shares with `app/documents`), never an underscore name; its tests share
+  `tests/mcp_support.py`.
