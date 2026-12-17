@@ -686,35 +686,31 @@ def delete_assignment(user_id: str, assignment_id: UUID) -> None:
         raise HTTPException(status_code=500, detail="Failed to delete assignment")
 
 
-def _apply_tsr_stats(assignments: list, projects: list, tsr_rows: list) -> None:
-    """Attach has_tsr_responses / teams_total / teams_submitted to TSR assignments.
+#: The counts ``tsr_submission_stats`` answers for each TSR, by the field the list gives them.
+_TSR_STAT_FIELDS = (
+    "teams_total",
+    "teams_complete",
+    "teams_partial",
+    "students_total",
+    "students_submitted",
+)
 
-    ``projects`` are the class's projects with ``project_members(user_id)``
-    embedded; ``tsr_rows`` are (assignment_id, project_id, evaluator_id) rows.
-    Rows for projects outside the class are ignored.
+
+def _apply_tsr_stats(assignments: list, stats_rows: list) -> None:
+    """Attach the TSR submission counts to each TSR assignment.
+
+    ``stats_rows`` are ``tsr_submission_stats`` rows, one per TSR: teams counted, complete and
+    partial, students counted and submitted, and ``has_responses`` (``has_tsr_responses`` here).
+    A TSR the function answered no row for gets zeros and ``False``.
     """
-    class_project_ids = {p["id"] for p in projects}
-    projects_with_members = {p["id"] for p in projects if p.get("project_members")}
-    evaluators: dict[str, dict[str, set[str]]] = {}
-    with_responses: set[str] = set()
-    for row in tsr_rows:
-        aid, pid, eid = row.get("assignment_id"), row.get("project_id"), row.get("evaluator_id")
-        if pid not in class_project_ids:
-            continue
-        if aid:
-            with_responses.add(aid)
-        if aid and eid:
-            evaluators.setdefault(aid, {}).setdefault(pid, set()).add(eid)
-
+    by_id = {str(row.get("assignment_id")): row for row in stats_rows}
     for assignment in assignments:
         if assignment.get("assignment_type") != "tsr":
             continue
-        by_project = evaluators.get(assignment["id"], {})
-        assignment["has_tsr_responses"] = assignment["id"] in with_responses
-        assignment["teams_total"] = len(projects_with_members)
-        assignment["teams_submitted"] = sum(
-            1 for pid in projects_with_members if by_project.get(pid)
-        )
+        row = by_id.get(str(assignment["id"]), {})
+        for field in _TSR_STAT_FIELDS:
+            assignment[field] = int(row.get(field) or 0)
+        assignment["has_tsr_responses"] = bool(row.get("has_responses"))
 
 
 def _apply_feedback_stats(assignments: list, enrolled_count: int, submission_rows: list) -> None:
@@ -735,29 +731,18 @@ def _with_instructor_stats(client, class_id: str, assignments: list) -> list:
     """Load (concurrently) and attach the instructor's per-assignment stats.
 
     Stat keys are only added when the class has assignments of that type, so
-    the UI can tell "no feedback assignment" from "0 submissions".
+    the UI can tell "no feedback assignment" from "0 submissions". The TSR counts come from
+    one ``tsr_submission_stats`` call (each TSR counts the team members who joined by its due
+    date, and anyone who submitted it); feedback takes two reads. At most 3 round trips in one
+    wave.
     """
     tsr_ids = [a["id"] for a in assignments if a.get("assignment_type") == "tsr"]
     feedback_ids = [a["id"] for a in assignments if a.get("assignment_type") == "feedback"]
     jobs = {}
     if tsr_ids:
-        jobs["projects"] = lambda: (
-            (
-                client.table("projects")
-                .select("id, project_members(user_id)")
-                .eq("class_id", class_id)
-                .execute()
-            ).data
-            or []
-        )
-        jobs["tsrs"] = lambda: (
-            (
-                client.table("TSRs")
-                .select("assignment_id, project_id, evaluator_id")
-                .in_("assignment_id", tsr_ids)
-                .execute()
-            ).data
-            or []
+        # Postgres counts the TSRs: one row per TSR, far under PostgREST's row cap.
+        jobs["tsr_stats"] = lambda: (
+            client.rpc("tsr_submission_stats", {"p_assignment_ids": tsr_ids}).execute().data or []
         )
     if feedback_ids:
         jobs["enrollments"] = lambda: (
@@ -780,7 +765,7 @@ def _with_instructor_stats(client, class_id: str, assignments: list) -> list:
         )
     data = fan_out(jobs)
     if tsr_ids:
-        _apply_tsr_stats(assignments, data["projects"], data["tsrs"])
+        _apply_tsr_stats(assignments, data["tsr_stats"])
     if feedback_ids:
         _apply_feedback_stats(assignments, len(data["enrollments"]), data["feedback"])
     return assignments
@@ -798,8 +783,8 @@ def get_assignments_for_class(user_id: str, class_id: UUID) -> list:
     404 when the class does not exist.
 
     Round trips: the class, the caller's enrollment and the assignments are read
-    concurrently; the instructor's stats take one more concurrent wave. At most 7
-    queries in 2 waves (was 8 sequential reads for an instructor).
+    concurrently; the instructor's stats take one more concurrent wave. At most 6
+    round trips in 2 waves.
     """
     try:
         client = get_client()
