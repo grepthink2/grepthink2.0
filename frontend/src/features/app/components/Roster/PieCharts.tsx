@@ -10,7 +10,7 @@ interface PieChartsProps {
 
 // Chart palette (Recharts `Cell`/legend-dot fills) predates the --gt-*
 // design-token system. Some values happen to match a --gt-* token exactly
-// (enrolled/registered = --gt-primary); others don't. Left as-is rather than
+// (enrolled/registered = --gt-primary); others don't. Left as raw hex rather than
 // churned as a side effect of wiring the adherence lint.
 const CLASS_STATUS_COLORS: Record<ClassStatus, string> = {
   enrolled: '#018156',

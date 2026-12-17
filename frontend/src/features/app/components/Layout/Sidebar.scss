@@ -384,7 +384,7 @@ $sidebar-divider: rgba(255, 255, 255, 0.18);
   // Polled every 15s via the ConversationsProvider.
   &__badge {
     margin-left: auto;
-    background: #ff3b30; // legacy badge red — kept verbatim per design spec
+    background: #ff3b30; // legacy badge red — kept verbatim from the design spec
     color: var(--gt-text-inverse);
     font-size: 0.7rem;
     font-weight: 700;
