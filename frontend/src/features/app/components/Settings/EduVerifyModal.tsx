@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X } from 'lucide-react';
-import { apiRequest } from '@/lib/api';
+import { api } from '@/lib/api';
 import '@features/app/components/Classes/JoinClassModal.scss';
 
 interface EduVerifyModalProps {
@@ -50,10 +50,7 @@ const EduVerifyModal: React.FC<EduVerifyModalProps> = ({
     setSubmitting(true);
     setError(null);
     try {
-      await apiRequest('/api/profiles/verify-edu-email', {
-        method: 'POST',
-        body: JSON.stringify({ edu_email: eduEmail, code: codeStr }),
-      });
+      await api.verifyEduEmail(eduEmail, codeStr);
       setSuccess(true);
       setTimeout(() => {
         onVerified();

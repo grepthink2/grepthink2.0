@@ -44,7 +44,11 @@ const LOAD_FAILED = "Couldn't load your email settings.";
 const SAVE_FAILED = "Couldn't save that change. Try again.";
 
 const INTRO = 'Choose which emails GrepThink sends you. Class invites and verification codes are always sent.';
-/** The reminder and digest emails do not exist yet; the section says so under its intro. */
+/**
+ * The note under the intro while neither category is sending yet (`sending` not true), and while
+ * the list is loading or could not load. With one category waiting it names only that one, and it
+ * goes once both are sending.
+ */
 const COMING_SOON =
   'Deadline reminders and message digests are coming soon. What you choose here will apply when they start.';
 
