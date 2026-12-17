@@ -1,6 +1,7 @@
 # TSR submission stats: exact counts on the Modules list, split into complete and partial teams
 
-**Date:** 2026-12-16 · **Status:** draft for the maintainer, on branch `fix/tsr-submission-counts`
+**Date:** 2026-12-16 · **Status:** agreed with the maintainer on 2026-12-16, on branch
+`fix/tsr-submission-counts`
 
 ## 1. Why
 
@@ -367,9 +368,9 @@ No route is added or changed, so the client methods and the agent catalog stay a
 
 ## 9. For the maintainer
 
-- **D2 is the one open decision.** It changes TSR 1 and 2 on PROD and the responses page's missing
-  list. The alternative is today's roster for every TSR: simpler, but it marks late joiners missing,
-  and it would let the header always speak for every row (D3 would then have no exceptions).
+- **D2 was the one open decision.** The maintainer chose the roster at each TSR's due date on
+  2026-12-16, over today's roster for every TSR (simpler, but it marks late joiners missing). It
+  changes TSR 1 and 2 on PROD and the responses page's missing list.
 - The calls made here, which you may want to check:
   - the header shows the latest TSR's totals (D3);
   - the student total moves to the header with the team total: you asked about the teams, and the
