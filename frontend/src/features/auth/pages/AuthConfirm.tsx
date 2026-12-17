@@ -6,7 +6,9 @@
  *
  * A sign-up confirmation (`type` `email` or `signup`) ignores `next`: the confirmed account is
  * provisioned and routed like any sign-up (`afterSignIn.ts`), to the profile step while it has
- * no name. A recovery link goes to `next` or the reset form, an email change to `next` or the app.
+ * no name. A recovery link goes to `next` or the reset form; any other link (an email change, a
+ * magic link, an invite) to `next` or the app. A refused link offers what fits its type: a
+ * recovery link a new reset link, a sign-up link to log in or sign up again, any other to log in.
  */
 import React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -18,12 +20,19 @@ import './AuthConfirm.scss';
 
 const SIGNUP_TYPES: ReadonlySet<string> = new Set(['email', 'signup']);
 
+type LinkKind = 'signup' | 'recovery' | 'other';
+
+function linkKind(type: string | null): LinkKind {
+  if (type && SIGNUP_TYPES.has(type)) return 'signup';
+  return type === 'recovery' ? 'recovery' : 'other';
+}
+
 const AuthConfirm: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [status, setStatus] = React.useState('Confirming your link…');
   const [error, setError] = React.useState('');
-  const isSignUp = SIGNUP_TYPES.has(searchParams.get('type') ?? '');
+  const kind = linkKind(searchParams.get('type'));
 
   React.useEffect(() => {
     // Supabase Site URL may include /auth/confirm, producing a doubled path in
@@ -43,9 +52,10 @@ const AuthConfirm: React.FC = () => {
     const confirm = async () => {
       const tokenHash = searchParams.get('token_hash');
       const type = searchParams.get('type') as EmailOtpType | null;
-      // A confirmed email change lands in the app (the backend mirrors the new address
-      // on the next profile read); every other link is a password reset.
-      const next = searchParams.get('next') || (type === 'email_change' ? '/app/home' : '/reset-password');
+      // A recovery link opens the reset form. Any other link lands in the app: after an email
+      // change the backend mirrors the new address on the next profile read. Sign-up links
+      // ignore `next` below.
+      const next = searchParams.get('next') || (type === 'recovery' ? '/reset-password' : '/app/home');
 
       if (!tokenHash || !type) {
         if (!cancelled) {
@@ -97,24 +107,7 @@ const AuthConfirm: React.FC = () => {
               <p className="authConfirm__error" role="alert">
                 {error}
               </p>
-              {isSignUp ? (
-                <>
-                  <button
-                    type="button"
-                    className="authConfirm__button"
-                    onClick={() => navigate('/login')}
-                  >
-                    Log in
-                  </button>
-                  <button
-                    type="button"
-                    className="authConfirm__link"
-                    onClick={() => navigate('/select')}
-                  >
-                    Sign up again
-                  </button>
-                </>
-              ) : (
+              {kind === 'recovery' ? (
                 <>
                   <button
                     type="button"
@@ -130,6 +123,25 @@ const AuthConfirm: React.FC = () => {
                   >
                     Back to login
                   </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="authConfirm__button"
+                    onClick={() => navigate('/login')}
+                  >
+                    Log in
+                  </button>
+                  {kind === 'signup' && (
+                    <button
+                      type="button"
+                      className="authConfirm__link"
+                      onClick={() => navigate('/select')}
+                    >
+                      Sign up again
+                    </button>
+                  )}
                 </>
               )}
             </>

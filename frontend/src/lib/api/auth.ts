@@ -22,6 +22,20 @@ export const authApi = {
   },
 
   /**
+   * Whether an account uses this email (no sign-in needed). Throws when the backend cannot answer,
+   * so the caller does not mistake a failure for "no account".
+   */
+  checkUserExists: async (email: string): Promise<{ exists: boolean }> => {
+    const response = await fetch(`${API_BASE_URL}/api/check-user-exists`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    if (!response.ok) throw new Error('Unable to verify email. Please try again.');
+    return response.json();
+  },
+
+  /**
    * Create the profiles row for a newly-authenticated user.
    * The backend verifies that the JWT's ``sub`` matches ``userId`` in the
    * body, so the caller cannot provision a profile for someone else.

@@ -13,7 +13,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/auth';
-import { api, type ApiInstitution } from '@/lib/api';
+import { api, ApiError, type ApiInstitution } from '@/lib/api';
 import { fetchInstitutions } from '@/lib/institutions';
 import { isSchoolEmail } from '@/lib/schoolEmail';
 import { Alert } from '@/components/Alert/Alert';
@@ -39,6 +39,11 @@ const RESEND_WAIT_SECONDS = 60;
 /** Where the confirmation link returns when the dashboard's template is Supabase's default. */
 function confirmationRedirect(): string {
   return `${window.location.origin}/auth/callback?source=signup`;
+}
+
+/** create-user's answer when the profile row is already there, the only refusal sign-up accepts. */
+function isProfileAlreadyCreated(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 409 && err.detail === 'Profile already exists for this user';
 }
 
 /**
@@ -233,7 +238,11 @@ const SignUp: React.FC<SignUpProps> = ({ userType, embedded = false, onAccountCr
         return;
       }
 
-      // Sync with Backend
+      // Create the profile row. "Profile already exists" means the sign-up trigger made the row
+      // first and create-user has filled in what it adds (the school email): that is success.
+      // Any other refusal (a token and body that disagree, a school email another account
+      // holds, a server failure) stops here with the backend's reason, so nobody goes on to the
+      // details step with a profile that may be incomplete.
       try {
         await api.createUser({
           userId: data.user.id,
@@ -241,8 +250,7 @@ const SignUp: React.FC<SignUpProps> = ({ userType, embedded = false, onAccountCr
           userType: userType || 'student',
         });
       } catch (syncError) {
-        // 409 means the DB trigger already created the profile row — treat as success.
-        console.error('Failed to sync user to database, but auth succeeded', syncError);
+        if (!isProfileAlreadyCreated(syncError)) throw syncError;
       }
 
       if (onAccountCreated) {
@@ -323,7 +331,7 @@ const SignUp: React.FC<SignUpProps> = ({ userType, embedded = false, onAccountCr
         {/* Registration Form */}
         <form onSubmit={handleSubmit} className="signupForm">
           {/* Error Message Display */}
-          {error && <div className="error">{error}</div>}
+          {error && <div className="error" role="alert">{error}</div>}
 
           {/* Email Input Field */}
           <div className="formGroup">
