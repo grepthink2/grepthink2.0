@@ -587,6 +587,12 @@
     right: 2px;
     bottom: auto;
     width: 214px;
+    padding-inline: 14px;
+
+    // Tighter than beside the headline, so the longest team name and its badge fit the card.
+    .float-card__row {
+      gap: 7px;
+    }
   }
 }
 
