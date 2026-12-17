@@ -3,7 +3,7 @@
  * request it sends, and how a slot reads in the viewer's zone with the campus time beside it.
  */
 import type { ApiOfficeHours, ApiOfficeHoursOccurrence, ApiWeekday, OfficeHoursInput } from '@/lib/api';
-import { dayKey, fmtTimeRange, zoneDiffers, zoneLabel } from '@features/schedule/scheduleModel';
+import { dayKey, fmtTime, fmtTimeRange, zoneDiffers, zoneLabel } from '@features/schedule/scheduleModel';
 
 export const LOCATION_MAX = 120;
 export const ZOOM_URL_MAX = 500;
@@ -138,8 +138,20 @@ export function changesOf(slot: ApiOfficeHours, form: OfficeHoursForm): Partial<
   return out;
 }
 
-const weekdayIn = (iso: string, zone: string): string =>
-  new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'long' }).format(new Date(iso));
+/** One formatter per zone and pattern, made the first time it is asked for: a render reads the same few. */
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+function dayFormat(zone: string, pattern: 'weekday' | 'date'): Intl.DateTimeFormat {
+  const key = `${zone}|${pattern}`;
+  let format = dayFormats.get(key);
+  if (!format) {
+    const opts: Intl.DateTimeFormatOptions = pattern === 'weekday' ? { weekday: 'long' } : { weekday: 'short', month: 'short', day: 'numeric' };
+    format = new Intl.DateTimeFormat('en-US', { timeZone: zone, ...opts });
+    dayFormats.set(key, format);
+  }
+  return format;
+}
+
+const weekdayIn = (iso: string, zone: string): string => dayFormat(zone, 'weekday').format(new Date(iso));
 
 /** "1:00 PM" from 'HH:MM'. */
 function fmtClock(hhmm: string): string {
@@ -176,13 +188,12 @@ export function slotWhen(
   };
 }
 
-/** "Mon, Nov 16 · 1:00 PM" for a meeting on the cancel-dates list, in the viewer's zone. */
+/**
+ * "Mon, Nov 16 · 1:00 PM" for a meeting on the cancel-dates list, in the viewer's zone. The time is
+ * fmtTime's, which turns the narrow and no-break spaces Intl puts before AM/PM into plain ones.
+ */
 export function fmtOccurrence(startsAt: string, zone: string): string {
-  const day = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(startsAt));
-  const time = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' })
-    .format(new Date(startsAt))
-    .replace(/[  ]/g, ' ');
-  return `${day} · ${time}`;
+  return `${dayFormat(zone, 'date').format(new Date(startsAt))} · ${fmtTime(startsAt, zone)}`;
 }
 
 /** A failed request's words for the person: the backend's `detail` when it is text. */
