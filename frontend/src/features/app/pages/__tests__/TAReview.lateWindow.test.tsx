@@ -228,6 +228,20 @@ describe('TA Review — the late window form', () => {
     );
   });
 
+  it('shows the chosen time on the campus clock under the field when the school’s zone differs', async () => {
+    const user = userEvent.setup();
+    zones.school = 'Etc/GMT+10';
+    serve();
+    await renderPage();
+    await openForm(user);
+    await pickTime(user, new Date(2026, 10, 20), '23:59');
+
+    const chosen = new Date(2026, 10, 20, 23, 59);
+    expect(
+      within(formDialog()).getByText(`${formatInstantIn(chosen, 'Etc/GMT+10')} ${zoneLabel('Etc/GMT+10', chosen)} on campus`),
+    ).toBeInTheDocument();
+  });
+
   it('starts from the current window', async () => {
     const user = userEvent.setup();
     serve({ assignments: [TSR3_WINDOW] });

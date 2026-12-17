@@ -59,7 +59,8 @@ Read this before changing attendance, TA assignment, team meetings, final review
   has granted `can_extend_deadlines` may set it too, on TSR assignments, through
   `PUT /api/assignments/{id}/late-window`: the instructor from TA Management's switch, the TA from
   TA Review, whose window line ("Deadline … · Late submissions until …" or "No late window") and
-  "Accept late submissions…" dialog (`components/TAReview/LateWindowModal.tsx`) show for every TSR
+  "Accept late submissions…" dialog (`components/TAReview/LateWindowModal.tsx`, the campus time under
+  its picker when the zones differ) show for every TSR
   assignment of the class once the TA has the permission, teams or not. Reviewers see a `tsr.late`
   badge on a TSR submitted at or after `due_at` and `tsr.edited_late` on one saved again after it
   (any save after the deadline counts, a reviewer's correction too) (`TSRS/tsrLateStatus.ts`).

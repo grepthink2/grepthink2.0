@@ -242,6 +242,7 @@ const TAReview: React.FC = () => {
         <LateWindowModal
           open={lateWindowOpen}
           assignment={selectedAssignment}
+          schoolZone={schoolZone}
           onClose={() => setLateWindowOpen(false)}
           onSaved={replaceAssignment}
         />
