@@ -75,7 +75,7 @@ export interface ModalProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'
  * A caller's `aria-describedby` follows the subtitle in the description. Native props and `ref` reach
  * the sheet. Codebase-side: `ariaLabel` names a dialog with no title (as Drawer's does), and `bodyLabel`
  * (with `bodyRef`) makes the body a named, focusable scroll region with an inset focus ring, so a keyboard
- * user can scroll a long read (the What's new feed); both fold back into the design at its next round.
+ * user can scroll a long read (the What's new feed).
  */
 export function Modal({
   open = false, onClose, title, subtitle, children, footer, tabs, size = 'md', width, variant = 'form', tone = 'light',

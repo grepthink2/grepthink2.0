@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import './Toast.scss';
 
@@ -28,18 +28,29 @@ export function Toast({ variant = 'info', message, actionLabel, onAction, onDism
   const [leaving, setLeaving] = useState(false);
   const Icon = ICONS[v];
 
+  // A parent passes a new onDismiss on every render (ToastStack's arrow), so the timers read the
+  // latest one through a ref: a re-render never restarts the countdown.
+  const onDismissRef = useRef(onDismiss);
+  useEffect(() => {
+    onDismissRef.current = onDismiss;
+  });
+  const exitTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(exitTimer.current), []);
+
   const dismiss = useCallback(() => {
     setLeaving(true);
-    window.setTimeout(() => onDismiss?.(), EXIT_MS);
-  }, [onDismiss]);
+    window.clearTimeout(exitTimer.current);
+    exitTimer.current = window.setTimeout(() => onDismissRef.current?.(), EXIT_MS);
+  }, []);
 
+  const dismissible = !!onDismiss;
   useEffect(() => {
     // An error you can act on waits for the user; everything else fades out.
     const ms = duration !== undefined ? duration : v === 'error' ? (actionLabel ? 0 : 8000) : 5000;
-    if (!ms || !onDismiss) return;
+    if (!ms || !dismissible) return;
     const id = window.setTimeout(dismiss, ms);
     return () => window.clearTimeout(id);
-  }, [duration, v, actionLabel, dismiss, onDismiss]);
+  }, [duration, v, actionLabel, dismissible, dismiss]);
 
   return (
     <div
