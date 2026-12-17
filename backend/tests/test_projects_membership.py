@@ -1,10 +1,11 @@
 """Behaviour + round-trip budgets for project membership and role management.
 
-Replaces the MagicMock-chain tests in the former test_projects_instructor_add_member.py
-(BUG-1: membership pre-check scoped to the project; BUG-2: role change targets the
-target, demotion excludes the target) with the same guards run against the in-memory
-FakeSupabase, plus:
+Run against the in-memory FakeSupabase:
 
+- the instructor's add checks for an existing membership in that project only, so a
+  student on another team gets a new membership;
+- a role change updates the member it names, never the caller, and demoting the role's
+  previous holder leaves that member out;
 - `num_members` is derived from the real member rows after every write (no drift:
   removing a non-member no longer decrements the counter);
 - role changes demote the previous holder with ONE update instead of one per row;
@@ -129,7 +130,7 @@ def db(monkeypatch):
         notifications=[],
         relations=RELATIONS,
     )
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
+    monkeypatch.setattr("app.core.db.service_client", fake)
     return fake
 
 
@@ -161,7 +162,7 @@ def test_instructor_adds_member_keeps_role_when_scrum_master_exists(db):
 
 
 def test_precheck_is_scoped_to_the_project(db):
-    """BUG-1 regression: S1 is a member of P1 only, so adding S1 to P2 is a NEW membership."""
+    """S1 is a member of P1 only, so adding S1 to P2 is a NEW membership."""
     out = projects.instructor_add_member(P2, INSTR, S1, role="member")
     assert out == {"project_id": P2, "user_id": S1, "role": "member"}
     assert S1 in _members(db, P2)
@@ -169,7 +170,7 @@ def test_precheck_is_scoped_to_the_project(db):
 
 
 def test_role_change_targets_the_target_not_the_requester(db):
-    """BUG-2 regression."""
+    """The instructor names S2 an admin: S2's row changes, and the instructor gets none."""
     out = projects.instructor_add_member(P1, INSTR, S2, role="admin")
     assert out == {"project_id": P1, "user_id": S2, "role": "admin"}
     assert _members(db, P1) == {S1: "product owner", S2: "admin"}

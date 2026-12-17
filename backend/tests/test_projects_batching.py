@@ -197,10 +197,7 @@ def db(monkeypatch):
         notifications=[],
         relations=RELATIONS,
     )
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
-    # notify_join_request / notify_join_request_rejected talk through the
-    # notifications module's own client; keep them on the double too.
-    monkeypatch.setattr("app.notifications.controller.service_client", fake, raising=False)
+    monkeypatch.setattr("app.core.db.service_client", fake)
     return fake
 
 
@@ -213,7 +210,7 @@ def waves(monkeypatch):
         sizes.append(len(jobs))
         return fan_out(jobs)
 
-    monkeypatch.setattr(projects, "fan_out", recording, raising=False)
+    monkeypatch.setattr(projects, "fan_out", recording)
     return sizes
 
 
@@ -266,11 +263,11 @@ def test_only_the_class_instructor_sees_a_projects_sentiment(db, with_ta, viewer
     assert projects.get_project_by_id(P1, viewer)["sentiment"] == sentiment
 
 
+# A caller in no class, another class's instructor and a missing project are pinned in
+# test_authz_status_policy.py; these are callers enrolled in, or teaching, a different class.
 @pytest.mark.parametrize(
     ("pid", "viewer"),
     [
-        (P1, OUTSIDER),  # in no class
-        (P1, OTHER_INSTR),  # an instructor account, of another class
         (P3, S6),  # enrolled in CLASS only, reading a project of OTHER_CLASS
         (P3, INSTR),  # CLASS's instructor, reading a project of OTHER_CLASS
     ],
@@ -284,14 +281,6 @@ def test_project_by_id_follows_the_class_not_the_team(db):
     enrollments = db.rows("class_enrollments")
     enrollments[:] = [e for e in enrollments if (e["class_id"], e["user_id"]) != (CLASS, S1)]
     assert _denied(projects.get_project_by_id, P1, S1) == (403, NOT_CLASS_MEMBER)
-
-
-def test_project_by_id_answers_a_missing_project_before_access(db):
-    for viewer in (S1, OUTSIDER):
-        assert _denied(projects.get_project_by_id, "no-such-project", viewer) == (
-            404,
-            "Project not found",
-        )
 
 
 def test_project_by_id_budget(db, waves):

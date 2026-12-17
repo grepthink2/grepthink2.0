@@ -8,6 +8,10 @@ but still has a DM with ``S3``.
 
 from __future__ import annotations
 
+import pytest
+
+from app.core import db as core_db
+from app.core.db import fan_out
 from app.limiter import limiter
 from app.search import controller, views
 from tests.conftest import make_token
@@ -418,8 +422,23 @@ def world() -> FakeSupabase:
 
 def index_for(monkeypatch, caller: str) -> tuple[list[dict], FakeSupabase]:
     fake = world()
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
+    monkeypatch.setattr("app.core.db.service_client", fake)
     return controller.build_index(caller)["items"], fake
+
+
+@pytest.fixture
+def waves(monkeypatch) -> list[tuple[int, int]]:
+    """Each ``fan_out`` wave build_index issues, in order: (jobs, round trips run inside it)."""
+    seen: list[tuple[int, int]] = []
+
+    def recording(jobs):
+        before = core_db.service_client.executes
+        out = fan_out(jobs)
+        seen.append((len(jobs), core_db.service_client.executes - before))
+        return out
+
+    monkeypatch.setattr(controller, "fan_out", recording)
+    return seen
 
 
 def summary(items: list[dict]) -> dict:
@@ -488,7 +507,7 @@ EXPECTED_STUDENT = {
 }
 
 
-def test_student_sees_own_work_and_class_only_in_two_waves(monkeypatch):
+def test_student_sees_own_work_and_class_only_in_two_waves(monkeypatch, waves):
     items, fake = index_for(monkeypatch, UID)
 
     # Nothing from Beta; not t3/t6/t7 or st3/st6/st7 (someone else's, or on a board UID cannot
@@ -511,12 +530,16 @@ def test_student_sees_own_work_and_class_only_in_two_waves(monkeypatch):
     assert by_id(items, "c-team")["last_message_at"] == "2026-10-08T17:00:00Z"
     assert by_id(items, "a1")["due_at"] == "2026-10-12"
     assert by_id(items, ALPHA)["class_id"] == ALPHA
-    assert fake.executes <= 8
+    # Two concurrent waves, about two round trips of latency: every read ran inside one, and
+    # none ran more reads than it had jobs.
+    assert len(waves) == 2, waves
+    assert all(ran <= jobs for jobs, ran in waves), waves
+    assert fake.executes == sum(ran for _, ran in waves) <= 8, waves
 
 
 def test_route_returns_the_index(client, monkeypatch):
     fake = world()
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
+    monkeypatch.setattr("app.core.db.service_client", fake)
     headers = {"Authorization": f"Bearer {make_token(sub=NOBODY)}"}
 
     res = client.get("/api/search/index", headers=headers)
@@ -546,7 +569,7 @@ def test_the_index_is_rate_limited_per_signed_in_user():
 def test_one_users_searches_never_use_up_another_users_limit(client, monkeypatch):
     # On Vercel every caller arrives from the proxy's address, so a limit keyed by address would
     # be one bucket for everybody: one busy user would lock the rest out of search.
-    monkeypatch.setattr("app.core.db.service_client", world(), raising=False)
+    monkeypatch.setattr("app.core.db.service_client", world())
     student = {"Authorization": f"Bearer {make_token(sub=UID)}"}
     classmate = {"Authorization": f"Bearer {make_token(sub=S2)}"}
     limiter.reset()
@@ -647,14 +670,18 @@ def test_class_without_term_shows_its_description(monkeypatch):
     assert fake.executes <= 8
 
 
-def test_a_caller_in_no_class_keeps_only_their_conversations_after_one_wave(monkeypatch):
+def test_a_caller_in_no_class_keeps_only_their_conversations_after_one_wave(monkeypatch, waves):
     items, fake = index_for(monkeypatch, NOBODY)
 
     # The DM stays (the inbox does not depend on a shared class); nobody else can be reached.
     assert summary(items) == {
         ("conversation", "c-old"): ("Priya Raman", "Direct message", "/app/messages/c-old")
     }
-    assert fake.executes <= 5  # wave 2 has nothing to ask for
+    # build_index still calls fan_out a second time, but with no class or story ids every job
+    # in it skips its read: all the round trips ran in the first wave.
+    [(_, first), (_, second)] = waves
+    assert second == 0, waves
+    assert fake.executes == first <= 5, waves
 
 
 def test_a_class_name_shared_by_two_classes_appears_once_in_a_subtitle():

@@ -3,7 +3,7 @@
 Before: ``create_class`` probed up to five generated course codes one query at a
 time, and the student class list read the enrollments, then the instructors'
 profiles, then the enrollment counts, and emitted ``instructor_email`` although
-the frontend reads ``teacher_email`` (decision D9), so students never saw it.
+the frontend reads ``teacher_email``, so students never saw it.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def create_db(monkeypatch):
         ],
         assignments=[],
     )
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
+    monkeypatch.setattr("app.core.db.service_client", fake)
     monkeypatch.setattr(classes, "upload_class_banner", lambda client, class_id: BANNER)
     return fake
 
@@ -257,7 +257,7 @@ def instructor_route_db(monkeypatch):
     ``controller.create_class`` call is mocked, so no ``classes``/``assignments`` tables
     are needed here."""
     fake = FakeSupabase(profiles=[{"id": ROUTE_INSTR, "email": "r@ucsc.edu", "role": "instructor"}])
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
+    monkeypatch.setattr("app.core.db.service_client", fake)
     return fake
 
 
@@ -399,7 +399,7 @@ def list_db(monkeypatch):
             ("classes", "profiles!classes_created_by_fkey"): ("created_by", "id", False),
         },
     )
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
+    monkeypatch.setattr("app.core.db.service_client", fake)
     return fake
 
 
