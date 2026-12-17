@@ -6,7 +6,7 @@ import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class CreateAssignmentRequest(BaseModel):
@@ -50,9 +50,12 @@ class SetLateWindowRequest(BaseModel):
 
 
 class UpdateTSREntryRequest(BaseModel):
-    """Request model for updating the editable fields of a TSR linked to an assignment."""
+    """Request model for updating the editable fields of a TSR linked to an assignment.
 
-    percent_contribution: int | None = None
+    ``percent_contribution`` is a percentage from 0 to 100; outside it is a 422.
+    """
+
+    percent_contribution: int | None = Field(default=None, ge=0, le=100)
     positive_feedback: str | None = None
     constructive_feedback: str | None = None
     scrum_master_tickets: str | None = None
