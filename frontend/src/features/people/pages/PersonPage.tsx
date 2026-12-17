@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Eye, LockKeyhole } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { Button } from '@components/Button/Button';
@@ -57,9 +57,11 @@ export default function PersonPage() {
   const outcome = answer?.asked === asked ? answer.outcome : null;
 
   // Your own page sits behind Settings while you edit. When a save lands, ask again and swap the
-  // answer in: no skeleton, and a failure leaves the page as it is.
+  // answer in: no skeleton, and a failure leaves the page as it is. A layout effect subscribes in
+  // the same commit that shows the page, so the page is listening whenever it is on screen; a
+  // passive effect runs later, and a save announced in between would go unheard.
   const isSelf = outcome?.kind === 'ready' && outcome.profile.is_self;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isSelf) return;
     let left = false;
     const askAgain = () => {
