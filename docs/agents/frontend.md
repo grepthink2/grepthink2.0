@@ -90,7 +90,7 @@ design copies. In `frontend/`:
   published: `README.md` (the brand book, below), `tokens.json`, `tokens.css` (tokens.json compiled
   as the format lays it out), `components/bundle.js` (the kit, its hooks and helpers, and `Icon`, as one
   classic script assigning `window.GrepThinkDesignSystem_36e7e3` for a page that supplies React 18),
-  `bundle.css`, `index.d.ts`, React and React DOM 18.3.1 under `components/lib/`, and each card's guide
+  `components/bundle.css`, `components/index.d.ts`, React and React DOM 18.3.1 under `components/lib/`, and each card's guide
   and preview, plus `.design-system/report.json` and a summary (the tokens kept in `bundle.css` and why).
   The bundle's `@ds-bundle` header names only the cards, the components with a guide and a preview: the
   page draws a card for every name in it. Companions, hooks and helpers stay on the namespace and in
@@ -116,7 +116,7 @@ one other, and the base layer's scope follows whatever the compiled CSS uses.
 
 ### Guides and previews
 
-Every folder of `src/components/` (but `ErrorBoundary`, `hooks`, `icons` and `__tests__`), and Icon in
+Every folder of `src/components/` (but `ErrorBoundary`, `hooks` and `icons`), and Icon in
 `design-system/runtime/`, carries two files beside the component, published as
 `components/<Name>/README.md` and `components/<Name>/preview.html`:
 
@@ -198,8 +198,8 @@ Artifact tool, from a clean checkout of `beta` or `main` unless the maintainer s
 5. Read `_files.json` again and compare each built file's sha256, then open the page: no card says
    "No preview yet". Report what changed, by path, and the commit published.
 
-A sync owns `README.md`, `tokens.json`, `tokens.css`, `components/bundle.js`, `bundle.css`,
-`index.d.ts`, `components/lib/**`, `components/<Name>/**` for the cards (the Email cards too), and those
+A sync owns `README.md`, `tokens.json`, `tokens.css`, `components/bundle.js`, `components/bundle.css`,
+`components/index.d.ts`, `components/lib/**`, `components/<Name>/**` for the cards (the Email cards too), and those
 keys of the index.
 It leaves everything else as it is: `archived/`, `assets/`, `explorations/`, `uploads/`,
 `design_handoff_*/`, `PORTING.md`, and the `api/` cards the page wrote while it was editable.

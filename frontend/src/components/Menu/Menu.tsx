@@ -9,6 +9,10 @@ const ITEMS = [
 ].join(', ');
 
 export interface MenuProps extends Omit<HTMLAttributes<HTMLDivElement>, 'autoFocus'> {
+  /**
+   * Not called by the menu. Esc belongs to the Popover around it, which takes the key first and
+   * calls its own `onClose`; give that one whatever closing the menu should do.
+   */
   onClose?: () => void;
   ariaLabel: string;
   /**
@@ -21,9 +25,10 @@ export interface MenuProps extends Omit<HTMLAttributes<HTMLDivElement>, 'autoFoc
 
 /**
  * Action list inside a Popover, ported from design/components/feedback/Menu.jsx. Dense
- * 32px rows (44 on phones), arrow-key navigation, Enter activates, Esc closes.
+ * 32px rows (44 on phones), arrow-key navigation, Enter activates; Esc closes the Popover.
  */
-export function Menu({ children, onClose, ariaLabel, autoFocus = false, className = '', ...rest }: MenuProps) {
+export function Menu({ children, onClose: _onClose, ariaLabel, autoFocus = false, className = '', ...rest }: MenuProps) {
+  // `onClose` is kept out of `rest` so it never lands on the div as a DOM `close` listener.
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -44,7 +49,6 @@ export function Menu({ children, onClose, ariaLabel, autoFocus = false, classNam
     else if (e.key === 'ArrowUp') { e.preventDefault(); (items[i - 1] ?? items[items.length - 1]).focus(); }
     else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); }
     else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
-    else if (e.key === 'Escape') { onClose?.(); }
   };
 
   return (

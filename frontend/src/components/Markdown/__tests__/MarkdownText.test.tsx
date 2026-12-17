@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import MarkdownText from '../Markdown/MarkdownText';
+import MarkdownText from '../MarkdownText';
 
 function renderMarkdown(markdown: string): HTMLElement {
   return render(<MarkdownText>{markdown}</MarkdownText>).container;
