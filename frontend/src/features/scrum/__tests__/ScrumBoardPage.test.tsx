@@ -100,26 +100,17 @@ const renderAt = (entry = '/app/projects/p1/board') =>
   );
 
 beforeEach(() => {
+  // Every mocked api method starts each test with no answer and no calls, so none leaks between tests.
+  vi.resetAllMocks();
   viewer.classRole = 'student';
-  vi.mocked(api.getScrumBoard).mockReset().mockResolvedValue(boardFixture());
-  vi.mocked(api.refreshScrumPrStates).mockReset().mockResolvedValue({ updated: {} });
-  vi.mocked(api.moveScrumTask).mockReset();
-  vi.mocked(api.updateStory).mockReset();
-  vi.mocked(api.createScrumTask).mockReset();
-  vi.mocked(api.createStory).mockReset();
-  vi.mocked(api.createSprint).mockReset();
-  vi.mocked(api.deleteScrumStory).mockReset();
-  vi.mocked(api.getScrumComments).mockReset().mockResolvedValue({ comments: [] });
-  vi.mocked(api.createScrumComment).mockReset();
-  vi.mocked(api.getScrumRepos).mockReset().mockResolvedValue({ repos: [] });
-  vi.mocked(api.addScrumRepo).mockReset();
-  vi.mocked(api.addTaskDependency).mockReset();
-  vi.mocked(api.removeTaskDependency).mockReset();
-  vi.mocked(api.setStoryOrder).mockReset();
+  vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture());
+  vi.mocked(api.refreshScrumPrStates).mockResolvedValue({ updated: {} });
+  vi.mocked(api.getScrumComments).mockResolvedValue({ comments: [] });
+  vi.mocked(api.getScrumRepos).mockResolvedValue({ repos: [] });
 });
 
 describe('ScrumBoardPage tabs', () => {
-  it('renders the full-width sub-views (L2), the documents among them', async () => {
+  it('renders the full-width sub-views, the documents among them', async () => {
     renderAt();
     await screen.findByRole('tab', { name: 'Board' });
     expect(BOARD_VIEWS).toEqual(['board', 'backlog', 'burnup', 'documents']);
@@ -343,7 +334,7 @@ describe('ScrumBoardPage story detail', () => {
   });
 });
 
-describe('ScrumBoardPage create story (F13)', () => {
+describe('ScrumBoardPage create story', () => {
   it('opens the editor from the header button', async () => {
     renderAt();
     await screen.findByText('Login flow');

@@ -36,6 +36,11 @@ Read this before changing `backend/app/scrum`, `backend/app/mcp`, `frontend/src/
   (`scrum.burnup.units_available`), else hours. Every write that moves either line takes a
   `sprint_burnup_days` snapshot in both units (`_snapshot_burnup_safe`), a task estimate edit or
   delete included; a story points edit takes none.
+- **A task's points are capped at what its story has left.** When the story has points, the task
+  editor (`TaskEditorModal`) disables every value above the story's points minus its other tasks'
+  points; a task being edited keeps its own points in that budget. Only the web client enforces it:
+  the board's task routes take any positive points, and `fill_board` only warns when a story's
+  tasks' points do not add up to its points.
 - **A team's move-in goes through `fill_board`.** While a board holds 3 stories or fewer with
   `user_stories.imported_at` NULL, the connector also takes done and in-progress tasks and stories in
   finished sprints, and marks every story it writes. `scrum_fill_board` dates the tasks' `task_moves` rows and
@@ -56,5 +61,8 @@ Read this before changing `backend/app/scrum`, `backend/app/mcp`, `frontend/src/
   app gets opaque tokens (hashed in `mcp_tokens`) that only `/mcp` accepts. A Supabase token in an app's
   hands could change the student's password through Supabase Auth, which nothing on our side can fence.
   Students end a grant in Settings → Connected apps. ⚠️ `/register` accepts any redirect URI for now: a
-  known safety issue to revisit. Supabase's own OAuth server stays off on every project: a token it
+  known safety issue to revisit. The SDK's OAuth endpoints are routed straight to the MCP app
+  (`MCP_PATHS` in `app/mcp/server.py`), with no slowapi limit on any of them. To keep the tables
+  small, `/register` deletes apps never used within a day, and both `/register` and `/authorize`
+  delete authorization requests past their `REQUEST_TTL` (`_drop_expired_requests`). Supabase's own OAuth server stays off on every project: a token it
   issued would carry the student's whole account, and nothing on our side can fence Supabase Auth.

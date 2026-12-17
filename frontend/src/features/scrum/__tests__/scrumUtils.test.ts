@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ApiBoardStatus, ApiScrumTask } from '@/lib/api';
 import { isBacklogStory } from '../utils/backlog';
 import { blockedMessage, blockers, isBlocked } from '../utils/dependencies';
@@ -200,9 +200,14 @@ describe('relativeTime', () => {
     expect(relativeTime(null)).toBe('');
     expect(relativeTime('not-a-date')).toBe('');
   });
-  it('renders an ago suffix', () => {
-    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-    expect(relativeTime(twoHoursAgo)).toMatch(/ago$/);
+  it('reads the time since in whole units, with an ago suffix', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-08-20T14:00:00Z'));
+      expect(relativeTime('2026-08-20T12:00:00Z')).toBe('2 hours ago');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
