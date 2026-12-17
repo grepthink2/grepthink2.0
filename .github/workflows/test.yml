@@ -52,8 +52,13 @@ jobs:
           else
             both
           fi
-          # Markdown never changes what a suite tests.
-          files=$(git diff --name-only "$range" | grep -v '\.md$' || true)
+          # Most Markdown changes nothing a suite tests, so it is left out. These files are checked:
+          # the kit's guides (src/components/<Name>/README.md, held to their previews by
+          # lint:design and published by design:build), the brand book and Icon's guide
+          # (design-system/), the release notes the app ships (src/features/releases/notes/), and
+          # what pytest compares: the generated Auth email templates' README.md
+          # (supabase/email-templates/) and the golden documents (backend/tests/fixtures/).
+          files=$(git diff --name-only "$range" | awk '!/\.md$/ || /^(frontend\/(src\/components|design-system|src\/features\/releases\/notes)|supabase\/email-templates|backend\/tests\/fixtures)\//' || true)
           printf 'Changed files:\n%s\n' "$files"
           if printf '%s\n' "$files" | grep -qE '^\.github/workflows/test\.yml$'; then both; fi
           fe=false; be=false

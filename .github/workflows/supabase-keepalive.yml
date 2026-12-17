@@ -41,9 +41,13 @@ jobs:
               echo "::error::Could not reach the project (network/DNS)."; exit 1; }
           echo "PostgREST responded $code"
           # This deliberately queries a real table so the request reaches
-          # Postgres. RLS is enabled with no policies, so anon gets an empty
-          # result — that is expected and still a database round trip. Any
-          # 2xx/4xx proves the project answered; 5xx or no response does not.
+          # Postgres. anon holds no privilege on any public table (the
+          # 2026-09-21 lock-down revoked them all), so Postgres refuses the
+          # SELECT with permission denied and PostgREST answers 401; RLS is
+          # never reached (profiles_select_own, own row by auth.uid() = id, is
+          # inert without a grant). That refusal still comes from Postgres, so
+          # it is a database round trip. Any 2xx/4xx proves the project
+          # answered; 5xx or no response does not.
           case "$code" in
             2*|4*) echo "Project is awake." ;;
             *) echo "::error::Unexpected status $code"; exit 1 ;;
