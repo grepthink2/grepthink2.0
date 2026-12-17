@@ -149,18 +149,32 @@ def get_class_access(
 ) -> ClassAccess | None:
     """How ``user_id`` relates to the class, or ``None`` when the class is missing.
 
-    At most two round trips (one for instructors).
+    The class and the caller's enrollment are read concurrently: two reads, the instructor's check
+    included, and one round trip of latency. Called from inside another :func:`fan_out` job, the
+    two run one after another (the class first), and the enrollment is not read when the class
+    turns out to be missing or the caller's own: two round trips for a member, one read for the
+    instructor. ``columns`` must include ``created_by``.
     """
-    row = load_class(client, class_id, columns)
+    known: dict = {}  # the class row, once read: the enrollment read is skipped when it decides
+
+    def read_class() -> dict | None:
+        known["class"] = load_class(client, class_id, columns)
+        return known["class"]
+
+    def read_enrollment_role() -> str | None:
+        if "class" in known:
+            row = known["class"]
+            if row is None or str(row.get("created_by")) == str(user_id):
+                return None  # unused: no class, or the instructor, who has no enrollment
+        return get_enrollment_role(client, class_id, user_id)
+
+    reads = fan_out({"class": read_class, "enrollment_role": read_enrollment_role})
+    row = reads["class"]
     if row is None:
         return None
     if str(row.get("created_by")) == str(user_id):
         return {"class": row, "is_instructor": True, "enrollment_role": None}
-    return {
-        "class": row,
-        "is_instructor": False,
-        "enrollment_role": get_enrollment_role(client, class_id, user_id),
-    }
+    return {"class": row, "is_instructor": False, "enrollment_role": reads["enrollment_role"]}
 
 
 def require_class_access(client, user_id, class_id, *, columns: str = CLASS_COLUMNS) -> ClassAccess:

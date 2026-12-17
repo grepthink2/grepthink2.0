@@ -339,10 +339,11 @@ def test_the_class_list_holds_every_teams_documents(db):
     }
     assert (rows[summary]["status"], rows[summary]["edited_since"]) == ("final", True)
     assert rows[early]["sprint_name"] == "Sprint 1"
-    assert db.executes <= 2  # the class, then the teams with their documents
+    # the class and the caller's enrollment together, then the teams with their documents
+    assert db.executes <= 3
 
 
-def test_a_class_ta_costs_one_more_read(db):
+def test_a_class_ta_costs_the_same_reads(db):
     add_document(db, "test_report")
     db.reset_counter()
     controller.list_class_documents(CLASS, TA)

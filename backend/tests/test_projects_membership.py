@@ -470,7 +470,7 @@ def test_update_project_reads_the_project_with_its_class_owner_in_one_round_trip
 # ------------------------------------------------------------ get_projects_for_user
 
 
-def test_class_projects_for_instructor_in_two_queries(db):
+def test_class_projects_for_instructor_in_three_queries(db):
     out = projects.get_projects_for_user(INSTR, CLASS)
     assert [p["id"] for p in out] == [P1, P2]  # created_at desc
     assert out[0] == {
@@ -481,7 +481,7 @@ def test_class_projects_for_instructor_in_two_queries(db):
         "member_count": 2,
         "user_role": None,
     }
-    assert db.executes <= 2
+    assert db.executes <= 3  # the class and the enrollment together, then the projects
 
 
 def test_class_projects_for_enrolled_student_carry_their_role(db):
