@@ -163,6 +163,9 @@ has as many evaluators as member rows, so a former member's rows can stand in fo
 who hasn't submitted; the function checks each member. The card's label "teams submitted" becomes
 "teams complete". The recent-assignments list shows complete teams over counted teams for a TSR.
 
+*Amendment, 2026-12-16:* the Modules page's own turn-in card (`AssignmentTurnInRate`) shows the
+same `teamsSubmitted`, so its label "Teams Submitted" becomes "Teams Complete" too.
+
 **D6. The responses page pages its rows and lists missing students by D2.**
 `_tsr_rows_for_assignment` reads through `paged()`, ordered by `id`, so the responses page
 (`get_instructor_tsr_overview`, for the instructor and the team's Meeting TA) and
@@ -315,6 +318,8 @@ No route is added or changed, so the client methods and the agent catalog stay a
 - `features/app/components/Dashboard/dashboardData.ts`: a TSR row's `submitted` is
   `teams_complete` (D5).
 - `features/app/pages/Dashboard.tsx`: "teams submitted" becomes "teams complete" (D5).
+- `features/app/components/Stats/AssignmentTurnInRate.tsx`: "Teams Submitted" becomes "Teams
+  Complete" (D5, amendment of 2026-12-16).
 
 ## 6. Tests
 
@@ -344,6 +349,7 @@ No route is added or changed, so the client methods and the agent catalog stay a
   - the narrow layout.
 - `dashboardData`: a TSR's `submitted` is `teams_complete`.
 - `Dashboard`: the turn-in card reads "teams complete".
+- `AssignmentTurnInRate`: the card reads "Teams Complete" (amendment of 2026-12-16).
 
 ## 7. Rollout
 
