@@ -1,5 +1,6 @@
 import React from 'react';
 import { SquarePen } from 'lucide-react';
+import type { TsrStats } from './submissionStats';
 import './AssignmentList.scss';
 
 export type AssignmentStatus = 'active' | 'draft' | 'closed';
@@ -21,6 +22,8 @@ export interface Assignment {
   hasTsrResponses?: boolean;
   /** True when at least one feedback response exists (instructor Modules list). */
   hasFeedbackResponses?: boolean;
+  /** A TSR's counts (instructor Modules list; missing for a TA or an older backend). */
+  tsrStats?: TsrStats;
   /** ISO instants from the backend (missing on older backends). */
   dueAt?: string | null;
   acceptUntil?: string | null;

@@ -83,4 +83,23 @@ describe('mapDashboardAssignment', () => {
     // ...and closed once the window has ended.
     expect(mapDashboardAssignment({ ...lateWindow, accept_until: '2026-10-19T06:59:00+00:00' }).status).toBe('closed');
   });
+
+  it('counts a TSR\'s complete teams as submitted', () => {
+    const tsr: ApiAssignment = {
+      id: 'assignment-2',
+      Title: 'Team Status Report 5',
+      open_date: '2026-10-20',
+      close_date: '2026-10-26',
+      status: 'publish',
+      class_id: 'class-1',
+      assignment_type: 'tsr',
+      teams_total: 22,
+      teams_complete: 11,
+      teams_partial: 10,
+    };
+
+    const row = mapDashboardAssignment(tsr);
+    expect(row.submitted).toBe(11);
+    expect(row.total).toBe(22);
+  });
 });
