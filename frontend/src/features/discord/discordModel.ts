@@ -4,12 +4,20 @@
  */
 import type { DiscordToggle } from '@/lib/api/types';
 
-/** The reminder kinds, in the card's order, each with when it is posted (the backend's fixed times). */
+/**
+ * The reminder kinds, in the card's order, each with when it is posted. The words repeat the "Due"
+ * column of "The windows" in docs/agents/discord.md (the backend's fixed times, in the school's zone):
+ * change both when a rule there changes. A deadline follows `outbox.reminders.remind_from`.
+ */
 export const TOGGLES: { key: DiscordToggle; label: string; when: string }[] = [
   { key: 'ta_meetings', label: 'TA meetings', when: '1 hour before' },
   { key: 'team_meetings', label: 'Team meetings', when: '1 hour before' },
   { key: 'final_review', label: 'Final review', when: 'The day before, and 1 hour before' },
-  { key: 'deadlines', label: 'Deadlines', when: '9 AM on the last day' },
+  {
+    key: 'deadlines',
+    label: 'Deadlines',
+    when: '9 AM campus time on the last day, or the day before for one closing before 11 AM',
+  },
   { key: 'sprints', label: 'Sprint start and end', when: '9 AM that day' },
 ];
 

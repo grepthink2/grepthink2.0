@@ -174,7 +174,7 @@ describe('DiscordCard — connected', () => {
       ['TA meetings', '1 hour before', true],
       ['Team meetings', '1 hour before', true],
       ['Final review', 'The day before, and 1 hour before', true],
-      ['Deadlines', '9 AM on the last day', true],
+      ['Deadlines', '9 AM campus time on the last day, or the day before for one closing before 11 AM', true],
       ['Sprint start and end', '9 AM that day', false],
     ] as const) {
       const control = screen.getByRole('switch', { name: label });
