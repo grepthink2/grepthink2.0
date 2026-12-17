@@ -1,10 +1,10 @@
-"""What an invite email is told about its class (``classes.controller._invite_email_context``)."""
+"""What an invite email is told about its class (``app.classes.invites.invite_email_context``)."""
 
 from __future__ import annotations
 
 import pytest
 
-from app.classes.controller import _invite_email_context, _term_label
+from app.classes.invites import invite_email_context, term_label
 from app.core.errors import DatabaseUnavailableError
 from app.institutions import controller as institutions
 from tests.conftest import UCSC_INSTITUTION
@@ -30,11 +30,11 @@ CLASS_ROW = {
     ],
 )
 def test_the_term_as_people_say_it(term, year, label):
-    assert _term_label({"term": term, "year": year}) == label
+    assert term_label({"term": term, "year": year}) == label
 
 
 def test_the_context_names_the_term_and_the_school():
-    assert _invite_email_context(CLASS_ROW) == {
+    assert invite_email_context(CLASS_ROW) == {
         "class_name": "CSE 115A",
         "course_code": "K7Q2MX",
         "instructor_name": "Dana Whitfield",
@@ -45,7 +45,7 @@ def test_the_context_names_the_term_and_the_school():
 
 def test_what_is_not_known_is_left_out():
     row = {**CLASS_ROW, "term": None, "year": None, "institution_id": None}
-    assert set(_invite_email_context(row)) == {"class_name", "course_code", "instructor_name"}
+    assert set(invite_email_context(row)) == {"class_name", "course_code", "instructor_name"}
 
 
 def test_a_schools_name():
@@ -61,4 +61,4 @@ def test_a_name_is_never_worth_failing_for(monkeypatch):
 
     monkeypatch.setattr(institutions, "load_institutions", unreadable)
     assert institutions.institution_name(UCSC_INSTITUTION["id"]) is None
-    assert "school_name" not in _invite_email_context(CLASS_ROW)
+    assert "school_name" not in invite_email_context(CLASS_ROW)

@@ -52,6 +52,7 @@ from app.assignments import deadlines
 from app.config import settings
 from app.core.db import fan_out, paged
 from app.institutions.controller import institution_timezone
+from app.notifications.controller import team_channel_name
 from app.outbox import controller as outbox
 from app.outbox.kinds import Skip
 from app.outbox.producing import chunks, due_to_run, is_daytime, memo, next_daytime
@@ -78,8 +79,6 @@ HOLD = timedelta(hours=1)
 COUNTED = ("pending", "sending", "sent")
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-#: What a team channel adds to its team's name, as the notifications list says it.
-_CHANNEL_SUFFIX = {"team_ta": "TAs", "team_instructor": "Instructor"}
 #: Each notification with its sender's name (notifications has two keys to profiles; the actor's
 #: is named), as the notifications list reads it.
 _NOTIFICATION_COLUMNS = (
@@ -345,13 +344,13 @@ def build_digests(
 
 def _conversation_name(conversation: Mapping[str, Any], user_id: str) -> str:
     """A conversation as its reader knows it: the other person's name for a direct message
-    (never their address), the team's name for a team channel."""
+    (never their address), the team's name for a team channel, as the bell names it
+    (``team_channel_name``), and "Your team" for a team with no name."""
     if conversation.get("type") == "dm":
         other = "b" if _key(conversation.get("user_a")) == user_id else "a"
         return profile_name(conversation.get(other)) or "Direct message"
-    team = (conversation.get("projects") or {}).get("name") or "Your team"
-    suffix = _CHANNEL_SUFFIX.get(conversation.get("type"))
-    return f"{team} · {suffix}" if suffix else team
+    team = (conversation.get("projects") or {}).get("name")
+    return team_channel_name(team, conversation.get("type"), fallback="Your team")
 
 
 # -- wording ---------------------------------------------------------------------------------

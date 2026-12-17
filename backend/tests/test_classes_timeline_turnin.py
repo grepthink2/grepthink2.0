@@ -13,11 +13,12 @@ Access codes and messages are pinned in test_classes_authz.py.
 from __future__ import annotations
 
 import datetime
-import types
 
 import pytest
 
+from app.assignments import deadlines
 from app.classes import controller as classes
+from app.institutions import controller as institutions
 from tests.fake_supabase import FakeSupabase
 
 INSTR = "instr"
@@ -207,22 +208,17 @@ def test_roster_timeline_of_an_empty_class(timeline_db):
 
 # ------------------------------------------------------------------ turn-in
 
-#: The day the turn-in tests run on, whatever the real date: ``turnin_db`` makes it the
-#: controller's ``datetime.date.today()``.
+#: The day the turn-in tests run on, whatever the real date, in the class's school.
 TODAY = datetime.date(2026, 10, 7)
+#: CLASS's school, on UTC-8 all year.
+SCHOOL = "00000000-0000-4000-8000-0000000000f1"
+SCHOOL_TZ = datetime.timezone(datetime.timedelta(hours=-8))
 
 
-def _datetime_on(day: datetime.date) -> types.ModuleType:
-    """A copy of the ``datetime`` module whose ``date.today()`` answers ``day``."""
-
-    class PinnedDate(datetime.date):
-        @classmethod
-        def today(cls):
-            return day
-
-    module = types.ModuleType("datetime")
-    module.__dict__.update(vars(datetime), date=PinnedDate)
-    return module
+def _school_time(day: datetime.date, hour: int) -> datetime.datetime:
+    """``hour`` o'clock on ``day`` at CLASS's school, as a UTC instant."""
+    local = datetime.datetime(day.year, day.month, day.day, hour, tzinfo=SCHOOL_TZ)
+    return local.astimezone(datetime.UTC)
 
 
 def _day(offset: int) -> str:
@@ -269,9 +265,12 @@ def _tsr_submission_stats(params: dict) -> list[dict]:
 @pytest.fixture
 def turnin_db(monkeypatch):
     """TSR 2 is open today; TSR 1 has closed and TSR 3 opens later. The counts come from the
-    stats function (``TURNIN_STATS``)."""
+    stats function (``TURNIN_STATS``). The clock is 7 PM today at the school (``Etc/GMT+8``),
+    which is already tomorrow in UTC."""
+    school = {"id": SCHOOL, "name": "Test U", "timezone": "Etc/GMT+8", "email_domains": []}
+    monkeypatch.setattr(institutions, "_cache", (float("inf"), [school]))
     fake = FakeSupabase(
-        classes=[{"id": CLASS, "created_by": INSTR}],
+        classes=[{"id": CLASS, "created_by": INSTR, "institution_id": SCHOOL}],
         assignments=[
             _assignment("a-past", "TSR 1", -30, -23),
             _assignment("a-cur", "TSR 2", -1, 2),
@@ -283,8 +282,7 @@ def turnin_db(monkeypatch):
         relations=RELATIONS,
     )
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
-    # Turn-in stats reads the host's date (datetime.date.today()), not deadlines.now_utc.
-    monkeypatch.setattr(classes, "datetime", _datetime_on(TODAY))
+    monkeypatch.setattr(deadlines, "now_utc", lambda: _school_time(TODAY, 19))
     return fake
 
 
@@ -324,6 +322,20 @@ def test_turn_in_stats_pick_the_next_then_the_latest_tsr(turnin_db):
     assert classes.get_class_turn_in_stats(CLASS, INSTR) == _stats(0, 0, 0, 3, "TSR 3", _day(9))
     rows[:] = [a for a in rows if a["id"] != "a-next"]
     assert classes.get_class_turn_in_stats(CLASS, INSTR) == _stats(33, 1, 0, 3, "TSR 1", _day(-23))
+
+
+def test_turn_in_stats_move_on_at_the_schools_midnight_not_utcs(turnin_db, monkeypatch):
+    # TSR 2 is due today and TSR 3 opens tomorrow. At 7 PM at the school it is already
+    # tomorrow in UTC, and the school's day still holds TSR 2.
+    turnin_db.rows("assignments")[:] = [
+        _assignment("a-cur", "TSR 2", -3, 0),
+        _assignment("a-next", "TSR 3", 1, 4),
+    ]
+    assert classes.get_class_turn_in_stats(CLASS, INSTR) == _stats(33, 1, 1, 3, "TSR 2", _day(0))
+
+    tomorrow = TODAY + datetime.timedelta(days=1)
+    monkeypatch.setattr(deadlines, "now_utc", lambda: _school_time(tomorrow, 1))
+    assert classes.get_class_turn_in_stats(CLASS, INSTR) == _stats(0, 0, 0, 3, "TSR 3", _day(4))
 
 
 def test_turn_in_stats_without_a_published_tsr(turnin_db):

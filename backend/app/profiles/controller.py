@@ -474,12 +474,13 @@ def send_edu_verification(user_id: str, edu_email: str) -> dict:
         _forget_pending(client, user_id)
         # A misconfigured provider (a bad key) while students verify has to reach Sentry: it is
         # user-driven, so it shows the moment it starts, and low volume, so it cannot flood.
-        # An outage or a rejected address is only worth a warning.
+        # An outage or a rejected address is only worth a warning. The error's type, not its
+        # text: a provider's message can quote the address.
         logger.log(
             logging.ERROR if isinstance(exc, EmailMisconfiguredError) else logging.WARNING,
             "edu_verification: email delivery failed | user_id=%s err=%s",
             user_id,
-            exc,
+            type(exc).__name__,
         )
         # Only a permanent failure points at the address; the rest (an outage, our own settings)
         # are not the user's to fix, so they are told to try again.
@@ -492,7 +493,7 @@ def send_edu_verification(user_id: str, edu_email: str) -> dict:
             ),
         ) from exc
 
-    logger.info("edu_verification: code sent | user_id=%s email=%s", user_id, email)
+    logger.info("edu_verification: code sent | user_id=%s", user_id)
     return {"delivery": "email"}
 
 
@@ -581,5 +582,5 @@ def verify_edu_email(user_id: str, edu_email: str, code: str) -> dict:
 
     profile = get_profile(user_id)
     _refresh_completion_reminder(user_id, profile)
-    logger.info("edu_verification: verified and saved | user_id=%s email=%s", user_id, email)
+    logger.info("edu_verification: verified and saved | user_id=%s", user_id)
     return profile
