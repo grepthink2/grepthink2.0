@@ -206,6 +206,27 @@ describe('PersonPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Bo Park' })).toBeInTheDocument();
   });
 
+  it('your own page listens from the moment it shows', async () => {
+    getPersonProfile
+      .mockResolvedValueOnce(bo({ is_self: true }))
+      .mockResolvedValueOnce(bo({ is_self: true }, { github: 'bopark-new' }));
+    // The save is announced at the first moment the page is on screen, before anything that runs
+    // after the page shows has had a turn.
+    const announce = new MutationObserver(() => {
+      if (!document.querySelector('.gt-profile:not([aria-busy])')) return;
+      announce.disconnect();
+      window.dispatchEvent(new Event(PROFILE_SAVED_EVENT));
+    });
+    announce.observe(document.body, { childList: true, subtree: true, attributes: true });
+    try {
+      show();
+      expect(await screen.findByRole('link', { name: 'github.com/bopark-new' })).toBeInTheDocument();
+      expect(getPersonProfile).toHaveBeenCalledTimes(2);
+    } finally {
+      announce.disconnect();
+    }
+  });
+
   it('someone else\'s page does not ask again when you save your own profile', async () => {
     getPersonProfile.mockResolvedValue(bo());
     show();
