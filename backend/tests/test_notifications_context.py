@@ -10,7 +10,7 @@ name or "Someone", never an email. A writer that fails never raises to the reque
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -252,6 +252,43 @@ def test_a_member_with_no_name_who_left_is_someone(monkeypatch):
     assert row["body"] == 'A student has left "Trailhead" to join "Night Owls".'
 
 
+def test_a_dropped_student_removed_from_a_team_is_told_to_the_teammates_who_stay(monkeypatch):
+    db = _install(monkeypatch)
+    notifications.notify_members_of_dropped_students(
+        class_id=CLASS,
+        removals=[
+            {
+                "project_id": TEAM,
+                "project_name": "Trailhead",
+                "student_id": DIEGO,
+                "student_name": "Diego Ramos",
+                "recipient_ids": [OWNER, SAM],
+            },
+            {
+                "project_id": TEAM,
+                "project_name": "Trailhead",
+                "student_id": NONAME,
+                "student_name": None,
+                "recipient_ids": [OWNER],
+            },
+        ],
+    )
+    rows = db.rows("notifications")
+    assert [(row["user_id"], row["title"], row["actor_id"]) for row in rows] == [
+        (OWNER, "Diego Ramos was removed from Trailhead", DIEGO),
+        (SAM, "Diego Ramos was removed from Trailhead", DIEGO),
+        (OWNER, "Someone was removed from Trailhead", NONAME),
+    ]
+    where = {(row["type"], row["class_id"], row["project_id"], row["entity_id"]) for row in rows}
+    assert where == {("member_removed", CLASS, TEAM, TEAM)}
+    assert [row["body"] for row in rows] == [
+        'Diego Ramos has dropped the course and was removed from "Trailhead".',
+        'Diego Ramos has dropped the course and was removed from "Trailhead".',
+        'A student has dropped the course and was removed from "Trailhead".',
+    ]
+    assert db.executes == 1  # one insert for every removal
+
+
 def test_a_document_handed_in_names_the_team_the_document_and_who_handed_it_in(monkeypatch):
     db = _install(monkeypatch)
     notifications.notify_document_finalized(
@@ -326,6 +363,150 @@ def test_the_profile_reminder_records_nothing_else(monkeypatch):
         "project_id": None,
         "actor_id": None,
     }
+
+
+# ------------------------------------------------------- the profile reminder's cooldown
+
+NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
+
+
+def _profile_reminder(row_id: str, created_at: str, read_at: datetime | None) -> dict:
+    return {
+        "id": row_id,
+        "user_id": SAM,
+        "type": "complete_profile",
+        "title": "Complete your profile",
+        "body": "Please add your first name in Settings to finish setting up your account.",
+        "entity_type": "profile",
+        "entity_id": SAM,
+        "read_at": read_at.isoformat() if read_at else None,
+        "created_at": created_at,
+    }
+
+
+def _dismissed_reminder_world(monkeypatch, minutes_ago: int) -> FakeSupabase:
+    """SAM has no name yet and dismissed the reminder ``minutes_ago``; an older duplicate of it
+    is still there. The module's clock reads ``NOW``."""
+    db = _install(
+        monkeypatch,
+        profiles=[{"id": SAM, "email": "sam@gmail.com"}],
+        classes=[],
+        notifications=[
+            _profile_reminder("n-dup", "2026-11-01T10:00:00+00:00", None),
+            _profile_reminder(
+                "n-profile", "2026-11-20T10:00:00+00:00", NOW - timedelta(minutes=minutes_ago)
+            ),
+        ],
+    )
+    monkeypatch.setattr(notifications, "_now", lambda: NOW)
+    return db
+
+
+def test_a_profile_reminder_dismissed_four_minutes_ago_stays_read(monkeypatch):
+    db = _dismissed_reminder_world(monkeypatch, minutes_ago=4)
+    notifications.ensure_profile_completion_notification(SAM)
+    [row] = db.rows("notifications")  # the duplicate is gone
+    assert row["id"] == "n-profile"
+    assert row["read_at"] == (NOW - timedelta(minutes=4)).isoformat()
+    assert row["created_at"] == "2026-11-20T10:00:00+00:00"
+
+
+def test_a_profile_reminder_dismissed_six_minutes_ago_comes_back(monkeypatch):
+    db = _dismissed_reminder_world(monkeypatch, minutes_ago=6)
+    notifications.ensure_profile_completion_notification(SAM)
+    [row] = db.rows("notifications")  # the duplicate is gone
+    assert (row["id"], row["read_at"]) == ("n-profile", None)
+    assert row["created_at"] == NOW.isoformat()  # stamped by the module's clock
+    assert row["body"] == (
+        "Please add your first name and last name in Settings to finish setting up your account."
+    )
+
+
+# ---------------------------------------------------------------- the roster reminder
+
+C_NEW = "c1a55000-0000-4000-8000-0000000000a1"  # no roster, no reminder yet
+C_SAME = "c1a55000-0000-4000-8000-0000000000a2"  # no roster, its reminder up to date
+C_RENAMED = "c1a55000-0000-4000-8000-0000000000a3"  # no roster, its reminder names the old name
+C_ROSTER = "c1a55000-0000-4000-8000-0000000000a4"  # a roster now, its reminder still unread
+
+
+def _roster_body(name: str) -> str:
+    return f"Upload the roster for {name} so students can be matched to the official class list."
+
+
+def _roster_reminder(row_id: str, class_id: str, body: str) -> dict:
+    return {
+        "id": row_id,
+        "user_id": INSTR,
+        "type": "upload_roster",
+        "title": "Upload your class roster",
+        "body": body,
+        "entity_type": "class",
+        "entity_id": class_id,
+        "class_id": class_id,
+        "read_at": None,
+        "created_at": "2026-11-20T10:00:00+00:00",
+    }
+
+
+_INSTR_CLASSES = [
+    {"id": C_NEW, "name": "CSE 115A"},
+    {"id": C_SAME, "name": "CSE 115B"},
+    {"id": C_RENAMED, "name": "CSE 115C"},
+    {"id": C_ROSTER, "name": "CSE 115D"},
+]
+
+
+def _roster_world(monkeypatch) -> FakeSupabase:
+    db = _install(
+        monkeypatch,
+        roster_entries=[{"id": "r1", "course_id": C_ROSTER, "email": "s@ucsc.edu"}],
+        notifications=[
+            _roster_reminder("n-same", C_SAME, _roster_body("CSE 115B")),
+            _roster_reminder("n-renamed", C_RENAMED, _roster_body("CSE 115 old")),
+            _roster_reminder("n-roster", C_ROSTER, _roster_body("CSE 115D")),
+        ],
+    )
+    monkeypatch.setattr(notifications, "_now", lambda: NOW)
+    return db
+
+
+def _writes(db: FakeSupabase) -> list[str]:
+    return [q["op"] for q in db.queries if q["table"] == "notifications" and q["op"] != "select"]
+
+
+def test_the_roster_reminder_reads_once_and_writes_only_what_differs(monkeypatch):
+    db = _roster_world(monkeypatch)
+    notifications.ensure_roster_upload_notifications(INSTR, classes=_INSTR_CLASSES)
+    rows = {row["entity_id"]: row for row in db.rows("notifications")}
+    assert sorted(rows) == sorted([C_NEW, C_SAME, C_RENAMED, C_ROSTER])
+    assert (rows[C_NEW]["body"], rows[C_NEW]["class_id"]) == (_roster_body("CSE 115A"), C_NEW)
+    assert rows[C_NEW].get("read_at") is None
+    assert rows[C_SAME]["created_at"] == "2026-11-20T10:00:00+00:00"  # not written
+    renamed = rows[C_RENAMED]
+    assert (renamed["id"], renamed["body"]) == ("n-renamed", _roster_body("CSE 115C"))
+    assert renamed["created_at"] == NOW.isoformat()
+    assert rows[C_ROSTER]["read_at"] == NOW.isoformat()
+    # a roster read per class and the unread reminders, side by side; then one insert, the
+    # renamed class's update and one dismissal
+    assert db.executes == 4 + 1 + 3, db.queries
+    assert sorted(_writes(db)) == ["insert", "update", "update"]
+
+    db.reset_counter()
+    notifications.ensure_roster_upload_notifications(INSTR, classes=_INSTR_CLASSES)
+    assert _writes(db) == []  # all up to date: no write, so no realtime refetch
+    assert db.executes == 4 + 1
+
+
+def test_a_roster_reminder_read_as_it_is_rewritten_keeps_its_text(monkeypatch):
+    db = _roster_world(monkeypatch)
+    _read_after_the_lookup(db, monkeypatch)
+    renamed = [{"id": C_RENAMED, "name": "CSE 115C"}]
+    notifications.ensure_roster_upload_notifications(INSTR, classes=renamed)
+    mine = [row for row in db.rows("notifications") if row["entity_id"] == C_RENAMED]
+    read, unread = sorted(mine, key=lambda row: row.get("read_at") is None)
+    assert (read["id"], read["body"]) == ("n-renamed", _roster_body("CSE 115 old"))
+    assert (unread.get("read_at"), unread["body"]) == (None, _roster_body("CSE 115C"))
 
 
 def test_ids_are_written_as_text(monkeypatch):

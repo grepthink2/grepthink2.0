@@ -4,7 +4,7 @@ Before: ``bulk_invite_students`` read the class and the instructor's profile, th
 for every address looked the profile up by edu_email and again by email, checked
 the enrollment and inserted it on its own: 2 + up to 4 round trips per address.
 ``invite_student_to_class`` made 6. Both now plan their addresses the same way
-(``_plan_invites``) and send through the email outbox: one ``class_invite`` row per
+(``app.classes.invites.plan_invites``) and send through the email outbox: one ``class_invite`` row per
 email, inserted leased to the request, which sends it before answering. The outbox
 runs for real here, against FakeSupabase, with ``_Transport`` standing in for the
 mail provider.
@@ -23,6 +23,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.classes import controller as classes
+from app.classes import invites
 from app.config import settings
 from app.core.errors import DatabaseError, DatabaseUnavailableError
 from app.utils.email_transport import (
@@ -861,10 +862,10 @@ def test_manual_roster_add_matches_the_profile_with_one_lookup(db):
 
 def test_addresses_with_postgrest_reserved_characters_are_quoted_in_the_lookup():
     # Plain addresses go into the or=(...) filter as-is, like .in_() values.
-    assert classes._postgrest_value("s1@ucsc.edu") == "s1@ucsc.edu"
-    assert classes._postgrest_value("o'hara+tag@ucsc.edu") == "o'hara+tag@ucsc.edu"
+    assert invites.postgrest_value("s1@ucsc.edu") == "s1@ucsc.edu"
+    assert invites.postgrest_value("o'hara+tag@ucsc.edu") == "o'hara+tag@ucsc.edu"
     # A comma or parenthesis would split the list; quote, and escape " and \ inside.
-    assert classes._postgrest_value("a,b@ucsc.edu") == '"a,b@ucsc.edu"'
-    assert classes._postgrest_value("(x)@ucsc.edu") == '"(x)@ucsc.edu"'
-    assert classes._postgrest_value('say"hi"@ucsc.edu') == '"say\\"hi\\"@ucsc.edu"'
-    assert classes._postgrest_value("back\\slash@ucsc.edu") == '"back\\\\slash@ucsc.edu"'
+    assert invites.postgrest_value("a,b@ucsc.edu") == '"a,b@ucsc.edu"'
+    assert invites.postgrest_value("(x)@ucsc.edu") == '"(x)@ucsc.edu"'
+    assert invites.postgrest_value('say"hi"@ucsc.edu') == '"say\\"hi\\"@ucsc.edu"'
+    assert invites.postgrest_value("back\\slash@ucsc.edu") == '"back\\\\slash@ucsc.edu"'

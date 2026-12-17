@@ -47,7 +47,8 @@ ELEVATED_PROJECT_ROLES = ("owner", "product owner", "admin")
 
 
 def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
+    """``_now()`` as the text a timestamp column takes, so a patched clock stamps rows too."""
+    return _now().isoformat()
 
 
 def _client():
@@ -189,6 +190,38 @@ def notify_member_departure(
             for rid in recipient_ids
         ]
     )
+
+
+def notify_members_of_dropped_students(*, class_id: str, removals: list[dict]) -> None:
+    """Tell the teammates who stay on a team that a student who dropped the course was removed
+    from it, e.g. "Sid Three was removed from Alpha". A ``member_removed`` notice, which opens the
+    team. Written in one insert, and never raises.
+
+    Each of ``removals`` is one student leaving one team: ``project_id``, ``project_name``,
+    ``student_id``, ``student_name`` (the roster row's name, or empty) and ``recipient_ids``
+    (the teammates who stay).
+    """
+    rows = []
+    for removal in removals:
+        name = removal.get("student_name")
+        team_name = removal["project_name"]
+        title = f"{name or 'Someone'} was removed from {team_name}"
+        body = f'{name or "A student"} has dropped the course and was removed from "{team_name}".'
+        rows.extend(
+            {
+                "user_id": recipient,
+                "type": "member_removed",
+                "title": title,
+                "body": body,
+                "entity_type": "project",
+                "entity_id": removal["project_id"],
+                "class_id": class_id,
+                "project_id": removal["project_id"],
+                "actor_id": removal["student_id"],
+            }
+            for recipient in removal["recipient_ids"]
+        )
+    _insert_notifications(rows)
 
 
 def notify_email_undeliverable(
@@ -392,7 +425,7 @@ def ensure_profile_completion_notification(user_id: str) -> None:
                 # Dismissed — only re-surface after the cooldown has elapsed.
                 try:
                     dismissed_at = datetime.fromisoformat(read_at_raw.replace("Z", "+00:00"))
-                    elapsed = (datetime.now(UTC) - dismissed_at).total_seconds()
+                    elapsed = (_now() - dismissed_at).total_seconds()
                 except (ValueError, TypeError):
                     elapsed = _PROFILE_NOTIFICATION_COOLDOWN_SECONDS  # treat as expired
 
@@ -453,6 +486,22 @@ def _class_has_roster(client, class_id: str) -> bool:
     return bool(res.data)
 
 
+_ROSTER_REMINDER_TITLE = "Upload your class roster"
+
+
+def _unread_roster_reminders(client, user_id: str) -> list[dict]:
+    """The user's unread roster reminders, newest first."""
+    return (
+        client.table("notifications")
+        .select("id, entity_id, title, body")
+        .eq("user_id", user_id)
+        .eq("type", "upload_roster")
+        .is_("read_at", "null")
+        .order("created_at", desc=True)
+        .execute()
+    ).data or []
+
+
 def ensure_roster_upload_notifications(user_id: str, classes: list[dict] | None = None) -> None:
     """Remind a class's instructor to upload the roster CSV for each of their classes without one.
 
@@ -461,30 +510,112 @@ def ensure_roster_upload_notifications(user_id: str, classes: list[dict] | None 
     ``instructor`` account that is only a TA or student somewhere owns none. An account that owns
     no class costs one read, or none when the caller passes the classes it read (``classes``: rows
     with ``id`` and ``name``).
+
+    Round trips: side by side, one read per class of at most one roster row (a read of every
+    class's roster could pass PostgREST's row cap and look like no roster) and one read of the
+    user's unread reminders. Then only what differs is written: one insert of the missing
+    reminders, one update for each reminder whose text changed (a renamed class), and one update
+    that dismisses the reminders of classes that now have a roster. Reminders already up to date
+    are not written: this runs on every first page of the list, and a no-op write emits a realtime
+    change that the client turns into another GET, an endless refetch loop. A reminder read
+    between the lookup and its update keeps what it showed, and a new one is inserted.
     """
     client = _client()
     if classes is None:
         classes = (
             client.table("classes").select("id, name").eq("created_by", user_id).execute()
         ).data or []
-    for cls in classes:
-        class_id = cls["id"]
+    if not classes:
+        return
+
+    class_ids = [str(cls["id"]) for cls in classes]
+    jobs = {
+        f"roster:{class_id}": lambda class_id=class_id: _class_has_roster(client, class_id)
+        for class_id in class_ids
+    }
+    reads = fan_out({**jobs, "unread": lambda: _unread_roster_reminders(client, user_id)})
+    newest: dict[str, dict] = {}
+    for row in reads["unread"]:  # newest first: the first row of an entity is the one rewritten
+        newest.setdefault(str(row.get("entity_id")), row)
+
+    to_dismiss: list[str] = []
+    to_insert: list[dict] = []
+    for cls, class_id in zip(classes, class_ids, strict=True):
+        existing = newest.get(class_id)
+        if reads[f"roster:{class_id}"]:
+            if existing is not None:
+                to_dismiss.append(class_id)
+            continue
         class_name = (cls.get("name") or "").strip() or "your class"
-        if _class_has_roster(client, class_id):
-            dismiss_roster_upload_notification(user_id, class_id)
-        else:
-            _upsert_unread_notification(
-                user_id=user_id,
-                type="upload_roster",
-                title="Upload your class roster",
-                body=(
-                    f"Upload the roster for {class_name} so students can be "
-                    "matched to the official class list."
-                ),
-                entity_type="class",
-                entity_id=class_id,
-                class_id=class_id,
-            )
+        body = (
+            f"Upload the roster for {class_name} so students can be "
+            "matched to the official class list."
+        )
+        if existing is not None:
+            if existing.get("title") == _ROSTER_REMINDER_TITLE and existing.get("body") == body:
+                continue
+            if _rewrite_unread_roster_reminder(client, user_id, existing["id"], class_id, body):
+                continue
+        to_insert.append(
+            {
+                "user_id": user_id,
+                "type": "upload_roster",
+                "title": _ROSTER_REMINDER_TITLE,
+                "body": body,
+                "entity_type": "class",
+                "entity_id": class_id,
+                "class_id": class_id,
+            }
+        )
+
+    _insert_notifications(to_insert)
+    if to_dismiss:
+        _dismiss_roster_upload_notifications(user_id, to_dismiss)
+
+
+def _rewrite_unread_roster_reminder(
+    client, user_id: str, notification_id: str, class_id: str, body: str
+) -> bool:
+    """Give an unread roster reminder its current text. False when it was read since the lookup
+    (it keeps what it showed), and the caller inserts a new one. A failed write is logged and
+    answers True: nothing is known about the row, and an insert could duplicate it."""
+    fields = {
+        "title": _ROSTER_REMINDER_TITLE,
+        "body": body,
+        "created_at": _now_iso(),
+        **_context(class_id=class_id),
+    }
+    try:
+        updated = (
+            client.table("notifications")
+            .update(fields)
+            .eq("id", notification_id)
+            .is_("read_at", "null")
+            .select("id")
+            .execute()
+        )
+    except HTTPException:  # a DatabaseError answers the request, as the reads' failures do
+        raise
+    except Exception:
+        logger.exception(
+            "Failed to update roster reminder | user_id=%s class_id=%s", user_id, class_id
+        )
+        return True
+    return bool(updated.data)
+
+
+def _dismiss_roster_upload_notifications(user_id: str, class_ids: list[str]) -> None:
+    """Mark the roster reminders of ``class_ids`` read, in one write. Never raises."""
+    try:
+        query = _client().table("notifications").update({"read_at": _now_iso()})
+        query = query.eq("user_id", user_id).eq("type", "upload_roster")
+        query.in_("entity_id", class_ids).is_("read_at", "null").execute()
+    except Exception:
+        logger.exception(
+            "Failed to dismiss roster notifications | user_id=%s classes=%d",
+            user_id,
+            len(class_ids),
+        )
 
 
 def dismiss_roster_upload_notification(user_id: str, class_id: str) -> None:
@@ -1039,8 +1170,19 @@ _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 _CHANNEL_SUFFIX = {"team_ta": "TAs", "team_instructor": "Instructor"}
 
 
+def team_channel_name(
+    team_name: str | None, conversation_type: str | None, *, fallback: str = ""
+) -> str:
+    """A team channel's name, as the bell and the message digest show it: its team's name, with
+    "TAs" or "Instructor" for those channels ("Trailhead · TAs"). ``fallback`` stands in for a
+    team with no name; without one such a channel is only its suffix, or ``""``."""
+    parts = [team_name or fallback, _CHANNEL_SUFFIX.get(conversation_type or "")]
+    return " · ".join(part for part in parts if part)
+
+
 def _now() -> datetime:
-    """The clock the list's 30-day window and the rotation nudge read (tests patch it)."""
+    """The module's one clock: the list's 30-day window, the rotation nudge, the profile
+    reminder's cooldown and every timestamp written here (``_now_iso``) read it. Tests patch it."""
     return datetime.now(UTC)
 
 
@@ -1100,8 +1242,7 @@ def _conversations(client, rows: list[dict]) -> dict[str, dict]:
         if conv.get("type") == "dm":
             out[str(conv["id"]).lower()] = {"id": conv["id"], "kind": "direct", "name": ""}
             continue
-        parts = [(conv.get("projects") or {}).get("name"), _CHANNEL_SUFFIX.get(conv.get("type"))]
-        name = " · ".join(part for part in parts if part)
+        name = team_channel_name((conv.get("projects") or {}).get("name"), conv.get("type"))
         out[str(conv["id"]).lower()] = {"id": conv["id"], "kind": "team", "name": name}
     return out
 

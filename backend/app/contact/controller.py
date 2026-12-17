@@ -71,5 +71,6 @@ def submit_contact(*, name: str, email: str, message: str, website: str = "") ->
             reply_to=email,
         )
     except EmailDeliveryError as exc:
-        logger.error("contact: failed to send email | %s", exc)
+        # The error's type, not its text: a provider's message can quote the sender's address.
+        logger.error("contact: failed to send email | %s", type(exc).__name__)
         raise HTTPException(status_code=502, detail="Failed to send message") from exc

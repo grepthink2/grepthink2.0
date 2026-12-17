@@ -8,7 +8,7 @@ turns each due job into one outbox row per recipient, which the same tick goes o
 * A custom job (``custom_subject`` and ``custom_body``) emails each address that subject and
   body, with the job's cc and bcc on every email (``custom_invite``). Nobody is enrolled.
 * A standard job first enrolls the accounts among its addresses, as a bulk invite does
-  (``app.classes.controller._plan_invites``), then gives every address the class invite
+  (``app.classes.invites.plan_invites``), then gives every address the class invite
   (``class_invite``). A student listed under two addresses is emailed once: both emails would
   go to the account's address, under the same dedupe key.
 
@@ -38,6 +38,7 @@ from typing import Any
 
 from postgrest.types import ReturnMethod
 
+from app.classes import invites
 from app.core import authz
 from app.core.db import MISSING_TABLE_CODES
 from app.core.errors import DatabaseError, DatabaseUnavailableError
@@ -152,15 +153,12 @@ def _enroll_and_build_rows(client, job: Mapping[str, Any]) -> list[outbox.Outbox
         "created_by": job.get("instructor_id"),
     }
 
-    # Imported here, not at the top: the classes controller imports this module.
-    from app.classes.controller import _INVITE_CLASS_COLUMNS, _invite_email_context, _plan_invites
-
-    class_row = authz.load_class(client, job["class_id"], _INVITE_CLASS_COLUMNS)
+    class_row = authz.load_class(client, job["class_id"], invites.INVITE_CLASS_COLUMNS)
 
     if job.get("custom_subject") and job.get("custom_body"):
         # The instructor's own words, framed by the class they are about. A class that is gone
         # leaves the frame out; the message is still theirs to send.
-        about = _invite_email_context(class_row) if class_row is not None else {}
+        about = invites.invite_email_context(class_row) if class_row is not None else {}
         payload = {
             "subject": job["custom_subject"],
             "body_text": job["custom_body"],
@@ -187,11 +185,13 @@ def _enroll_and_build_rows(client, job: Mapping[str, Any]) -> list[outbox.Outbox
     if class_row is None:
         logger.warning("invite_jobs: the class is gone, nothing to send | job=%s", job_id)
         return []
-    plans = _plan_invites(client, str(class_row["id"]), str(class_row.get("created_by")), addresses)
+    plans = invites.plan_invites(
+        client, str(class_row["id"]), str(class_row.get("created_by")), addresses
+    )
     failed = next((plan for plan in plans if plan.status == "error"), None)
     if failed is not None:
         raise _NotReady(f"job {job_id}") from failed.error
-    context = _invite_email_context(class_row)
+    context = invites.invite_email_context(class_row)
     return [
         outbox.OutboxRow(
             kind="class_invite",
