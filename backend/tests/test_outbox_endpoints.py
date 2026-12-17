@@ -1,8 +1,9 @@
 """The ``/api/email`` routes other than the webhook (tests/test_outbox_webhooks.py), and the
-in-process dispatcher the API starts while the ``pg_cron`` schedule does not exist yet.
+in-process dispatcher, which runs only while ``EMAIL_DISPATCH_SECRET`` is unset and
+``EMAIL_DISPATCH_IN_PROCESS`` is on (default: Vercel production only).
 
 * ``POST /dispatch``: off (404) until ``EMAIL_DISPATCH_SECRET`` is set, then only for that bearer
-  token; one ``dispatch_tick``, which now begins with the scheduled class invites.
+  token; one ``dispatch_tick``, whose email producers start with the scheduled class invites.
 * ``GET`` / ``POST /unsubscribe``: public, the signed token in the link is the credential.
 * ``GET`` / ``PUT /preferences``: the signed-in user's own categories.
 

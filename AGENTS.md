@@ -159,7 +159,8 @@ backend/app/<feature>/{url,views,controller,models}.py   # one module per featur
   outbox/             # email outbox: enqueue, dispatcher, kinds, preferences, Maileroo webhook, and its
                       # producers: scheduled invites, deadline reminders, message digests (each off by setting)
   emails/             # every email's templates (Jinja2), parts, tokens and sample data; render_email()
-  jobs/email_dispatch.py  # in-process dispatch loop, only while EMAIL_DISPATCH_SECRET is unset
+  jobs/email_dispatch.py  # in-process dispatch loop, only while EMAIL_DISPATCH_SECRET is unset and
+                          # EMAIL_DISPATCH_IN_PROCESS is on (default: Vercel production only)
   utils/email_transport.py  # Maileroo HTTP API or SMTP; transient vs permanent errors
   main.py            # app wiring: CORS, security headers, rate limiter, routers
   config.py          # settings from the repo-root .env
@@ -219,8 +220,9 @@ design/               # the last Claude Design export, frozen: the system is bui
 - **Data access and errors (backend):** batch round trips, authorize with `app.core.authz`, raise
   `HTTPException` with a fixed `detail`. Details in `docs/agents/backend.md`.
 - **Auth flow:** Supabase `signUp`/`signInWithPassword`/Google OAuth on the frontend
-  → frontend calls `POST /api/create-user` to provision the `profiles` row → JWT in
-  cookies → every API call sends `Authorization: Bearer <jwt>` → backend verifies via
+  → frontend calls `POST /api/create-user` to provision the `profiles` row → session (access +
+  refresh token) in localStorage via supabase-js (PKCE; `lib/supabaseClient.ts`, AUTH.md) → every
+  API call sends `Authorization: Bearer <jwt>` → backend verifies via
   `require_user` / `require_instructor`.
 - **Frontend** dev server proxies `/api` to the backend (`uvicorn app.main:app`).
 
@@ -292,8 +294,10 @@ Routers are registered in `app/main.py` under these prefixes: `/api` (auth: `log
 `/api/projects/{id}/scrum` (scrum board), `/api/projects/{project_id}/meetings` (a team's one-off
 meetings), `/api/search` (`index`), `/api/schedule` (a caller's items in one class for a range), `/api/classes/{class_id}/office-hours` and `/api/office-hours/{id}` (office hours and their cancelled dates), `/api/calendar/feed` (the caller's calendar subscription link: show, create or reset, turn off), `/api/projects/{project_id}/documents`,
 `/api/documents` and `/api/classes/{class_id}/documents` (a team's project documents), `/api/projects/{project_id}/discord`
-and `/api/discord/connections` (a team's Discord channel), plus attendance routes under `/api`. Outside the signed-in surface: `GET /api/calendar/{token}.ics`, the public calendar feed, whose signed token is its only credential (`app/calendar_feed`). Outside `/api`: `/mcp` (the scrum
-board MCP connector, `app/mcp`), its OAuth metadata (`/.well-known/oauth-protected-resource/mcp`,
+and `/api/discord/connections` (a team's Discord channel), `/api/mcp` (the MCP connector's consent
+page answers and the caller's connected apps, Settings → Connected apps), plus attendance routes
+under `/api`. Outside the signed-in surface: `GET /api/calendar/{token}.ics`, the public calendar feed, whose signed token is its only credential (`app/calendar_feed`). Outside `/api`:
+`/mcp` (the scrum board MCP connector, `app/mcp`), its OAuth metadata (`/.well-known/oauth-protected-resource/mcp`,
 `/.well-known/oauth-authorization-server`) and its OAuth endpoints (`/register`, `/authorize`, `/token`, `/revoke`).
 The full agent-facing action catalog (method, params, role) lives at
 `frontend/public/.well-known/grepthink-actions.json`.

@@ -37,7 +37,7 @@ series, the v2 rebuild of the original GrepThink, and it is live at
 | `backend/` | FastAPI on Supabase (Postgres), through the service role | [backend/README.md](backend/README.md) · [style guide](backend/STYLE_GUIDE.md) · routes: each feature's `url.py` and `/docs` |
 | `backend/database/migrations/` | SQL applied by hand, one folder per month | [DEPLOY.md](DEPLOY.md), "Database migrations" |
 | `supabase/` | schema snapshot, auth and storage setup for a fresh database | [supabase/README.md](supabase/README.md) |
-| `design/` | the Claude Design export (the design system), ported into `frontend/` by hand | [design/PORTING.md](design/PORTING.md) |
+| `design/` | the last Claude Design export, frozen; `lint:design` still reads its `_ds_manifest.json`. The design system is built from `frontend/src/components` | [docs/agents/frontend.md](docs/agents/frontend.md), "The design system, built from the kit" |
 | `docs/superpowers/specs/` | design records for the larger features, cited from code | |
 | `.github/` | CI workflow, Dependabot, the pull-request template and the branch rulesets | "Tests and checks" and "Branches" below |
 
@@ -183,15 +183,11 @@ answers 401.
 
 ## Tests and checks
 
-CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) runs these on every pull request
-into `beta` or `main`, and again on the merge commit. Run them before you push:
-
-```bash
-# frontend
-npm --prefix frontend run build && npm --prefix frontend run lint && npm --prefix frontend run lint:design && npm --prefix frontend run test:coverage
-# backend
-cd backend && .venv/bin/ruff format --check . && .venv/bin/ruff check . && .venv/bin/python -m pytest --cov
-```
+CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) runs the gates on every pull request
+into `beta` or `main`, and again on the merge commit. Run them before you push: the commands for
+each side, the Design System's `design:build`, `design:test` and `design:check` included, are in
+[AGENTS.md](AGENTS.md), "Before you commit", and the pull-request template's "Gates" lists them
+as checkboxes.
 
 The backend suite also runs [`backend/scripts/check_api_client.py`](backend/scripts/check_api_client.py),
 which fails when the web client or the agent action catalog calls a route that does not exist,

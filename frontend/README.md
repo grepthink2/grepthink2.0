@@ -19,11 +19,16 @@ Use Node 24 (what CI runs; `engines` requires >= 22.12). The app reads `VITE_*` 
 npm ci               # install from the lockfile
 npm run dev          # dev server on :5173; proxies /api to the backend on :5001
 npm run lint         # oxlint: any finding fails; the react-hooks and React Compiler rules are errors
-npm run lint:design  # no raw hex colours outside the token files
+npm run lint:design  # no raw hex outside the token files, no copied kit classes, kit names match the design manifest, each kit folder has its guide and preview
 npm run build        # tsc -b && vite build (the type-check gate)
 npx vitest run       # unit and component tests
 npm run test:coverage  # the same with coverage; thresholds in vite.config.ts fail the run when missed
+npm run design:build # the Design System artifact's files from the kit, in .design-system/ (build output)
+npm run design:test  # the kit's tests on React 18, through the ref adapter
+npm run design:check # the built tree against the artifact's format; renders every preview on React 18
 ```
+
+The gates are `lint`, `lint:design`, `build` and `test:coverage`, then the three `design:*` commands ([AGENTS.md](../AGENTS.md), "Before you commit").
 
 ## Editor
 
@@ -47,7 +52,7 @@ src/
 │   ├── auth.tsx         # AuthProvider / useAuth
 │   ├── classContext.tsx # Selected class, and your role in a class (useSelectedClassRole / useClassRole)
 │   └── lazyModal.ts     # Load a modal's code the first time it opens
-├── components/          # Shared UI (Skeleton, ErrorBoundary)
+├── components/          # The shared UI kit, one folder per component with its guide and preview (docs/agents/frontend.md)
 ├── assets/
 └── styles/              # Design tokens
 ```
