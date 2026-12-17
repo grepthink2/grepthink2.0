@@ -48,10 +48,8 @@ export type FilterChipGroupProps = FilterChipGroupSingleProps | FilterChipGroupM
  * design/components/navigation/FilterChip.jsx.
  *
  * `type="single"` is the WAI-ARIA radio group, as the kit's RadioGroup is natively: `role="radiogroup"`
- * of radio chips with one tab stop, entered at the checked chip (else the first enabled one). Any
- * arrow key moves to the next or previous enabled chip and checks it, wrapping, and Home and End go
- * to the first and last (useRovingFocus). A click or Space checks the chip pressed; pressing the
- * checked chip changes nothing.
+ * of radio chips whose keyboard is useRovingFocus's, with all four arrows, and a key that moves also
+ * checks the chip. A click or Space checks the chip pressed; pressing the checked chip changes nothing.
  *
  * `type="multi"`, the default, is a `role="group"` of toggle chips, each in the tab order; a press
  * adds its value to the list or takes it out.

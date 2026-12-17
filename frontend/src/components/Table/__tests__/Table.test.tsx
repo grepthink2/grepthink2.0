@@ -257,6 +257,16 @@ describe('Table', () => {
     expect(rowKey).toHaveBeenCalledWith(ROWS[0], 0);
   });
 
+  it('keys a row with no id by its index', () => {
+    // Two rows with the same content and no id: keyed by index, React finds no duplicate key.
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const rows = [{ name: 'Ana Ruiz' }, { name: 'Ana Ruiz' }];
+    render(<Table caption="Roster" columns={[{ key: 'name', label: 'Name' }]} rows={rows} />);
+    expect(names()).toEqual(['Ana Ruiz', 'Ana Ruiz']);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it('a rowHeader column’s cells are the rows’ headers, and read as body cells', () => {
     render(<Table caption="Roster" columns={[{ ...COLUMNS[0], rowHeader: true }, COLUMNS[1]]} rows={ROWS} />);
     const rowHeaders = screen.getAllByRole('rowheader');
