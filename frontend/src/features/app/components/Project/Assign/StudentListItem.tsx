@@ -28,7 +28,11 @@ function interestToPreference(score: number): string {
 
 interface StudentListItemProps {
   student: Student;
-  /** Teammates that indicated they want to work with this student as leader (controls nested tree). */
+  /**
+   * The rest of this student's work-with cluster, nested under it when this
+   * student leads the cluster (buildWorkWithGroups joins the students' picks
+   * into undirected clusters led by the alphabetically first member).
+   */
   teammates?: Student[];
   /** All members of this student's group (including themselves). Controls the group badge. */
   groupMembers?: Student[];

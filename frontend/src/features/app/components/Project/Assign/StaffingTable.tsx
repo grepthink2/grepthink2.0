@@ -40,9 +40,13 @@ const SortIcon: React.FC<{ columnKey: StaffingSortKey; sortKey: StaffingSortKey;
     : <ChevronDown size={12} className="staffing-table__sort-icon staffing-table__sort-icon--active" />;
 };
 
+/** Rank columns, where 1 is the most wanted project: they sort best first, ascending. */
+const RANK_KEYS: ReadonlySet<StaffingSortKey> = new Set(['bRank', 'dRank', 'sRank', 'sumRanks', 'totalRank']);
+
 const StaffingTable: React.FC<StaffingTableProps> = ({ projects, onAddSeat, onRemoveSeat }) => {
-  const [sortKey, setSortKey] = useState<StaffingSortKey>('bRank');
-  const [sortDir, setSortDir] = useState<SortDir>('desc');
+  // The server's order: total rank ascending, the most desirable project first.
+  const [sortKey, setSortKey] = useState<StaffingSortKey>('totalRank');
+  const [sortDir, setSortDir] = useState<SortDir>('asc');
 
   const handleSort = (key: StaffingSortKey) => {
     if (key === 'seats') return; // seats column is not sortable
@@ -50,7 +54,9 @@ const StaffingTable: React.FC<StaffingTableProps> = ({ projects, onAddSeat, onRe
       setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortKey(key);
-      setSortDir('desc');
+      // A rank column starts ascending (rank 1 first); the others start
+      // descending (the highest breadth, depth or strength first).
+      setSortDir(RANK_KEYS.has(key) ? 'asc' : 'desc');
     }
   };
 
