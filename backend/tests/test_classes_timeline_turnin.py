@@ -2,9 +2,10 @@
 
 Before: ``get_class_roster_timeline`` issued six strictly sequential reads (class,
 enrollments, roster, projects, profiles, members) and ``get_class_turn_in_stats``
-five (class, assignments, projects, members, TSRs) and read the TSRs even when no
-team had members. Both now read everything they can at once, with profiles and
-members embedded, and turn-in stats skips the TSR read when there are no teams.
+five (class, assignments, projects, members, TSRs). The timeline now reads
+everything it can at once, with profiles and members embedded, and turn-in stats
+reads the class and its assignments, then counts the current TSR in Postgres
+(``tsr_submission_stats``).
 
 Access codes and messages are pinned in test_classes_authz.py.
 """
@@ -240,14 +241,35 @@ def _assignment(aid, title, open_offset, close_offset, status="publish", kind="t
     }
 
 
-def _tsr(aid, pid, evaluator):
-    return {"assignment_id": aid, "project_id": pid, "evaluator_id": evaluator}
+#: What ``tsr_submission_stats`` answers for each TSR: teams counted, complete, partial.
+TURNIN_STATS = {
+    "a-cur": (3, 1, 1),
+    "a-next": (3, 0, 0),
+    "a-past": (3, 1, 0),
+}
+
+
+def _tsr_submission_stats(params: dict) -> list[dict]:
+    """The SQL function's answer: one row per TSR id passed that ``TURNIN_STATS`` holds."""
+    return [
+        {
+            "assignment_id": aid,
+            "teams_total": TURNIN_STATS[aid][0],
+            "teams_complete": TURNIN_STATS[aid][1],
+            "teams_partial": TURNIN_STATS[aid][2],
+            "students_total": 0,
+            "students_submitted": 0,
+            "has_responses": TURNIN_STATS[aid][1] + TURNIN_STATS[aid][2] > 0,
+        }
+        for aid in params["p_assignment_ids"]
+        if aid in TURNIN_STATS
+    ]
 
 
 @pytest.fixture
 def turnin_db(monkeypatch):
-    """TSR 2 is open today. P1 {S1, S2} both submitted it (S1 twice), P2 {S3, S4} half,
-    P3 {S5} only submitted TSR 1, P4 has no members. P9 belongs to another class."""
+    """TSR 2 is open today; TSR 1 has closed and TSR 3 opens later. The counts come from the
+    stats function (``TURNIN_STATS``)."""
     fake = FakeSupabase(
         classes=[{"id": CLASS, "created_by": INSTR}],
         assignments=[
@@ -257,29 +279,7 @@ def turnin_db(monkeypatch):
             _assignment("a-draft", "TSR draft", -1, 2, status="draft"),
             _assignment("a-feedback", "Feedback", -1, 2, kind="feedback"),
         ],
-        projects=[
-            {"id": P1, "class_id": CLASS},
-            {"id": P2, "class_id": CLASS},
-            {"id": P3, "class_id": CLASS},
-            {"id": P4, "class_id": CLASS},
-            {"id": P9, "class_id": OTHER_CLASS},
-        ],
-        project_members=[
-            _member(P1, S1, None),
-            _member(P1, S2, None),
-            _member(P2, S3, None),
-            _member(P2, S4, None),
-            _member(P3, S5, None),
-            _member(P9, S6, None),
-        ],
-        TSRs=[
-            _tsr("a-cur", P1, S1),
-            _tsr("a-cur", P1, S1),
-            _tsr("a-cur", P1, S2),
-            _tsr("a-cur", P2, S3),
-            _tsr("a-past", P3, S5),
-            _tsr("a-cur", P9, S6),
-        ],
+        rpc={"tsr_submission_stats": _tsr_submission_stats},
         relations=RELATIONS,
     )
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
@@ -298,26 +298,24 @@ def _stats(rate, full, partial, total, title, close):
     }
 
 
+def _rpc_calls(db) -> list[dict]:
+    return [q["filters"][0] for q in db.queries if q["table"] == "rpc:tsr_submission_stats"]
+
+
 def test_turn_in_stats_for_the_open_tsr(turnin_db):
     out = classes.get_class_turn_in_stats(CLASS, INSTR)
     assert out == _stats(33, 1, 1, 3, "TSR 2", _day(2))
-    # class, assignments and projects-with-members together, then the TSRs
-    assert turnin_db.executes <= 4, _trace(turnin_db)
-
-
-def test_turn_in_stats_skip_the_tsr_read_when_no_team_has_members(turnin_db):
-    turnin_db.rows("project_members")[:] = [
-        m for m in turnin_db.rows("project_members") if m["project_id"] == P9
-    ]
-    assert classes.get_class_turn_in_stats(CLASS, INSTR) == _stats(0, 0, 0, 0, "TSR 2", _day(2))
-    assert not [q for q in turnin_db.queries if q["table"] == "TSRs"], _trace(turnin_db)
+    assert _rpc_calls(turnin_db) == [{"p_assignment_ids": ["a-cur"]}]
+    assert not [q for q in turnin_db.queries if q["table"] in ("projects", "TSRs")], _trace(
+        turnin_db
+    )
+    # the class and the assignments together, then the stats function
     assert turnin_db.executes <= 3, _trace(turnin_db)
 
 
-def test_turn_in_stats_without_projects(turnin_db):
-    turnin_db.rows("projects")[:] = [p for p in turnin_db.rows("projects") if p["id"] == P9]
+def test_turn_in_stats_count_nothing_when_the_function_answers_no_row(turnin_db, monkeypatch):
+    monkeypatch.delitem(TURNIN_STATS, "a-cur")
     assert classes.get_class_turn_in_stats(CLASS, INSTR) == _stats(0, 0, 0, 0, "TSR 2", _day(2))
-    assert turnin_db.executes <= 3, _trace(turnin_db)
 
 
 def test_turn_in_stats_pick_the_next_then_the_latest_tsr(turnin_db):
@@ -325,7 +323,6 @@ def test_turn_in_stats_pick_the_next_then_the_latest_tsr(turnin_db):
     rows[:] = [a for a in rows if a["id"] != "a-cur"]
     assert classes.get_class_turn_in_stats(CLASS, INSTR) == _stats(0, 0, 0, 3, "TSR 3", _day(9))
     rows[:] = [a for a in rows if a["id"] != "a-next"]
-    # TSR 1: P3's only member submitted it
     assert classes.get_class_turn_in_stats(CLASS, INSTR) == _stats(33, 1, 0, 3, "TSR 1", _day(-23))
 
 
@@ -334,4 +331,5 @@ def test_turn_in_stats_without_a_published_tsr(turnin_db):
         a for a in turnin_db.rows("assignments") if a["id"] in ("a-draft", "a-feedback")
     ]
     assert classes.get_class_turn_in_stats(CLASS, INSTR) == _stats(0, 0, 0, 0, None, None)
-    assert turnin_db.executes <= 3, _trace(turnin_db)
+    assert not _rpc_calls(turnin_db), _trace(turnin_db)
+    assert turnin_db.executes <= 2, _trace(turnin_db)
