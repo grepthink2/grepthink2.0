@@ -221,8 +221,8 @@ def test_a_class_that_does_not_exist_is_404(db):
 
 def test_the_refusals_say_who_may():
     assert (controller.FINALIZE_DENIED, controller.DELETE_DENIED, controller.CLASS_STAFF_ONLY) == (
-        "Only the Scrum Master or the Product Owner can finalize a document",
-        "Only the Scrum Master or the Product Owner can delete a document",
+        "Only the Scrum Master, the Product Owner or a team owner or admin can finalize a document",
+        "Only the Scrum Master, the Product Owner or a team owner or admin can delete a document",
         "Only the instructor or a class TA can read the class's documents",
     )
 

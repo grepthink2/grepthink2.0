@@ -66,8 +66,12 @@ DOCUMENT_CHANGED = "The document changed; reload and try again"
 #: 409: a document that was ever finalized stays.
 DOCUMENT_FINAL = "A finalized document can't be deleted"
 #: 403: finalizing and deleting take a team role.
-FINALIZE_DENIED = "Only the Scrum Master or the Product Owner can finalize a document"
-DELETE_DENIED = "Only the Scrum Master or the Product Owner can delete a document"
+FINALIZE_DENIED = (
+    "Only the Scrum Master, the Product Owner or a team owner or admin can finalize a document"
+)
+DELETE_DENIED = (
+    "Only the Scrum Master, the Product Owner or a team owner or admin can delete a document"
+)
 #: 422: a kind the database allows that the API does not serve yet (a sprint plan, a release plan).
 KIND_NOT_AVAILABLE = "That document is not available yet"
 #: 422: a project's document names no sprint.
@@ -495,9 +499,15 @@ def get_document(document_id: UUID, user_id: str, revision: int | None = None) -
 
     Who can call: team members and class staff. ``revision`` picks one; by default a member reads the
     head, and staff read the finalized revision of a final document, else the head. ``derived`` is the
-    revision's snapshot when it is the finalized revision (``derived_frozen``), else worked out from the
-    board now. Returns ``{document, revision, body, derived, derived_frozen, access, can_write,
-    can_finalize}``. Raises 404 for no such document or revision, 403 for anyone else.
+    revision's snapshot when it carries one (``derived_frozen``; every hand-in keeps its own, so an
+    earlier hand-in answers its snapshot too), else worked out from the board now. Returns
+    ``{document, revision, body, derived, derived_frozen, access, can_write, can_finalize}``.
+    Raises 404 for no such document or revision, 403 for anyone else.
+
+    Round trips: the document, the caller's access, then the revision and the caller's role side by
+    side. The board is read beside them only when the revision is the head and not the finalized
+    one. For any other revision only the sprints are read there (to name the document), and the rest
+    of the board one round later, only when the revision carries no snapshot.
     """
     client = get_client()
     document = _load_document(client, document_id)
@@ -509,18 +519,21 @@ def get_document(document_id: UUID, user_id: str, revision: int | None = None) -
     final = document.get("finalized_revision")
     if revision is None:
         revision = final if access == "staff" and final is not None else document["head_revision"]
-    frozen = revision == final
+    # Only the head is known, before its read, to carry no snapshot unless it is the finalized one:
+    # finalize stamps the head, and a later save makes a new head. An earlier revision may be any
+    # hand-in, so its board waits for the revision.
+    board = revision == document["head_revision"] and revision != final
 
     jobs = {"revision": lambda: _revision(client, document["id"], revision)}
     if access == "member":
         jobs["role"] = lambda: authz.get_project_role(client, document["project_id"], user_id)
-    jobs.update(_context_jobs(client, document, kind, board=not frozen))
+    jobs.update(_context_jobs(client, document, kind, board=board))
     reads = fan_out(jobs)
     found = reads["revision"]
     if found is None:
         raise HTTPException(status_code=404, detail=REVISION_NOT_FOUND)
     ctx = _context(reads, document, zone)
-    derived, is_frozen = _derived(client, document, kind, found, ctx, board_read=not frozen)
+    derived, is_frozen = _derived(client, document, kind, found, ctx, board_read=board)
     return _view(
         document,
         kind,

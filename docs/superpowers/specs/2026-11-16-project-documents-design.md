@@ -360,6 +360,12 @@ revision.
    the sprint ended" section when `after_sprint` holds anything. Finalize freezes `after_sprint` with the
    other derived sections; the connector's import still rebuilds days without a record.
 
+**Amended 2026-12-17, the refusals name every role that may:** finalizing and deleting take the Scrum
+Master, the Product Owner, the owner or an admin (as before), and their 403s say so: "Only the Scrum
+Master, the Product Owner or a team owner or admin can finalize a document" and "… can delete a
+document". Reading any revision but a head that was not handed in reads only the sprints beside it, and
+the rest of the board after, only when the revision carries no snapshot.
+
 ## Part 3 — The web client (PR 3)
 
 - `BOARD_VIEWS` gains `documents`. The tab lists, in order: Release plan (a link to its tab, from PR
