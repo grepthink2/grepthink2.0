@@ -343,6 +343,71 @@ def test_is_enabled_raises_any_other_database_error(make):
         prefs.is_enabled(_Broken(make), USER, "reminders")
 
 
+# -- disabled_for ----------------------------------------------------------------------------
+
+
+def test_disabled_for_answers_the_pairs_switched_off_in_one_read():
+    db = FakeSupabase(
+        email_preferences=[
+            {"user_id": USER, "category": "reminders", "enabled": False},
+            {"user_id": USER, "category": "digests", "enabled": True},
+            {"user_id": OTHER_USER, "category": "digests", "enabled": False},
+        ]
+    )
+    wanted = [(USER, "reminders"), (USER, "digests"), (OTHER_USER, "reminders")]
+
+    # OTHER_USER switched digests off, which nobody asked about; their reminders have no row: on.
+    assert prefs.disabled_for(db, wanted) == {(USER, "reminders")}
+    assert db.executes == 1
+
+
+def test_disabled_for_agrees_with_is_enabled_on_every_pair():
+    db = FakeSupabase(
+        email_preferences=[
+            {"user_id": USER, "category": "reminders", "enabled": False},
+            {"user_id": USER, "category": "weekly_recap", "enabled": False},
+            {"user_id": OTHER_USER, "category": "digests", "enabled": True},
+        ]
+    )
+    pairs = [
+        (user, category)
+        for user in (USER, OTHER_USER, None, "")
+        for category in ("reminders", "digests", "weekly_recap", None)
+    ]
+    off = prefs.disabled_for(db, pairs)
+    assert {pair for pair in pairs if not prefs.is_enabled(db, *pair)} == off
+
+
+def test_disabled_for_reads_nothing_when_no_pair_can_be_off():
+    db = FakeSupabase(email_preferences=[])
+    assert prefs.disabled_for(db, [(None, "reminders"), (USER, None), (USER, "weekly")]) == set()
+    assert db.executes == 0
+
+
+def test_disabled_for_reads_100_users_at_a_time():
+    users = [str(uuid.UUID(int=n)) for n in range(150)]
+    db = FakeSupabase(
+        email_preferences=[
+            {"user_id": user, "category": "digests", "enabled": False} for user in users
+        ]
+    )
+    assert prefs.disabled_for(db, [(user, "digests") for user in users]) == {
+        (user, "digests") for user in users
+    }
+    assert db.executes == 2
+
+
+@MISSING_TABLE
+def test_disabled_for_is_empty_while_the_table_is_missing(pg_code):
+    assert prefs.disabled_for(_Broken(_no_table(pg_code)), [(USER, "reminders")]) == set()
+
+
+@OTHER_FAILURES
+def test_disabled_for_raises_any_other_database_error(make):
+    with pytest.raises(DatabaseError):
+        prefs.disabled_for(_Broken(make), [(USER, "reminders")])
+
+
 # -- the category catalogue ------------------------------------------------------------------
 
 

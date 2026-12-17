@@ -1,7 +1,8 @@
 """What one email renders to: its subject, its bodies and any extra recipients.
 
-A module of its own so that the code building an email (``app.classes.invite_email``) and the
-outbox kinds that call it (``app.outbox.kinds``) can both import it without importing each other.
+A module of its own so that the code building an email (``app.emails.render``, and the sample
+data in ``app.emails.samples``) and the outbox kinds that call it (``app.outbox.kinds``) can all
+import it without importing each other.
 """
 
 from __future__ import annotations

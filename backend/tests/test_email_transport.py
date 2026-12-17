@@ -376,15 +376,15 @@ def test_http_send_without_any_reference_id_returns_none(monkeypatch):
     assert transport.send(_message()) is None
 
 
-def test_http_send_logs_the_recipient_and_reference_id_but_not_the_subject(monkeypatch, caplog):
+def test_http_send_logs_the_reference_id_but_no_address_and_not_the_subject(monkeypatch, caplog):
     _use_http(monkeypatch)
     _http(monkeypatch, _reply(200, _accepted(PROVIDER_ID)))
 
     with caplog.at_level(logging.INFO):
         transport.send(_full_message())
 
-    assert "to=student@ucsc.edu" in caplog.text
-    assert f"reference_id={PROVIDER_ID}" in caplog.text
+    assert f"send_email: accepted by Maileroo | reference_id={PROVIDER_ID}" in caplog.text
+    assert "@" not in caplog.text  # neither the recipient, nor cc, bcc or Reply-To
     assert "Weekly digest" not in caplog.text
     assert API_KEY not in caplog.text
 
@@ -399,6 +399,7 @@ def test_a_rejected_email_is_permanent_and_carries_the_servers_message(monkeypat
         transport.send(_message())
 
     assert str(status) in str(caught.value)
+    assert caught.value.code == status  # what a log line may carry instead of the message
 
 
 @pytest.mark.parametrize("status", [401, 403, 404])
@@ -431,6 +432,7 @@ def test_throttling_outages_and_anything_unexpected_are_plain_transient(monkeypa
         transport.send(_message())
 
     assert not isinstance(caught.value, EmailMisconfiguredError)
+    assert caught.value.code == status
 
 
 def test_an_error_without_a_body_is_still_classified(monkeypatch):
@@ -970,6 +972,7 @@ def test_smtp_login_user_is_resend_on_resends_host(monkeypatch, caplog):
 
     assert next(call for call in smtp.calls if call[0] == "login")[1:] == ("resend", "s3cret")
     assert "Resend SMTP" in caplog.text
+    assert "someone@grepthink.test" not in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -984,16 +987,19 @@ def test_smtp_login_user(host, configured, expected):
     assert transport._smtp_login_user(host, configured) == expected
 
 
-def test_smtp_logs_the_session_with_the_recipient_but_not_the_subject(monkeypatch, caplog):
-    _use_smtp(monkeypatch)
+def test_smtp_logs_the_session_with_counts_but_no_address_and_not_the_subject(monkeypatch, caplog):
+    _use_smtp(monkeypatch, user="mailer@grepthink.test")
     _fake_smtp(monkeypatch)
 
     with caplog.at_level(logging.INFO):
         transport.send(_full_message())
 
-    assert "send_email: connecting | host=smtp.example.test port=587 user=mailer" in caplog.text
-    assert "bcc_count=1" in caplog.text
-    assert "send_email: delivered | to=student@ucsc.edu" in caplog.text
+    assert (
+        "send_email: connecting | host=smtp.example.test port=587 cc_count=2 bcc_count=1"
+        in caplog.text
+    )
+    assert "send_email: delivered | reference_id=None" in caplog.text
+    assert "@" not in caplog.text  # neither the SMTP user, nor the recipient, cc, bcc or Reply-To
     assert "Weekly digest" not in caplog.text
     assert "s3cret" not in caplog.text
 
@@ -1214,6 +1220,30 @@ def test_smtp_message_failures_are_permanent_only_on_a_5xx(monkeypatch, caplog, 
     assert _steps(smtp)[-1] == "close"
 
 
+@pytest.mark.parametrize(
+    ("failure", "code"),
+    [
+        pytest.param(
+            smtplib.SMTPRecipientsRefused({"student@ucsc.edu": (550, b"unknown user")}),
+            550,
+            id="recipients-refused",
+        ),
+        pytest.param(smtplib.SMTPDataError(451, b"try again later"), 451, id="data-error"),
+        pytest.param(smtplib.SMTPSenderRefused(552, b"too big", SENDER), 552, id="too-big"),
+        pytest.param(smtplib.SMTPServerDisconnected("Connection closed"), None, id="disconnected"),
+    ],
+)
+def test_an_smtp_failure_carries_the_servers_reply_code(monkeypatch, failure, code):
+    """A log line carries the code where it cannot carry the message, which quotes the reply."""
+    _use_smtp(monkeypatch)
+    _fake_smtp(monkeypatch, fail={"sendmail": failure})
+
+    with pytest.raises(EmailDeliveryError) as caught:
+        transport.send(_message())
+
+    assert caught.value.code == code
+
+
 # Raised while the session is set up (connect, EHLO, STARTTLS, login): (step, what smtplib
 # raises, what the transport makes of it). The message is never at fault, so none is permanent.
 SESSION_FAILURES = [
@@ -1403,7 +1433,8 @@ def test_a_failure_saying_goodbye_after_delivery_is_not_a_failure(monkeypatch, c
 
     assert _steps(smtp) == ["ehlo", "starttls", "ehlo", "login", "sendmail", "quit", "close"]
     assert "accepted the message" in caplog.text
-    assert "send_email: delivered | to=student@ucsc.edu" in caplog.text
+    assert "send_email: delivered" in caplog.text
+    assert "student@ucsc.edu" not in caplog.text
 
 
 def test_a_close_that_fails_never_hides_the_real_error(monkeypatch):
@@ -1468,6 +1499,7 @@ def test_a_refused_main_recipient_says_when_the_refusal_was_temporary(
     assert type(caught.value) is PermanentEmailError
     assert ("temporarily" in str(caught.value)) is temporary
     assert "student" not in str(caught.value)
+    assert caught.value.code == reply[0]
 
 
 def test_refused_cc_and_bcc_are_a_warning_with_the_count_only(monkeypatch, caplog):
@@ -2191,8 +2223,7 @@ def test_real_smtp_a_non_ascii_address_that_got_past_the_check_is_still_permanen
     assert str(caught.value) == "address is not ASCII"
     assert caught.value.__cause__ is None
     assert "jos" not in _chain_messages(caught.value)
-    # (The INFO line "connecting | to=..." names the recipient by design; nothing louder may.)
-    assert all("jos" not in r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING)
+    assert all("jos" not in r.getMessage() for r in caplog.records if r.name.startswith("app."))
     smtp_server.wait_idle()
     assert "QUIT" not in smtp_server.verbs()
     assert smtp_server.delivered == []

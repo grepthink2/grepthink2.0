@@ -66,13 +66,12 @@ class Kind:
         render: ``(payload, context) -> Rendered``. Raising fails the row (it is a bug, not a
             delivery problem).
         category: A key of ``preferences.CATEGORIES``, or ``None`` for transactional email.
-        still_relevant: ``(client, row) -> bool``, asked just before sending; ``False`` skips
-            the row (a reminder for a deadline that moved, say). ``None``: always relevant.
-        refresh: ``(client, row) -> payload | Skip | Wait``, asked just before sending, after
-            ``still_relevant``: the payload to render now in place of the stored one (a
-            reminder that drops the items submitted since it was queued), a ``Skip``, or a
-            ``Wait`` (not yet: at night, say). It is handled as ``still_relevant`` is when it
-            raises. ``None``: the stored payload.
+        refresh: ``(client, row) -> payload | Skip | Wait``, asked just before sending: the
+            payload to render now in place of the stored one (a reminder that drops the items
+            submitted since it was queued), a ``Skip`` (no longer relevant: a reminder for a
+            deadline that moved, say), or a ``Wait`` (not yet: at night, say). If it raises, a
+            database outage pauses the outbox and anything else holds only its row, like a
+            temporary failure. ``None``: the stored payload, always sent.
         notify_creator_on_failure: Whether the row's ``created_by`` hears in the app that the
             email could not be delivered.
     """
@@ -80,7 +79,6 @@ class Kind:
     name: str
     render: Callable[[Mapping[str, Any], RenderContext], Rendered]
     category: str | None = None
-    still_relevant: Callable[[Any, Mapping[str, Any]], bool] | None = None
     refresh: Callable[[Any, Mapping[str, Any]], Mapping[str, Any] | Skip | Wait] | None = None
     notify_creator_on_failure: bool = False
 

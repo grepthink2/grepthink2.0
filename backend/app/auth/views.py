@@ -87,32 +87,31 @@ def create_user(  # noqa: C901
 
     if payload.get("sub") != user_id:
         logger.warning(
-            "create_user: token/body user_id mismatch | token_sub=%s body_user_id=%s email=%s",
+            "create_user: token/body user_id mismatch | token_sub=%s body_user_id=%s",
             payload.get("sub"),
             user_id,
-            email,
         )
         raise HTTPException(status_code=403, detail="User ID mismatch between Token and Body")
 
+    # Logs say whether the addresses agree, never what they are.
     if not email or (data.email or "").strip().lower() != email:
         logger.warning(
-            "create_user: token/body email mismatch | user_id=%s token_email=%s body_email=%s",
+            "create_user: token/body email mismatch | user_id=%s token_has_email=%s body_has_email=%s",
             user_id,
-            email or None,
-            data.email,
+            bool(email),
+            bool((data.email or "").strip()),
         )
         raise HTTPException(status_code=403, detail="Email mismatch between Token and Body")
 
     if user_type not in {"student", "instructor"}:
         logger.warning(
-            "create_user: invalid user_type | user_id=%s email=%s user_type=%r",
+            "create_user: invalid user_type | user_id=%s user_type=%r",
             user_id,
-            email,
             user_type,
         )
         raise HTTPException(status_code=400, detail="userType must be 'student' or 'instructor'")
 
-    logger.info("Creating profile record | user_id=%s email=%s role=%s", user_id, email, user_type)
+    logger.info("Creating profile record | user_id=%s role=%s", user_id, user_type)
 
     # Computed once, before the first write, so the insert below, the backfill and the
     # conflict check all agree — instead of each re-reading (and risking a mid-request change
@@ -146,7 +145,9 @@ def create_user(  # noqa: C901
         if len(parts) != 2:
             # This should never happen — require_user_payload already verified
             # the header. Defensive check.
-            logger.warning("create_user: malformed auth header on RLS fallback | email=%s", email)
+            logger.warning(
+                "create_user: malformed auth header on RLS fallback | user_id=%s", user_id
+            )
             raise HTTPException(status_code=401, detail="Missing authentication token")
         client = core_db.DatabaseClient(get_authenticated_client(parts[1]))
 
@@ -161,7 +162,7 @@ def create_user(  # noqa: C901
         )
         if existing_edu.data and not existing_edu.data.get("edu_email"):
             client.table("profiles").update({"edu_email": email}).eq("id", user_id).execute()
-            logger.info("create_user: backfilled edu_email | user_id=%s email=%s", user_id, email)
+            logger.info("create_user: backfilled edu_email | user_id=%s", user_id)
 
     try:
         existing = _select_profile(client)
@@ -189,45 +190,35 @@ def create_user(  # noqa: C901
                 except DatabaseConflictError:
                     # Someone else holds this address as their roster email. The role is
                     # chosen; the address can be sorted out from Settings.
-                    logger.warning(
-                        "create_user: edu_email already claimed | user_id=%s email=%s",
-                        user_id,
-                        email,
-                    )
+                    logger.warning("create_user: edu_email already claimed | user_id=%s", user_id)
                 from app.auth.controller import invalidate_user_role
                 from app.notifications.controller import ensure_profile_completion_notification
 
                 invalidate_user_role(user_id)
                 ensure_profile_completion_notification(user_id)
-                logger.info(
-                    "create_user: role chosen | user_id=%s email=%s role=%s",
-                    user_id,
-                    email,
-                    user_type,
-                )
+                logger.info("create_user: role chosen | user_id=%s role=%s", user_id, user_type)
                 return {
                     "message": "User record created successfully.",
                     "email": email,
                     "role": user_type,
                 }
             logger.info(
-                "create_user: profile already exists | user_id=%s email=%s current_role=%s requested_role=%s",
+                "create_user: profile already exists | user_id=%s current_role=%s requested_role=%s",
                 user_id,
-                email,
                 current_role,
                 user_type,
             )
 
-            # A Supabase DB trigger may have auto-created the profile row at
-            # auth.users INSERT time with a hardcoded default role of 'student',
-            # before this endpoint was called. Detect that case by checking:
-            #   1. The roles differ (trigger used wrong default).
-            #   2. The profile was created very recently (≤ 60 s ago) — meaning
-            #      it was created by the trigger during this signup, not by a
-            #      previous create-user call.
-            #   3. The JWT user_metadata agrees with the requested role — rules
-            #      out an attacker who updated their metadata after signup.
-            # Only allow upgrading student→instructor here, not the reverse.
+            # Undoes the old signup trigger's default. Until
+            # 2026-09/2026-09-21_role_chosen_by_its_owner.sql is applied on an environment
+            # (PROD still runs the old one), handle_new_user maps 'instructor' to 'teacher'
+            # and profiles_role_sanitizer turns that into 'student', so an instructor's
+            # password signup lands as a student. This turns such a row into an instructor
+            # when the row is under 60 s old and the token's user_metadata asks for
+            # instructor. That proves nothing: user_metadata is set by the user, who can
+            # change it at any time, inside the 60 s too. It is harmless only because any
+            # account may choose instructor at sign-up anyway. Only student → instructor,
+            # never the reverse. Remove this block once that migration is applied on PROD.
             if (
                 current_role != user_type
                 and current_role == "student"
@@ -246,9 +237,7 @@ def create_user(  # noqa: C901
 
                         invalidate_user_role(user_id)
                         logger.info(
-                            "create_user: corrected trigger-defaulted role | user_id=%s email=%s",
-                            user_id,
-                            email,
+                            "create_user: corrected trigger-defaulted role | user_id=%s", user_id
                         )
                         return {
                             "message": "User record created successfully.",
@@ -293,7 +282,7 @@ def create_user(  # noqa: C901
         from app.notifications.controller import ensure_profile_completion_notification
 
         ensure_profile_completion_notification(user_id)
-        logger.info("Profile created | user_id=%s email=%s role=%s", user_id, email, user_type)
+        logger.info("Profile created | user_id=%s role=%s", user_id, user_type)
         return {
             "message": "User record created successfully.",
             "email": email,
@@ -308,9 +297,8 @@ def create_user(  # noqa: C901
             exc.pg_message or ""
         ):
             logger.warning(
-                "create_user: auth user missing from users table (stale JWT?) | user_id=%s email=%s",
+                "create_user: auth user missing from users table (stale JWT?) | user_id=%s",
                 user_id,
-                email,
             )
             raise HTTPException(
                 status_code=401,
@@ -320,11 +308,7 @@ def create_user(  # noqa: C901
     except HTTPException:
         raise
     except Exception:
-        logger.exception(
-            "create_user: profile provisioning failed | user_id=%s email=%s",
-            user_id,
-            email,
-        )
+        logger.exception("create_user: profile provisioning failed | user_id=%s", user_id)
         raise HTTPException(status_code=500, detail="Failed to create profile")
 
 
