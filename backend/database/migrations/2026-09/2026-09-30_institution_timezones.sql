@@ -4,7 +4,7 @@
 -- reads institutions with select("*") and uses America/Los_Angeles when the column is missing
 -- or holds a name zoneinfo does not know (app/institutions/controller.py).
 --
--- Applied: DEV 2026-09-30 (by Claude, via the Supabase connector)   PROD ____-__-__
+-- Applied: DEV 2026-09-30 (by Claude, via the Supabase connector)   PROD — applied, verified 2026-12-15 (catalog check)
 --
 -- ⚠️  ORDER: any time after 2026-09-25_institutions.sql and 2026-09-25_seed_istinye.sql.
 --
