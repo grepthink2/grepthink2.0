@@ -69,6 +69,38 @@
   --float-y: 9px;
 }
 
+// Phones: a zigzag down the phone canvas (Spotlight.scss). The stalled flag sits top right, clear
+// of the Preview tag; the suggestion below it on the left, over the flag's bottom padding only, so
+// "Nudge Sam" shows; the report card on the right, over the suggestion's bottom padding only, so
+// Approve / Dismiss show; the chip at the foot.
+@media (max-width: 767px) {
+  .assist-stage {
+    height: 548px;
+  }
+
+  .assist-stall-card {
+    top: 18px;
+    right: 8px;
+  }
+
+  .assist-suggest-card {
+    top: 150px;
+    left: 10px;
+  }
+
+  .assist-report-card {
+    top: 330px;
+    right: 8px;
+    bottom: auto;
+  }
+
+  .assist-chip-card {
+    top: 486px;
+    bottom: auto;
+    left: 10px;
+  }
+}
+
 // --- The moment -------------------------------------------------------------------------------
 // Loops on the approved mockup's 7s cycle: Approve presses, the pending card folds away to reveal
 // the approved one beneath it, that holds, then the pending card unfolds for the next round. Both
@@ -128,14 +160,5 @@ $cycle: 7s;
   47% {
     box-shadow: 0 0 0 3px rgba(1, 129, 86, 0.25);
     transform: translateY(0.5px);
-  }
-}
-
-// Phones show one still card, so it rests on the suggestion itself (the evidence and the
-// Approve / Dismiss choice) rather than on its outcome.
-@media (max-width: 767px) {
-  .assist-moment__pending {
-    max-height: none;
-    opacity: 1;
   }
 }

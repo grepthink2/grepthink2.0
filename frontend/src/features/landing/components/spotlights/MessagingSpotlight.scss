@@ -34,6 +34,24 @@ $cycle: 7s;
   --float-y: 9px;
 }
 
+// Phones: the inbox on top, the thread below it to the right, on the phone canvas
+// (Spotlight.scss). The thread grows downward as Jordan's row opens, into room the stage keeps.
+@media (max-width: 767px) {
+  .msg-stage {
+    height: 584px;
+  }
+
+  .msg-inbox-card {
+    top: 14px;
+    left: 10px;
+  }
+
+  .msg-thread-card {
+    top: 262px;
+    right: 8px;
+  }
+}
+
 // --- Inbox ------------------------------------------------------------------------------------
 .msg-conv {
   display: flex;

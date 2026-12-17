@@ -32,6 +32,7 @@ const AssistantSpotlight: React.FC = () => (
     accent="your code"
     lead="The assistant will read your pull requests and commits and suggest the board updates they imply: move a task to Done when its PR merges, flag work that has stalled, link PRs that aren't on the board. Nothing changes until someone on the team approves it."
     points={POINTS}
+    stageClassName="assist-stage"
     textSide="left"
     stage="preview"
     aside={{
@@ -40,7 +41,7 @@ const AssistantSpotlight: React.FC = () => (
     }}
     cta={{ label: 'Want early access? Get in touch', to: '/contact' }}
   >
-    <StageCard className="assist-suggest-card stage-card--mobile" order={0}>
+    <StageCard className="assist-suggest-card" order={0}>
       {/* The moment: Approve presses, then the card folds to its approved state. */}
       <div className="assist-moment">
         <AssistantSuggestionCard
@@ -63,7 +64,7 @@ const AssistantSpotlight: React.FC = () => (
       </div>
     </StageCard>
 
-    <StageCard className="assist-stall-card stage-card--wide-only" order={1}>
+    <StageCard className="assist-stall-card" order={1}>
       <StalledFlag surface="landing" taskKey="GT-9" title="Attendance tab" assignee="Sam" />
     </StageCard>
 
@@ -71,7 +72,7 @@ const AssistantSpotlight: React.FC = () => (
       <ReportCheckCard surface="landing" project="ShoeShopper" rows={REPORT_ROWS} />
     </StageCard>
 
-    <StageCard className="assist-chip-card stage-card--wide-only" order={3}>
+    <StageCard className="assist-chip-card" order={3}>
       <UnlinkedPRChip surface="bare" />
     </StageCard>
   </Spotlight>

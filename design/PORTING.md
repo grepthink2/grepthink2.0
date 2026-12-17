@@ -147,8 +147,15 @@ there first, then the component reads it. The design's component CSS carries **n
   not fit beside the logo and Get started left the screen. At ≤ 640px the text links (Features, the "What's new" tab, Contact) now leave the bar
   for a menu button at its end (`features/landing/components/HeaderMenu.tsx`: the kit's Popover and Menu on the pill's dark surface, the NewDot on
   the button and on the "What's new" row); the logo, Sign in and Get started stay, in the bar and the pill. This replaces the 560px Features rule
-  (`.landing-header__link--features` is gone) and the ≤ 400 / ≤ 360 icon-alone tab rules. The hero's cards no longer hide at ≤ 768px: Team, TSR
-  and Milestones gather into a 420px cluster under the buttons, zoomed to 0.9 / 0.8 / 0.7 at ≤ 480 / 400 / 359px.
+  (`.landing-header__link--features` is gone) and the ≤ 400 / ≤ 360 icon-alone tab rules. The hero's cards no longer hide at ≤ 768px: all four
+  (Team, TSR, Milestones, Roster) gather into a 2 x 2 cluster, 420 x 400px, under the buttons, zoomed to 0.9 / 0.8 / 0.7 at ≤ 480 / 400 / 359px;
+  Milestones (206px) and Roster (214px) are narrower there so the lower pair fits side by side. **Band stages on phones and tablets, 2026-12-16
+  (codebase-side, to fold back):** every stage card now shows and moves at every width. Tablets (768–1079px) keep the desktop places, the
+  burnup, stalled flag and PR chip included (`.stage-card--wide-only` is gone). Phones (≤ 767px) drop the one still `.stage-card--mobile` card:
+  each stage is a fixed 380px canvas, as tall as its band sets (`.scrum-stage` 580, `.msg-stage` 584, `.assist-stage` 548; `Spotlight` takes a
+  `stageClassName`), with the cards placed in px down it and the canvas zoomed to 0.9 / 0.8 at ≤ 395 / 359px. Its fixed height lets the moments
+  run, so the `animation: none` rules and the assistant's open-pending override at ≤ 767px are gone, and reduced motion rests the suggestion on
+  its approved frame as on desktops.
 - **What's new round, 2026-10-23** (`design_handoff_whats_new/`, brief and spec in `uploads/2026-10-22-whats-new/`): the kit grew Modal `tone="dark"`,
   `MenuGroup`, `MenuItem trailing`, `NewDot`, Badge `size="sm"` + `release.new`, and `.gt-modal__body { overscroll-behavior: contain }`; the
   releases family, the landing tab and the ProfileMenu are new feature layers (table above). **Two things to port with them:** the landing header's

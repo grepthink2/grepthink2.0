@@ -521,7 +521,7 @@
 }
 
 // On medium screens drop the two lower cards (they'd crowd the CTA) and keep
-// the balanced top-left / top-right pair.
+// the balanced top-left / top-right pair. Phones bring them back below.
 @media (max-width: 1080px) {
   .float-card--tasks,
   .float-card--roster {
@@ -537,9 +537,10 @@
   }
 }
 
-// Phones and narrow tablets: no room beside the headline, so three of the cards gather into one cluster
-// in the flow under the buttons. The cluster is laid out on a fixed 420px canvas and zoomed down in
-// steps, so the cards keep their own proportions and the page never scrolls sideways (320px included).
+// Phones and narrow tablets: no room beside the headline, so the four cards gather into a 2 x 2
+// cluster in the flow under the buttons. The cluster is laid out on a fixed 420px canvas and zoomed
+// down in steps, so the page never scrolls sideways (320px included). Milestones and Roster are
+// narrower here so the lower pair fits side by side.
 @media (max-width: 768px) {
   .hero {
     display: flex;
@@ -558,7 +559,7 @@
     order: 2;
     flex: none;
     width: 420px;
-    height: 356px;
+    height: 400px;
     margin-top: 48px;
   }
 
@@ -574,9 +575,18 @@
 
   .float-card--tasks {
     display: block;
-    top: 196px;
+    top: 206px;
     bottom: auto;
-    left: 40px;
+    left: 4px;
+    width: 206px;
+  }
+
+  .float-card--roster {
+    display: block;
+    top: 228px;
+    right: 2px;
+    bottom: auto;
+    width: 214px;
   }
 }
 
