@@ -54,11 +54,10 @@ const COMPONENTS: Components = {
  * Shared markdown renderer for user-authored bodies (story/task descriptions,
  * comments). Styling comes from the `.gt-md` layer in MarkdownText.scss.
  *
- * Mentions (issue #191) add one more `components` override here — an `a` whose
- * href starts with `mention:` renders as a chip instead of a link — so every
- * surface picks up mentions at once. No media ever loads (an image renders as a
- * link to it), and raw HTML is safe because, with `skipHtml` off and no
- * rehype-raw, react-markdown shows it as the literal characters typed.
+ * An unsafe URL (javascript: and the like) loses its link and keeps its text.
+ * No media ever loads: an image renders as a link to it. Raw HTML shows as
+ * text: with `skipHtml` off and no rehype-raw, react-markdown renders it as
+ * the literal characters typed.
  */
 export default function MarkdownText({ children, className = '', variant = 'compact' }: Props) {
   const root = variant === 'document' ? 'gt-md gt-md--document' : 'gt-md';

@@ -47,23 +47,80 @@ describe('Toast', () => {
     expect(phone.getPropertyValue('align-items')).toBe('center');
   });
 
-  it('auto-dismisses a success but leaves an actionable error standing', () => {
+  // onDismiss fires after the timeout plus the 150 ms exit animation.
+  it('auto-dismisses a success after 5 seconds', () => {
     vi.useFakeTimers();
-    const success = vi.fn();
-    const { unmount } = render(<Toast variant="success" message="Saved" onDismiss={success} />);
-    act(() => { vi.advanceTimersByTime(6000); });
-    expect(success).toHaveBeenCalled();
-    unmount();
+    const onDismiss = vi.fn();
+    render(<Toast variant="success" message="Saved" onDismiss={onDismiss} />);
+    act(() => { vi.advanceTimersByTime(5149); });
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
 
+  it('auto-dismisses an error without an action after 8 seconds', () => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    render(<Toast variant="error" message="Failed" onDismiss={onDismiss} />);
+    act(() => { vi.advanceTimersByTime(8149); });
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves an actionable error standing', () => {
+    vi.useFakeTimers();
     const sticky = vi.fn();
     render(<Toast variant="error" message="Failed" actionLabel="Retry" onDismiss={sticky} />);
     act(() => { vi.advanceTimersByTime(30000); });
     expect(sticky).not.toHaveBeenCalled();
-    vi.useRealTimers();
+  });
+
+  it('keeps its countdown when the parent re-renders with a new onDismiss, and calls the newest', () => {
+    vi.useFakeTimers();
+    const first = vi.fn();
+    const { rerender } = render(<Toast variant="success" message="Saved" onDismiss={first} />);
+    act(() => { vi.advanceTimersByTime(4000); });
+    const latest = vi.fn();
+    rerender(<Toast variant="success" message="Saved" onDismiss={latest} />);
+    act(() => { vi.advanceTimersByTime(1150); });
+    expect(first).not.toHaveBeenCalled();
+    expect(latest).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call onDismiss once unmounted during its exit', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const onDismiss = vi.fn();
+    const { unmount } = render(<Toast message="Saved" onDismiss={onDismiss} />);
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    unmount();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(onDismiss).not.toHaveBeenCalled();
   });
 });
 
 describe('ToastStack', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps each toast on its 5 second timer while the screen holding the stack re-renders', () => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    const toasts = [{ id: 7, variant: 'success' as const, message: 'Saved' }];
+    const { rerender } = render(<ToastStack toasts={toasts} onDismiss={onDismiss} />);
+    // A parent re-render (a drag, a poll) every second hands the stack the same queue.
+    for (let s = 0; s < 5; s += 1) {
+      act(() => { vi.advanceTimersByTime(1000); });
+      rerender(<ToastStack toasts={toasts} onDismiss={onDismiss} />);
+    }
+    act(() => { vi.advanceTimersByTime(149); });
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(onDismiss).toHaveBeenCalledWith(7);
+  });
+
   it('renders nothing when empty and caps the stack at three', () => {
     const { container, rerender } = render(<ToastStack toasts={[]} />);
     expect(container.querySelector('.gt-toast-stack')).toBeNull();

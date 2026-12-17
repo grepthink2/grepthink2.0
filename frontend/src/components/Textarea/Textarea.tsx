@@ -27,9 +27,9 @@ export interface TextareaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaE
 
 /**
  * Multi-line text field in the field shell, ported from design/components/primitives/Textarea.jsx (TSR
- * feedback, descriptions, notes). With `maxLength` the counter always shows ("128 / 500"); past the
- * limit the text is kept, the counter and border turn red, the field is marked invalid, and the
- * form's validation blocks the save. The native `maxlength` is never set, so pasted text is never
+ * feedback, descriptions, notes). With `maxLength` the counter shows ("128 / 500") unless
+ * `showCount={false}` hides it; past the limit the text is kept, the counter and border turn red,
+ * the field is marked invalid (with the counter hidden too), and the form's validation blocks the save. The native `maxlength` is never set, so pasted text is never
  * cut. Help, error and counter are linked with `aria-describedby`, after any ids the caller passes.
  *
  * Native props and `ref` reach the `<textarea>`, `className` the field. Codebase-side: it works
@@ -41,7 +41,6 @@ export function Textarea({
 }: TextareaProps) {
   const [typed, setTyped] = useState(() => String(defaultValue ?? '').length);
   const count = value !== undefined ? value.length : typed;
-  const counter = maxLength != null && showCount;
   return (
     <FieldShell
       id={id}
@@ -50,8 +49,9 @@ export function Textarea({
       optional={optional}
       helperText={helperText}
       error={error}
-      count={counter ? count : undefined}
-      max={counter ? maxLength : undefined}
+      count={maxLength != null ? count : undefined}
+      max={maxLength}
+      showCount={showCount}
       disabled={disabled}
       className={className}
     >
