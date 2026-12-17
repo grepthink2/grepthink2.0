@@ -36,6 +36,12 @@ updates:
       pip-minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
+    # Dependabot bumps each pin on its own and never checks that the set installs. supabase 2.34
+    # requires httpx<0.29, so a bump to 0.29 breaks pip install, CI and the Vercel build. Remove
+    # this once a supabase release allows httpx 0.29.
+    ignore:
+      - dependency-name: httpx
+        versions: [">=0.29"]
 
   - package-ecosystem: github-actions
     directory: /
