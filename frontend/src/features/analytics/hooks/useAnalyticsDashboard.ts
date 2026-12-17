@@ -1,7 +1,7 @@
 /**
  * The analytics page's state: filters in the URL, one payload per filter change, the previous frame
- * held while refetching, a stale response ignored, a 60 s auto-refresh while the tab is visible.
- * Spec §6.4; the brief's §3.2 "Refetch holds the frame".
+ * held while refetching (the last answer stays on screen until the next one lands), a stale
+ * response ignored, a 60 s auto-refresh while the tab is visible.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';

@@ -9,6 +9,7 @@ import { MessageComposer } from './MessageComposer';
 import { ConversationMenu } from './ConversationMenu';
 import { Avatar } from '@/components/Avatar/Avatar';
 import type { AvatarSize } from '@/components/Avatar/avatarHelpers';
+import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 
 /** A few alternating bubble placeholders shown while the thread loads. */
@@ -32,7 +33,8 @@ interface Props {
   hideHeader?: boolean;
   /**
    * Draws the heading's content in place of the plain title. The Messages page passes the link to
-   * the person; it is a prop, not an import, because this component loads with the app shell.
+   * the person (ThreadTitle); it is a prop, not an import, so the floating widget's panel, which
+   * renders this thread with its own header, does not load ThreadTitle's code.
    */
   renderTitle?: (conversation: ApiConversationSummary, title: string) => React.ReactNode;
 }
@@ -50,7 +52,9 @@ export const ConversationThread: React.FC<Props> = ({
     loading,
     loadingOlder,
     hasMore,
+    error,
     loadOlder,
+    reload,
     addOptimisticMessage,
     confirmOptimistic,
     dropOptimistic,
@@ -133,8 +137,9 @@ export const ConversationThread: React.FC<Props> = ({
     ) {
       // Older page prepended (previous first message still present, deeper):
       // keep the viewport anchored. A bottom append never changes the first
-      // id, so realtime arrivals can't consume the anchor (the race the
-      // review found), and a reconnect reload (prevId absent) skips anchoring.
+      // id, so a realtime arrival landing between the page request and its
+      // answer can't consume the anchor, and a reconnect reload (prevId
+      // absent) skips anchoring.
       scroller.scrollTop += scroller.scrollHeight - prevScrollHeight.current;
     }
 
@@ -168,8 +173,9 @@ export const ConversationThread: React.FC<Props> = ({
     try {
       const res = await api.sendMessage({ conversationId: conversation.id, body });
       confirmOptimistic(tempId, res.message);
-      // one refetch per send (not per received event): refreshes seen-at/can_send,
-      // no realtime path for reads pre-R1
+      // One inbox refetch per send (not per received event): it refreshes seen-at and
+      // can_send, which neither realtime subscription carries: both listen for message
+      // INSERTs only.
       void refetchInbox();
     } catch (err) {
       // Strip the optimistic message on failure so the thread reflects truth.
@@ -226,6 +232,14 @@ export const ConversationThread: React.FC<Props> = ({
               />
             ))}
           </div>
+        ) : messages.length === 0 && error ? (
+          <EmptyState
+            variant="error"
+            title="Couldn't load these messages"
+            description="Check your connection and try again."
+            titleAs="p"
+            onRetry={reload}
+          />
         ) : messages.length === 0 ? (
           <div className="messages-thread__empty">
             No messages yet. Send the first one below.

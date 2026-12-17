@@ -11,7 +11,10 @@ interface Props {
 
 const MAX_CODEPOINTS = 1024;
 
-/** Counts Unicode code points (matches backend Q10=B). */
+/**
+ * Counts Unicode code points, as the backend does: its send model caps `body` at
+ * max_length=1024 (backend/app/messages/models.py), and Python measures a str in code points.
+ */
 const codePointLength = (s: string) => [...s].length;
 
 export const MessageComposer: React.FC<Props> = ({ disabled, disabledReason, onSend }) => {

@@ -1,4 +1,4 @@
-/** Analytics: endpoint methods spread into the `api` object in lib/api.ts (spec §6.3). */
+/** Analytics: endpoint methods spread into the `api` object in lib/api.ts. */
 import { apiRequest } from './client';
 import type { AnalyticsDashboardQuery, ApiAnalyticsDashboard, ApiAnalyticsScope } from './types';
 

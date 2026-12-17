@@ -91,7 +91,7 @@ export default function AnalyticsPage() {
     : range.previous_from && range.previous_to ? `vs previous ${wholeDates(range.previous_from, range.previous_to)}`
     : 'no previous range';
   // With a class selected, the Messages tile and the Conversations footnote lead with that class's team-channel messages:
-  // direct messages are counted for the whole school, so they appear beside it, never in it (spec Q-B4).
+  // direct messages are counted for the whole school, so they appear beside it, never in it.
   const classView = Boolean(d?.meta.class);
   // A card whose section failed shows no footnote: its counts are null.
   const conversationsFootnote = d && range && !d.failures.includes('conversations')
@@ -197,7 +197,7 @@ export default function AnalyticsPage() {
         )}
       </section>
       <div className="gt-analytics__grid">
-        {/* Wide until sub-project C adds the Timeliness card beside it. */}
+        {/* Wide: the Conversations card has its row to itself. */}
         <ChartCard
           className="gt-chart-card--wide"
           title="Conversations"
@@ -342,7 +342,9 @@ export default function AnalyticsPage() {
         </ChartCard>
       </div>
       <p className="gt-analytics__footnote">
-        Aggregates only. No individual student is identified on this page. Groups of fewer than 3 are combined.
+        Aggregates only. No individual student is identified on this page.{' '}
+        {/* The threshold is the answer's, so it follows the backend's; until it arrives, no number. */}
+        {d ? `Groups of fewer than ${d.meta.k_anonymity} are combined.` : 'Small groups are combined.'}
       </p>
     </div>
   );
