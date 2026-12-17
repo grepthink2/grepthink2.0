@@ -5,6 +5,7 @@ import type { SubmitFeedbackPayload } from '@/lib/api';
 import { useNow } from '@/lib/useNow';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { submissionWindowNotice } from '@/features/app/utils/assignmentState';
+import { isSubmittedLate } from '@/features/app/components/TSRS/tsrLateStatus';
 import './FeedbackForm.scss';
 
 export interface FeedbackFormAssignment {
@@ -113,10 +114,8 @@ const FeedbackForm: React.FC<FeedbackFormProps> = ({ assignment, isSubmitted = f
 
   const isValid = Object.values(form).every((v) => v.trim().length > 0);
 
-  // Late = first submitted at or after the deadline, as on the TSR form: the server closes
-  // on-time submissions at due_at exactly.
-  const dueAt = assignment.dueAt ? new Date(assignment.dueAt) : null;
-  const submittedLate = Boolean(submittedAt && dueAt && new Date(submittedAt) >= dueAt);
+  // Late = first submitted at or after the deadline, by the same rule as the TSR form.
+  const submittedLate = isSubmittedLate(submittedAt, assignment.dueAt);
   // Outside the window the server refuses the submission (403): say so before anything is typed.
   const windowNotice = submissionWindowNotice(assignment, now, zone);
 

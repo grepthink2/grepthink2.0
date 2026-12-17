@@ -34,11 +34,11 @@ function submission(createdAt: string): ApiFeedbackSubmission {
   };
 }
 
-async function renderWithSubmission(createdAt: string) {
+async function renderWithSubmission(createdAt: string, dueAt: string | null = DUE_AT) {
   api.getMyFeedback.mockResolvedValue({ submission: submission(createdAt) });
   render(
     <MemoryRouter>
-      <FeedbackForm assignment={ASSIGNMENT} />
+      <FeedbackForm assignment={{ ...ASSIGNMENT, dueAt }} />
     </MemoryRouter>,
   );
   await screen.findByText(/You are editing your previous submission/);
@@ -61,6 +61,11 @@ describe('FeedbackForm late note', () => {
 
   it('says nothing for a submission made before the deadline', async () => {
     await renderWithSubmission('2026-10-03T20:59:00+00:00');
+    expect(screen.queryByText('Submitted after the deadline')).not.toBeInTheDocument();
+  });
+
+  it('says nothing when the deadline is not known', async () => {
+    await renderWithSubmission('2026-10-04T09:15:00+00:00', null);
     expect(screen.queryByText('Submitted after the deadline')).not.toBeInTheDocument();
   });
 });

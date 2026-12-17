@@ -62,7 +62,9 @@ Read this before changing attendance, TA assignment, team meetings, final review
   "Accept late submissions…" dialog (`components/TAReview/LateWindowModal.tsx`) show for every TSR
   assignment of the class once the TA has the permission, teams or not. Reviewers see a `tsr.late`
   badge on a TSR submitted at or after `due_at` and `tsr.edited_late` on one saved again after it
-  (any save after the deadline counts, a reviewer's correction too) (`TSRS/tsrLateStatus.ts`).
+  (any save after the deadline counts, a reviewer's correction too) (`TSRS/tsrLateStatus.ts`). The
+  TSR and feedback forms show the student "Submitted after the deadline" by the same rule
+  (`isSubmittedLate` in that file), so the note and the badge agree.
   After a published assignment's `due_at` passes, moving
   `close_date` or unpublishing is refused (400): set `accept_until`. A draft can always be
   rescheduled. `create_tsr`, `update_tsr_entry` (students) and `submit_feedback` enforce the window
