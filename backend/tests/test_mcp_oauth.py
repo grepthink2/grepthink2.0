@@ -350,6 +350,17 @@ def test_registration_drops_apps_never_used_after_a_day(c, db, monkeypatch):
     assert stale not in ids and used in ids
 
 
+def test_authorize_drops_expired_requests(c, db, monkeypatch):
+    client_id = _register(c)
+    stale = _authorize(c, client_id, _pkce()[1])
+    _shift_clock(monkeypatch, timedelta(minutes=11))
+
+    fresh = _authorize(c, client_id, _pkce()[1])
+
+    assert {row["id"] for row in db.rows("mcp_authorizations")} == {fresh}
+    assert stale != fresh
+
+
 def test_registration_refuses_oversized_metadata(c):
     r = c.post(
         "/register",

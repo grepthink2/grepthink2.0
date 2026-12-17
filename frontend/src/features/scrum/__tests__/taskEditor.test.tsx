@@ -131,7 +131,7 @@ describe('TaskEditorModal', () => {
     expect(screen.queryByText(/unassigned in/)).not.toBeInTheDocument();
   });
 
-  it('caps points at what the story has left (maintainer 2026-08-29)', () => {
+  it('caps points at what the story has left', () => {
     render(<TaskEditorModal {...props()} />);          // 3 of 8 left
     expect(screen.getByRole('radio', { name: '3' })).toBeEnabled();
     const five = screen.getByRole('radio', { name: '5' });

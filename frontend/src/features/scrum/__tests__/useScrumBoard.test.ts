@@ -26,14 +26,10 @@ const { api } = await import('@/lib/api');
 
 
 beforeEach(() => {
-  vi.mocked(api.getScrumBoard).mockReset().mockResolvedValue(makeBoard());
-  vi.mocked(api.moveScrumTask).mockReset();
-  vi.mocked(api.refreshScrumPrStates).mockReset().mockResolvedValue({ updated: {} });
-  vi.mocked(api.deleteScrumStory).mockReset();
-  vi.mocked(api.updateScrumTask).mockReset();
-  vi.mocked(api.addTaskDependency).mockReset();
-  vi.mocked(api.removeTaskDependency).mockReset();
-  vi.mocked(api.setStoryOrder).mockReset();
+  // Every mocked api method starts each test with no answer and no calls, so none leaks between tests.
+  vi.resetAllMocks();
+  vi.mocked(api.getScrumBoard).mockResolvedValue(makeBoard());
+  vi.mocked(api.refreshScrumPrStates).mockResolvedValue({ updated: {} });
 });
 
 /** The server's detail for a refused move (backend TASK_BLOCKED). */
