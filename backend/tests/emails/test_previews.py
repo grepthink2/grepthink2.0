@@ -44,7 +44,10 @@ def test_supabases_templates_keep_supabases_variables() -> None:
     reset = files[f"{previews.SUPABASE_DIR}/reset-password.html"]
     assert "token_hash={{ .TokenHash }}&amp;type=recovery" in reset
     confirm = files[f"{previews.SUPABASE_DIR}/confirm-signup.html"]
-    assert "type=email&amp;next=/app/home" in confirm
+    assert (
+        'href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email"' in confirm
+    )
+    assert "next=" not in confirm
     for name in ("change-email.html", "reset-password.html", "confirm-signup.html"):
         html = files[f"{previews.SUPABASE_DIR}/{name}"]
         assert len(html.encode()) < 20_000 and len(read(html).all("h1")) == 1

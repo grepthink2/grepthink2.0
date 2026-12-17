@@ -30,7 +30,7 @@ const AssignmentTurnInRate: React.FC<AssignmentTurnInRateProps> = ({ data }) => 
         <div className="turn-in-item">
           <div className="turn-in-item__label">
             <CheckCircle2 size={15} className="turn-in-item__icon turn-in-item__icon--green" />
-            <span>Teams Submitted</span>
+            <span>Teams Complete</span>
           </div>
           <span className="turn-in-item__count">
             {data.teamsSubmitted.count}/{data.teamsSubmitted.total}

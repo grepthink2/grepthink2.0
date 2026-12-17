@@ -1,5 +1,8 @@
 import React from 'react';
 import { SquarePen } from 'lucide-react';
+import { InfoPopover } from '@components/InfoPopover/InfoPopover';
+import TsrSubmissions from './TsrSubmissions';
+import { countOf, headerTotals, type TsrStats } from './submissionStats';
 import './AssignmentList.scss';
 
 export type AssignmentStatus = 'active' | 'draft' | 'closed';
@@ -21,6 +24,8 @@ export interface Assignment {
   hasTsrResponses?: boolean;
   /** True when at least one feedback response exists (instructor Modules list). */
   hasFeedbackResponses?: boolean;
+  /** A TSR's counts (instructor Modules list; missing for a TA or an older backend). */
+  tsrStats?: TsrStats;
   /** ISO instants from the backend (missing on older backends). */
   dueAt?: string | null;
   acceptUntil?: string | null;
@@ -43,12 +48,24 @@ const AssignmentList: React.FC<AssignmentListProps> = ({ assignments, onEdit, on
   const handleEdit = (assignment: Assignment) => {
     onEdit?.(assignment);
   };
+  const totals = headerTotals(assignments);
 
   return (
     <div className="assignment-list">
       <div className="assignment-list__header">
         <h2 className="assignment-list__title">Assignment Count</h2>
         <span className="assignment-list__count-badge">{assignments.length}</span>
+        {totals && (
+          <span className="assignment-list__tsr-totals">
+            <span>{`TSRs: ${countOf(totals.teams, 'team')} · ${countOf(totals.students, 'student')}`}</span>
+            <InfoPopover
+              title="How TSRs are counted"
+              label="About the TSR totals"
+              body="Each TSR counts the students who were on a team by its due date, and anyone who submitted it. A student who joined a team later isn't counted for earlier TSRs."
+              align="end"
+            />
+          </span>
+        )}
       </div>
 
       <div className="assignment-list__table-card">
@@ -109,7 +126,13 @@ const AssignmentList: React.FC<AssignmentListProps> = ({ assignments, onEdit, on
                     </td>
                     <td className="assignment-list__td-date">{assignment.dueDate}</td>
                     <td className="assignment-list__td-submissions">
-                      {assignment.total > 0 ? (
+                      {isTsr ? (
+                        assignment.tsrStats && assignment.tsrStats.teamsTotal > 0 ? (
+                          <TsrSubmissions stats={assignment.tsrStats} totals={totals} />
+                        ) : (
+                          <span className="submissions__label">—</span>
+                        )
+                      ) : assignment.total > 0 ? (
                         <>
                           <span className="submissions__label">
                             {assignment.submitted}/{assignment.total}{' '}

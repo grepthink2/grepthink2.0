@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { parseISO } from 'date-fns';
-import { Download, Trash2, X } from 'lucide-react';
+import { Download, EyeOff, X } from 'lucide-react';
 import type { Class } from '@/lib/classContext';
 import type { ClassLifecycleStatus } from '@/lib/classPreferences';
 import { useClass } from '@/lib/classContext';
@@ -642,17 +642,18 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
             </section>
 
             <section className="class-settings-modal__section class-settings-modal__section--danger">
-              <h2 className="class-settings-modal__label">Remove class</h2>
+              <h2 className="class-settings-modal__label">Hide class</h2>
               <p className="class-settings-modal__hint">
-                Removes this class from your view only. The class and its data remain in GrepThink.
+                Hides this class from My Classes and the sidebar in this browser only. The class and its
+                data stay in GrepThink, and it still shows in your other browsers.
               </p>
               <button
                 type="button"
                 className="class-settings-modal__delete-button"
                 onClick={() => setShowDeleteConfirm(true)}
               >
-                <Trash2 size={18} aria-hidden />
-                Delete class
+                <EyeOff size={18} aria-hidden />
+                Hide from my classes
               </button>
             </section>
           </div>
@@ -662,9 +663,9 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
       <ConfirmDialog
         open={showDeleteConfirm}
         destructive
-        title="Delete class?"
-        message={`Remove "${classItem.name}" from your classes list? This only hides it for you and does not delete the class from the database.`}
-        confirmLabel="Remove from my view"
+        title="Hide from my classes?"
+        message={`Hide "${classItem.name}" from My Classes and the sidebar in this browser? The class is not deleted and still shows in your other browsers, but this browser can't show it again.`}
+        confirmLabel="Hide from my classes"
         onCancel={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteConfirm}
       />

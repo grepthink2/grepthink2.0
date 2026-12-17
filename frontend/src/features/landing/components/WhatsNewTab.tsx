@@ -9,9 +9,10 @@ import { useWhatsNew } from '@features/releases/useWhatsNew';
 /**
  * The landing header's "What's new" tab, ported from WhatsNewTab in
  * design/components/marketing/LandingHeader.jsx: a button in the header link's clothes, with the Info icon
- * and the label, that opens the release notes in the dark modal. Its name is always "What's new", so at
- * 400px and below the label can go and the icon stands alone. While a release is unread the dot sits on the
- * icon and the button is also described as "New release notes". Hover and focus warm the feed's chunk.
+ * and the label, that opens the release notes in the dark modal. Its name is always "What's new". While a
+ * release is unread the dot sits on the icon and the button is also described as "New release notes". Hover
+ * and focus warm the feed's chunk. At 640px and below the tab leaves the bar with the other text links, and
+ * the menu's "What's new" row (HeaderMenu.tsx) opens the same notes.
  *
  * The modal keeps the release this browser had seen when it opened, so its "New" markers stay put while
  * it is open; closing it leaves that value alone, and the next opening reads it again.

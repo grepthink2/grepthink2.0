@@ -160,7 +160,45 @@ users who already have a role, which guards against:
 
 Email/password signup goes through `SignUpOrchestrator.tsx` and posts
 to the same `/api/create-user` endpoint — the role is collected up-front
-in the form, so the `/select` detour is OAuth-only.
+in the form, so the `/select` detour is OAuth-only. With email confirmation
+on, that post happens once the link is opened, not at the form: see
+[Password sign-up and email confirmation](#password-sign-up-and-email-confirmation).
+
+## Password sign-up and email confirmation
+
+**Files:** `frontend/src/features/auth/components/SignUp.tsx`,
+`frontend/src/features/auth/afterSignIn.ts`, `frontend/src/features/auth/pages/AuthConfirm.tsx`,
+`frontend/src/features/auth/pages/AuthCallback.tsx`, `backend/app/emails/previews.py`
+
+Supabase Auth's **Confirm email** setting is on, on DEV and PROD (`DEPLOY.md`, "Email
+confirmation", has the templates and the order to switch it on). The flow:
+
+1. `SignUp.tsx` calls `supabase.auth.signUp` with the role in the metadata and
+   `emailRedirectTo: ${origin}/auth/callback?source=signup`. The `handle_new_user` trigger
+   inserts the `profiles` row `(id, email, role)` at once; it sets no `edu_email` and no name.
+2. With confirmation on, `signUp` returns a user and no session. The form gives way to "Check
+   your email" (the address, Resend, Start over, Back to login); Resend calls
+   `supabase.auth.resend({ type: 'signup', … })` with the same `emailRedirectTo` and waits 60
+   seconds before it can be pressed again. An address that already has an account comes back
+   the same way (a user with no identities, and Supabase sends nothing) and gets the same panel,
+   so the form never says whether an address is taken.
+3. The committed "Confirm signup" template links to
+   `/auth/confirm?token_hash=…&type=email`. `AuthConfirm.tsx` verifies it with `verifyOtp`,
+   which works in any browser, and for `type` `email` or `signup` ignores `next` and runs
+   `pathAfterConfirmedSignUp` (`afterSignIn.ts`): `POST /api/create-user` with the token's email
+   and the metadata's role (a 409 is the usual answer, since the trigger made the row; for a
+   school login email create-user backfills `edu_email` before answering it), then
+   `/complete-profile` while the first or last name is empty, else the remembered return path
+   or `/app/home`. A refused link says it is invalid or expired and offers Log in and Sign up
+   again.
+4. A dashboard still on Supabase's default `{{ .ConfirmationURL }}` sends a PKCE link that
+   lands on `/auth/callback?source=signup` in the browser that signed up. `AuthCallback.tsx`
+   runs the same helper for a session whose provider is `email`; a Google sign-up, provider
+   `google`, routes as above.
+
+With confirmation off, `signUp` returns a session and SignUp posts create-user itself and moves
+to the details step, as it always has. Supabase's minimum password length is 6 on both projects;
+SignUp asks for 8.
 
 ---
 
@@ -498,10 +536,11 @@ once-a-minute limit does not lock the user out) and the answer is 502.
 Still trusting: a school **login** email — `.edu` or an institution's
 `email_domains` — is only as verified as Supabase's email confirmation makes
 it. Adding a domain to `institutions.email_domains` widens that trust with no
-code review, since it is a maintainer data change, not a deploy; and with
-email confirmation switched off in the Auth settings, a password signup can
-name an address its owner has never seen. That is a dashboard setting, not
-code.
+code review, since it is a maintainer data change, not a deploy. Confirmation is
+on, on DEV and PROD ([Password sign-up and email confirmation](#password-sign-up-and-email-confirmation));
+it is a dashboard setting, not code, and if it is ever switched off a password
+signup can name an address its owner has never seen, which becomes their
+`profiles.email`, their `edu_email` and their roster match.
 
 ## Changing the login email
 

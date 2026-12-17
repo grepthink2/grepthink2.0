@@ -59,6 +59,11 @@ describe('Dashboard', () => {
     expect(screen.getByText('Projects page')).toBeInTheDocument();
   });
 
+  it("counts the current TSR's complete teams on its turn-in card", async () => {
+    renderDashboard();
+    expect(await screen.findByText('teams complete')).toBeInTheDocument();
+  });
+
   it('explains Registered Students in an ⓘ, the text its hover tooltip had', async () => {
     const user = userEvent.setup();
     renderDashboard();

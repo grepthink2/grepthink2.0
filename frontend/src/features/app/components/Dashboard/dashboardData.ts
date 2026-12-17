@@ -81,7 +81,7 @@ export function mapDashboardAssignment(a: ApiAssignment): DashboardAssignment {
     dueLabel: format(parseISO(a.close_date), 'MMM d, yyyy'),
     closeDate: a.close_date,
     status: assignmentStatus(a),
-    submitted: isFeedback ? (a.feedback_submitted ?? 0) : (a.teams_submitted ?? 0),
+    submitted: isFeedback ? (a.feedback_submitted ?? 0) : (a.teams_complete ?? 0),
     total: isFeedback ? (a.feedback_total ?? 0) : (a.teams_total ?? 0),
     assignmentType: a.assignment_type,
     hasTsrResponses: a.has_tsr_responses ?? false,

@@ -87,7 +87,7 @@ development reads (only the repo-root `.env` is read — see `README.md`).
 | `PUBLIC_API_URL` | this API's public URL (`https://api.grepthink.com`), for the one-click `List-Unsubscribe` header and the scrum board MCP connector's address (`<url>/mcp`). **Required for the connector:** without it `/mcp` answers 503 on Vercel. Must be the same host as the frontend's `VITE_API_URL`, which the board's "Connect an AI assistant" note shows. The connector issues its own tokens: keep Supabase's OAuth server (Authentication → OAuth server) **off** on DEV and PROD; a token it issued could change a student's password through Supabase Auth |
 | `SENTRY_DSN` | optional; turns on error reporting to Sentry (see **Error tracking**). Unset means off |
 | `SENTRY_TRACES_SAMPLE_RATE` | optional, default off; a number from 0 to 1: the share of API requests whose traces (the request's duration, and one span per Supabase call) go to Sentry, for the Orpheus dashboard. Unset, blank or anything else: off. Needs `SENTRY_DSN`. Suggested `0.2` on Production; see **Error tracking** |
-| `ANALYTICS_ADMIN_EMAILS` | optional; comma-separated emails that may view every institution's analytics (`/app/analytics`), matched case-insensitively against the login email in the user's token (not a verified school email). Instructors see the institutions of the classes they created regardless. Blank by default. The allowlist relies on Supabase email confirmation staying ON: with it off, a signup or an email change can claim a listed address that has no account yet (see `AUTH.md`). List only addresses that already have accounts |
+| `ANALYTICS_ADMIN_EMAILS` | optional; comma-separated emails that may view every institution's analytics (`/app/analytics`), matched case-insensitively against the login email in the user's token (not a verified school email). Instructors see the institutions of the classes they created regardless. Blank by default. The allowlist relies on Supabase email confirmation staying ON ("Email confirmation" below): with it off, a signup or an email change can claim a listed address that has no account yet (see `AUTH.md`). List only addresses that already have accounts |
 | `GITHUB_TOKEN` | optional; a fine-grained token from the `grepthink2` account, limited to `grepthink2.0`, with Issues read and write, Pull requests read and Metadata read. The issue form (`POST /api/issues`) files reports with it, and the scrum board reads pull-request state with it (such a token also reads every public repository). Unset: issue reports arrive by email only, and PR reads are anonymous (60 an hour, shared across Vercel's egress). The backend reads it at start, so a new value needs a redeploy |
 | `GITHUB_ISSUES_REPO` | optional; the `owner/name` the issue form files into (default `grepthink2/grepthink2.0`). Reports carry the labels `from-web` and `needs-triage`, which must exist there |
 
@@ -118,6 +118,39 @@ the custom access-token hook, Auth **Site URL / redirect URLs** pointing at the 
 frontend domain, the Google provider, leaked-password protection, and the storage
 buckets from `supabase/storage.sql`. After adding any new public table, re-run
 `supabase/auth_glue.sql` so RLS is force-enabled on it.
+
+### Email confirmation
+
+Supabase Auth's **Confirm email** setting (Authentication → Sign In / Providers → Email) is on,
+on DEV and on PROD, and stays on: a password sign-up proves the person owns the address before
+it becomes their login email, their `profiles.email` and, for a school address, their
+`edu_email` (`AUTH.md`, "Password sign-up and email confirmation"). With it on, `signUp` returns
+no session: SignUp shows "Check your email", and the link finishes the account on any device.
+
+**Templates.** Each project's "Confirm signup" template is
+`supabase/email-templates/confirm-signup.html`, whose link is
+`{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` (`AuthConfirm.tsx`, any
+browser). Supabase's default, `{{ .ConfirmationURL }}`, still finishes the account but only in
+the browser that signed up (a PKCE link, back through `/auth/callback?source=signup`). "Reset
+Password" and "Change Email Address" take the other files of that folder; its `README.md` gives
+each subject.
+
+**Switching it on** (the first time, or after it was turned off), DEV first:
+
+1. On DEV: paste `confirm-signup.html` into "Confirm signup", set the auth email limit
+   (Authentication → Rate Limits; it counts every auth email together), then turn **Confirm
+   email** on. Sign up with a fresh address, open the link in a different browser, and finish on
+   `/complete-profile`; repeat with a school address and check the school email is filled in.
+2. On PROD, only once the release that carries the "Check your email" panel is live there: check
+   that no account has an unconfirmed email (`auth.users.email_confirmed_at` is set for every
+   row), paste the template, set the limit, turn **Confirm email** on, and do one real sign-up.
+
+Set each project's auth email limit before the start of term: DEV's is 30 an hour, and a class
+signing up at once needs more, within what the SMTP provider allows.
+
+**Password length.** Supabase's minimum password length is 6 on both projects; SignUp asks for 8
+(`SignUp.tsx`). The two differ on purpose for now: the server's 6 is the only rule Supabase
+enforces, wherever a password is set.
 
 ## Database migrations
 

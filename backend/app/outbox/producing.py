@@ -1,5 +1,5 @@
-"""What the scheduled email producers share: spacing their runs, what they remember, paging
-reads, packing rows, and the hours they may email in.
+"""What the scheduled email producers share: spacing their runs, what they remember, packing
+rows, and the hours they may email in.
 
 The deadline reminders (``app.outbox.reminders``) and the message digests (``app.outbox.digests``)
 run at the start of every dispatch tick (``app.outbox.controller._producers``). A tick comes every
@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 import threading
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime, time, timedelta
 from typing import Any, TypeVar
 from zoneinfo import ZoneInfo
@@ -26,9 +26,6 @@ from app.outbox import controller as outbox
 
 T = TypeVar("T")
 
-#: Rows asked for per page of a paged read. The server may answer fewer (PostgREST's cap, the API's
-#: "Max rows" setting), so a short page is never taken for the last: see ``paged``.
-PAGE_ROWS = 1000
 #: The local hours a reminder or a digest may go out in: from DAY_STARTS until DAY_ENDS.
 DAY_STARTS = time(8, 0)
 DAY_ENDS = time(21, 0)
@@ -70,30 +67,6 @@ def forget_runs() -> None:
         _last_run.clear()
         for store in _memos:
             store.clear()
-
-
-def paged(build: Callable[[str | None], Any]) -> list[dict]:
-    """Every row a read matches, at most ``PAGE_ROWS`` a request.
-
-    ``build(count)`` makes the query afresh, its select written ``select(columns, count=count)``,
-    ordered by something unique (``id``), or a page could repeat or skip a row. The first request
-    counts the rows (``exact``); each next one starts after the rows read so far, until all the
-    counted rows are read or a page comes back empty. So a server that answers fewer rows than
-    asked for is read to the end, and a read that fits in one answer is one request.
-    """
-    rows: list[dict] = []
-    total: int | None = None
-    while True:
-        first = not rows and total is None
-        result = (
-            build("exact" if first else None).range(len(rows), len(rows) + PAGE_ROWS - 1).execute()
-        )
-        page = result.data or []
-        if first:
-            total = result.count
-        rows.extend(page)
-        if not page or (total is not None and len(rows) >= total):
-            return rows
 
 
 def chunks(items: Sequence[T], size: int | None = None) -> list[Sequence[T]]:

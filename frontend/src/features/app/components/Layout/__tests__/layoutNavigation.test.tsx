@@ -98,10 +98,18 @@ function App({ initial }: { initial: string }) {
 const page = () => screen.queryByTestId('page')?.textContent;
 const pagesVisited = () => commits.map((c) => c.split(' ')[0]);
 
+/**
+ * Renders the app on `initial` and waits for that page to commit with a class selected. Home and an
+ * assignment's page don't wait for the class list (the class route guard lets them through), so the
+ * page alone can show while the sidebar still reads "No class selected".
+ */
 async function start(initial: string, classes: ApiClass[]) {
   api.getClasses.mockResolvedValue({ classes });
   render(<App initial={initial} />);
-  await waitFor(() => expect(page()).toBe(initial));
+  await waitFor(() => {
+    expect(page()).toBe(initial);
+    expect(commits.at(-1)).not.toBe(`${initial} none`);
+  });
   commits.length = 0;
 }
 

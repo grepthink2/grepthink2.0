@@ -46,6 +46,36 @@ A_TSR, A_DRAFT, A_FB, A_FORM = (
 )
 
 
+#: What ``tsr_submission_stats`` answers for each TSR; A_DRAFT has no row.
+TSR_STATS = {
+    A_TSR: {
+        "teams_total": 2,
+        "teams_complete": 1,
+        "teams_partial": 0,
+        "students_total": 3,
+        "students_submitted": 2,
+        "has_responses": True,
+    },
+}
+STAT_KEYS = (
+    "has_tsr_responses",
+    "teams_total",
+    "teams_complete",
+    "teams_partial",
+    "students_total",
+    "students_submitted",
+)
+
+
+def _tsr_submission_stats(params: dict) -> list[dict]:
+    """The SQL function's answer: one row per TSR id passed that ``TSR_STATS`` holds."""
+    return [
+        {"assignment_id": aid, **TSR_STATS[aid]}
+        for aid in params["p_assignment_ids"]
+        if aid in TSR_STATS
+    ]
+
+
 def _trace(db) -> list[str]:
     return [f"{q['table']}:{q['op']}" for q in db.queries]
 
@@ -211,6 +241,7 @@ def db(monkeypatch):
             },
         ],
         events=[],
+        rpc={"tsr_submission_stats": _tsr_submission_stats},
         relations={
             ("projects", "classes"): ("class_id", "id", False),
             ("projects", "project_members"): ("id", "project_id", True),
@@ -243,12 +274,10 @@ def _rotate_p1_to_s1(db, at: str) -> None:
 def test_instructor_list_has_stats_and_is_bounded(db):
     out = {a["id"]: a for a in assignments.get_assignments_for_class(INSTR, CLASS)}
     assert set(out) == {A_TSR, A_DRAFT, A_FB, A_FORM}
-    assert (
-        out[A_TSR]["has_tsr_responses"],
-        out[A_TSR]["teams_submitted"],
-        out[A_TSR]["teams_total"],
-    ) == (True, 1, 2)
-    assert (out[A_DRAFT]["has_tsr_responses"], out[A_DRAFT]["teams_submitted"]) == (False, 0)
+    assert tuple(out[A_TSR][k] for k in STAT_KEYS) == (True, 2, 1, 0, 3, 2)
+    # The function answered no row for A_DRAFT.
+    assert tuple(out[A_DRAFT][k] for k in STAT_KEYS) == (False, 0, 0, 0, 0, 0)
+    assert "teams_submitted" not in out[A_TSR] and "teams_submitted" not in out[A_DRAFT]
     assert (out[A_FB]["feedback_submitted"], out[A_FB]["feedback_total"]) == (1, 4)
     assert "teams_total" not in out[A_FB] and "feedback_total" not in out[A_TSR]
     assert "teams_total" not in out[A_FORM] and "feedback_total" not in out[A_FORM]
@@ -260,8 +289,22 @@ def test_instructor_list_has_stats_and_is_bounded(db):
     ]
     db.reset_counter()
     assignments.get_assignments_for_class(INSTR, CLASS)
-    # the class, the enrollment and the assignments, then the four stat reads
-    assert db.executes <= 7, _trace(db)
+    calls = [q for q in db.queries if q["table"] == "rpc:tsr_submission_stats"]
+    assert len(calls) == 1
+    assert set(calls[0]["filters"][0]["p_assignment_ids"]) == {A_TSR, A_DRAFT}
+    assert not [q for q in db.queries if q["table"] in ("TSRs", "projects")], _trace(db)
+    # the class, the enrollment and the assignments, then the stats function and the two
+    # feedback reads
+    assert db.executes <= 6, _trace(db)
+
+
+def test_a_class_without_tsrs_calls_no_stats_function(db):
+    db.rows("assignments")[:] = [
+        a for a in db.rows("assignments") if a["assignment_type"] in ("feedback", "interest_form")
+    ]
+    db.reset_counter()
+    assignments.get_assignments_for_class(INSTR, CLASS)
+    assert not [q for q in db.queries if q["table"] == "rpc:tsr_submission_stats"], _trace(db)
 
 
 def test_stat_keys_are_absent_when_a_type_has_no_assignments(db):
@@ -451,6 +494,73 @@ def test_the_overview_names_the_scrum_master_each_tsr_opened_with(db):
     out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
     assert {p["id"]: p["scrum_master_id"] for p in out["projects"]} == {P1: S2, P2: None, P3: None}
     assert db.executes <= 6, _trace(db)
+
+
+def _join(db, project: str, user: str, at: str) -> None:
+    """``user`` joined ``project`` at ``at`` (that membership's ``created_at``)."""
+    for member in db.rows("project_members"):
+        if member["project_id"] == project and member["user_id"] == user:
+            member["created_at"] = at
+
+
+def test_the_overview_reads_every_tsr_row_past_the_row_cap(db):
+    db.max_rows = 1000
+    db.rows("TSRs").extend(
+        {
+            "id": f"t-{i:04d}",
+            "assignment_id": A_TSR,
+            "project_id": P1,
+            "evaluator_id": S1,
+            "evaluatee_id": f"00000000-0000-4000-8000-1{i:011d}",
+            "percent_contribution": 1,
+            "positive_feedback": "p",
+            "created_at": "2026-01-04T00:00:00+00:00",
+        }
+        for i in range(1200)
+    )
+    out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    assert len(out["entries"]) == 1202
+    assert len([q for q in db.queries if q["table"] == "TSRs" and q["op"] == "select"]) == 2
+
+
+def test_the_missing_list_leaves_out_a_member_who_joined_after_the_due_date(db):
+    _join(db, P2, S3, "2026-01-09T00:30:00-08:00")  # 08:30 UTC: a string comparison says before
+    out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    assert out["non_submitters_by_project"] == {P1: []}
+
+
+def test_the_missing_list_keeps_a_member_who_joined_by_the_due_date(db):
+    _join(db, P2, S3, "2026-01-08T23:30:00-08:00")  # 07:30 UTC
+    out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    assert out["non_submitters_by_project"][P2] == [{"id": S3, "name": "Sid X"}]
+
+
+def test_a_member_who_joined_late_but_submitted_still_counts(db):
+    _join(db, P1, S1, "2026-01-10T00:00:00+00:00")
+    out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    assert out["non_submitters_by_project"][P1] == []
+
+
+def test_a_tsr_without_a_due_date_counts_every_member(db):
+    next(a for a in db.rows("assignments") if a["id"] == A_TSR)["due_at"] = None
+    _join(db, P2, S3, "2026-06-01T00:00:00+00:00")
+    out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    assert out["non_submitters_by_project"][P2] == [{"id": S3, "name": "Sid X"}]
+
+
+def test_a_student_listed_twice_on_a_team_is_missing_once(db):
+    _join(db, P2, S3, "2026-01-01T00:00:00+00:00")
+    db.rows("project_members").append(
+        {
+            "project_id": P2,
+            "user_id": S3,
+            "role": "member",
+            "created_at": "2026-02-01T00:00:00+00:00",
+        }
+    )
+    out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    # Counted from the first join, which was before the due date; listed once.
+    assert out["non_submitters_by_project"][P2] == [{"id": S3, "name": "Sid X"}]
 
 
 def test_the_tsr_overview_refuses_an_assignment_that_is_not_a_tsr(db):

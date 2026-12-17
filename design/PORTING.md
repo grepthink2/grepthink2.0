@@ -143,6 +143,12 @@ there first, then the component reads it. The design's component CSS carries **n
 
 ## Known deltas (deliberate, don't "fix" silently)
 
+- **Landing header and hero on phones, 2026-12-15 (codebase-side, to fold back):** between 401px and about 575px the header's five items did
+  not fit beside the logo and Get started left the screen. At ≤ 640px the text links (Features, the "What's new" tab, Contact) now leave the bar
+  for a menu button at its end (`features/landing/components/HeaderMenu.tsx`: the kit's Popover and Menu on the pill's dark surface, the NewDot on
+  the button and on the "What's new" row); the logo, Sign in and Get started stay, in the bar and the pill. This replaces the 560px Features rule
+  (`.landing-header__link--features` is gone) and the ≤ 400 / ≤ 360 icon-alone tab rules. The hero's cards no longer hide at ≤ 768px: Team, TSR
+  and Milestones gather into a 420px cluster under the buttons, zoomed to 0.9 / 0.8 / 0.7 at ≤ 480 / 400 / 359px.
 - **What's new round, 2026-10-23** (`design_handoff_whats_new/`, brief and spec in `uploads/2026-10-22-whats-new/`): the kit grew Modal `tone="dark"`,
   `MenuGroup`, `MenuItem trailing`, `NewDot`, Badge `size="sm"` + `release.new`, and `.gt-modal__body { overscroll-behavior: contain }`; the
   releases family, the landing tab and the ProfileMenu are new feature layers (table above). **Two things to port with them:** the landing header's
