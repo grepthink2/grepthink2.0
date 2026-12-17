@@ -314,67 +314,8 @@
 }
 
 .student-home__team-avatar-wrap {
-  position: relative;
-  flex-shrink: 0;
-}
-
-.student-home__team-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: $font-size-sm;
-  font-weight: $font-weight-semibold;
-  color: $text-dark;
-}
-
-.student-home__team-avatar--0 {
-  background: rgba(1, 129, 86, 0.2);
-}
-
-.student-home__team-avatar--1 {
-  background: rgba(39, 113, 255, 0.2);
-}
-
-.student-home__team-avatar--2 {
-  background: rgba(142, 68, 173, 0.2);
-}
-
-.student-home__team-avatar--3 {
-  background: rgba(245, 166, 35, 0.25);
-}
-
-.student-home__team-avatar--4 {
-  background: rgba(233, 30, 99, 0.18);
-}
-
-.student-home__team-avatar--photo {
-  object-fit: cover;
-  background: transparent;
-}
-
-.student-home__status-dot {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 2px solid $white;
-
-  &--green {
-    background: #2ecc71;
-  }
-
-  &--orange {
-    background: #f5a623;
-  }
-
-  &--gray {
-    background: #9e9e9e;
-  }
+  flex-shrink: 0;
 }
 
 .student-home__team-text {

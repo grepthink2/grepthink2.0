@@ -1,6 +1,7 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApiClassAttention } from '@/lib/api';
 
 // Stable across renders, as the real provider's are: the dashboard derives its list from them.
 const classContext = vi.hoisted(() => ({
@@ -19,7 +20,7 @@ const auth = vi.hoisted(() => ({ canCreateClasses: true }));
 vi.mock('@/lib/classContext', () => ({ useClass: () => classContext, useSelectedClassRole: () => 'instructor' }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => auth }));
 const api = vi.hoisted(() => ({
-  getClassesAttentionSummary: vi.fn(() => Promise.resolve({ classes: [] })),
+  getClassesAttentionSummary: vi.fn<() => Promise<{ classes: ApiClassAttention[] }>>(),
   getInstitutions: vi.fn(() => Promise.resolve([])),
   getSchedule: vi.fn(),
 }));
@@ -32,7 +33,10 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+  localStorage.clear();
   auth.canCreateClasses = true;
+  api.getClassesAttentionSummary.mockReset();
+  api.getClassesAttentionSummary.mockResolvedValue({ classes: [] });
   classContext.selectedClass = { id: 'taught', name: 'SE 301', institution: null };
   api.getSchedule.mockReset();
   api.getSchedule.mockResolvedValue({ lens: 'instructor', items: [] });
@@ -105,6 +109,39 @@ describe('InstructorHomeDashboard', () => {
     const headings = (column: Element) => [...column.querySelectorAll('h2')].map((h) => h.textContent?.trim());
     expect(headings(main)).toEqual(['Schedule', 'Needs Attention', 'Recent Activity']);
     expect(headings(aside)).toEqual(['Active Classes']);
+  });
+
+  it('shows a dismissed not-on-roster alert again when more students register off the roster', async () => {
+    const summary = (notOnRoster: number) => ({
+      classes: [{ class_id: 'taught', roster_uploaded_at: '2026-09-01T00:00:00Z', not_on_roster: notOnRoster }],
+    });
+    api.getClassesAttentionSummary.mockResolvedValue(summary(3));
+    const first = render(
+      <MemoryRouter>
+        <InstructorHomeDashboard />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('3 students registered but not on the roster')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss alert for SE 301' }));
+    expect(await screen.findByText('All caught up')).toBeInTheDocument();
+    first.unmount();
+
+    // The same count stays dismissed after a reload.
+    const second = render(
+      <MemoryRouter>
+        <InstructorHomeDashboard />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('All caught up')).toBeInTheDocument();
+    second.unmount();
+
+    api.getClassesAttentionSummary.mockResolvedValue(summary(30));
+    render(
+      <MemoryRouter>
+        <InstructorHomeDashboard />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('30 students registered but not on the roster')).toBeInTheDocument();
   });
 
   it('asks nothing with no class selected', async () => {

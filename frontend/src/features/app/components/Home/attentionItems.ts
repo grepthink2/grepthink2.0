@@ -14,6 +14,9 @@ export interface AttentionItem {
  * Instructor-home alerts for the given classes, in their order: no official
  * roster uploaded yet, and students registered on GrepThink who are not on the
  * roster. Classes without a summary produce no alerts.
+ *
+ * An id is what a dismissal remembers: `<classId>:roster_missing`, or
+ * `<classId>:unmatched:<count>` for the students not on the roster.
  */
 export function buildAttentionItems(
   classes: { id: string; name: string }[],
@@ -36,7 +39,8 @@ export function buildAttentionItems(
     const count = summary.not_on_roster;
     if (count > 0) {
       items.push({
-        id: `${cls.id}:unmatched`,
+        // The count is part of the id, so a dismissed alert shows again once the count changes.
+        id: `${cls.id}:unmatched:${count}`,
         classId: cls.id,
         className: cls.name,
         type: 'unmatched',

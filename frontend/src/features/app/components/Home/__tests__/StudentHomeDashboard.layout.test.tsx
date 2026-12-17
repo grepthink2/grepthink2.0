@@ -116,6 +116,33 @@ describe('StudentHomeDashboard layout', () => {
     expect(api.getMySubmissions).not.toHaveBeenCalled();
   });
 
+  it('shows each teammate with the kit avatar and no made-up presence dot', async () => {
+    api.getProjects.mockResolvedValue({ projects: [{ id: 'p1', name: 'Team One' }] });
+    api.getProjectMembers.mockResolvedValue({
+      members: [
+        { user_id: 'me', first_name: 'Maya', last_name: 'Chen', email: 'maya@ucsc.edu', project_role: 'owner' },
+        { user_id: 'u2', first_name: 'Leo', last_name: 'Park', email: 'leo@ucsc.edu', project_role: 'member' },
+        {
+          user_id: 'u3',
+          first_name: 'Ines',
+          last_name: 'Ruiz',
+          email: 'ines@ucsc.edu',
+          project_role: 'member',
+          image_url: 'https://example.test/ines.png',
+        },
+      ],
+    });
+    const { container } = renderDashboard();
+    expect(await screen.findByText('Leo Park')).toBeInTheDocument();
+    const team = screen.getByRole('heading', { name: 'Your team' }).closest('section')!;
+    const avatars = [...team.querySelectorAll('.student-home__team-avatar-wrap > .gt-avatar')];
+    expect(avatars.map((a) => a.textContent)).toEqual(['MC', 'LP', '']);
+    expect(avatars[2]).toHaveAttribute('src', 'https://example.test/ines.png');
+    // Beside the printed name, so screen readers hear each name once.
+    for (const a of avatars) expect(a).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('[class*="status-dot"]')).toBeNull();
+  });
+
   it('puts the Schedule in the main column and Requests directly below the team card', () => {
     const { container } = renderDashboard();
     const headings = (column: string) =>

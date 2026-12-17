@@ -22,20 +22,29 @@ describe('buildAttentionItems', () => {
         message: 'No official roster uploaded yet',
       },
       {
-        id: 'c1:unmatched',
+        id: 'c1:unmatched:3',
         classId: 'c1',
         className: 'CSE 115A',
         type: 'unmatched',
         message: '3 students registered but not on the roster',
       },
       {
-        id: 'c2:unmatched',
+        id: 'c2:unmatched:1',
         classId: 'c2',
         className: 'CSE 115C',
         type: 'unmatched',
         message: '1 student registered but not on the roster',
       },
     ]);
+  });
+
+  it('gives a not-on-roster alert a new id when its count changes, and a missing roster none', () => {
+    const ids = (notOnRoster: number) =>
+      buildAttentionItems([classes[0]], [
+        { class_id: 'c1', roster_uploaded_at: null, not_on_roster: notOnRoster },
+      ]).map((item) => item.id);
+    expect(ids(3)).toEqual(['c1:roster_missing', 'c1:unmatched:3']);
+    expect(ids(30)).toEqual(['c1:roster_missing', 'c1:unmatched:30']);
   });
 
   it('ignores classes without a summary and summaries for other classes', () => {
