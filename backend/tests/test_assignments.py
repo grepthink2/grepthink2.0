@@ -496,6 +496,73 @@ def test_the_overview_names_the_scrum_master_each_tsr_opened_with(db):
     assert db.executes <= 6, _trace(db)
 
 
+def _join(db, project: str, user: str, at: str) -> None:
+    """``user`` joined ``project`` at ``at`` (that membership's ``created_at``)."""
+    for member in db.rows("project_members"):
+        if member["project_id"] == project and member["user_id"] == user:
+            member["created_at"] = at
+
+
+def test_the_overview_reads_every_tsr_row_past_the_row_cap(db):
+    db.max_rows = 1000
+    db.rows("TSRs").extend(
+        {
+            "id": f"t-{i:04d}",
+            "assignment_id": A_TSR,
+            "project_id": P1,
+            "evaluator_id": S1,
+            "evaluatee_id": f"00000000-0000-4000-8000-1{i:011d}",
+            "percent_contribution": 1,
+            "positive_feedback": "p",
+            "created_at": "2026-01-04T00:00:00+00:00",
+        }
+        for i in range(1200)
+    )
+    out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    assert len(out["entries"]) == 1202
+    assert len([q for q in db.queries if q["table"] == "TSRs" and q["op"] == "select"]) == 2
+
+
+def test_the_missing_list_leaves_out_a_member_who_joined_after_the_due_date(db):
+    _join(db, P2, S3, "2026-01-09T00:30:00-08:00")  # 08:30 UTC: a string comparison says before
+    out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    assert out["non_submitters_by_project"] == {P1: []}
+
+
+def test_the_missing_list_keeps_a_member_who_joined_by_the_due_date(db):
+    _join(db, P2, S3, "2026-01-08T23:30:00-08:00")  # 07:30 UTC
+    out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    assert out["non_submitters_by_project"][P2] == [{"id": S3, "name": "Sid X"}]
+
+
+def test_a_member_who_joined_late_but_submitted_still_counts(db):
+    _join(db, P1, S1, "2026-01-10T00:00:00+00:00")
+    out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    assert out["non_submitters_by_project"][P1] == []
+
+
+def test_a_tsr_without_a_due_date_counts_every_member(db):
+    next(a for a in db.rows("assignments") if a["id"] == A_TSR)["due_at"] = None
+    _join(db, P2, S3, "2026-06-01T00:00:00+00:00")
+    out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    assert out["non_submitters_by_project"][P2] == [{"id": S3, "name": "Sid X"}]
+
+
+def test_a_student_listed_twice_on_a_team_is_missing_once(db):
+    _join(db, P2, S3, "2026-01-01T00:00:00+00:00")
+    db.rows("project_members").append(
+        {
+            "project_id": P2,
+            "user_id": S3,
+            "role": "member",
+            "created_at": "2026-02-01T00:00:00+00:00",
+        }
+    )
+    out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    # Counted from the first join, which was before the due date; listed once.
+    assert out["non_submitters_by_project"][P2] == [{"id": S3, "name": "Sid X"}]
+
+
 def test_the_tsr_overview_refuses_an_assignment_that_is_not_a_tsr(db):
     with pytest.raises(HTTPException) as not_tsr:
         assignments.get_instructor_tsr_overview(INSTR, A_FB)
