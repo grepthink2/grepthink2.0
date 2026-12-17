@@ -112,10 +112,6 @@ $bar-orange: #e6a817;
   color: $text-primary;
 }
 
-.assignment-list__row--clickable {
-  cursor: pointer;
-}
-
 .assignment-list__title-link {
   background: none;
   border: none;
@@ -362,12 +358,6 @@ $bar-orange: #e6a817;
     }
 
     tbody tr:hover td { background: transparent !important; }
-
-    tbody tr.assignment-list__row--clickable {
-      cursor: pointer;
-      touch-action: manipulation;
-      &:active { background-color: var(--gt-gray-50); }
-    }
   }
 }
 

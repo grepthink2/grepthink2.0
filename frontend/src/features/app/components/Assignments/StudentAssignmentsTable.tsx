@@ -1,10 +1,11 @@
 import React from 'react';
 import { format, parseISO } from 'date-fns';
+import { Badge } from '@/components/Badge/Badge';
 import { SortableHeader } from '@/components/Table/SortableHeader';
 import { useTableSort, type SortAccessors } from '@/components/Table/useTableSort';
 import './StudentAssignmentsTable.scss';
 
-export type StudentAssignmentStatus = 'not_started' | 'in_progress' | 'submitted';
+export type StudentAssignmentStatus = 'not_started' | 'submitted';
 
 export type StudentAssignmentAction =
   | 'start'
@@ -47,16 +48,16 @@ interface StudentAssignmentsTableProps {
   onEditSubmission?: (assignment: StudentAssignment) => void;
 }
 
-const statusLabel: Record<StudentAssignmentStatus, string> = {
-  not_started: 'Not Started',
-  in_progress: 'In Progress',
-  submitted: 'Submitted',
+/** The status's Badge preset; its label is the Badge's ("Not started", "Submitted"). */
+const statusBadge: Record<StudentAssignmentStatus, 'assignment.not_started' | 'assignment.submitted'> = {
+  not_started: 'assignment.not_started',
+  submitted: 'assignment.submitted',
 };
 
-const statusClassName: Record<StudentAssignmentStatus, string> = {
-  not_started: 'not-started',
-  in_progress: 'in-progress',
-  submitted: 'submitted',
+/** Sorts by the label the Badge shows. */
+const statusLabel: Record<StudentAssignmentStatus, string> = {
+  not_started: 'Not started',
+  submitted: 'Submitted',
 };
 
 const actionLabel: Record<StudentAssignmentAction, string> = {
@@ -126,12 +127,25 @@ const StudentAssignmentsTable: React.FC<StudentAssignmentsTableProps> = ({
             </thead>
             <tbody>
               {sortedAssignments.map((assignment) => (
+                // A row that opens its form carries a button in its first cell; the row itself only
+                // shows hover. On phones that button stretches over the card.
                 <tr
                   key={`${assignment.id}-${assignment.projectId ?? ''}`}
-                  className={`student-assignments__row${!isActionDisabled(assignment.action) ? ' student-assignments__row--clickable' : ''}`}
-                  onClick={() => !isActionDisabled(assignment.action) && handleActionClick(assignment)}
+                  className={`student-assignments__row${!isActionDisabled(assignment.action) ? ' student-assignments__row--opens' : ''}`}
                 >
-                  <td className="student-assignments__td-name">{assignment.name}</td>
+                  <td className="student-assignments__td-name">
+                    {isActionDisabled(assignment.action) ? (
+                      assignment.name
+                    ) : (
+                      <button
+                        type="button"
+                        className="student-assignments__open"
+                        onClick={() => handleActionClick(assignment)}
+                      >
+                        {assignment.name}
+                      </button>
+                    )}
+                  </td>
                   <td className="student-assignments__td-date">
                     {assignment.dueDate}
                     {assignment.lateUntil && (
@@ -142,17 +156,13 @@ const StudentAssignmentsTable: React.FC<StudentAssignmentsTableProps> = ({
                   </td>
                   <td className="student-assignments__td-project">{assignment.projectName || '—'}</td>
                   <td className="student-assignments__td-status">
-                    <span
-                      className={`status-badge status-badge--${statusClassName[assignment.status]}`}
-                    >
-                      {statusLabel[assignment.status]}
-                    </span>
+                    <Badge status={statusBadge[assignment.status]} />
                   </td>
                   <td className="student-assignments__td-actions">
                     <button
                       type="button"
                       className={`student-assignments__action-btn student-assignments__action-btn--${assignment.action}`}
-                      onClick={(e) => { e.stopPropagation(); handleActionClick(assignment); }}
+                      onClick={() => handleActionClick(assignment)}
                       disabled={isActionDisabled(assignment.action)}
                     >
                       {formatActionText(assignment)}

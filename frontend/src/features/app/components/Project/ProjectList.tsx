@@ -1,9 +1,9 @@
 import React from 'react';
 import { Smile, Meh, Frown, ChevronRight, Eye } from 'lucide-react';
-import { TableSkeleton } from '@/components/Skeleton/TableSkeleton';
-import { SortableHeader } from '@/components/Table/SortableHeader';
+import { CountBadge } from '@/components/CountBadge/CountBadge';
+import { EmptyState } from '@/components/EmptyState/EmptyState';
+import { Table, type TableColumn } from '@/components/Table/Table';
 import { useTableSort, type SortAccessors } from '@/components/Table/useTableSort';
-import '@features/app/components/Modules/AssignmentList.scss';
 import './ProjectList.scss';
 
 export type ProjectSentiment = 'positive' | 'neutral' | 'negative';
@@ -34,6 +34,12 @@ const SENTIMENT_LABEL: Record<ProjectSentiment, string> = {
   negative: 'Negative',
 };
 
+const SENTIMENT_ICON: Record<ProjectSentiment, typeof Smile> = {
+  positive: Smile,
+  neutral: Meh,
+  negative: Frown,
+};
+
 type ProjectSortKey = 'name' | 'students' | 'poName' | 'smName' | 'sentiment';
 
 const SORT_ACCESSORS: SortAccessors<UiProject, ProjectSortKey> = {
@@ -44,6 +50,31 @@ const SORT_ACCESSORS: SortAccessors<UiProject, ProjectSortKey> = {
   sentiment: (p) => SENTIMENT_LABEL[p.sentiment],
 };
 
+// A profile with no name comes back with its address as the name: show the address once, as the link.
+const renderPersonName = (name: string, email: string) =>
+  name === email ? null : <div className="projects-table__person-name">{name}</div>;
+
+const renderPerson = (name: string, email: string) => (
+  <div className="projects-table__person-cell">
+    {renderPersonName(name, email)}
+    {email ? (
+      <a className="projects-table__person-email" href={`mailto:${email}`}>{email}</a>
+    ) : (
+      <span className="projects-table__person-email">—</span>
+    )}
+  </div>
+);
+
+const renderSentiment = (sentiment: ProjectSentiment) => {
+  const Icon = SENTIMENT_ICON[sentiment];
+  return (
+    <span className={`projects-table__sentiment projects-table__sentiment--${sentiment}`}>
+      <Icon size={14} aria-hidden="true" />
+      <span>{SENTIMENT_LABEL[sentiment]}</span>
+    </span>
+  );
+};
+
 const ProjectList: React.FC<ProjectListProps> = ({ projects, loading, error, onProjectClick, onPreviewMember }) => {
   const { sortedRows: sortedProjects, sort, toggleSort } = useTableSort<UiProject, ProjectSortKey>(
     projects,
@@ -51,170 +82,112 @@ const ProjectList: React.FC<ProjectListProps> = ({ projects, loading, error, onP
     { key: 'name', direction: 'asc' },
   );
 
-  // A profile with no name comes back with its address as the name: show the address once, as the link.
-  const renderPersonName = (name: string, email: string) =>
-    name === email ? null : <div className="projects-table__person-name">{name}</div>;
+  const openProject = (project: UiProject) => onProjectClick?.(project);
 
-  const renderSentiment = (sentiment: ProjectSentiment) => {
-    const label =
-      sentiment === 'positive' ? 'Positive' : sentiment === 'neutral' ? 'Neutral' : 'Negative';
-    const Icon = sentiment === 'positive' ? Smile : sentiment === 'neutral' ? Meh : Frown;
+  const columns: TableColumn<UiProject>[] = [
+    { key: 'name', label: 'Name', sortable: true, render: (p) => p.name },
+    { key: 'students', label: 'Team Size', sortable: true, render: (p) => p.students },
+    { key: 'poName', label: 'PO', sortable: true, render: (p) => renderPerson(p.poName, p.poEmail) },
+    { key: 'smName', label: 'SM', sortable: true, render: (p) => renderPerson(p.smName, p.smEmail) },
+    { key: 'sentiment', label: 'Sentiment', sortable: true, render: (p) => renderSentiment(p.sentiment) },
+    {
+      key: 'actions',
+      label: <span className="projects-table__hidden-label">Actions</span>,
+      className: 'projects-table__arrow-cell',
+      render: (p) => (
+        <>
+          {onPreviewMember && (
+            <button
+              type="button"
+              className="projects-table__preview-btn"
+              title="Preview as a member of this project"
+              aria-label={`Preview ${p.name} as a member`}
+              onClick={() => onPreviewMember(p)}
+            >
+              <Eye size={15} aria-hidden="true" />
+            </button>
+          )}
+          <ChevronRight size={16} aria-hidden="true" />
+        </>
+      ),
+    },
+  ];
 
-    return (
-      <span className={`projects-table__sentiment projects-table__sentiment--${sentiment}`}>
-        <Icon size={14} />
-        <span>{label}</span>
-      </span>
+  const header = (
+    <div className="project-list__header">
+      <h2 className="project-list__title">Project Count</h2>
+      {!loading && !error && <CountBadge count={projects.length} max={9999} />}
+    </div>
+  );
+
+  const showCards = !loading && !error && projects.length > 0;
+
+  // The error and the empty list sit in the card, outside the table, so they centre and wrap at
+  // the card's width rather than across the table's wider columns.
+  let body: React.ReactNode;
+  if (!loading && error) {
+    body = (
+      <div role="alert">
+        <EmptyState variant="card" title={`Error loading projects: ${error}`} titleAs="p" />
+      </div>
     );
-  };
-
-  if (loading) {
-    return (
-      <TableSkeleton
-        block="assignment-list"
-        title="Project Count"
-        headers={['Name', 'Team Size', 'PO', 'SM', 'Sentiment', '']}
-        rows={8}
-        cellWidths={['60%', '30%', '80%', '80%', '90%', 16]}
+  } else if (!loading && projects.length === 0) {
+    body = <EmptyState variant="card" title="No projects yet." titleAs="p" />;
+  } else {
+    body = (
+      <Table
+        className="project-list__table"
+        caption="Projects"
+        columns={columns}
+        rows={sortedProjects}
+        loading={loading}
+        skeletonRows={8}
+        sort={{ key: sort.key, dir: sort.direction }}
+        onSort={(next) => toggleSort(next.key as ProjectSortKey)}
+        onRowClick={openProject}
       />
     );
   }
 
-  if (error) {
-    return (
-      <div className="assignment-list">
-        <div className="assignment-list__header">
-          <h2 className="assignment-list__title">Project Count</h2>
-        </div>
-        <div className="assignment-list__table-card">
-          <div className="assignment-list__table-wrapper">
-            <div className="projects-table__empty-state">Error loading projects: {error}</div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (projects.length === 0) {
-    return (
-      <div className="assignment-list">
-        <div className="assignment-list__header">
-          <h2 className="assignment-list__title">Project Count</h2>
-          <span className="assignment-list__count-badge">0</span>
-        </div>
-        <div className="assignment-list__table-card">
-          <div className="assignment-list__table-wrapper">
-            <div className="projects-table__empty-state">No projects yet.</div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="assignment-list project-list">
-      <div className="assignment-list__header">
-        <h2 className="assignment-list__title">Project Count</h2>
-        <span className="assignment-list__count-badge">{projects.length}</span>
-      </div>
+    <div className={`project-list${showCards ? ' project-list--has-cards' : ''}`}>
+      {header}
 
-      {/* Desktop table */}
-      <div className="assignment-list__table-card">
-        <div className="assignment-list__table-wrapper">
-          <table className="assignment-list__table">
-            <thead>
-              <tr>
-                <SortableHeader label="Name" sortKey="name" currentSort={sort} onSort={toggleSort} />
-                <SortableHeader label="Team Size" sortKey="students" currentSort={sort} onSort={toggleSort} />
-                <SortableHeader label="PO" sortKey="poName" currentSort={sort} onSort={toggleSort} />
-                <SortableHeader label="SM" sortKey="smName" currentSort={sort} onSort={toggleSort} />
-                <SortableHeader label="Sentiment" sortKey="sentiment" currentSort={sort} onSort={toggleSort} />
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {sortedProjects.map((project) => (
-                <tr
-                  key={project.id}
-                  className="projects-table__row"
-                  onClick={() => onProjectClick?.(project)}
-                >
-                  <td className="assignment-list__td-title">{project.name}</td>
-                  <td>{project.students}</td>
-                  <td className="projects-table__person-cell">
-                    {renderPersonName(project.poName, project.poEmail)}
-                    {project.poEmail ? (
-                      <a className="projects-table__person-email" href={`mailto:${project.poEmail}`}>{project.poEmail}</a>
-                    ) : (
-                      <span className="projects-table__person-email">—</span>
-                    )}
-                  </td>
-                  <td className="projects-table__person-cell">
-                    {renderPersonName(project.smName, project.smEmail)}
-                    {project.smEmail ? (
-                      <a className="projects-table__person-email" href={`mailto:${project.smEmail}`}>{project.smEmail}</a>
-                    ) : (
-                      <span className="projects-table__person-email">—</span>
-                    )}
-                  </td>
-                  <td>{renderSentiment(project.sentiment)}</td>
-                  <td className="projects-table__arrow-cell">
-                    {onPreviewMember && (
-                      <button
-                        type="button"
-                        className="projects-table__preview-btn"
-                        title="Preview as a member of this project"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onPreviewMember(project);
-                        }}
-                      >
-                        <Eye size={15} />
-                      </button>
-                    )}
-                    <ChevronRight size={16} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <div className="project-list__card">{body}</div>
 
-      {/* Mobile cards — proper div structure avoids td-in-grid browser quirks */}
-      <div className="projects-table__mobile-cards">
-        {sortedProjects.map((project) => (
-          <div
-            key={`mobile-${project.id}`}
-            className="projects-table__mobile-card"
-            onClick={() => onProjectClick?.(project)}
-          >
-            <div className="projects-table__mobile-card-top">
-              <span className="assignment-list__td-title projects-table__mobile-name">{project.name}</span>
-              <ChevronRight size={16} className="projects-table__mobile-arrow" />
-            </div>
-            <div className="projects-table__mobile-card-meta">
-              <span className="projects-table__mobile-team">Team: {project.students}</span>
-              {renderSentiment(project.sentiment)}
-            </div>
-            <div className="projects-table__person-cell">
-              {renderPersonName(project.poName, project.poEmail)}
-              {project.poEmail ? (
-                <a
-                  className="projects-table__person-email"
-                  href={`mailto:${project.poEmail}`}
-                  onClick={(e) => e.stopPropagation()}
+      {/* Phones: one card per project. Its name is the button that opens it, and stretches over the card. */}
+      {showCards && (
+        <ul className="projects-table__mobile-cards" aria-label="Projects">
+          {sortedProjects.map((project) => (
+            <li key={`mobile-${project.id}`} className="projects-table__mobile-card">
+              <div className="projects-table__mobile-card-top">
+                <button
+                  type="button"
+                  className="projects-table__mobile-name"
+                  onClick={() => openProject(project)}
                 >
-                  {project.poEmail}
-                </a>
-              ) : null}
-            </div>
-          </div>
-        ))}
-      </div>
+                  {project.name}
+                </button>
+                <ChevronRight size={16} className="projects-table__mobile-arrow" aria-hidden="true" />
+              </div>
+              <div className="projects-table__mobile-card-meta">
+                <span className="projects-table__mobile-team">Team: {project.students}</span>
+                {renderSentiment(project.sentiment)}
+              </div>
+              <div className="projects-table__person-cell">
+                {renderPersonName(project.poName, project.poEmail)}
+                {project.poEmail ? (
+                  <a className="projects-table__person-email" href={`mailto:${project.poEmail}`}>
+                    {project.poEmail}
+                  </a>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };
 
 export default ProjectList;
-

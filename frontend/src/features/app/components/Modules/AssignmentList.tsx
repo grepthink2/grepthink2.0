@@ -91,24 +91,15 @@ const AssignmentList: React.FC<AssignmentListProps> = ({ assignments, onEdit, on
                 const isFeedback = assignment.assignmentType === 'feedback';
                 const canViewFeedback =
                   isFeedback && onViewFeedback && Boolean(assignment.hasFeedbackResponses);
-                const handleTitleClick = () => {
-                  if (canViewTsr) onViewTsr?.(assignment);
-                  else if (canViewFeedback) onViewFeedback?.(assignment);
-                };
+                // The title's button opens the responses; the row itself only shows hover.
                 return (
-                  <tr
-                    key={assignment.id}
-                    className={
-                      canViewTsr || canViewFeedback ? 'assignment-list__row--clickable' : ''
-                    }
-                    onClick={canViewTsr || canViewFeedback ? handleTitleClick : undefined}
-                  >
+                  <tr key={assignment.id}>
                     <td className="assignment-list__td-title">
                       {canViewTsr ? (
                         <button
                           type="button"
                           className="assignment-list__title-link"
-                          onClick={(e) => { e.stopPropagation(); onViewTsr?.(assignment); }}
+                          onClick={() => onViewTsr?.(assignment)}
                         >
                           {assignment.title}
                         </button>
@@ -116,7 +107,7 @@ const AssignmentList: React.FC<AssignmentListProps> = ({ assignments, onEdit, on
                         <button
                           type="button"
                           className="assignment-list__title-link"
-                          onClick={(e) => { e.stopPropagation(); onViewFeedback?.(assignment); }}
+                          onClick={() => onViewFeedback?.(assignment)}
                         >
                           {assignment.title}
                         </button>
@@ -156,11 +147,9 @@ const AssignmentList: React.FC<AssignmentListProps> = ({ assignments, onEdit, on
                     </td>
                     <td className="assignment-list__td-actions">
                       <button
+                        type="button"
                         className="edit-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleEdit(assignment);
-                        }}
+                        onClick={() => handleEdit(assignment)}
                       >
                         <SquarePen size={13} />
                         Edit
