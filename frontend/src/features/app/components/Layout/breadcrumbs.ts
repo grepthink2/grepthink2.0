@@ -95,6 +95,24 @@ export function buildBreadcrumbs(
     ];
   }
 
+  // ── Pages for the class's staff and students alike ───────────────────────
+  if (pathname === '/app/ta-meetings') return [classSegment, { label: 'TA Meetings' }];
+
+  // Final Reviews lives under /app/ta-review/, so it precedes the TSRs case.
+  if (pathname === '/app/ta-review/final-reviews') return [classSegment, { label: 'Final Reviews' }];
+  if (pathname.startsWith('/app/ta-review/final-reviews/')) {
+    return [
+      classSegment,
+      { label: 'Final Reviews', path: '/app/ta-review/final-reviews' },
+      { label: state?.projectName ?? 'Final Review' },
+    ];
+  }
+
+  // A TA's TSRs: one page, with the open TSR's id in the path.
+  if (pathname === '/app/ta-review' || pathname.startsWith('/app/ta-review/')) {
+    return [classSegment, { label: 'TSRs' }];
+  }
+
   // ── Instructor routes ────────────────────────────────────────────────────
   if (role === 'instructor') {
     if (pathname === '/app/dashboard')     return [classSegment, { label: 'Dashboard' }];
@@ -121,6 +139,7 @@ export function buildBreadcrumbs(
     if (pathname === '/app/my-project')      return [classSegment, { label: 'My Project' }];
     if (pathname === '/app/assignments')     return [classSegment, { label: 'Assignments' }];
     if (pathname === '/app/create-project')  return [classSegment, { label: 'Create Project' }];
+    if (pathname === '/app/roster')          return [classSegment, { label: 'Roster' }];
   }
 
   return null;

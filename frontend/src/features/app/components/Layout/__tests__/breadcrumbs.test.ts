@@ -36,6 +36,33 @@ describe('buildBreadcrumbs — scrum board', () => {
   });
 });
 
+describe('buildBreadcrumbs — TA pages and a student roster', () => {
+  const labels = (path: string, role: string) => buildBreadcrumbs(path, role, CLASS, null)?.map((c) => c.label);
+
+  it.each(['instructor', 'student'])('names TA Meetings for a class %s', (role) => {
+    expect(labels('/app/ta-meetings', role)).toEqual([CLASS, 'TA Meetings']);
+  });
+
+  it.each(['instructor', 'student'])('names Final Reviews, and a review under it, for a class %s', (role) => {
+    expect(labels('/app/ta-review/final-reviews', role)).toEqual([CLASS, 'Final Reviews']);
+    const detail = buildBreadcrumbs('/app/ta-review/final-reviews/p1', role, CLASS, null);
+    expect(detail?.slice(1)).toEqual([
+      { label: 'Final Reviews', path: '/app/ta-review/final-reviews' },
+      { label: 'Final Review' },
+    ]);
+  });
+
+  it('names the TSRs page with or without an open TSR', () => {
+    expect(labels('/app/ta-review', 'student')).toEqual([CLASS, 'TSRs']);
+    expect(labels('/app/ta-review/a1', 'student')).toEqual([CLASS, 'TSRs']);
+  });
+
+  it('names the Roster for a student as it does for the instructor', () => {
+    expect(labels('/app/roster', 'student')).toEqual([CLASS, 'Roster']);
+    expect(labels('/app/roster', 'instructor')).toEqual([CLASS, 'Roster']);
+  });
+});
+
 describe('buildBreadcrumbs — a project document', () => {
   it('sits under the board’s Documents tab, with a link back to it and to the project', () => {
     const crumbs = buildBreadcrumbs('/app/projects/p1/documents/d1', 'instructor', CLASS, {

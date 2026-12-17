@@ -16,6 +16,7 @@ vi.mock('@/lib/supabaseClient', () => ({ supabase: { auth } }));
 vi.mock('@/lib/api/client', () => ({ apiRequest: client.apiRequest }));
 
 import { AuthProvider, useAuth } from '../auth';
+import { PROFILE_SAVED_EVENT } from '../profileSaved';
 
 function sessionFor(userId: string, userMetadata: Record<string, unknown>) {
   return { access_token: `token-${userId}`, user: { id: userId, user_metadata: userMetadata } };
@@ -130,5 +131,88 @@ describe('AuthProvider class-creation right', () => {
 
     await waitFor(() => expect(probe()).toBe('false'));
     expect(client.apiRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthProvider profile photo', () => {
+  function AvatarProbe() {
+    const { avatarUrl } = useAuth();
+    return <output data-testid="avatar">{avatarUrl ?? 'none'}</output>;
+  }
+
+  function renderAvatar(session: unknown) {
+    auth.getSession.mockResolvedValue({ data: { session } });
+    return render(
+      <AuthProvider>
+        <AvatarProbe />
+      </AuthProvider>,
+    );
+  }
+
+  const avatar = () => screen.getByTestId('avatar').textContent;
+
+  it('reads the photo from the profile it reads the role from, with one request', async () => {
+    client.apiRequest.mockResolvedValue({ role: 'student', image_url: 'https://img.example/old.png' });
+    renderAvatar(sessionFor('user-1', { role: 'student' }));
+
+    await waitFor(() => expect(avatar()).toBe('https://img.example/old.png'));
+    expect(client.apiRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the new photo once Settings saves the profile', async () => {
+    client.apiRequest
+      .mockResolvedValueOnce({ role: 'student', image_url: 'https://img.example/old.png' })
+      .mockResolvedValueOnce({ role: 'student', image_url: 'https://img.example/new.png' });
+    renderAvatar(sessionFor('user-1', { role: 'student' }));
+    await waitFor(() => expect(avatar()).toBe('https://img.example/old.png'));
+
+    await act(async () => window.dispatchEvent(new Event(PROFILE_SAVED_EVENT)));
+
+    await waitFor(() => expect(avatar()).toBe('https://img.example/new.png'));
+    expect(client.apiRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the photo and the role it has when the read after a save fails', async () => {
+    client.apiRequest
+      .mockResolvedValueOnce({ role: 'instructor', image_url: 'https://img.example/old.png' })
+      .mockRejectedValueOnce(new Error('backend unavailable'));
+    auth.getSession.mockResolvedValue({ data: { session: sessionFor('user-1', {}) } });
+    render(
+      <AuthProvider>
+        <AvatarProbe />
+        <Probe />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(avatar()).toBe('https://img.example/old.png'));
+
+    await act(async () => window.dispatchEvent(new Event(PROFILE_SAVED_EVENT)));
+
+    expect(client.apiRequest).toHaveBeenCalledTimes(2);
+    expect(avatar()).toBe('https://img.example/old.png');
+    expect(probe()).toBe('true');
+  });
+
+  it('does not read the profile again when the token refreshes', async () => {
+    let emit: AuthCallback = () => {};
+    auth.onAuthStateChange.mockImplementation((callback) => {
+      emit = callback;
+      return { data: { subscription: { unsubscribe: () => {} } } };
+    });
+    client.apiRequest.mockResolvedValue({ role: 'student', image_url: 'https://img.example/old.png' });
+    renderAvatar(sessionFor('user-1', { role: 'student' }));
+    await waitFor(() => expect(avatar()).toBe('https://img.example/old.png'));
+
+    act(() => emit('TOKEN_REFRESHED', sessionFor('user-1', { role: 'student' })));
+
+    expect(client.apiRequest).toHaveBeenCalledTimes(1);
+    expect(avatar()).toBe('https://img.example/old.png');
+  });
+
+  it('has no photo when the profile has none', async () => {
+    client.apiRequest.mockResolvedValue({ role: 'student', image_url: null });
+    renderAvatar(sessionFor('user-1', { role: 'student' }));
+
+    await waitFor(() => expect(client.apiRequest).toHaveBeenCalledTimes(1));
+    expect(avatar()).toBe('none');
   });
 });
