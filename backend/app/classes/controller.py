@@ -2624,13 +2624,13 @@ def get_class_turn_in_stats(class_id: UUID, user_id: str) -> dict:
     """
     Turn-in stats for the class's current TSR assignment (class instructor only).
 
-    A team is fully submitted when every project member has at least one TSR
-    row for the assignment (one evaluator_id per member). Partial means some
-    but not all members have submitted.
+    The counts come from ``tsr_submission_stats``, as on the Modules list: the TSR counts
+    the team members who joined by its due date and anyone who submitted it, and checks
+    each counted member. A team is complete (``teamsSubmitted``) when every counted member
+    submitted, partial when some did.
 
-    Round trips: the class, the published assignments and the projects with
-    their member ids concurrently, then the current assignment's TSRs, which are
-    skipped when no team has members (was 5 sequential).
+    Round trips: the class and the published assignments concurrently, then the stats
+    function for the current TSR. 3 in all, 2 without a current TSR.
     """
     try:
         client = get_client()
@@ -2647,15 +2647,6 @@ def get_class_turn_in_stats(class_id: UUID, user_id: str) -> dict:
                         .eq("class_id", cid)
                         .eq("status", "publish")
                         .order("close_date")
-                        .execute()
-                    ).data
-                    or []
-                ),
-                "projects": lambda: (
-                    (
-                        client.table("projects")
-                        .select("id, project_members(user_id)")
-                        .eq("class_id", cid)
                         .execute()
                     ).data
                     or []
@@ -2697,43 +2688,14 @@ def get_class_turn_in_stats(class_id: UUID, user_id: str) -> dict:
         if not current:
             return empty
 
-        projects = reads["projects"]
-        if not projects:
-            return {
-                **empty,
-                "currentAssignment": current.get("Title"),
-                "closeDate": current.get("close_date"),
-            }
-
-        # A team is a project with at least one member row; its size is the row count.
-        teams = {p["id"]: len(p["project_members"]) for p in projects if p.get("project_members")}
-        total_teams = len(teams)
-
-        evaluators_by_project: dict[str, set[str]] = {}
-        if teams:
-            tsr_rows = (
-                client.table("TSRs")
-                .select("project_id, evaluator_id")
-                .eq("assignment_id", current["id"])
-                .in_("project_id", list(teams))
-                .execute()
-            ).data or []
-            for row in tsr_rows:
-                pid = row.get("project_id")
-                eid = row.get("evaluator_id")
-                if not pid or not eid:
-                    continue
-                evaluators_by_project.setdefault(pid, set()).add(eid)
-
-        full_count = 0
-        partial_count = 0
-        for pid, team_size in teams.items():
-            submitted = len(evaluators_by_project.get(pid, set()))
-            if submitted >= team_size:
-                full_count += 1
-            elif submitted > 0:
-                partial_count += 1
-
+        rows = (
+            client.rpc("tsr_submission_stats", {"p_assignment_ids": [current["id"]]}).execute().data
+            or []
+        )
+        row = next((r for r in rows if str(r.get("assignment_id")) == str(current["id"])), {})
+        total_teams = int(row.get("teams_total") or 0)
+        full_count = int(row.get("teams_complete") or 0)
+        partial_count = int(row.get("teams_partial") or 0)
         rate = round((full_count / total_teams) * 100) if total_teams else 0
 
         return {

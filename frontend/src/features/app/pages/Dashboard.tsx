@@ -273,7 +273,7 @@ const Dashboard: React.FC = () => {
                 {submitted}
                 <span className="dashboard__tsr-total">/{submittedTotal}</span>
               </span>
-              <span className="dashboard__tsr-label">teams submitted</span>
+              <span className="dashboard__tsr-label">teams complete</span>
             </div>
             <div className="dashboard__progress">
               <div

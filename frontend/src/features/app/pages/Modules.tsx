@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import type { ApiAssignment } from '@/lib/api';
 import AddAssignmentButton from '@features/app/components/Modules/AddAssignmentButton';
 import AssignmentList, { type Assignment } from '@features/app/components/Modules/AssignmentList';
+import { tsrStatsOf } from '@features/app/components/Modules/submissionStats';
 import { TableSkeleton } from '@/components/Skeleton/TableSkeleton';
 import AssignmentTurnInRate from '@/features/app/components/Stats/AssignmentTurnInRate';
 import { lazyModal } from '@/lib/lazyModal';
@@ -32,13 +33,14 @@ function mapApiAssignment(a: ApiAssignment): Assignment {
     dueDatetime: `${a.close_date} 23:59`,
     submitted: a.assignment_type === 'feedback'
       ? (a.feedback_submitted ?? 0)
-      : (a.teams_submitted ?? 0),
+      : (a.teams_complete ?? 0),
     total: a.assignment_type === 'feedback'
       ? (a.feedback_total ?? 0)
       : (a.teams_total ?? 0),
     status: assignmentStatus(a),
     assignmentType: a.assignment_type,
     hasTsrResponses: a.has_tsr_responses ?? false,
+    tsrStats: tsrStatsOf(a),
     hasFeedbackResponses: (a.feedback_submitted ?? 0) > 0,
     dueAt: a.due_at ?? null,
     acceptUntil: a.accept_until ?? null,

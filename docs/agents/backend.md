@@ -11,6 +11,9 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   per-row loops, run independent reads with `fan_out({...})`, and validate everything in
   memory before one bulk `insert` / `upsert` / `delete`. Tests pin a round-trip budget with
   `FakeSupabase.executes`. `backend/STYLE_GUIDE.md` has the details.
+- **PostgREST answers at most 1,000 rows a request**, and says nothing about the rest. A read
+  that can pass that pages with `app.core.db.paged` (counted, and read to the last counted row)
+  or counts in SQL behind `.rpc()`. In a test, `FakeSupabase(max_rows=...)` shows the cap.
 - **Errors.** Raise `HTTPException` with a fixed `detail`; a failed database request raises
   `DatabaseError` (503 unavailable, 409 conflict, 500 read or write failure, each with a `code`),
   and `app/core/errors.py` logs anything else uncaught and answers
@@ -113,7 +116,7 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   digests (`app/outbox/digests.py`) before each tick delivers. The last two do nothing while their
   setting is off (`EMAIL_DEADLINE_REMINDERS`, `EMAIL_MESSAGE_DIGESTS`, both off by default) and run at
   most every 5 minutes per process (`producing.due_to_run`). A producer pages a read that is not
-  bounded by one class or one person (`producing.paged`: counted, and read to the last counted row,
+  bounded by one class or one person (`app.core.db.paged`: counted, and read to the last counted row,
   whatever PostgREST's row cap), and
   dedupes by key, so running twice queues nothing twice; it also remembers in the process what it has
   dealt with lately (`producing.memo`), so most runs are one or two reads. A kind's

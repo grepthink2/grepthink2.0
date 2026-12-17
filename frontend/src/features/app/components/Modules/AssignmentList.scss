@@ -14,8 +14,20 @@ $bar-orange: #e6a817;
 // ── Floating header ───────────────────────────────────────────
 .assignment-list__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: $spacing-sm;
+}
+
+// The latest TSR's team and student totals, at the header's right end.
+.assignment-list__tsr-totals {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: $text-secondary;
 }
 
 .assignment-list__title {
@@ -162,6 +174,67 @@ $bar-orange: #e6a817;
   background-color: $bar-orange;
   border-radius: 10px;
   @include gt-transition-medium(width);
+}
+
+// ── TSR submissions: complete, partial and no-submission teams ──
+.tsr-submissions__counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: $spacing-sm;
+  row-gap: 2px;
+  font-size: 0.8125rem;
+  color: $text-primary;
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.tsr-submissions__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.tsr-submissions__swatch {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 1px;
+
+  &--complete { background-color: var(--gt-primary); }
+  &--partial { background-color: $bar-orange; }
+}
+
+.tsr-submissions__of {
+  color: $text-tertiary;
+  white-space: nowrap;
+}
+
+// No background of its own: the 2px gaps show the row's.
+.tsr-submissions__bar {
+  display: flex;
+  gap: 2px;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.tsr-submissions__segment {
+  flex-basis: 0;
+  min-width: 0;
+
+  &--complete { background-color: var(--gt-primary); }
+  &--partial { background-color: $bar-orange; }
+  &--none { background-color: $background; }
+}
+
+.tsr-submissions__students {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  color: $text-primary;
+  font-weight: 500;
 }
 
 // ── Status badges ─────────────────────────────────────────────

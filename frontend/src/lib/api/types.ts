@@ -623,8 +623,14 @@ export interface ApiAssignment {
   created_at?: string;
   /** Instructor list: any TSR row exists for this assignment */
   has_tsr_responses?: boolean;
-  teams_submitted?: number;
+  /** Instructor list, TSRs only: the teams and students counted at the due date, and who submitted. */
   teams_total?: number;
+  /** Teams where every counted member submitted. */
+  teams_complete?: number;
+  /** Teams where some, not all, counted members submitted. */
+  teams_partial?: number;
+  students_total?: number;
+  students_submitted?: number;
   feedback_submitted?: number;
   feedback_total?: number;
   /** The deadline instant: the first moment after close_date in the school's time zone. Missing from older backends. */
