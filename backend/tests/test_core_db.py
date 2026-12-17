@@ -13,8 +13,9 @@ from uuid import UUID
 
 import pytest
 
-from app.core.db import DatabaseClient, fan_out, retry_on_disconnect
+from app.core.db import DatabaseClient, fan_out, paged, retry_on_disconnect
 from app.core.errors import DatabaseUnavailableError
+from tests.fake_supabase import FakeSupabase
 
 
 def test_fan_out_returns_results_by_key():
@@ -264,3 +265,37 @@ def test_rpc_params_are_converted():
     assert recorder.calls == [
         ("rpc", ("book_final_review_slot", {"p_slot": str(ID), "p_when": AT.isoformat()}), {})
     ]
+
+
+def things(db: FakeSupabase):
+    """A paged read's query builder over ``things``."""
+    return lambda count: db.table("things").select("id", count=count).order("id")
+
+
+def test_a_read_that_fits_in_a_page_is_one_request():
+    db = FakeSupabase(things=[{"id": n} for n in range(3)])
+    assert paged(things(db)) == [{"id": 0}, {"id": 1}, {"id": 2}]
+    assert db.executes == 1
+
+
+def test_a_longer_read_is_paged_until_every_row_counted_is_read(monkeypatch):
+    monkeypatch.setattr("app.core.db.PAGE_ROWS", 2)
+    db = FakeSupabase(things=[{"id": n} for n in range(5)])
+    assert [row["id"] for row in paged(things(db))] == [0, 1, 2, 3, 4]
+    assert db.executes == 3
+
+
+def test_a_server_that_answers_fewer_rows_than_a_page_is_still_read_to_the_end():
+    # Its first answer is shorter than a page, which once meant the last page.
+    db = FakeSupabase(max_rows=2, things=[{"id": n} for n in range(5)])
+    assert [row["id"] for row in paged(things(db))] == [0, 1, 2, 3, 4]
+    assert db.executes == 3
+
+
+def test_without_a_count_paging_stops_at_an_empty_page(monkeypatch):
+    monkeypatch.setattr("app.core.db.PAGE_ROWS", 2)
+    db = FakeSupabase(things=[{"id": n} for n in range(3)])
+    # A server that sends no count: the read goes on until a page comes back empty.
+    build = lambda count: db.table("things").select("id").order("id")  # noqa: E731
+    assert [row["id"] for row in paged(build)] == [0, 1, 2]
+    assert db.executes == 3

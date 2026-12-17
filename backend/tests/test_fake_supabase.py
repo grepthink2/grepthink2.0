@@ -450,3 +450,20 @@ def test_writes_without_select_are_unchanged():
 def test_only_insert_triggers_are_supported():
     with pytest.raises(NotImplementedError):
         FakeSupabase(triggers={("tasks", "update"): lambda db, row: None})
+
+
+def test_max_rows_cuts_a_select_after_its_range_and_keeps_the_full_count():
+    db = FakeSupabase(things=[{"id": i} for i in range(5)], max_rows=2)
+    res = db.table("things").select("id", count="exact").order("id").range(1, 4).execute()
+    assert [r["id"] for r in res.data] == [1, 2]
+    assert res.count == 5
+
+
+def test_max_rows_leaves_embedded_rows_alone():
+    db = FakeSupabase(
+        parents=[{"id": "p"}],
+        kids=[{"id": i, "parent_id": "p"} for i in range(3)],
+        relations={("parents", "kids"): ("id", "parent_id", True)},
+        max_rows=2,
+    )
+    assert len(db.table("parents").select("id, kids(id)").execute().data[0]["kids"]) == 3

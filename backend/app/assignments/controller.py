@@ -10,7 +10,7 @@ from fastapi import HTTPException
 
 from app.assignments import deadlines
 from app.core import authz, events
-from app.core.db import fan_out, get_client
+from app.core.db import fan_out, get_client, paged
 from app.database.client import (
     retry_on_disconnect,
 )
@@ -208,11 +208,46 @@ _TSR_COLUMNS = (
 
 
 def _tsr_rows_for_assignment(client, assignment_id: str) -> list:
-    """The latest TSR row per (evaluator, evaluatee, project) for an assignment."""
-    rows = (
-        client.table("TSRs").select(_TSR_COLUMNS).eq("assignment_id", assignment_id).execute()
-    ).data or []
-    return _latest_tsr_rows(rows)
+    """The latest TSR row per (evaluator, evaluatee, project) for an assignment.
+
+    Paged by ``id``, so a TSR past PostgREST's row cap is read whole: one request per
+    1,000 rows.
+    """
+    return _latest_tsr_rows(
+        paged(
+            lambda count: (
+                client.table("TSRs")
+                .select(_TSR_COLUMNS, count=count)
+                .eq("assignment_id", assignment_id)
+                .order("id")
+            )
+        )
+    )
+
+
+def _members_due(
+    members: list[dict], due_at: datetime.datetime | None, submitted: set[str]
+) -> list[str]:
+    """The team members a TSR expects a submission from, in first-seen order.
+
+    A member counts when they joined the team (``created_at``) at or before ``due_at``, or
+    when they submitted it. Without a ``due_at`` every member counts. A student listed twice
+    counts once, from their first join; a row without a user counts for nothing.
+    """
+    joined: dict[str, datetime.datetime | None] = {}
+    for member in members:
+        uid = member.get("user_id")
+        if not uid:
+            continue
+        at = deadlines.parse_ts(member.get("created_at"))
+        # The first join wins; a row without a join time always counts.
+        first = joined.get(uid, at)
+        joined[uid] = None if first is None or at is None else min(first, at)
+    return [
+        uid
+        for uid, at in joined.items()
+        if due_at is None or at is None or at <= due_at or uid in submitted
+    ]
 
 
 def _people_in(rows: list) -> set[str]:
@@ -686,35 +721,31 @@ def delete_assignment(user_id: str, assignment_id: UUID) -> None:
         raise HTTPException(status_code=500, detail="Failed to delete assignment")
 
 
-def _apply_tsr_stats(assignments: list, projects: list, tsr_rows: list) -> None:
-    """Attach has_tsr_responses / teams_total / teams_submitted to TSR assignments.
+#: The counts ``tsr_submission_stats`` answers for each TSR, by the field the list gives them.
+_TSR_STAT_FIELDS = (
+    "teams_total",
+    "teams_complete",
+    "teams_partial",
+    "students_total",
+    "students_submitted",
+)
 
-    ``projects`` are the class's projects with ``project_members(user_id)``
-    embedded; ``tsr_rows`` are (assignment_id, project_id, evaluator_id) rows.
-    Rows for projects outside the class are ignored.
+
+def _apply_tsr_stats(assignments: list, stats_rows: list) -> None:
+    """Attach the TSR submission counts to each TSR assignment.
+
+    ``stats_rows`` are ``tsr_submission_stats`` rows, one per TSR: teams counted, complete and
+    partial, students counted and submitted, and ``has_responses`` (``has_tsr_responses`` here).
+    A TSR the function answered no row for gets zeros and ``False``.
     """
-    class_project_ids = {p["id"] for p in projects}
-    projects_with_members = {p["id"] for p in projects if p.get("project_members")}
-    evaluators: dict[str, dict[str, set[str]]] = {}
-    with_responses: set[str] = set()
-    for row in tsr_rows:
-        aid, pid, eid = row.get("assignment_id"), row.get("project_id"), row.get("evaluator_id")
-        if pid not in class_project_ids:
-            continue
-        if aid:
-            with_responses.add(aid)
-        if aid and eid:
-            evaluators.setdefault(aid, {}).setdefault(pid, set()).add(eid)
-
+    by_id = {str(row.get("assignment_id")): row for row in stats_rows}
     for assignment in assignments:
         if assignment.get("assignment_type") != "tsr":
             continue
-        by_project = evaluators.get(assignment["id"], {})
-        assignment["has_tsr_responses"] = assignment["id"] in with_responses
-        assignment["teams_total"] = len(projects_with_members)
-        assignment["teams_submitted"] = sum(
-            1 for pid in projects_with_members if by_project.get(pid)
-        )
+        row = by_id.get(str(assignment["id"]), {})
+        for field in _TSR_STAT_FIELDS:
+            assignment[field] = int(row.get(field) or 0)
+        assignment["has_tsr_responses"] = bool(row.get("has_responses"))
 
 
 def _apply_feedback_stats(assignments: list, enrolled_count: int, submission_rows: list) -> None:
@@ -735,29 +766,18 @@ def _with_instructor_stats(client, class_id: str, assignments: list) -> list:
     """Load (concurrently) and attach the instructor's per-assignment stats.
 
     Stat keys are only added when the class has assignments of that type, so
-    the UI can tell "no feedback assignment" from "0 submissions".
+    the UI can tell "no feedback assignment" from "0 submissions". The TSR counts come from
+    one ``tsr_submission_stats`` call (each TSR counts the team members who joined by its due
+    date, and anyone who submitted it); feedback takes two reads. At most 3 round trips in one
+    wave.
     """
     tsr_ids = [a["id"] for a in assignments if a.get("assignment_type") == "tsr"]
     feedback_ids = [a["id"] for a in assignments if a.get("assignment_type") == "feedback"]
     jobs = {}
     if tsr_ids:
-        jobs["projects"] = lambda: (
-            (
-                client.table("projects")
-                .select("id, project_members(user_id)")
-                .eq("class_id", class_id)
-                .execute()
-            ).data
-            or []
-        )
-        jobs["tsrs"] = lambda: (
-            (
-                client.table("TSRs")
-                .select("assignment_id, project_id, evaluator_id")
-                .in_("assignment_id", tsr_ids)
-                .execute()
-            ).data
-            or []
+        # Postgres counts the TSRs: one row per TSR, far under PostgREST's row cap.
+        jobs["tsr_stats"] = lambda: (
+            client.rpc("tsr_submission_stats", {"p_assignment_ids": tsr_ids}).execute().data or []
         )
     if feedback_ids:
         jobs["enrollments"] = lambda: (
@@ -780,7 +800,7 @@ def _with_instructor_stats(client, class_id: str, assignments: list) -> list:
         )
     data = fan_out(jobs)
     if tsr_ids:
-        _apply_tsr_stats(assignments, data["projects"], data["tsrs"])
+        _apply_tsr_stats(assignments, data["tsr_stats"])
     if feedback_ids:
         _apply_feedback_stats(assignments, len(data["enrollments"]), data["feedback"])
     return assignments
@@ -798,8 +818,8 @@ def get_assignments_for_class(user_id: str, class_id: UUID) -> list:
     404 when the class does not exist.
 
     Round trips: the class, the caller's enrollment and the assignments are read
-    concurrently; the instructor's stats take one more concurrent wave. At most 7
-    queries in 2 waves (was 8 sequential reads for an instructor).
+    concurrently; the instructor's stats take one more concurrent wave. At most 6
+    round trips in 2 waves.
     """
     try:
         client = get_client()
@@ -1201,12 +1221,14 @@ def get_instructor_tsr_overview(user_id: str, assignment_id: UUID) -> dict:
     the assigned TA of. Returns the assignment row, the visible projects (each with
     ``scrum_master_id``, the TSR's scrum master on that team, or None), every
     TSR entry (latest row per evaluator/evaluatee/project) and, per project with
-    members, who has not submitted yet.
+    members, who has not submitted yet. That list holds only members who joined the team by
+    the TSR's ``due_at`` (every member without one); a member who submitted counts whenever
+    they joined, as ``tsr_submission_stats`` counts them.
 
     Round trips: the assignment; then the class, the caller's enrollment, the
-    projects (with member ids embedded) and the TSR rows concurrently; then one
-    profile read for evaluators, evaluatees and non-submitters — 6 in 3 waves
-    (was 7 sequential for the instructor, 9 for a TA).
+    projects (with member ids and join times embedded) and the TSR rows concurrently;
+    then one profile read for evaluators, evaluatees and non-submitters. 6 in 3 waves,
+    plus one per further 1,000 TSR rows.
     """
     try:
         client = get_client()
@@ -1238,7 +1260,8 @@ def get_instructor_tsr_overview(user_id: str, assignment_id: UUID) -> dict:
                     (
                         client.table("projects")
                         .select(
-                            f"id, name, assigned_ta_id, project_members(user_id), {TERMS_EMBED}"
+                            "id, name, assigned_ta_id, project_members(user_id, created_at), "
+                            f"{TERMS_EMBED}"
                         )
                         .eq("class_id", cid)
                         .order("name")
@@ -1262,8 +1285,12 @@ def get_instructor_tsr_overview(user_id: str, assignment_id: UUID) -> dict:
             if r.get("project_id") and r.get("evaluator_id"):
                 evaluators_by_project.setdefault(r["project_id"], set()).add(r["evaluator_id"])
 
+        # Only the members on the team by the due date, or who submitted anyway.
+        due_at = deadlines.parse_ts(assignment.get("due_at"))
         members_by_project = {
-            p["id"]: [m["user_id"] for m in (p.get("project_members") or []) if m.get("user_id")]
+            p["id"]: _members_due(
+                p.get("project_members") or [], due_at, evaluators_by_project.get(p["id"], set())
+            )
             for p in projects
         }
         members_by_project = {pid: ids for pid, ids in members_by_project.items() if ids}

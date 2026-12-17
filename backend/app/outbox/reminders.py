@@ -60,7 +60,7 @@ from zoneinfo import ZoneInfo
 
 from app.assignments import deadlines
 from app.config import settings
-from app.core.db import fan_out
+from app.core.db import fan_out, paged
 from app.emails.render import instant_text
 from app.institutions.controller import institution_timezone
 from app.outbox import controller as outbox
@@ -73,7 +73,6 @@ from app.outbox.producing import (
     memo,
     next_daytime,
     packed,
-    paged,
 )
 from app.utils.urls import frontend_url
 

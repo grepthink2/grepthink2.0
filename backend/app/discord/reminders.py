@@ -51,11 +51,11 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.assignments import deadlines
-from app.core.db import fan_out
+from app.core.db import fan_out, paged
 from app.discord.controller import TOGGLE_COLUMNS
 from app.institutions.controller import institution_timezone
 from app.outbox import controller as outbox
-from app.outbox.producing import DAY_ENDS, chunks, paged
+from app.outbox.producing import DAY_ENDS, chunks
 from app.outbox.reminders import MIN_NOTICE, assignment_link, remind_from
 from app.schedule import controller as schedule
 from app.utils.urls import frontend_url
