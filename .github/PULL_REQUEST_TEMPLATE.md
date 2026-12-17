@@ -10,7 +10,8 @@
 ## Gates
 
 - [ ] Backend: `ruff format --check . && ruff check . && python -m pytest --cov`
-- [ ] Frontend: `npm run lint && npm run lint:design && npm run build && npm run test:coverage`
+- [ ] Frontend: `npm run lint && npm run lint:design && npm run build && npm run test:coverage`, then
+      `npm run design:build && npm run design:test && npm run design:check`
 - [ ] New or changed route → matching method in `frontend/src/lib/api/<domain>.ts` and an entry in
       the agent catalog; a touched endpoint that still answers `{"message", "<resource>"}` moves to the
       current shape (`backend/STYLE_GUIDE.md`, "Response Format")

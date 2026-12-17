@@ -222,8 +222,12 @@ def assign_user(user_id: str, class_id: UUID, target_user_id: UUID, project_id: 
 
 ## Router Registration
 
-- Each module defines `router = APIRouter(prefix="/api/<feature>", tags=["<feature>"])
-- Register in `app/main.py`: `app.include_router(<feature>_router)`
+- Each module defines `router = APIRouter(prefix=..., tags=["<feature>"])`: prefix
+  `/api/<feature>` for a top-level resource, or `/api` when its routes nest under another
+  resource's path (`/api/projects/{project_id}/documents`; attendance, auth, documents, scrum,
+  office hours and Discord do this)
+- Register it in `app/main.py`: import the router, and add it to the tuple of the
+  `for router in (...): app.include_router(router)` loop
 - Health has no prefix: `router.get('/health')(views.health_check)`
 
 ---
@@ -247,3 +251,8 @@ def assign_user(user_id: str, class_id: UUID, target_user_id: UUID, project_id: 
 4. Register the router in `app/main.py`
 5. Add tests in `tests/` with `FakeSupabase` (`tests/fake_supabase.py`; see `tests/test_assignments.py`):
    pin the response shape, the status codes and a round-trip budget (`assert fake.executes <= N`)
+6. Add each route's client method in `frontend/src/lib/api/<domain>.ts`
+   (`scripts/check_api_client.py`, run by pytest and by CI, fails on a route with no caller in
+   `frontend/src` and no `SERVER_ONLY` reason), and its action in
+   `frontend/public/.well-known/grepthink-actions.json` (an AGENTS.md rule); add
+   `@limiter.limit` to a public or abuse-prone route (`docs/agents/backend.md`)
