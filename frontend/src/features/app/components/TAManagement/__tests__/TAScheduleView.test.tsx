@@ -10,6 +10,11 @@ const api = vi.hoisted(() => ({
   getMyTeamSchedule: vi.fn(),
   getClassTaRoster: vi.fn(),
   getClassDocuments: vi.fn(),
+  getTeamAttendance: vi.fn(),
+  upsertAttendance: vi.fn(),
+  markAllPresent: vi.fn(),
+  assignProjectTA: vi.fn(),
+  setMeetingCadence: vi.fn(),
 }));
 vi.mock('@/lib/api', () => ({ api }));
 vi.mock('@/lib/classContext', () => ({
@@ -50,6 +55,106 @@ describe("TAScheduleView — the instructor's meetings-per-week picker", () => {
     const picker = await screen.findByRole('combobox');
     expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(offered);
     expect(picker).toHaveValue(String(saved));
+  });
+});
+
+describe('TAScheduleView — a refused change says why', () => {
+  const withTeam: ApiTAMeetingSchedule = {
+    ...scheduleOf(1),
+    teams: [{ project_id: 'p1', project_name: 'Trailhead', attendance_present: 0, attendance_total: 1 }],
+  };
+  const renderView = () => render(
+    <MemoryRouter>
+      <TAScheduleView title="TA Meetings" scope="all" editable assignable emptyMessage="No teams yet" />
+    </MemoryRouter>,
+  );
+  /** Expands Trailhead's check-in and waits for its one student. */
+  const expandRoster = async (user: ReturnType<typeof userEvent.setup>) => {
+    api.getTeamAttendance.mockResolvedValue({
+      entries: [{ person_id: 's1', name: 'Ada', email: 'ada@ucsc.edu', status: 'unmarked' }],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Expand check-in' }));
+    return screen.findByRole('group', { name: 'Attendance status' });
+  };
+
+  beforeEach(() => {
+    api.getTAMeetingSchedule.mockResolvedValue(withTeam);
+    api.getClassTaRoster.mockResolvedValue({
+      tas: [{ user_id: 'ta1', name: 'Grace', is_ta: true }],
+    });
+  });
+
+  it('undoes a refused attendance mark and shows the server’s reason', async () => {
+    const user = userEvent.setup();
+    api.upsertAttendance.mockRejectedValue(new ApiError(403, 'You are not the meeting TA of this team', 'x'));
+    renderView();
+    const toggle = await expandRoster(user);
+
+    await user.click(within(toggle).getByRole('button', { name: 'Present' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('You are not the meeting TA of this team');
+    expect(api.upsertAttendance).toHaveBeenCalledWith('p1', 1, 's1', 'present', 1);
+    expect(within(toggle).getByRole('button', { name: 'Present' })).toHaveAttribute('aria-pressed', 'false');
+
+    // Dismissed, it goes.
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says attendance was not saved when "Mark all present" fails without a message', async () => {
+    const user = userEvent.setup();
+    api.markAllPresent.mockRejectedValue('offline');
+    renderView();
+    const toggle = await expandRoster(user);
+
+    await user.click(screen.getByRole('button', { name: 'Mark all present' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save attendance');
+    expect(within(toggle).getByRole('button', { name: 'Present' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('clears the message once a later mark is saved', async () => {
+    const user = userEvent.setup();
+    api.upsertAttendance.mockRejectedValueOnce('offline').mockResolvedValueOnce({});
+    renderView();
+    const toggle = await expandRoster(user);
+
+    await user.click(within(toggle).getByRole('button', { name: 'Late' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save attendance');
+
+    await user.click(within(toggle).getByRole('button', { name: 'Late' }));
+    await waitFor(() => expect(api.upsertAttendance).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(toggle).getByRole('button', { name: 'Late' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('says the TA was not assigned, and reads the schedule again', async () => {
+    const user = userEvent.setup();
+    api.assignProjectTA.mockRejectedValue('offline');
+    renderView();
+    const select = await screen.findByDisplayValue('Unassigned');
+    await waitFor(() => expect(within(select).getByRole('option', { name: 'Grace' })).toBeInTheDocument());
+
+    await user.selectOptions(select, 'ta1');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not assign the TA');
+    expect(api.assignProjectTA).toHaveBeenCalledWith('p1', 'ta1');
+    await waitFor(() => expect(api.getTAMeetingSchedule).toHaveBeenCalledTimes(2));
+    expect(await screen.findByDisplayValue('Unassigned')).toBeInTheDocument();
+  });
+
+  it('says meetings per week did not change, and frees the picker', async () => {
+    const user = userEvent.setup();
+    api.setMeetingCadence.mockRejectedValue('offline');
+    renderView();
+    const picker = await screen.findByRole('combobox', { name: /^Meetings\/week/ });
+
+    await user.selectOptions(picker, '2');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not change meetings per week');
+    expect(api.setMeetingCadence).toHaveBeenCalledWith('c1', { meetings_per_week: 2 });
+    expect(picker).toBeEnabled();
+    expect(picker).toHaveValue('1');
   });
 });
 

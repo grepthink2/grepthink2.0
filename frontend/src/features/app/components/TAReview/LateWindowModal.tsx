@@ -5,13 +5,19 @@ import { InlineConfirm } from '@/components/ConfirmDialog/ConfirmDialog';
 import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
 import { Modal } from '@/components/Modal/Modal';
 import { api, type ApiAssignment } from '@/lib/api';
-import { pickerTextToIso, toPickerText } from '@/lib/dateUtils';
+import { formatInstantIn, pickerTextToIso, toPickerText } from '@/lib/dateUtils';
+import { viewerZone, zoneDiffers, zoneLabel } from '@features/schedule/scheduleModel';
 import './LateWindowModal.scss';
 
 export interface LateWindowModalProps {
   open: boolean;
   /** The TSR assignment whose late window this sets. */
   assignment: ApiAssignment;
+  /**
+   * The class's school's IANA zone (`useSchoolTimezone`). When it differs from the viewer's at the
+   * chosen time, "Nov 18, 2026, 5:00 PM PT on campus" shows under the picker.
+   */
+  schoolZone: string;
   onClose: () => void;
   /** The assignment as the server answered it, after a save or a removal. */
   onSaved: (updated: ApiAssignment) => void;
@@ -25,11 +31,12 @@ const toMs = (iso: string | null | undefined): number | null => (iso ? new Date(
 
 /**
  * Sets, moves or removes an assignment's late window (`accept_until`, PUT /api/assignments/{id}/late-window)
- * for a TA who may, from TA Review. The time is picked on the viewer's clock and must be after the
- * deadline; past 14 days after it a warning shows, which does not block. Removing it asks first, in
- * place. On success the page gets the server's row through `onSaved`, and the dialog closes.
+ * for a TA who may, from TA Review. The time is picked on the viewer's clock, with the campus time
+ * under the picker when the zones differ, and must be after the deadline; past 14 days after it a
+ * warning shows, which does not block. Removing it asks first, in place. On success the page gets the
+ * server's row through `onSaved`, and the dialog closes.
  */
-export default function LateWindowModal({ open, assignment, onClose, onSaved }: LateWindowModalProps) {
+export default function LateWindowModal({ open, assignment, schoolZone, onClose, onSaved }: LateWindowModalProps) {
   const [text, setText] = useState(() => toPickerText(assignment.accept_until));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -64,6 +71,11 @@ export default function LateWindowModal({ open, assignment, onClose, onSaved }: 
   const chosen = pickerTextToIso(text);
   const chosenMs = toMs(chosen);
   const longWindow = dueMs !== null && chosenMs !== null && chosenMs > dueMs + LONG_WINDOW_MS;
+  // Compared at the chosen instant: a daylight-saving change can fall between now and then.
+  const campusTime =
+    chosen !== null && zoneDiffers(viewerZone(), schoolZone, chosen)
+      ? `${formatInstantIn(chosen, schoolZone)} ${zoneLabel(schoolZone, chosen)} on campus`
+      : null;
 
   const save = async () => {
     // Checked here as the server checks it, so a time that cannot be is never sent. With no
@@ -129,6 +141,7 @@ export default function LateWindowModal({ open, assignment, onClose, onSaved }: 
             setError(null);
           }}
           showTime
+          helperText={campusTime ?? undefined}
           disabled={busy}
           disabledBefore={assignment.due_at ? new Date(assignment.due_at) : undefined}
         />

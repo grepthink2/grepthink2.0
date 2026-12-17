@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { UserCog } from 'lucide-react';
 import { api, type ApiTAMeetingSchedule, type ApiAttendanceEntry } from '@/lib/api';
+import { Alert } from '@/components/Alert/Alert';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { useClass } from '@/lib/classContext';
 import { handInsByTeam, type HandIns } from '@features/documents/utils/handIns';
@@ -43,6 +44,10 @@ const fetchSchedule = (scope: Scope, classId: string, week: number | null, meeti
 const toRoster = (entries: ApiAttendanceEntry[]): AttendanceRow[] =>
   entries.map((e) => ({ personId: e.person_id, name: e.name ?? e.email ?? 'Student', email: e.email, status: e.status }));
 
+/** A refused change's message, or `fallback` when the failure has none. */
+const errorMessage = (err: unknown, fallback: string): string =>
+  err instanceof Error && err.message ? err.message : fallback;
+
 /** The roster shown while a team's attendance loads (one shared array, so memoized handlers stay put). */
 const NO_ROWS: AttendanceRow[] = [];
 
@@ -74,6 +79,8 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
   const [designateOpen, setDesignateOpen] = useState(false);
   /** A cadence change in flight: saving it, then waiting for the schedule to reload. */
   const [cadenceSave, setCadenceSave] = useState<'saving' | 'reloading' | null>(null);
+  /** Why the last attendance mark, TA assignment or cadence change was refused; its optimistic change is undone. */
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Reset week/meeting when switching classes; with no class, drop the schedule.
   const [prevClassId, setPrevClassId] = useState(classId);
@@ -82,6 +89,7 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
     setWeek(null);
     setMeeting(null);
     setExpandedId(null);
+    setActionError(null);
     if (!classId) setScheduleResult(null);
   }
 
@@ -225,11 +233,13 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
     const nextRows = roster.map((r) => (r.personId === personId ? { ...r, status } : r));
     setRosterRows(rosterKey, nextRows);
     patchTeam(projectId, { present: presentCount(nextRows) });
+    setActionError(null);
     try {
       await api.upsertAttendance(projectId, effWeek, personId, status, effMeeting);
-    } catch {
+    } catch (err) {
       setRosterRows(rosterKey, prevRows);
       patchTeam(projectId, { present: presentCount(prevRows) });
+      setActionError(errorMessage(err, 'Could not save attendance'));
     }
   }, [roster, rosterKey, effWeek, effMeeting, patchTeam, setRosterRows]);
 
@@ -238,34 +248,41 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
     const nextRows = roster.map((r) => ({ ...r, status: 'present' as AttendanceStatus }));
     setRosterRows(rosterKey, nextRows);
     patchTeam(projectId, { present: nextRows.length });
+    setActionError(null);
     try {
       await api.markAllPresent(projectId, effWeek, effMeeting);
-    } catch {
+    } catch (err) {
       setRosterRows(rosterKey, prevRows);
       patchTeam(projectId, { present: presentCount(prevRows) });
+      setActionError(errorMessage(err, 'Could not save attendance'));
     }
   }, [roster, rosterKey, effWeek, effMeeting, patchTeam, setRosterRows]);
 
   const handleAssignTa = useCallback(async (projectId: string, taId: string | null) => {
     const opt = taId ? taOptions.find((o) => o.id === taId) ?? null : null;
     patchTeam(projectId, { assignedTa: opt ? { id: opt.id, name: opt.name } : null });
+    setActionError(null);
     try {
       await api.assignProjectTA(projectId, taId);
-    } catch {
+    } catch (err) {
+      // The schedule is read again, so the card shows the TA the server has.
       setScheduleReloads((n) => n + 1);
+      setActionError(errorMessage(err, 'Could not assign the TA'));
     }
   }, [taOptions, patchTeam]);
 
   const handleSetCadence = useCallback(async (patch: { meetings_per_week?: number; meeting_duration_minutes?: number }) => {
     if (!classId) return;
     setCadenceSave('saving');
+    setActionError(null);
     try {
       await api.setMeetingCadence(classId, patch);
       setCadenceSave('reloading');
       setScheduleReloads((n) => n + 1);
-    } catch {
-      // leave the schedule as-is on failure
+    } catch (err) {
+      // The schedule stays as it was.
       setCadenceSave(null);
+      setActionError(errorMessage(err, 'Could not change meetings per week'));
     }
   }, [classId]);
 
@@ -349,6 +366,16 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
       )}
 
       <div className="ta-page__divider" />
+
+      {actionError && (
+        <Alert
+          tone="error"
+          style={{ marginBottom: 'var(--gt-space-md)' }}
+          onDismiss={() => setActionError(null)}
+        >
+          {actionError}
+        </Alert>
+      )}
 
       {loading ? (
         <div className="ta-page__list" aria-busy="true">
