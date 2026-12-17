@@ -28,7 +28,9 @@ export interface MemberManagerModalProps {
   projectId: string;
   classId: string;
   project: ApiProject;
+  /** The team, from the parent. The modal shows this list and never reads the members itself. */
   initialMembers: ApiProjectMember[];
+  /** Called after an accept, a remove or an add, so the parent can reload the team it passes in. */
   onMembersChange?: () => void;
 }
 
@@ -40,13 +42,12 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
   projectId,
   classId,
   project,
-  initialMembers,
+  initialMembers: members,
   onMembersChange,
 }) => {
   const { user } = useAuth();
   const currentUserId = user?.id ?? null;
   const [activeTab, setActiveTab] = useState<TabId>('current');
-  const [members, setMembers] = useState<ApiProjectMember[]>(initialMembers);
   const [requests, setRequests] = useState<ApiProjectJoinRequest[]>([]);
   const [classStudents, setClassStudents] = useState<ApiStudent[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -66,17 +67,11 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
   const isInstructor = useClassRole(classId) === 'instructor';
   const showingAddTab = isOpen && activeTab === 'add';
 
-  // Each opening, and each fresh member list from the parent, starts from that
-  // list with an empty search and no stale error; the effect below refetches.
-  const [openedWith, setOpenedWith] = useState({ isOpen, projectId, initialMembers });
-  if (
-    openedWith.isOpen !== isOpen ||
-    openedWith.projectId !== projectId ||
-    openedWith.initialMembers !== initialMembers
-  ) {
-    setOpenedWith({ isOpen, projectId, initialMembers });
+  // Each opening starts with an empty search and no stale error.
+  const [openedWith, setOpenedWith] = useState({ isOpen, projectId });
+  if (openedWith.isOpen !== isOpen || openedWith.projectId !== projectId) {
+    setOpenedWith({ isOpen, projectId });
     if (isOpen) {
-      setMembers(initialMembers);
       setActionError(null);
       setSearchQuery('');
     }
@@ -104,15 +99,6 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
     ? `${currentCount}/${teamSize} members • ${spotsRemaining} spots available`
     : `${currentCount} members`;
 
-  const fetchMembers = async () => {
-    try {
-      const res = await api.getProjectMembers(projectId);
-      setMembers(res.members ?? []);
-    } catch {
-      // keep current state
-    }
-  };
-
   const fetchRequests = async () => {
     try {
       const res = await api.getProjectJoinRequests(projectId);
@@ -122,21 +108,24 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
     }
   };
 
-  // Refetch on open, and whenever the parent hands over a new member list
-  // (it has just refetched after a change).
+  // The join requests load on each opening, and again once a decided request's card has left
+  // (handleRequestCardAnimationEnd). The members come from the parent, which reloads them after
+  // a change, so a new member list loads nothing here.
   useEffect(() => {
     if (!isOpen) return;
-    api
-      .getProjectMembers(projectId)
-      .then((res) => setMembers(res.members ?? []))
-      .catch(() => {
-        // keep current state
-      });
+    let active = true;
     api
       .getProjectJoinRequests(projectId)
-      .then((res) => setRequests(res.requests ?? []))
-      .catch(() => setRequests([]));
-  }, [isOpen, projectId, initialMembers]);
+      .then((res) => {
+        if (active) setRequests(res.requests ?? []);
+      })
+      .catch(() => {
+        if (active) setRequests([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, projectId]);
 
   useEffect(() => {
     if (!showingAddTab) return;
@@ -197,7 +186,6 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
     try {
       await api.acceptProjectJoinRequest(requestId);
       setExitingRequestIds((prev) => new Set(prev).add(requestId));
-      await fetchMembers();
       onMembersChange?.();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to accept request');
@@ -224,7 +212,6 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
     setRemovingMemberId(userId);
     try {
       await api.removeProjectMember(projectId, userId);
-      await fetchMembers();
       onMembersChange?.();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to remove member');
@@ -243,7 +230,6 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
       if ('invited_by' in res) {
         setInvitedMap((prev) => ({ ...prev, [userId]: res.id }));
       } else {
-        await fetchMembers();
         onMembersChange?.();
       }
     } catch (err) {
@@ -338,11 +324,6 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
                           <div className="member-manager__card-main">
                             <span className="member-manager__name">{name}</span>
                             <span className="member-manager__email">{req.email}</span>
-                            {req.user_role && (
-                              <div className="member-manager__skills">
-                                <span className="member-manager__skill-tag">{req.user_role}</span>
-                              </div>
-                            )}
                             {req.message && (
                               <p className="member-manager__request-note">
                                 &ldquo;{req.message}&rdquo;
