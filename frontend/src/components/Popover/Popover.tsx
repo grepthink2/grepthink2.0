@@ -40,7 +40,8 @@ export function Popover({
   useEffect(() => {
     if (!open) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      // An Esc that ends an IME composition is the field's, as in useDialog.
+      if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return;
       e.stopPropagation();
       onClose?.();
     };

@@ -14,7 +14,7 @@ A small floating panel hung from a button (settings, a short form, a Menu), whic
 
 ## Props that matter
 
-- `open` and `onClose`: Esc and a press outside call it. An open popover takes Esc first, so one inside a dialog closes alone.
+- `open` and `onClose`: Esc and a press outside call it. An open popover takes Esc first, so one inside a dialog closes alone. An Esc that ends an IME composition in a field inside it stays the field's.
 - `anchor`: the control it hangs from, rendered whether or not it is open. Its `onClick` toggles `open`.
 - `placement`, default `bottom` (or `top`); `align`, default `start` (or `end`, for an anchor near the right edge). It sits 6px from the anchor.
 - `size`, default `md`; `sm` has a smaller radius and tighter padding.
