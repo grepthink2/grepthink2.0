@@ -103,8 +103,6 @@ def db(monkeypatch):
         final_review_scores=[],
         final_review_notes=[],
     )
-    monkeypatch.setattr(tas, "service_client", fake, raising=False)
-    monkeypatch.setattr(tas, "supabase", fake, raising=False)
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
     return fake
 
