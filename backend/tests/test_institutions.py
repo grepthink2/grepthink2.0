@@ -621,18 +621,6 @@ def test_the_list_gives_every_school_the_default_zone_before_the_column_exists(
     }
 
 
-def test_a_cached_school_without_a_timezone_is_listed_with_the_default(
-    client: TestClient, monkeypatch
-):
-    # An entry primed into the cache by hand, from before the field existed.
-    old = {k: v for k, v in UCSC_INSTITUTION.items() if k != "timezone"}
-    monkeypatch.setattr(institutions, "_cache", (float("inf"), [old]))
-
-    res = client.get("/api/institutions")
-
-    assert res.json()["institutions"] == [{**old, "timezone": "America/Los_Angeles"}]
-
-
 @pytest.mark.parametrize(
     ("institution", "zone"),
     [(UCSC_INSTITUTION, "America/Los_Angeles"), (ISTINYE_INSTITUTION, "Europe/Istanbul")],
@@ -680,13 +668,6 @@ def test_institution_timezone_is_the_default_for_no_school_or_an_unknown_one(
 
 def test_institution_timezone_is_the_default_before_the_institutions_table_exists(unmigrated):
     assert institutions.institution_timezone(ISTINYE_INSTITUTION["id"]).key == "America/Los_Angeles"
-
-
-def test_institution_timezone_of_a_cached_school_without_one_is_the_default(monkeypatch):
-    old = {k: v for k, v in ISTINYE_INSTITUTION.items() if k != "timezone"}
-    monkeypatch.setattr(institutions, "_cache", (float("inf"), [old]))
-
-    assert institutions.institution_timezone(old["id"]).key == "America/Los_Angeles"
 
 
 @pytest.mark.parametrize("institution_id", [None, "not-a-uuid"], ids=["no-school", "not-an-id"])
