@@ -8,9 +8,9 @@ Each email is one ``email_outbox`` row (one recipient). Its ``status`` moves:
 * ``sending`` -> ``sent``; or back to ``pending`` with a later ``next_attempt_at`` after a
   temporary failure (``BACKOFF_SECONDS``); or ``failed`` (the mail server refused the address,
   the row was tried ``MAX_ATTEMPTS`` times, or it could not be built); or ``skipped`` (the
-  address is suppressed, the recipient switched the category off, the email is no longer
-  relevant, or its kind's ``refresh`` gave another reason, such as a reminder that went out
-  with another row of its batch). A kind's ``refresh`` may also hold a row back (``Wait``): it
+  address is suppressed, the recipient switched the category off, or its kind's ``refresh``
+  gave a reason: the email is no longer relevant, or it is a reminder that went out with
+  another row of its batch). A kind's ``refresh`` may also hold a row back (``Wait``): it
   goes back to ``pending``, due later, its attempt not spent.
 
 Every attempt counts toward ``attempts``, so ``attempts`` names the lease: each write a
@@ -30,13 +30,13 @@ slow send cannot outlive its lease and be sent twice.
 
 Some failures are not about one email: a transport that refuses us (``EmailMisconfiguredError``:
 a wrong key or URL, a blocked IP, no provider at all), or a check before sending that cannot read
-a shared table (the suppression list or the preferences, for any reason, or a kind's relevance
-check during a database outage). Every other row would fail the same way, so the run *pauses*
-the whole outbox: the row that met it goes back without spending an attempt, the rows the run
-had not tried go back unsent, and every pending row waits at least ``PAUSE_SECONDS``. One error
-is logged per pause, and the ticks during it find nothing due. A pause notifies no one and gives
+a shared table (the suppression list or the preferences, for any reason, or a kind's
+``refresh`` during a database outage). Every other row would fail the same way, so the run
+*pauses* the whole outbox: the row that met it goes back without spending an attempt, the rows
+the run had not tried go back unsent, and every pending row waits at least ``PAUSE_SECONDS``.
+One error is logged per pause, and the ticks during it find nothing due. A pause notifies no one and gives
 up on nothing: a refusing transport, or a grants mistake on a shared table, holds emails instead
-of losing them. A kind's own table is another matter: when its relevance check fails for any
+of losing them. A kind's own table is another matter: when its ``refresh`` fails for any
 reason but an outage, only that row waits, like a temporary failure, and after ``MAX_ATTEMPTS``
 it is given up on.
 
@@ -45,7 +45,9 @@ Before ``2026-09-30_email_outbox.sql`` is applied there is no table and no claim
 before the outbox), and ``dispatch_tick`` reports ``unavailable``.
 
 Logs name the kind, the row id, the attempt and the error, never a subject or a body: those
-carry names.
+carry names. A delivery error is logged by its type and the provider's code (``_error_kind``),
+not its text: the provider's reply usually quotes the recipient's address. The row's
+``last_error`` keeps the whole text.
 """
 
 from __future__ import annotations
@@ -390,7 +392,10 @@ def deliver_now(rows: Sequence[OutboxRow]) -> dict[str, str]:
             outcomes[row_id] = "failed"
         except EmailDeliveryError as err:
             logger.warning(
-                "email_outbox: direct send failed | kind=%s row=%s error=%s", kind.name, row_id, err
+                "email_outbox: direct send failed | kind=%s row=%s error=%s",
+                kind.name,
+                row_id,
+                _error_kind(err),
             )
             outcomes[row_id] = "failed"
         except Exception:
@@ -463,21 +468,21 @@ def _deliver_batch(
 ) -> tuple[dict[str, str], list[dict], bool, list[str]]:
     """Deliver ``rows`` one by one, starting no send at or after ``send_by`` (``_monotonic``).
 
-    Suppressions are read once, for all of them (their cc and bcc too), just before the first
-    is attempted. Returns ``(outcomes, rows not attempted, paused, refused)``: ``paused`` when a
-    row found that the run must pause, which stops the batch (that row's outcome is "queued");
-    ``refused`` the kind of each row the mail server refused (outcome "failed").
+    Suppressions (their cc and bcc too) and preferences are read once, for all of them, just
+    before the first is attempted. Returns ``(outcomes, rows not attempted, paused, refused)``:
+    ``paused`` when a row found that the run must pause, which stops the batch (that row's
+    outcome is "queued"); ``refused`` the kind of each row the mail server refused (outcome
+    "failed").
     """
     outcomes: dict[str, str] = {}
     refused: list[str] = []
-    suppressed: Mapping[str, str] | None = None
-    lookup_error: Exception | None = None
+    checks: _BatchChecks | None = None
     for index, row in enumerate(rows):
         if _monotonic() >= send_by:
             return outcomes, rows[index:], False, refused
-        if suppressed is None:
-            suppressed, lookup_error = _read_suppressions(client, rows)
-        outcome = _deliver_row(client, row, suppressed, lookup_error)
+        if checks is None:
+            checks = _read_checks(client, rows)
+        outcome = _deliver_row(client, row, checks)
         if outcome == _PAUSED:
             outcomes[str(row["id"])] = "queued"
             return outcomes, rows[index + 1 :], True, refused
@@ -488,33 +493,52 @@ def _deliver_batch(
     return outcomes, [], False, refused
 
 
-def _read_suppressions(client, rows: list[dict]) -> tuple[Mapping[str, str], Exception | None]:
-    """The suppressed addresses among ``rows`` (copies included), or ``({}, why it failed)``."""
+@dataclass(frozen=True)
+class _BatchChecks:
+    """What the checks before sending read once for a batch, or why a read failed."""
+
+    #: Suppressed address (``preferences.normalize_email``) -> its reason.
+    suppressed: Mapping[str, str] = field(default_factory=dict)
+    #: The ``(user_id, category)`` pairs whose user switched the category off.
+    disabled: frozenset[tuple[str, str]] = frozenset()
+    suppressions_error: Exception | None = None
+    preferences_error: Exception | None = None
+
+
+def _read_checks(client, rows: list[dict]) -> _BatchChecks:
+    """The suppressed addresses among ``rows`` (copies included) and the categories their users
+    switched off: one read of each, the second only when a row has a category to check."""
     addresses: list[Any] = []
     for row in rows:
         addresses.append(row.get("to_email"))
         addresses.extend(_copies(row))
     try:
-        return preferences.suppression_reasons(client, addresses), None
+        suppressed = preferences.suppression_reasons(client, addresses)
     except Exception as err:
-        return {}, err
+        return _BatchChecks(suppressions_error=err)  # the first row pauses the run
+    try:
+        disabled = preferences.disabled_for(client, [_category_of(row) for row in rows])
+    except Exception as err:
+        return _BatchChecks(suppressed=suppressed, preferences_error=err)
+    return _BatchChecks(suppressed=suppressed, disabled=disabled)
 
 
-def _deliver_row(
-    client,
-    row: Mapping[str, Any],
-    suppressed: Mapping[str, str],
-    lookup_error: Exception | None = None,
-) -> str:
+def _category_of(row: Mapping[str, Any]) -> tuple[str | None, str | None]:
+    """``(user_id, category)`` of a row: the preference that decides whether it may go."""
+    kind_name = row.get("kind")
+    kind = get_kind(kind_name) if isinstance(kind_name, str) else None
+    return row.get("user_id"), kind.category if kind else None
+
+
+def _deliver_row(client, row: Mapping[str, Any], checks: _BatchChecks) -> str:
     """Deliver one leased row and record what happened. Never raises.
 
-    ``suppressed`` maps suppressed addresses to their reason, read once for the batch;
-    ``lookup_error`` is why that read failed, if it did. Returns "sent", "queued" (a retry is
-    scheduled), "failed", "skipped", ``_REFUSED`` (failed: the mail server refused it) or
-    ``_PAUSED``.
+    ``checks`` holds the suppressions and preferences read once for the batch, or why a read
+    failed. Returns "sent", "queued" (a retry is scheduled), "failed", "skipped", ``_REFUSED``
+    (failed: the mail server refused it) or ``_PAUSED``.
     """
-    if lookup_error is not None:  # first: the pause holds this row too, attempt and all
-        return _pause_for_check(client, row, "suppressions", lookup_error)
+    if checks.suppressions_error is not None:  # first: the pause holds this row too
+        return _pause_for_check(client, row, "suppressions", checks.suppressions_error)
     kind_name = row.get("kind")
     kind = get_kind(kind_name) if isinstance(kind_name, str) else None
     if kind is None:
@@ -524,36 +548,24 @@ def _deliver_row(
         return _retry_later(client, row, None, "unknown kind")
 
     try:
-        reason = suppressed.get(preferences.normalize_email(row["to_email"]))
+        reason = checks.suppressed.get(preferences.normalize_email(row["to_email"]))
         if reason:
             if _finish(client, row, "skipped", f"suppressed: {reason}"):
                 because = _SUPPRESSED_BECAUSE.get(reason, "is suppressed")
                 _notify_creator(kind, row, f"the address {because}")
             return "skipped"
-        if kind.category:
-            try:
-                wanted = preferences.is_enabled(client, row.get("user_id"), kind.category)
-            except Exception as err:  # a shared table: every row would fail the same way
-                return _pause_for_check(client, row, "preferences", err)
-            if not wanted:
+        if row.get("user_id") and kind.category in preferences.CATEGORIES:
+            if checks.preferences_error is not None:  # a shared table: every such row would fail
+                return _pause_for_check(client, row, "preferences", checks.preferences_error)
+            if (row.get("user_id"), kind.category) in checks.disabled:
                 _finish(client, row, "skipped", "preference")
-                return "skipped"
-        if kind.still_relevant is not None:
-            try:
-                relevant = kind.still_relevant(client, row)
-            except DatabaseUnavailableError as err:
-                return _pause_for_check(client, row, "relevance", err)
-            except Exception as err:  # this kind's problem: this row waits, the others go on
-                return _retry_later(client, row, kind, err, exc_info=True)
-            if not relevant:
-                _finish(client, row, "skipped", "no longer relevant")
                 return "skipped"
         if kind.refresh is not None:
             try:
                 fresh = kind.refresh(client, row)
             except DatabaseUnavailableError as err:
                 return _pause_for_check(client, row, "relevance", err)
-            except Exception as err:  # as for still_relevant: only this row waits
+            except Exception as err:  # this kind's problem: this row waits, the others go on
                 return _retry_later(client, row, kind, err, exc_info=True)
             if isinstance(fresh, Skip):
                 _finish(client, row, "skipped", fresh.reason)
@@ -561,7 +573,7 @@ def _deliver_row(
             if isinstance(fresh, Wait):
                 return _wait(client, row, fresh)
             row = {**row, "payload": fresh}
-        message = _message(kind, row, suppressed)
+        message = _message(kind, row, checks.suppressed)
     except Exception as err:
         return _on_error(client, row, kind, err)
 
@@ -574,7 +586,7 @@ def _deliver_row(
             kind.name,
             row.get("id"),
             _attempts(row),
-            err,
+            _error_kind(err),
         )
         if _finish(client, row, "failed", _error_text(err)):
             _notify_creator(kind, row, "the mail server refused it")
@@ -707,7 +719,7 @@ def _retry_later(
             row.get("kind"),
             row.get("id"),
             attempts,
-            error,
+            _error_kind(error),
             exc_info=traceback,
         )
         if _finish(client, row, "failed", _error_text(error)):
@@ -731,7 +743,7 @@ def _retry_later(
         row.get("id"),
         attempts,
         wait,
-        error,
+        _error_kind(error),
         exc_info=traceback,
     )
     return "queued"
@@ -1009,3 +1021,15 @@ def _attempts(row: Mapping[str, Any]) -> int:
 
 def _error_text(error: BaseException | str) -> str:
     return str(error)[:_ERROR_LIMIT]
+
+
+def _error_kind(error: BaseException | str) -> str:
+    """``error`` for a log line: its type, and the provider's status or SMTP reply code when it
+    carries one ("PermanentEmailError 550"). Never an exception's text, which can quote the
+    provider's reply and, in it, the recipient's address. A string is the outbox's own reason
+    ("unknown kind") and is logged as it is."""
+    if isinstance(error, str):
+        return error
+    code = getattr(error, "code", None)
+    name = type(error).__name__
+    return f"{name} {code}" if isinstance(code, int) else name

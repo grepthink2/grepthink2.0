@@ -128,6 +128,43 @@ def is_enabled(client, user_id: str | None, category: str | None) -> bool:
     return bool(rows[0].get("enabled")) if rows else True
 
 
+#: Users per read in ``disabled_for``. Their ids travel in the query string, and each has a row
+#: per category at most, so a read stays far below PostgREST's row cap.
+_PREFERENCE_LOOKUP_CHUNK = 100
+
+
+def disabled_for(
+    client, wanted: Iterable[tuple[str | None, str | None]]
+) -> frozenset[tuple[str, str]]:
+    """The ``(user_id, category)`` pairs among ``wanted`` whose user switched the category off.
+
+    ``is_enabled`` for many pairs at once, by the same rule: a pair with no user, no category or
+    one this code does not know is never off, and no row, or no table yet, means on. One read for
+    up to 100 distinct users (one more per further 100), and none when no pair can be off; any
+    other failure is raised.
+    """
+    pairs = {(user, category) for user, category in wanted if user and category in CATEGORIES}
+    users = sorted({user for user, _ in pairs})
+    off: set[tuple[str, str]] = set()
+    for start in range(0, len(users), _PREFERENCE_LOOKUP_CHUNK):
+        try:
+            rows = (
+                client.table("email_preferences")
+                .select("user_id, category, enabled")
+                .in_("user_id", users[start : start + _PREFERENCE_LOOKUP_CHUNK])
+                .execute()
+            ).data or []
+        except DatabaseError as exc:
+            if exc.pg_code in MISSING_TABLE_CODES:
+                return frozenset()
+            raise
+        for row in rows:
+            pair = (row.get("user_id"), row.get("category"))
+            if pair in pairs and not bool(row.get("enabled")):
+                off.add(pair)
+    return frozenset(off)
+
+
 def is_sending(category: str) -> bool:
     """Whether GrepThink sends ``category``'s emails at all: its setting
     (``EMAIL_DEADLINE_REMINDERS``, ``EMAIL_MESSAGE_DIGESTS``) is on. Read on every call."""

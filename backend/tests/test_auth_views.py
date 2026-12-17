@@ -16,6 +16,7 @@ a real project when a developer's ``.env`` carries a service key.
 
 from __future__ import annotations
 
+import logging
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -392,6 +393,38 @@ def test_create_user_takes_the_email_from_the_token_not_the_body(
     assert res.json()["detail"] == "Email mismatch between Token and Body"
     assert _profile(db)["role"] is None
     assert _profile(db)["edu_email"] is None
+
+
+def test_create_user_logs_ids_and_never_an_address(client, db, caplog):
+    from app.limiter import limiter
+
+    _profile(db).update({"role": None, "email": "ann@ucsc.edu"})
+    ann = header_for("ann@ucsc.edu")
+    bodies = [
+        {**_signup("student", "ann@ucsc.edu"), "userId": "someone-else"},
+        _signup("student", "bo@ucsc.edu"),  # the body names a classmate
+        _signup("admin", "ann@ucsc.edu"),
+        _signup("student", "ann@ucsc.edu"),  # picks the role, fills in edu_email
+        _signup("instructor", "ann@ucsc.edu"),  # the profile exists by now
+    ]
+
+    limiter.reset()  # these posts on top of the module's others stay under 20 a minute
+    with caplog.at_level(logging.DEBUG, logger="app.auth.views"):
+        statuses = [
+            client.post("/api/create-user", headers=ann, json=body).status_code for body in bodies
+        ]
+    limiter.reset()
+
+    assert statuses == [403, 403, 400, 200, 409]
+    logged = [r.getMessage() for r in caplog.records if r.name == "app.auth.views"]
+    assert any(m.startswith("create_user: token/body user_id mismatch") for m in logged)
+    assert (
+        f"create_user: token/body email mismatch | user_id={USER} token_has_email=True "
+        "body_has_email=True"
+    ) in logged
+    assert f"create_user: backfilled edu_email | user_id={USER}" in logged
+    assert f"create_user: role chosen | user_id={USER} role=student" in logged
+    assert all("@" not in m for m in logged)
 
 
 def test_a_missing_role_is_never_cached(db):

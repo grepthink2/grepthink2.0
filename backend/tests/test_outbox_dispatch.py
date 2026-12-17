@@ -657,7 +657,9 @@ def test_a_custom_invite_goes_out_with_its_copies(db, mail):
 
 def test_a_rejected_address_fails_the_row_and_tells_whoever_queued_it(db, mail, caplog):
     row = queued()
-    mail.fail("student@ucsc.edu", PermanentEmailError("Maileroo rejected the email (HTTP 400)"))
+    mail.fail(
+        "student@ucsc.edu", PermanentEmailError("Maileroo rejected the email (HTTP 400)", code=400)
+    )
 
     with caplog.at_level(logging.DEBUG, logger="app.outbox.controller"):
         assert send_owned(row) == {row.id: "failed"}
@@ -681,7 +683,54 @@ def test_a_rejected_address_fails_the_row_and_tells_whoever_queued_it(db, mail, 
         (
             "WARNING",
             f"email_outbox: refused by the mail server | kind=class_invite row={row.id} "
-            "attempts=1 error=Maileroo rejected the email (HTTP 400)",
+            "attempts=1 error=PermanentEmailError 400",
+        )
+    ]
+
+
+#: What mail servers say when they refuse an address, or put it off: they quote it.
+REFUSED = PermanentEmailError("550 5.1.1 <student@ucsc.edu>: Recipient address rejected", code=550)
+BUSY = TransientEmailError("451 4.2.1 <student@ucsc.edu>: Mailbox busy, try later", code=451)
+UNREACHABLE = TransientEmailError("Maileroo could not be reached (ConnectError)")
+
+
+@pytest.mark.parametrize(
+    ("error", "attempts", "outcome", "logged"),
+    [
+        pytest.param(REFUSED, 1, "failed", "PermanentEmailError 550", id="refused"),
+        pytest.param(BUSY, 1, "queued", "TransientEmailError 451", id="will-retry"),
+        pytest.param(BUSY, outbox.MAX_ATTEMPTS, "failed", "TransientEmailError 451", id="gave-up"),
+        pytest.param(UNREACHABLE, 1, "queued", "TransientEmailError", id="no-code"),
+    ],
+)
+def test_a_delivery_error_is_logged_by_type_and_code_and_kept_whole_on_the_row(
+    db, mail, caplog, error, attempts, outcome, logged
+):
+    record = leased(db, queued(), attempts=attempts)
+    mail.fail("student@ucsc.edu", error)
+
+    with caplog.at_level(logging.DEBUG, logger="app.outbox.controller"):
+        assert deliver(record) == {record["id"]: outcome}
+
+    assert row_of(db, record["id"])["last_error"] == str(error)
+    messages = [message for _, message in outbox_logs(caplog)]
+    assert [m for m in messages if m.endswith(f" error={logged}")] != []
+    assert all("student@ucsc.edu" not in m and str(error) not in m for m in messages)
+
+
+def test_a_direct_send_logs_the_error_by_type_and_code(monkeypatch, clock, mail, caplog):
+    monkeypatch.setattr("app.core.db.service_client", _NoDatabase(), raising=False)
+    row = queued()
+    mail.fail("student@ucsc.edu", REFUSED)
+
+    with caplog.at_level(logging.DEBUG, logger="app.outbox.controller"):
+        assert outbox.deliver_now([row]) == {row.id: "failed"}
+
+    assert outbox_logs(caplog) == [
+        (
+            "WARNING",
+            f"email_outbox: direct send failed | kind=class_invite row={row.id} "
+            "error=PermanentEmailError 550",
         )
     ]
 
@@ -1030,14 +1079,14 @@ def test_a_preference_that_cannot_be_read_pauses_the_outbox(
     ]
 
 
-def test_a_relevance_check_during_a_database_outage_pauses_the_outbox(
+def test_a_refresh_during_a_database_outage_logs_one_pause_and_tells_no_one(
     db, mail, clock, caplog, monkeypatch
 ):
     error = outage("read", "attendance")
     kind = Kind(
         name="test_timely",
         render=lambda payload, ctx: Rendered(subject="Meeting at 3", text="See you there"),
-        still_relevant=raising(error),
+        refresh=raising(error),
         notify_creator_on_failure=True,
     )
     monkeypatch.setitem(KINDS, kind.name, kind)
@@ -1110,14 +1159,14 @@ def test_a_check_that_cannot_read_the_database_pauses_the_tick(monkeypatch, cloc
     [denied("read", "attendance"), ValueError("a bug in the check")],
     ids=["denied", "bug"],
 )
-def test_a_relevance_check_that_fails_otherwise_holds_only_its_row(
+def test_a_refresh_that_fails_otherwise_waits_like_a_temporary_failure(
     db, mail, caplog, monkeypatch, error
 ):
     # One kind's problem: its row waits like any temporary failure, and the others go on.
     kind = Kind(
         name="test_timely",
         render=lambda payload, ctx: Rendered(subject="s", text="t"),
-        still_relevant=raising(error),
+        refresh=raising(error),
         notify_creator_on_failure=True,
     )
     monkeypatch.setitem(KINDS, kind.name, kind)
@@ -1136,11 +1185,11 @@ def test_a_relevance_check_that_fails_otherwise_holds_only_its_row(
     assert db.rows("notifications") == []
 
 
-def test_a_relevance_check_that_keeps_failing_is_given_up_on(db, mail, monkeypatch, caplog):
+def test_a_refresh_that_keeps_failing_is_given_up_on(db, mail, monkeypatch, caplog):
     kind = Kind(
         name="test_timely",
         render=lambda payload, ctx: Rendered(subject="s", text="t"),
-        still_relevant=raising(ValueError("a bug in the check")),
+        refresh=raising(ValueError("a bug in the check")),
         notify_creator_on_failure=True,
     )
     monkeypatch.setitem(KINDS, kind.name, kind)
@@ -1149,13 +1198,14 @@ def test_a_relevance_check_that_keeps_failing_is_given_up_on(db, mail, monkeypat
     with caplog.at_level(logging.WARNING, logger="app.outbox.controller"):
         assert deliver(record) == {record["id"]: "failed"}
 
-    assert row_of(db, record["id"])["status"] == "failed"
+    after = row_of(db, record["id"])
+    assert (after["status"], after["last_error"]) == ("failed", "a bug in the check")
     assert note_of(db)["body"] == (
         "Your invite to student@ucsc.edu couldn't be delivered (delivery kept failing)."
     )
+    # The log names the error's type; its text stays on the row (and in the traceback).
     assert error_logs(caplog) == [
-        f"email_outbox: gave up | kind=test_timely row={record['id']} attempts=6 "
-        "error=a bug in the check"
+        f"email_outbox: gave up | kind=test_timely row={record['id']} attempts=6 error=ValueError"
     ]
 
 
@@ -1490,6 +1540,40 @@ def test_a_category_email_someone_switched_off_is_skipped(db, mail, reminder):
     assert db.rows("notifications") == []
 
 
+def test_preferences_are_read_once_for_the_whole_batch(db, mail, reminder):
+    other = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+    db.rows("email_preferences").append(
+        {"user_id": other, "category": "reminders", "enabled": False}
+    )
+    rows = [reminder_row(), reminder_row(user_id=other), queued("c@ucsc.edu"), reminder_row()]
+
+    assert send_owned(*rows) == {
+        rows[0].id: "sent",
+        rows[1].id: "skipped",
+        rows[2].id: "sent",
+        rows[3].id: "sent",
+    }
+
+    assert len(reads_of(db, "email_preferences")) == 1
+    assert row_of(db, rows[1].id)["last_error"] == "preference"
+
+
+def test_a_preference_read_that_fails_holds_the_batch_from_the_first_row_that_needs_it(
+    monkeypatch, clock, mail, reminder
+):
+    install(
+        monkeypatch,
+        clock,
+        FailingDb(lambda table, op: table == "email_preferences", denied, **empty_tables()),
+    )
+    invite, first, after = queued("a@ucsc.edu"), reminder_row(), queued("b@ucsc.edu")
+
+    outcomes = send_owned(invite, first, after)
+
+    assert outcomes == {invite.id: "sent", first.id: "queued", after.id: "queued"}
+    assert [message.to for message in mail.attempts] == ["a@ucsc.edu"]
+
+
 def test_a_category_email_offers_one_click_unsubscribe(db, mail, reminder):
     row = reminder_row()
     page, one_click = prefs.unsubscribe_links(STUDENT, "reminders")
@@ -1541,34 +1625,7 @@ def test_transactional_email_ignores_preferences_and_has_no_unsubscribe_link(db,
     assert reads_of(db, "email_preferences") == []
 
 
-@pytest.mark.parametrize(("relevant", "outcome"), [(True, "sent"), (False, "skipped")])
-def test_an_email_that_is_no_longer_relevant_is_skipped(db, mail, monkeypatch, relevant, outcome):
-    asked = []
-
-    def still_relevant(client, row):
-        asked.append(row["id"])
-        return relevant
-
-    kind = Kind(
-        name="test_timely",
-        render=lambda payload, ctx: Rendered(subject="Meeting at 3", text="See you there"),
-        still_relevant=still_relevant,
-        notify_creator_on_failure=True,
-    )
-    monkeypatch.setitem(KINDS, kind.name, kind)
-    row = queued(kind="test_timely", payload={})
-
-    assert send_owned(row) == {row.id: outcome}
-
-    assert asked == [row.id]
-    assert len(mail.sent) == (1 if relevant else 0)
-    if not relevant:
-        record = row_of(db, row.id)
-        assert (record["status"], record["last_error"]) == ("skipped", "no longer relevant")
-    assert db.rows("notifications") == []
-
-
-def _refreshing_kind(monkeypatch, refresh, *, still_relevant=None) -> list[dict]:
+def _refreshing_kind(monkeypatch, refresh) -> list[dict]:
     """A throwaway kind with ``refresh``; the list collects each payload it renders."""
     rendered: list[dict] = []
 
@@ -1576,7 +1633,7 @@ def _refreshing_kind(monkeypatch, refresh, *, still_relevant=None) -> list[dict]
         rendered.append(dict(payload))
         return Rendered(subject=f"{payload.get('n', 0)} items", text="t")
 
-    kind = Kind(name="test_fresh", render=render, refresh=refresh, still_relevant=still_relevant)
+    kind = Kind(name="test_fresh", render=render, refresh=refresh)
     monkeypatch.setitem(KINDS, kind.name, kind)
     return rendered
 
@@ -1651,19 +1708,6 @@ def test_a_waiting_row_counts_as_retried_in_a_tick(db, mail, clock, monkeypatch)
     assert tick() == {**NO_COUNTS, "claimed": 1, "retried": 1}
     after = row_of(db, record["id"])
     assert (after["status"], after["attempts"], after["last_error"]) == ("pending", 0, "waiting")
-
-
-def test_a_refresh_is_asked_only_once_the_row_is_still_relevant(db, mail, monkeypatch):
-    asked = []
-    _refreshing_kind(
-        monkeypatch,
-        lambda client, row: asked.append(row["id"]) or {"n": 1},
-        still_relevant=lambda client, row: False,
-    )
-    row = queued(kind="test_fresh", payload={})
-
-    assert send_owned(row) == {row.id: "skipped"}
-    assert asked == []
 
 
 def test_a_refresh_during_a_database_outage_pauses_the_outbox(db, mail, clock, monkeypatch):
@@ -2460,7 +2504,7 @@ def test_what_a_person_typed_is_escaped_in_the_html_and_plain_in_the_subject():
 def test_both_invite_kinds_are_transactional_and_report_failures_to_their_creator():
     for name in ("class_invite", "custom_invite"):
         kind = get_kind(name)
-        assert (kind.name, kind.category, kind.still_relevant) == (name, None, None)
+        assert (kind.name, kind.category, kind.refresh) == (name, None, None)
         assert kind.notify_creator_on_failure is True
 
 

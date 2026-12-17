@@ -332,6 +332,26 @@ def test_a_run_that_queues_stays_within_its_round_trips(db, clock):
     )
 
 
+def test_the_candidates_and_the_teams_are_read_past_the_row_cap(monkeypatch, clock):
+    """Both reads span every class. Past PostgREST's row cap, an assignment left unread leaves its
+    class unreminded, and a team left unread leaves its students without a team to remind of."""
+    tables = world()
+    tables["assignments"][:0] = [
+        assignment(f"a5500000-0000-4000-8000-00000000000{n}", class_id=OTHER_CLASS) for n in (1, 2)
+    ]
+    tables["projects"][:0] = [
+        {"id": f"7ea00000-0000-4000-8000-00000000000{n}", "name": f"Team {n}", "class_id": CLASS}
+        for n in (1, 2, 3)
+    ]
+    db = FakeSupabase(relations=RELATIONS, max_rows=2, **tables)
+    monkeypatch.setattr("app.core.db.service_client", db, raising=False)
+
+    assert run() == 1
+
+    [row] = queued_rows(db)
+    assert (row["user_id"], row["payload"]["items"][0]["team_name"]) == (SAM, "Team Falcon")
+
+
 def test_a_second_run_queues_nothing_new(db, clock):
     assert run() == 1
     clock.advance(600)
@@ -900,11 +920,11 @@ def test_what_a_batch_costs_when_it_is_sent(db, clock, mail):
 
     assert (leader["status"], mate["status"]) == ("sent", "skipped")
     reads = [q["table"] for q in db.queries if q["op"] == "select"]
-    # The tick's invite jobs and suppressions; the first row: its preference, its batch, then one
-    # wave about the student; the other row: its preference and its batch.
+    # The tick's invite jobs, then the claim's suppressions and preferences, one read each; the
+    # first row: its batch, then one wave about the student; the other row: its batch.
     assert sorted(reads) == sorted(
-        ["pending_invites", "email_suppressions"]
-        + ["email_preferences", "email_outbox"] * 2
+        ["pending_invites", "email_suppressions", "email_preferences"]
+        + ["email_outbox"] * 2
         + [
             "assignments",
             "class_enrollments",
