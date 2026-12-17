@@ -36,9 +36,17 @@ interface InviteModalProps {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/*
+ * A contract with the backend: the body's HTML carries the sign-up link and the access code as
+ * `<span data-token="SIGNUP_LINK|ACCESS_CODE" data-value="…">` (bodyToHtml and insertToken write
+ * them), and backend/app/emails/sanitize.py matches those names and that markup to put the
+ * "Create your account" button in the email. Rename a token or change the span only together
+ * with sanitize.py; InviteModal.test.tsx pins the markup.
+ */
 const TOKEN_SIGNUP = 'SIGNUP_LINK';
 const TOKEN_CODE = 'ACCESS_CODE';
 
+/** A draft stays in this browser's localStorage, per class, until it is sent or discarded. */
 const draftKey = (courseCode: string) => `invite_draft_${courseCode}`;
 
 function saveDraft(courseCode: string, draft: Draft) {
@@ -717,7 +725,7 @@ const InviteModal: React.FC<InviteModalProps> = ({
         {hasDraft && (
           <div className="invite-modal__draft-banner">
             <RotateCcw size={13} />
-            <span>You have a saved draft from this session.</span>
+            <span>You have a saved draft for this class.</span>
             <button type="button" className="invite-modal__draft-restore" onClick={restoreDraft}>
               Restore draft
             </button>
