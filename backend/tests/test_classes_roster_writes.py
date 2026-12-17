@@ -133,9 +133,7 @@ def db(monkeypatch):
         notifications=[],
         relations={("projects", "project_members"): ("id", "project_id", True)},
     )
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
-    # notifications._client() reads its own module global; point it at the fake too.
-    monkeypatch.setattr("app.notifications.controller.service_client", fake, raising=False)
+    monkeypatch.setattr("app.core.db.service_client", fake)
     return fake
 
 

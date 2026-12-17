@@ -8,9 +8,10 @@ changes it later from Class Settings (``PATCH /api/classes/{class_id}/end-date``
 after it (53 weeks), in the database; the API refuses it first (422 when creating, 400 when
 changing), so a bad day never reaches the database as a 500. A change that would drop a week that
 already has attendance is refused too (409): TA Meetings could no longer open that week. So is a day
-whose week (Monday to Sunday) ends before the class's last sprint does (409, spec D20), with or
-without a first day: the instructor shortens the sprint schedule first. The route answers the class
-row itself.
+whose week (Monday to Sunday) ends before the class's last sprint does (409), with or without a
+first day: the instructor shortens the sprint schedule first (docs/superpowers/specs/
+2026-10-22-sprint-plan-docs-design.md, "Class sprint schedule"). The route answers the class row
+itself.
 
 Who may call the PATCH is pinned with the other instructor-only routes in ``test_classes_authz.py``
 and ``test_class_scoped_roles.py``. That a new class stores the day only when one is given, and
@@ -106,7 +107,7 @@ def db(monkeypatch):
         ],
         attendance=[],
     )
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
+    monkeypatch.setattr("app.core.db.service_client", fake)
     return fake
 
 

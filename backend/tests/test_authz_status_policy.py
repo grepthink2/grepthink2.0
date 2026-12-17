@@ -963,6 +963,12 @@ CASES = {
         404,
         PROJECT_NOT_FOUND,
     ),
+    # Existence is answered before access: someone in no class gets the 404 too.
+    "projects.get/missing-project-outsider": (
+        lambda db: projects.get_project_by_id(MISSING_PROJECT, OUTSIDER),
+        404,
+        PROJECT_NOT_FOUND,
+    ),
     "projects.get/outsider": (
         lambda db: projects.get_project_by_id(P1, OUTSIDER),
         403,

@@ -1,5 +1,6 @@
-"""A class's sprint schedule (spec D20): a class is created with it, a new team gets its sprints, and
-when the instructor changes it every team's sprints follow.
+"""A class's sprint schedule: a class is created with it, a new team gets its sprints, and when the
+instructor changes it every team's sprints follow (docs/superpowers/specs/
+2026-10-22-sprint-plan-docs-design.md, "Class sprint schedule").
 
 A class carries ``sprint_count`` (1-20), ``sprint_frequency`` (weekly, biweekly or monthly) and
 ``sprints_start_on``, the first sprint's first day. ``POST /api/classes`` requires the count and the
@@ -70,7 +71,7 @@ BODY = {
 def db(monkeypatch):
     """No class yet; INSTR's account is an instructor's."""
     fake = FakeSupabase(classes=[], assignments=[])
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
+    monkeypatch.setattr("app.core.db.service_client", fake)
     monkeypatch.setattr("app.auth.controller.get_user_role", lambda _uid: "instructor")
     monkeypatch.setattr(classes, "generate_course_code", lambda: "FREE0001")
     monkeypatch.setattr(classes, "upload_class_banner", lambda client, class_id: BANNER)
@@ -375,7 +376,7 @@ def teams(monkeypatch):
         sprints=OLD_SPRINTS,
         user_stories=[],
     )
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
+    monkeypatch.setattr("app.core.db.service_client", fake)
     return fake
 
 
@@ -575,7 +576,7 @@ def term(monkeypatch):
             {"id": "elsewhere-story", "project_id": ELSEWHERE, "sprint_id": "elsewhere-5"}
         ],
     )
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
+    monkeypatch.setattr("app.core.db.service_client", fake)
     return fake
 
 
