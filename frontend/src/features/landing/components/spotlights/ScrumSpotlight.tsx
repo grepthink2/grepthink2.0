@@ -49,6 +49,7 @@ const ScrumSpotlight: React.FC = () => (
     accent="one board"
     lead="Break your project into sprints, user stories and tasks. Drag work across the board, estimate it in points, and link each task to its pull request. Every move is logged, so your TA sees progress as it happens."
     points={POINTS}
+    stageClassName="scrum-stage"
     textSide="left"
   >
     <StageCard className="scrum-board-card" order={0}>
@@ -93,7 +94,7 @@ const ScrumSpotlight: React.FC = () => (
       </div>
     </StageCard>
 
-    <StageCard className="scrum-task-card stage-card--mobile" order={1}>
+    <StageCard className="scrum-task-card" order={1}>
       <div className="scrum-task__top">
         <span className="scrum-task__key">GT-12</span>
         <span className="scrum-task__story">GT-4</span>
@@ -130,7 +131,7 @@ const ScrumSpotlight: React.FC = () => (
       </div>
     </StageCard>
 
-    <StageCard className="scrum-burnup-card stage-card--wide-only" order={2}>
+    <StageCard className="scrum-burnup-card" order={2}>
       <div className="stage-card__head">
         <span className="stage-card__title">Sprint burnup</span>
         <span className="scrum-burnup__stat">

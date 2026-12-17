@@ -392,7 +392,7 @@ $avatar-purple: #7d3c98;
 }
 
 // Stacked values that trade places halfway through each moment's cycle and trade back as it
-// resets. `after` is the resting state (phones, reduced motion). A band sets --swap-duration to
+// resets. `after` is the resting state (reduced motion). A band sets --swap-duration to
 // its cycle so the swap lines up with the rest of its moment.
 .stage-swap {
   display: inline-grid;
@@ -439,6 +439,8 @@ $avatar-purple: #7d3c98;
 }
 
 // --- Narrower screens -------------------------------------------------------------------------
+// Tablets stack the text over a stage up to 680px wide, wider than the desktop's, so every card
+// keeps its desktop place.
 @media (max-width: 1079px) {
   .spotlight__inner,
   .spotlight--text-right .spotlight__inner {
@@ -453,42 +455,31 @@ $avatar-purple: #7d3c98;
   .spotlight__stage {
     height: 430px;
   }
-
-  .spotlight__stage .stage-card--wide-only {
-    display: none;
-  }
 }
+
+// Phones: each band lays its cards out on a fixed canvas, $stage-phone-width wide and as tall as
+// the band's stylesheet sets, and zooms it down in steps, as the hero does with its cluster. With
+// a fixed size the moments can run: a card that grows or shrinks moves nothing outside the stage.
+// The canvas may run into the band's side padding; every step leaves at least 8px each side on the
+// narrowest screen it covers.
+$stage-phone-width: 380px;
 
 @media (max-width: 767px) {
   .spotlight__stage {
-    display: flex;
-    justify-content: center;
-    height: auto;
-    padding: 36px 16px;
+    justify-self: center;
+    width: $stage-phone-width;
   }
+}
 
-  .spotlight__stage .stage-card {
-    display: none;
+@media (max-width: 395px) {
+  .spotlight__stage {
+    zoom: 0.9;
   }
+}
 
-  .spotlight__stage .stage-card.stage-card--mobile {
-    display: block;
-    position: relative;
-    inset: auto;
-    width: min(100%, 320px);
-    rotate: none;
-  }
-
-  .is-seen .spotlight__stage .stage-card--mobile {
-    animation: none;
-  }
-
-  // One still card per band: its moments stay off too. The stage has no fixed height here,
-  // so a card that changed size mid-scroll would shove the rest of the page around.
-  .spotlight__stage .stage-card--mobile *,
-  .spotlight__stage .stage-card--mobile *::before,
-  .spotlight__stage .stage-card--mobile *::after {
-    animation: none !important;
+@media (max-width: 359px) {
+  .spotlight__stage {
+    zoom: 0.8;
   }
 }
 
