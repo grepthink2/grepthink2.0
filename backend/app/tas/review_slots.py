@@ -132,9 +132,9 @@ def get_review_slots(user_id: str, class_id: UUID) -> dict:
     names. The instructor and class TAs also get the teams without a slot, each with its Product
     Owner, and the Zoom room; for anyone else those are empty.
 
-    Round trips: the class, then the caller's enrollment (not for the instructor); the slots, the
-    teams with their members and the Review TAs together; then one profile read when there are
-    names to show. At most 6.
+    Round trips: the class and the caller's enrollment together; the slots, the teams with their
+    members and the Review TAs together; then one profile read when there are names to show. At
+    most 6 reads.
     """
     try:
         client = get_client()

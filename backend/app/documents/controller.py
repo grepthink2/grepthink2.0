@@ -863,8 +863,8 @@ def list_class_documents(class_id: UUID, user_id: str) -> dict:
     Who can call: the class instructor and its TAs. Returns ``{"documents": [{id, kind, title,
     project_id, project_name, sprint_name, status, head_revision, finalized_revision, edited_since,
     updated_at}]}``, team by team (by name), each team's in the order of its Documents tab. Raises 404
-    for no such class, 403 :data:`CLASS_STAFF_ONLY` for anyone else. Round trips: the class (and the
-    caller's enrollment, for a TA), then the teams with their documents in one read.
+    for no such class, 403 :data:`CLASS_STAFF_ONLY` for anyone else. Round trips: the class and the
+    caller's enrollment together, then the teams with their documents in one read.
     """
     client = get_client()
     access = authz.get_class_access(client, user_id, class_id)
