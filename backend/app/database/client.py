@@ -1,41 +1,32 @@
 import functools
 import logging
-import os
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from typing import TypeVar
 
 import httpx
-from dotenv import load_dotenv
 from supabase import Client, create_client
+
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
 # Shared executor for fanning independent Supabase queries out in parallel.
-# supabase-py wraps httpx.Client, which is thread-safe, so issuing several
-# ``.execute()`` calls from different threads pulls connections from the
-# same HTTP/2 pool concurrently. The pool size is intentionally small
-# (8 workers) — we just need enough to overlap a handful of independent
-# reads on the request hot path; we are not trying to parallelize CPU
-# work, only network latency.
+# Every client here talks HTTP/1.1 (see _force_http1), whose httpx.Client is
+# thread-safe, so issuing several ``.execute()`` calls from different threads
+# pulls connections from the same HTTP/1.1 connection pool concurrently. The
+# pool size is intentionally small (8 workers) — we just need enough to overlap
+# a handful of independent reads on the request hot path; we are not trying to
+# parallelize CPU work, only network latency.
 query_pool: ThreadPoolExecutor = ThreadPoolExecutor(
     max_workers=8, thread_name_prefix="supabase-query"
 )
 
-# Load .env from project root
-env_path = Path(__file__).resolve().parent.parent.parent.parent / ".env"
-load_dotenv(dotenv_path=env_path)
-
-url: str = os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL")
-# Try standard names and the one in the .env
-key: str = (
-    os.environ.get("SUPABASE_KEY")
-    or os.environ.get("VITE_SUPABASE_KEY")
-    or os.environ.get("SUPABASE_SECRET_KEY")
-)
+# app.config loads the repo-root .env and resolves each setting's fallback names.
+url: str = settings.SUPABASE_URL
+key: str = settings.SUPABASE_KEY
 
 if not url or not key:
     raise ValueError("Supabase URL and Key must be set in .env file")
@@ -78,7 +69,7 @@ supabase: Client = create_client(url, key)
 _force_http1(supabase)
 
 # Service Role Client (Optional - for admin tasks)
-service_key: str = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+service_key: str = settings.SUPABASE_SERVICE_ROLE_KEY
 service_client: Client = None
 
 if service_key:
@@ -99,10 +90,10 @@ else:
 
 
 # Transient errors that mean "the existing connection died, retry once".
-# Supabase's edge proxy occasionally tears down idle HTTP/2 streams, after
-# which the *next* postgrest call throws ``RemoteProtocolError: Server
-# disconnected``. The bad connection gets evicted from the pool by httpcore,
-# so retrying immediately almost always succeeds.
+# Supabase's edge proxy occasionally drops a pooled keep-alive connection,
+# after which the *next* postgrest call on it throws ``RemoteProtocolError:
+# Server disconnected``. The bad connection gets evicted from the pool by
+# httpcore, so retrying immediately almost always succeeds.
 _TRANSIENT_HTTPX_ERRORS = (
     httpx.RemoteProtocolError,
     httpx.ReadError,
@@ -164,21 +155,20 @@ def _is_retryable(exc: BaseException) -> bool:
 def get_authenticated_client(access_token: str) -> Client:
     """
     Returns a Supabase client authenticated as the user via the provided Bearer token (from Supabase Auth).
+
+    A failure to build it propagates. There is no fallback to the shared anon client: writing as
+    anon would defeat the point of writing as the caller, and would turn this error into a
+    misleading permission failure later.
     """
-    try:
-        # Create a new client instance sharing the same URL and Key
-        # We don't want to use the shared 'supabase' instance as that would mess up headers for everyone
-        new_client = create_client(url, key)
+    # Create a new client instance sharing the same URL and Key
+    # We don't want to use the shared 'supabase' instance as that would mess up headers for everyone
+    new_client = create_client(url, key)
 
-        # Manually inject the Authorization header into the Postgrest client
-        new_client.postgrest.auth(access_token)
+    # Manually inject the Authorization header into the Postgrest client
+    new_client.postgrest.auth(access_token)
 
-        # Same HTTP/1.1 hardening as the shared clients (see _force_http1).
-        _force_http1(new_client)
+    # Same HTTP/1.1 hardening as the shared clients (see _force_http1).
+    _force_http1(new_client)
 
-        logger.debug("Created authenticated Supabase client for request")
-        return new_client
-    except Exception:
-        logger.exception("Error creating authenticated client — falling back to default")
-        # Fallback to default client if something goes wrong
-        return supabase
+    logger.debug("Created authenticated Supabase client for request")
+    return new_client

@@ -182,6 +182,41 @@ def test_create_user_without_a_service_client_uses_the_callers_jwt_client(
     assert [p["id"] for p in jwt_db.rows("profiles")] == ["user-abc"]
 
 
+def _cannot_build_a_client(*_args, **_kwargs):
+    raise RuntimeError("cannot build a client")
+
+
+def test_a_failure_to_build_the_callers_client_propagates(monkeypatch):
+    import app.database.client as database_client
+
+    monkeypatch.setattr(database_client, "create_client", _cannot_build_a_client)
+    with pytest.raises(RuntimeError, match="cannot build a client"):
+        database_client.get_authenticated_client("a-token")
+
+
+def test_create_user_answers_500_and_never_writes_as_anon_when_the_callers_client_fails(
+    auth_header, no_service_client, monkeypatch
+):
+    """Without a service key the profile is written as the caller. When that client cannot be
+    built, the request fails there, instead of writing through the shared anon client and
+    failing later on a misleading permission error."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    anon = FakeSupabase(profiles=[])
+    monkeypatch.setattr("app.database.client.supabase", anon)
+    monkeypatch.setattr("app.database.client.create_client", _cannot_build_a_client)
+
+    res = TestClient(app, raise_server_exceptions=False).post(
+        "/api/create-user", headers=auth_header, json=SIGNUP
+    )
+
+    assert res.status_code == 500
+    assert res.json()["code"] == "internal_error"
+    assert anon.rows("profiles") == []
+
+
 def _failing_profile_insert(fake, error):
     """The profile insert fails with ``error`` when it executes."""
     real_table = fake.table

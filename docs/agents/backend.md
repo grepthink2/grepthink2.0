@@ -48,7 +48,9 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
 
 ## Routes, SQL and derived data
 
-- **Routes are defined by each feature's `url.py`** (and the OpenAPI pages it produces at `/docs`).
+- **Routes are defined by each feature's `url.py`** (and the OpenAPI schema it produces at
+  `/openapi.json`; the `/docs` and `/redoc` pages are blank in a browser, because the API's
+  `default-src 'none'` CSP in `app/middleware/security.py` blocks the scripts they load).
   The web client (`lib/api/<domain>.ts`) and the agent catalog follow it, and both are
   hand-maintained, so they can drift. Confirm a route exists before adding or calling a client
   method, and add the method to the matching domain file (`lib/api.ts` spreads them all into
@@ -61,10 +63,10 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   the schema that is live, and an upsert needs a unique constraint that already exists.
 - **`projects.num_members` is derived.** After any `project_members` write call
   `projects.controller.recount_num_members(client, project_ids)`; never read-modify-write it.
-- **`scrum_master_terms` has one writer.** Only the trigger on `project_members`
-  (`trg_project_members_scrum_master_terms`) writes it: a term opens when someone becomes a team's
-  scrum master and closes when they stop or leave the team. Python only reads it, embedded under
-  `projects` (`app.tsr.scrum_master.TERMS_EMBED`). A TSR's scrum master (who answers its Scrum
+- **`scrum_master_terms` has one writer.** Only the trigger `project_members_scrum_master_terms`
+  on `project_members` (function `trg_project_members_scrum_master_terms`) writes it: a term opens
+  when someone becomes a team's scrum master and closes when they stop or leave the team. Python
+  only reads it, embedded under `projects` (`app.tsr.scrum_master.TERMS_EMBED`). A TSR's scrum master (who answers its Scrum
   Master step, and whom the staff view badges) comes from the terms through
   `app/tsr/scrum_master.py` (`tsr_scrum_master`), never from the live `project_members.role`: the
   role moves on, and the TSR keeps whoever held it when it opened. The fake client runs no
@@ -92,11 +94,11 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   sits on the auth routes, contact, the issue form, `GET /api/institutions`, message sending, the
   `/api/email` dispatch, webhook and unsubscribe routes, the scrum board's PR refresh and AI drafts,
   stats, analytics, the search index, a document's save and finalize, a person's profile, the
-  calendar feed, and starting or finishing a Discord install and its test message. The search index's,
-  the documents', the profile's and Discord's limits are per signed-in user
-  (`key_func=_search_rate_key` in `app/search/views.py`, `_documents_rate_key` in
-  `app/documents/views.py`, `_profiles_rate_key` in `app/profiles/views.py`, `_discord_rate_key` in
-  `app/discord/views.py`), and the calendar feed's
+  calendar feed, and starting or finishing a Discord install and its test message. The scrum board's,
+  the search index's, the documents', the profile's and Discord's limits are per signed-in user
+  (`key_func=_scrum_rate_key` in `app/scrum/views.py`, `_search_rate_key` in `app/search/views.py`,
+  `_documents_rate_key` in `app/documents/views.py`, `_profiles_rate_key` in `app/profiles/views.py`,
+  `_discord_rate_key` in `app/discord/views.py`), and the calendar feed's
   per link, by a hash of its token under one shared scope (`_feed_rate_key` in
   `app/calendar_feed/views.py`; slowapi's default scope is the path, which holds the token, and a
   key by the user the token names would let a forged token spend a classmate's bucket): on Vercel every request
@@ -169,9 +171,11 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   best-effort: a failed insert is logged with ids and never raised.
 - **Product events** go through `app.core.events.record(kind, ...)` (one insert; a database failure
   is logged at WARNING and never raised, an unregistered kind raises `ValueError`; kinds live in
-  `KINDS`; `meta` holds ids and short enums only — never names, emails, grades or text). Pass ids
-  and timestamps as strings: a `UUID` or `datetime` raises `TypeError` before anything is written
-  (tests catch it; the fake client does not serialize).
+  `KINDS`; `meta` holds ids and short enums only — never names, emails, grades or text). Ids and
+  timestamps may be passed as they are: the client from `get_client()` sends a `UUID` as text and a
+  date or datetime in ISO form (`_jsonable` in `app/core/db.py`). A `meta` value JSON cannot hold
+  even then (a set, an object) raises `TypeError` before anything is written, because the fake
+  client does not serialize and the real insert would lose the event to a warning.
 - **Analytics counts in Postgres, authorizes in Python.** `app/analytics` fans out `analytics_*` SQL
   functions over `.rpc()` and composes one payload; who may see an institution is decided by
   `scope_for_user` (maintainers from `ANALYTICS_ADMIN_EMAILS`, instructors through the classes they

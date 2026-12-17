@@ -4,8 +4,9 @@
 
 - **[STYLE_GUIDE.md](STYLE_GUIDE.md)** — layers, auth, database access and batching rules, errors, small examples.
 - **[../AGENTS.md](../AGENTS.md)** — architecture, roles and the commit gates; [../docs/agents/backend.md](../docs/agents/backend.md) holds the backend rules and gotchas.
-- **Routes** — each feature's `url.py`, and the OpenAPI pages at `/docs` and `/redoc` while the
-  server runs.
+- **Routes** — each feature's `url.py`, and the OpenAPI schema at `/openapi.json` while the
+  server runs. The `/docs` and `/redoc` pages show blank in a browser: the API's
+  Content-Security-Policy (`app/middleware/security.py`) blocks the scripts they load.
 
 ## Table of Contents
 

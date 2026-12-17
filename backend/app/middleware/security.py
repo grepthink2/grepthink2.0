@@ -3,14 +3,16 @@ Security headers middleware.
 
 Adds a conservative set of defensive response headers to every API
 response. These headers do nothing for ``/api/*`` JSON payloads on their
-own, but they matter if the API is ever served from the same origin as
-the frontend (e.g. behind nginx) because browsers apply them to any
-HTML/JS the host returns and to error pages the API itself renders.
+own, but browsers apply them to any HTML the API host returns.
 
-The Content-Security-Policy here is intentionally minimal. The frontend
-SPA ships its own CSP via nginx; this one only governs the few bytes of
-HTML the API returns on errors. Do not relax it to allow scripts — the
-FastAPI host should never serve executable JS.
+The Content-Security-Policy here is intentionally minimal: ``default-src
+'none'`` lets an API response load nothing. The frontend SPA is a separate
+Vercel deployment, and its headers come from ``frontend/vercel.json``
+(which sets only ``frame-ancestors``), not from this middleware. The policy
+also applies to FastAPI's ``/docs`` (Swagger) and ``/redoc`` pages, which
+load their scripts and CSS from cdn.jsdelivr.net and run an inline script,
+so a browser shows them blank; ``/openapi.json`` is unaffected. Do not relax
+it to allow scripts — the FastAPI host should never serve executable JS.
 """
 
 from __future__ import annotations
@@ -45,7 +47,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "Permissions-Policy",
             "camera=(), microphone=(), geolocation=(), payment=()",
         )
-        # Minimal CSP for error pages / docs. The SPA overrides this.
+        # Nothing may load. This blanks the /docs and /redoc pages (their scripts come from a
+        # CDN); /openapi.json still answers. The SPA's headers are set in frontend/vercel.json.
         response.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'none'; frame-ancestors 'none'",
