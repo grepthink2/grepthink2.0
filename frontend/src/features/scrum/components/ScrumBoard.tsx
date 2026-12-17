@@ -12,7 +12,7 @@ interface Props {
   members: MemberMap;
   /** story_id -> story key, for the parent chip on each card. */
   storyKeys: Record<string, string>;
-  /** Staff read the board but never move cards (D2). */
+  /** Staff read the board but never move cards. */
   canWrite?: boolean;
   onMove?: (taskId: string, to: BoardStatus) => void;
   onOpenTask?: (task: ApiScrumTask) => void;
@@ -23,7 +23,7 @@ interface Props {
  * Assign board uses (bare id on `text/plain`, modifier classes for state).
  *
  * Dragging is mouse-only by nature; the keyboard/AT path is the Status
- * select in the task editor (F5), which every card opens with Enter.
+ * select in the task editor, which every card opens with Enter.
  */
 export default function ScrumBoard({
   tasks, members, storyKeys, canWrite = true, onMove, onOpenTask,

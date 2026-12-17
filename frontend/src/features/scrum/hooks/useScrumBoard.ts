@@ -14,7 +14,7 @@ import {
 import { blockedMessage, isBlocked } from '../utils/dependencies';
 import { sortStories } from '../utils/storyOrder';
 
-/** Transient user-facing message. F9 renders these as toasts. */
+/** Transient user-facing message. The board page shows these as toasts. */
 export interface BoardNotice {
   kind: 'error' | 'success' | 'info';
   message: string;
@@ -169,7 +169,7 @@ export function useScrumBoard(
     [load],
   );
 
-  /** Pick up teammates' changes when the tab regains focus (no realtime in v1, D11). */
+  /** Pick up teammates' changes when the tab regains focus (the board has no realtime updates). */
   useEffect(() => {
     const onFocus = () => void refresh();
     window.addEventListener('focus', onFocus);
@@ -206,7 +206,7 @@ export function useScrumBoard(
   /**
    * Optimistic status change; rolls the card back and explains if the write fails. Every step also
    * writes the task's status into the refs that name it, across the sprint and the backlog, so a
-   * dependent reads its blocker's new column at once (spec D9).
+   * dependent reads its blocker's new column at once.
    */
   const moveTask = useCallback(
     async (taskId: string, to: ApiBoardStatus) => {
@@ -246,7 +246,7 @@ export function useScrumBoard(
           backlog: syncRefStatus(prev.backlog, taskId, snapshot.status),
         } : prev));
         setNotice(noticeFor(err, `Couldn't move ${snapshot.key}`));
-        // The server refused a block this copy did not show: reload it so the chip appears (D10).
+        // The server refused a block this copy did not show: reload it so the chip appears.
         if (err instanceof ApiError && err.code === 'task_blocked') void refresh();
       }
     },
@@ -256,7 +256,7 @@ export function useScrumBoard(
   /**
    * Field edits (points, title, tags…) apply locally first, then PATCH and
    * reconcile — the same lifecycle as a move. A full refresh here would freeze
-   * the control for as long as the board's aggregate query takes (F16).
+   * the control for as long as the board's aggregate query takes.
    */
   const patchStory = useCallback(async (storyId: string, body: ApiUpdateStoryBody) => {
     const current = boardRef.current;
@@ -439,7 +439,8 @@ export function useScrumBoard(
       mutate(() => api.removeTaskDependency(taskId, dependsOnTaskId), 'Couldn’t remove the dependency'),
     [mutate],
   );
-  // No sprint writes: a team's sprints come from its class's sprint schedule (spec 2026-10-22, Part 0).
+  // A team member can add a sprint of its own (sequence NULL) beside the class's scheduled ones. A
+  // class with a sprint schedule caps the count at its sprint_count, and the API answers 409 past it.
   const createSprint = useCallback(
     (body: { name: string; starts_at: string; ends_at: string }) =>
       projectId ? mutate(() => api.createSprint(projectId, body), 'Couldn’t create the sprint', 'Sprint created') : Promise.resolve(null),
@@ -457,7 +458,7 @@ export function useScrumBoard(
     error,
     notice,
     clearNotice: useCallback(() => setNotice(null), []),
-    /** Staff (instructors/TAs) read and comment but never mutate the board (D2). */
+    /** Staff (instructors/TAs) read and comment but never mutate the board. */
     canWrite: board?.access === 'member',
     refresh,
     selectSprint,

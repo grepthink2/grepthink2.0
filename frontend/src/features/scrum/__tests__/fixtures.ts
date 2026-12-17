@@ -40,7 +40,7 @@ export const makeSprint = (over: Partial<ApiScrumBoardSprint> = {}): ApiScrumBoa
 });
 
 /**
- * makeBoard()'s burnup: its one task has no points, so the sprint draws in hours only (spec D21).
+ * makeBoard()'s burnup: its one task has no points, so the sprint draws in hours only.
  * A board whose tasks all have points passes `{ ...makeBurnup(), unit: 'points', units_available:
  * ['points', 'hours'], tasks_without_points: 0 }`.
  */

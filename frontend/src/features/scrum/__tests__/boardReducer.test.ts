@@ -144,7 +144,7 @@ describe('applyPrStates', () => {
   });
 });
 
-describe('field patches (F16)', () => {
+describe('field patches', () => {
   it('merges story fields without touching its tasks or siblings', () => {
     const before = stories();
     const after = applyStoryPatch(before, 's1', { points: 13 });

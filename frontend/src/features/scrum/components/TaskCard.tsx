@@ -44,7 +44,7 @@ export default function TaskCard({ task, members, storyKey, onOpen }: Props) {
         )}
         <span className="gt-task__meta">
           {task.estimate_hours != null && <EstimateChip estimate={`${task.estimate_hours}h`} />}
-          {/* A task without points keeps its sprint's burnup in hours (spec D21): say so on the card. */}
+          {/* A task without points keeps its sprint's burnup in hours: say so on the card. */}
           {task.points != null
             ? <PointsChip points={task.points} size="sm" />
             : <PointsChip missing size="sm" />}

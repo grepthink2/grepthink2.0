@@ -37,7 +37,7 @@ const setup = (storyOver = {}, over = {}) => {
   return props;
 };
 
-describe('StoryModal — editing the story (maintainer 2026-09-25)', () => {
+describe('StoryModal — editing the story', () => {
   it('edits the title and description in place', async () => {
     const p = setup();
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));

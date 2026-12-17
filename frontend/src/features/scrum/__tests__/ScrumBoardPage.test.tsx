@@ -119,7 +119,7 @@ beforeEach(() => {
 });
 
 describe('ScrumBoardPage tabs', () => {
-  it('renders the full-width sub-views (L2), the documents among them', async () => {
+  it('renders the full-width sub-views, the documents among them', async () => {
     renderAt();
     await screen.findByRole('tab', { name: 'Board' });
     expect(BOARD_VIEWS).toEqual(['board', 'backlog', 'burnup', 'documents']);
@@ -343,7 +343,7 @@ describe('ScrumBoardPage story detail', () => {
   });
 });
 
-describe('ScrumBoardPage create story (F13)', () => {
+describe('ScrumBoardPage create story', () => {
   it('opens the editor from the header button', async () => {
     renderAt();
     await screen.findByText('Login flow');

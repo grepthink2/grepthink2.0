@@ -6,7 +6,7 @@ import { prLabel, prState } from '../utils/prLabel';
 
 /**
  * Story-point chip — rounded square, mono numeral. `missing` draws a task that has no points as a faint
- * dashed "– pts" (spec D21: the burnup counts in points only once every task has them). That text alone
+ * dashed "– pts" (the burnup counts in points only once every task has them). That text alone
  * reads as punctuation, so the chip carries a name; a plain span can't (aria-label is not allowed on
  * the generic role), hence the img role, as for any symbol that needs a text alternative. No `title`:
  * Chromium would expose it as a description repeating the name.
