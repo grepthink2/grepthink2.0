@@ -249,9 +249,13 @@ def list_projects(user_id: str = Depends(require_user)):
     ...
 ```
 
-If you forget to add `Depends(require_user)` to a view, the view has no
-`user_id` argument and won't compile — auth becomes a type-checker
-error instead of a runtime silent pass.
+A view without `Depends(require_user)` (or another dependency built on
+`verify_supabase_token`) is a public route, and neither Python nor FastAPI
+objects. The guard is a test:
+`test_every_operation_outside_the_public_list_needs_a_signed_in_user` in
+`backend/tests/test_api_surface.py` calls every registered route with no token
+and fails on any that does not answer 401. A route that is public on purpose
+(`/health`, `GET /api/calendar/{token}.ics`) is added to that file's `PUBLIC` set.
 
 ### JWT verification internals
 
@@ -272,23 +276,27 @@ and derive authorisation from `sub` + the `profiles.role` lookup.
 
 ## Role source-of-truth: DB, not JWT
 
-`require_instructor` looks up `profiles.role` in the database on every
-request rather than trusting `user_metadata.role` on the JWT. This is
-deliberate:
+`require_instructor` reads the role from `profiles.role`
+(`app.auth.controller.get_user_role`), never from `user_metadata.role` on
+the JWT. This is deliberate:
 
 - **Role changes don't invalidate tokens.** If we ever demote an
   instructor, their existing access token would keep claiming
   `role: instructor` for up to an hour until the next refresh.
   Trusting the JWT would give them an hour of lingering elevated
   access.
-- **JWT user_metadata is mutable by the user.** Depending on RLS
-  policies on `auth.users`, the user_metadata field can be
-  client-editable. The `profiles` table is server-managed.
+- **JWT user_metadata is mutable by the user.** Any signed-in user can
+  rewrite their own `user_metadata` with `supabase.auth.updateUser({ data })`
+  and the public anon key. The `profiles` table is server-managed.
 
-The per-request DB lookup is cheap (indexed on the user id, single row)
-and is a fair trade for the reduced blast radius. If we ever need to
-cut the DB hop we should cache within a request via a Redis session
-store, not by trusting the JWT.
+`get_user_role` keeps a per-process cache (`_ROLE_CACHE_TTL_SECONDS`, 60 s).
+Only a chosen role is cached: no profile row, or a row with no role yet, is
+read again on every request, and a failed read raises rather than being
+cached. `/api/create-user` drops the cached entry whenever it writes a role.
+A maintainer's flip in SQL clears no cache, so for up to 60 s an instance
+that cached the old role keeps serving it: a demoted instructor can still
+pass `require_instructor` there for that long. Each process has its own
+cache, so instances do not share it.
 
 `require_instructor` uses a lazy import of
 `app.auth.controller.get_user_role` to avoid a circular import between
@@ -339,9 +347,24 @@ upsert overwrote their existing `role: student` profile row.
    on mount and redirects users who already have a role, so the
    endpoint is never called twice from the happy path.
 
-Role changes are now a deliberate admin path (not yet implemented).
-Anything that tries to promote a student via `/api/create-user` will
-hit the 409 and fail.
+**One exception: the 60-second correction.** When the existing row says
+`student`, the request asks for `instructor`, the row was created less than
+60 seconds ago, and the token's `user_metadata.role` is `instructor`,
+`create_user` (`backend/app/auth/views.py`) updates the role to `instructor`
+instead of answering 409. It exists for a `handle_new_user` trigger that
+wrote `student` at signup whatever role the form sent (the one before
+`2026-06/2026-06-21_fix_instructor_role_trigger.sql`); the trigger PROD ran
+when last checked (2026-10-11, per the header below) still falls back to
+`student` when the metadata has no valid role. It grants nothing a new
+account could not choose anyway: the instructor role is self-service at
+signup, and `user_metadata` is the user's own to set. It can be deleted once
+`2026-09/2026-09-21_role_chosen_by_its_owner.sql` is on PROD (its header's
+`Applied:` line says it is still pending there): from then on the trigger
+stores the form's role, or `NULL`, and never a `student` default.
+
+Outside that window a student cannot become an instructor through
+`/api/create-user`: the request answers 409. Role changes are a maintainer
+step (see Open items).
 
 ---
 
@@ -364,10 +387,13 @@ def _parse_origins(raw: str | None) -> list[str]:
 - `CORS_ORIGINS` is a comma-separated env var. The parser rejects `*`
   at load time, so a misconfigured prod env fails loudly on startup
   instead of silently breaking in the browser.
-- If `CORS_ORIGINS` is unset the backend falls back to a dev allowlist
-  covering `http://localhost:5173`, `http://127.0.0.1:5173`, and the
-  `:3000` variants. In prod you must set `CORS_ORIGINS` explicitly —
-  `settings.validate()` raises if the list resolves to empty.
+- If `CORS_ORIGINS` is unset or blank the backend falls back to a dev
+  allowlist covering `http://localhost:5173`, `http://127.0.0.1:5173`, and
+  the `:3000` variants, in every environment, and nothing raises: the list
+  is never empty, so the empty-list check in `settings.validate()` cannot
+  fire. A Vercel deployment without `CORS_ORIGINS` starts normally and then
+  fails CORS on every browser call until the variable is set and the
+  project redeployed.
 - `CORS_METHODS` is the explicit list
   `[GET, POST, PATCH, PUT, DELETE, OPTIONS]` and `CORS_HEADERS` is
   narrowed to `[Authorization, Content-Type, Accept]`.
@@ -473,24 +499,9 @@ transport FastAPI's `TestClient` uses) are listed in
 
 ## Environment variables
 
-Required at runtime:
-
-| Variable | Purpose |
-|---|---|
-| `SUPABASE_URL` | Project URL. Used by the DB client and the JWKS endpoint. |
-| `SUPABASE_KEY` | Anon key. Used by the authenticated per-request client. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Service-role key. Used by `service_client` for admin paths (e.g. `/api/create-user` can detect existing profiles without relying on RLS). |
-| `SUPABASE_JWT_SECRET` | HS256 shared secret. Required if Supabase is issuing HS256 tokens. |
-| `SUPABASE_JWK_JSON` | (Optional) Static JWK for air-gapped envs where the JWKS endpoint isn't reachable. Used as a fallback only. |
-| `CORS_ORIGINS` | Comma-separated allowlist. Required in prod — must not contain `*`. |
-| `ENVIRONMENT` | `development` or `production`. Used for logging context. |
-
-Frontend (read from the repo-root `.env`; a `frontend/.env` is ignored):
-
-| Variable | Purpose |
-|---|---|
-| `VITE_SUPABASE_URL` | Project URL for `createClient`. |
-| `VITE_SUPABASE_ANON_KEY` (or `VITE_SUPABASE_KEY`) | Anon key for `createClient`. |
+The backend's and the frontend's variables, auth's among them, are listed
+in one place: `DEPLOY.md`, "Environment variables" (and, with comments,
+`.env.example` at the repo root).
 
 ---
 
@@ -590,17 +601,21 @@ that joined the first class PostgREST returned, and `Q%` a way to aim.
 
 These are documented as known gaps so no one re-discovers them:
 
-- **Service role key is still used for most reads.** The dependency
-  refactor addressed how *authentication* is enforced, but authorisation
-  is still hand-coded in Python controllers rather than delegated to
-  Supabase RLS. The right next step is per-request JWT-authenticated
-  clients so RLS enforces access at the DB layer. See CODE_REVIEW.md #4.
+- **Authorization is in Python, by design.** Controllers reach tables with
+  the service-role client and check membership or ownership themselves
+  (`app.core.authz`). RLS is on for every table as default-deny defence in
+  depth, and the browser roles hold almost no table grants ([The browser has
+  no table access](#the-browser-has-no-table-access)). Moving authorization
+  into RLS through per-request JWT clients was considered and declined
+  (CODE_REVIEW.md #4, `docs/agents/backend.md`).
 - **No `@ucsc.edu` restriction.** Any Google or email account can sign up;
   nothing in the code or the database checks the domain (left as it is on
   purpose, 2026-09-21). Enforcing it belongs in a Supabase
   "before user created" auth hook, with `hd` on the Google button as a hint.
 - **The instructor role is self-service.** Anyone can pick it at signup.
-- **Role changes are a maintainer step.** `/api/create-user` writes the role once; a
+- **Role changes are a maintainer step.** `/api/create-user` writes the role once (apart
+  from the 60-second correction in [`/api/create-user` and privilege
+  escalation](#apicreate-user-and-privilege-escalation)); a
   maintainer flips `student → instructor` with the SQL in `supabase/README.md`
   ("Letting an existing account create classes"). The account role only gates
   class creation, so the flip changes nothing else.

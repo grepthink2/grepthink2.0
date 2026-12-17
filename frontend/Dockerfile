@@ -1,15 +1,17 @@
 # ---- Build stage ----
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
 RUN npm ci
 
-# Copy source and the root .env so Vite can inline VITE_* vars at build time
+# Copy the source. No .env comes with it (.dockerignore drops it, and the repo-root .env is
+# outside this build context): the VITE_* values arrive as build args, which Vite inlines
+# from the environment at build time.
 COPY . .
 ARG VITE_SUPABASE_URL
-ARG VITE_SUPABASE_KEY
+ARG VITE_SUPABASE_ANON_KEY
 ARG VITE_API_URL
 
 RUN npm run build

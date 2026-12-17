@@ -17,7 +17,7 @@
 -- there, and on PROD before the release that ships it. Update supabase/schema.sql once it is applied.
 --
 -- Applied: DEV — 2026-12-09
---          PROD —
+--          PROD — pending
 --
 -- PREFLIGHT (expect no rows; on a re-run, exactly the one table):
 --

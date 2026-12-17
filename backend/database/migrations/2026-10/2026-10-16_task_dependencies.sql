@@ -1,5 +1,8 @@
 -- Task dependencies ("GT-15 depends on GT-12"), one row per edge. Both tasks must belong to
 -- project_id: the controller checks it; the column makes the board's read one filter.
+--
+-- Applied: DEV — not recorded (supabase/schema.sql, dumped from DEV, has the table)
+--          PROD — pending (not recorded: check read-only before applying, DEPLOY.md "Checking a file, read-only")
 CREATE TABLE IF NOT EXISTS public.task_dependencies (
   task_id            uuid NOT NULL REFERENCES public.tasks(id) ON DELETE CASCADE,
   depends_on_task_id uuid NOT NULL REFERENCES public.tasks(id) ON DELETE CASCADE,
