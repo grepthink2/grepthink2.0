@@ -42,7 +42,7 @@
 --    WHERE table_schema = 'public' AND table_name = 'notifications'
 --      AND column_name IN ('class_id', 'project_id', 'actor_id', 'message_count');
 --
--- Applied: DEV — 2026-11-24   PROD —
+-- Applied: DEV — 2026-11-24   PROD — pending
 
 -- Fail fast rather than queue live traffic: the column changes lock notifications until the transaction
 -- ends, and adding the foreign keys locks classes, projects and profiles against writes.

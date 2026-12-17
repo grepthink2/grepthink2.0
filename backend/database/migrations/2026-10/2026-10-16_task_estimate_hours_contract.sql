@@ -7,5 +7,8 @@
 --
 -- No re-conversion first (spec D6): a "4h" the old code wrote after the expand ran is dropped, and
 -- an estimate someone cleared in the new editor can never come back.
+--
+-- Applied: DEV — not recorded (supabase/schema.sql, dumped from DEV, still has both time_estimate columns)
+--          PROD — pending (not recorded: check read-only before applying, DEPLOY.md "Checking a file, read-only")
 ALTER TABLE public.tasks DROP COLUMN IF EXISTS time_estimate;
 ALTER TABLE public.user_stories DROP COLUMN IF EXISTS time_estimate;
