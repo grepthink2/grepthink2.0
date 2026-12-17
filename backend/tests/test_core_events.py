@@ -55,9 +55,10 @@ def test_record_refuses_a_kind_the_registry_does_not_know(db):
 
 
 AN_ID = uuid.UUID("00000000-0000-4000-8000-000000000001")
+AN_INSTANT = datetime.datetime(2026, 10, 6, tzinfo=datetime.UTC)
 
 
-@pytest.mark.parametrize("value", [AN_ID, datetime.datetime(2026, 10, 6, tzinfo=datetime.UTC)])
+@pytest.mark.parametrize("value", [{"a1"}, object()], ids=["set", "object"])
 def test_record_raises_for_a_meta_value_json_cannot_hold(db, value):
     # The fake client does not serialize; the real one would fail inside the insert and the
     # event would be lost with only a warning. Raised before anything is written instead.
@@ -67,15 +68,24 @@ def test_record_raises_for_a_meta_value_json_cannot_hold(db, value):
     assert db.executes == 0
 
 
-@pytest.mark.parametrize("field", ["actor_id", "class_id", "project_id"])
-def test_record_takes_ids_as_strings(db, field):
-    with pytest.raises(TypeError):
-        events.record("login", **{"actor_id": "u1", field: AN_ID})
-    assert db.rows("events") == []
-    assert db.executes == 0
-
-    events.record("login", **{"actor_id": "u1", field: str(AN_ID)})
-    assert [r[field] for r in db.rows("events")] == [str(AN_ID)]
+def test_record_sends_uuids_and_instants_as_text(db):
+    """The client converts them (``app.core.db._jsonable``), so they need no conversion here."""
+    events.record(
+        "login",
+        actor_id=AN_ID,
+        class_id=AN_ID,
+        project_id=AN_ID,
+        meta={"assignment_id": AN_ID, "at": AN_INSTANT},
+    )
+    assert [_without_id(r) for r in db.rows("events")] == [
+        {
+            "kind": "login",
+            "actor_id": str(AN_ID),
+            "class_id": str(AN_ID),
+            "project_id": str(AN_ID),
+            "meta": {"assignment_id": str(AN_ID), "at": "2026-10-06T00:00:00+00:00"},
+        }
+    ]
 
 
 class _Failing:

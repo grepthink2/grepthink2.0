@@ -34,7 +34,7 @@ series, the v2 rebuild of the original GrepThink, and it is live at
 | Path | What | Docs |
 |---|---|---|
 | `frontend/` | React 19, TypeScript and Vite, styled with SCSS | [frontend/README.md](frontend/README.md) |
-| `backend/` | FastAPI on Supabase (Postgres), through the service role | [backend/README.md](backend/README.md) · [style guide](backend/STYLE_GUIDE.md) · routes: each feature's `url.py` and `/docs` |
+| `backend/` | FastAPI on Supabase (Postgres), through the service role | [backend/README.md](backend/README.md) · [style guide](backend/STYLE_GUIDE.md) · routes: each feature's `url.py` and `/openapi.json` |
 | `backend/database/migrations/` | SQL applied by hand, one folder per month | [DEPLOY.md](DEPLOY.md), "Database migrations" |
 | `supabase/` | schema snapshot, auth and storage setup for a fresh database | [supabase/README.md](supabase/README.md) |
 | `design/` | the last Claude Design export, frozen; `lint:design` still reads its `_ds_manifest.json`. The design system is built from `frontend/src/components` | [docs/agents/frontend.md](docs/agents/frontend.md), "The design system, built from the kit" |
@@ -78,7 +78,7 @@ cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev
 
 ### Start
 
-Terminal 1, the backend (http://localhost:5001, API docs at `/docs`):
+Terminal 1, the backend (http://localhost:5001, the OpenAPI schema at `/openapi.json`):
 
 ```bash
 cd backend && .venv/bin/python run.py
