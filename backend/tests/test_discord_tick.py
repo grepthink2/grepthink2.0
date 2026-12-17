@@ -14,10 +14,9 @@ from app.discord import posts, reminders, tick
 from app.discord.reminders import Planned
 from app.outbox import controller as outbox
 from app.outbox import producing
-from tests.discord_support import Discord, connection
+from tests.discord_support import CLASS, NOW, P1, SLOT, Discord, connection, post
 from tests.fake_supabase import FakeSupabase
 from tests.outbox_support import claim_function
-from tests.test_discord_posts import CLASS, NOW, P1, SLOT, post
 
 NOW_UTC = NOW
 
@@ -92,7 +91,7 @@ def db(monkeypatch, clock):
         email_suppressions=[],
         email_preferences=[],
         notifications=[],
-        pending_invite_jobs=[],
+        pending_invites=[],
     )
     fake.rpcs["claim_email_outbox"] = claim_function(fake, clock)
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
@@ -363,16 +362,6 @@ def test_tick_does_nothing_with_the_tables_missing(
 
     assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 0}
     assert [r for r in caplog.records if r.levelname in ("ERROR", "CRITICAL")] == []
-
-
-def test_tick_does_nothing_with_the_setting_off_or_tables_missing(db, clock, discord, monkeypatch):
-    # Both at once, as a deployment is before the feature is switched on.
-    monkeypatch.setattr(settings, "DISCORD_REMINDERS", False)
-    monkeypatch.setattr(
-        db, "table", lambda name: (_ for _ in ()).throw(AssertionError("no table is read"))
-    )
-
-    assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 0}
 
 
 def test_a_planning_failure_does_not_stop_delivery(db, clock, discord, monkeypatch, caplog):

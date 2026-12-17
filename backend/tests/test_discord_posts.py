@@ -19,62 +19,27 @@ from app.config import settings
 from app.discord import posts
 from app.outbox import controller as outbox
 from tests.discord_support import (
+    APP,
+    CLASS,
+    NOW,
     OLD_WEBHOOK_ID,
     OLD_WEBHOOK_TOKEN,
+    P1,
+    P2,
+    SLOT,
+    START,
+    ZOOM,
     Discord,
     connection,
+    post,
+    post_payload,
 )
 from tests.fake_supabase import FakeSupabase
 
-NOW = datetime(2026, 11, 10, 22, 5, tzinfo=UTC)  # Tue 2:05 PM at a school on UTC-8
-CLASS = "c0000000-0000-0000-0000-000000000001"
-P1, P2 = "d0000000-0000-0000-0000-000000000001", "d0000000-0000-0000-0000-000000000002"
-SLOT = "e0000000-0000-0000-0000-000000000001"
 TM = "e1000000-0000-0000-0000-000000000001"
 TSR = "a0000000-0000-0000-0000-000000000001"
 SPRINT = "50000000-0000-0000-0000-000000000004"
-APP = "https://app.example.org"
-START = "2026-11-10T23:00:00+00:00"  # 1 762 815 600
-START_UNIX = int(datetime.fromisoformat(START).timestamp())
-ZOOM = "https://ucsc.zoom.us/j/1"
-
-
-def _payload(**fields) -> dict:
-    """An hour-before payload for P1's TA meeting."""
-    return {
-        "which": "hour",
-        "title": "TA meeting",
-        "starts_at": START,
-        "location": "E2-506",
-        "zoom_url": ZOOM,
-        "link": f"{APP}/app/projects/{P1}",
-        "source": {"id": SLOT, "day_of_week": "tuesday", "start_time": "15:00:00"},
-        **fields,
-    }
-
-
-_ids = iter(range(1, 10_000))
-
-
-def post(project_id: str = P1, kind: str = "ta_meeting", **columns) -> dict:
-    """A ``discord_posts`` row: P1's TA meeting an hour ahead, due and pending, unless told."""
-    n = next(_ids)
-    return {
-        "id": f"00000000-0000-0000-0000-{n:012d}",
-        "project_id": project_id,
-        "kind": kind,
-        "dedupe_key": f"{kind}:{project_id}:{n}",
-        "payload": _payload(),
-        "due_at": "2026-11-10T22:00:00+00:00",
-        "expires_at": START,
-        "status": "pending",
-        "locked_until": None,
-        "attempts": 0,
-        "last_error": None,
-        "sent_at": None,
-        "created_at": "2026-11-10T21:50:00+00:00",
-        **columns,
-    }
+START_UNIX = int(datetime.fromisoformat(START).timestamp())  # 1 762 815 600
 
 
 def deadline_post(project_id: str = P1, **columns) -> dict:
@@ -215,7 +180,7 @@ def test_escape_drops_invisible_characters():
 
 
 def test_the_hour_line_has_the_title_both_times_the_room_and_both_links():
-    assert posts.line("ta_meeting", _payload()) == (
+    assert posts.line("ta_meeting", post_payload()) == (
         f"**TA meeting** <t:{START_UNIX}:R> · <t:{START_UNIX}:t> · E2-506"
         f" · [Join on Zoom]({ZOOM}) · [Open in GrepThink]({APP}/app/projects/{P1})"
     )
@@ -238,7 +203,7 @@ def test_hour_line_has_zoom_only_for_a_real_link():
         None,
         5,
     ):
-        assert posts.line("ta_meeting", _payload(zoom_url=stored)) == without, stored
+        assert posts.line("ta_meeting", post_payload(zoom_url=stored)) == without, stored
 
 
 def test_a_link_too_long_for_a_line_is_left_off():
@@ -249,17 +214,17 @@ def test_a_link_too_long_for_a_line_is_left_off():
     )
 
     assert posts.MAX_LINK_LENGTH == 500
-    assert "Join on Zoom" not in posts.line("ta_meeting", _payload(zoom_url=long_link))
-    assert "Join on Zoom" not in posts.line("ta_meeting", _payload(zoom_url=at_the_limit + "9"))
+    assert "Join on Zoom" not in posts.line("ta_meeting", post_payload(zoom_url=long_link))
+    assert "Join on Zoom" not in posts.line("ta_meeting", post_payload(zoom_url=at_the_limit + "9"))
     assert f"[Join on Zoom]({at_the_limit})" in posts.line(
-        "ta_meeting", _payload(zoom_url=at_the_limit)
+        "ta_meeting", post_payload(zoom_url=at_the_limit)
     )
-    assert "Open in GrepThink" in posts.line("ta_meeting", _payload(zoom_url=long_link))
+    assert "Open in GrepThink" in posts.line("ta_meeting", post_payload(zoom_url=long_link))
 
 
 def test_a_line_without_a_room_has_none():
     assert posts.line(
-        "meeting", _payload(title="Sprint planning", location=None, zoom_url=None)
+        "meeting", post_payload(title="Sprint planning", location=None, zoom_url=None)
     ) == (
         f"**Sprint planning** <t:{START_UNIX}:R> · <t:{START_UNIX}:t>"
         f" · [Open in GrepThink]({APP}/app/projects/{P1})"
@@ -269,7 +234,7 @@ def test_a_line_without_a_room_has_none():
 def test_a_typed_title_and_room_are_plain_text_whatever_they_hold():
     text = posts.line(
         "meeting",
-        _payload(
+        post_payload(
             title="@everyone **free pizza** [here](https://e.vil)", location="<@&1> `x`\nroom"
         ),
     )
@@ -280,7 +245,7 @@ def test_a_typed_title_and_room_are_plain_text_whatever_they_hold():
 
 
 def test_the_day_before_line_gives_the_reviews_full_time():
-    payload = _payload(which="day", title="Final review", location=None)
+    payload = post_payload(which="day", title="Final review", location=None)
 
     assert posts.line("final_review", payload) == (
         f"**Final review** <t:{START_UNIX}:F> · [Join on Zoom]({ZOOM})"
@@ -313,7 +278,7 @@ def test_the_sprint_line(edge, words):
         ("ta_meeting", {"which": "hour", "title": "TA meeting", "starts_at": "soon"}),
         ("deadline", {"title": "TSR 4"}),
         ("sprint", {"name": "Sprint 4", "edge": "middle"}),
-        ("office_hours", _payload()),
+        ("office_hours", post_payload()),
     ],
 )
 def test_a_payload_that_cannot_be_shown_has_no_line(kind, payload):
@@ -321,7 +286,7 @@ def test_a_payload_that_cannot_be_shown_has_no_line(kind, payload):
 
 
 def test_no_line_names_a_person_or_carries_more_than_the_payload_shows():
-    text = posts.line("ta_meeting", _payload(host="Tara Lee", note="Bring the backlog"))
+    text = posts.line("ta_meeting", post_payload(host="Tara Lee", note="Bring the backlog"))
 
     assert "Tara" not in text and "backlog" not in text
 
@@ -430,11 +395,11 @@ def test_what_still_stands_is_sent_and_costs_one_wave(db):
         post(),
         post(
             kind="meeting",
-            payload=_payload(source={"id": TM, "scheduled_at": "2026-11-11T02:00:00+00:00"}),
+            payload=post_payload(source={"id": TM, "scheduled_at": "2026-11-11T02:00:00+00:00"}),
         ),
         post(
             kind="final_review",
-            payload=_payload(
+            payload=post_payload(
                 source={"project_id": P1, "final_review_at": "2026-11-12T22:00:00+00:00"}
             ),
         ),
@@ -514,14 +479,16 @@ def test_moved_meeting_toggle_off_archived_class_deleted_team_are_skipped(db):
         (
             lambda: post(
                 kind="meeting",
-                payload=_payload(source={"id": TM, "scheduled_at": "2026-11-11T02:00:00+00:00"}),
+                payload=post_payload(
+                    source={"id": TM, "scheduled_at": "2026-11-11T02:00:00+00:00"}
+                ),
             ),
             lambda db: db.rows("meetings")[1].update(scheduled_at="2026-11-11T03:00:00+00:00"),
         ),
         (
             lambda: post(
                 kind="final_review",
-                payload=_payload(
+                payload=post_payload(
                     source={"project_id": P1, "final_review_at": "2026-11-12T22:00:00+00:00"}
                 ),
             ),
@@ -530,7 +497,7 @@ def test_moved_meeting_toggle_off_archived_class_deleted_team_are_skipped(db):
         (
             lambda: post(
                 kind="final_review",
-                payload=_payload(
+                payload=post_payload(
                     source={"project_id": P1, "final_review_at": "2026-11-12T22:00:00+00:00"}
                 ),
             ),
@@ -597,7 +564,7 @@ def test_a_due_post_is_sent_and_marked(db, discord):
 
     [request] = discord.made("POST")
     assert request.url.path == f"/api/v10/webhooks/{OLD_WEBHOOK_ID}/{OLD_WEBHOOK_TOKEN}"
-    assert _content(request) == posts.line("ta_meeting", _payload())
+    assert _content(request) == posts.line("ta_meeting", post_payload())
     stored = _row(db, row)
     assert (stored["status"], stored["sent_at"], stored["locked_until"]) == (
         "sent",
@@ -607,7 +574,7 @@ def test_a_due_post_is_sent_and_marked(db, discord):
 
 
 def test_message_content_has_no_mentions_allowed(db, discord):
-    _queue(db, post(payload=_payload(title="@everyone <@&1> @here")))
+    _queue(db, post(payload=post_payload(title="@everyone <@&1> @here")))
 
     _deliver(db)
 
@@ -650,7 +617,7 @@ def test_a_message_never_passes_discords_length(db, discord):
     rows = _queue(
         db,
         *(
-            post(payload=_payload(title="*" * 80, location="_" * 120, zoom_url=long_link))
+            post(payload=post_payload(title="*" * 80, location="_" * 120, zoom_url=long_link))
             for _ in range(6)
         ),
     )
@@ -666,7 +633,7 @@ def test_a_message_never_passes_discords_length(db, discord):
 
 def test_a_row_with_a_very_long_link_is_still_sent_without_it(db, discord):
     long_link = "https://ucsc.zoom.us/j/" + "9" * (1968 - len("https://ucsc.zoom.us/j/"))
-    [row] = _queue(db, post(payload=_payload(zoom_url=long_link)))
+    [row] = _queue(db, post(payload=post_payload(zoom_url=long_link)))
 
     assert _deliver(db) == 1
 
@@ -705,7 +672,7 @@ def test_skipped_rows_are_marked_and_not_posted(db, discord):
 
 
 def test_a_row_that_cannot_be_shown_fails_without_a_post(db, discord):
-    [bad] = _queue(db, post(payload={**_payload(), "starts_at": "soon"}))
+    [bad] = _queue(db, post(payload={**post_payload(), "starts_at": "soon"}))
 
     assert _deliver(db) == 0
 
@@ -983,7 +950,9 @@ def test_a_reclaimed_row_that_discord_refuses_again_counts_both_tries(db, discor
 def test_delivery_logs_ids_and_statuses_only(db, discord, caplog):
     caplog.set_level(logging.DEBUG)
     _queue(
-        db, post(payload=_payload(title="Secret planning", location="Room 9")), deadline_post(P2)
+        db,
+        post(payload=post_payload(title="Secret planning", location="Room 9")),
+        deadline_post(P2),
     )
     discord.posts = [httpx.Response(400), httpx.Response(404)]
 
