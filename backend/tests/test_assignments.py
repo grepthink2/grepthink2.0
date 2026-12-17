@@ -14,9 +14,11 @@ from uuid import UUID
 
 import pytest
 from fastapi import HTTPException
+from pydantic import ValidationError
 
 from app.assignments import controller as assignments
 from app.assignments import deadlines
+from app.assignments.models import UpdateTSREntryRequest
 from app.core import authz
 from app.tsr import controller as tsr_controller
 from app.tsr.models import CreateTSRRequest
@@ -1269,10 +1271,59 @@ def test_an_edited_entry_keeps_its_submission_time(db):
 
 def test_responses_about_a_student_carry_their_timestamps(db):
     entries = assignments.get_tsr_responses_about_user(INSTR, A_TSR, S2)
-    assert {(e["tsr_id"], e["submitted_at"], e["updated_at"]) for e in entries} == {
-        ("t-old", "2026-01-02T00:00:00+00:00", "2026-01-02T00:00:00+00:00"),
+    assert [(e["tsr_id"], e["submitted_at"], e["updated_at"]) for e in entries] == [
         ("t-new", "2026-01-03T00:00:00+00:00", "2026-01-03T00:00:00+00:00"),
-    }
+    ]
+
+
+def test_responses_about_a_student_keep_the_latest_row_per_evaluator_and_project(db):
+    # S1 reviewed S2 twice on P1 (t-old, then t-new): only t-new is shown, as in the overview.
+    (entry,) = assignments.get_tsr_responses_about_user(INSTR, A_TSR, S2)
+    assert (entry["tsr_id"], entry["evaluator_id"], entry["project_id"]) == ("t-new", S1, P1)
+    overview = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    assert {e["tsr_id"] for e in overview["entries"] if e["evaluatee_id"] == S2} == {"t-new"}
+
+
+# --------------------------------------------- percent_contribution is a percentage
+
+
+@pytest.mark.parametrize("percent", [0, 100])
+def test_percent_contribution_takes_the_ends_of_its_range(percent):
+    body = {**_tsr_request(S1).model_dump(), "percent_contribution": percent}
+    assert CreateTSRRequest.model_validate(body).percent_contribution == percent
+    assert UpdateTSREntryRequest(percent_contribution=percent).percent_contribution == percent
+
+
+@pytest.mark.parametrize("percent", [-1, 101, -500, 10000])
+def test_percent_contribution_outside_0_to_100_is_refused(percent):
+    body = {**_tsr_request(S1).model_dump(), "percent_contribution": percent}
+    with pytest.raises(ValidationError):
+        CreateTSRRequest.model_validate(body)
+    with pytest.raises(ValidationError):
+        UpdateTSREntryRequest(percent_contribution=percent)
+
+
+def test_an_edit_may_leave_percent_contribution_out():
+    assert UpdateTSREntryRequest(positive_feedback="ok").percent_contribution is None
+
+
+def test_a_tsr_with_a_contribution_over_100_is_a_422_and_writes_nothing(db, client):
+    body = {**_tsr_request(S1).model_dump(mode="json"), "percent_contribution": 101}
+    res = client.post("/api/tsrs", json=body, headers=header_for(f"{S2}@ucsc.edu", sub=S2))
+    assert res.status_code == 422
+    assert [e["loc"] for e in res.json()["detail"]] == [["body", "percent_contribution"]]
+    assert not [q for q in db.queries if q["op"] != "select"]
+
+
+def test_a_tsr_edit_with_a_negative_contribution_is_a_422_and_writes_nothing(db, client):
+    res = client.patch(
+        f"/api/assignments/{A_TSR}/tsrs/00000000-0000-4000-8000-0000000000f1",
+        json={"percent_contribution": -1},
+        headers=header_for(f"{S1}@ucsc.edu", sub=S1),
+    )
+    assert res.status_code == 422
+    assert [e["loc"] for e in res.json()["detail"]] == [["body", "percent_contribution"]]
+    assert not [q for q in db.queries if q["op"] != "select"]
 
 
 def test_feedback_after_the_deadline_is_refused_and_inside_is_an_event(db, clock):
