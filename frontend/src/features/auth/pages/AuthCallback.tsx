@@ -1,25 +1,29 @@
 /**
- * OAuth callback handler for the PKCE flow.
+ * `/auth/callback`: where a PKCE `?code=` link lands, in the browser that started it.
  *
- * With detectSessionInUrl enabled (the default), the Supabase SDK
- * automatically detects the ?code= parameter on this page and exchanges
- * it for a session — using the PKCE verifier it stored in localStorage
- * when signInWithOAuth was called. We listen for the resulting SIGNED_IN
- * event and then route the user (`pathAfterCallback` in `afterSignIn.ts`):
+ * Three flows arrive here:
+ *   - Google sign-in and sign-up (`signInWithOAuth`, `?source=login` or `?source=signup`).
+ *   - A password sign-up's confirmation link when the dashboard's "Confirm signup" template
+ *     still uses `{{ .ConfirmationURL }}` (SignUp's `emailRedirectTo`, `?source=signup`). The
+ *     checked-in template links to `/auth/confirm?token_hash=…` instead, which AuthConfirm
+ *     handles; which one is live is a dashboard setting.
+ *   - A login email change's link from the default "Change Email Address" template
+ *     (ChangeEmailModal, `?source=email-change`).
  *
- *   - to /select (role selection) if this is their first login and no
- *     profile row exists yet.
- *   - to /app/home if they already have a profile, or back to the connected-app consent page
- *     that sent them to log in (lib/returnTo.ts).
- *   - back to /login with an error message on any failure.
+ * With detectSessionInUrl enabled (the default), the Supabase SDK detects the `?code=` and
+ * exchanges it for a session with the PKCE verifier it stored in localStorage. We wait for that
+ * session and route it with `pathAfterCallback` (`afterSignIn.ts`):
  *
- * A password sign-up's confirmation link lands here too when the dashboard's "Confirm signup"
- * template still uses `{{ .ConfirmationURL }}` (SignUp's `emailRedirectTo`, `?source=signup`).
- * That account gets the routing AuthConfirm gives a `token_hash` link: create-user, then the
- * profile step or the app.
+ *   - a password sign-up's confirmation: create-user, then as any sign-in (below).
+ *   - a profile with no role (the sign-up trigger made the row, but a Google sign-up carries
+ *     none): to /select, or from the login page back to /login with "please sign up first".
+ *   - otherwise to /complete-profile while the profile has no first or last name, else back to
+ *     the connected-app consent page that sent them to log in (lib/returnTo.ts) or /app/home.
+ *   - back to /login with an error message when the URL carries an OAuth error or nothing
+ *     resolves within 15 seconds.
  *
  * We also check getSession() immediately on mount in case the SDK already
- * finished the exchange synchronously (e.g. the user refreshed the page).
+ * finished the exchange (e.g. the user refreshed the page).
  */
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -52,9 +56,11 @@ const AuthCallback: React.FC = () => {
       return;
     }
 
-    // 'source' is set by whichever page initiated the OAuth flow:
-    //   source=signup  → new users are allowed and routed to /select
-    //   source=login   → new users are rejected with a friendly error
+    // 'source' is set by whichever page started the flow:
+    //   source=signup        → a Google account with no role goes to /select; a password
+    //                          sign-up's confirmation is provisioned with create-user
+    //   source=login         → a Google account with no role is sent back to /login
+    //   source=email-change  → routed as any sign-in
     const source = url.searchParams.get('source');
 
     const routeUser = async (session: Session) => {
@@ -78,8 +84,8 @@ const AuthCallback: React.FC = () => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (cancelled) return;
-        // SIGNED_IN fires for OAuth logins.
-        // USER_UPDATED fires after email confirmation links are clicked.
+        // The SDK fires SIGNED_IN once it has exchanged the code, for a Google sign-in and for
+        // an email link alike. A USER_UPDATED with a session is routed the same way.
         if ((event === 'SIGNED_IN' || event === 'USER_UPDATED') && session) {
           subscription.unsubscribe();
           void routeUser(session);

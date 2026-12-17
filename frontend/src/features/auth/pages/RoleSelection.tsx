@@ -34,7 +34,7 @@ const RoleSelection: React.FC = () => {
   const [checkedUser, setCheckedUser] = React.useState<typeof user>(null);
   const isChecking = isLoaded && user !== null && checkedUser !== user;
 
-  // If an authenticated user already has a profile row, don't let them sit
+  // If an authenticated user's profile already has a role, don't let them sit
   // on the role picker — send them to the app. This guards against users
   // manually navigating to /select after signup and handles the race where
   // onAuthStateChange fires before AuthCallback finishes routing.
@@ -71,10 +71,11 @@ const RoleSelection: React.FC = () => {
       return;
     }
 
-    // Authenticated but no profile row yet — the OAuth first-login case.
-    // Provision the profiles row with the chosen role and drop the user on
-    // the app home. No email/password step, since Supabase already has an
-    // identity for this user via Google.
+    // Authenticated with no role yet: a Google sign-up, whose profile row the
+    // sign-up trigger created without one. create-user writes the chosen role
+    // (once), then the user goes on to /complete-profile for their name. No
+    // email/password step, since Supabase already has an identity for this
+    // user via Google.
     if (!user.email) {
       setError('We could not read your email from your Google account. Please sign out and try again.');
       return;
