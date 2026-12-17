@@ -50,11 +50,11 @@ from zoneinfo import ZoneInfo
 
 from app.assignments import deadlines
 from app.config import settings
-from app.core.db import fan_out
+from app.core.db import fan_out, paged
 from app.institutions.controller import institution_timezone
 from app.outbox import controller as outbox
 from app.outbox.kinds import Skip
-from app.outbox.producing import chunks, due_to_run, is_daytime, memo, next_daytime, paged
+from app.outbox.producing import chunks, due_to_run, is_daytime, memo, next_daytime
 from app.utils.profiles import profile_name
 from app.utils.urls import frontend_url
 

@@ -22,6 +22,7 @@ Supported:
     table(t).delete().<filters>.execute()
     table(t).<write>.select(cols).single() / .maybe_single()   # see "A select on a write"
     rpc(name, params).execute()          # FakeSupabase(rpc={"name": callable})
+    FakeSupabase(max_rows=N)             # PostgREST's row cap on a top-level select
 
 Embedded selects (`select("id, project_members(user_id, role)")`,
 `select("*, classes!projects_class_id_fkey(created_by)")`, nested embeds) need
@@ -430,6 +431,8 @@ class _Query:
                 matched = matched[self._range[0] : self._range[1] + 1]
             if self._limit is not None:
                 matched = matched[: self._limit]
+            if self._db.max_rows is not None:
+                matched = matched[: self._db.max_rows]
             data = (
                 [] if self._head else [self._embed(self._table, r, self._select) for r in matched]
             )
@@ -528,9 +531,13 @@ class FakeSupabase:
         relations: dict[tuple[str, str], tuple[str, str, bool]] | None = None,
         rpc: dict[str, Callable[[dict], Any]] | None = None,
         triggers: dict[tuple[str, str], Callable[[FakeSupabase, dict], None]] | None = None,
+        max_rows: int | None = None,
         **tables: list[dict],
     ):
         # tables: name -> list[dict]
+        # max_rows: PostgREST's row cap. A top-level select answers at most this many rows after
+        # its range and limit, and still counts them all; embedded rows are not cut. None: no cap.
+        self.max_rows = max_rows
         self.store: dict[str, list[dict]] = {k: [dict(r) for r in v] for k, v in tables.items()}
         self.relations = dict(relations or {})
         self.rpcs = dict(rpc or {})

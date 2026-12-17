@@ -44,8 +44,10 @@ __all__ = [
     "TRANSIENT_ERRORS",
     "UNIQUE_VIOLATION",
     "DatabaseClient",
+    "PAGE_ROWS",
     "fan_out",
     "get_client",
+    "paged",
     "query_pool",
     "retry_on_disconnect",
     "to_database_error",
@@ -55,6 +57,10 @@ T = TypeVar("T")
 
 #: ``query_pool`` worker threads are named ``supabase-query_<n>``.
 _POOL_THREAD_PREFIX = "supabase-query"
+
+#: Rows asked for per page of a paged read. The server may answer fewer (PostgREST's cap, the API's
+#: "Max rows" setting), so a short page is never taken for the last: see ``paged``.
+PAGE_ROWS = 1000
 
 #: Postgres SQLSTATEs the application reacts to.
 UNIQUE_VIOLATION = "23505"
@@ -324,3 +330,27 @@ def fan_out(jobs: Mapping[str, Callable[[], T]]) -> dict[str, T]:
         futures = {key: query_pool.submit(job) for key, job in jobs.items()}
         wait(futures.values())
     return {key: future.result() for key, future in futures.items()}
+
+
+def paged(build: Callable[[str | None], Any]) -> list[dict]:
+    """Every row a read matches, at most ``PAGE_ROWS`` a request.
+
+    ``build(count)`` makes the query afresh, its select written ``select(columns, count=count)``,
+    ordered by something unique (``id``), or a page could repeat or skip a row. The first request
+    counts the rows (``exact``); each next one starts after the rows read so far, until all the
+    counted rows are read or a page comes back empty. So a server that answers fewer rows than
+    asked for is read to the end, and a read that fits in one answer is one request.
+    """
+    rows: list[dict] = []
+    total: int | None = None
+    while True:
+        first = not rows and total is None
+        result = (
+            build("exact" if first else None).range(len(rows), len(rows) + PAGE_ROWS - 1).execute()
+        )
+        page = result.data or []
+        if first:
+            total = result.count
+        rows.extend(page)
+        if not page or (total is not None and len(rows) >= total):
+            return rows
