@@ -91,10 +91,13 @@ def _profile(uid: str, first: str, role: str = "student") -> dict:
 
 
 @pytest.fixture
-def db(monkeypatch):
+def db(monkeypatch, fixed_school):
     """P1 (TA1) = {S1, S2}; P2 = {S3}; P3 has no members. S1 submitted TSRs about
     S2 (twice: an old and a newer row) and a feedback response; S2 reviewed S1.
-    S2 has been P1's scrum master since before TSR 1 opened."""
+    S2 has been P1's scrum master since before TSR 1 opened.
+
+    The class's school is on UTC-8 all year (``fixed_school``), so every day ends at
+    08:00 UTC whatever the date's daylight-saving status in a real zone."""
     fake = FakeSupabase(
         profiles=[
             _profile(INSTR, "Ina", "instructor"),
@@ -105,7 +108,7 @@ def db(monkeypatch):
             _profile(S3, "Sid"),
             _profile(OUTSIDER, "Oz"),
         ],
-        classes=[{"id": CLASS, "created_by": INSTR}],
+        classes=[{"id": CLASS, "created_by": INSTR, "institution_id": fixed_school["id"]}],
         class_enrollments=[
             {
                 "id": f"e-{u}",
@@ -165,7 +168,7 @@ def db(monkeypatch):
                 "status": "publish",
                 "open_date": "2026-03-01",
                 "close_date": "2026-03-08",
-                "due_at": "2026-03-09T07:00:00+00:00",
+                "due_at": "2026-03-09T08:00:00+00:00",
                 "created_at": "2026-01-03T00:00:00+00:00",
             },
             {
@@ -686,7 +689,7 @@ def test_a_team_in_another_class_is_not_listed(teams_db):
     assert assignments.get_assignment(S3, A_TSR)["teams"] == []
 
 
-def test_a_form_has_no_teams_and_two_waves_of_reads(teams_db):
+def test_a_form_has_no_teams_and_three_reads(teams_db):
     teams_db.reset_counter()
     out = assignments.get_assignment(S1, A_FB)
     assert out["teams"] == [] and out["assignment_type"] == "feedback"
@@ -750,7 +753,7 @@ def test_the_route_answers_the_assignment(teams_db, client):
     assert set(res.json()) == ASSIGNMENT_KEYS
 
 
-# ------------------------------------------------------------- deadlines (A2)
+# ------------------------------------------------------------------ deadlines
 
 # TSR 1 due 2026-01-08 → due_at 01-09 08:00 UTC
 NOW_BEFORE = dt.datetime(2026, 1, 5, 12, 0, tzinfo=dt.UTC)
@@ -770,7 +773,7 @@ def test_create_assignment_derives_due_at_in_the_schools_zone(db, clock):
     row = assignments.create_assignment(
         INSTR, CLASS, "TSR 9", dt.date(2026, 3, 1), dt.date(2026, 3, 7), "publish", "tsr"
     )
-    # Pacific Standard Time on March 7, 2026 → midnight after the 7th is 08:00 UTC on the 8th.
+    # The school is on UTC-8 → midnight after March 7 is 08:00 UTC on the 8th.
     assert row["due_at"] == "2026-03-08T08:00:00+00:00"
     assert row.get("accept_until") is None
 
@@ -1010,7 +1013,7 @@ def test_a_closed_published_assignment_cannot_be_unpublished(db, clock):
     assert db.rows("assignments")[0]["status"] == "publish"
 
 
-# ------------------------------------------------- the window is enforced (A2)
+# ------------------------------------------------------ the window is enforced
 
 
 def _tsr_request(evaluatee: str, assignment: str = A_TSR) -> CreateTSRRequest:
@@ -1086,7 +1089,7 @@ def test_tsr_submission_to_a_draft_is_refused_before_the_window_check(db, clock)
 
 def test_the_tsr_window_opens_at_midnight_in_the_schools_zone(db, clock, with_istinye):
     # İstinye is UTC+3: A_TSR's open day, Jan 1, starts at 21:00 UTC on Dec 31, eleven hours
-    # before it starts in Los Angeles (the zone of a class without a school).
+    # before it starts at the fixture's UTC-8 school.
     db.rows("classes")[0]["institution_id"] = ISTINYE_INSTITUTION["id"]
     _forget_s2_reviews(db)
     clock(dt.datetime(2025, 12, 31, 20, 59, 59, tzinfo=dt.UTC))
@@ -1276,7 +1279,7 @@ def test_responses_about_a_student_carry_their_timestamps(db):
 
 
 def test_feedback_after_the_deadline_is_refused_and_inside_is_an_event(db, clock):
-    clock(dt.datetime(2026, 3, 9, 7, 0, tzinfo=dt.UTC))  # exactly the deadline
+    clock(dt.datetime(2026, 3, 9, 8, 0, tzinfo=dt.UTC))  # exactly the deadline
     with pytest.raises(HTTPException) as exc:
         assignments.submit_feedback(S2, A_FB, "a", "b", "c", "d", "e")
     assert (exc.value.status_code, exc.value.detail) == (403, assignments.ASSIGNMENT_CLOSED)
@@ -1295,7 +1298,7 @@ def test_feedback_after_the_deadline_is_refused_and_inside_is_an_event(db, clock
 def test_feedback_window_is_checked_only_for_enrolled_students(db, clock):
     # At the deadline instant the window answers "closed"; an outsider must learn only that
     # they are not enrolled.
-    clock(dt.datetime(2026, 3, 9, 7, 0, tzinfo=dt.UTC))
+    clock(dt.datetime(2026, 3, 9, 8, 0, tzinfo=dt.UTC))
     with pytest.raises(HTTPException) as exc:
         assignments.submit_feedback(OUTSIDER, A_FB, "a", "b", "c", "d", "e")
     assert (exc.value.status_code, exc.value.detail) == (403, authz.NOT_ENROLLED)
