@@ -13,7 +13,11 @@ describe('TOGGLES', () => {
       { key: 'ta_meetings', label: 'TA meetings', when: '1 hour before' },
       { key: 'team_meetings', label: 'Team meetings', when: '1 hour before' },
       { key: 'final_review', label: 'Final review', when: 'The day before, and 1 hour before' },
-      { key: 'deadlines', label: 'Deadlines', when: '9 AM on the last day' },
+      {
+        key: 'deadlines',
+        label: 'Deadlines',
+        when: '9 AM campus time on the last day, or the day before for one closing before 11 AM',
+      },
       { key: 'sprints', label: 'Sprint start and end', when: '9 AM that day' },
     ]);
   });
