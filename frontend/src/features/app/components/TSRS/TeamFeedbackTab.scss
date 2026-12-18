@@ -60,7 +60,7 @@
   height: 40px;
   border-radius: 50%;
   background-color: var(--gt-primary-soft);
-  color: $primary-color;
+  color: var(--gt-primary-text);
   flex-shrink: 0;
 }
 
@@ -71,7 +71,7 @@
 }
 
 .team-feedback-tab__you-label {
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-weight: $font-weight-medium;
 }
 
@@ -104,7 +104,7 @@
   padding: $spacing-sm $spacing-md;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   font-family: $primary-font;
   font-size: $font-size-base;
   color: var(--gt-text-primary);
@@ -121,21 +121,21 @@
 
   &:focus {
     outline: none;
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
     box-shadow: 0 0 0 2px var(--gt-primary-soft);
   }
 
   &--error {
-    border-color: $error-color;
+    border-color: var(--gt-error);
     background-color: var(--gt-error-soft);
     animation: team-feedback-tab__shake 0.4s ease-in-out;
 
     &:focus {
-      border-color: $error-color;
+      border-color: var(--gt-error);
       // Deliberately stronger than the default .08 ring above (0.2 vs the
       // ~0.1 --gt-error-soft equivalent) to emphasize the error state;
       // left as-is rather than weakened to match the token.
-      box-shadow: 0 0 0 2px rgba($error-color, 0.2);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--gt-error) 20%, transparent);
     }
   }
 }

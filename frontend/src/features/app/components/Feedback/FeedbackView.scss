@@ -13,7 +13,7 @@
     color: var(--gt-text-secondary);
   }
 
-  &--error p { color: $error-color; }
+  &--error p { color: var(--gt-error-text); }
 }
 
 .feedback-view__header {
@@ -44,7 +44,7 @@
 
 // ── Table card ────────────────────────────────────────────────────────────────
 .feedback-view__table-card {
-  background: $white;
+  background: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
@@ -81,7 +81,7 @@
   // .03 is well below --gt-primary-soft's ~10% intensity — a deliberately
   // barely-there hover wash; left as-is rather than darkened to match.
   &:hover {
-    background: rgba($primary-color, 0.03);
+    background: color-mix(in srgb, var(--gt-primary) 3%, transparent);
   }
 }
 

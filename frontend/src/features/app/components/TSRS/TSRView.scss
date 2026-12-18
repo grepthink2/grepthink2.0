@@ -7,7 +7,7 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-lg;
-  background: $white;
+  background: var(--gt-surface);
   min-height: 100%;
 
   &--loading,
@@ -15,7 +15,7 @@
     padding: $spacing-xl;
     color: var(--gt-text-secondary);
   }
-  &--error p { color: $error-color; }
+  &--error p { color: var(--gt-error-text); }
 
   &__empty {
     margin: 0;
@@ -30,8 +30,8 @@
     gap: $spacing-md;
     align-items: flex-end;
     padding: $spacing-md $spacing-lg;
-    background: var(--gt-gray-50);
-    border: 1px solid var(--gt-gray-200);
+    background: var(--gt-surface-muted);
+    border: 1px solid var(--gt-border-subtle);
     border-radius: $border-radius-md;
   }
 
@@ -71,9 +71,9 @@
   &__mode-btn {
     flex: 1;
     padding: 9px 12px;
-    border: 1.5px solid var(--gt-gray-200);
+    border: 1.5px solid var(--gt-border-subtle);
     border-radius: $border-radius-sm;
-    background: $white;
+    background: var(--gt-surface);
     font-family: inherit;
     font-size: 0.8125rem;
     font-weight: $font-weight-medium;
@@ -82,11 +82,11 @@
     white-space: nowrap;
     @include gt-transition(border-color, background-color);
 
-    &:hover:not(:disabled) { border-color: var(--gt-gray-400); }
+    &:hover:not(:disabled) { border-color: var(--gt-border-strong); }
     &:disabled { opacity: 0.45; cursor: not-allowed; }
 
     &--active {
-      border-color: $primary-color;
+      border-color: var(--gt-primary);
       background: var(--gt-primary-soft);
       color: var(--gt-primary-hover);
     }
@@ -114,8 +114,8 @@
   }
 
   &__table-card {
-    background: $white;
-    border: 1px solid var(--gt-gray-200);
+    background: var(--gt-surface);
+    border: 1px solid var(--gt-border-subtle);
     border-radius: $border-radius-md;
     overflow-x: auto;
     box-shadow: var(--gt-shadow-hairline);
@@ -137,7 +137,7 @@
       }
     }
 
-    thead tr { background: var(--gt-gray-50); }
+    thead tr { background: var(--gt-surface-muted); }
 
     th {
       text-align: left;
@@ -151,14 +151,14 @@
 
     td {
       padding: $spacing-md;
-      border-bottom: 1px solid var(--gt-gray-100);
+      border-bottom: 1px solid var(--gt-fill-quiet); // a faint rule that reads on any surface
       color: var(--gt-text-primary);
       vertical-align: top;
       line-height: 1.5;
     }
 
     tbody tr:last-child td { border-bottom: none; }
-    tbody tr:hover td { background: var(--gt-gray-50); }
+    tbody tr:hover td { background: var(--gt-surface-muted); }
   }
 
   &__td-name {
@@ -217,8 +217,8 @@
     gap: $spacing-sm;
     width: 100%;
     padding: 9px 12px;
-    background: $white;
-    border: 1px solid var(--gt-gray-200);
+    background: var(--gt-surface);
+    border: 1px solid var(--gt-border-subtle);
     border-radius: $border-radius-sm;
     font-family: inherit;
     font-size: $font-size-sm;
@@ -227,11 +227,11 @@
     text-align: left;
     @include gt-transition(border-color);
 
-    &:hover { border-color: var(--gt-gray-400); }
-    &:focus { outline: none; border-color: $primary-color; }
+    &:hover { border-color: var(--gt-border-strong); }
+    &:focus { outline: none; border-color: var(--gt-primary); }
 
     .tsrv-dd--open & {
-      border-color: $primary-color;
+      border-color: var(--gt-primary);
       box-shadow: 0 0 0 3px var(--gt-primary-soft);
     }
   }
@@ -250,8 +250,8 @@
     top: calc(100% + 4px);
     left: 0;
     right: 0;
-    background: $white;
-    border: 1px solid var(--gt-gray-200);
+    background: var(--gt-surface-raised);
+    border: 1px solid var(--gt-border-subtle);
     border-radius: $border-radius-sm;
     // Navy-tinted shadow color (16,24,40, not neutral black); left as-is —
     // same value as RosterList.scss/ControlBar.scss.
@@ -265,7 +265,7 @@
     align-items: center;
     gap: $spacing-xs;
     padding: 8px 10px;
-    border-bottom: 1px solid var(--gt-gray-100);
+    border-bottom: 1px solid var(--gt-fill-quiet); // a faint rule that reads on a raised surface too
   }
 
   &__search-icon { color: #9ca3af; flex-shrink: 0; }
@@ -311,7 +311,7 @@
     @include gt-transition(background-color);
 
     &:hover,
-    &--highlighted { background: var(--gt-gray-50); }
+    &--highlighted { background: var(--gt-fill-hover); }
 
     &--active {
       background: var(--gt-primary-soft);

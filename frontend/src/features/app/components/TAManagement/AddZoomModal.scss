@@ -24,7 +24,7 @@ $ta-placeholder: #9a9a9a;
 .zoom-modal {
   width: 100%;
   max-width: 460px;
-  background: $white;
+  background: var(--gt-surface-raised);
   border-radius: 14px;
   padding: 22px 24px;
   box-shadow: var(--gt-shadow-modal);
@@ -97,13 +97,13 @@ $ta-placeholder: #9a9a9a;
   font-size: 0.8125rem;
   font-family: $primary-font;
   color: var(--gt-text-primary);
-  background: $white;
+  background: var(--gt-surface);
 
   &::placeholder { color: $ta-placeholder; }
 
   &:focus {
     outline: none;
-    border-color: $accent-color;
+    border-color: var(--gt-accent);
   }
 }
 
@@ -112,7 +112,7 @@ $ta-placeholder: #9a9a9a;
   background: var(--gt-error-soft);
   border: 1px solid var(--gt-error);
   border-radius: $border-radius-sm;
-  color: var(--gt-error);
+  color: var(--gt-error-text);
   font-size: 0.75rem;
 }
 
@@ -136,7 +136,7 @@ $ta-placeholder: #9a9a9a;
 }
 
 .zoom-modal__cancel {
-  background: $white;
+  background: var(--gt-surface);
   border: 1px solid var(--gt-border);
   color: var(--gt-text-secondary);
 
@@ -144,9 +144,9 @@ $ta-placeholder: #9a9a9a;
 }
 
 .zoom-modal__save {
-  background: $primary-color;
-  border: 1px solid $primary-color;
-  color: $white;
+  background: var(--gt-primary);
+  border: 1px solid var(--gt-primary);
+  color: var(--gt-on-primary);
   font-weight: $font-weight-semibold;
 
   &:hover:not(:disabled) { background: var(--gt-primary-hover); }

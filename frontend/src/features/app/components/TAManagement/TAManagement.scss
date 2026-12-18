@@ -48,7 +48,7 @@
   padding: 7px 12px;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
-  background: $white;
+  background: var(--gt-surface);
   color: var(--gt-text-secondary);
   font-size: 0.8125rem;
   font-weight: $font-weight-medium;
@@ -79,8 +79,8 @@
   min-width: 22px;
   height: 22px;
   padding: 0 7px;
-  background: $primary-color;
-  color: $white;
+  background: var(--gt-primary);
+  color: var(--gt-on-primary);
   border-radius: 11px;
   font-size: 0.75rem;
   font-weight: $font-weight-semibold;
@@ -113,11 +113,11 @@
     padding: 4px 6px;
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
-    background: $white;
+    background: var(--gt-surface);
     color: var(--gt-text-primary);
     cursor: pointer;
 
-    &:focus { outline: none; border-color: $accent-color; }
+    &:focus { outline: none; border-color: var(--gt-accent); }
     &:disabled { opacity: 0.6; cursor: default; }
   }
 }
@@ -131,7 +131,7 @@
   display: inline-flex;
   gap: $spacing-xs;
   margin-bottom: $spacing-md;
-  background: var(--gt-canvas);
+  background: var(--gt-fill-quiet);
   padding: 3px;
   border-radius: $border-radius-md;
 }
@@ -148,8 +148,8 @@
   cursor: pointer;
 
   &.is-active {
-    background: $white;
-    color: $primary-color;
+    background: var(--gt-fill-selected);
+    color: var(--gt-primary-text);
     box-shadow: var(--gt-shadow-hairline);
   }
 }

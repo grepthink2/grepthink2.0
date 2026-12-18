@@ -82,7 +82,7 @@
   justify-content: center;
   border-radius: $border-radius-sm;
 
-  &:hover { background-color: var(--gt-gray-200); }
+  &:hover { background-color: var(--gt-border-subtle); }
   &:focus { outline: none; }
   // Dead: the global :focus-visible rule (index.css) already forces a ring;
   // no resting box-shadow here to layer with.
@@ -128,7 +128,7 @@
   white-space: nowrap;
   min-width: 120px;
   padding: 12px 16px;
-  background-color: $white;
+  background-color: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
@@ -138,9 +138,9 @@
   cursor: default;
 
   &.active {
-    background-color: $primary-color;
-    border-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    border-color: var(--gt-primary);
+    color: var(--gt-on-primary);
   }
 }
 
@@ -160,7 +160,7 @@
 .create-assignment-modal__input {
   width: 100%;
   padding: 12px 16px;
-  background-color: $white;
+  background-color: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
@@ -169,7 +169,7 @@
   box-sizing: border-box;
 
   &::placeholder { color: var(--gt-text-secondary); }
-  &:focus { outline: none; border-color: $accent-color; }
+  &:focus { outline: none; border-color: var(--gt-accent); }
 }
 
 // ── Status selector ────────────────────────────────────────────
@@ -185,7 +185,7 @@
   gap: $spacing-md;
   width: 100%;
   padding: 14px 16px;
-  background: $white;
+  background: var(--gt-surface);
   border: 1.5px solid var(--gt-border);
   border-radius: $border-radius-md;
   cursor: pointer;
@@ -193,7 +193,7 @@
   @include gt-transition(border-color, background-color);
 
   &:hover {
-    border-color: darken($border-color, 12%);
+    border-color: var(--gt-border-strong);
   }
 
   &:focus {
@@ -201,17 +201,17 @@
   }
 
   &--selected {
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
     // Intentionally much lighter than --gt-primary-soft (~10%): a barely-
     // there selected-state wash, distinct from the icon badge fill below.
-    background-color: rgba($primary-color, 0.04);
+    background-color: color-mix(in srgb, var(--gt-primary) 4%, transparent);
 
     .create-assignment-modal__status-radio {
-      border-color: $primary-color;
+      border-color: var(--gt-primary);
     }
 
     .create-assignment-modal__status-radio-dot {
-      background-color: $primary-color;
+      background-color: var(--gt-primary);
       transform: scale(1);
     }
   }
@@ -255,14 +255,14 @@
   flex-shrink: 0;
 
   &--draft {
-    // No --gt-* soft pair exists for plain gray; left as raw rgba.
-    background-color: rgba(#616161, 0.12);
+    // No --gt-* soft pair exists for plain gray: a tint of the icon's own colour.
+    background-color: color-mix(in srgb, var(--gt-text-tertiary) 12%, transparent);
     color: var(--gt-text-tertiary);
   }
 
   &--published {
     background-color: var(--gt-primary-soft);
-    color: $primary-color;
+    color: var(--gt-primary-text);
   }
 }
 
@@ -296,7 +296,7 @@
 
 .create-assignment-modal__cancel-button {
   padding: 14px 24px;
-  background-color: $white;
+  background-color: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
@@ -312,20 +312,20 @@
 
 .create-assignment-modal__submit-button {
   padding: 14px 24px;
-  background-color: $primary-color;
+  background-color: var(--gt-primary);
   border: none;
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
   font-family: $primary-font;
-  color: $white;
+  color: var(--gt-on-primary);
   cursor: pointer;
 
   &:hover { background-color: var(--gt-primary-hover); }
   &:focus { outline: none; }
   // Dead: the global :focus-visible rule (index.css) already forces a ring;
   // no resting box-shadow here to layer with.
-  &:disabled { background-color: $disabled-bg; cursor: not-allowed; }
+  &:disabled { background-color: var(--gt-border-strong); cursor: not-allowed; }
 }
 
 .create-assignment-modal__error {
@@ -333,7 +333,7 @@
   background-color: var(--gt-error-soft);
   border: 1px solid var(--gt-error);
   border-radius: $border-radius-sm;
-  color: var(--gt-error);
+  color: var(--gt-error-text);
   font-size: $font-size-sm;
 }
 

@@ -4,9 +4,9 @@
 // visually-indistinguishable --gt-* equivalent (deltas exceed the ~10-unit
 // imperceptible band used elsewhere in this sweep) — left as raw hex.
 $status-active-bg: #d4f5ee;
-$status-active-text: var(--gt-primary);
-$status-draft-bg: var(--gt-gray-100);
-$status-draft-text: var(--gt-gray-600);
+$status-active-text: var(--gt-primary-text);
+$status-draft-bg: var(--gt-fill-quiet);
+$status-draft-text: var(--gt-text-tertiary);
 $status-closed-bg: #dce8f5;
 $status-closed-text: var(--gt-info-text);
 $bar-orange: #e6a817;
@@ -44,8 +44,8 @@ $bar-orange: #e6a817;
   min-width: 26px;
   height: 26px;
   padding: 0 7px;
-  background-color: $primary-color;
-  color: $white;
+  background-color: var(--gt-primary);
+  color: var(--gt-on-primary);
   border-radius: 13px;
   font-size: 0.8rem;
   font-weight: $font-weight-semibold;
@@ -60,7 +60,7 @@ $bar-orange: #e6a817;
 
 // ── White card ────────────────────────────────────────────────
 .assignment-list__table-card {
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
   overflow: hidden;
   box-shadow: var(--gt-shadow-hairline);
@@ -94,7 +94,7 @@ $bar-orange: #e6a817;
     color: var(--gt-text-primary);
     border-bottom: 1px solid var(--gt-border);
     vertical-align: middle;
-    background-color: $white;
+    background-color: var(--gt-surface);
     font-weight: 500;
   }
 
@@ -118,7 +118,7 @@ $bar-orange: #e6a817;
   padding: 0;
   font: inherit;
   font-weight: $font-weight-medium;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   cursor: pointer;
   text-align: left;
   text-decoration: underline;
@@ -292,7 +292,7 @@ $bar-orange: #e6a817;
       border: 1px solid var(--gt-border);
       border-radius: $border-radius-md;
       padding: $spacing-md;
-      background: $white;
+      background: var(--gt-surface);
       cursor: default;
 
       td {

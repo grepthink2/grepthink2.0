@@ -67,7 +67,7 @@
 }
 
 .contributions-tab__you-label {
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-weight: $font-weight-medium;
 }
 
@@ -94,11 +94,11 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--thumb-color, #{$primary-color});
+    background: var(--thumb-color, var(--gt-primary));
     cursor: pointer;
     // Crisp small shadow for a circular slider thumb — doesn't fit any
     // --gt-shadow-* role (too tight for card, too strong for hairline);
-    // left as-is.
+    // left as raw rgba.
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
     @include gt-transition(transform);
 
@@ -112,11 +112,11 @@
     height: 18px;
     border-radius: 50%;
     border: none;
-    background: var(--thumb-color, #{$primary-color});
+    background: var(--thumb-color, var(--gt-primary));
     cursor: pointer;
     // Crisp small shadow for a circular slider thumb — doesn't fit any
     // --gt-shadow-* role (too tight for card, too strong for hairline);
-    // left as-is.
+    // left as raw rgba.
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   }
 }
@@ -132,7 +132,7 @@
   padding: 4px 6px;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   font-family: $primary-font;
   font-size: $font-size-base;
   font-weight: $font-weight-medium;
@@ -141,7 +141,7 @@
   outline: none;
 
   &:focus {
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
   }
 
   // hide number arrows
@@ -172,7 +172,7 @@
   gap: 6px;
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;
-  color: $error-color;
+  color: var(--gt-error-text);
   padding: 4px 0;
 
   svg {
@@ -219,7 +219,7 @@
   gap: $spacing-sm;
   padding: 6px 8px;
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
 }
 
 .contributions-tab__legend-left {
@@ -263,8 +263,8 @@
   @include gt-transition(background-color, opacity);
 
   &--primary {
-    background-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    color: var(--gt-on-primary);
 
     &:hover:not(:disabled) {
       background-color: var(--gt-primary-hover);

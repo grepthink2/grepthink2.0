@@ -21,7 +21,7 @@
   background: none;
   border: none;
   cursor: pointer;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-size: $font-size-sm;
   font-family: $primary-font;
   padding: 0;
@@ -32,7 +32,7 @@
 
 // ── Card shell (matches InterestForm / TSRS style) ────────────────────────────
 .feedback-form__card {
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   overflow: hidden;
@@ -63,7 +63,7 @@
   margin: $spacing-lg $spacing-xl 0;
   padding: 10px 16px;
   background: var(--gt-primary-soft);
-  color: $primary-color;
+  color: var(--gt-primary-text);
   border-radius: $border-radius-sm;
   font-size: $font-size-sm;
   font-family: $primary-font;
@@ -113,7 +113,7 @@
   padding: 9px 13px;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   font-family: $primary-font;
   font-size: $font-size-base;
   color: var(--gt-text-primary);
@@ -127,7 +127,7 @@
   &::placeholder { color: var(--gt-text-tertiary); }
 
   &:focus {
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
     box-shadow: 0 0 0 3px var(--gt-primary-soft);
   }
 }
@@ -136,7 +136,7 @@
 .feedback-form__error {
   margin: 0 $spacing-xl;
   font-size: $font-size-sm;
-  color: $error-color;
+  color: var(--gt-error-text);
   font-weight: $font-weight-medium;
 }
 
@@ -162,7 +162,7 @@
   height: 64px;
   border-radius: 50%;
   background-color: var(--gt-primary-soft);
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-size: 2rem;
   font-weight: $font-weight-semibold;
 }
@@ -204,8 +204,8 @@
   @include gt-transition(background-color, opacity);
 
   &--primary {
-    background-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    color: var(--gt-on-primary);
     &:hover { background-color: var(--gt-primary-hover); }
   }
 
@@ -229,8 +229,8 @@
   align-items: center;
   justify-content: center;
   padding: 10px 28px;
-  background: $primary-color;
-  color: $white;
+  background: var(--gt-primary);
+  color: var(--gt-on-primary);
   border: none;
   border-radius: $border-radius-sm;
   font-family: $primary-font;

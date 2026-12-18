@@ -4,12 +4,19 @@ import { AlertCircle } from 'lucide-react';
 import type { TeamMember, ContributionMap } from './tsrsTypes';
 import './ContributionsTab.scss';
 
-// Chart palette (Recharts `Cell` fills) predates the --gt-* design-token
-// system. Some values happen to match a --gt-* token exactly; others (the
-// violet/pink tail) don't, since a multi-member pie needs more distinct hues
-// than the token set provides. Left as raw hex rather than churned as a side
-// effect of wiring the adherence lint.
-const CHART_COLORS = ['#018156', '#2771FF', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
+// Chart palette, one colour per member in turn: each is a token string, so the
+// slices (Recharts `Cell` fills, an SVG `fill`), the legend dots and the slider
+// thumbs (through --thumb-color) follow the theme. Nothing here parses the
+// colour in script. The sixth member, beside the first in the pie, takes the
+// context grey, which stands apart from green where a lighter green would not.
+const CHART_COLORS = [
+  'var(--gt-chart-1)',
+  'var(--gt-chart-2)',
+  'var(--gt-chart-4)',
+  'var(--gt-status-missing)',
+  'var(--gt-chart-3)',
+  'var(--gt-chart-context)',
+];
 
 interface ContributionsTabProps {
   members: TeamMember[];

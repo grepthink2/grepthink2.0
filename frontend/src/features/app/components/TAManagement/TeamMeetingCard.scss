@@ -4,7 +4,7 @@
 // byte/near-exact matches to shared --gt-* tokens and were converted below;
 // $ta-label/$ta-amber/$ta-amber-bg are a genuinely bespoke amber/gray with
 // no close --gt-* equivalent and stay local.
-$ta-card-border: var(--gt-gray-200);
+$ta-card-border: var(--gt-border-subtle);
 $ta-card-radius: 12px;
 $ta-btn-radius: 9px;
 $ta-label: #9a9a9a;
@@ -18,7 +18,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   flex-direction: column;
   gap: 14px;
   padding: 16px 18px;
-  background: $white;
+  background: var(--gt-surface);
   border: 1px solid $ta-card-border;
   border-radius: $ta-card-radius;
   font-family: $primary-font;
@@ -32,7 +32,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   flex-shrink: 0;
   border-radius: 50%;
   background: $ta-pill-green-bg;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-weight: $font-weight-semibold;
   line-height: 1;
 }
@@ -73,7 +73,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
 
   &--ok {
     background: $ta-pill-green-bg;
-    color: $primary-color;
+    color: var(--gt-primary-text);
   }
 
   &--warn {
@@ -127,7 +127,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   flex-shrink: 0;
 
   &--ok {
-    color: $primary-color;
+    color: var(--gt-primary-text);
   }
 }
 
@@ -142,21 +142,21 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   padding: 6px 8px;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   max-width: 100%;
 
   &:focus {
     outline: none;
-    border-color: $accent-color;
+    border-color: var(--gt-accent);
   }
 }
 
 .ta-card__own {
   font-weight: $font-weight-medium;
 
-  &--present { color: $primary-color; }
+  &--present { color: var(--gt-primary-text); }
   &--late { color: $ta-amber; }
-  &--absent { color: $error-color; }
+  &--absent { color: var(--gt-error-text); }
   &--unmarked { color: $ta-label; }
 }
 
@@ -182,20 +182,20 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   @include gt-transition(filter);
 
   &--join {
-    background: $accent-color;
-    color: $white;
+    background: var(--gt-accent);
+    color: var(--gt-on-fill);
 
     &:hover { filter: brightness(1.05); }
   }
 
   &--add {
-    background: $white;
+    background: var(--gt-surface);
     color: var(--gt-info-text);
-    border: 1px dashed $accent-color;
+    border: 1px dashed var(--gt-accent);
   }
 
   &--checkin {
-    background: $white;
+    background: var(--gt-surface);
     color: var(--gt-text-secondary);
     border: 1px solid var(--gt-border);
 
@@ -203,7 +203,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   }
 
   &--disabled {
-    background: $white;
+    background: var(--gt-surface);
     color: $ta-label;
     border: 1px solid var(--gt-border);
     cursor: default;
@@ -212,7 +212,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
 
 // ── Roster (expanded check-in) ──────────────────────────────────
 .ta-card__roster {
-  border-top: 1px solid var(--gt-gray-100);
+  border-top: 1px solid var(--gt-fill-quiet); // a faint rule that reads on any surface
   padding-top: $spacing-md;
   display: flex;
   flex-direction: column;
@@ -235,7 +235,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
 .ta-card__mark-all {
   border: none;
   background: none;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-size: 0.75rem;
   font-weight: $font-weight-medium;
   font-family: $primary-font;
@@ -255,7 +255,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   padding: 7px 0;
 
   & + .ta-card__student {
-    border-top: 1px solid var(--gt-gray-50);
+    border-top: 1px solid var(--gt-fill-hover); // a faint rule that reads on any surface
   }
 }
 
@@ -277,7 +277,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   padding: 4px 9px;
   border-radius: $border-radius-sm;
   border: 1px solid var(--gt-border);
-  background: $white;
+  background: var(--gt-surface);
   // #7a7a7a sits ~16 units off --gt-gray-500/600 on every channel — outside
   // the imperceptible band used elsewhere in this sweep; left as bespoke,
   // like $ta-label above.
@@ -287,14 +287,16 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   font-family: $primary-font;
   cursor: pointer;
 
+  // One label colour for every selected segment, so each fill is a solid that keeps a white
+  // label in both themes: present is the success solid, not the primary (which lightens in dark).
   &.is-selected {
-    color: $white;
+    color: var(--gt-on-fill);
     border-color: transparent;
   }
 
-  &--present.is-selected { background: $primary-color; border-color: $primary-color; }
+  &--present.is-selected { background: var(--gt-success); border-color: var(--gt-success); }
   &--late.is-selected { background: $ta-amber; border-color: $ta-amber; }
-  &--absent.is-selected { background: $error-color; border-color: $error-color; }
+  &--absent.is-selected { background: var(--gt-error); border-color: var(--gt-error); }
 }
 
 // Read-only status pill (student roster row)
@@ -305,10 +307,10 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   font-size: 0.6875rem;
   font-weight: $font-weight-medium;
 
-  &--present { background: $ta-pill-green-bg; color: $primary-color; }
+  &--present { background: $ta-pill-green-bg; color: var(--gt-primary-text); }
   &--late { background: $ta-amber-bg; color: $ta-amber-text; }
-  &--absent { background: var(--gt-error-soft); color: $error-color; }
-  &--unmarked { background: var(--gt-gray-50); color: $ta-label; }
+  &--absent { background: var(--gt-error-soft); color: var(--gt-error-text); }
+  &--unmarked { background: var(--gt-surface-muted); color: $ta-label; }
 }
 
 // ── Responsive ──────────────────────────────────────────────────

@@ -5,7 +5,7 @@
   align-items: center;
   gap: $spacing-sm;
   padding: 6px 10px;
-  background: $white;
+  background: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   font-family: $primary-font;
