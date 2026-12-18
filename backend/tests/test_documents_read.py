@@ -128,9 +128,10 @@ def test_a_member_may_finalize_only_with_a_team_role(db):
     assert controller.get_document(doc, INSTR)["can_finalize"] is False
 
 
-def test_reading_a_document_costs_three_rounds(db):
-    """The document; the caller's access; then the revision, the caller's role and the board, side
-    by side. A release summary reads the sprints, stories and tasks."""
+def test_reading_a_document_takes_at_most_seven_reads(db):
+    """Meant as three rounds: the document; the caller's access; then the revision, the caller's
+    role and the board, side by side. A release summary reads the sprints, stories and tasks. The
+    fake counts reads, not rounds, so only the total is pinned."""
     doc = add_document(db, "release_summary", body=SUMMARY)
     db.reset_counter()
     controller.get_document(doc, UID)
