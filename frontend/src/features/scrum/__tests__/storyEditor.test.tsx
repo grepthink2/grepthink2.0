@@ -100,6 +100,28 @@ describe('StoryEditorModal', () => {
     expect(p.onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('focuses the title on open, and keeps focus where it is when the page re-renders', async () => {
+    const p = props();
+    const { rerender } = render(<StoryEditorModal {...p} />);
+    expect(screen.getByLabelText('Title')).toHaveFocus();
+
+    const description = screen.getByLabelText('Description');
+    await userEvent.click(description);
+    // The page passes a new onClose on every render, as an inline arrow does.
+    rerender(<StoryEditorModal {...p} onClose={vi.fn()} />);
+    expect(description).toHaveFocus();
+  });
+
+  it('closes with the newest onClose after a re-render', async () => {
+    const p = props();
+    const { rerender } = render(<StoryEditorModal {...p} />);
+    const next = vi.fn();
+    rerender(<StoryEditorModal {...p} onClose={next} />);
+    await userEvent.keyboard('{Escape}');
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(p.onClose).not.toHaveBeenCalled();
+  });
+
   it('sends the acceptance criteria, trimmed and without the blank rows', async () => {
     const p = props();
     render(<StoryEditorModal {...p} />);

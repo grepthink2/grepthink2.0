@@ -9,7 +9,7 @@ import StoryOrderButtons from './StoryOrderButtons';
 interface Props {
   story: ApiScrumStory;
   members: MemberMap;
-  /** Selected as the board's story filter (L1). */
+  /** Selected as the board's story filter. */
   active?: boolean;
   onSelect?: () => void;
   /** Open the story's detail. Rendered as a sibling control, not nested —

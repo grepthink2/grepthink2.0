@@ -6,7 +6,7 @@ export const TASK_TAGS = [
   'research', 'bug', 'chore', 'optimization', 'docs',
 ] as const;
 
-/** Estimate scale -> the point values it offers (project-level setting, D3). */
+/** Estimate scale -> the point values it offers (a project-level setting). */
 export const ESTIMATE_SCALES = {
   linear: [1, 2, 3, 4, 5, 6],
   exponential: [1, 2, 4, 8, 16, 32],

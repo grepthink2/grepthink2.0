@@ -35,7 +35,7 @@ describe('BoardSettingsModal — estimate scale', () => {
   });
 });
 
-describe('BoardSettingsModal — repositories (D8)', () => {
+describe('BoardSettingsModal — repositories', () => {
   it('never renders a token value, only that one is set', async () => {
     vi.mocked(api.getScrumRepos).mockResolvedValue({
       repos: [{ id: 'r1', repo_url: 'https://github.com/team/app', provider: 'github', has_token: true }],

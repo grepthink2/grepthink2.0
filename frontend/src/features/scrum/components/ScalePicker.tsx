@@ -1,7 +1,7 @@
 import { ESTIMATE_SCALES } from '../config/scrumTags';
 import type { EstimateScale } from '../config/scrumTags';
 
-/** Project-level estimate-scale setting (D3). Changing it only changes the
+/** Project-level estimate-scale setting. Changing it only changes the
  *  values PointPicker offers — existing point values are untouched. */
 export function ScalePicker({ value, onChange }: { value: EstimateScale; onChange?: (s: EstimateScale) => void }) {
   return (
@@ -28,7 +28,7 @@ export function ScalePicker({ value, onChange }: { value: EstimateScale; onChang
  *
  * `disabledBelow` / `disabledAbove` enforce the story-points budget: a story
  * cannot drop below what its tasks already claim, and a task cannot exceed what
- * the story has left (maintainer 2026-08-29). `disabledReason` is announced on
+ * the story has left. `disabledReason` is announced on
  * the blocked chips so the rule explains itself rather than just refusing. `describedBy` names the
  * hints that describe the group.
  */

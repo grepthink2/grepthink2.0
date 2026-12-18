@@ -19,7 +19,7 @@ interface Props {
 }
 
 /**
- * Create a User Story (F13). Deliberately create-only: editing happens in
+ * Create a User Story. Deliberately create-only: editing happens in
  * StoryModal, where the story's tasks and comments are also in reach.
  *
  * On success the caller opens the new story's detail, so the intended flow —
@@ -41,9 +41,12 @@ export default function StoryEditorModal({
   useEffect(() => {
     const onEscape = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onEscape);
-    titleRef.current?.focus();
     return () => document.removeEventListener('keydown', onEscape);
   }, [onClose]);
+
+  // The title takes focus when the form opens, and only then: the page passes a new onClose on
+  // every render, and a board refresh while the form is open must not pull focus back to Title.
+  useEffect(() => { titleRef.current?.focus(); }, []);
 
   const submit = () => {
     if (!ready || saving) return;

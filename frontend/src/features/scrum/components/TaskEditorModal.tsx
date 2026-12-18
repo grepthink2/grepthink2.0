@@ -55,16 +55,16 @@ interface Props {
 /**
  * Create or edit a task inside a story. Always rendered by ScrumBoardPage as
  * the *only* modal on screen — opening it closes the story detail rather than
- * stacking over it (maintainer 2026-09-10) — and every task still carries its
+ * stacking over it — and every task still carries its
  * parent story, reachable through the back arrow.
  *
- * Points are capped at what the parent story has left (maintainer 2026-08-29):
+ * Points are capped at what the parent story has left:
  * the story estimate is a budget in both directions — a story cannot drop below
  * what its tasks claim, and a task cannot claim more than the story has.
  *
  * An existing task's comment thread sits below the form's actions.
  *
- * An existing task also lists what it depends on and what it blocks (spec 2026-10-16), each key a
+ * An existing task also lists what it depends on and what it blocks, each key a
  * link to that task. Adding or removing a dependency applies at once, not on Save; while the task is
  * blocked, its Status select offers only To do.
  */
@@ -93,7 +93,7 @@ export default function TaskEditorModal({
   const prInvalid = prUrl.trim() !== '' && !isPrUrl(prUrl.trim());
   const { invalid: hoursInvalid } = parseHours(hours, hoursBad);
 
-  // Missing from a backend older than this client: no dependency UI at all then (spec D11).
+  // Missing from a backend older than this client: no dependency UI at all then.
   const dependsOn = task?.depends_on;
   const blocks = task?.blocks ?? [];
   const blocked = task != null && isBlocked(task);
@@ -229,7 +229,7 @@ export default function TaskEditorModal({
               aria-describedby="task-editor-status-hint"
               onChange={(e) => onMove(e.target.value as BoardStatus)}
             >
-              {/* A blocked task cannot leave To do (spec D1): the same rule as the card and the board. */}
+              {/* A blocked task cannot leave To do: the same rule as the card and the board. */}
               {BOARD_COLUMNS.map((c) => (
                 <option key={c.id} value={c.id} disabled={blocked && c.id !== 'todo'}>{c.label}</option>
               ))}
@@ -324,7 +324,7 @@ export default function TaskEditorModal({
               ? 'task-editor-points-hint task-editor-points-budget'
               : 'task-editor-points-hint'}
           />
-          {/* A task's points, not its story's, are what the burnup counts (spec D21). */}
+          {/* A task's points, not its story's, are what the burnup counts. */}
           <span className="task-editor__hint" id="task-editor-points-hint">Used by the burnup</span>
           {ceiling != null && (
             <span className="task-editor__hint" id="task-editor-points-budget">

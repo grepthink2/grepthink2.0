@@ -1,7 +1,7 @@
 import type { ApiScrumTask, ApiTaskRef } from '@/lib/api';
 
 /**
- * Task dependencies as the board reads them (spec 2026-10-16, D1–D2): the card's chip, the
+ * Task dependencies as the board reads them: the card's chip, the
  * editor's Status select and the board's drag and drop all ask these, about the same
  * `depends_on` list, so they never disagree. Each tolerates a task from a backend older than
  * this client, which sends no `depends_on` at all.
@@ -12,7 +12,7 @@ export function blockers(task: Pick<ApiScrumTask, 'depends_on'>): ApiTaskRef[] {
   return (task.depends_on ?? []).filter((d) => d.status !== 'done');
 }
 
-/** Blocked = in To do with an unfinished dependency (spec D1). */
+/** Blocked = in To do with an unfinished dependency. */
 export function isBlocked(task: Pick<ApiScrumTask, 'status' | 'depends_on'>): boolean {
   return task.status === 'todo' && blockers(task).length > 0;
 }

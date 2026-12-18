@@ -1,26 +1,7 @@
 @use '@styles/index.scss' as *;
 
-// Scrum layer — ported 1:1 from design/components/scrum/scrum.css so the two
-// stay diffable (D12 keeps the .gt-* class names verbatim). Only deltas:
-//   * the two literal purple/gold values now read from --gt-purple and
-//     --gt-gold-text (added to tokens/colors.css for lint:design)
-//   * the .gt-aidraft block is omitted — AI drafting is off (L6), dead CSS
-//   * .gt-pointpicker__chip--blocked marks values the points budget forbids
-//   * .gt-story--active gains a soft green fill (maintainer 2026-08-29): the
-//     border+ring alone read as focus, not as "this story is filtering the board"
-//   * .gt-comments__input gains an explicit background — the design source sets
-//     a color but no background, which left it to the UA. Keep it on re-port.
-//   * .gt-story--active:hover keeps the selection ring under the pointer, where
-//     the design's hover shadow replaced it (maintainer 2026-09-25), and
-//     .gt-story:focus-visible is restated after it so keyboard focus still wins
-//   * .gt-comments__send stays enabled while posting (spec 2026-10-15 G): it is an
-//     inline-flex with a min-width that fits its busy state, a .gt-comments__spinner
-//     (the gt-spinner mixin, hence the @use above) before "Posting…", and a progress cursor
-//   * .gt-backlog-row__archived is dropped: the archive is gone (spec 2026-10-15 A), and a
-//     legacy archived story is an ordinary backlog row
-//   * .gt-points--missing is added: a task with no points shows a faint dashed "– pts" chip
-//     (spec 2026-10-22 D21) — the subtle border token, no fill, tertiary text
-// Re-port from the design file when it changes; do not hand-edit values.
+// Scrum layer, first ported from design/components/scrum/scrum.css. That export is frozen, so
+// edit values here. .gt-comments__input needs its own background: without one it is left to the UA.
 
 /* ============================================================
    GrepThink · Scrum layer (.gt-tagbadge, .gt-points, .gt-estimate,
@@ -333,7 +314,7 @@
 .gt-pointpicker__chip:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
 .gt-pointpicker__chip--active { background: var(--gt-primary); border-color: var(--gt-primary); color: var(--gt-gray-0); }
 /* Blocked by the story-points budget — visibly out of reach, with a title
-   explaining why (maintainer 2026-08-29; delta from the design file). */
+   explaining why. */
 .gt-pointpicker__chip--blocked {
   opacity: 0.35;
   cursor: not-allowed;
