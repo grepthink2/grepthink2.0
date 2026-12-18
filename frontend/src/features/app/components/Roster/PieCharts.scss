@@ -7,7 +7,7 @@
 
   // ── Chart card ───────────────────────────────────────────────
   &__card {
-    background: $white;
+    background: var(--gt-surface);
     border-radius: $border-radius-md;
     box-shadow: var(--gt-shadow-hairline);
     padding: $spacing-lg;
@@ -83,7 +83,7 @@
     align-items: center;
     gap: 8px;
     padding: 7px 12px;
-    background: $white;
+    background: var(--gt-surface-raised);
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     box-shadow: var(--gt-shadow-hover);

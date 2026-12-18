@@ -55,7 +55,7 @@ $bar-orange: #e6a817;
   flex-shrink: 0;
 
   &--green {
-    color: $bar-green;
+    color: var(--gt-primary-text);
   }
 
   &--orange {
@@ -70,7 +70,7 @@ $bar-orange: #e6a817;
 
 .turn-in-bar {
   height: 6px;
-  background-color: var(--gt-gray-300);
+  background-color: var(--gt-border);
   border-radius: 10px;
   overflow: hidden;
   margin-top: 4px;

@@ -1,7 +1,7 @@
 @use '@styles/index.scss' as *;
 
 .ns-list {
-  background: $white;
+  background: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-hairline);
@@ -19,8 +19,9 @@
     user-select: none;
     gap: $spacing-sm;
 
+    // A step past the canvas-toned header: lighter in dark, darker in light.
     &:hover {
-      background: var(--gt-gray-200);
+      background: var(--gt-border-subtle);
     }
   }
 
@@ -64,7 +65,7 @@
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     margin-bottom: $spacing-xs;
-    background: $white;
+    background: var(--gt-surface);
   }
 
   &__search-icon {
@@ -100,7 +101,7 @@
     font-weight: $font-weight-semibold;
     color: var(--gt-text-primary);
     padding: 9px 2px;
-    border-bottom: 1px solid var(--gt-gray-100);
+    border-bottom: 1px solid var(--gt-fill-quiet);
 
     &:last-child {
       border-bottom: none;

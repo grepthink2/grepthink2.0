@@ -1,6 +1,8 @@
 @use '@styles/index.scss' as *;
 
-$health-green: var(--gt-primary);
+// The three tiers are status fills under a white label (--gt-on-fill), so
+// "excellent" takes the success solid, which keeps its value in both themes.
+$health-green: var(--gt-success);
 $health-green-light: var(--gt-primary-soft);
 // Bespoke amber pair (same amber as AssignmentTurnInRate.scss's $bar-orange)
 // — neither is close enough to --gt-warning/--gt-warning-soft to substitute
@@ -61,7 +63,7 @@ $health-orange-light: #fdf3dc;
 
   &--excellent {
     background-color: $health-green;
-    color: $white;
+    color: var(--gt-on-fill);
 
     .health-card__header  { background-color: $health-green; }
     .health-card__body    { background-color: $health-green-light; color: var(--gt-text-primary); }
@@ -71,7 +73,7 @@ $health-orange-light: #fdf3dc;
 
   &--warning {
     background-color: $health-orange;
-    color: $white;
+    color: var(--gt-on-fill);
 
     .health-card__header  { background-color: $health-orange; }
     .health-card__body    { background-color: $health-orange-light; color: var(--gt-text-primary); }
@@ -84,7 +86,7 @@ $health-orange-light: #fdf3dc;
   // bespoke so the trio's warning/poor tiers keep their intended relationship.
   &--poor {
     background-color: #c0392b;
-    color: $white;
+    color: var(--gt-on-fill);
 
     .health-card__header  { background-color: #c0392b; }
     .health-card__body    { background-color: var(--gt-error-soft); color: var(--gt-text-primary); }
@@ -117,11 +119,11 @@ $health-orange-light: #fdf3dc;
 .health-card__name {
   font-size: 0.9375rem;
   font-weight: $font-weight-semibold;
-  color: $white;
+  color: var(--gt-on-fill);
 }
 
 .health-card__trend-icon {
-  color: $white;
+  color: var(--gt-on-fill);
   display: flex;
   align-items: center;
   opacity: 0.9;

@@ -1,11 +1,9 @@
-@use 'sass:color';
 @use '@styles/index.scss' as *;
 
-// This file predates the --gt-* design-token system: the table-row grays
-// (#eeeeee/#fafafa/#f3f3f3/#f5f5f5) below are raw hex left over from before
-// the token sweep, not a reviewed bespoke choice. Left as-is (not part of this token
-// sweep's touched scope) rather than churned as a side effect of wiring the
-// adherence lint — a real value sweep is follow-up work.
+// Two greys here have no --gt-* equivalent with the same light value: the
+// closed/opens-later button's #f3f3f3 and the tapped mobile card's #f5f5f5.
+// They are left as raw hex, and the start button's and tapped card's small
+// shadows as raw rgba, since no --gt-shadow-* token is the same shadow.
 
 // ── Floating header ───────────────────────────────────────────
 .student-assignments__header {
@@ -28,8 +26,8 @@
   min-width: 26px;
   height: 26px;
   padding: 0 7px;
-  background-color: $primary-color;
-  color: $white;
+  background-color: var(--gt-primary);
+  color: var(--gt-on-primary);
   border-radius: 13px;
   font-size: 0.8rem;
   font-weight: $font-weight-semibold;
@@ -44,10 +42,10 @@
 
 // ── White card ────────────────────────────────────────────────
 .student-assignments__table-card {
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
   overflow: hidden;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--gt-shadow-hairline);
 }
 
 .student-assignments__table-wrapper {
@@ -61,7 +59,7 @@
   font-size: 0.875rem;
 
   thead tr {
-    background-color: #eeeeee;
+    background-color: var(--gt-canvas);
   }
 
   th {
@@ -78,7 +76,7 @@
     color: var(--gt-text-primary);
     border-bottom: 1px solid var(--gt-border);
     vertical-align: middle;
-    background-color: $white;
+    background-color: var(--gt-surface);
     font-weight: 500;
   }
 
@@ -87,7 +85,7 @@
   }
 
   tbody tr:hover td {
-    background-color: #fafafa;
+    background-color: var(--gt-surface-muted);
   }
 }
 
@@ -157,12 +155,12 @@
     box-shadow $transition-fast;
 
   &--start {
-    background-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    color: var(--gt-on-primary);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 
     &:hover {
-      background-color: color.adjust($primary-color, $lightness: -4%);
+      background-color: var(--gt-primary-hover);
     }
 
     // Inset ring: sits inside the overflow-clipped table card/scroller.
@@ -173,11 +171,11 @@
   }
 
   &--edit_submission {
-    background-color: rgba($primary-color, 0.08);
-    color: $primary-color;
+    background-color: color-mix(in srgb, var(--gt-primary) 8%, transparent);
+    color: var(--gt-primary-text);
 
     &:hover {
-      background-color: rgba($primary-color, 0.14);
+      background-color: color-mix(in srgb, var(--gt-primary) 14%, transparent);
     }
   }
 
@@ -226,7 +224,7 @@
       border: 1px solid var(--gt-border);
       border-radius: $border-radius-md;
       padding: $spacing-md;
-      background: $white;
+      background: var(--gt-surface);
       cursor: default;
       transition: background-color $transition-fast, box-shadow $transition-fast;
 

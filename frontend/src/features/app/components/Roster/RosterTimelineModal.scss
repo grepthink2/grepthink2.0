@@ -12,9 +12,9 @@
   &__error {
     font-family: $primary-font;
     font-size: 0.8125rem;
-    color: $error-color;
-    background: rgba($error-color, 0.06);
-    border: 1px solid rgba($error-color, 0.2);
+    color: var(--gt-error-text);
+    background: color-mix(in srgb, var(--gt-error) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--gt-error) 20%, transparent);
     border-radius: $border-radius-sm;
     padding: $spacing-sm $spacing-md;
     margin: 0;
