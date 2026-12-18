@@ -10,7 +10,7 @@
 .gt-notifications__views { flex-shrink: 0; padding: 6px 16px 12px; border-bottom: 1px solid var(--gt-border-subtle); }
 .gt-notifications__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 8px; }
 .gt-notifications__day {
-  position: sticky; top: 0; z-index: 1; margin: 0; padding: 10px 16px 4px; background: var(--gt-surface);
+  position: sticky; top: 0; z-index: 1; margin: 0; padding: 10px 16px 4px; background: var(--gt-surface-raised);
   font-size: 11px; font-weight: var(--gt-weight-semibold); line-height: var(--gt-leading-snug); letter-spacing: var(--gt-tracking-wide);
   text-transform: uppercase; color: var(--gt-text-tertiary);
 }
@@ -27,7 +27,7 @@
 
 /* ── A row ───────────────────────────────────────────────── */
 .gt-notif { position: relative; display: flex; align-items: flex-start; border-radius: var(--gt-radius-sm); transition: background-color var(--gt-transition-fast); }
-.gt-notif:hover { background: var(--gt-surface-muted); }
+.gt-notif:hover { background: var(--gt-fill-hover); }
 .gt-notif__dot { position: absolute; left: 7px; top: 17px; }
 .gt-notif__main {
   flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 10px 6px 10px 20px;
@@ -48,7 +48,7 @@
 /* The kind tile: the icon says the kind, the tint only groups kinds. */
 .gt-notif-kind { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 32px; height: 32px; border-radius: var(--gt-radius-sm); }
 .gt-notif-kind--message   { background: var(--gt-info-soft);      color: var(--gt-info-text); }
-.gt-notif-kind--team      { background: var(--gt-primary-soft);   color: var(--gt-green-700); }
+.gt-notif-kind--team      { background: var(--gt-primary-soft);   color: var(--gt-success-text); }
 .gt-notif-kind--attention { background: var(--gt-warning-soft);   color: var(--gt-warning-text); }
 .gt-notif-kind--deadline  { background: var(--gt-warning-soft);   color: var(--gt-warning-text); }
 .gt-notif-kind--document  { background: var(--gt-purple-soft);    color: var(--gt-purple); }

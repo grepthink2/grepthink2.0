@@ -12,14 +12,13 @@
 // so marketing tokens stay out of the app.
 //
 // A few values have no --gt-* equivalent and are kept verbatim from the design: the task chip's
-// #f7f8f9 well, the stalled dot's #e6a817 amber, the Review pill's #fde9a8 hover and the PR
-// merge purple #7d3c98 (shared with the scrum board's PR chip).
+// #f7f8f9 well, the stalled dot's #e6a817 amber and the Review pill's #fde9a8 hover. The PR merge
+// purple is --gt-purple, as on the scrum board's PR chip.
 
 $well: #f7f8f9;
 $stalled-dot: #e6a817;
 $review-hover: #fde9a8;
-$pr-merged: #7d3c98;
-$proposal-hairline: rgba(1, 129, 86, 0.35);
+$proposal-hairline: color-mix(in srgb, var(--gt-primary) 35%, transparent);
 
 .gt-asst-icon {
   display: inline-block;
@@ -34,8 +33,8 @@ $proposal-hairline: rgba(1, 129, 86, 0.35);
   width: 26px;
   height: 26px;
   border-radius: 9px;
-  background: var(--gt-green-50);
-  color: var(--gt-primary);
+  background: var(--gt-primary-soft);
+  color: var(--gt-primary-text);
 
   &--sm {
     width: 20px;
@@ -54,7 +53,7 @@ $proposal-hairline: rgba(1, 129, 86, 0.35);
 .gt-asst {
   position: relative;
   box-sizing: border-box;
-  background: var(--gt-gray-0);
+  background: var(--gt-surface);
   font-family: var(--gt-font-sans);
   color: var(--gt-text-primary);
 
@@ -84,7 +83,7 @@ $proposal-hairline: rgba(1, 129, 86, 0.35);
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    color: var(--gt-green-700);
+    color: var(--gt-success-text);
   }
 
   &__title {
@@ -94,7 +93,7 @@ $proposal-hairline: rgba(1, 129, 86, 0.35);
   &__time {
     font-size: 10.5px;
     font-weight: var(--gt-weight-medium);
-    color: var(--gt-gray-500);
+    color: var(--gt-gray-500); /* theme-constant: a mid grey that reads on both themes; no text alias has this light value */
   }
 
   &__body {
@@ -128,7 +127,7 @@ $proposal-hairline: rgba(1, 129, 86, 0.35);
 
     &--ok {
       background: var(--gt-primary);
-      color: var(--gt-gray-0);
+      color: var(--gt-on-primary);
 
       &:hover {
         background: var(--gt-primary-hover);
@@ -145,7 +144,7 @@ $proposal-hairline: rgba(1, 129, 86, 0.35);
       color: var(--gt-text-tertiary);
 
       &:hover {
-        background: var(--gt-gray-50);
+        background: var(--gt-surface-muted);
         color: var(--gt-text-primary);
       }
     }
@@ -161,7 +160,7 @@ $proposal-hairline: rgba(1, 129, 86, 0.35);
     font-family: var(--gt-font-sans);
     font-size: 11px;
     font-weight: var(--gt-weight-semibold);
-    color: var(--gt-primary);
+    color: var(--gt-primary-text);
     cursor: pointer;
 
     &:hover {
@@ -247,7 +246,7 @@ $proposal-hairline: rgba(1, 129, 86, 0.35);
 
   &__dismissed {
     gap: 10px;
-    background: var(--gt-gray-50);
+    background: var(--gt-surface-muted);
     font-size: 12px;
     color: var(--gt-text-tertiary);
 
@@ -316,7 +315,7 @@ $proposal-hairline: rgba(1, 129, 86, 0.35);
     color: var(--gt-text-secondary);
 
     & + & {
-      border-top: 1px solid var(--gt-gray-100);
+      border-top: 1px solid var(--gt-fill-quiet);
     }
   }
 
@@ -331,12 +330,12 @@ $proposal-hairline: rgba(1, 129, 86, 0.35);
 
     &--match {
       background: var(--gt-success-soft);
-      color: var(--gt-primary);
+      color: var(--gt-primary-text);
     }
 
     &--review {
       background: var(--gt-warning-soft);
-      color: var(--gt-warning);
+      color: var(--gt-warning-icon);
     }
   }
 
@@ -377,19 +376,19 @@ $proposal-hairline: rgba(1, 129, 86, 0.35);
   gap: 7px;
   padding: 9px 13px;
   border-radius: var(--gt-radius-pill);
-  background: var(--gt-gray-0);
+  background: var(--gt-surface);
   font-family: var(--gt-font-sans);
   font-size: 11.5px;
   font-weight: var(--gt-weight-medium);
   color: var(--gt-text-secondary);
 
   svg {
-    color: $pr-merged;
+    color: var(--gt-purple);
   }
 
   b {
     font-weight: var(--gt-weight-semibold);
-    color: $pr-merged;
+    color: var(--gt-purple);
   }
 
   &--app {
