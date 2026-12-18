@@ -129,6 +129,8 @@ They are not added: the status solids stay the literals they are today (`--gt-er
 `--gt-text-inverse` keeps its light value and turns `night-900` in dark: it now means "text on the inverse
 surface" only, never "a label on a fill".
 
+Amendment E adds five more.
+
 ### 5.4 Existing aliases: their dark values
 
 | Token | Dark | Contrast |
@@ -491,3 +493,20 @@ Re-run on `beta` at `2a023cb6` on 2026-12-17, from `frontend/src`, over the file
   On white, the red goes from 4.8:1 to 6.5:1 and the blue from 4.3:1 to 6.2:1. Borders and fills keep `--gt-error`
   and `--gt-accent`. The kit does not move: an icon there that is `--gt-error` or `--gt-success` today keeps that
   light value.
+- **2026-12-18, E. Five tokens the dark kit needed.** Seen in both themes, the kit needed these in dark, and the
+  maintainer approved them. Each keeps today's light value, so light does not move:
+
+  | Token | Light | Dark | Used for |
+  |---|---|---|---|
+  | `--gt-fill-quiet` | `gray-100` | `rgba(255, 255, 255, 0.06)` | the secondary button, neutral chips and counts, the tracks of segments, tabs and progress bars, quiet hovers |
+  | `--gt-fill-selected` | `gray-0` | `rgba(255, 255, 255, 0.1)` | the selected segment or tab, over its quiet track |
+  | `--gt-success-icon` | `--gt-success` | `green-300` | a success icon, such as a toast's |
+  | `--gt-error-icon` | `--gt-error` | `red-300` | an error or delete icon |
+  | `--gt-chart-context-line` | `gray-400` | `night-400` | a context series drawn as a thin line: the stat card's sparkline |
+
+  The two fills are translucent in dark, so they step lighter on a card and on a raised surface alike, where
+  `--gt-canvas` and `--gt-surface-sunken` step darker. A feature's own chip, count, track or quiet hover takes
+  `--gt-fill-quiet` too; a well that is meant to sink keeps `--gt-surface-sunken`. On a raised surface in dark the
+  status solids are 2.92:1 (green) and 2.97:1 (red), so status icons take the icon tokens, which are 6:1 there.
+  `--gt-chart-context` keeps §5.4's `night-500`. That is 2.4:1 on a card, too faint for a thin line, so the
+  sparkline has its own token at 4.3:1.
