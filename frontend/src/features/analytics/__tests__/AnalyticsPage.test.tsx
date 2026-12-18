@@ -179,6 +179,16 @@ describe('AnalyticsPage', () => {
     expect(within(tile('Teams')).getByText('—')).toBeInTheDocument();
     expect(within(tile('Signed in (7d)')).getByText(SIGNED_IN_HINT)).toBeInTheDocument();
   });
+  it('states the answer’s smallest group size in the page footnote, and no number before it arrives', async () => {
+    let answer: (d: ApiAnalyticsDashboard) => void = () => {};
+    getAnalyticsDashboard.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    renderPage();
+    const footnote = await screen.findByText(/^Aggregates only\./);
+    expect(footnote).toHaveTextContent('Small groups are combined.');
+    expect(footnote).not.toHaveTextContent(/\d/);
+    await act(async () => answer({ ...DASHBOARD, meta: { ...DASHBOARD.meta, k_anonymity: 5 } }));
+    expect(footnote).toHaveTextContent('Groups of fewer than 5 are combined.');
+  });
   it('leaves the footnote off a card whose section failed', async () => {
     // the backend's list for failed conversations, whose counts arrive as null
     getAnalyticsDashboard.mockResolvedValue({

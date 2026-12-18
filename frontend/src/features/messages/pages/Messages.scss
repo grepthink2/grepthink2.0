@@ -1,6 +1,6 @@
 @use '@styles/index.scss' as *;
 
-/* Shared pill used for inbox-list and floating-widget unread counts. */
+/* The inbox list's unread count (the widget's, in components/MessageWidget.scss, matches it). */
 %unread-pill {
   background: var(--gt-primary);
   color: var(--gt-text-inverse);
@@ -188,6 +188,12 @@
     color: var(--gt-text-tertiary);
     font-size: 0.95rem;
     text-align: center;
+  }
+
+  /* The failed-load notice (EmptyState's error variant has no side padding): inset like the
+     header above it. Compound, so it outranks the kit's own padding whatever the load order. */
+  .messages-list__error {
+    padding: $spacing-md $spacing-lg;
   }
 
   &__items {
@@ -668,57 +674,11 @@
   }
 }
 
-/* ---------- Floating message widget ---------- */
+/* ---------- Floating message widget: the open popover ----------
+   Loaded with MessageWidgetPanel. The frame, the collapsed tab and the unread count are in
+   components/MessageWidget.scss, which loads with the shell. */
 
 .message-widget {
-  position: fixed;
-  bottom: 0;
-  right: 24px;
-  z-index: $z-index-dropdown;
-  background: var(--gt-surface);
-  color: var(--gt-text-primary);
-  font-family: inherit;
-
-  /* Visual language inspired by the inbox card on the Messages Figma:
-     subtle elevation, ~10px corner radius, white surface. */
-
-  /* Collapsed pill-shaped tab. */
-  &--tab {
-    display: inline-flex;
-    align-items: center;
-    gap: $spacing-sm;
-    height: $message-widget-height;
-    padding: 0 $spacing-md;
-    border: none;
-    border-radius: $border-radius-md $border-radius-md 0 0;
-    // Casts upward — the tab is pinned to the viewport bottom — at roughly
-    // the magnitude of --gt-shadow-hover (0 2px 12px .1) mirrored vertically.
-    // No --gt-shadow-* token has a negative/upward offset, so this is kept
-    // literal rather than force a downward-facing token onto an upward shadow.
-    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.08);
-    cursor: pointer;
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--gt-text-primary);
-    @include gt-transition(background-color);
-
-    &:hover {
-      background: var(--gt-surface-muted);
-    }
-
-    &:focus-visible {
-      outline: none;
-      // Same bespoke upward shadow as the resting state above, layered
-      // under the focus ring (A3's layered-ring-over-resting-shadow idiom).
-      box-shadow: var(--gt-focus-ring), 0 -2px 12px rgba(0, 0, 0, 0.08);
-    }
-  }
-
-  &__label {
-    font-weight: 600;
-  }
-
-  /* Expanded popover. */
   &--popover {
     width: 360px;
     height: 480px;
@@ -727,6 +687,11 @@
     border-radius: var(--gt-radius-md) var(--gt-radius-md) 0 0;
     box-shadow: var(--gt-shadow-card);
     overflow: hidden;
+
+    /* This file loads after the tab's, so its display: flex would win over the frame's phone rule. */
+    @media (max-width: 767px) {
+      display: none;
+    }
   }
 
   &__header {
@@ -770,21 +735,17 @@
     }
   }
 
-  &__unread {
-    @extend %unread-pill;
-  }
-
   &__body {
     flex: 1;
     display: flex;
     flex-direction: column;
     overflow: hidden;
     min-height: 0;
-  }
 
-  /* Hide on small screens — full-page route is more usable on phones. */
-  @media (max-width: 767px) {
-    display: none;
+    /* The popover's inbox error matches the popover header's inset. */
+    .messages-list .messages-list__error {
+      padding: $spacing-md;
+    }
   }
 }
 

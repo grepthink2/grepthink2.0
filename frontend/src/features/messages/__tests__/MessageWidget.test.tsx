@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { ApiConversationSummary } from '@/lib/api';
@@ -25,7 +25,7 @@ describe('MessageWidget', () => {
     const { container } = render(<MemoryRouter initialEntries={['/app']}><MessageWidget /></MemoryRouter>);
     await userEvent.click(screen.getByRole('button', { name: 'Open messages' }));
     // The widget's inbox rows take the md size.
-    expect(container.querySelector('.messages-list__item .gt-avatar')).toHaveClass('gt-avatar--md');
+    await waitFor(() => expect(container.querySelector('.messages-list__item .gt-avatar')).toHaveClass('gt-avatar--md'));
 
     await userEvent.click(screen.getByText('Sam Lee'));
     const avatar = () => container.querySelector('.message-widget__header .gt-avatar');

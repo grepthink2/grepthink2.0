@@ -18,7 +18,8 @@ interface State {
  * latest page once, then applies realtime INSERTs as deltas (deduped by id
  * against optimistic sends) — no refetch per event. loadOlder() pages
  * history upward via the keyset cursor. The cursor is OPAQUE: echo it
- * byte-for-byte; never parse or re-serialize it.
+ * byte-for-byte; never parse or re-serialize it. A failed first load leaves
+ * `error` set; reload() asks for the latest page again.
  */
 export function useConversationMessages(conversationId: string | null) {
   const { user } = useAuth();
@@ -117,6 +118,12 @@ export function useConversationMessages(conversationId: string | null) {
     };
   }, [conversationId, loadInitial]);
 
+  const reload = useCallback(() => {
+    if (!conversationId) return;
+    setState(prev => ({ ...prev, loading: true, error: null }));
+    void loadInitial(conversationId);
+  }, [conversationId, loadInitial]);
+
   const addOptimisticMessage = useCallback((msg: ApiMessage) => {
     setState(prev => ({ ...prev, messages: [...prev.messages, msg] }));
   }, []);
@@ -135,5 +142,5 @@ export function useConversationMessages(conversationId: string | null) {
     }));
   }, []);
 
-  return { ...state, loadOlder, addOptimisticMessage, confirmOptimistic, dropOptimistic };
+  return { ...state, loadOlder, reload, addOptimisticMessage, confirmOptimistic, dropOptimistic };
 }

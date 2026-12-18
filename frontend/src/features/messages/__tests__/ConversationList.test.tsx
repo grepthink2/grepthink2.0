@@ -1,11 +1,20 @@
-import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiConversationSummary } from '@/lib/api';
 
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
 // Both reach for app context (the inbox hook, the router) this list does not need.
 vi.mock('../components/ConversationMenu', () => ({ ConversationMenu: () => null }));
 vi.mock('../components/NewConversationSearch', () => ({ NewConversationSearch: () => null }));
+// The rows come by props; the inbox provider supplies only a failed load and its retry.
+const inbox = vi.hoisted(() => ({ error: null as string | null, refetch: vi.fn(() => Promise.resolve()) }));
+vi.mock('../hooks/useConversations', () => ({ useConversations: () => inbox }));
+
+beforeEach(() => {
+  inbox.error = null;
+  inbox.refetch.mockClear();
+});
 
 import { ConversationList } from '../components/ConversationList';
 
@@ -134,5 +143,43 @@ describe('ConversationList avatars', () => {
     expect(circles[0].style.height).toBe('36px');
     rerender(<ConversationList loading={false} conversations={[conversation({ other_user: { id: 'u2', email: 'sam@ucsc.edu', name: 'Sam Lee' } })]} avatarSize="md" />);
     expect(container.querySelector('.gt-avatar')).toHaveClass('gt-avatar--md');
+  });
+});
+
+describe('ConversationList when the inbox fails to load', () => {
+  it('says so with a retry, not that there are no conversations', async () => {
+    inbox.error = 'Request failed with status 503';
+    render(<ConversationList loading={false} conversations={[]} />);
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent("Couldn't load your conversations");
+    // Inset by the list's own class: the kit's error variant has no side padding.
+    expect(status).toHaveClass('gt-empty--error', 'messages-list__error');
+    expect(screen.queryByText(/No conversations yet/)).toBeNull();
+    await userEvent.click(within(status).getByRole('button', { name: 'Try again' }));
+    expect(inbox.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the rows it has when a later refetch fails', () => {
+    inbox.error = 'Request failed with status 503';
+    render(<ConversationList loading={false} conversations={[conversation({ other_user: { id: 'u2', email: 'sam@ucsc.edu', name: 'Sam Lee' } })]} />);
+    expect(screen.getByText('Sam Lee')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('ConversationList times', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('moves a row’s time on as the clock ticks, without new data', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-10-11T10:00:20Z'));
+    render(<ConversationList loading={false} conversations={[conversation({ team_name: null, other_user: { id: 'u2', email: 'sam@ucsc.edu', name: 'Sam Lee' } })]} />);
+    expect(screen.getByText('Just now')).toHaveClass('messages-list__time');
+    act(() => {
+      vi.advanceTimersByTime(5 * 60 * 1000);
+    });
+    expect(screen.getByText('5 Min')).toHaveClass('messages-list__time');
   });
 });

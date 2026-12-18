@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useCallback, useState } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -70,6 +70,16 @@ function chord(init: KeyboardEventInit & { prevented?: boolean } = {}) {
 const dialog = () => screen.getByRole('dialog', { name: 'Search' });
 const input = () => screen.getByRole('combobox');
 const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+// The dialog is a lazy module: its first open waits for the code, every later one renders at once.
+// Opened once here, so each test starts from a palette whose code has loaded (commandPalette.lazy.test.tsx
+// covers the first open).
+beforeAll(async () => {
+  await import('../components/PaletteDialog');
+  renderPalette();
+  await screen.findByRole('dialog', { name: 'Search' }, { timeout: 5000 });
+  cleanup();
+});
 
 beforeEach(() => {
   localStorage.clear();

@@ -1642,7 +1642,7 @@ export interface ApiDocumentSaved {
   overwrote: { number: number; by: string | null; by_name: string | null } | null;
 }
 
-// ── Analytics (spec §6.3; handoff brief §5 is the contract) ───────────────────────────────────────
+// ── Analytics (GET /api/analytics/scope and /api/analytics/dashboard) ─────────────────────────────
 export type AnalyticsRangePreset = '7d' | '30d' | '90d' | 'class' | 'all' | 'custom';
 export type AnalyticsBoardStatus = 'todo' | 'in_progress' | 'done';
 export type AnalyticsTimelinessBucket = 'early' | 'on_time' | 'late' | 'missing' | 'not_due';
