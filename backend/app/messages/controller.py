@@ -1,16 +1,16 @@
 """Business logic for the messages feature.
 
 Permissions, conversation creation, message insertion, inbox + thread
-reads, and read marks. See docs/superpowers/specs/2026-04-23-messages-design.md
-for the full design.
+reads, and read marks. Team channels and their participants are designed in
+docs/superpowers/specs/2026-07-14-group-messaging-and-design-system.md.
 """
 
 from __future__ import annotations
 
 import logging
-import re
 import uuid
-from datetime import UTC
+from datetime import UTC, datetime
+from functools import partial
 
 from fastapi import HTTPException
 
@@ -20,14 +20,6 @@ from app.utils.profiles import profile_name
 logger = logging.getLogger(__name__)
 
 MAX_MESSAGE_CODEPOINTS = 1024
-
-# Cursor-half shapes for list_messages' keyset cursor. The point is to
-# exclude PostgREST filter metacharacters (dots, commas, parens) so cursor
-# values can't smuggle extra OR terms into the or= filter — not to enforce
-# a strict timestamp/UUID grammar. The id half is deliberately
-# alphanumeric-and-dashes (not hex-only): looser than UUID, still inert.
-_CURSOR_TS_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.+\-]+")
-_CURSOR_ID_RE = re.compile(r"[0-9a-zA-Z\-]{1,64}")
 
 
 def _id_key(value: object) -> str:
@@ -148,10 +140,14 @@ def notify_recipients(
     class_id: str | None = None,
 ) -> None:
     """Fan out the new-message notification to every other participant. A team channel's
-    notices record its team and class; a direct message's record neither."""
+    notices record its team and class; a direct message's record neither.
+
+    Each recipient's notice is a lookup and then an update or an insert of that recipient's own
+    row, so the recipients run together in one ``fan_out`` wave, not one after another.
+    """
     from app.notifications.controller import notify_new_message
 
-    for recipient_id in recipient_ids:
+    def notify(recipient_id: str) -> None:
         try:
             notify_new_message(
                 recipient_id=recipient_id,
@@ -170,6 +166,8 @@ def notify_recipients(
                 recipient_id,
                 conversation_id,
             )
+
+    fan_out({str(i): partial(notify, rid) for i, rid in enumerate(recipient_ids)})
 
 
 def send_message(
@@ -283,13 +281,7 @@ def send_message(
 
 
 def _participant_ids(conversation_id: str) -> list[str]:
-    """All participant user ids for a conversation.
-
-    HARD DEPENDENCY: conversation_participants exists only after the
-    2026-07-14_group_messaging.sql migration is applied (Task R1, gated).
-    Do not deploy or preview this code against an unmigrated database —
-    every conversation endpoint would 500, including existing DMs.
-    """
+    """All participant user ids for a conversation."""
     res = (
         get_client()
         .table("conversation_participants")
@@ -351,23 +343,14 @@ def list_messages(
 
     `before` is an opaque cursor "<created_at>|<id>" from a previous page.
     Returns {"messages": [...], "next_cursor": str | None} — next_cursor is
-    None when there is no older history.
+    None when there is no older history. One row more than the page is read,
+    so a page that ends exactly at the oldest message has no cursor either.
     """
     _require_participant(conversation_id, caller_id)
     limit = max(1, min(limit, 100))
 
     # Validate the cursor before building the query: fail fast on bad input.
-    before_created_at: str | None = None
-    before_id: str | None = None
-    if before is not None:
-        try:
-            before_created_at, before_id = before.split("|", 1)
-            if not before_created_at or not before_id:
-                raise ValueError
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Malformed cursor")
-        if not (_CURSOR_TS_RE.fullmatch(before_created_at) and _CURSOR_ID_RE.fullmatch(before_id)):
-            raise HTTPException(status_code=400, detail="Malformed cursor")
+    cursor = _parse_cursor(before) if before is not None else None
 
     query = (
         get_client()
@@ -375,25 +358,45 @@ def list_messages(
         .select("id, sender_id, body, created_at")
         .eq("conversation_id", conversation_id)
     )
-    if before_created_at is not None:
+    if cursor is not None:
+        before_created_at, before_id = cursor
         query = query.or_(
-            f"created_at.lt.{before_created_at},"
-            f"and(created_at.eq.{before_created_at},id.lt.{before_id})"
+            f'created_at.lt."{before_created_at}",'
+            f'and(created_at.eq."{before_created_at}",id.lt.{before_id})'
         )
-    res = query.order("created_at", desc=True).order("id", desc=True).limit(limit).execute()
-    messages = res.data or []
+    res = query.order("created_at", desc=True).order("id", desc=True).limit(limit + 1).execute()
+    rows = res.data or []
+    messages = rows[:limit]
     next_cursor = None
-    if len(messages) == limit:
+    if len(rows) > limit:
         tail = messages[-1]
         next_cursor = f"{tail['created_at']}|{tail['id']}"
     return {"messages": messages, "next_cursor": next_cursor}
 
 
+def _parse_cursor(before: str) -> tuple[str, str]:
+    """The halves of a ``list_messages`` cursor, ``"<created_at>|<id>"``, as the filter uses them.
+
+    ``created_at`` must be an ISO 8601 instant with its offset and ``id`` a uuid; anything else
+    is a 400 here, never a query Postgres refuses. Both come back rewritten from the parsed
+    value, so nothing of the caller's text reaches the filter: the instant as
+    ``datetime.isoformat()`` writes it (the filter quotes it, so its dot and colons stay part
+    of the value), the id in the hyphenated form, which holds only hex digits and dashes.
+    """
+    created_at, _, message_id = before.partition("|")
+    try:
+        instant = datetime.fromisoformat(created_at)
+        canonical_id = uuid.UUID(message_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Malformed cursor") from None
+    if instant.tzinfo is None:
+        raise HTTPException(status_code=400, detail="Malformed cursor")
+    return instant.isoformat(), str(canonical_id)
+
+
 def mark_read(*, conversation_id: str, caller_id: str) -> None:
     """Upsert caller's read marker to now()."""
     _require_participant(conversation_id, caller_id)
-    from datetime import datetime
-
     get_client().table("conversation_reads").upsert(
         {
             "conversation_id": conversation_id,
@@ -415,8 +418,6 @@ def delete_conversation_for_user(*, conversation_id: str, caller_id: str) -> Non
     if the other party sends a new message after this delete.
     """
     _require_participant(conversation_id, caller_id)
-    from datetime import datetime
-
     get_client().table("conversation_deletes").upsert(
         {
             "conversation_id": conversation_id,
@@ -441,9 +442,6 @@ def list_inbox(*, caller_id: str) -> list[dict]:
     old bulk pull of up to 5,000 messages into Python memory. Must be
     called via the service-role client: under an RLS'd role the
     participants array would collapse to the caller's own row.
-
-    HARD DEPENDENCY: the messages_inbox() SQL function exists only after
-    the 2026-07-14 migration (Task R1, gated).
     """
     res = get_client().rpc("messages_inbox", {"p_user": caller_id}).execute()
     rows = res.data or []
@@ -591,4 +589,4 @@ def list_contacts(*, caller_id: str, query: str | None = None) -> list[dict]:
             }
         )
     out.sort(key=lambda c: (c["name"] or c["email"] or "").lower())
-    return out[:500]  # accepted cap: course-scale peers ≪ 500; no has_more contract (see plan B7)
+    return out[:500]  # a class has far fewer peers; there is no has_more to say a list was cut

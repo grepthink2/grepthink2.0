@@ -231,4 +231,4 @@ def test_notify_failure_does_not_fail_send(client, _conv):
     with patch("app.notifications.controller.notify_new_message", side_effect=flaky):
         result = controller.send_message(sender_id="alice", conversation_id="conv-t", body="hi")
     assert result["conversation_id"] == "conv-t"
-    assert calls == ["bob", "carol"]
+    assert sorted(calls) == ["bob", "carol"]  # recipients are notified together, in any order
