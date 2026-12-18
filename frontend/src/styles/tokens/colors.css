@@ -114,11 +114,14 @@
   --gt-surface-muted:   var(--gt-gray-50);    /* subtle fills, hover rows */
   --gt-surface-sunken:  var(--gt-gray-100);   /* inset wells, table head */
   --gt-surface-raised:  var(--gt-gray-0);     /* menus, popovers, dialogs, toasts: above the page */
+  --gt-surface-raised-hover: var(--gt-gray-100);   /* a raised control hovered or open: the header's bell */
   --gt-surface-inverse: var(--gt-gray-900);   /* the tooltip's fill */
 
   /* Quiet fills on a surface: borderless, a step off whatever they sit on */
   --gt-fill-quiet:    var(--gt-gray-100);   /* the secondary button, neutral chips and counts, segment and tab tracks, quiet hovers: 1.16:1 on white */
   --gt-fill-selected: var(--gt-gray-0);     /* the selected segment or tab, over its quiet track */
+  --gt-fill-inset:    var(--gt-gray-100);   /* a pill set into the selected fill, in its track's tone: the selected tab's count */
+  --gt-fill-hover:    var(--gt-gray-50);    /* a hovered row on any surface: a menu's rows, a list on a raised panel */
 
   /* Text */
   --gt-text-primary:   var(--gt-gray-800);
@@ -126,6 +129,7 @@
   --gt-text-tertiary:  var(--gt-gray-600);
   --gt-text-inverse:   var(--gt-gray-0);     /* text on the inverse surface only, never a label on a fill */
   --gt-text-link:      var(--gt-blue-600);   /* 6.2:1 on the surface, 5.4:1 on the canvas (WCAG 1.4.3); blue-500 was 4.3:1 / 3.7:1 */
+  --gt-segment-count:  var(--gt-text-tertiary);   /* a segment's count beside its label, the selected segment's included */
 
   /* Labels on fills */
   --gt-on-fill:    var(--gt-gray-0);   /* on a red, blue, neutral, avatar or success fill */
@@ -142,6 +146,7 @@
   --gt-primary:       var(--gt-green-500);
   --gt-primary-hover: var(--gt-green-700);
   --gt-primary-soft:  var(--gt-green-50);
+  --gt-primary-soft-hover: var(--gt-green-100);   /* a pressed toggle button, hovered */
   --gt-primary-text:  var(--gt-green-500);   /* green text, icons and ghost buttons */
 
   /* Focus ring parts (the rings themselves are in the last block) */
@@ -161,7 +166,8 @@
   --gt-error-hover:  #B91C1C;   /* the danger button's hover */
   --gt-info-soft:    #EAF1FF;
   --gt-info-text:    #1543A8;
-  --gt-success-icon: var(--gt-success);   /* a status icon (a toast's, a destructive row's): the solid itself in light */
+  --gt-success-icon: var(--gt-success);   /* a status icon, a toast's stripe, a field's error border: the solid itself in light */
+  --gt-warning-icon: var(--gt-warning);
   --gt-error-icon:   var(--gt-error);
 
   /* ---- UCSC accents ---- */
@@ -210,12 +216,15 @@
   --gt-surface-muted:   var(--gt-night-800);
   --gt-surface-sunken:  var(--gt-night-900);
   --gt-surface-raised:  var(--gt-night-750);   /* shadows barely show on dark: raised surfaces step lighter */
+  --gt-surface-raised-hover: var(--gt-night-700);   /* hover steps lighter in dark: 1.18:1 over raised, the icon on it 6.9:1 */
   --gt-surface-inverse: var(--gt-night-50);
 
   /* Quiet fills: translucent white, so they step lighter than any surface under them (a sunken
      fill would sit 1.08:1 below the card) */
   --gt-fill-quiet:    rgba(255, 255, 255, 0.06);   /* 1.19:1 on a card, 1.21:1 raised, 1.16:1 on the canvas */
   --gt-fill-selected: rgba(255, 255, 255, 0.1);    /* over its quiet track: 1.37:1 lighter, on a card or raised */
+  --gt-fill-inset:    rgba(0, 0, 0, 0.16);         /* sinks 1.16:1 (card) and 1.20:1 (raised) below the selected fill, as gray-100 under white */
+  --gt-fill-hover:    rgba(255, 255, 255, 0.05);   /* 1.17:1 on raised, 1.14:1 on a card; tertiary text on it 5.0:1 raised */
 
   /* Text */
   --gt-text-primary:   var(--gt-night-50);    /* 13.9:1 on a card, 11.7:1 raised */
@@ -223,6 +232,7 @@
   --gt-text-tertiary:  var(--gt-night-200);   /* 6.9:1 on a card, 5.8:1 raised */
   --gt-text-inverse:   var(--gt-night-900);   /* 15.0:1 on the inverse surface */
   --gt-text-link:      var(--gt-blue-300);    /* 6.3:1 on a card, 5.3:1 raised */
+  --gt-segment-count:  var(--gt-night-100);   /* a step above tertiary: 6.0:1 on the selected fill on a card, 5.0:1 raised */
 
   /* Labels on fills */
   --gt-on-fill:    var(--gt-gray-0);
@@ -239,6 +249,7 @@
   --gt-primary:       var(--gt-green-400);   /* 5.0:1 against a card */
   --gt-primary-hover: var(--gt-green-300);
   --gt-primary-soft:  #163527;
+  --gt-primary-soft-hover: #1C4232;   /* its label (--gt-primary-hover) 4.7:1; 1.19:1 over --gt-primary-soft, as green-100 over green-50 */
   --gt-primary-text:  var(--gt-green-300);
 
   /* Focus ring parts */
@@ -259,6 +270,7 @@
   --gt-info-soft:    #1D2D4C;
   --gt-info-text:    var(--gt-blue-200);    /* 7.7:1 on its soft */
   --gt-success-icon: var(--gt-green-300);   /* the solids are under 3:1 raised: 6.0:1 raised, 5.0:1 on a quiet fill raised */
+  --gt-warning-icon: var(--gt-amber-300);   /* 6.8:1 on the stat card's amber tile, where the solid is 2.8:1 */
   --gt-error-icon:   var(--gt-red-300);     /* 6.4:1 raised, 6.2:1 on its soft, 5.3:1 on a quiet fill raised */
 
   /* ---- UCSC accents ---- */

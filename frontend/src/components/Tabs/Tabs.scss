@@ -25,7 +25,7 @@
 .gt-tabs__icon { display: inline-flex; flex-shrink: 0; }
 .gt-tabs__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .gt-tabs__tab .gt-count { background: var(--gt-border-subtle); }
-.gt-tabs__tab--active .gt-count { background: var(--gt-fill-quiet); }
+.gt-tabs__tab--active .gt-count { background: var(--gt-fill-inset); }
 .gt-tabs--sm { padding: 3px; }
 .gt-tabs--sm .gt-tabs__tab { min-height: 28px; padding: 3px 10px; font-size: 12px; }
 .gt-tabs__panel:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); border-radius: var(--gt-radius-sm); }

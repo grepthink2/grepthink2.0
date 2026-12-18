@@ -190,8 +190,8 @@ describe('IconButton', () => {
     expect(rest.getPropertyValue('background')).toBe('var(--gt-surface-raised)');
     expect(rest.getPropertyValue('box-shadow')).toBe('var(--gt-shadow-card)');
     const [open] = cssRules('.gt-icon-button--raised[aria-expanded=true]');
-    expect(open.getPropertyValue('background')).toBe('var(--gt-canvas)');
-    expect(cssRules('.gt-icon-button--raised:hover:not(:disabled)')[0].getPropertyValue('background')).toBe('var(--gt-canvas)');
+    expect(open.getPropertyValue('background')).toBe('var(--gt-surface-raised-hover)');
+    expect(cssRules('.gt-icon-button--raised:hover:not(:disabled)')[0].getPropertyValue('background')).toBe('var(--gt-surface-raised-hover)');
     const [focus] = cssRules('.gt-icon-button--raised:focus-visible');
     expect(focus.getPropertyValue('box-shadow')).toBe('var(--gt-focus-ring), var(--gt-shadow-card)');
   });

@@ -198,7 +198,7 @@ describe('Tabs', () => {
     expect(tab('Incoming 3 incoming requests')).toBeInTheDocument();
     expect(tab('Archive').querySelector('.gt-count')).toBeNull();
     expect(cssRules('.gt-tabs__tab .gt-count')[0].getPropertyValue('background')).toBe('var(--gt-border-subtle)');
-    expect(cssRules('.gt-tabs__tab--active .gt-count')[0].getPropertyValue('background')).toBe('var(--gt-fill-quiet)');
+    expect(cssRules('.gt-tabs__tab--active .gt-count')[0].getPropertyValue('background')).toBe('var(--gt-fill-inset)');
   });
 
   it('keepMounted hides the inactive panel without unmounting it', async () => {

@@ -25,7 +25,7 @@
    with the search trigger and the profile button, so the bell is one of the header family. Open (`aria-expanded`) looks like hover;
    the ring sits over the shadow. */
 .gt-icon-button--raised { background: var(--gt-surface-raised); box-shadow: var(--gt-shadow-card); }
-.gt-icon-button--raised:hover:not(:disabled), .gt-icon-button--raised[aria-expanded="true"] { background: var(--gt-canvas); }
+.gt-icon-button--raised:hover:not(:disabled), .gt-icon-button--raised[aria-expanded="true"] { background: var(--gt-surface-raised-hover); }
 .gt-icon-button--raised:focus-visible { box-shadow: var(--gt-focus-ring), var(--gt-shadow-card); }
 .gt-icon-tip { position: relative; display: inline-flex; }
 

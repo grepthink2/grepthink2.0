@@ -22,7 +22,7 @@
   transition: background-color var(--gt-transition-fast);
 }
 
-.gt-menu__item:hover:not(:disabled) { background: var(--gt-surface-muted); }
+.gt-menu__item:hover:not(:disabled) { background: var(--gt-fill-hover); }
 .gt-menu__item:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); }
 .gt-menu__item:disabled { opacity: 0.45; cursor: not-allowed; }
 .gt-menu__icon { display: inline-flex; color: var(--gt-text-tertiary); flex-shrink: 0; }

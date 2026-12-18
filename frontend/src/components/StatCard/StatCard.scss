@@ -42,7 +42,7 @@
 .gt-stat-card--primary .gt-stat-card__icon { background: color-mix(in srgb, var(--gt-primary) 14%, transparent); color: var(--gt-primary-text); }
 .gt-stat-card--blue    .gt-stat-card__icon { background: color-mix(in srgb, var(--gt-accent) 12%, transparent); color: var(--gt-accent); }
 .gt-stat-card--purple  .gt-stat-card__icon { background: rgba(142, 68, 173, 0.14); color: var(--gt-purple); } /* theme-constant: a 14% purple wash over either card */
-.gt-stat-card--amber   .gt-stat-card__icon { background: rgba(245, 166, 35, 0.18); color: var(--gt-warning); } /* theme-constant: an 18% amber wash over either card */
+.gt-stat-card--amber   .gt-stat-card__icon { background: rgba(245, 166, 35, 0.18); color: var(--gt-warning-icon); } /* theme-constant: an 18% amber wash over either card */
 
 /* ── Reduced motion ─────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {

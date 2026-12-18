@@ -20,7 +20,7 @@
 .dpf__trigger--open { border-color: var(--gt-accent); }
 .dpf__trigger--filled { color: var(--gt-text-primary); }
 .dpf__trigger:disabled { background: var(--gt-surface-sunken); border-color: var(--gt-border); color: var(--gt-text-tertiary); cursor: not-allowed; }
-.dpf--error .dpf__trigger { border-color: var(--gt-error); }
+.dpf--error .dpf__trigger { border-color: var(--gt-error-icon); }
 .dpf__trigger-text { flex: 1; }
 .dpf__trigger-icon { flex-shrink: 0; color: var(--gt-text-tertiary); }
 .dpf__popover {

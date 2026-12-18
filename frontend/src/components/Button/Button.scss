@@ -34,7 +34,7 @@
 
 /* Pressed (aria-pressed toggles): the green border carries the state at 4.9:1, not the tint alone */
 .gt-button[aria-pressed="true"] { background: var(--gt-primary-soft); border-color: var(--gt-primary); color: var(--gt-primary-hover); }
-.gt-button[aria-pressed="true"]:hover:not(:disabled, [aria-disabled="true"]) { background: var(--gt-green-100); }
+.gt-button[aria-pressed="true"]:hover:not(:disabled, [aria-disabled="true"]) { background: var(--gt-primary-soft-hover); }
 
 /* Busy: idle and busy faces share one grid cell, so the width never changes */
 .gt-button__faces { display: inline-grid; }
