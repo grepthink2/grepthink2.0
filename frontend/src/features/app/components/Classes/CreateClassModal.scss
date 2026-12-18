@@ -82,7 +82,7 @@
   align-items: center;
   justify-content: space-between;
   padding: $spacing-lg $spacing-xl;
-  background-color: $white;
+  background-color: var(--gt-surface-raised);
   position: sticky;
   top: 0;
   z-index: 1;
@@ -123,7 +123,7 @@
 .create-class-modal__content {
   padding: $spacing-xl;
   padding-top: 0;
-  background-color: $white;
+  background-color: var(--gt-surface-raised);
   display: flex;
   flex-direction: column;
   gap: $spacing-lg;
@@ -161,7 +161,7 @@
 .create-class-modal__input {
   width: 100%;
   padding: 12px 16px;
-  background-color: $white;
+  background-color: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
@@ -175,7 +175,7 @@
 
   &:focus {
     outline: none;
-    border-color: $accent-color;
+    border-color: var(--gt-accent);
   }
 
   &[aria-invalid='true'] {
@@ -249,7 +249,7 @@
   flex: 1;
   min-width: 100px;
   padding: 12px 16px;
-  background-color: $white;
+  background-color: var(--gt-surface-raised);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
@@ -259,15 +259,15 @@
   cursor: pointer;
 
   &:hover {
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
     // Much lighter than --gt-primary-soft (~10%); left as a bespoke wash.
-    background-color: rgba($primary-color, 0.05);
+    background-color: color-mix(in srgb, var(--gt-primary) 5%, transparent);
   }
 
   &.active {
-    background-color: $primary-color;
-    border-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    border-color: var(--gt-primary);
+    color: var(--gt-on-primary);
   }
 
   &:focus {
@@ -283,15 +283,15 @@
   display: block;
   position: relative; // containing block for the sr-only file input below
   padding: $spacing-lg;
-  background-color: $white;
+  background-color: var(--gt-surface-raised);
   border: 2px dashed var(--gt-border);
   border-radius: $border-radius-sm;
   cursor: pointer;
 
   &:hover {
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
     // Much lighter than --gt-primary-soft (~10%); left as a bespoke wash.
-    background-color: rgba($primary-color, 0.02);
+    background-color: color-mix(in srgb, var(--gt-primary) 2%, transparent);
   }
 
   &:focus-within {
@@ -349,7 +349,7 @@
 // Cancel Button
 .create-class-modal__cancel-button {
   padding: 14px 24px;
-  background-color: $white;
+  background-color: var(--gt-surface-raised);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
@@ -373,13 +373,13 @@
 // Submit Button
 .create-class-modal__submit-button {
   padding: 14px 24px;
-  background-color: $primary-color;
+  background-color: var(--gt-primary);
   border: none;
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
   font-family: $primary-font;
-  color: $white;
+  color: var(--gt-on-primary);
   cursor: pointer;
 
   &:hover {
@@ -394,7 +394,7 @@
   // no resting box-shadow here to layer with.
 
   &:disabled {
-    background-color: $disabled-bg;
+    background-color: var(--gt-border-strong);
     cursor: not-allowed;
   }
 }
@@ -407,7 +407,7 @@
   background-color: var(--gt-error-soft);
   border: 1px solid var(--gt-error);
   border-radius: $border-radius-sm;
-  color: var(--gt-error);
+  color: var(--gt-error-text);
   font-size: $font-size-sm;
   margin-bottom: 16px;
 }

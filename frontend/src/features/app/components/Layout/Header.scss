@@ -109,17 +109,16 @@ $app-header-text: var(--gt-text-secondary);
   // Brand-green alpha ladder (rest 0.18 / hover 0.22 / copied 0.26) gives
   // three distinct, meaningfully-different pill states; flattening to the
   // flat --gt-primary-soft swatch would collapse hover and copied into the
-  // same color, so this stays an alpha blend over $primary-color (mirrors
-  // --gt-primary — see _colors.scss).
-  background-color: rgba($primary-color, 0.18);
-  color: var(--gt-primary);
+  // same color, so this stays an alpha blend over --gt-primary.
+  background-color: color-mix(in srgb, var(--gt-primary) 18%, transparent);
+  color: var(--gt-primary-text);
   border: none;
   cursor: pointer;
   @include gt-transition(background-color, box-shadow);
 
   &:hover {
-    background-color: rgba($primary-color, 0.22);
-    box-shadow: 0 0 0 1px rgba($primary-color, 0.12);
+    background-color: color-mix(in srgb, var(--gt-primary) 22%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--gt-primary) 12%, transparent);
   }
 
   &:focus {
@@ -133,13 +132,13 @@ $app-header-text: var(--gt-text-secondary);
 }
 
 .app-header__access-pill--copied {
-  background-color: rgba($primary-color, 0.26);
+  background-color: color-mix(in srgb, var(--gt-primary) 26%, transparent);
 }
 
 .app-header__access-code {
   font-size: 0.8rem;
   font-weight: $font-weight-semibold;
-  color: var(--gt-primary);
+  color: var(--gt-primary-text);
   font-family: $primary-font;
 }
 
@@ -152,7 +151,7 @@ $app-header-text: var(--gt-text-secondary);
   padding: 0;
   background: none;
   border-radius: 50%;
-  color: var(--gt-primary);
+  color: var(--gt-primary-text);
   @include gt-transition(transform, opacity, color, background-color);
 }
 

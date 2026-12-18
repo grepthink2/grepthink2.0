@@ -44,7 +44,7 @@
     font-size: $font-size-base;
     font-family: inherit;
     color: var(--gt-text-primary);
-    background: $white;
+    background: var(--gt-surface);
     transition: border-color $transition-fast, box-shadow $transition-fast;
     box-sizing: border-box;
 
@@ -54,15 +54,15 @@
 
     &:focus {
       outline: none;
-      border-color: $primary-color;
-      box-shadow: 0 0 0 3px rgba($primary-color, 0.12);
+      border-color: var(--gt-primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--gt-primary) 12%, transparent);
     }
 
     &--error {
-      border-color: $error-color;
+      border-color: var(--gt-error);
 
       &:focus {
-        box-shadow: 0 0 0 3px rgba($error-color, 0.12);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--gt-error) 12%, transparent);
       }
     }
 
@@ -79,7 +79,7 @@
     font-size: $font-size-base;
     font-family: inherit;
     color: var(--gt-text-primary);
-    background: $white;
+    background: var(--gt-surface);
     resize: vertical;
     transition: border-color $transition-fast, box-shadow $transition-fast;
     box-sizing: border-box;
@@ -91,14 +91,14 @@
 
     &:focus {
       outline: none;
-      border-color: $primary-color;
-      box-shadow: 0 0 0 3px rgba($primary-color, 0.12);
+      border-color: var(--gt-primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--gt-primary) 12%, transparent);
     }
   }
 
   &__field-error {
     font-size: 0.8125rem;
-    color: $error-color;
+    color: var(--gt-error-text);
     margin: $spacing-xs 0 0;
   }
 
@@ -135,7 +135,7 @@
     }
 
     &--scrum {
-      color: $primary-color;
+      color: var(--gt-primary-text);
     }
   }
 
@@ -153,13 +153,13 @@
     font-size: 0.875rem;
     font-family: inherit;
     color: var(--gt-text-primary);
-    background: $white;
+    background: var(--gt-surface);
     cursor: pointer;
     transition: border-color $transition-fast;
 
     &:focus {
       outline: none;
-      border-color: $primary-color;
+      border-color: var(--gt-primary);
     }
   }
 
@@ -224,7 +224,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: $primary-color;
+    color: var(--gt-primary-text);
 
     &:hover {
       color: var(--gt-primary-hover);
@@ -248,13 +248,13 @@
     align-items: center;
     gap: $spacing-md;
     padding: $spacing-sm $spacing-md;
-    background: $white;
+    background: var(--gt-surface-raised);
     border-radius: $border-radius-sm;
     border: 1px solid var(--gt-border);
     transition: border-color $transition-fast;
 
     &:hover {
-      border-color: darken($border-color, 8%);
+      border-color: var(--gt-border-strong);
     }
   }
 
@@ -262,8 +262,8 @@
     width: 38px;
     height: 38px;
     border-radius: 50%;
-    background: $primary-color;
-    color: white;
+    background: var(--gt-primary);
+    color: var(--gt-on-primary);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -315,7 +315,7 @@
     }
 
     &--product-owner {
-      background: rgba($primary-color, 0.12);
+      background: color-mix(in srgb, var(--gt-primary) 12%, transparent);
       color: var(--gt-primary-hover);
     }
   }
@@ -331,7 +331,7 @@
     border-radius: $border-radius-sm;
     border: 1px solid var(--gt-border);
     cursor: pointer;
-    background: $white;
+    background: var(--gt-surface-raised);
     color: var(--gt-text-secondary);
     transition: background-color $transition-fast, color $transition-fast, border-color $transition-fast;
     font-family: inherit;
@@ -346,9 +346,9 @@
 
     // "Admin" (on) state
     &--on {
-      background: rgba($primary-color, 0.1);
+      background: color-mix(in srgb, var(--gt-primary) 10%, transparent);
       color: var(--gt-primary-hover);
-      border-color: rgba($primary-color, 0.3);
+      border-color: color-mix(in srgb, var(--gt-primary) 30%, transparent);
 
       // Default view: show Shield + "Admin", hide "Remove Admin"
       .edit-project__toggle-default {
@@ -365,9 +365,9 @@
 
       // On hover: swap to XCircle + "Remove Admin" with red styling
       &:hover {
-        background: rgba($error-color, 0.08);
-        color: $error-color;
-        border-color: rgba($error-color, 0.3);
+        background: color-mix(in srgb, var(--gt-error) 8%, transparent);
+        color: var(--gt-error-text);
+        border-color: color-mix(in srgb, var(--gt-error) 30%, transparent);
 
         .edit-project__toggle-default {
           display: none;

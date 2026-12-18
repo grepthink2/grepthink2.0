@@ -6,9 +6,9 @@
    gradient + a cool dark-slate toast) so "you are previewing" reads as
    unmistakably different chrome. That gradient, the toast's #1f2937, and
    both this file's box-shadows are bespoke to this banner and left as-is —
-   no --gt-* token models this palette. Plain white text/overlays still use
-   --gt-text-inverse / raw rgba(255,255,255,...) per the sweep's usual
-   treatment. */
+   no --gt-* token models this palette. They keep their value in both themes,
+   so the white text on them is --gt-on-fill and the white overlays stay raw
+   rgba(255,255,255,...). */
 
 .preview-banner {
   --preview-banner-h: 44px;
@@ -25,7 +25,7 @@
   gap: 1rem;
   padding: 0 1rem;
 
-  color: var(--gt-text-inverse);
+  color: var(--gt-on-fill);
   font-size: 0.875rem;
   font-weight: 600;
   background: linear-gradient(90deg, #6d28d9, #4f46e5);
@@ -65,7 +65,7 @@
     border: 1px solid rgba(255, 255, 255, 0.6);
     border-radius: 6px;
     background: transparent;
-    color: var(--gt-text-inverse);
+    color: var(--gt-on-fill);
     font-size: 0.8125rem;
     font-weight: 600;
     cursor: pointer;
@@ -90,7 +90,7 @@
     padding: 0.625rem 1rem;
     border-radius: 8px;
 
-    color: var(--gt-text-inverse);
+    color: var(--gt-on-fill);
     font-size: 0.8125rem;
     font-weight: 600;
     background: #1f2937;

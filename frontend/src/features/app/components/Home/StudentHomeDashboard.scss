@@ -10,7 +10,7 @@
 .student-home {
   min-height: calc(100vh - 64px);
   padding: $spacing-lg $spacing-lg $spacing-xxl;
-  background-color: $white;
+  background-color: var(--gt-surface);
   font-family: $primary-font;
   position: relative;
 }
@@ -39,9 +39,9 @@
 
 
 .student-home__card {
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
-  box-shadow: 0 0 2.61px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--gt-shadow-card);
   padding: $spacing-lg;
 }
 
@@ -67,7 +67,7 @@
   font-family: $primary-font;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   cursor: pointer;
 
   &:hover {
@@ -79,7 +79,7 @@
 .student-home__team-project {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   text-align: right;
   flex-shrink: 0;
 }
@@ -88,15 +88,15 @@
   max-width: min(200px, 55vw);
   min-width: 0;
   padding: 4px 28px 4px 10px;
-  border: 1px solid rgba($primary-color, 0.35);
+  border: 1px solid color-mix(in srgb, var(--gt-primary) 35%, transparent);
   border-radius: $border-radius-sm;
-  background: rgba($primary-color, 0.06)
+  background: color-mix(in srgb, var(--gt-primary) 6%, transparent)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23018156' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 8px center;
   font-family: $primary-font;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   cursor: pointer;
   appearance: none;
   text-align: left;
@@ -117,8 +117,8 @@
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;
   color: #8b1a1a;
-  background: rgba($error-color, 0.1);
-  border: 1px solid rgba($error-color, 0.25);
+  background: color-mix(in srgb, var(--gt-error) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gt-error) 25%, transparent);
 }
 
 .student-home__requests-list {
@@ -131,7 +131,7 @@
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   padding: $spacing-md;
-  background: rgba($white, 0.9);
+  background: color-mix(in srgb, var(--gt-surface) 90%, transparent);
 }
 
 .student-home__request-top {
@@ -147,7 +147,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: $white;
+  color: var(--gt-on-fill);
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
   flex-shrink: 0;
@@ -182,8 +182,8 @@
   font-size: $font-size-sm;
   font-style: italic;
   color: var(--gt-text-secondary);
-  background: rgba($text-tertiary, 0.08);
-  border-left: 3px solid rgba($text-tertiary, 0.3);
+  background: color-mix(in srgb, var(--gt-text-tertiary) 8%, transparent);
+  border-left: 3px solid color-mix(in srgb, var(--gt-text-tertiary) 30%, transparent);
   border-radius: 6px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -200,12 +200,12 @@
   font-weight: $font-weight-semibold;
   padding: 4px 8px;
   border-radius: 6px;
-  background: rgba($text-tertiary, 0.12);
+  background: color-mix(in srgb, var(--gt-text-tertiary) 12%, transparent);
   color: var(--gt-text-secondary);
 
   &--purple {
     background: rgba(142, 68, 173, 0.14);
-    color: #7d3c98;
+    color: var(--gt-purple);
   }
 
   &--denied {
@@ -228,8 +228,8 @@
   padding: 8px 18px;
   border: none;
   border-radius: $border-radius-sm;
-  background: $primary-color;
-  color: $white;
+  background: var(--gt-primary);
+  color: var(--gt-on-primary);
   font-family: $primary-font;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
@@ -255,8 +255,8 @@
   padding: 8px 18px;
   border: none;
   border-radius: $border-radius-sm;
-  background: $error-color;
-  color: $white;
+  background: var(--gt-error);
+  color: var(--gt-on-fill);
   font-family: $primary-font;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
@@ -306,7 +306,7 @@
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-sm 0;
-  border-bottom: 1px solid rgba($border-color, 0.5);
+  border-bottom: 1px solid color-mix(in srgb, var(--gt-border) 50%, transparent);
 
   &:last-child {
     border-bottom: none;
@@ -330,7 +330,7 @@
 }
 
 .student-home__you {
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-weight: $font-weight-semibold;
   margin-left: 4px;
 }
@@ -375,7 +375,7 @@
   border-radius: 50%;
   border: none;
   background: #212121;
-  color: $white;
+  color: var(--gt-on-fill);
   font-size: 22px;
   font-weight: $font-weight-semibold;
   cursor: pointer;

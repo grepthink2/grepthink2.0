@@ -79,7 +79,7 @@
     @include gt-transition(background-color, color);
 
     &:hover {
-      background-color: var(--gt-gray-200);
+      background-color: var(--gt-border-subtle); // a step off the canvas dialog: gray-200 in light
       color: var(--gt-text-primary);
     }
   }
@@ -172,7 +172,7 @@
     display: inline-flex;
     align-self: flex-start;
     padding: 3px;
-    background-color: $white;
+    background-color: var(--gt-surface);
     border-radius: 999px;
     border: 1px solid var(--gt-border);
     gap: 2px;
@@ -191,8 +191,8 @@
     @include gt-transition(background-color, color);
 
     &.active {
-      background-color: $primary-color;
-      color: $white;
+      background-color: var(--gt-primary);
+      color: var(--gt-on-primary);
     }
 
   }
@@ -205,7 +205,7 @@
     padding: 10px 16px;
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
-    background: $white;
+    background: var(--gt-surface);
     color: var(--gt-text-primary);
     font-size: 0.875rem;
     font-weight: $font-weight-medium;
@@ -215,8 +215,8 @@
 
     &:hover:not(:disabled) {
       background: var(--gt-canvas);
-      border-color: $primary-color;
-      color: $primary-color;
+      border-color: var(--gt-primary);
+      color: var(--gt-primary-text);
     }
 
     &:disabled {
@@ -237,7 +237,7 @@
   &__input {
     width: 100%;
     padding: 10px 14px;
-    background-color: $white;
+    background-color: var(--gt-surface);
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: 0.875rem;
@@ -250,7 +250,7 @@
 
     &:focus {
       outline: none;
-      border-color: $accent-color;
+      border-color: var(--gt-accent);
     }
 
     &[aria-invalid='true'] {

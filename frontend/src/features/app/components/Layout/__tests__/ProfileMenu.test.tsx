@@ -152,7 +152,8 @@ describe('ProfileMenu: the button', () => {
     expect(trigger().querySelector('.gt-profile-menu__icon svg')).toHaveAttribute('width', '18');
     expect(cssRules('.gt-profile-menu__button')[0].getPropertyValue('height')).toBe('36px');
     const [open] = cssRules('.gt-profile-menu__button[aria-expanded=true]');
-    expect(open.getPropertyValue('background')).toBe('var(--gt-canvas)');
+    // The bell's raised hover: the canvas grey in light, a lighter step in dark.
+    expect(open.getPropertyValue('background')).toBe('var(--gt-surface-raised-hover)');
   });
 });
 
