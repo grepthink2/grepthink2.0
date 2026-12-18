@@ -3,7 +3,9 @@
 Every ``.execute()`` on the Supabase client is one HTTP round trip to
 PostgREST. Controllers therefore batch related reads (``.in_()``, embedded
 selects over foreign keys, bulk ``insert``/``upsert``) and fan independent
-requests out through ``query_pool`` (``fan_out``). This module is the single
+requests out with ``fan_out``. Controllers use ``fan_out`` only, never
+``query_pool`` directly: ``fan_out`` waits for every job before it raises, and
+runs inline when called from a pool worker. This module is the single
 place that decides which client a controller talks through, the boundary
 where a failed database request becomes a typed
 ``app.core.errors.DatabaseError``, and the place where ids and instants
@@ -48,7 +50,6 @@ __all__ = [
     "fan_out",
     "get_client",
     "paged",
-    "query_pool",
     "retry_on_disconnect",
     "to_database_error",
 ]
