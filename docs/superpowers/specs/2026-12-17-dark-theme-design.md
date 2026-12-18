@@ -129,7 +129,7 @@ They are not added: the status solids stay the literals they are today (`--gt-er
 `--gt-text-inverse` keeps its light value and turns `night-900` in dark: it now means "text on the inverse
 surface" only, never "a label on a fill".
 
-Amendment E adds five more.
+Amendments E and F add eleven more.
 
 ### 5.4 Existing aliases: their dark values
 
@@ -510,3 +510,25 @@ Re-run on `beta` at `2a023cb6` on 2026-12-17, from `frontend/src`, over the file
   status solids are 2.92:1 (green) and 2.97:1 (red), so status icons take the icon tokens, which are 6:1 there.
   `--gt-chart-context` keeps §5.4's `night-500`. That is 2.4:1 on a card, too faint for a thin line, so the
   sparkline has its own token at 4.3:1.
+- **2026-12-18, F. Six more tokens for the kit in dark.** Hovering the kit, and putting it on raised surfaces, showed
+  more colours that sank or faded, and the maintainer approved these. Each keeps today's light value, so light does
+  not move:
+
+  | Token | Light | Dark | Used for |
+  |---|---|---|---|
+  | `--gt-fill-hover` | `gray-50` | `rgba(255, 255, 255, 0.05)` | a hovered row on a raised surface: a menu's rows, a list in a panel |
+  | `--gt-surface-raised-hover` | `gray-100` | `night-700` | a raised control, hovered or open: the header's bell |
+  | `--gt-primary-soft-hover` | `green-100` | `#1C4232` | a pressed button, hovered |
+  | `--gt-warning-icon` | `--gt-warning` | `amber-300` | a warning icon, such as the amber stat card's |
+  | `--gt-segment-count` | `--gt-text-tertiary` | `night-100` | the count beside a segment's label |
+  | `--gt-fill-inset` | `gray-100` | `rgba(0, 0, 0, 0.16)` | the pill behind the selected tab's count |
+
+  In dark a hover steps lighter, except on the danger button (§5.3). `--gt-surface-muted` is lighter than a card but
+  darker than a raised surface, so a feature's rows in a menu, popover or panel take `--gt-fill-hover`, the
+  notifications list among them; rows on a card keep `--gt-surface-muted`. The header's search box and profile
+  button match the bell: `--gt-surface-raised`, and `--gt-surface-raised-hover` when hovered or open. Toast stripes
+  and fields' error borders take amendment E's icon tokens, because the solids are under 3:1 on a raised surface.
+
+  The light-diff counts a declaration that `beta` does not have as a light change, and no approval can cover it; the
+  one exception is a shadow that draws nothing in light, such as `--gt-shadow-edge` (amendment B). So a colour that
+  differs only in dark goes into a token on a declaration that is already there.
