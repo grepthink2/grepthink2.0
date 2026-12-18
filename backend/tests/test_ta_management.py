@@ -2,10 +2,10 @@
 Tests for the TA Management controllers (class-TA designation, project-TA
 assignment, meeting metadata, weekly schedule, attendance).
 
-Runs the real controller logic against an in-memory FakeSupabase (the repo's
-`mem` fixture references a missing module, so these are self-contained). Who may
-not designate, assign, edit a meeting, mark attendance or read every team's
-schedule is pinned in test_authz_status_policy.py.
+Runs the real controller logic against an in-memory FakeSupabase, with the clock
+(``deadlines.now_utc``) pinned. Who may not designate, assign, edit a meeting,
+mark attendance or read every team's schedule is pinned in
+test_authz_status_policy.py.
 """
 
 import datetime
@@ -14,8 +14,6 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi import HTTPException
 
-import app.projects.controller as projects_controller
-import app.tas.controller as tas_controller
 from app.attendance import controller
 from tests.conftest import ISTINYE_INSTITUTION
 from tests.fake_supabase import FakeSupabase
@@ -30,6 +28,9 @@ P1 = "proj-1"
 P2 = "proj-2"
 #: "Today at the school" wherever these tests pin it: a Monday.
 TODAY = datetime.date(2026, 10, 5)
+#: The pinned clock (``deadlines.now_utc``): TODAY in the morning in California and the evening
+#: in Istanbul, so every school zone these tests use reads TODAY.
+NOW = datetime.datetime(2026, 10, 5, 18, 0, tzinfo=datetime.UTC)
 
 
 def _profile(uid, first):
@@ -111,14 +112,8 @@ def db(monkeypatch):
         ],
         attendance=[],
     )
-    # Patch every module whose _client() these controllers reach: attendance
-    # delegates class-TA writes to tas_controller, and projects._is_instructor
-    # reads its own module-level client.
-    for mod in (controller, projects_controller, tas_controller):
-        monkeypatch.setattr(mod, "service_client", fake, raising=False)
-        monkeypatch.setattr(mod, "supabase", fake, raising=False)
-        monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
-    monkeypatch.setattr(controller, "_class_today", lambda zone, now=None: TODAY)
+    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
+    monkeypatch.setattr("app.assignments.deadlines.now_utc", lambda: NOW)
     return fake
 
 
@@ -129,13 +124,16 @@ def _set_class(db, **fields):
 
 @pytest.fixture
 def todays_zones(monkeypatch):
-    """Pin "today at the school" to TODAY; the list records the zone each lookup asked for."""
+    """Pin the clock to NOW and record the zone each "today at the school" lookup asks for; the
+    date still comes from that pinned clock."""
     zones = []
+    class_today = controller._class_today
 
     def todays_date(zone, now=None):
         zones.append(zone)
-        return TODAY
+        return class_today(zone, now)
 
+    monkeypatch.setattr("app.assignments.deadlines.now_utc", lambda: NOW)
     monkeypatch.setattr(controller, "_class_today", todays_date)
     return zones
 
