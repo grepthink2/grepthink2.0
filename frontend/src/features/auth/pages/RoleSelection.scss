@@ -46,9 +46,8 @@
 .error {
   background-color: var(--gt-error-soft);
   color: var(--gt-error-text);
-  // Border alpha (.2) sits below the 0.35 solid-conversion threshold and
-  // isn't a background fill either — left as a bespoke literal.
-  border: 1px solid rgba(220, 38, 38, 0.2);
+  // A faint border of the error red: no --gt-error-* token is this tint.
+  border: 1px solid color-mix(in srgb, var(--gt-error) 20%, transparent);
   border-radius: $border-radius-sm;
   padding: 10px 12px;
   margin-top: $spacing-md;
@@ -64,7 +63,7 @@
   text-align: center;
   font-family: $primary-font;
   font-size: $font-size-base;
-  color: $text-dark;
+  color: var(--gt-text-primary);
   cursor: pointer;
   border: none;
   width: 100%;
@@ -86,12 +85,12 @@
   }
 
   &:hover {
-    background-color: $button-secondary-hover;
+    background-color: var(--gt-border-strong);
     transform: translateY(-2px);
     box-shadow: var(--gt-shadow-hover);
 
     svg {
-      color: $text-dark;
+      color: var(--gt-text-primary);
       transform: scale(1.05);
     }
   }
@@ -100,7 +99,8 @@
     transform: translateY(0);
     // Deliberately smaller than the :hover shadow above (a "press down"
     // pair); no single --gt-shadow-* token sits this close, and matching it
-    // to --gt-shadow-hover would erase the hover/active depth distinction.
+    // to --gt-shadow-hover would erase the hover/active depth distinction, so
+    // it stays a bespoke shadow.
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
   }
 }

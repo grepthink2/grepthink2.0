@@ -35,7 +35,7 @@
   &__error {
     font-family: $primary-font;
     font-size: 14px;
-    color: $error-color;
+    color: var(--gt-error-text);
     background-color: var(--gt-error-soft);
     padding: 12px;
     border-radius: 8px;
@@ -47,8 +47,8 @@
     width: 100%;
     margin-top: 20px;
     padding: 12px;
-    background-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    color: var(--gt-on-primary);
     border: none;
     border-radius: 7px;
     font-family: $primary-font;
