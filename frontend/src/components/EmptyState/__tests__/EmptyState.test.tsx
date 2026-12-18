@@ -97,7 +97,7 @@ describe('EmptyState', () => {
     expect(cssRules('.gt-empty--card')[0].getPropertyValue('min-height')).toBe('176px');
     const [cardWell] = cssRules('.gt-empty--card .gt-empty__icon');
     expect(cardWell.getPropertyValue('width')).toBe('36px');
-    expect(cardWell.getPropertyValue('background')).toBe('var(--gt-surface-sunken)');
+    expect(cardWell.getPropertyValue('background')).toBe('var(--gt-fill-quiet)');
     const [retry] = cssRules('.gt-empty__retry');
     expect(retry.getPropertyValue('padding')).toBe('0px');
     expect(retry.getPropertyValue('font-weight')).toBe('var(--gt-weight-medium)');

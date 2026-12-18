@@ -6,7 +6,7 @@
 .gt-progress__head { display: flex; justify-content: space-between; align-items: baseline; }
 .gt-progress__label { font-size: var(--gt-text-caption); font-weight: var(--gt-weight-medium); color: var(--gt-text-secondary); }
 .gt-progress__pct { font-size: var(--gt-text-caption); color: var(--gt-text-tertiary); font-variant-numeric: tabular-nums; }
-.gt-progress__track { width: 100%; overflow: hidden; border-radius: var(--gt-radius-pill); background-color: var(--gt-surface-sunken); }
+.gt-progress__track { width: 100%; overflow: hidden; border-radius: var(--gt-radius-pill); background-color: var(--gt-fill-quiet); }
 .gt-progress--sm .gt-progress__track { height: 4px; }
 .gt-progress--md .gt-progress__track { height: 8px; }
 .gt-progress--lg .gt-progress__track { height: 12px; }

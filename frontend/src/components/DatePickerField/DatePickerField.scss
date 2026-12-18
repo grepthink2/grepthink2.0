@@ -36,7 +36,7 @@
 .dpf__cal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gt-space-sm); padding-bottom: var(--gt-space-sm); }
 .dpf__cal-title { font-size: 0.9rem; font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
 .dpf__cal-nav { width: 32px; height: 32px; padding: 0; border: none; border-radius: var(--gt-radius-sm); background: transparent; color: var(--gt-text-secondary); font-family: var(--gt-font-sans); font-size: 16px; font-weight: var(--gt-weight-regular); cursor: pointer; transition: background-color var(--gt-transition-fast), color var(--gt-transition-fast); }
-.dpf__cal-nav:hover { background: var(--gt-surface-sunken); color: var(--gt-text-primary); }
+.dpf__cal-nav:hover { background: var(--gt-fill-quiet); color: var(--gt-text-primary); }
 .dpf__cal-nav:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
 .dpf__cal-grid { border-collapse: separate; border-spacing: 2px; margin: -2px; }
 .dpf__cal-grid th, .dpf__cal-grid td { padding: 0; }

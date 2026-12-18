@@ -11,7 +11,7 @@
 }
 .gt-tag--removable { padding-right: 3px; }
 .gt-tag__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gt-tag--neutral { background-color: var(--gt-surface-sunken); color: var(--gt-text-secondary); }
+.gt-tag--neutral { background-color: var(--gt-fill-quiet); color: var(--gt-text-secondary); }
 .gt-tag--green   { background-color: var(--gt-primary-soft); color: var(--gt-success-text); }
 .gt-tag--blue    { background-color: var(--gt-info-soft); color: var(--gt-info-text); }
 .gt-tag__remove {

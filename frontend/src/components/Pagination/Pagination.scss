@@ -30,7 +30,7 @@
   transition: background-color var(--gt-transition-fast), color var(--gt-transition-fast);
 }
 .gt-pagination__nav:hover:not(:disabled),
-.gt-pagination__page:hover:not(.gt-pagination__page--active) { background-color: var(--gt-surface-sunken); color: var(--gt-text-primary); }
+.gt-pagination__page:hover:not(.gt-pagination__page--active) { background-color: var(--gt-fill-quiet); color: var(--gt-text-primary); }
 .gt-pagination__nav:focus-visible,
 .gt-pagination__page:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
 .gt-pagination__nav:disabled { opacity: 0.4; cursor: not-allowed; }

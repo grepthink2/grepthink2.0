@@ -52,7 +52,7 @@ describe('CountBadge', () => {
     expect(box.getPropertyValue('text-transform')).toBe('none');
     expect(box.getPropertyValue('letter-spacing')).toBe('normal');
     expect(box.getPropertyValue('font-style')).toBe('normal');
-    expect(look.getPropertyValue('background')).toBe('var(--gt-surface-sunken)');
+    expect(look.getPropertyValue('background')).toBe('var(--gt-fill-quiet)');
     expect(look.getPropertyValue('color')).toBe('var(--gt-text-secondary)');
   });
 });

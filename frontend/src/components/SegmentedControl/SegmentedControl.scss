@@ -5,7 +5,7 @@
 // otherwise reach this raw button.
 
 /* ── SegmentedControl — same track; sizes to its options (full width on phones) ── */
-.gt-segmented { display: inline-flex; gap: 2px; max-width: 100%; padding: 4px; box-sizing: border-box; border-radius: var(--gt-radius-sm); background: var(--gt-surface-sunken); font-family: var(--gt-font-sans); }
+.gt-segmented { display: inline-flex; gap: 2px; max-width: 100%; padding: 4px; box-sizing: border-box; border-radius: var(--gt-radius-sm); background: var(--gt-fill-quiet); font-family: var(--gt-font-sans); }
 .gt-segmented--full { display: flex; width: 100%; }
 .gt-segmented__option {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
@@ -19,7 +19,7 @@
 .gt-segmented__option:hover:not(:disabled):not(.gt-segmented__option--active) { color: var(--gt-text-primary); }
 .gt-segmented__option:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
 .gt-segmented__option:disabled { opacity: var(--gt-opacity-disabled); cursor: not-allowed; }
-.gt-segmented__option--active { background: var(--gt-surface); color: var(--gt-text-primary); font-weight: var(--gt-weight-semibold); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); } /* theme-constant: the option's faint black lift, the same in both themes; weight and text colour carry the state */
+.gt-segmented__option--active { background: var(--gt-fill-selected); color: var(--gt-text-primary); font-weight: var(--gt-weight-semibold); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); } /* theme-constant: the option's faint black lift, the same in both themes; weight and text colour carry the state */
 .gt-segmented__icon { display: inline-flex; }
 .gt-segmented__count { font-size: 10.5px; font-weight: var(--gt-weight-semibold); color: var(--gt-text-tertiary); font-variant-numeric: tabular-nums; }
 

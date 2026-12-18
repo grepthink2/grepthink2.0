@@ -9,7 +9,7 @@
 }
 /* a badge sits in headings, captions and tabs: it resets their text styles (fold-back 2026-10-22) */
 .gt-badge { text-transform: none; letter-spacing: normal; font-style: normal; }
-.gt-badge--neutral { background-color: var(--gt-surface-sunken); color: var(--gt-text-tertiary); }
+.gt-badge--neutral { background-color: var(--gt-fill-quiet); color: var(--gt-text-tertiary); }
 .gt-badge--success { background-color: var(--gt-success-soft); color: var(--gt-success-text); }
 .gt-badge--warning { background-color: var(--gt-warning-soft); color: var(--gt-warning-text); }
 .gt-badge--error   { background-color: var(--gt-error-soft);   color: var(--gt-error-text); }

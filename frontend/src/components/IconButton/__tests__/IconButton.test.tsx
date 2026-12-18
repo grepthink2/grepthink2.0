@@ -187,7 +187,7 @@ describe('IconButton', () => {
     expect(button).toHaveClass('gt-icon-button--raised', 'gt-icon-button--md');
     expect(button).toHaveAttribute('aria-expanded', 'true');
     const [rest] = cssRules('.gt-icon-button--raised');
-    expect(rest.getPropertyValue('background')).toBe('var(--gt-surface)');
+    expect(rest.getPropertyValue('background')).toBe('var(--gt-surface-raised)');
     expect(rest.getPropertyValue('box-shadow')).toBe('var(--gt-shadow-card)');
     const [open] = cssRules('.gt-icon-button--raised[aria-expanded=true]');
     expect(open.getPropertyValue('background')).toBe('var(--gt-canvas)');

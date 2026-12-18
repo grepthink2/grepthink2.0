@@ -28,7 +28,7 @@
 .gt-stat-card__delta-value { font-variant-numeric: tabular-nums; }
 .gt-stat-card__delta-vs { margin-left: 3px; font-weight: var(--gt-weight-regular); color: var(--gt-text-tertiary); white-space: normal; }
 .gt-stat-card__spark { display: block; flex-shrink: 0; width: 84px; height: 24px; overflow: visible; } /* the end dot's ring sits 3px inside the box at an extreme */
-.gt-stat-card__spark-line { fill: none; stroke: var(--gt-chart-context); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.gt-stat-card__spark-line { fill: none; stroke: var(--gt-chart-context-line); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .gt-stat-card__spark-dot { fill: var(--gt-primary-text); stroke: var(--gt-surface); stroke-width: 2; }
 .gt-stat-card__null { color: var(--gt-text-tertiary); }
 .gt-stat-card__value .gt-skeleton { display: inline-block; width: 64px; height: 22px; }

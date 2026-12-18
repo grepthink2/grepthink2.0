@@ -21,7 +21,7 @@
 
 .gt-button--primary { background: var(--gt-primary); color: var(--gt-on-primary); }
 .gt-button--primary:hover:not(:disabled, [aria-disabled="true"]) { background: var(--gt-primary-hover); }
-.gt-button--secondary { background: var(--gt-surface-sunken); color: var(--gt-text-secondary); }
+.gt-button--secondary { background: var(--gt-fill-quiet); color: var(--gt-text-secondary); }
 .gt-button--secondary:hover:not(:disabled, [aria-disabled="true"]) { background: var(--gt-border); }
 .gt-button--outline { background: var(--gt-surface); border-color: var(--gt-border); color: var(--gt-text-secondary); }
 .gt-button--outline:hover:not(:disabled, [aria-disabled="true"]) { background: var(--gt-surface-muted); border-color: var(--gt-border-strong); }

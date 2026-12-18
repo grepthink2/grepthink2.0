@@ -116,6 +116,10 @@
   --gt-surface-raised:  var(--gt-gray-0);     /* menus, popovers, dialogs, toasts: above the page */
   --gt-surface-inverse: var(--gt-gray-900);   /* the tooltip's fill */
 
+  /* Quiet fills on a surface: borderless, a step off whatever they sit on */
+  --gt-fill-quiet:    var(--gt-gray-100);   /* the secondary button, neutral chips and counts, segment and tab tracks, quiet hovers: 1.16:1 on white */
+  --gt-fill-selected: var(--gt-gray-0);     /* the selected segment or tab, over its quiet track */
+
   /* Text */
   --gt-text-primary:   var(--gt-gray-800);
   --gt-text-secondary: var(--gt-gray-700);
@@ -157,6 +161,8 @@
   --gt-error-hover:  #B91C1C;   /* the danger button's hover */
   --gt-info-soft:    #EAF1FF;
   --gt-info-text:    #1543A8;
+  --gt-success-icon: var(--gt-success);   /* a status icon (a toast's, a destructive row's): the solid itself in light */
+  --gt-error-icon:   var(--gt-error);
 
   /* ---- UCSC accents ---- */
   --gt-purple:    var(--gt-purple-600);         /* ui/ux tag, merged PR chip, chart accent */
@@ -173,7 +179,8 @@
   --gt-chart-2: var(--gt-blue-500);         /* second series: direct messages, in progress */
   --gt-chart-3: var(--gt-purple-600);       /* third series (per-class comparisons) */
   --gt-chart-4: var(--gt-warning);          /* fourth series, only with direct labels */
-  --gt-chart-context: var(--gt-gray-400);   /* de-emphasis: to do, other, the previous range, sparkline history */
+  --gt-chart-context: var(--gt-gray-400);   /* de-emphasis: to do, other, the previous range */
+  --gt-chart-context-line: var(--gt-gray-400);   /* a context series drawn as a thin line: the sparkline's history */
   --gt-chart-grid: var(--gt-gray-200);      /* hairline gridlines */
   --gt-chart-axis: var(--gt-gray-400);      /* axis lines and the crosshair */
   --gt-chart-early: var(--gt-green-300);    /* timeliness "early": a lighter step of the on-time ramp */
@@ -204,6 +211,11 @@
   --gt-surface-sunken:  var(--gt-night-900);
   --gt-surface-raised:  var(--gt-night-750);   /* shadows barely show on dark: raised surfaces step lighter */
   --gt-surface-inverse: var(--gt-night-50);
+
+  /* Quiet fills: translucent white, so they step lighter than any surface under them (a sunken
+     fill would sit 1.08:1 below the card) */
+  --gt-fill-quiet:    rgba(255, 255, 255, 0.06);   /* 1.19:1 on a card, 1.21:1 raised, 1.16:1 on the canvas */
+  --gt-fill-selected: rgba(255, 255, 255, 0.1);    /* over its quiet track: 1.37:1 lighter, on a card or raised */
 
   /* Text */
   --gt-text-primary:   var(--gt-night-50);    /* 13.9:1 on a card, 11.7:1 raised */
@@ -246,6 +258,8 @@
   --gt-error-hover:  #B91C1C;
   --gt-info-soft:    #1D2D4C;
   --gt-info-text:    var(--gt-blue-200);    /* 7.7:1 on its soft */
+  --gt-success-icon: var(--gt-green-300);   /* the solids are under 3:1 raised: 6.0:1 raised, 5.0:1 on a quiet fill raised */
+  --gt-error-icon:   var(--gt-red-300);     /* 6.4:1 raised, 6.2:1 on its soft, 5.3:1 on a quiet fill raised */
 
   /* ---- UCSC accents ---- */
   --gt-purple:      var(--gt-purple-300);   /* 6.2:1 on its soft */
@@ -263,6 +277,7 @@
   --gt-chart-3: var(--gt-purple-400);
   --gt-chart-4: var(--gt-amber-400);
   --gt-chart-context: var(--gt-night-500);
+  --gt-chart-context-line: var(--gt-night-400);   /* 4.3:1 on a card, where night-500 is 2.4:1 */
   --gt-chart-grid: var(--gt-night-700);
   --gt-chart-axis: var(--gt-night-500);
   --gt-chart-early: var(--gt-green-200);

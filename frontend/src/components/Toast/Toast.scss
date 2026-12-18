@@ -19,9 +19,9 @@
   animation: gt-toast-rise-in 0.25s ease-out;
 }
 .gt-toast--success { border-left-color: var(--gt-success); }
-.gt-toast--success .gt-toast__icon { color: var(--gt-success); }
+.gt-toast--success .gt-toast__icon { color: var(--gt-success-icon); }
 .gt-toast--error { border-left-color: var(--gt-error); }
-.gt-toast--error .gt-toast__icon { color: var(--gt-error); }
+.gt-toast--error .gt-toast__icon { color: var(--gt-error-icon); }
 .gt-toast--info { border-left-color: var(--gt-info); }
 .gt-toast--info .gt-toast__icon { color: var(--gt-info); }
 .gt-toast--leaving { animation: gt-fade-out 0.15s ease-out forwards; }
