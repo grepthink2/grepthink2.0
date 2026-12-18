@@ -1,7 +1,7 @@
 @use '@styles/index.scss' as *;
 
 // The owner role-icon/role-badge amber (#f59e0b, #b45309) further down
-// predates the --gt-* design-token system; left as-is rather than churned as
+// predates the --gt-* design-token system; left as raw hex rather than churned as
 // a side effect of wiring the adherence lint.
 
 // The sheet, header, ×, body scrolling and footer chrome are the shared Modal's (components/Modal), and

@@ -3,7 +3,8 @@
 // Local tokens shared by components on the Assign page. Most of these are
 // near/byte-exact matches to shared --gt-* tokens and were converted;
 // $assign-muted-text/$assign-subtle-text are Tailwind-adjacent grays with a
-// blue tint (~15-20 units off the nearest --gt-gray step) and stay local.
+// blue tint (~15-20 units off the nearest --gt-gray step): no close --gt-*
+// equivalent, so they stay local as raw hex.
 $assign-card-bg: $white;
 $assign-card-border: var(--gt-gray-200);
 $assign-surface-bg: var(--gt-gray-50);

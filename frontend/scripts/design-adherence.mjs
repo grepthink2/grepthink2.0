@@ -13,59 +13,18 @@
  *      README.md or <Folder>.preview.tsx, a preview whose meta breaks the contract, or a guide whose
  *      examples its preview does not hold (design-system/kitDocs.mjs).
  *
- * SCOPE of the hex scan (read before trusting a clean run): this scanner matches only bare
- * `#hex`/`#rrggbb`/`#rrggbbaa` literals. It does NOT scan `rgba()`/`rgb()`/
- * `hsl()`/`hsla()` literals — as of this writing 51 files under src/ contain
- * at least one. Extending coverage to those is real, separate work: it needs
- * its own ledger sweep (most `rgba($sass-var, alpha)` calls are legitimate
- * soft-fill math on an already-tokenized color and shouldn't be flagged, but
- * plenty of literal `rgba(r, g, b, a)` calls are exactly the same kind of
- * non-token color this script exists to catch) — tracked as a possible
- * follow-up, not attempted here.
- *
- * These three checks are the whole `lint:design` gate. An oxlint half was vendored
- * briefly and removed by the final branch review: the only rules oxlint could
- * actually run (`no-restricted-imports` on DS-component paths, an empty
- * `forbid-elements`) matched zero files in this repo — the globs referenced a
- * component layout (`components/primitives/**` etc.) that doesn't exist here.
- * If/when the DS component package is vendored in, resurrect that half from
- * commit 26083fb with real paths.
- *
- * Origin: the GrepThink Design System export ships `_adherence.oxlintrc.json`,
- * an oxlint config whose real substance — a `no-restricted-syntax` block with
- * ~88 selectors (raw hex/px/font-family literals, plus per-component JSX
- * prop/enum shape checks for the DS's own React components) — turns out not
- * to run at all: oxlint 1.76 doesn't implement `no-restricted-syntax`
- * (confirmed empirically: `oxlint -c` refuses to load a config referencing
- * it, "Rule 'no-restricted-syntax' not found in plugin 'eslint'"). oxlint
- * also can't parse .scss in the first place, which is where nearly every
- * color literal in this codebase actually lives — the DS's own JSX
- * components aren't imported anywhere in this repo yet, so the prop/enum
- * portion of that rule would be pure noise (and would false-positive on
- * this codebase's unrelated local components that happen to share names,
- * e.g. the file-scoped `Avatar` helpers in FinalReviews.tsx/FinalReviewDetail
- * .tsx/TeamMeetingCard.tsx, which take a `name`/`email`/`size` shape with no
- * relation to the DS's `Avatar`).
- *
- * What's genuinely usable from that config (restricted imports of DS
- * component internals, forbidden elements) matched nothing here and was
- * dropped, as above; the repo's own lint config, frontend/.oxlintrc.json, is
- * unrelated to it. This script
- * reimplements the one part of the config's *intent* that actually has bite
- * in this codebase: catching raw hex color literals that bypass the
- * `--gt-*` design-token layer, across the stylesheet layer (.scss/.css) and
- * the handful of TS/TSX call sites that hardcode chart/decorative colors
- * (oxlint's own literal-value check can't run either, per above, so this
- * covers the JS/TS side too, not only CSS).
+ * The hex scan reads the code of every .scss, .css, .ts and .tsx file under src/ (comments
+ * blanked, string literals kept) and matches only `#rgb`, `#rgba`, `#rrggbb` and `#rrggbbaa`
+ * literals. A colour written in numbers inside `rgb()`, `rgba()`, `hsl()` or `hsla()` passes it
+ * unread; a hex inside one, as in `rgba(#616161, 0.12)`, is still read.
  *
  * A hex literal is allowed when:
  *   - it lives in a token-definition file (the source of truth FOR the
  *     `--gt-*` layer must contain literal hex — that's not a violation), or
- *   - the file carries a documenting comment block using this codebase's
- *     existing "E1 ledger" convention (comments containing words like
- *     "bespoke", "legacy palette", "left as raw hex", "pinned", "verbatim",
- *     "predates the design-token"). Presence of the marker anywhere in the
- *     file's comments allowlists every hex literal in that file — matching
+ *   - the file's comments carry a ledger marker: a colour-specific phrase from LEDGER_MARKERS
+ *     (hexLedger.mjs) such as "bespoke", "left as raw hex", "no close --gt-* equivalent" or
+ *     "kept verbatim from the design". One marker anywhere in the file's comments allowlists
+ *     every hex literal in that file — matching
  *     how this codebase actually documents an exception today: one
  *     comment block per file/section explaining the family (e.g. "these
  *     *-bg values are a bespoke shade, left as raw hex"), not a citation of
@@ -89,6 +48,7 @@ import {
   ownedClasses,
   splitCodeAndComments,
 } from './ownership.mjs';
+import { hasLedgerMarker } from './hexLedger.mjs';
 import { checkNames } from './names.mjs';
 import { checkKitDocs } from './design-system/kitDocs.mjs';
 
@@ -109,36 +69,6 @@ const DEFINITION_FILES = new Set([
   'src/styles/tokens/spacing.css',
   'src/styles/tokens/typography.css',
 ]);
-
-// Vocabulary this codebase already uses (see `git log --oneline -30` /
-// the "token sweep" commits) to document a deliberately-kept non-token
-// color inline. Anything matching one of these, anywhere in a file's
-// comments, marks that file as having a reviewed ledger.
-//
-// NOTE on 'pinned': deliberately NOT a bare word. "pinned" shows up in
-// plenty of innocent, color-unrelated prose (position/scheduling language
-// like "pinned to the top" in Header.tsx, "pinned to the viewport bottom"
-// in Messages.scss, "Pinned to America/Los_Angeles" in reviewDates.ts,
-// "pinned to 11:59 PM PST" in StudentHomeDashboard.tsx) — and since
-// allowlisting is file-scoped, a bare 'pinned' match would clear every hex
-// literal in a file for a reason that has nothing to do with color. Only
-// the specific phrases below count.
-const LEDGER_MARKERS = [
-  'bespoke',
-  'legacy palette',
-  'left as', // "left as-is" / "left as raw hex" / "left as the raw hex" / ...
-  'leave as-is',
-  'not tokeniz', // tokenized / tokenised
-  'no --gt-* equivalent',
-  'no close --gt-*',
-  'no gt-* equivalent',
-  'predates the design-token',
-  'pinned literal',
-  'pinned hex',
-  'verbatim', // covers "kept verbatim" too
-  'kept literal',
-  'stay local',
-];
 
 // Known `#NNN`-shaped substrings that are not color literals — tracked
 // explicitly (file + exact snippet) rather than loosened in the regex, so
@@ -186,16 +116,7 @@ for (const abs of files) {
   const { code, comments } = splitCodeAndComments(text, { script: /\.tsx?$/.test(rel) });
   const falsePositives = NON_COLOR_FALSE_POSITIVES.filter((fp) => fp.file === rel);
 
-  // Normalize away line-wrapping before matching markers: a wrapped JSDoc/
-  // block comment like `...distinct — left\n * as-is rather...` must still
-  // read as "left as-is", not have the phrase split across the `\n * `
-  // continuation prefix. Collapse leading `//`/`*` line-continuation noise
-  // and all whitespace runs (including newlines) to a single space.
-  const commentsLower = comments
-    .toLowerCase()
-    .replace(/^[ \t]*[/*]+[ \t]*/gm, ' ')
-    .replace(/\s+/g, ' ');
-  const hasLedger = LEDGER_MARKERS.some((m) => commentsLower.includes(m));
+  const hasLedger = hasLedgerMarker(comments);
   if (hasLedger) ledgerFileCount++;
 
   HEX_RE.lastIndex = 0;
@@ -305,8 +226,8 @@ if (violations.length === 0) {
   }
   console.error(
     '\nUse a --gt-* design token via var(...) instead. If this is a deliberate, already-reviewed ' +
-      'exception, document it with a comment in the file (see existing "bespoke" / "legacy palette" ' +
-      '/ "left as raw hex" comments for the convention) rather than adding it here.'
+      'exception, document it with a comment in the file that uses one of the colour-specific ' +
+      'phrases in LEDGER_MARKERS (scripts/hexLedger.mjs), such as "bespoke" or "left as raw hex".'
   );
 }
 

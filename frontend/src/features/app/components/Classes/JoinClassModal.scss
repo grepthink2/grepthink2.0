@@ -88,7 +88,7 @@
     padding: 0.75rem;
     background-color: var(--gt-success-soft);
     // border/text are a generic Material green, not our brand green
-    // (--gt-success is #018156); visually distinct enough to leave as-is.
+    // (--gt-success is #018156); visually distinct enough to be left as raw hex.
     border: 1px solid #4caf50;
     border-radius: 6px;
     color: #2e7d32;
