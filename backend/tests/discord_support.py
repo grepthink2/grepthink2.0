@@ -1,9 +1,12 @@
-"""Shared pieces of the Discord tests: ids, a mocked Discord, and connection rows.
+"""Shared pieces of the Discord tests: ids, a clock, a mocked Discord, connection rows and queued
+posts.
 
 Discord is always an ``httpx.MockTransport`` here: no test reaches the network.
 """
 
 from __future__ import annotations
+
+from datetime import UTC, datetime
 
 import httpx
 
@@ -19,6 +22,12 @@ CLASS = "c0000000-0000-0000-0000-000000000001"
 P1 = "d0000000-0000-0000-0000-000000000001"
 P2 = "d0000000-0000-0000-0000-000000000002"
 NO_SUCH_PROJECT = "d0000000-0000-0000-0000-00000000dead"
+SLOT = "e0000000-0000-0000-0000-000000000001"  # P1's weekly TA meeting
+
+NOW = datetime(2026, 11, 10, 22, 5, tzinfo=UTC)  # Tue 2:05 PM at a school on UTC-8
+START = "2026-11-10T23:00:00+00:00"  # P1's TA meeting, Tue 3 PM there
+APP = "https://app.example.org"
+ZOOM = "https://ucsc.zoom.us/j/1"
 
 GUILD = "3300000000000000003"
 CHANNEL = "2200000000000000002"
@@ -48,6 +57,44 @@ def connection(project_id: str = P1, **fields) -> dict:
         "broken_at": None,
         "created_at": "2026-10-01T17:00:00+00:00",
         **fields,
+    }
+
+
+def post_payload(**fields) -> dict:
+    """An hour-before payload for P1's TA meeting."""
+    return {
+        "which": "hour",
+        "title": "TA meeting",
+        "starts_at": START,
+        "location": "E2-506",
+        "zoom_url": ZOOM,
+        "link": f"{APP}/app/projects/{P1}",
+        "source": {"id": SLOT, "day_of_week": "tuesday", "start_time": "15:00:00"},
+        **fields,
+    }
+
+
+_post_ids = iter(range(1, 10_000))
+
+
+def post(project_id: str = P1, kind: str = "ta_meeting", **columns) -> dict:
+    """A ``discord_posts`` row: P1's TA meeting an hour ahead, due and pending, unless told."""
+    n = next(_post_ids)
+    return {
+        "id": f"00000000-0000-0000-0000-{n:012d}",
+        "project_id": project_id,
+        "kind": kind,
+        "dedupe_key": f"{kind}:{project_id}:{n}",
+        "payload": post_payload(),
+        "due_at": "2026-11-10T22:00:00+00:00",
+        "expires_at": START,
+        "status": "pending",
+        "locked_until": None,
+        "attempts": 0,
+        "last_error": None,
+        "sent_at": None,
+        "created_at": "2026-11-10T21:50:00+00:00",
+        **columns,
     }
 
 
