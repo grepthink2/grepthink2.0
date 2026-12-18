@@ -62,13 +62,37 @@ describe('AuthConfirm', () => {
     expect(api.createUser).not.toHaveBeenCalled();
   });
 
-  it("shows Supabase's error for a link it refuses", async () => {
+  it('sends a link of another type to the app, not the reset form', async () => {
+    renderAt('/auth/confirm?token_hash=abc&type=magiclink');
+
+    expect(await screen.findByText('the app home')).toBeInTheDocument();
+  });
+
+  it('follows next for a recovery link', async () => {
+    renderAt('/auth/confirm?token_hash=abc&type=recovery&next=/elsewhere');
+
+    expect(await screen.findByText('somewhere else')).toBeInTheDocument();
+  });
+
+  it("shows Supabase's error and offers a new reset link for a refused recovery link", async () => {
+    supabase.auth.verifyOtp.mockResolvedValue({ data: {}, error: { message: 'Token has expired' } });
+
+    renderAt('/auth/confirm?token_hash=abc&type=recovery');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Token has expired');
+    expect(screen.getByRole('button', { name: 'Request a new reset link' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back to login' })).toBeInTheDocument();
+  });
+
+  it('offers to log in, not a reset link, for a refused email change link', async () => {
     supabase.auth.verifyOtp.mockResolvedValue({ data: {}, error: { message: 'Token has expired' } });
 
     renderAt('/auth/confirm?token_hash=abc&type=email_change');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Token has expired');
-    expect(screen.getByRole('button', { name: 'Request a new reset link' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Request a new reset link' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign up again' })).not.toBeInTheDocument();
   });
 });
 

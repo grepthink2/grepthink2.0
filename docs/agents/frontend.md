@@ -67,7 +67,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   non-modal dialog in the kit's Popover, and a sheet under the header on phones; its rows' keyboard and
   focus rules are in `NotificationsPanel.tsx`.
 - **Links from emails open from a fresh sign-in.** `ProtectedRoute` sends a signed-out reader through
-  `/login` and back. `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and
+  `/login` and back, its query string and hash included (a password login only: a Google sign-in
+  lands on Home, since `lib/returnTo.ts` remembers only the consent page). `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and
   selects its class (`AssignmentDetail`), so the class route guard lets that path through whatever class
   is selected and the page holds itself to the class's students and TAs. `/app/settings/<section>` (an
   email's "Email settings") is a lazy route that goes Home and calls `openSettings`: lazy, so the shell

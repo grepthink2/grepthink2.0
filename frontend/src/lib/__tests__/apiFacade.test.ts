@@ -65,6 +65,7 @@ const METHODS = [
   'cancelJoinRequest',
   'cancelTeamInvite',
   'checkEmail',
+  'checkUserExists',
   'confirmUnsubscribe',
   'createAssignment',
   'createClass',
