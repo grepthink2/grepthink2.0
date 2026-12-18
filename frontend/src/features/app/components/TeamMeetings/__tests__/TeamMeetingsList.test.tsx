@@ -104,7 +104,7 @@ describe('TeamMeetingsList — the Meetings tab', () => {
     renderManage({ onCreate });
 
     expect(screen.getByText('No team meetings yet')).toBeInTheDocument();
-    // Until the schedule and the calendar feed ship, the project page is where the team sees them.
+    // The empty state's hint.
     expect(
       screen.getByText('A design review, sprint planning, a sponsor demo — everyone on the team sees them on the project page.'),
     ).toBeInTheDocument();
