@@ -31,6 +31,7 @@ from app.mcp.auth import auth_settings
 from app.mcp.controller import FillRejected
 from app.mcp.models import FillBoardRequest, NewSprint, NewStory
 from app.mcp.oauth import OAuthProvider
+from app.scrum.controller import MOVE_IN_STORIES
 
 INSTRUCTIONS = """GrepThink is where UCSC CSE 115 teams run their projects. These tools fill a team's
 scrum board from the plan the student gives you (a scrum doc, backlog, sprint plan or notes,
@@ -98,8 +99,8 @@ async def _run(fn, /, **kwargs):
     description="""The GrepThink projects (teams) the signed-in student is a member of, with their class.
 
 Call it first: each entry's project_id is what get_board_context and fill_board take, and name,
-class_name, course_code, term and year tell one project from another. It lists team memberships
-only, so class staff who are on no team get an empty list.""",
+class_name, term and year tell one project from another. It lists team memberships only, so class
+staff who are on no team get an empty list.""",
 )
 async def list_my_projects() -> list[dict[str, Any]]:
     user_id, _ = _caller()
@@ -109,13 +110,14 @@ async def list_my_projects() -> list[dict[str, Any]]:
 @mcp.tool(
     title="Read a board's rules and contents",
     annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
-    description="""Everything needed to draft items for a project's scrum board. Call it before drafting.
+    description=f"""Everything needed to draft items for a project's scrum board. Call it before drafting.
 
 The board's model: stories hold tasks. A story is a user-facing outcome; describe it as
 "As a <user>, I want <goal> so that <reason>", in markdown. On the board a story's acceptance
 criteria are a list of their own (existing[].acceptance_criteria). fill_board can't set that list
 yet, so for now give a new story its acceptance criteria in its description, after that sentence.
-Tasks are the concrete work to deliver it, each small enough for one person in at most 15 hours.
+Tasks are the concrete work to deliver it, each small enough for one person in at most
+{controller.HOURS_MAX} hours.
 - points: only values in allowed_points (the project's estimate_scale). A story's points should
   equal the sum of its tasks' points. The burnup chart counts its tasks' points or hours, never a
   story's, so give every story at least one task: a single card from another tool becomes a story
@@ -126,8 +128,9 @@ Tasks are the concrete work to deliver it, each small enough for one person in a
   by role.
 - sprints: existing sprints have an id and a status; stories can join planned or active ones,
   and finished ones too while import_window_open is true.
-- import_window_open: true while the board holds 3 or fewer stories that weren't imported. Only
-  then can tasks arrive as in_progress or done. Stories imported earlier don't close it.
+- import_window_open: true while the board holds {MOVE_IN_STORIES} or fewer stories that weren't
+  imported. Only then can tasks arrive as in_progress or done. Stories imported earlier don't
+  close it.
 - sprint_rules: new sprints must fall between first_day and last_day, and a class with
   max_sprints allows only new_sprints_allowed more.
 - limits: the longest title, description_md and sprint name, in characters, and how many sprints,

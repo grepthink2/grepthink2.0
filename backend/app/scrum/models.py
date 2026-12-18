@@ -32,6 +32,11 @@ ESTIMATE_SCALES: dict[str, list[int]] = {
     "exponential": [1, 2, 4, 8, 16, 32],
     "fibonacci": [1, 2, 3, 5, 8, 13],
 }
+#: The scale of a project whose row carries none, the same as the column's default
+#: (projects.estimate_scale NOT NULL DEFAULT 'fibonacci'). The board's AI draft and the connector
+#: both read a row's scale as ``row.get("estimate_scale") or DEFAULT_ESTIMATE_SCALE``, so they
+#: never disagree.
+DEFAULT_ESTIMATE_SCALE = "fibonacci"
 #: A story holds at most this many acceptance criteria (the database's
 #: user_stories_criteria_valid caps it too), each 1 to CRITERION_MAX characters once trimmed.
 CRITERIA_MAX = 20
@@ -56,8 +61,9 @@ class CreateSprintRequest(BaseModel):
 
 
 class UpdateSprintRequest(BaseModel):
-    """No ``status``: it follows the dates (spec D22). Unknown fields are ignored, so a status
-    an older client still sends is dropped silently."""
+    """No ``status``: it follows the dates (D22 of
+    docs/superpowers/specs/2026-10-22-sprint-plan-docs-design.md). Unknown fields are ignored, so
+    a status an older client still sends is dropped silently."""
 
     name: str | None = Field(None, min_length=1, max_length=80)
     starts_at: date | None = None
@@ -274,9 +280,10 @@ class BoardProject(BaseModel):
 
 
 class BurnupOut(BaseModel):
-    """The burnup in ``unit`` (spec D21). ``units_available`` are the units the selected sprint
-    can draw: points only when every task in it has points, hours always. ``tasks_without_points``
-    counts the sprint's tasks that keep it from points."""
+    """The burnup in ``unit`` (D21 of
+    docs/superpowers/specs/2026-10-22-sprint-plan-docs-design.md). ``units_available`` are the
+    units the selected sprint can draw: points only when every task in it has points, hours
+    always. ``tasks_without_points`` counts the sprint's tasks that keep it from points."""
 
     unit: BurnupUnit
     units_available: list[BurnupUnit]

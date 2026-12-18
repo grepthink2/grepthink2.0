@@ -16,8 +16,15 @@ import pytest
 from app.core.errors import DatabaseConflictError
 from app.mcp import controller
 from app.mcp.controller import BOARD_CHANGED, FillRejected
+from tests.mcp_support import (
+    SPRINT_DONE,
+    SPRINT_PLANNED,
+    fill_request,
+    hand_made,
+    mcp_db,
+    run_fill,
+)
 from tests.scrum_support import PID, UID, pin_clock, pin_today
-from tests.test_mcp_controller import SPRINT_DONE, SPRINT_PLANNED, _db, _fill, _req, hand_made
 
 #: The board's school keeps UTC-8 all year (an ``Etc/GMT`` name inverts the sign).
 SCHOOL = ZoneInfo("Etc/GMT+8")
@@ -72,11 +79,11 @@ def _dates_and_open_work(warnings: list[str]) -> list[str]:
 def test_the_window_is_open_while_three_stories_or_fewer_were_not_imported(
     monkeypatch, stories, is_open
 ):
-    fake = _db(monkeypatch, user_stories=stories, tasks=[])
+    fake = mcp_db(monkeypatch, user_stories=stories, tasks=[])
     pin_today(monkeypatch, TODAY)
 
     context = controller.board_context(project_id=PID, user_id=UID)
-    _fill(_req(**_stories({"title": "New"})))
+    run_fill(fill_request(**_stories({"title": "New"})))
 
     assert context["import_window_open"] is is_open
     assert bool(_sent(fake)[0]["imported_at"]) is is_open
@@ -85,11 +92,11 @@ def test_the_window_is_open_while_three_stories_or_fewer_were_not_imported(
 
 def test_a_second_batch_stays_in_the_window_after_a_large_first_one(monkeypatch):
     imported = [{**s, "imported_at": _noon(26)} for s in hand_made(60)]
-    fake = _db(monkeypatch, user_stories=imported, tasks=[])
+    fake = mcp_db(monkeypatch, user_stories=imported, tasks=[])
     pin_today(monkeypatch, TODAY)
 
-    _fill(
-        _req(
+    run_fill(
+        fill_request(
             **_stories(
                 {
                     "title": "More",
@@ -136,11 +143,11 @@ def test_a_second_batch_stays_in_the_window_after_a_large_first_one(monkeypatch)
     ],
 )
 def test_past_the_window_finished_work_is_refused_and_says_why(monkeypatch, batch, error):
-    fake = _db(monkeypatch, user_stories=hand_made(4), tasks=[])
+    fake = mcp_db(monkeypatch, user_stories=hand_made(4), tasks=[])
     pin_today(monkeypatch, TODAY)
 
     with pytest.raises(FillRejected) as exc:
-        _fill(_req(**batch))
+        run_fill(fill_request(**batch))
 
     assert exc.value.errors == [error]
     assert fake.fill_calls == []
@@ -150,9 +157,9 @@ def test_past_the_window_finished_work_is_refused_and_says_why(monkeypatch, batc
 
 
 def test_tasks_arrive_with_their_status_and_the_day_their_move_is_dated(monkeypatch):
-    fake = _db(monkeypatch)
+    fake = mcp_db(monkeypatch)
     pin_today(monkeypatch, TODAY)
-    req = _req(
+    req = fill_request(
         **_stories(
             {
                 "title": "Finished work",
@@ -169,7 +176,7 @@ def test_tasks_arrive_with_their_status_and_the_day_their_move_is_dated(monkeypa
         )
     )
 
-    result = _fill(req)
+    result = run_fill(req)
 
     sent = _sent(fake)[0]["tasks"]
     json.dumps(fake.fill_calls[-1])  # PostgREST serializes this; the test double doesn't
@@ -202,12 +209,12 @@ def test_tasks_arrive_with_their_status_and_the_day_their_move_is_dated(monkeypa
 
 
 def test_a_task_done_today_is_never_dated_in_the_future(monkeypatch):
-    fake = _db(monkeypatch)
+    fake = mcp_db(monkeypatch)
     morning = datetime(2026, 10, 27, 9, tzinfo=SCHOOL)
     pin_clock(monkeypatch, morning)
 
-    result = _fill(
-        _req(
+    result = run_fill(
+        fill_request(
             **_stories(
                 {
                     "title": "This morning",
@@ -269,11 +276,11 @@ def test_a_task_done_today_is_never_dated_in_the_future(monkeypatch):
     ],
 )
 def test_done_work_that_cant_be_placed_is_refused(monkeypatch, batch, error):
-    fake = _db(monkeypatch)
+    fake = mcp_db(monkeypatch)
     pin_today(monkeypatch, TODAY)
 
     with pytest.raises(FillRejected) as exc:
-        _fill(_req(**batch))
+        run_fill(fill_request(**batch))
 
     assert exc.value.errors == [error]
     assert fake.fill_calls == []
@@ -326,12 +333,12 @@ def _existing_work() -> dict:
 
 
 def test_a_finished_sprint_is_rebuilt_flat_with_completed_on_the_done_days(monkeypatch):
-    fake = _db(monkeypatch, **_existing_work())
+    fake = mcp_db(monkeypatch, **_existing_work())
     pin_today(monkeypatch, TODAY)
     before = fake.executes
 
-    _fill(
-        _req(
+    run_fill(
+        fill_request(
             **_stories(
                 {
                     "title": "Imported",
@@ -370,30 +377,30 @@ def test_a_finished_sprint_is_rebuilt_flat_with_completed_on_the_done_days(monke
 
 def test_rows_carry_the_counters_they_were_computed_from(monkeypatch):
     counters = [{"project_id": PID, "story_seq": 7, "task_seq": 21}]
-    fake = _db(monkeypatch, scrum_counters=counters)
+    fake = mcp_db(monkeypatch, scrum_counters=counters)
     pin_today(monkeypatch, TODAY)
 
-    _fill(_req(**_stories({"title": "Now", "sprint": SPRINT_PLANNED})))
+    run_fill(fill_request(**_stories({"title": "Now", "sprint": SPRINT_PLANNED})))
 
     params = fake.fill_calls[-1]
     assert (params["p_expected_story_seq"], params["p_expected_task_seq"]) == (7, 21)
 
 
 def test_a_board_with_no_counters_yet_expects_zero(monkeypatch):
-    fake = _db(monkeypatch, scrum_counters=[])
+    fake = mcp_db(monkeypatch, scrum_counters=[])
     pin_today(monkeypatch, TODAY)
 
-    _fill(_req(**_stories({"title": "Now", "sprint": SPRINT_PLANNED})))
+    run_fill(fill_request(**_stories({"title": "Now", "sprint": SPRINT_PLANNED})))
 
     params = fake.fill_calls[-1]
     assert (params["p_expected_story_seq"], params["p_expected_task_seq"]) == (0, 0)
 
 
 def test_a_batch_with_no_rows_expects_nothing(monkeypatch):
-    fake = _db(monkeypatch)
+    fake = mcp_db(monkeypatch)
     pin_today(monkeypatch, TODAY)
 
-    _fill(_req(**_stories({"title": "Backlog"})))
+    run_fill(fill_request(**_stories({"title": "Backlog"})))
 
     params = fake.fill_calls[-1]
     assert (params["p_expected_story_seq"], params["p_expected_task_seq"]) == (None, None)
@@ -403,11 +410,11 @@ def test_another_batch_reaching_the_board_first_is_a_refusal_the_assistant_can_a
     def beaten(_params):
         raise DatabaseConflictError(operation="write", target="scrum_fill_board", pg_code="23505")
 
-    _db(monkeypatch, fill=beaten)
+    mcp_db(monkeypatch, fill=beaten)
     pin_today(monkeypatch, TODAY)
 
     with pytest.raises(FillRejected) as exc:
-        _fill(_req(**_stories({"title": "Now", "sprint": SPRINT_PLANNED})))
+        run_fill(fill_request(**_stories({"title": "Now", "sprint": SPRINT_PLANNED})))
 
     assert exc.value.errors == [BOARD_CHANGED]
 
@@ -417,10 +424,10 @@ def test_work_finished_after_a_sprint_ended_counts_only_on_todays_row(monkeypatc
     work["task_moves"] = [
         {"task_id": "t2", "to_status": "done", "moved_at": "2026-10-25T19:00:00Z"}  # after its end
     ]
-    fake = _db(monkeypatch, **work)
+    fake = mcp_db(monkeypatch, **work)
     pin_today(monkeypatch, TODAY)
 
-    _fill(_req(**_stories({"title": "Imported", "sprint": SPRINT_DONE})))
+    run_fill(fill_request(**_stories({"title": "Imported", "sprint": SPRINT_DONE})))
 
     rows = {r["day"]: r["completed_points"] for r in fake.fill_calls[-1]["p_burnup"]}
     assert rows["2026-10-23"] == 0
@@ -429,13 +436,13 @@ def test_work_finished_after_a_sprint_ended_counts_only_on_todays_row(monkeypatc
 
 
 def test_one_batch_rebuilds_a_started_sprint_and_snapshots_one_that_has_not(monkeypatch):
-    fake = _db(monkeypatch)
+    fake = mcp_db(monkeypatch)
     pin_today(
         monkeypatch, date(2026, 10, 20)
     )  # Sprint 0 is running, and Sprint 1 starts on the 26th
 
-    _fill(
-        _req(
+    run_fill(
+        fill_request(
             **_stories(
                 {"title": "Running", "sprint": SPRINT_DONE},
                 {"title": "Ahead", "sprint": SPRINT_PLANNED},
@@ -448,23 +455,23 @@ def test_one_batch_rebuilds_a_started_sprint_and_snapshots_one_that_has_not(monk
 
 
 def test_a_new_sprint_needs_a_ref(monkeypatch):
-    fake = _db(monkeypatch)
+    fake = mcp_db(monkeypatch)
     pin_today(monkeypatch, TODAY)
     sprint = {"ref": "", "name": "Past", "starts_at": "2026-10-01", "ends_at": "2026-10-02"}
 
     with pytest.raises(FillRejected) as exc:
-        _fill(_req(sprints=[sprint], stories=[]))
+        run_fill(fill_request(sprints=[sprint], stories=[]))
 
     assert exc.value.errors == ["sprints[0].ref: must not be empty"]
     assert fake.fill_calls == []
 
 
 def test_a_running_sprint_is_rebuilt_up_to_today(monkeypatch):
-    fake = _db(monkeypatch)
+    fake = mcp_db(monkeypatch)
     pin_today(monkeypatch, TODAY)
 
-    _fill(
-        _req(
+    run_fill(
+        fill_request(
             **_stories(
                 {
                     "title": "Now",
@@ -485,11 +492,11 @@ def test_a_running_sprint_is_rebuilt_up_to_today(monkeypatch):
 
 
 def test_a_new_finished_sprint_is_rebuilt_by_its_ref(monkeypatch):
-    fake = _db(monkeypatch)
+    fake = mcp_db(monkeypatch)
     pin_today(monkeypatch, TODAY)
 
-    _fill(
-        _req(
+    run_fill(
+        fill_request(
             sprints=[
                 {"ref": "x", "name": "Past", "starts_at": "2026-10-01", "ends_at": "2026-10-02"}
             ],
@@ -525,11 +532,11 @@ def test_a_new_finished_sprint_is_rebuilt_by_its_ref(monkeypatch):
 
 
 def test_a_sprint_that_hasnt_started_keeps_its_snapshot_and_needs_no_rows(monkeypatch):
-    fake = _db(monkeypatch)
+    fake = mcp_db(monkeypatch)
     pin_today(monkeypatch, date(2026, 10, 20))  # Sprint 1 starts on the 26th
     before = fake.executes
 
-    _fill(_req(**_stories({"title": "Ahead", "sprint": SPRINT_PLANNED})))
+    run_fill(fill_request(**_stories({"title": "Ahead", "sprint": SPRINT_PLANNED})))
 
     assert fake.fill_calls[-1]["p_burnup"] == []
     assert _sent(fake)[0]["imported_at"]  # the stories still count as imported
