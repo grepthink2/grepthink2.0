@@ -307,8 +307,9 @@ Settings, Login and sign-up. Any difference is either on §8.2's list or a bug.
 | Dark text | 8 uses of `$text-dark` | `#212B36` → `#303030` (`--gt-text-primary`) |
 | Disabled and secondary-hover greys | 14 uses of `$disabled-bg`, `$button-secondary-hover` | `#CCCCCC` → `#BDBDBD` (`--gt-border-strong`) |
 
-Amendment A adds the ten colour-maths lines. The pull request lists each changed declaration. Any other light
-change found on the way stops the build and goes to the maintainer.
+Amendment A adds the ten colour-maths lines, and amendment D the features' red and blue text. The pull request
+lists each changed declaration. Any other light change found on the way stops the build and goes to the
+maintainer.
 
 ## 9. The lint rule
 
@@ -478,3 +479,15 @@ Re-run on `beta` at `2a023cb6` on 2026-12-17, from `frontend/src`, over the file
 - **2026-12-17, C. No theme selectors in feature stylesheets.** §9's rule also fails on a `[data-theme` selector in a
   `.scss` or `.css` file under `features/`, except `features/landing/`. A colour that must differ in dark comes from
   a token, so each theme's values stay in the token files; a token this spec lacks is a dated amendment here.
+- **2026-12-18, D. The features' red and blue text moves in light.** §7.2 sends the features' red text to
+  `--gt-error-text` and their `$accent-color` text to `--gt-text-link`. Both tokens already had a darker light
+  value on `beta`, so following §7.2 changes light. The maintainer approved these moves, which join §8.2's list:
+
+  | Where | Property | Today | Becomes |
+  |---|---|---|---|
+  | 58 uses of `$error-color` and `var(--gt-error)` in 37 stylesheets under `features/` | `color` | `#DC2626` | `--gt-error-text` (`#B91C1C`) |
+  | `StudentListItem.scss:143` (`$accent-color`) | `color` | `#2771FF` | `--gt-text-link` (`#1B57D6`) |
+
+  On white, the red goes from 4.8:1 to 6.5:1 and the blue from 4.3:1 to 6.2:1. Borders and fills keep `--gt-error`
+  and `--gt-accent`. The kit does not move: an icon there that is `--gt-error` or `--gt-success` today keeps that
+  light value.
