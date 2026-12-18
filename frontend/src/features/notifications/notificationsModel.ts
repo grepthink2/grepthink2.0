@@ -54,10 +54,6 @@ export function kindOf(type: string): NotificationKind {
 
 export const isUnread = (n: Pick<ApiNotification, 'read_at'>): boolean => !n.read_at;
 
-// The bell's own logic lives in bellModel.ts, apart, so the app's first download (which holds the bell
-// but not the panel) does not carry the rest of this module.
-export { NOTIFICATION_UNREAD_CAP, announcement, bellLabel } from './bellModel';
-
 /* ── Time, in the viewer's zone ───────────────────────────────────────────── */
 
 const formats = new Map<string, Intl.DateTimeFormat>();

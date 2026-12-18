@@ -1,12 +1,5 @@
 import type { ApiMessage } from '@/lib/api';
 
-/** Append a message if its id isn't present (dedupes realtime echoes of
- *  optimistic sends). Returns the same array reference on no-op. */
-export function appendMessage(prev: ApiMessage[], msg: ApiMessage): ApiMessage[] {
-  if (prev.some(x => x.id === msg.id)) return prev;
-  return [...prev, msg];
-}
-
 /** True for the client-side ids minted by addOptimisticMessage. */
 const isPending = (id: string) => id.startsWith('temp-');
 
