@@ -16,7 +16,7 @@
   align-items: center;
   gap: $spacing-sm;
 
-  svg { color: $primary-color; }
+  svg { color: var(--gt-primary-text); }
 }
 
 // ── Loading skeleton ──────────────────────────────────────────────
@@ -43,7 +43,7 @@
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--gt-primary-soft);
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-size: var(--gt-text-caption);
   font-weight: $font-weight-semibold;
   white-space: nowrap;
@@ -55,7 +55,7 @@
   font-weight: $font-weight-medium;
   color: var(--gt-text-tertiary);
 
-  &--open { color: $primary-color; }
+  &--open { color: var(--gt-primary-text); }
 }
 
 // ── Shared Zoom room bar ────────────────────────────────────────
@@ -66,7 +66,7 @@
   flex-wrap: wrap;
   margin-bottom: $spacing-md;
   padding: $spacing-sm $spacing-md;
-  background: $white;
+  background: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   // 13px rounded down to the 12px caption step.
@@ -83,7 +83,7 @@
   color: var(--gt-text-secondary);
   white-space: nowrap;
 
-  svg { color: $primary-color; }
+  svg { color: var(--gt-primary-text); }
 }
 
 .fr-zoom__link {
@@ -109,7 +109,7 @@
   padding: 6px 10px;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   color: var(--gt-text-primary);
   font-family: $primary-font;
   // 13px rounded down to the 12px caption step.
@@ -134,7 +134,7 @@
   border: 1px solid var(--gt-error);
   border-radius: $border-radius-md;
   background: var(--gt-error-soft);
-  color: $error-color;
+  color: var(--gt-error-text);
   // 13px rounded down to the 12px caption step.
   font-size: var(--gt-text-caption);
 }
@@ -176,15 +176,15 @@
   gap: var(--gt-space-sm);
   padding: 5px 12px;
   border-radius: $border-radius-sm;
-  background: $primary-color;
-  color: $white;
+  background: var(--gt-primary);
+  color: var(--gt-on-primary);
   font-size: var(--gt-text-caption);
   font-weight: $font-weight-medium;
   text-decoration: none;
   @include gt-transition(background-color, color, border-color);
   @include gt-press;
 
-  &:hover { background: var(--gt-primary-hover); color: $white; }
+  &:hover { background: var(--gt-primary-hover); color: var(--gt-on-primary); }
 }
 
 .fr-day__list {
@@ -200,7 +200,7 @@
   gap: $spacing-md;
   align-items: center;
   padding: $spacing-sm $spacing-md;
-  background: $white;
+  background: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
 }
@@ -214,7 +214,7 @@
   padding: 6px 10px;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   color: var(--gt-text-secondary);
   // 13px rounded down to the 12px caption step.
   font-size: var(--gt-text-caption);
@@ -274,7 +274,7 @@
   color: var(--gt-text-tertiary);
 }
 
-.fr-row__you { color: $primary-color; font-weight: $font-weight-medium; }
+.fr-row__you { color: var(--gt-primary-text); font-weight: $font-weight-medium; }
 
 .fr-row__open {
   // 14px — exact match for the body step.
@@ -290,8 +290,8 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: $primary-color;
-  color: $white;
+  background: var(--gt-primary);
+  color: var(--gt-on-primary);
   // 9.6px rounds up to the 12px caption step (nearest available; there's no
   // smaller token) — two-letter initials still fit inside the 22px circle.
   font-size: var(--gt-text-caption);
@@ -330,7 +330,7 @@
   padding: 6px 12px;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   color: var(--gt-text-secondary);
   // 13px rounded down to the 12px caption step.
   font-size: var(--gt-text-caption);
@@ -346,15 +346,15 @@
 
 .fr-btn--primary,
 .fr-btn--signup {
-  background: $primary-color;
-  border-color: $primary-color;
-  color: $white;
+  background: var(--gt-primary);
+  border-color: var(--gt-primary-text);
+  color: var(--gt-on-primary);
 
   &:hover:not(:disabled) { background: var(--gt-primary-hover); }
 }
 
 .fr-btn--release {
-  color: $error-color;
+  color: var(--gt-error-text);
   border-color: var(--gt-error);
 
   &:hover:not(:disabled) { background: var(--gt-error-soft); }
@@ -368,7 +368,7 @@
   padding: 6px 8px;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   color: var(--gt-text-primary);
   color-scheme: light; // Keep the native picker legible under a dark OS theme.
   max-width: 100%;

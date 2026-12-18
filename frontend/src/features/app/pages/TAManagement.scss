@@ -39,7 +39,7 @@
     padding: $spacing-sm $spacing-md;
     border-radius: $border-radius-sm;
     background: var(--gt-error-soft);
-    color: $error-color;
+    color: var(--gt-error-text);
     font-size: $font-size-sm;
   }
 
@@ -54,7 +54,7 @@
   }
 
   &__panel {
-    background: $white;
+    background: var(--gt-surface);
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-md;
     padding: $spacing-md;
@@ -82,7 +82,7 @@
     padding: 1px 8px;
     border-radius: $border-radius-lg;
     background: var(--gt-primary-soft);
-    color: $primary-color;
+    color: var(--gt-primary-text);
     font-size: $font-size-sm;
     font-weight: $font-weight-semibold;
   }
@@ -154,8 +154,8 @@
     gap: 4px;
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
-    background: $white;
-    color: $error-color;
+    background: var(--gt-surface);
+    color: var(--gt-error-text);
     font-size: $font-size-sm;
     padding: 4px $spacing-sm;
     cursor: pointer;
@@ -209,7 +209,7 @@
       font-family: $primary-font;
       font-size: $font-size-sm;
       color: var(--gt-text-primary);
-      background: $white;
+      background: var(--gt-surface);
     }
   }
 
@@ -219,8 +219,8 @@
     gap: 4px;
     border: none;
     border-radius: $border-radius-sm;
-    background: $primary-color;
-    color: $white;
+    background: var(--gt-primary);
+    color: var(--gt-on-primary);
     font-size: $font-size-sm;
     font-weight: $font-weight-medium;
     padding: 6px $spacing-md;
@@ -245,7 +245,7 @@
   padding: 3px $spacing-sm;
   border-radius: $border-radius-lg;
   background: var(--gt-primary-soft);
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-size: $font-size-sm;
 
   button {
@@ -254,7 +254,7 @@
     justify-content: center;
     border: none;
     background: transparent;
-    color: $primary-color;
+    color: var(--gt-primary-text);
     cursor: pointer;
     padding: 0;
 
@@ -297,10 +297,10 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    border: 1px solid $primary-color;
+    border: 1px solid var(--gt-primary);
     border-radius: $border-radius-sm;
-    background: $white;
-    color: $primary-color;
+    background: var(--gt-surface);
+    color: var(--gt-primary-text);
     font-size: $font-size-sm;
     font-weight: $font-weight-medium;
     padding: 5px $spacing-md;
@@ -309,8 +309,8 @@
     white-space: nowrap;
 
     &:hover:not(:disabled) {
-      background: $primary-color;
-      color: $white;
+      background: var(--gt-primary);
+      color: var(--gt-on-primary);
     }
 
     &:disabled {

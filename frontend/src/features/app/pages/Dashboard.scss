@@ -76,7 +76,7 @@
     display: flex;
     flex-direction: column;
     gap: $spacing-md;
-    background: $white;
+    background: var(--gt-surface);
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-md;
     padding: $spacing-lg;
@@ -96,10 +96,10 @@
     gap: $spacing-sm;
     font-size: $font-size-large;
     font-weight: $font-weight-semibold;
-    color: $text-dark;
+    color: var(--gt-text-primary);
 
     svg {
-      color: $primary-color;
+      color: var(--gt-primary-text);
       flex-shrink: 0;
     }
   }
@@ -114,7 +114,7 @@
     font-family: $primary-font;
     font-size: $font-size-sm;
     font-weight: $font-weight-semibold;
-    color: $primary-color;
+    color: var(--gt-primary-text);
     padding: 4px 6px;
     border-radius: $border-radius-sm;
     @include gt-transition(background-color, color);
@@ -189,7 +189,7 @@
     font: inherit;
     font-size: $font-size-base;
     font-weight: $font-weight-medium;
-    color: $primary-color;
+    color: var(--gt-primary-text);
     cursor: pointer;
     text-align: left;
     text-decoration: underline;
@@ -230,9 +230,9 @@
     font-weight: $font-weight-semibold;
     white-space: nowrap;
 
-    // No gray --gt-*-soft pair exists; left as rgba on the scss var.
+    // No gray --gt-*-soft pair exists: a 12% wash of the tertiary text.
     &--draft {
-      background: rgba($text-tertiary, 0.12);
+      background: color-mix(in srgb, var(--gt-text-tertiary) 12%, transparent);
       color: var(--gt-text-secondary);
     }
 
@@ -283,7 +283,7 @@
   &__progress-fill {
     height: 100%;
     border-radius: 999px;
-    background: $primary-color;
+    background: var(--gt-primary);
     @include gt-transition-medium(width);
   }
 

@@ -62,7 +62,7 @@
     font-family: $primary-font;
     font-size: $font-size-base;
     color: var(--gt-text-primary);
-    background: $white;
+    background: var(--gt-surface);
   }
 
   // The chosen assignment's deadline and late window, with "Accept late submissions…" beside it.

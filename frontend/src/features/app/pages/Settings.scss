@@ -21,7 +21,7 @@ $settings-close-size: 30px;
   max-width: calc(100vw - 48px);
   height: 620px;
   max-height: calc(100vh - 48px);
-  background: $white;
+  background: var(--gt-surface-raised);
   border-radius: $border-radius-md;
   overflow: hidden;
   box-shadow: var(--gt-shadow-modal);
@@ -32,7 +32,7 @@ $settings-close-size: 30px;
   &__nav {
     width: 200px;
     flex-shrink: 0;
-    background: var(--gt-gray-50);
+    background: var(--gt-surface-muted);
     border-right: 1px solid var(--gt-border);
     padding: $spacing-lg $spacing-md;
     display: flex;
@@ -79,17 +79,17 @@ $settings-close-size: 30px;
     }
 
     &:hover {
-      background: var(--gt-gray-100);
+      background: var(--gt-fill-quiet);
       color: var(--gt-text-primary);
     }
 
     &--active {
       background: var(--gt-primary-soft);
-      color: $primary-color;
+      color: var(--gt-primary-text);
       font-weight: $font-weight-medium;
 
       svg {
-        color: $primary-color;
+        color: var(--gt-primary-text);
       }
     }
   }
@@ -198,7 +198,7 @@ $settings-close-size: 30px;
 
   &__avatar-change {
     padding: 6px $spacing-md;
-    background: $white;
+    background: var(--gt-surface-raised);
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: $font-size-sm;
@@ -224,7 +224,7 @@ $settings-close-size: 30px;
     text-decoration: underline;
 
     &:hover {
-      color: $error-color;
+      color: var(--gt-error-text);
     }
   }
 
@@ -265,12 +265,12 @@ $settings-close-size: 30px;
     font-size: $font-size-base;
     font-family: $primary-font;
     color: var(--gt-text-primary);
-    background: $white;
+    background: var(--gt-surface-raised);
     @include gt-transition(border-color);
 
     &:focus {
       outline: none;
-      border-color: $primary-color;
+      border-color: var(--gt-primary-text);
     }
 
     &--readonly {
@@ -304,8 +304,8 @@ $settings-close-size: 30px;
 
   &__change {
     padding: 0 $spacing-md;
-    background: $white;
-    color: $primary-color;
+    background: var(--gt-surface-raised);
+    color: var(--gt-primary-text);
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: $font-size-sm;
@@ -316,7 +316,7 @@ $settings-close-size: 30px;
     @include gt-transition(border-color, background);
 
     &:hover {
-      border-color: $primary-color;
+      border-color: var(--gt-primary-text);
       background: var(--gt-primary-soft);
     }
   }
@@ -338,7 +338,7 @@ $settings-close-size: 30px;
     @include gt-transition(border-color);
 
     &:focus-within {
-      border-color: $primary-color;
+      border-color: var(--gt-primary-text);
     }
   }
 
@@ -438,7 +438,9 @@ $settings-close-size: 30px;
   // A native checkbox drawn as a switch (as CreateClassModal draws its checkbox): the input stays
   // the focusable control, so the global focus ring lands on it, and role="switch" names it.
   // The off track is --gt-gray-500, not a lighter gray, so that it keeps 3:1 against the white
-  // modal. The transparent borders are invisible, but forced colors (Windows High Contrast) drop
+  // modal (and 4.2:1 against the dark one, so it stays the same grey in both themes). The knob is
+  // the kit Toggle's thumb colour, and the hover steps toward the text as a control border does.
+  // The transparent borders are invisible, but forced colors (Windows High Contrast) drop
   // backgrounds and shadows and paint borders: the track and the knob stay outlined, and the
   // side the knob is on still shows whether the switch is on.
   &__switch {
@@ -452,7 +454,7 @@ $settings-close-size: 30px;
     margin: 0;
     border: 1px solid transparent;
     border-radius: var(--gt-radius-pill);
-    background: var(--gt-gray-500);
+    background: var(--gt-gray-500); /* theme-constant: the off track, 3:1 or more against the modal in both themes */
     cursor: pointer;
     @include gt-transition(background);
 
@@ -465,17 +467,17 @@ $settings-close-size: 30px;
       height: 18px;
       border: 1px solid transparent;
       border-radius: 50%;
-      background: $white;
+      background: var(--gt-on-fill);
       box-shadow: var(--gt-shadow-card);
       @include gt-transition(transform);
     }
 
     &:hover:not(:disabled) {
-      background: var(--gt-gray-600);
+      background: var(--gt-border-control-hover);
     }
 
     &:checked {
-      background: $primary-color;
+      background: var(--gt-primary);
 
       &::before {
         transform: translateX(18px);
@@ -495,7 +497,7 @@ $settings-close-size: 30px;
   &__retry {
     align-self: flex-start;
     padding: 6px $spacing-md;
-    background: $white;
+    background: var(--gt-surface-raised);
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: $font-size-sm;
@@ -534,11 +536,11 @@ $settings-close-size: 30px;
     animation: settingsFeedbackIn 0.2s ease;
 
     &--success {
-      color: $primary-color;
+      color: var(--gt-primary-text);
     }
 
     &--error {
-      color: $error-color;
+      color: var(--gt-error-text);
     }
   }
 
@@ -610,8 +612,8 @@ $settings-close-size: 30px;
 
   &__save {
     padding: 10px $spacing-xl;
-    background: $primary-color;
-    color: $white;
+    background: var(--gt-primary);
+    color: var(--gt-on-primary);
     border: none;
     border-radius: $border-radius-sm;
     font-size: $font-size-base;
@@ -625,7 +627,7 @@ $settings-close-size: 30px;
     }
 
     &:disabled {
-      background: $disabled-bg;
+      background: var(--gt-border-strong);
       cursor: not-allowed;
     }
   }

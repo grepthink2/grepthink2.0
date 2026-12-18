@@ -32,8 +32,8 @@
       padding: 10px 20px;
       border: none;
       border-radius: $border-radius-sm;
-      background: $primary-color;
-      color: $white;
+      background: var(--gt-primary);
+      color: var(--gt-on-primary);
       font-family: $primary-font;
       font-weight: $font-weight-semibold;
       cursor: pointer;
@@ -51,7 +51,7 @@
 
 .home-page__welcome-card {
   max-width: 520px;
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   padding: $spacing-xl;

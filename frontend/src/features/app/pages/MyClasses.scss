@@ -3,14 +3,16 @@
 @use '../components/Project/AddProjectButton.scss' as *;
 
 // This file predates the --gt-* design-token system: the success-banner
-// colors (#ecfdf5/#a7f3d0/#047857) and the status-pill hex further down
-// (#d4f5ee+#018156 active, #dce8f5 complete background — the same pill
-// palette used across several Home/roster files) are raw hex left over from
-// before the token sweep, not a reviewed bespoke choice. Left as-is (not part
-// of this token sweep's touched scope) rather than churned as a side effect of
-// wiring the adherence lint — a real value sweep is follow-up work. The
-// complete pill's text is --gt-info-text: the old #2771ff was only 3.46:1 on
-// #dce8f5 (WCAG 1.4.3 needs 4.5:1).
+// colors (#ecfdf5/#a7f3d0/#047857) and the status pills' backgrounds further
+// down (#d4f5ee active, #dce8f5 complete — the same pill palette used across
+// several Home/roster files) are raw hex with no --gt-* equivalent of the same
+// value, so they keep their colour in both themes. Each pill's text is a
+// primitive marked theme-constant, so it stays legible on its constant
+// background in dark too. The complete pill's text is blue-700 (the light
+// --gt-info-text): the old #2771ff was only 3.46:1 on #dce8f5 (WCAG 1.4.3
+// needs 4.5:1). The small drop shadow on the banner's round buttons
+// (0 1px 3px at 12% black) has no --gt-shadow-* token of the same value, so it
+// is left as raw rgba.
 
 // Match Browse Projects / ProjectGrid card system (ProjectGrid.scss)
 $my-classes-banner-min-height: 120px;
@@ -51,7 +53,7 @@ $my-classes-app-header-height: 64px;
   justify-content: space-between;
   gap: $spacing-md;
   padding: $spacing-md $spacing-lg;
-  background-color: $white;
+  background-color: var(--gt-surface);
 }
 
 .my-classes-toolbar__filters {
@@ -87,9 +89,9 @@ $my-classes-app-header-height: 64px;
   align-self: center;
   // The border sits inside the filled button's size.
   padding: 9px calc(#{$spacing-md} - 1px);
-  background-color: $white;
-  color: $primary-color;
-  border: 1px solid $primary-color;
+  background-color: var(--gt-surface);
+  color: var(--gt-primary-text);
+  border: 1px solid var(--gt-primary);
 
   &:hover {
     background-color: var(--gt-primary-soft);
@@ -152,10 +154,10 @@ $my-classes-app-header-height: 64px;
 .my-classes-card {
   display: flex;
   flex-direction: column;
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
   overflow: hidden;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--gt-shadow-hairline);
   transition: box-shadow $transition-fast;
 
   &--student {
@@ -163,7 +165,7 @@ $my-classes-app-header-height: 64px;
     text-align: left;
 
     &:hover {
-      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+      box-shadow: var(--gt-shadow-hover);
 
       .my-classes-select-cta {
         opacity: 1;
@@ -172,7 +174,7 @@ $my-classes-app-header-height: 64px;
 
     &:focus-visible {
       outline: none;
-      box-shadow: var(--gt-focus-ring), 0 0 4px rgba(0, 0, 0, 0.08);
+      box-shadow: var(--gt-focus-ring), var(--gt-shadow-hairline);
 
       .my-classes-select-cta {
         opacity: 1;
@@ -184,7 +186,7 @@ $my-classes-app-header-height: 64px;
     text-align: left;
 
     &:hover {
-      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+      box-shadow: var(--gt-shadow-hover);
 
       .my-classes-select-cta {
         opacity: 1;
@@ -225,8 +227,8 @@ $my-classes-app-header-height: 64px;
   font-family: $primary-font;
   border: none;
   cursor: pointer;
-  background-color: $primary-color;
-  color: $white;
+  background-color: var(--gt-primary);
+  color: var(--gt-on-primary);
   letter-spacing: 0.04em;
   display: inline-flex;
   align-items: center;
@@ -269,15 +271,15 @@ $my-classes-app-header-height: 64px;
   border: none;
   border-radius: 50%;
   cursor: pointer;
-  background-color: rgba(255, 255, 255, 0.92);
+  background-color: color-mix(in srgb, var(--gt-surface) 92%, transparent);
   color: var(--gt-text-primary);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   opacity: 0;
   transition: opacity $transition-fast, background-color $transition-fast, color $transition-fast;
 
   &:hover {
-    background-color: $white;
-    color: $primary-color;
+    background-color: var(--gt-surface);
+    color: var(--gt-primary-text);
   }
 
   &:focus-visible {
@@ -310,14 +312,14 @@ $my-classes-app-header-height: 64px;
   border: none;
   border-radius: 50%;
   cursor: pointer;
-  background-color: rgba(255, 255, 255, 0.92);
+  background-color: color-mix(in srgb, var(--gt-surface) 92%, transparent);
   color: var(--gt-text-primary);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   transition: background-color $transition-fast, color $transition-fast, transform $transition-fast;
 
   &:hover {
-    background-color: $white;
-    color: $error-color;
+    background-color: var(--gt-surface);
+    color: var(--gt-error-text);
   }
 
   &:focus-visible {
@@ -337,7 +339,7 @@ $my-classes-app-header-height: 64px;
     right: 0;
     white-space: nowrap;
     background-color: var(--gt-text-primary);
-    color: $white;
+    color: var(--gt-text-inverse);
     font-size: 0.72rem;
     font-weight: $font-weight-medium;
     padding: 4px 8px;
@@ -374,7 +376,7 @@ $my-classes-app-header-height: 64px;
     flex-direction: column;
     gap: 0;
     flex: 1;
-    background: $white;
+    background: var(--gt-surface);
   }
 }
 
@@ -395,7 +397,7 @@ $my-classes-app-header-height: 64px;
 
   &:hover {
     .my-classes-card-title {
-      color: $primary-color;
+      color: var(--gt-primary-text);
     }
   }
 
@@ -441,12 +443,12 @@ $my-classes-app-header-height: 64px;
 
   &--active {
     background-color: #d4f5ee;
-    color: #018156;
+    color: var(--gt-green-500); /* theme-constant: text on the pill's constant mint background */
   }
 
   &--complete {
     background-color: #dce8f5;
-    color: var(--gt-info-text);
+    color: var(--gt-blue-700); /* theme-constant: text on the pill's constant pale-blue background */
   }
 }
 
@@ -486,7 +488,7 @@ $my-classes-app-header-height: 64px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-size: 0.875rem;
   font-weight: $font-weight-medium;
   opacity: 0;

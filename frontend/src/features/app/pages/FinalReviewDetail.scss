@@ -49,7 +49,7 @@
   flex-direction: column;
   gap: var(--gt-space-sm);
   padding: $spacing-md;
-  background: $white;
+  background: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
 }
@@ -68,7 +68,7 @@
 
 // ── Cards ───────────────────────────────────────────────────────
 .frd__card {
-  background: $white;
+  background: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   padding: $spacing-md;
@@ -95,7 +95,7 @@
   font-weight: $font-weight-semibold;
   color: var(--gt-text-primary);
 
-  svg { color: $primary-color; }
+  svg { color: var(--gt-primary-text); }
 }
 
 .frd__card-hint {
@@ -117,7 +117,9 @@
 
 // Static hint that the table scrolls horizontally — a right-edge fade over
 // the scroll container (not a mask-image on it, which would also wash out
-// the opaque sticky student column at the left edge).
+// the opaque sticky student column at the left edge). The fade's start is
+// left as raw rgba: a fully transparent stop draws nothing in either theme
+// (gradients mix premultiplied), so it needs no token.
 .frd__grid-fade {
   position: absolute;
   top: 0;
@@ -167,7 +169,7 @@
   padding-bottom: 0;
   color: var(--gt-text-secondary);
 
-  &.frd__col--editable { color: $primary-color; }
+  &.frd__col--editable { color: var(--gt-primary-text); }
 }
 
 .frd__col-student {
@@ -211,7 +213,7 @@
   @include gt-transition(background-color, color, border-color);
   @include gt-press;
 
-  &:hover:not(:disabled) { color: var(--gt-primary); background: var(--gt-primary-soft); }
+  &:hover:not(:disabled) { color: var(--gt-primary-text); background: var(--gt-primary-soft); }
   &:disabled { opacity: 0.55; cursor: default; }
 }
 
@@ -256,7 +258,7 @@
   padding: 5px 6px;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   color: var(--gt-text-primary);
   color-scheme: light;
   font-family: $primary-font;
@@ -286,7 +288,7 @@
   padding: 5px 8px;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   color: var(--gt-text-primary);
   color-scheme: light;
   font-family: $primary-font;
@@ -362,7 +364,7 @@
   padding: 8px 10px;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   color: var(--gt-text-primary);
   color-scheme: light;
   font-family: $primary-font;
@@ -398,7 +400,7 @@
   justify-content: flex-end;
   gap: $spacing-sm;
   padding: $spacing-sm $spacing-md;
-  background: $white;
+  background: var(--gt-surface-raised);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-pop);
