@@ -78,6 +78,22 @@ describe('Staffing', () => {
     vi.mocked(api.getStaffingAssignments).mockResolvedValue({ assignments: [] });
   });
 
+  it('counts the open seats as available, not the total seats', async () => {
+    vi.mocked(api.getStaffingProjectRank).mockResolvedValue({
+      projects: [
+        // 1 of 3 seats taken: 2 open.
+        { ...ROBOT_ARM, num_staff: 1, availability: 2 },
+        // Staffed past its size: 0 open, never negative.
+        { ...ROBOT_ARM, project_id: 'project-2', project_name: 'Drone', num_staff: 3, team_size: 2, availability: -1 },
+      ],
+    });
+    render(staffingPage());
+    await screen.findByRole('button', { name: 'Add seat to Robot Arm' });
+
+    expect(screen.getByText('Available Seats').nextElementSibling).toHaveTextContent(/^2$/);
+    expect(screen.getByText('Remaining Projects').nextElementSibling).toHaveTextContent(/^1\/2$/);
+  });
+
   it.each(['Add seat to Robot Arm', 'Remove seat from Robot Arm'])(
     'keeps the error from a failed "%s" after the reload',
     async (seatButton) => {
