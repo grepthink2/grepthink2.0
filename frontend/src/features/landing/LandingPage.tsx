@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useForceLightTheme } from '@/lib/theme';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import Solutions from './components/Solutions';
@@ -12,6 +13,7 @@ import { scrollToSection } from './sectionScroll';
 import './LandingPage.scss';
 
 const LandingPage: React.FC = () => {
+  useForceLightTheme();
   const { hash, key } = useLocation();
 
   // React Router doesn't scroll to hashes. This covers arriving with one (a reload, or a
@@ -22,7 +24,7 @@ const LandingPage: React.FC = () => {
   }, [hash, key]);
 
   return (
-    <div className="landing">
+    <div className="landing" data-theme="light">
       <Header />
       <main>
         <Hero />

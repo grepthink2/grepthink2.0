@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Camera, UserPen, Mail, CalendarDays, CheckCircle, AlertCircle, Plug } from 'lucide-react';
+import { X, Camera, UserPen, Mail, CalendarDays, CheckCircle, AlertCircle, Plug, Settings as SettingsIcon } from 'lucide-react';
 import { LinkedinIcon as Linkedin, GithubIcon as Github } from '@/components/icons/BrandIcons';
 import { useAuth } from '@/lib/auth';
 import { useClass } from '@/lib/classContext';
@@ -16,6 +16,7 @@ import EduVerifyModal from '@features/app/components/Settings/EduVerifyModal';
 import ChangeEmailModal from '@features/app/components/Settings/ChangeEmailModal';
 import EmailPreferences from '@features/app/components/Settings/EmailPreferences';
 import ConnectedApps from '@features/app/components/Settings/ConnectedApps';
+import GeneralPreferences from '@features/app/components/Settings/GeneralPreferences';
 import './Settings.scss';
 
 // Its own chunk, loaded when the section opens: what it needs stays out of the list of files the
@@ -280,6 +281,17 @@ const SettingsModal: React.FC<{ onClose: () => void; initialSection: SettingsSec
             <li>
               <button
                 type="button"
+                className={`settings-modal__nav-item${activeSection === 'general' ? ' settings-modal__nav-item--active' : ''}`}
+                aria-current={activeSection === 'general' ? 'true' : undefined}
+                onClick={() => setActiveSection('general')}
+              >
+                <SettingsIcon size={16} />
+                General
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
                 className={`settings-modal__nav-item${activeSection === 'email' ? ' settings-modal__nav-item--active' : ''}`}
                 aria-current={activeSection === 'email' ? 'true' : undefined}
                 onClick={() => setActiveSection('email')}
@@ -511,6 +523,11 @@ const SettingsModal: React.FC<{ onClose: () => void; initialSection: SettingsSec
                 </button>
               </div>
             </>
+          )}
+          {activeSection === 'general' && (
+            <div className="settings-modal__section">
+              <GeneralPreferences />
+            </div>
           )}
           {activeSection === 'email' && (
             <div className="settings-modal__section">
