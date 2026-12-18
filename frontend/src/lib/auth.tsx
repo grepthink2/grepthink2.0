@@ -3,6 +3,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabaseClient';
 import type { UserRole } from '@/features/app/config/sidebar';
 import { AUTH_UNAUTHORIZED_EVENT } from './authEvents';
+import { PROFILE_SAVED_EVENT } from './profileSaved';
 import { apiRequest } from './api/client';
 import type { ApiProfile } from './api/types';
 
@@ -22,6 +23,11 @@ interface AuthContextValue {
    * them to /select. Never true just because the profile could not be fetched.
    */
   needsRole: boolean;
+  /**
+   * The profile's photo (`profiles.image_url`), or null when it has none or could not be read.
+   * Read with the role, and again whenever Settings saves the profile (PROFILE_SAVED_EVENT).
+   */
+  avatarUrl: string | null;
   /** Re-read the role from the profile, e.g. right after the user has picked one. */
   refreshRole: () => Promise<void>;
   getToken: () => Promise<string | null>;
@@ -37,16 +43,22 @@ function toUserRole(value: unknown): UserRole | null {
 interface ProfileRole {
   userId: string;
   role: UserRole | null;
+  imageUrl: string | null;
   /** False when the profile could not be read, which says nothing about the role. */
   answered: boolean;
 }
 
-/** The role the backend authorizes `userId` by. Never rejects. */
+/** The role the backend authorizes `userId` by, and the profile's photo. Never rejects. */
 function fetchProfileRole(userId: string): Promise<ProfileRole> {
   return apiRequest<ApiProfile>('/api/profiles/me').then(
-    (profile) => ({ userId, role: toUserRole(profile?.role), answered: true }),
+    (profile) => ({
+      userId,
+      role: toUserRole(profile?.role),
+      imageUrl: profile?.image_url || null,
+      answered: true,
+    }),
     // The API is unreachable: keep the metadata role rather than blocking the app.
-    () => ({ userId, role: null, answered: false }),
+    () => ({ userId, role: null, imageUrl: null, answered: false }),
   );
 }
 
@@ -128,6 +140,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setProfileRole(await fetchProfileRole(userId));
   }, [userId]);
 
+  // Settings saved the profile (a new photo, say): read it again so the header shows it. A failed
+  // read keeps what the last one found.
+  useEffect(() => {
+    if (!userId) return undefined;
+    let cancelled = false;
+    const onSaved = () => {
+      void fetchProfileRole(userId).then((next) => {
+        if (!cancelled && next.answered) setProfileRole(next);
+      });
+    };
+    window.addEventListener(PROFILE_SAVED_EVENT, onSaved);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(PROFILE_SAVED_EVENT, onSaved);
+    };
+  }, [userId]);
+
   const value = useMemo<AuthContextValue>(() => {
     const metadataRole = toUserRole(
       (session?.user?.user_metadata as { role?: unknown } | undefined)?.role,
@@ -145,6 +174,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       loading: loading || resolvingRole,
       canCreateClasses: accountRole === 'instructor',
       needsRole: resolved !== null && resolved.answered && resolved.role === null,
+      avatarUrl: resolved?.imageUrl ?? null,
       refreshRole,
       getToken: async () => {
         // Try the cached session first (cheap, no network).

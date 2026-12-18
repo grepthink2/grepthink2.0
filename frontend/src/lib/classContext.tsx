@@ -189,14 +189,6 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     [selectClass],
   );
 
-  const reselectSidebarClass = useCallback(
-    (preferredId: string | null) => {
-      const resolved = resolveSelectedClass(activeClasses, preferredId);
-      setSelectedClass(resolved);
-    },
-    [activeClasses, setSelectedClass],
-  );
-
   // Fetches the roster and re-resolves the selection; resolves once the newest load has settled.
   const loadClasses = useCallback(
     (selectClassId?: string | null): Promise<void> => {
@@ -318,15 +310,17 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     [applyUpdatedClass],
   );
 
+  // Hiding the selected class moves the selection to the first class still active once it is
+  // hidden, and saves that one; the hidden class's id never goes back into storage.
   const hideClassFromUI = useCallback(
     (classId: string) => {
       const next = patchClassPreference(classId, { hidden: true });
       setPreferences(next);
       if (selectedClass?.id === classId) {
-        reselectSidebarClass(getStoredSelectedClassId());
+        setSelectedClass(resolveSelectedClass(filterActiveClasses(classes, next), null));
       }
     },
-    [selectedClass?.id, reselectSidebarClass],
+    [selectedClass?.id, classes, setSelectedClass],
   );
 
   const activeSchools = useMemo(() => distinctSchools(activeClasses), [activeClasses]);

@@ -50,6 +50,7 @@ function Probe() {
     selectSchool,
     previewClassId,
     loading,
+    hideClassFromUI,
   } = useClass();
   const selectedRole = useSelectedClassRole();
   const taughtRole = useClassRole('taught');
@@ -74,6 +75,9 @@ function Probe() {
       <output data-testid="selected-sprints">{selectedClass ? sprintsOf(selectedClass) : '-'}</output>
       {classes.map((c) => (
         <button key={c.id} onClick={() => setSelectedClass(c)}>{`select ${c.id}`}</button>
+      ))}
+      {classes.map((c) => (
+        <button key={`hide-${c.id}`} onClick={() => hideClassFromUI(c.id)}>{`hide ${c.id}`}</button>
       ))}
       <button onClick={() => setPicked(selectSchool('ucsc')?.id ?? 'none')}>school ucsc</button>
     </>
@@ -333,6 +337,37 @@ describe('schools', () => {
     await waitFor(() => expect(text('selected')).toBe('old'));
     expect(text('sidebar')).toBe('u1,i1');
     expect(text('schools')).toBe('alpha,ist,ucsc');
+  });
+});
+
+describe('hiding a class', () => {
+  it('moves the selection off the hidden class to the first active one, and never saves the hidden id', async () => {
+    api.getClasses.mockResolvedValue({
+      classes: [cls('a', { my_role: 'student' }), cls('b', { my_role: 'student' }), cls('c', { my_role: 'ta' })],
+    });
+    renderProvider();
+    await waitFor(() => expect(text('selected')).toBe('a'));
+    act(() => screen.getByText('select b').click());
+    expect(localStorage.getItem(SELECTED_KEY)).toBe('b');
+
+    const saved = vi.spyOn(Storage.prototype, 'setItem');
+    act(() => screen.getByText('hide b').click());
+    expect(text('selected')).toBe('a');
+    expect(text('sidebar')).toBe('a,c');
+    expect(localStorage.getItem(SELECTED_KEY)).toBe('a');
+    const selections = saved.mock.calls.filter(([key]) => key === SELECTED_KEY).map(([, id]) => id);
+    expect(selections).not.toContain('b');
+  });
+
+  it('leaves the selection alone when another class is hidden', async () => {
+    api.getClasses.mockResolvedValue({
+      classes: [cls('a', { my_role: 'student' }), cls('b', { my_role: 'student' })],
+    });
+    renderProvider();
+    await waitFor(() => expect(text('selected')).toBe('a'));
+    act(() => screen.getByText('hide b').click());
+    expect(text('selected')).toBe('a');
+    expect(text('sidebar')).toBe('a');
   });
 });
 

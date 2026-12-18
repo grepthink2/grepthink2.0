@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { Copy, Check, Menu } from 'lucide-react';
 import { useClass, useSelectedClassRole } from '@/lib/classContext';
-import { apiRequest, type ApiProfile } from '@/lib/api';
 import { NotificationsBell } from '@features/notifications/components/NotificationsBell';
 import ProfileMenu from './ProfileMenu';
 import { SearchTrigger } from '@features/search/components/SearchTrigger';
@@ -15,11 +14,18 @@ const pageTitles: Record<string, string> = {
   '/app/messages': 'Messages',
   '/app/my-classes': 'My Classes',
   '/app/analytics': 'Analytics',
-  '/app/class-settings': 'Class Settings',
-  '/app/join-class': 'Join Class',
-  '/app/settings': 'Settings',
   '/app/help-center': 'Help Center',
 };
+
+/** Pages with an id in their path, named by their prefix. */
+const prefixTitles: [prefix: string, title: string][] = [
+  ['/app/messages/', 'Messages'],
+  ['/app/people/', 'Profile'],
+];
+
+function standaloneTitleFor(path: string): string {
+  return pageTitles[path] ?? prefixTitles.find(([prefix]) => path.startsWith(prefix))?.[1] ?? 'GrepThink';
+}
 
 interface HeaderProps {
   onOpenSettings: () => void;
@@ -34,13 +40,13 @@ interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ onOpenSettings, onToggleNav, onOpenSearch, onPrefetchSearch }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  // AuthProvider reads the profile once, and again when Settings saves it.
+  const { avatarUrl } = useAuth();
   const { selectedClass } = useClass();
   // Breadcrumbs and the class details follow your role in the selected class.
   const classRole = useSelectedClassRole();
 
   const [copiedCode, setCopiedCode] = useState(false);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   const headerRef = useRef<HTMLElement>(null);
 
@@ -62,16 +68,6 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onToggleNav, onOpenSear
     };
   }, []);
 
-  useEffect(() => {
-    if (!user) return;
-    apiRequest<ApiProfile>('/api/profiles/me')
-      .then((profile) => setAvatarUrl(profile.image_url ?? null))
-      .catch(() => {
-        const meta = (user.user_metadata ?? {}) as Record<string, string>;
-        setAvatarUrl(meta.image_url || null);
-      });
-  }, [user]);
-
   const path = location.pathname;
 
   const breadcrumbs = useMemo(
@@ -86,8 +82,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onToggleNav, onOpenSear
   );
   const isClassRoute = breadcrumbs !== null;
   const showInstructorClassMeta = isClassRoute && classRole === 'instructor';
-  // A person's page has the person in its path, so it is named by its prefix.
-  const standaloneTitle = pageTitles[path] ?? (path.startsWith('/app/people/') ? 'Profile' : 'GrepThink');
+  const standaloneTitle = standaloneTitleFor(path);
 
   const handleCopyCode = () => {
     if (selectedClass?.course_code) {
