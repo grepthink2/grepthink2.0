@@ -200,7 +200,7 @@ describe('SegmentedControl', () => {
     render(<Unit />);
     const [track] = cssRules('.gt-segmented');
     expect(track.getPropertyValue('display')).toBe('inline-flex');
-    expect(track.getPropertyValue('background')).toBe('var(--gt-gray-100)');
+    expect(track.getPropertyValue('background')).toBe('var(--gt-surface-sunken)');
     expect(track.getPropertyValue('box-sizing')).toBe('border-box');
     const [option] = cssRules('.gt-segmented__option');
     expect(option.getPropertyValue('box-sizing')).toBe('border-box');

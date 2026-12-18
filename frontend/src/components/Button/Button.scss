@@ -19,16 +19,16 @@
 .gt-button--lg { min-height: 48px; padding: 0 32px; font-size: var(--gt-text-body-lg); }
 .gt-button--full { width: 100%; }
 
-.gt-button--primary { background: var(--gt-primary); color: var(--gt-text-inverse); }
+.gt-button--primary { background: var(--gt-primary); color: var(--gt-on-primary); }
 .gt-button--primary:hover:not(:disabled, [aria-disabled="true"]) { background: var(--gt-primary-hover); }
-.gt-button--secondary { background: var(--gt-gray-100); color: var(--gt-text-secondary); }
+.gt-button--secondary { background: var(--gt-surface-sunken); color: var(--gt-text-secondary); }
 .gt-button--secondary:hover:not(:disabled, [aria-disabled="true"]) { background: var(--gt-border); }
 .gt-button--outline { background: var(--gt-surface); border-color: var(--gt-border); color: var(--gt-text-secondary); }
 .gt-button--outline:hover:not(:disabled, [aria-disabled="true"]) { background: var(--gt-surface-muted); border-color: var(--gt-border-strong); }
-.gt-button--ghost { background: transparent; color: var(--gt-primary); }
+.gt-button--ghost { background: transparent; color: var(--gt-primary-text); }
 .gt-button--ghost:hover:not(:disabled, [aria-disabled="true"]) { background: var(--gt-primary-soft); color: var(--gt-primary-hover); }
-.gt-button--danger { background: var(--gt-error); color: var(--gt-text-inverse); }
-.gt-button--danger:hover:not(:disabled, [aria-disabled="true"]) { background: var(--gt-error-text); }
+.gt-button--danger { background: var(--gt-error); color: var(--gt-on-fill); }
+.gt-button--danger:hover:not(:disabled, [aria-disabled="true"]) { background: var(--gt-error-hover); }
 .gt-button--danger-ghost { background: transparent; color: var(--gt-error-text); }
 .gt-button--danger-ghost:hover:not(:disabled, [aria-disabled="true"]) { background: var(--gt-error-soft); }
 

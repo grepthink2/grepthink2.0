@@ -4,7 +4,7 @@
 /* ── Avatar (one palette: --gt-avatar-1…6 via hashColor) ── */
 .gt-avatar {
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden;
-  border-radius: 50%; background-color: var(--gt-avatar-1); color: var(--gt-text-inverse);
+  border-radius: 50%; background-color: var(--gt-avatar-1); color: var(--gt-on-fill);
   font-family: var(--gt-font-sans); font-weight: var(--gt-weight-semibold); object-fit: cover; user-select: none;
 }
 /* the initials reset the text styles of the row, heading or caption the avatar sits in */
@@ -15,7 +15,7 @@
 .gt-avatar--lg { width: 48px; height: 48px; font-size: 16px; }
 .gt-avatar--xl { width: 64px; height: 64px; font-size: 22px; }
 .gt-avatar--square { border-radius: var(--gt-radius-sm); }
-.gt-avatar--extra { background-color: var(--gt-gray-200); color: var(--gt-text-secondary); }
+.gt-avatar--extra { background-color: var(--gt-border-subtle); color: var(--gt-text-secondary); }
 .gt-avatar-group { display: inline-flex; align-items: center; }
 /* content-box: the 2px ring sits outside the face, so a grouped sm avatar is 32px across under the app's border-box reset too */
 .gt-avatar-group .gt-avatar { box-sizing: content-box; border: 2px solid var(--gt-surface); }

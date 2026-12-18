@@ -199,6 +199,6 @@ describe('AvatarGroup', () => {
     expect(ring.getPropertyValue('box-sizing')).toBe('content-box');
     expect(cssRules('.gt-avatar-group .gt-avatar + .gt-avatar')[0].getPropertyValue('margin-left')).toBe('-8px');
     const [extra] = cssRules('.gt-avatar--extra');
-    expect(extra.getPropertyValue('background-color')).toBe('var(--gt-gray-200)');
+    expect(extra.getPropertyValue('background-color')).toBe('var(--gt-border-subtle)');
   });
 });

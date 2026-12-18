@@ -12,6 +12,15 @@
  *   4. Guides and previews: a kit component folder (or Icon's, in design-system/runtime/) without its
  *      README.md or <Folder>.preview.tsx, a preview whose meta breaks the contract, or a guide whose
  *      examples its preview does not hold (design-system/kitDocs.mjs).
+ *   5. The theme rule: in src/features/ (src/features/landing/ aside), a Sass colour variable or
+ *      colour function, a direct ramp step without a `theme-constant:` comment, a raw rgb()/rgba()
+ *      in a file without a ledger comment, or a [data-theme] selector in a stylesheet
+ *      (themeLint.mjs, where the rule is described).
+ *
+ * `--report` prints the theme rule's findings counted per folder and file instead of failing on
+ * them; the other checks fail as before. `--report --json` prints only
+ * {"files": {<file>: n}, "folders": {<folder>: n}, "total": n}, paths relative to the repository,
+ * and sends every other line to stderr.
  *
  * The hex scan reads the code of every .scss, .css, .ts and .tsx file under src/ (comments
  * blanked, string literals kept) and matches only `#rgb`, `#rgba`, `#rrggbb` and `#rrggbbaa`
@@ -51,11 +60,26 @@ import {
 import { hasLedgerMarker } from './hexLedger.mjs';
 import { checkNames } from './names.mjs';
 import { checkKitDocs } from './design-system/kitDocs.mjs';
+import { checkThemeRule, colourVariables, countThemeFindings, THEME_RULES } from './themeLint.mjs';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const FRONTEND_ROOT = join(__dirname, '..');
 const SRC_DIR = join(FRONTEND_ROOT, 'src');
 const MANIFEST = join(FRONTEND_ROOT, '..', 'design', '_ds_manifest.json');
+const COLORS_SCSS = join(SRC_DIR, 'styles', '_colors.scss');
+// The frontend folder's path in the repository, for the report's paths.
+const REPO_PREFIX = `${relative(join(FRONTEND_ROOT, '..'), FRONTEND_ROOT).split(sep).join('/')}/`;
+
+const args = process.argv.slice(2);
+const unknownArgs = args.filter((arg) => arg !== '--report' && arg !== '--json');
+if (unknownArgs.length > 0) {
+  console.error(`design-adherence: unknown argument ${unknownArgs[0]} (it takes --report and --json)`);
+  process.exit(2);
+}
+const REPORT = args.includes('--report');
+const JSON_OUT = args.includes('--json');
+// With --json, stdout holds only the theme rule's counts; every other line goes to stderr.
+if (JSON_OUT) console.log = console.error;
 
 const SCAN_EXTS = new Set(['.scss', '.css', '.ts', '.tsx']);
 
@@ -209,6 +233,24 @@ try {
   kitDocsError = String(error?.message ?? error).split('\n')[0];
 }
 
+// ── The theme rule (rules in themeLint.mjs) ─────────────────────────────────
+// A colours file that cannot be read stops this check, and fails the run.
+let themeFindings = null;
+let themeError = '';
+const themeFiles = [];
+try {
+  const variables = colourVariables(readFileSync(COLORS_SCSS, 'utf8'));
+  themeFindings = [];
+  for (const abs of files) {
+    const rel = toRel(abs);
+    const found = checkThemeRule(rel, readFileSync(abs, 'utf8'), { variables });
+    themeFiles.push(rel);
+    themeFindings.push(...found);
+  }
+} catch (error) {
+  themeError = String(error?.message ?? error).split('\n')[0];
+}
+
 // ── Report ──────────────────────────────────────────────────────────────────
 let failed = false;
 
@@ -331,6 +373,48 @@ if (kitDocs === null) {
   for (const line of kitDocs) console.error(`  ${line}`);
 } else {
   console.log("design-adherence: OK — every kit component carries a guide and a preview that agree.");
+}
+
+if (themeFindings === null) {
+  failed = true;
+  console.error(`\ndesign-adherence: the theme rule could not run: ${themeError}`);
+} else {
+  const counts = countThemeFindings(themeFindings, themeFiles, REPO_PREFIX);
+  const byRule = Object.keys(THEME_RULES)
+    .map((rule) => `${themeFindings.filter((f) => f.rule === rule).length} ${rule}`)
+    .join(', ');
+  if (JSON_OUT) process.stdout.write(`${JSON.stringify(counts)}\n`);
+  if (themeFindings.length === 0) {
+    console.log(
+      `design-adherence: OK — the theme rule finds nothing in ${Object.keys(counts.folders).length} ` +
+        `feature folders (src/features/landing/ aside).`
+    );
+  } else if (REPORT) {
+    const open = Object.entries(counts.folders).filter(([, n]) => n > 0);
+    console.log(
+      `\ndesign-adherence: the theme rule, report only: ${counts.total} finding(s) in ` +
+        `${Object.keys(counts.files).length} file(s) (${byRule}).` +
+        (JSON_OUT ? '' : ' Each folder counts everything under it; a folder not listed is at zero.\n')
+    );
+    if (!JSON_OUT) {
+      for (const [folder, n] of open) console.log(`  ${String(n).padStart(5)}  ${folder}/`);
+      console.log('');
+      for (const [file, n] of Object.entries(counts.files)) console.log(`  ${String(n).padStart(5)}  ${file}`);
+    }
+  } else {
+    failed = true;
+    console.error(`\ndesign-adherence: ${counts.total} theme rule finding(s) (${byRule}):\n`);
+    for (const f of themeFindings) console.error(`  ${REPO_PREFIX}${f.file}:${f.line}  ${f.rule}  ${f.match}`);
+    console.error(
+      '\nA feature takes its colours from the theme tokens (src/styles/tokens/colors.css): an alias ' +
+        'such as var(--gt-surface) or var(--gt-text-secondary), color-mix(in srgb, var(--x) N%, ' +
+        'transparent) for a tint. A colour kept the same in both themes on purpose keeps its ramp ' +
+        'step with a `/* theme-constant: <why> */` comment on its line; a raw rgb()/rgba() kept on ' +
+        "purpose needs the file's ledger comment (scripts/hexLedger.mjs). Never a [data-theme] " +
+        'selector in a feature stylesheet: a colour that must differ in dark is a token. ' +
+        '`--report` counts these per folder without failing.'
+    );
+  }
 }
 
 process.exit(failed ? 1 : 0);

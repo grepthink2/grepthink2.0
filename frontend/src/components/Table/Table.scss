@@ -12,7 +12,7 @@
 .gt-table th { padding: 10px var(--gt-space-md); background: var(--gt-surface-sunken); color: var(--gt-text-tertiary); font-size: 0.8125rem; font-weight: var(--gt-weight-medium); text-align: left; white-space: nowrap; }
 .gt-table td { padding: var(--gt-space-md); border-bottom: 1px solid var(--gt-border); background: var(--gt-surface); color: var(--gt-text-primary); font-weight: var(--gt-weight-medium); vertical-align: middle; }
 .gt-table tbody tr:last-child td { border-bottom: none; }
-.gt-table tbody tr:hover td { background: var(--gt-gray-50); }
+.gt-table tbody tr:hover td { background: var(--gt-surface-muted); }
 .gt-table--dense th { padding: 6px 12px; }
 .gt-table--dense td { padding: 8px 12px; font-size: 0.8125rem; }
 .gt-table--sticky thead th { position: sticky; top: 0; z-index: 1; }
@@ -27,7 +27,7 @@
 // header look. Each rule is the body-cell rule above it, for `tbody th`.
 .gt-table tbody th { padding: var(--gt-space-md); border-bottom: 1px solid var(--gt-border); background: var(--gt-surface); color: var(--gt-text-primary); font-size: inherit; font-weight: var(--gt-weight-medium); text-align: left; white-space: normal; vertical-align: middle; }
 .gt-table tbody tr:last-child th { border-bottom: none; }
-.gt-table tbody tr:hover th { background: var(--gt-gray-50); }
+.gt-table tbody tr:hover th { background: var(--gt-surface-muted); }
 .gt-table--dense tbody th { padding: 8px 12px; font-size: 0.8125rem; }
 
 /* ── Reduced motion ─────────────────────────────────────── */

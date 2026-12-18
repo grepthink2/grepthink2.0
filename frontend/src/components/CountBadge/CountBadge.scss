@@ -9,6 +9,6 @@
   font-family: var(--gt-font-sans); font-size: 11px; line-height: 1; font-variant-numeric: tabular-nums;
   text-transform: none; letter-spacing: normal; font-style: normal;
 }
-.gt-count { background: var(--gt-gray-100); color: var(--gt-text-secondary); font-weight: var(--gt-weight-semibold); }
-.gt-unread { padding: 0 6px; background: var(--gt-error); color: var(--gt-text-inverse); font-weight: var(--gt-weight-bold); }
+.gt-count { background: var(--gt-surface-sunken); color: var(--gt-text-secondary); font-weight: var(--gt-weight-semibold); }
+.gt-unread { padding: 0 6px; background: var(--gt-error); color: var(--gt-on-fill); font-weight: var(--gt-weight-bold); }
 .gt-unread--dot { width: 8px; min-width: 8px; height: 8px; padding: 0; }

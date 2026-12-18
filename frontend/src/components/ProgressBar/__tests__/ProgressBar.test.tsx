@@ -120,7 +120,7 @@ describe('ProgressBar', () => {
     expect(screen.getByRole('progressbar', { name: 'Sprint' })).toBeInTheDocument();
     const [inline] = cssRules('.gt-progress--inline .gt-progress__track');
     expect(inline.getPropertyValue('height')).toBe('4px');
-    expect(inline.getPropertyValue('background-color')).toBe('var(--gt-gray-200)');
+    expect(inline.getPropertyValue('background-color')).toBe('var(--gt-border-subtle)');
     expect(cssRules('.gt-progress--inline')[0].getPropertyValue('min-width')).toBe('40px');
   });
 

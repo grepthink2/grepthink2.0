@@ -15,8 +15,8 @@
 .gt-icon-button--sm { width: 28px; height: 28px; }
 .gt-icon-button--md { width: 36px; height: 36px; }
 .gt-icon-button--lg { width: 44px; height: 44px; }
-.gt-icon-button--ghost:hover:not(:disabled) { background: var(--gt-gray-100); color: var(--gt-text-primary); }
-.gt-icon-button--solid { background: var(--gt-gray-100); }
+.gt-icon-button--ghost:hover:not(:disabled) { background: var(--gt-surface-sunken); color: var(--gt-text-primary); }
+.gt-icon-button--solid { background: var(--gt-surface-sunken); }
 .gt-icon-button--solid:hover:not(:disabled) { background: var(--gt-border); color: var(--gt-text-primary); }
 .gt-icon-button--danger { color: var(--gt-error); }
 .gt-icon-button--danger:hover:not(:disabled) { background: var(--gt-error-soft); color: var(--gt-error-text); }

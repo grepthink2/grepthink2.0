@@ -38,7 +38,7 @@
 }
 .gt-person-card__view {
   align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 2px;
-  border-radius: 3px; font-size: 13px; font-weight: var(--gt-weight-medium); color: var(--gt-primary); text-decoration-line: none;
+  border-radius: 3px; font-size: 13px; font-weight: var(--gt-weight-medium); color: var(--gt-primary-text); text-decoration-line: none;
 }
 .gt-person-card__view:hover { color: var(--gt-primary-hover); text-decoration-line: underline; text-underline-offset: 3px; }
 .gt-person-card__view:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); }

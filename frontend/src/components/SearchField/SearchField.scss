@@ -23,7 +23,7 @@
   width: 24px; height: 24px; padding: 0; border: none; border-radius: 5px; background: transparent; font: inherit; color: var(--gt-text-tertiary); cursor: pointer;
   transition: background-color var(--gt-transition-fast), color var(--gt-transition-fast);
 }
-.gt-search-field__clear:hover { background: var(--gt-gray-100); color: var(--gt-text-primary); }
+.gt-search-field__clear:hover { background: var(--gt-surface-sunken); color: var(--gt-text-primary); }
 .gt-search-field__clear:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); }
 .gt-search-field--compact .gt-search-field__input { height: 32px; font-size: 12.5px; }
 

@@ -5,7 +5,7 @@
 /* ── EmptyState — page · card · quiet · error ─────────── */
 .gt-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gt-space-sm); padding: var(--gt-space-xxl) var(--gt-space-lg); text-align: center; font-family: var(--gt-font-sans); }
 .gt-empty--compact { padding: var(--gt-space-lg); }
-.gt-empty__icon { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; margin-bottom: var(--gt-space-xs); border-radius: 50%; background-color: var(--gt-primary-soft); color: var(--gt-primary); }
+.gt-empty__icon { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; margin-bottom: var(--gt-space-xs); border-radius: 50%; background-color: var(--gt-primary-soft); color: var(--gt-primary-text); }
 .gt-empty__title { margin: 0; font-size: 1.25rem; font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
 .gt-empty__desc { max-width: 400px; margin: 0; font-size: var(--gt-text-body); color: var(--gt-text-secondary); }
 .gt-empty__action { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gt-space-sm); margin-top: var(--gt-space-md); }

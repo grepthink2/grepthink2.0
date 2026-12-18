@@ -29,7 +29,7 @@
 .gt-stat-card__delta-vs { margin-left: 3px; font-weight: var(--gt-weight-regular); color: var(--gt-text-tertiary); white-space: normal; }
 .gt-stat-card__spark { display: block; flex-shrink: 0; width: 84px; height: 24px; overflow: visible; } /* the end dot's ring sits 3px inside the box at an extreme */
 .gt-stat-card__spark-line { fill: none; stroke: var(--gt-chart-context); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
-.gt-stat-card__spark-dot { fill: var(--gt-primary); stroke: var(--gt-surface); stroke-width: 2; }
+.gt-stat-card__spark-dot { fill: var(--gt-primary-text); stroke: var(--gt-surface); stroke-width: 2; }
 .gt-stat-card__null { color: var(--gt-text-tertiary); }
 .gt-stat-card__value .gt-skeleton { display: inline-block; width: 64px; height: 22px; }
 .gt-stat-card--clickable { transition: box-shadow var(--gt-transition-fast), border-color var(--gt-transition-fast); }
@@ -37,10 +37,12 @@
 .gt-stat-card__hit { position: absolute; inset: 0; z-index: 0; padding: 0; border: none; border-radius: inherit; background: transparent; cursor: pointer; }
 .gt-stat-card__hit:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
 .gt-stat-card .gt-infopop { position: relative; z-index: 1; }
-.gt-stat-card--primary .gt-stat-card__icon { background: rgba(1, 129, 86, 0.14); color: var(--gt-primary); }
-.gt-stat-card--blue    .gt-stat-card__icon { background: rgba(39, 113, 255, 0.12); color: var(--gt-accent); }
-.gt-stat-card--purple  .gt-stat-card__icon { background: rgba(142, 68, 173, 0.14); color: var(--gt-purple); }
-.gt-stat-card--amber   .gt-stat-card__icon { background: rgba(245, 166, 35, 0.18); color: var(--gt-warning); }
+/* The icon tile is a tint of its colour. The purple and amber tints are of colours with no token: a translucent wash
+   that reads on the light and the dark card alike. */
+.gt-stat-card--primary .gt-stat-card__icon { background: color-mix(in srgb, var(--gt-primary) 14%, transparent); color: var(--gt-primary-text); }
+.gt-stat-card--blue    .gt-stat-card__icon { background: color-mix(in srgb, var(--gt-accent) 12%, transparent); color: var(--gt-accent); }
+.gt-stat-card--purple  .gt-stat-card__icon { background: rgba(142, 68, 173, 0.14); color: var(--gt-purple); } /* theme-constant: a 14% purple wash over either card */
+.gt-stat-card--amber   .gt-stat-card__icon { background: rgba(245, 166, 35, 0.18); color: var(--gt-warning); } /* theme-constant: an 18% amber wash over either card */
 
 /* ── Reduced motion ─────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
