@@ -6,8 +6,25 @@ import { useClass, useClassRole } from '@/lib/classContext';
 import { useAuth } from '@/lib/auth';
 import { usePreview } from '@/lib/previewContext';
 import { projectRoleLabel } from '@/features/app/utils/memberUtils';
-import ProjectView, { ProjectViewSkeleton } from '@features/app/components/Project/ProjectView';
+import ProjectView, {
+  ProjectViewSkeleton,
+  type ProjectLoadFailures,
+} from '@features/app/components/Project/ProjectView';
 import './ProjectDetails.scss';
+
+/** The team's members and TAs, each null when its read failed (the page says so, not "nobody"). */
+function loadTeam(projectId: string): Promise<[ApiProjectMember[] | null, ApiProjectTA[] | null]> {
+  return Promise.all([
+    api.getProjectMembers(projectId).then(
+      (res) => res.members ?? [],
+      () => null,
+    ),
+    api.getProjectTAs(projectId).then(
+      (res) => res.tas ?? [],
+      () => null,
+    ),
+  ]);
+}
 
 const ProjectDetails: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
@@ -32,6 +49,8 @@ const ProjectDetails: React.FC = () => {
   const [project, setProject] = useState<ApiProject | null>(null);
   const [members, setMembers] = useState<ApiProjectMember[]>([]);
   const [tas, setTas] = useState<ApiProjectTA[]>([]);
+  /** The reads that failed in the latest load; the page says so above the project. */
+  const [loadFailures, setLoadFailures] = useState<ProjectLoadFailures>({});
   /** How the latest load finished, and which project it was for. */
   const [loadStatus, setLoadStatus] = useState<{ projectId: string; error: string | null } | null>(null);
   const [pendingRequestId, setPendingRequestId] = useState<string | null>(null);
@@ -46,15 +65,12 @@ const ProjectDetails: React.FC = () => {
     const fetchData = async () => {
       let error: string | null = null;
       try {
-        const [projectRes, membersRes, tasRes] = await Promise.all([
-          api.getProject(projectId),
-          api.getProjectMembers(projectId).catch(() => ({ members: [] as ApiProjectMember[] })),
-          api.getProjectTAs(projectId).catch(() => ({ tas: [] as ApiProjectTA[] })),
-        ]);
+        const [projectRes, [membersRes, tasRes]] = await Promise.all([api.getProject(projectId), loadTeam(projectId)]);
         if (!isMounted) return;
         setProject(projectRes.project);
-        setMembers(membersRes.members ?? []);
-        setTas(tasRes.tas ?? []);
+        setMembers(membersRes ?? []);
+        setTas(tasRes ?? []);
+        setLoadFailures({ members: membersRes === null, tas: tasRes === null });
 
         const classId = projectRes.project.class_id;
         if (classId) {
@@ -90,30 +106,26 @@ const ProjectDetails: React.FC = () => {
     });
   }, [project, location.pathname, location.state, navigate]);
 
+  // A refused leave rejects: ProjectView keeps the page and shows why.
   const handleLeaveProject = useCallback(async () => {
     if (!projectId || !user) return;
-    try {
-      await api.removeProjectMember(projectId, user.id);
-      navigate('/app/browse-projects');
-    } catch {
-      // keep on page if request fails
-    }
+    await api.removeProjectMember(projectId, user.id);
+    navigate('/app/browse-projects');
   }, [projectId, user, navigate]);
 
+  // After a change, and from the page's Try again. A failed project read keeps the project shown
+  // and the page says the refresh failed; a failed members or TAs read leaves its list empty, and
+  // the page says that read failed (ProjectView hides the member list then).
   const refreshProjectAndMembers = useCallback(async () => {
     if (!projectId) return;
-    try {
-      const [projectRes, membersRes, tasRes] = await Promise.all([
-        api.getProject(projectId),
-        api.getProjectMembers(projectId).catch(() => ({ members: [] as ApiProjectMember[] })),
-        api.getProjectTAs(projectId).catch(() => ({ tas: [] as ApiProjectTA[] })),
-      ]);
-      setProject(projectRes.project);
-      setMembers(membersRes.members ?? []);
-      setTas(tasRes.tas ?? []);
-    } catch {
-      // keep current state
-    }
+    const [projectRes, [membersRes, tasRes]] = await Promise.all([
+      api.getProject(projectId).catch(() => null),
+      loadTeam(projectId),
+    ]);
+    if (projectRes) setProject(projectRes.project);
+    setMembers(membersRes ?? []);
+    setTas(tasRes ?? []);
+    setLoadFailures({ project: projectRes === null, members: membersRes === null, tas: tasRes === null });
   }, [projectId]);
 
   // Until the load for this project settles, show the skeleton.
@@ -177,6 +189,8 @@ const ProjectDetails: React.FC = () => {
         project={project}
         projectMembers={members}
         onMembersChange={refreshProjectAndMembers}
+        loadFailures={loadFailures}
+        onRetryLoad={refreshProjectAndMembers}
         onLeave={handleLeaveProject}
         onDelete={() => navigate(classRole === 'instructor' ? '/app/projects' : '/app/browse-projects')}
         pendingRequestId={pendingRequestId}

@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   getProjectMembers: vi.fn(),
   getProjectTAs: vi.fn(),
   getMyJoinRequests: vi.fn(),
+  removeProjectMember: vi.fn(),
   // The sprint summary never arrives, so the sprint card stays in its skeleton.
   getScrumSummary: vi.fn(() => new Promise(() => {})),
   // Nor do the team's meetings or the schools list.
@@ -53,6 +54,7 @@ function renderPage() {
     <MemoryRouter initialEntries={['/app/projects/p1']}>
       <Routes>
         <Route path="/app/projects/:projectId" element={<ProjectDetails />} />
+        <Route path="/app/browse-projects" element={<p>Browse projects page</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -104,5 +106,50 @@ describe('ProjectDetails', () => {
     const panel = screen.getByRole('dialog', { name: 'Team members' });
     expect(within(panel).getByText('Owner')).toBeInTheDocument();
     expect(within(panel).getByText('Scrum Master')).toBeInTheDocument();
+  });
+
+  it('says the members could not load, instead of showing an empty team, and loads them on Try again', async () => {
+    api.getProjectMembers.mockRejectedValueOnce(new Error('Request failed'));
+    const user = userEvent.setup();
+    renderPage();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Couldn’t load the team’s members');
+    expect(screen.getByRole('heading', { level: 1, name: 'Alpha' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /members/ })).not.toBeInTheDocument();
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: /2\/4 members/ })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says the TAs could not load, and still shows the team', async () => {
+    api.getProjectTAs.mockRejectedValueOnce(new Error('Request failed'));
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load the team’s TAs');
+    expect(screen.getByRole('button', { name: /2\/4 members/ })).toBeInTheDocument();
+  });
+
+  it('keeps a member on the page with the reason when leaving is refused, and leaves when it is not', async () => {
+    api.getProject.mockResolvedValue({ project: { ...project, user_role: 'member' } });
+    api.removeProjectMember.mockRejectedValueOnce(new Error('You cannot leave during a final review'));
+    const user = userEvent.setup();
+    renderPage();
+
+    const leave = async () => {
+      await user.click(await screen.findByRole('button', { name: /joined/i }));
+      await user.click(screen.getByRole('menuitem', { name: 'Leave project' }));
+    };
+    await leave();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Couldn’t leave the project');
+    expect(alert).toHaveTextContent('You cannot leave during a final review');
+    expect(api.removeProjectMember).toHaveBeenCalledWith('p1', 'viewer');
+    expect(screen.queryByText('Browse projects page')).not.toBeInTheDocument();
+
+    api.removeProjectMember.mockResolvedValueOnce({ message: 'Member removed' });
+    await leave();
+    expect(await screen.findByText('Browse projects page')).toBeInTheDocument();
   });
 });

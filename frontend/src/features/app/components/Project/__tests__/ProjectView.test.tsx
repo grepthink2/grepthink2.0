@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiProject, ApiProjectMeeting, ApiProjectMember } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { clearInstitutionsCache } from '@/lib/institutions';
+import { cssRules } from '@/test/cssRules';
 import type { ProjectMember } from '../projectMembers';
 
 const deleteProject = vi.hoisted(() => vi.fn());
@@ -182,6 +183,65 @@ describe('ProjectView', () => {
 
     expect(onLeave).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps the page and says why when leaving is refused, until dismissed', async () => {
+    const user = userEvent.setup();
+    const onLeave = vi.fn().mockRejectedValue(new Error('The Product Owner cannot leave the team'));
+    renderView({ userRoleOnProject: 'member', onLeave });
+
+    await user.click(screen.getByRole('button', { name: /joined/i }));
+    await user.click(screen.getByRole('menuitem', { name: 'Leave project' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Couldn’t leave the project');
+    expect(alert).toHaveTextContent('The Product Owner cannot leave the team');
+    expect(screen.getByRole('button', { name: /joined/i })).toBeInTheDocument();
+
+    await user.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows no team, count or Delete Project when the members could not load, and tries again', async () => {
+    const user = userEvent.setup();
+    const onRetryLoad = vi.fn();
+    renderView({ teamSize: '4', members: [], loadFailures: { members: true }, onRetryLoad });
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Couldn’t load the team’s members');
+    expect(screen.queryByRole('button', { name: /members/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/spots available/)).not.toBeInTheDocument();
+    // An empty list from a failed read is not a team nobody is left in.
+    expect(screen.queryByRole('button', { name: 'Delete Project' })).not.toBeInTheDocument();
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(onRetryLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables Add/Drop Members for a manager while the members could not load, and it looks disabled', () => {
+    renderView({ userRoleOnProject: 'owner', loadFailures: { members: true } });
+
+    expect(screen.getByRole('button', { name: 'Add/Drop Members' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Edit Project/Roles' })).toBeEnabled();
+    // The header buttons share one class: a disabled one is dimmed, with no pointer and no hover.
+    const [disabled] = cssRules('.project-view__request-button:disabled');
+    expect(disabled.getPropertyValue('opacity')).toBe('var(--gt-opacity-disabled)');
+    expect(disabled.getPropertyValue('cursor')).toBe('not-allowed');
+    expect(cssRules('.project-view__request-button:hover')).toEqual([]);
+    expect(cssRules('.project-view__request-button:hover:not(:disabled)')).toHaveLength(1);
+  });
+
+  it('keeps the team when only the TAs could not load, and says so', () => {
+    renderView({ teamSize: '4', members: [ana], loadFailures: { tas: true } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load the team’s TAs');
+    expect(screen.getByRole('button', { name: /1\/4 members/ })).toBeInTheDocument();
+  });
+
+  it('says nothing when every read succeeded', () => {
+    renderView({ teamSize: '4', members: [ana], loadFailures: { project: false, members: false, tas: false } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('closes the Joined menu on Esc and hands focus back to its button', async () => {
@@ -342,13 +402,14 @@ describe('ProjectView — the team meetings card', () => {
     expect(names).toEqual(['Sprint progress', 'Team meetings', 'Roles needed']);
   });
 
-  it('lists every upcoming meeting, since there is no Schedule page to send the rest to', async () => {
+  it('lists every upcoming meeting, with no "+n more" link to Home (its schedule shows only this week)', async () => {
+    // Six meetings: one more than the list shows anywhere else before its "+n more" link.
     const meetings = [1, 2, 3, 4, 5, 6].map((n) => row({ id: `m${n}`, title: `Meeting ${n}` }, n));
     getProjectMeetings.mockResolvedValueOnce({ meetings, can_manage: false });
     renderView({ userRoleOnProject: 'member' });
 
     expect(await within(card()!).findByText('Meeting 6')).toBeInTheDocument();
-    expect(within(card()!).queryByText(/more · See all in Schedule/)).not.toBeInTheDocument();
+    expect(within(card()!).queryByText(/more · See your week on Home/)).not.toBeInTheDocument();
   });
 
   it('hides the card from someone outside the team', async () => {

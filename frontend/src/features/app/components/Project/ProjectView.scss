@@ -129,8 +129,14 @@
     cursor: pointer;
     transition: background-color var(--gt-transition-fast), color var(--gt-transition-fast);
 
-    &:hover {
+    &:hover:not(:disabled) {
       background: var(--gt-primary-hover);
+    }
+
+    // Add/Drop Members while the team's members could not load, for one: it must not look clickable.
+    &:disabled {
+      cursor: not-allowed;
+      opacity: var(--gt-opacity-disabled);
     }
 
     &:focus-visible {
@@ -140,7 +146,7 @@
 
     // A pending join request: hovering offers to unsend it.
     &--requested {
-      &:hover {
+      &:hover:not(:disabled) {
         background: var(--gt-error-soft);
         color: var(--gt-error-text);
       }
@@ -161,7 +167,7 @@
       background: var(--gt-error-soft);
       color: var(--gt-error-text);
 
-      &:hover {
+      &:hover:not(:disabled) {
         background: var(--gt-error);
         color: var(--gt-text-inverse);
       }

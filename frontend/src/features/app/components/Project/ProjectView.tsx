@@ -20,6 +20,8 @@ import { useClass, useClassRole } from '@/lib/classContext';
 import MarkdownText from '@/components/Markdown/MarkdownText';
 import { Menu, MenuItem } from '@/components/Menu/Menu';
 import { Popover } from '@/components/Popover/Popover';
+import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { AVATAR_PX } from '@/components/Avatar/avatarHelpers';
@@ -209,6 +211,23 @@ function getRoleLabel(roleId: string) {
   }
 }
 
+/** The project page's reads that failed: true for each one that did. */
+export interface ProjectLoadFailures {
+  /** A reload of the project after a change (a failed first load is the parent's error page). */
+  project?: boolean;
+  members?: boolean;
+  tas?: boolean;
+}
+
+/** The alert's title for the reads that failed, or null when none did. */
+function loadFailureTitle({ project, members, tas }: ProjectLoadFailures = {}): string | null {
+  if (members && tas) return 'Couldn’t load the team’s members and TAs';
+  if (members) return 'Couldn’t load the team’s members';
+  if (tas) return 'Couldn’t load the team’s TAs';
+  if (project) return 'Couldn’t refresh the project';
+  return null;
+}
+
 interface ProjectViewProps {
   projectId?: string;
   projectTitle: string;
@@ -232,10 +251,20 @@ interface ProjectViewProps {
   projectMembers?: ApiProjectMember[];
   /** Called after member/request changes so parent can refetch. */
   onMembersChange?: () => void;
+  /**
+   * The reads that failed in the parent's latest load: the members, the TAs, or a reload of the
+   * project itself. The page says so, with a Try again that calls `onRetryLoad`, and shows no
+   * member list in place of one it does not have.
+   */
+  loadFailures?: ProjectLoadFailures;
+  onRetryLoad?: () => void;
   /** Called after the project is successfully deleted so the parent can navigate away. */
   onDelete?: () => void;
-  /** Called when the current user (student) leaves the project. */
-  onLeave?: () => void;
+  /**
+   * Called when the current user (student) leaves the project. A rejection stays on the page as an
+   * alert with its reason.
+   */
+  onLeave?: () => Promise<void> | void;
   /** request_id of the current user's pending join request, if any. */
   pendingRequestId?: string | null;
   /** Called after a join request is successfully sent, with its request_id. */
@@ -259,6 +288,8 @@ const ProjectView: React.FC<ProjectViewProps> = ({
   project,
   projectMembers = [],
   onMembersChange,
+  loadFailures,
+  onRetryLoad,
   onDelete,
   onLeave,
   pendingRequestId = null,
@@ -276,10 +307,15 @@ const ProjectView: React.FC<ProjectViewProps> = ({
   const canManageProject =
     isInstructor ||
     (userRoleOnProject != null && MANAGER_ROLES.includes(userRoleOnProject as (typeof MANAGER_ROLES)[number]));
+  // A failed members read is no team: the page shows no member list, count or spots for it.
+  const membersUnavailable = Boolean(loadFailures?.members);
+  const loadFailureMessage = loadFailureTitle(loadFailures);
   // The creator of a project nobody is left in may delete it (they left the team or moved to
-  // another one); the backend also requires that they are still enrolled in the class.
+  // another one); the backend also requires that they are still enrolled in the class. An empty
+  // list from a failed read is not an empty team.
   const canDeleteEmptyProject =
     !canManageProject &&
+    !membersUnavailable &&
     Boolean(projectId && project && user?.id) &&
     project?.created_by === user?.id &&
     projectMembers.length === 0;
@@ -290,6 +326,8 @@ const ProjectView: React.FC<ProjectViewProps> = ({
   const [requestedHovered, setRequestedHovered] = useState(false);
   const [cancellingRequest, setCancellingRequest] = useState(false);
   const [memberManagerOpen, setMemberManagerOpen] = useState(false);
+  // Why "Leave project" was refused, until it is dismissed or asked again.
+  const [leaveError, setLeaveError] = useState<string | null>(null);
   /** The tab Edit Project is open on; null while it is closed. */
   const [editProjectTab, setEditProjectTab] = useState<EditProjectTab | null>(null);
   const [joinedOpen, setJoinedOpen] = useState(false);
@@ -352,6 +390,15 @@ const ProjectView: React.FC<ProjectViewProps> = ({
     }
   }, [pendingRequestId, cancellingRequest, onRequestCancelled]);
 
+  const handleLeave = async () => {
+    setLeaveError(null);
+    try {
+      await onLeave?.();
+    } catch (err) {
+      setLeaveError(err instanceof Error && err.message ? err.message : 'Something went wrong. Try again.');
+    }
+  };
+
   // The confirm dialog is busy while this runs; a refusal stays in it, with the API's reason.
   const handleDeleteEmptyProject = async () => {
     if (!projectId) return;
@@ -376,6 +423,24 @@ const ProjectView: React.FC<ProjectViewProps> = ({
 
   return (
     <div className="project-view">
+      {leaveError && (
+        <Alert tone="error" title="Couldn’t leave the project" onDismiss={() => setLeaveError(null)}>
+          {leaveError}
+        </Alert>
+      )}
+      {loadFailureMessage && (
+        <Alert
+          tone="error"
+          title={loadFailureMessage}
+          actions={
+            onRetryLoad && (
+              <Button size="sm" variant="outline" onClick={onRetryLoad}>
+                Try again
+              </Button>
+            )
+          }
+        />
+      )}
       <header className="project-view__card project-view__header">
         <div className="project-view__header-content">
           <div className="project-view__header-left">
@@ -386,14 +451,18 @@ const ProjectView: React.FC<ProjectViewProps> = ({
                 <h1 className="project-view__title">{displayTitle}</h1>
                 {className && <p className="project-view__class-name">{className}</p>}
                 <div className="project-view__stats">
-                  <ProjectMembersPopover
-                    members={members}
-                    tas={tas}
-                    teamSize={hasValidTeamSize ? totalMembers : null}
-                    copyEmails={copyEmails}
-                    currentUserId={user?.id}
-                  />
-                  {spotsAvailable !== null && <span className="project-view__stat">{spotsText(spotsAvailable)}</span>}
+                  {!membersUnavailable && (
+                    <ProjectMembersPopover
+                      members={members}
+                      tas={tas}
+                      teamSize={hasValidTeamSize ? totalMembers : null}
+                      copyEmails={copyEmails}
+                      currentUserId={user?.id}
+                    />
+                  )}
+                  {!membersUnavailable && spotsAvailable !== null && (
+                    <span className="project-view__stat">{spotsText(spotsAvailable)}</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -421,7 +490,8 @@ const ProjectView: React.FC<ProjectViewProps> = ({
                   type="button"
                   className="project-view__request-button"
                   onClick={() => projectId && project && classId && setMemberManagerOpen(true)}
-                  disabled={!projectId || !project || !classId}
+                  // Team Management lists the members it is given: none to give after a failed read.
+                  disabled={!projectId || !project || !classId || membersUnavailable}
                 >
                   <UserPlus size={18} />
                   Add/Drop Members
@@ -478,7 +548,7 @@ const ProjectView: React.FC<ProjectViewProps> = ({
                     icon={<LogOut size={15} aria-hidden="true" />}
                     onSelect={() => {
                       closeJoined();
-                      onLeave?.();
+                      void handleLeave();
                     }}
                   >
                     Leave project
@@ -576,7 +646,8 @@ const ProjectView: React.FC<ProjectViewProps> = ({
                   canManage={canManageMeetings}
                   teamName={displayTitle}
                   people={meetingPeople}
-                  // "+n more" would point at the Schedule page, which doesn't exist yet: list them all.
+                  // The team page lists every upcoming meeting: a "+n more" link would go to Home's
+                  // schedule, which shows only the week from today, so later meetings would be nowhere.
                   maxUpcoming={Infinity}
                   onManage={() => setEditProjectTab('meetings')}
                   onRetry={teamMeetings.retry}
