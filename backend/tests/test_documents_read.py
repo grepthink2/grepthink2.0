@@ -145,6 +145,29 @@ def test_reading_a_handed_in_revision_skips_the_board(db):
     assert db.executes <= 5
 
 
+def test_reading_an_earlier_hand_in_skips_the_board(db):
+    """Handed in at 2, then at 3: revision 2 answers its own snapshot, and of the board only the
+    sprints are read. Revision 1, never handed in, still reads the board, one round later."""
+    doc = final_then_edited(db)
+    db.rpcs["document_finalize"](
+        {"p_document_id": doc, "p_revision": 3, "p_snapshot": {"later": True}, "p_user": SM}
+    )
+    db.reset_counter()
+
+    out = controller.get_document(doc, UID, 2)
+
+    assert (out["derived_frozen"], out["derived"]) == (True, SNAPSHOT)
+    assert {q["table"] for q in db.queries} & {"user_stories", "tasks"} == set()
+
+    db.reset_counter()
+    first = controller.get_document(doc, UID, 1)
+
+    assert first["derived_frozen"] is False
+    [key_story] = first["derived"]["key_stories"]
+    assert "completed" in key_story  # found on the board, not "missing"
+    assert {"user_stories", "tasks"} <= {q["table"] for q in db.queries}
+
+
 def test_reading_a_sprint_report_reads_its_burnup_too(db):
     doc = add_document(db, "sprint_report", sprint_id=S2)
     db.reset_counter()
