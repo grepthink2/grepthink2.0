@@ -1,8 +1,11 @@
-/** The Roster page lists the class's TAs apart from its students. */
-import { render, screen, within } from '@testing-library/react';
+/**
+ * The Roster page lists the class's TAs apart from its students, and a manually added row has a
+ * Delete action of its own.
+ */
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterStudent } from '@/lib/api';
 
 const CLASS = vi.hoisted(() => ({
@@ -19,7 +22,7 @@ vi.mock('@/lib/classContext', () => ({
 }));
 vi.mock('@/lib/api', async () => {
   const { ApiError } = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
-  return { ApiError, api: { getClassRoster: vi.fn() } };
+  return { ApiError, api: { getClassRoster: vi.fn(), deleteManualRosterEntry: vi.fn() } };
 });
 // Charts are not what is under test, and recharts needs a layout engine.
 vi.mock('@features/app/components/Roster/PieCharts', () => ({ default: () => null }));
@@ -120,5 +123,65 @@ describe('Roster — the TA list', () => {
     expect(within(studentsTable()).queryByText('Tara Singh')).not.toBeInTheDocument();
     expect(within(tasTable()!).getByText('Tara Singh')).toBeInTheDocument();
     expect(within(tasTable()!).queryByRole('columnheader', { name: /Course Status/ })).not.toBeInTheDocument();
+  });
+});
+
+// A row the instructor added by hand, not on the registrar's list and not yet signed up.
+const MIA: ApiRosterStudent = {
+  id: 'm1',
+  name: 'Mia Chen',
+  email: 'mchen@ucsc.edu',
+  class_status: 'manual',
+  grepthink_status: 'not_registered',
+  enrollment_role: 'student',
+  projects: [],
+  roster_entry_id: 'entry-1',
+};
+
+describe('Roster — deleting a manually added row', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    viewer.role = 'instructor';
+    vi.mocked(api.getClassRoster).mockResolvedValue({ students: [ADA, MIA], uploaded_at: null });
+    vi.mocked(api.deleteManualRosterEntry).mockResolvedValue({ message: 'ok', entry_id: 'entry-1' });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const deleteMia = () => within(studentsTable()).getByRole('button', { name: 'Delete Mia Chen from the roster' });
+
+  it('shows a Delete button on the manual row only, on its own line under Invite', async () => {
+    await openRoster();
+
+    const miaRow = within(studentsTable()).getByText('Mia Chen').closest('tr')!;
+    const del = within(miaRow).getByRole('button', { name: 'Delete Mia Chen from the roster' });
+    const invite = within(miaRow).getByRole('button', { name: /Invite/ });
+    // Stacked in a block of its own, so the Actions column stays one button wide.
+    expect(del.parentElement!.tagName).toBe('DIV');
+    expect(del.parentElement!.contains(invite)).toBe(false);
+    expect(del.closest('td')).toBe(invite.closest('td'));
+    const adaRow = within(studentsTable()).getByText('Ada Lovelace').closest('tr')!;
+    expect(within(adaRow).queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
+    // The phone card, hidden at this width, carries the same button.
+    expect(screen.getAllByRole('button', { name: 'Delete Mia Chen from the roster', hidden: true })).toHaveLength(2);
+  });
+
+  it('deletes the row from the keyboard, after the confirm', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const user = await openRoster();
+
+    deleteMia().focus();
+    await user.keyboard('{Enter}');
+
+    expect(confirm).toHaveBeenCalledWith('Delete Mia Chen from the roster? This cannot be undone.');
+    await waitFor(() => expect(api.deleteManualRosterEntry).toHaveBeenCalledWith('c1', 'entry-1'));
+  });
+
+  it('deletes nothing when the confirm is declined', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const user = await openRoster();
+
+    await user.click(deleteMia());
+
+    expect(api.deleteManualRosterEntry).not.toHaveBeenCalled();
   });
 });

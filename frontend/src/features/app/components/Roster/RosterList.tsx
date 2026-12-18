@@ -53,9 +53,29 @@ function StudentName({ student, classLabel }: { student: UiStudent; classLabel: 
   );
 }
 
-/** Manually added rows can be right-clicked to delete them entirely from the roster. */
+/**
+ * A manually added row can be deleted from the roster entirely: by its Delete button in the
+ * Actions column (or on its phone card), or by right-clicking the row as a shortcut.
+ */
 function isManualDeletable(student: UiStudent): boolean {
   return student.classStatus === 'manual' && !!student.rosterEntryId;
+}
+
+/**
+ * A manual row's Delete action: under its Invite or Remove in the table, beside it on the phone
+ * card. The page confirms before it deletes.
+ */
+function DeleteManualButton({ student, onDelete }: { student: UiStudent; onDelete: (student: UiStudent) => void }) {
+  return (
+    <button
+      className="roster-list__action-btn roster-list__action-btn--remove"
+      onClick={() => onDelete(student)}
+      type="button"
+      aria-label={`Delete ${student.name} from the roster`}
+    >
+      <Trash2 size={13} aria-hidden="true" /> Delete
+    </button>
+  );
 }
 
 /** Dropped students who never registered have nothing actionable left to do. */
@@ -282,6 +302,13 @@ const RosterList: React.FC<RosterListProps> = ({
                             {invitingEmails.has(student.email) ? 'Sending…' : 'Invite'}
                           </button>
                         )}
+                        {/* On its own line under Invite or Remove, so the Actions column keeps
+                            the width of one button and the table still fits its card. */}
+                        {onDeleteManual && isManualDeletable(student) && (
+                          <div>
+                            <DeleteManualButton student={student} onDelete={onDeleteManual} />
+                          </div>
+                        )}
                       </td>
                     )}
                   </tr>
@@ -350,6 +377,12 @@ const RosterList: React.FC<RosterListProps> = ({
                       )}
                       {invitingEmails.has(student.email) ? 'Sending…' : 'Invite'}
                     </button>
+                  )}
+                  {onDeleteManual && isManualDeletable(student) && (
+                    <>
+                      {' '}
+                      <DeleteManualButton student={student} onDelete={onDeleteManual} />
+                    </>
                   )}
                 </div>
               )}
