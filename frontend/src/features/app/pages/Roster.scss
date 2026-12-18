@@ -16,7 +16,7 @@ $success-color: #018156;
     align-items: center;
     justify-content: center;
     height: 60vh;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     text-align: center;
 
     h2 {
@@ -27,7 +27,7 @@ $success-color: #018156;
 
     p {
       font-size: $font-size-base;
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
   }
 }

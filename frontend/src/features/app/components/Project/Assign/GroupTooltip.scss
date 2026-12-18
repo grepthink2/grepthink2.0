@@ -56,7 +56,7 @@
 
 .group-tooltip__member {
   font-size: $font-size-sm;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   padding: 2px 0;
 
   &--self {

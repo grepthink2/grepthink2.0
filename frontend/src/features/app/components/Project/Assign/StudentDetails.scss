@@ -19,7 +19,7 @@
   margin: 0;
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .student-details__note-box {
@@ -28,7 +28,7 @@
   padding: 10px $spacing-md;
   background: $assign-surface-bg;
   font-size: $font-size-sm;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 .student-details__link {
@@ -88,7 +88,7 @@
   &__name {
     font-size: $font-size-base;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__rating {
@@ -97,7 +97,7 @@
     gap: 4px;
     font-size: $font-size-sm;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__star {
@@ -108,7 +108,7 @@
   &__reason {
     margin: 0;
     font-size: $font-size-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     font-style: italic;
     line-height: 1.4;
   }

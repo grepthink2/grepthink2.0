@@ -37,7 +37,7 @@
 
 .instructor-home__card {
   background: $white;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   box-shadow: 0 0 4px rgba(0, 0, 0, 0.08);
   padding: $spacing-lg;
@@ -85,7 +85,7 @@
 }
 
 .instructor-home__muted {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   font-size: $font-size-base;
   margin: 0;
 }
@@ -123,7 +123,7 @@
 .instructor-home__all-clear-sub {
   margin: 0;
   font-size: $font-size-base;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .instructor-home__alert-list {
@@ -140,7 +140,7 @@
   align-items: center;
   gap: $spacing-sm;
   width: 100%;
-  border-bottom: 1px solid $border-color;
+  border-bottom: 1px solid var(--gt-border);
 
   &:last-child {
     border-bottom: none;
@@ -195,16 +195,16 @@
 .instructor-home__alert-class {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .instructor-home__alert-msg {
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .instructor-home__alert-chevron {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   flex-shrink: 0;
 }
 
@@ -218,10 +218,10 @@
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   background: $white;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   cursor: pointer;
   transition: background-color $transition-fast, color $transition-fast,
     border-color $transition-fast;
@@ -247,10 +247,10 @@
   gap: $spacing-sm;
   padding: $spacing-xl 0;
   text-align: center;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 
   svg {
-    color: $border-color;
+    color: var(--gt-border);
   }
 
   p {
@@ -276,7 +276,7 @@
 }
 
 .instructor-home__class-list li {
-  border-bottom: 1px solid $border-color;
+  border-bottom: 1px solid var(--gt-border);
 
   &:last-child {
     border-bottom: none;
@@ -318,7 +318,7 @@
 .instructor-home__class-name {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -329,7 +329,7 @@
   flex-wrap: wrap;
   gap: $spacing-sm;
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .instructor-home__status-tag {
@@ -353,6 +353,6 @@
 }
 
 .instructor-home__class-arrow {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   flex-shrink: 0;
 }

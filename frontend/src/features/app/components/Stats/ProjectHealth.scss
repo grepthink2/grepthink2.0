@@ -18,7 +18,7 @@ $health-orange-light: #fdf3dc;
 .project-health__heading {
   font-size: 1.1rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin: 0;
 }
 
@@ -64,9 +64,9 @@ $health-orange-light: #fdf3dc;
     color: $white;
 
     .health-card__header  { background-color: $health-green; }
-    .health-card__body    { background-color: $health-green-light; color: $text-primary; }
+    .health-card__body    { background-color: $health-green-light; color: var(--gt-text-primary); }
     .health-card__via,
-    .health-card__description { color: $text-secondary; }
+    .health-card__description { color: var(--gt-text-secondary); }
   }
 
   &--warning {
@@ -74,9 +74,9 @@ $health-orange-light: #fdf3dc;
     color: $white;
 
     .health-card__header  { background-color: $health-orange; }
-    .health-card__body    { background-color: $health-orange-light; color: $text-primary; }
+    .health-card__body    { background-color: $health-orange-light; color: var(--gt-text-primary); }
     .health-card__via,
-    .health-card__description { color: $text-secondary; }
+    .health-card__description { color: var(--gt-text-secondary); }
   }
 
   // #c0392b is a distinctly different, more brick-toned red than
@@ -87,9 +87,9 @@ $health-orange-light: #fdf3dc;
     color: $white;
 
     .health-card__header  { background-color: #c0392b; }
-    .health-card__body    { background-color: var(--gt-error-soft); color: $text-primary; }
+    .health-card__body    { background-color: var(--gt-error-soft); color: var(--gt-text-primary); }
     .health-card__via,
-    .health-card__description { color: $text-secondary; }
+    .health-card__description { color: var(--gt-text-secondary); }
   }
 }
 
@@ -153,12 +153,12 @@ $health-orange-light: #fdf3dc;
   font-family: $primary-font;
   font-size: 0.8rem;
   font-weight: $font-weight-semibold;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   cursor: pointer;
   padding: 0;
   @include gt-transition(color);
 
-  &:hover  { color: $text-primary; }
+  &:hover  { color: var(--gt-text-primary); }
   &:focus  { outline: none; }
 }
 
@@ -176,7 +176,7 @@ $health-orange-light: #fdf3dc;
     margin: 0;
     font-size: 0.9rem;
     font-weight: $font-weight-semibold;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     letter-spacing: 0.02em;
   }
 }

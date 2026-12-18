@@ -7,7 +7,7 @@
 }
 
 .team-feedback-tab__card {
-  background: $background;
+  background: var(--gt-canvas);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   overflow: hidden;
@@ -15,20 +15,20 @@
 
 .team-feedback-tab__card-header {
   padding: $spacing-lg $spacing-lg $spacing-md;
-  border-bottom: 1px solid $border-color;
+  border-bottom: 1px solid var(--gt-border);
 }
 
 .team-feedback-tab__title {
   margin: 0 0 4px;
   font-size: 1.05rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .team-feedback-tab__subtitle {
   margin: 0;
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 // ── Member block ────────────────────────────────────────────────
@@ -41,7 +41,7 @@
   padding: $spacing-lg;
 
   &--divider {
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--gt-border);
   }
 }
 
@@ -67,7 +67,7 @@
 .team-feedback-tab__member-name {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .team-feedback-tab__you-label {
@@ -77,7 +77,7 @@
 
 .team-feedback-tab__member-role {
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 // ── Questions ───────────────────────────────────────────────────
@@ -96,18 +96,18 @@
 .team-feedback-tab__label {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .team-feedback-tab__textarea {
   width: 100%;
   padding: $spacing-sm $spacing-md;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   background: $white;
   font-family: $primary-font;
   font-size: $font-size-base;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   resize: vertical;
   outline: none;
   @include gt-transition(border-color);
@@ -115,7 +115,7 @@
   line-height: 1.5;
 
   &::placeholder {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     font-weight: $font-weight-normal;
   }
 

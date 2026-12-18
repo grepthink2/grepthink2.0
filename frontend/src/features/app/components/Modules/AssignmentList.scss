@@ -27,13 +27,13 @@ $bar-orange: #e6a817;
   margin-left: auto;
   font-size: 0.8125rem;
   font-weight: 500;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 .assignment-list__title {
   font-size: 1.1rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin: 0;
 }
 
@@ -83,7 +83,7 @@ $bar-orange: #e6a817;
   th {
     text-align: left;
     padding: 10px $spacing-md;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     font-weight: $font-weight-medium;
     font-size: 0.8125rem;
     white-space: nowrap;
@@ -91,8 +91,8 @@ $bar-orange: #e6a817;
 
   td {
     padding: $spacing-md;
-    color: $text-primary;
-    border-bottom: 1px solid $border-color;
+    color: var(--gt-text-primary);
+    border-bottom: 1px solid var(--gt-border);
     vertical-align: middle;
     background-color: $white;
     font-weight: 500;
@@ -109,7 +109,7 @@ $bar-orange: #e6a817;
 
 .assignment-list__td-title {
   font-weight: $font-weight-medium;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .assignment-list__title-link {
@@ -125,7 +125,7 @@ $bar-orange: #e6a817;
   text-underline-offset: 2px;
 
   &:hover {
-    color: $primary-hover;
+    color: var(--gt-primary-hover);
   }
 
   &:focus {
@@ -137,7 +137,7 @@ $bar-orange: #e6a817;
 }
 
 .assignment-list__td-date {
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   white-space: nowrap;
 }
 
@@ -149,18 +149,18 @@ $bar-orange: #e6a817;
 .submissions__label {
   display: block;
   font-size: 0.8125rem;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin-bottom: 6px;
   font-weight: 500;
 }
 
 .submissions__pct {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .submissions__bar {
   height: 5px;
-  background-color: $background;
+  background-color: var(--gt-canvas);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -180,7 +180,7 @@ $bar-orange: #e6a817;
   column-gap: $spacing-sm;
   row-gap: 2px;
   font-size: 0.8125rem;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin-bottom: 6px;
   font-weight: 500;
 }
@@ -203,7 +203,7 @@ $bar-orange: #e6a817;
 }
 
 .tsr-submissions__of {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   white-space: nowrap;
 }
 
@@ -222,14 +222,14 @@ $bar-orange: #e6a817;
 
   &--complete { background-color: var(--gt-primary); }
   &--partial { background-color: $bar-orange; }
-  &--none { background-color: $background; }
+  &--none { background-color: var(--gt-canvas); }
 }
 
 .tsr-submissions__students {
   display: block;
   margin-top: 6px;
   font-size: 0.8125rem;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   font-weight: 500;
 }
 
@@ -289,7 +289,7 @@ $bar-orange: #e6a817;
       grid-template-rows: auto auto auto auto;
       column-gap: $spacing-sm;
       row-gap: 4px;
-      border: 1px solid $border-color;
+      border: 1px solid var(--gt-border);
       border-radius: $border-radius-md;
       padding: $spacing-md;
       background: $white;
@@ -308,7 +308,7 @@ $bar-orange: #e6a817;
         grid-row: 1;
         font-size: 1rem;
         font-weight: $font-weight-semibold;
-        color: $text-primary;
+        color: var(--gt-text-primary);
         align-self: center;
       }
 
@@ -317,7 +317,7 @@ $bar-orange: #e6a817;
         grid-column: 1;
         grid-row: 2;
         font-size: 0.8rem;
-        color: $text-secondary;
+        color: var(--gt-text-secondary);
         align-self: center;
       }
 

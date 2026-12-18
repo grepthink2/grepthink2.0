@@ -13,14 +13,14 @@
   &--loading,
   &--error {
     padding: $spacing-xl;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
   &--error p { color: $error-color; }
 
   &__empty {
     margin: 0;
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   // ── Controls row ────────────────────────────────────────────
@@ -77,7 +77,7 @@
     font-family: inherit;
     font-size: 0.8125rem;
     font-weight: $font-weight-medium;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
     white-space: nowrap;
     @include gt-transition(border-color, background-color);
@@ -88,7 +88,7 @@
     &--active {
       border-color: $primary-color;
       background: var(--gt-primary-soft);
-      color: $primary-hover;
+      color: var(--gt-primary-hover);
     }
   }
 
@@ -110,7 +110,7 @@
     margin: 0;
     font-size: 0.9375rem;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__table-card {
@@ -152,7 +152,7 @@
     td {
       padding: $spacing-md;
       border-bottom: 1px solid var(--gt-gray-100);
-      color: $text-primary;
+      color: var(--gt-text-primary);
       vertical-align: top;
       line-height: 1.5;
     }
@@ -174,7 +174,7 @@
 
   &__sm-badge {
     flex-shrink: 0;
-    color: $primary-hover;
+    color: var(--gt-primary-hover);
   }
 
   &__sm-responses {
@@ -200,7 +200,7 @@
   &__td-pct {
     white-space: nowrap;
     font-weight: $font-weight-medium;
-    color: $primary-hover;
+    color: var(--gt-primary-hover);
   }
 }
 
@@ -222,7 +222,7 @@
     border-radius: $border-radius-sm;
     font-family: inherit;
     font-size: $font-size-sm;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
     text-align: left;
     @include gt-transition(border-color);
@@ -277,7 +277,7 @@
     font-family: inherit;
     font-size: $font-size-sm;
     background: transparent;
-    color: $text-primary;
+    color: var(--gt-text-primary);
 
     &::placeholder { color: #9ca3af; }
   }
@@ -315,14 +315,14 @@
 
     &--active {
       background: var(--gt-primary-soft);
-      .tsrv-dd__item-name { color: $primary-hover; }
+      .tsrv-dd__item-name { color: var(--gt-primary-hover); }
     }
   }
 
   &__item-name {
     font-size: $font-size-sm;
     font-weight: $font-weight-medium;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__item-sub {

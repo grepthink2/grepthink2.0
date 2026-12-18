@@ -55,12 +55,12 @@ $ta-pill-green-bg: var(--gt-primary-soft);
 .ta-card__name {
   font-size: 0.875rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .ta-card__sub {
   font-size: 0.6875rem;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .ta-card__pill {
@@ -88,7 +88,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   justify-content: center;
   border: none;
   background: none;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   cursor: pointer;
   padding: 0;
 }
@@ -119,11 +119,11 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   align-items: center;
   gap: 6px;
   font-size: 0.75rem;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .ta-card__value-icon {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   flex-shrink: 0;
 
   &--ok {
@@ -138,9 +138,9 @@ $ta-pill-green-bg: var(--gt-primary-soft);
 .ta-card__ta-select {
   font-family: $primary-font;
   font-size: 0.75rem;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   padding: 6px 8px;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   background: $white;
   max-width: 100%;
@@ -196,16 +196,16 @@ $ta-pill-green-bg: var(--gt-primary-soft);
 
   &--checkin {
     background: $white;
-    color: $text-secondary;
-    border: 1px solid $border-color;
+    color: var(--gt-text-secondary);
+    border: 1px solid var(--gt-border);
 
-    &:hover { background: $background; }
+    &:hover { background: var(--gt-canvas); }
   }
 
   &--disabled {
     background: $white;
     color: $ta-label;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     cursor: default;
   }
 }
@@ -229,7 +229,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
 .ta-card__roster-title {
   font-size: 0.75rem;
   font-weight: $font-weight-semibold;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 .ta-card__mark-all {
@@ -263,7 +263,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   flex: 1;
   min-width: 0;
   font-size: 0.75rem;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 // ── Segmented Present / Late / Absent ───────────────────────────
@@ -276,7 +276,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
 .ta-toggle__seg {
   padding: 4px 9px;
   border-radius: $border-radius-sm;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   background: $white;
   // #7a7a7a sits ~16 units off --gt-gray-500/600 on every channel — outside
   // the imperceptible band used elsewhere in this sweep; left as bespoke,

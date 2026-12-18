@@ -89,7 +89,7 @@ describe('CreateClassModal — date labels', () => {
     const [label] = cssRules('.create-class-modal .gt-field__label');
     expect(label.getPropertyValue('font-size')).toBe('14px');
     expect(label.getPropertyValue('font-weight')).toBe('600');
-    expect(label.getPropertyValue('color')).toBe('rgb(48, 48, 48)');
+    expect(label.getPropertyValue('color')).toBe('var(--gt-text-primary)');
   });
 });
 

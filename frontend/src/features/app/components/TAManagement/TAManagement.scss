@@ -27,12 +27,12 @@
   margin: 0;
   font-size: 1.5rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .ta-page__subtitle {
   font-size: 0.9375rem;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .ta-page__topbar-actions {
@@ -46,16 +46,16 @@
   align-items: center;
   gap: 7px;
   padding: 7px 12px;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   background: $white;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   font-size: 0.8125rem;
   font-weight: $font-weight-medium;
   font-family: $primary-font;
   cursor: pointer;
 
-  &:hover { background: $background; }
+  &:hover { background: var(--gt-canvas); }
 }
 
 // ── Section header + count badge ────────────────────────────────
@@ -69,7 +69,7 @@
 .ta-page__section-title {
   font-size: 1rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .ta-page__count {
@@ -88,7 +88,7 @@
 
 .ta-page__divider {
   height: 1px;
-  background: $border-color;
+  background: var(--gt-border);
   margin-bottom: $spacing-md;
 }
 
@@ -96,7 +96,7 @@
 .ta-page__cadence {
   margin-left: auto;
   font-size: 0.8125rem;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .ta-page__cadence-edit {
@@ -105,16 +105,16 @@
   align-items: center;
   gap: $spacing-xs;
   font-size: 0.8125rem;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 
   select {
     font-family: $primary-font;
     font-size: 0.8125rem;
     padding: 4px 6px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     background: $white;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
 
     &:focus { outline: none; border-color: $accent-color; }
@@ -123,7 +123,7 @@
 }
 
 .ta-page__cadence-dur {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 // ── Meeting-within-week selector (only when meetings_per_week > 1) ──
@@ -131,7 +131,7 @@
   display: inline-flex;
   gap: $spacing-xs;
   margin-bottom: $spacing-md;
-  background: $background;
+  background: var(--gt-canvas);
   padding: 3px;
   border-radius: $border-radius-md;
 }
@@ -144,7 +144,7 @@
   font-size: 0.8125rem;
   font-weight: $font-weight-medium;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   cursor: pointer;
 
   &.is-active {
@@ -167,7 +167,7 @@
   align-items: center;
   justify-content: center;
   min-height: 30vh;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   font-size: $font-size-base;
   text-align: center;
 

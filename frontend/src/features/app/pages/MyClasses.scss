@@ -93,8 +93,8 @@ $my-classes-app-header-height: 64px;
 
   &:hover {
     background-color: var(--gt-primary-soft);
-    color: $primary-hover;
-    border-color: $primary-hover;
+    color: var(--gt-primary-hover);
+    border-color: var(--gt-primary-hover);
   }
 }
 
@@ -132,7 +132,7 @@ $my-classes-app-header-height: 64px;
   font-family: $primary-font;
   font-size: 1rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   line-height: 1.3;
 }
 
@@ -140,7 +140,7 @@ $my-classes-app-header-height: 64px;
   grid-column: 1 / -1;
   text-align: center;
   padding: $spacing-xxl $spacing-lg;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   font-family: $primary-font;
 
   p {
@@ -198,7 +198,7 @@ $my-classes-app-header-height: 64px;
     position: relative;
     flex-shrink: 0;
     min-height: $my-classes-banner-min-height;
-    background-color: $background;
+    background-color: var(--gt-canvas);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -208,7 +208,7 @@ $my-classes-app-header-height: 64px;
     position: relative;
     flex-shrink: 0;
     min-height: $my-classes-banner-min-height;
-    background-color: $background;
+    background-color: var(--gt-canvas);
   }
 }
 
@@ -234,7 +234,7 @@ $my-classes-app-header-height: 64px;
   transition: background-color $transition-fast, transform $transition-fast;
 
   &:hover {
-    background-color: $primary-hover;
+    background-color: var(--gt-primary-hover);
   }
 
   &:active {
@@ -243,7 +243,7 @@ $my-classes-app-header-height: 64px;
 
 
   &--copied {
-    background-color: $primary-hover;
+    background-color: var(--gt-primary-hover);
   }
 }
 
@@ -270,7 +270,7 @@ $my-classes-app-header-height: 64px;
   border-radius: 50%;
   cursor: pointer;
   background-color: rgba(255, 255, 255, 0.92);
-  color: $text-primary;
+  color: var(--gt-text-primary);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   opacity: 0;
   transition: opacity $transition-fast, background-color $transition-fast, color $transition-fast;
@@ -311,7 +311,7 @@ $my-classes-app-header-height: 64px;
   border-radius: 50%;
   cursor: pointer;
   background-color: rgba(255, 255, 255, 0.92);
-  color: $text-primary;
+  color: var(--gt-text-primary);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   transition: background-color $transition-fast, color $transition-fast, transform $transition-fast;
 
@@ -336,7 +336,7 @@ $my-classes-app-header-height: 64px;
     top: calc(100% + 6px);
     right: 0;
     white-space: nowrap;
-    background-color: $text-primary;
+    background-color: var(--gt-text-primary);
     color: $white;
     font-size: 0.72rem;
     font-weight: $font-weight-medium;
@@ -412,7 +412,7 @@ $my-classes-app-header-height: 64px;
   font-family: $primary-font;
   font-size: 1rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   line-height: 1.3;
   margin: 0;
 }
@@ -421,7 +421,7 @@ $my-classes-app-header-height: 64px;
 .my-classes-card-subtitle {
   font-family: $primary-font;
   font-size: 0.8125rem;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   font-weight: $font-weight-medium;
   line-height: 1.35;
   margin: 0;
@@ -498,7 +498,7 @@ $my-classes-app-header-height: 64px;
 .my-classes-card-enrollment {
   font-size: 0.8125rem;
   font-weight: $font-weight-medium;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }

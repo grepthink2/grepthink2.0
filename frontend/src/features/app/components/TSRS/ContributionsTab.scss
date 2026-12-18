@@ -23,13 +23,13 @@
   margin: 0 0 4px;
   font-size: 1.05rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .contributions-tab__subtitle {
   margin: 0;
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 // ── Left panel (height flush with right) ────────────────────────
@@ -37,7 +37,7 @@
   flex: 1;
   min-width: 280px;
   min-height: 0;
-  background: $background;
+  background: var(--gt-canvas);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   padding: $spacing-lg;
@@ -63,7 +63,7 @@
 .contributions-tab__member-name {
   font-size: $font-size-base;
   font-weight: $font-weight-medium;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .contributions-tab__you-label {
@@ -84,7 +84,7 @@
   appearance: none;
   height: 5px;
   border-radius: 10px;
-  background: $border-color;
+  background: var(--gt-border);
   outline: none;
   cursor: pointer;
 
@@ -130,13 +130,13 @@
 .contributions-tab__number-input {
   width: 48px;
   padding: 4px 6px;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   background: $white;
   font-family: $primary-font;
   font-size: $font-size-base;
   font-weight: $font-weight-medium;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   text-align: center;
   outline: none;
 
@@ -155,14 +155,14 @@
 
 .contributions-tab__percent {
   font-size: $font-size-base;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 // ── Remaining / error indicators ───────────────────────────────
 .contributions-tab__remaining {
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   padding: 4px 0;
 }
 
@@ -192,7 +192,7 @@
   flex: 1;
   min-width: 280px;
   min-height: 0;
-  background: $background;
+  background: var(--gt-canvas);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   padding: $spacing-lg;
@@ -238,13 +238,13 @@
 .contributions-tab__legend-name {
   font-size: $font-size-sm;
   font-weight: 500;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .contributions-tab__legend-pct {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   white-space: nowrap;
 }
 
@@ -267,7 +267,7 @@
     color: $white;
 
     &:hover:not(:disabled) {
-      background-color: $primary-hover;
+      background-color: var(--gt-primary-hover);
     }
 
     &:disabled {
@@ -277,11 +277,11 @@
   }
 
   &--secondary {
-    background-color: $background;
-    color: $text-secondary;
+    background-color: var(--gt-canvas);
+    color: var(--gt-text-secondary);
 
     &:hover {
-      background-color: $border-color;
+      background-color: var(--gt-border);
     }
   }
 }

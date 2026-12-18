@@ -19,7 +19,7 @@
   }
 
   &__icon {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     flex-shrink: 0;
   }
 
@@ -31,14 +31,14 @@
 
   &__label {
     font-size: $font-size-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     font-weight: $font-weight-medium;
   }
 
   &__value {
     font-size: 1.5rem;
     font-weight: 700;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     line-height: 1;
   }
 

@@ -17,7 +17,7 @@
 .project-list__title {
   font-size: 1.1rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin: 0;
 }
 
@@ -40,7 +40,7 @@
 
 .projects-table__person-name {
   font-weight: $font-weight-medium;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .projects-table__person-email {
@@ -154,7 +154,7 @@ td.projects-table__arrow-cell {
     display: flex;
     flex-direction: column;
     gap: 5px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-md;
     padding: $spacing-md;
     background: $white;
@@ -188,7 +188,7 @@ td.projects-table__arrow-cell {
     font: inherit;
     font-size: 1rem;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     text-align: left;
     overflow-wrap: anywhere;
     cursor: pointer;
@@ -218,6 +218,6 @@ td.projects-table__arrow-cell {
 
   .projects-table__mobile-team {
     font-size: 0.8rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 }

@@ -27,7 +27,7 @@
   box-shadow: var(--gt-shadow-pop);
   font-size: $font-size-sm;
   font-weight: $font-weight-normal;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   white-space: nowrap;
   pointer-events: none;
   animation: stat-tooltip-in 0.1s ease;

@@ -18,18 +18,18 @@
   &__search-icon {
     position: absolute;
     left: 10px;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     pointer-events: none;
   }
 
   &__search-input {
     width: 100%;
     padding: 8px 12px 8px 34px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-family: $primary-font;
     font-size: $font-size-base;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     background: $white;
     outline: none;
     @include gt-transition(border-color);
@@ -39,7 +39,7 @@
     }
 
     &::placeholder {
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
   }
 
@@ -53,11 +53,11 @@
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-family: $primary-font;
     font-size: $font-size-base;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     background: $white;
     cursor: pointer;
     white-space: nowrap;
@@ -74,7 +74,7 @@
   }
 
   &__filter-chevron {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     @include gt-transition(transform);
     flex-shrink: 0;
 
@@ -89,7 +89,7 @@
     left: 0;
     min-width: 220px;
     background: $white;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     // Navy-tinted shadow color (16,24,40, not neutral black); left as-is —
     // see the identical value in RosterList.scss.
@@ -111,13 +111,13 @@
     background: transparent;
     font-family: $primary-font;
     font-size: $font-size-base;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
     text-align: left;
     @include gt-transition(background-color);
 
     &:hover {
-      background: $background;
+      background: var(--gt-canvas);
     }
 
     &--active {
@@ -152,7 +152,7 @@
       color: $white;
 
       &:hover:not(:disabled) {
-        background-color: $primary-hover;
+        background-color: var(--gt-primary-hover);
       }
 
       &:disabled {
@@ -163,21 +163,21 @@
 
     &--upload {
       background-color: $white;
-      color: $text-secondary;
-      border-color: $border-color;
+      color: var(--gt-text-secondary);
+      border-color: var(--gt-border);
 
       &:hover {
-        background-color: $background;
+        background-color: var(--gt-canvas);
       }
     }
 
     &--timeline {
       background-color: $white;
-      color: $text-secondary;
-      border-color: $border-color;
+      color: var(--gt-text-secondary);
+      border-color: var(--gt-border);
 
       &:hover {
-        background-color: $background;
+        background-color: var(--gt-canvas);
       }
     }
   }

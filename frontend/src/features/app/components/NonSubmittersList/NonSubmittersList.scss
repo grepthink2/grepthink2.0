@@ -2,7 +2,7 @@
 
 .ns-list {
   background: $white;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-hairline);
   overflow: hidden;
@@ -13,8 +13,8 @@
     align-items: center;
     justify-content: space-between;
     padding: 10px $spacing-md;
-    background: $background;
-    border-bottom: 1px solid $border-color;
+    background: var(--gt-canvas);
+    border-bottom: 1px solid var(--gt-border);
     cursor: pointer;
     user-select: none;
     gap: $spacing-sm;
@@ -30,7 +30,7 @@
     gap: $spacing-xs;
     font-size: $font-size-sm;
     font-weight: $font-weight-semibold;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__badge {
@@ -44,7 +44,7 @@
 
   &__chevron {
     @include gt-transition(transform);
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     flex-shrink: 0;
 
     &--open {
@@ -61,14 +61,14 @@
     align-items: center;
     gap: $spacing-xs;
     padding: 7px 10px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     margin-bottom: $spacing-xs;
     background: $white;
   }
 
   &__search-icon {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     flex-shrink: 0;
   }
 
@@ -79,10 +79,10 @@
     font-family: $primary-font;
     font-size: $font-size-sm;
     width: 100%;
-    color: $text-primary;
+    color: var(--gt-text-primary);
 
     &::placeholder {
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
   }
 
@@ -98,7 +98,7 @@
     font-family: $primary-font;
     font-size: $font-size-sm;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     padding: 9px 2px;
     border-bottom: 1px solid var(--gt-gray-100);
 
@@ -109,7 +109,7 @@
 
   &__empty {
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     text-align: center;
     padding: $spacing-sm 0;
   }

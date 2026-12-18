@@ -35,7 +35,7 @@
     right: $spacing-md;
     background: transparent;
     border: none;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     cursor: pointer;
     padding: 0.25rem;
     border-radius: 4px;
@@ -45,8 +45,8 @@
     transition: background-color $transition-fast;
 
     &:hover:not(:disabled) {
-      background-color: $background;
-      color: $text-primary;
+      background-color: var(--gt-canvas);
+      color: var(--gt-text-primary);
     }
 
     &:disabled {
@@ -65,13 +65,13 @@
     margin: 0 0 $spacing-xs;
     font-size: 1.35rem;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__subtitle {
     margin: 0;
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     line-height: 1.45;
   }
 
@@ -80,7 +80,7 @@
     gap: 0;
     padding: 4px;
     margin: $spacing-md $spacing-lg 0;
-    background: $background;
+    background: var(--gt-canvas);
     border-radius: $border-radius-sm;
   }
 
@@ -94,7 +94,7 @@
     border: none;
     border-radius: 6px;
     background: transparent;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     font-family: $primary-font;
     font-size: $font-size-sm;
     font-weight: $font-weight-semibold;
@@ -103,7 +103,7 @@
 
     &--active {
       background: $white;
-      color: $text-primary;
+      color: var(--gt-text-primary);
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 
       &:focus-visible {
@@ -147,7 +147,7 @@
   &__empty {
     margin: $spacing-lg 0;
     text-align: center;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     font-size: $font-size-sm;
   }
 
@@ -177,7 +177,7 @@
     display: flex;
     gap: $spacing-md;
     align-items: flex-start;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-md;
     padding: $spacing-md;
     background: rgba($white, 0.95);
@@ -210,13 +210,13 @@
     margin: 0 0 4px;
     font-size: $font-size-base;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__card-sub {
     margin: 0 0 $spacing-sm;
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__card-message {
@@ -224,7 +224,7 @@
     padding: $spacing-sm $spacing-md;
     font-size: $font-size-sm;
     font-style: italic;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     background: rgba($text-tertiary, 0.08);
     border-left: 3px solid rgba($text-tertiary, 0.3);
     border-radius: 6px;
@@ -244,7 +244,7 @@
     padding: 4px 8px;
     border-radius: 6px;
     background: rgba($text-tertiary, 0.12);
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
 
     &--purple {
       background: rgba(142, 68, 173, 0.14);
@@ -263,7 +263,7 @@
     gap: 6px;
     margin-top: $spacing-md;
     font-size: $font-size-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__actions {
@@ -296,7 +296,7 @@
       color: $white;
 
       &:hover:not(:disabled) {
-        background: $primary-hover;
+        background: var(--gt-primary-hover);
       }
 
     }

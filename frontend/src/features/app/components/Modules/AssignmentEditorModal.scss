@@ -56,7 +56,7 @@ $panel-width: 420px;
   align-items: flex-start;
   justify-content: space-between;
   padding: $spacing-lg $spacing-lg $spacing-md;
-  border-bottom: 1px solid $border-color;
+  border-bottom: 1px solid var(--gt-border);
   flex-shrink: 0;
 }
 
@@ -70,23 +70,23 @@ $panel-width: 420px;
   font-size: $font-size-header;
   font-weight: $font-weight-semibold;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin: 0;
 }
 
 .aem__subtitle {
   font-size: $font-size-sm;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   margin: 0;
 
-  strong { font-weight: $font-weight-semibold; color: $text-primary; }
+  strong { font-weight: $font-weight-semibold; color: var(--gt-text-primary); }
 }
 
 .aem__close-btn {
   background: none;
   border: none;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   cursor: pointer;
   padding: 4px;
   display: flex;
@@ -95,7 +95,7 @@ $panel-width: 420px;
   flex-shrink: 0;
   margin-top: 2px;
 
-  &:hover { background-color: $background; color: $text-primary; }
+  &:hover { background-color: var(--gt-canvas); color: var(--gt-text-primary); }
   &:focus { outline: none; }
   // Dead: the global :focus-visible rule (index.css) already forces a ring;
   // no resting box-shadow here to layer with.
@@ -121,7 +121,7 @@ $panel-width: 420px;
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
   font-family: $primary-font;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   letter-spacing: 0.06em;
 }
 
@@ -129,7 +129,7 @@ $panel-width: 420px;
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 // Until this modal's other fields move onto the kit, its date fields' labels (FieldShell's) keep the look of the labels beside them.
@@ -137,7 +137,7 @@ $panel-width: 420px;
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 .aem__hint {
@@ -154,7 +154,7 @@ $panel-width: 420px;
   border: none;
   font-size: $font-size-sm;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   text-decoration: underline;
   cursor: pointer;
   @include gt-transition(color);
@@ -169,15 +169,15 @@ $panel-width: 420px;
   width: 100%;
   padding: 11px 14px;
   background: $white;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   box-sizing: border-box;
   @include gt-transition(border-color);
 
-  &::placeholder { color: $text-secondary; }
+  &::placeholder { color: var(--gt-text-secondary); }
   &:focus { outline: none; border-color: $primary-color; }
 }
 
@@ -189,7 +189,7 @@ $panel-width: 420px;
   width: 100%;
   padding: 14px 16px;
   background: $white;
-  border: 1.5px solid $border-color;
+  border: 1.5px solid var(--gt-border);
   border-radius: $border-radius-md;
   cursor: pointer;
   text-align: left;
@@ -198,7 +198,7 @@ $panel-width: 420px;
   &:hover { border-color: color.adjust($border-color, $lightness: -12%); }
   &:focus { outline: none; }
   // After :hover so a disabled card keeps its resting border.
-  &:disabled { opacity: 0.5; cursor: not-allowed; border-color: $border-color; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; border-color: var(--gt-border); }
 
   &--selected {
     border-color: $primary-color;
@@ -220,7 +220,7 @@ $panel-width: 420px;
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid $border-color;
+  border: 2px solid var(--gt-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -275,13 +275,13 @@ $panel-width: 420px;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .aem__status-card-desc {
   font-size: $font-size-sm;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   line-height: 1.4;
 }
 
@@ -303,7 +303,7 @@ $panel-width: 420px;
   justify-content: space-between;
   gap: $spacing-md;
   padding: $spacing-md $spacing-lg;
-  border-top: 1px solid $border-color;
+  border-top: 1px solid var(--gt-border);
   flex-shrink: 0;
 }
 
@@ -322,15 +322,15 @@ $panel-width: 420px;
 .aem__cancel-btn {
   padding: 8px 14px;
   background: $white;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-sm;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   cursor: pointer;
   white-space: nowrap;
 
-  &:hover { background-color: $background; }
+  &:hover { background-color: var(--gt-canvas); }
   &:focus { outline: none; }
   // Dead: the global :focus-visible rule (index.css) already forces a ring;
   // no resting box-shadow here to layer with.
@@ -349,7 +349,7 @@ $panel-width: 420px;
   cursor: pointer;
   white-space: nowrap;
 
-  &:hover { background-color: $primary-hover; }
+  &:hover { background-color: var(--gt-primary-hover); }
   &:focus { outline: none; }
   // Dead: the global :focus-visible rule (index.css) already forces a ring;
   // no resting box-shadow here to layer with.
@@ -363,11 +363,11 @@ $panel-width: 420px;
   gap: 6px;
   padding: 8px 14px;
   background: none;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-sm;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   cursor: pointer;
   @include gt-transition(color, border-color);
 
@@ -400,14 +400,14 @@ $panel-width: 420px;
 .aem__delete-cancel-btn {
   padding: 8px 14px;
   background: none;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-sm;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   cursor: pointer;
 
-  &:hover { background: $background; }
+  &:hover { background: var(--gt-canvas); }
   &:focus { outline: none; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }

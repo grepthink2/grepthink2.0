@@ -7,7 +7,7 @@
   gap: $spacing-lg;
 
   &--loading {
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     padding: $spacing-xl;
     text-align: center;
   }
@@ -41,21 +41,21 @@
 // ── Card header ───────────────────────────────────────────────────────────────
 .feedback-form__header {
   padding: $spacing-xl $spacing-xl $spacing-lg;
-  border-bottom: 1px solid $border-color;
+  border-bottom: 1px solid var(--gt-border);
 }
 
 .feedback-form__title {
   margin: 0 0 4px;
   font-size: 1.35rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   letter-spacing: -0.01em;
 }
 
 .feedback-form__due {
   margin: 0;
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 // ── Edit banner ───────────────────────────────────────────────────────────────
@@ -104,19 +104,19 @@
 .feedback-form__label {
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   font-family: $primary-font;
 }
 
 .feedback-form__textarea {
   width: 100%;
   padding: 9px 13px;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   background: $white;
   font-family: $primary-font;
   font-size: $font-size-base;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   resize: vertical;
   outline: none;
   box-sizing: border-box;
@@ -124,7 +124,7 @@
   line-height: 1.5;
   min-height: 90px;
 
-  &::placeholder { color: $text-tertiary; }
+  &::placeholder { color: var(--gt-text-tertiary); }
 
   &:focus {
     border-color: $primary-color;
@@ -148,7 +148,7 @@
   justify-content: center;
   gap: $spacing-md;
   padding: $spacing-xxl $spacing-lg;
-  background: $background;
+  background: var(--gt-canvas);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   text-align: center;
@@ -171,13 +171,13 @@
   margin: 0;
   font-size: 1.25rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .feedback-form__submitted-sub {
   margin: 0;
   font-size: $font-size-base;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   max-width: 400px;
 }
 
@@ -206,13 +206,13 @@
   &--primary {
     background-color: $primary-color;
     color: $white;
-    &:hover { background-color: $primary-hover; }
+    &:hover { background-color: var(--gt-primary-hover); }
   }
 
   &--secondary {
-    background-color: $background;
-    color: $text-secondary;
-    &:hover { background-color: $border-color; }
+    background-color: var(--gt-canvas);
+    color: var(--gt-text-secondary);
+    &:hover { background-color: var(--gt-border); }
   }
 }
 
@@ -221,7 +221,7 @@
   display: flex;
   justify-content: flex-end;
   padding: $spacing-md $spacing-xl;
-  border-top: 1px solid $border-color;
+  border-top: 1px solid var(--gt-border);
 }
 
 .feedback-form__submit {
@@ -239,6 +239,6 @@
   cursor: pointer;
   @include gt-transition(background-color, opacity);
 
-  &:hover:not(:disabled) { background-color: $primary-hover; }
+  &:hover:not(:disabled) { background-color: var(--gt-primary-hover); }
   &:disabled { opacity: 0.45; cursor: not-allowed; }
 }

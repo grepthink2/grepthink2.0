@@ -49,14 +49,14 @@ $gt-not-reg-text:     #6b7280;
     @include gt-transition(background-color);
 
     &:hover {
-      background-color: $primary-hover;
+      background-color: var(--gt-primary-hover);
     }
   }
 
   &__title {
     font-size: 1.1rem;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     margin: 0;
   }
 
@@ -99,7 +99,7 @@ $gt-not-reg-text:     #6b7280;
   &__pager-range {
     margin: 0;
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     font-variant-numeric: tabular-nums;
   }
 
@@ -112,14 +112,14 @@ $gt-not-reg-text:     #6b7280;
 
   &__pager-size-label {
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     white-space: nowrap;
   }
 
   &__empty-state {
     padding: 3rem 1rem;
     text-align: center;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     font-size: $font-size-base;
   }
 
@@ -131,13 +131,13 @@ $gt-not-reg-text:     #6b7280;
     font-size: $font-size-sm;
 
     thead tr {
-      background-color: $background;
+      background-color: var(--gt-canvas);
     }
 
     th {
       text-align: left;
       padding: 8px 8px;
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
       font-weight: $font-weight-medium;
       font-size: 0.75rem;
       white-space: nowrap;
@@ -145,8 +145,8 @@ $gt-not-reg-text:     #6b7280;
 
     td {
       padding: 10px 8px;
-      color: $text-primary;
-      border-bottom: 1px solid $border-color;
+      color: var(--gt-text-primary);
+      border-bottom: 1px solid var(--gt-border);
       vertical-align: middle;
       background-color: $white;
       font-weight: $font-weight-medium;
@@ -303,7 +303,7 @@ $gt-not-reg-text:     #6b7280;
   }
 
   &__no-projects {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   // ── Action buttons ───────────────────────────────────────────
@@ -312,7 +312,7 @@ $gt-not-reg-text:     #6b7280;
   }
 
   &__no-actions {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__action-btn {
@@ -367,7 +367,7 @@ $gt-not-reg-text:     #6b7280;
     z-index: $z-index-modal;
     min-width: 140px;
     background: $white;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     // Navy-tinted shadow color (16,24,40, not neutral black) — a
     // deliberately different hue from the --gt-shadow-* ramp, not just a
@@ -388,13 +388,13 @@ $gt-not-reg-text:     #6b7280;
     font-family: $primary-font;
     font-size: 0.8125rem;
     font-weight: $font-weight-medium;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
     text-align: left;
     @include gt-transition(background-color);
 
     &:hover {
-      background: $background;
+      background: var(--gt-canvas);
     }
 
     &--danger {
@@ -438,7 +438,7 @@ $gt-not-reg-text:     #6b7280;
     display: flex;
     flex-direction: column;
     gap: 5px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-md;
     padding: 10px $spacing-md;
     background: $white;
@@ -459,7 +459,7 @@ $gt-not-reg-text:     #6b7280;
       .roster-list__td-name {
         font-size: 0.95rem;
         font-weight: $font-weight-semibold;
-        color: $text-primary;
+        color: var(--gt-text-primary);
       }
 
       .roster-list__email-link {

@@ -80,7 +80,7 @@ describe('ClassSettingsModal — date labels', () => {
     const [label] = cssRules('.class-settings-modal .gt-field__label');
     expect(label.getPropertyValue('font-size')).toBe('0.875rem');
     expect(label.getPropertyValue('font-weight')).toBe('600');
-    expect(label.getPropertyValue('color')).toBe('rgb(48, 48, 48)');
+    expect(label.getPropertyValue('color')).toBe('var(--gt-text-primary)');
   });
 });
 

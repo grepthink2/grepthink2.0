@@ -33,7 +33,7 @@ $settings-close-size: 30px;
     width: 200px;
     flex-shrink: 0;
     background: var(--gt-gray-50);
-    border-right: 1px solid $border-color;
+    border-right: 1px solid var(--gt-border);
     padding: $spacing-lg $spacing-md;
     display: flex;
     flex-direction: column;
@@ -45,7 +45,7 @@ $settings-close-size: 30px;
     padding: 0 $spacing-sm;
     font-size: $font-size-large;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__nav-list {
@@ -69,7 +69,7 @@ $settings-close-size: 30px;
     border-radius: $border-radius-sm;
     font-size: $font-size-base;
     font-family: $primary-font;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     cursor: pointer;
     @include gt-transition(background, color);
 
@@ -80,7 +80,7 @@ $settings-close-size: 30px;
 
     &:hover {
       background: var(--gt-gray-100);
-      color: $text-primary;
+      color: var(--gt-text-primary);
     }
 
     &--active {
@@ -118,7 +118,7 @@ $settings-close-size: 30px;
     background: none;
     border: none;
     border-radius: $border-radius-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     cursor: pointer;
     @include gt-transition(background, color);
     z-index: 2;
@@ -128,8 +128,8 @@ $settings-close-size: 30px;
     }
 
     &:hover {
-      background: $background;
-      color: $text-primary;
+      background: var(--gt-canvas);
+      color: var(--gt-text-primary);
     }
   }
 
@@ -149,14 +149,14 @@ $settings-close-size: 30px;
     margin: 0;
     font-size: $font-size-large;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     border-radius: $border-radius-sm;
   }
 
   &__section-subtitle {
     margin: 0;
     font-size: $font-size-base;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   // ── Avatar ───────────────────────────────────────────────────────────────
@@ -171,7 +171,7 @@ $settings-close-size: 30px;
     width: 64px;
     height: 64px;
     border-radius: 50%;
-    background: $background;
+    background: var(--gt-canvas);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -186,7 +186,7 @@ $settings-close-size: 30px;
   }
 
   &__avatar-icon {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__avatar-actions {
@@ -199,17 +199,17 @@ $settings-close-size: 30px;
   &__avatar-change {
     padding: 6px $spacing-md;
     background: $white;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: $font-size-sm;
     font-family: $primary-font;
     font-weight: $font-weight-medium;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
     @include gt-transition(background);
 
     &:hover {
-      background: $background;
+      background: var(--gt-canvas);
     }
   }
 
@@ -219,7 +219,7 @@ $settings-close-size: 30px;
     padding: 0;
     font-size: $font-size-sm;
     font-family: $primary-font;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     cursor: pointer;
     text-decoration: underline;
 
@@ -255,16 +255,16 @@ $settings-close-size: 30px;
   &__label {
     font-size: $font-size-sm;
     font-weight: $font-weight-medium;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__input {
     padding: 10px $spacing-md;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: $font-size-base;
     font-family: $primary-font;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     background: $white;
     @include gt-transition(border-color);
 
@@ -274,8 +274,8 @@ $settings-close-size: 30px;
     }
 
     &--readonly {
-      background: $background;
-      color: $text-tertiary;
+      background: var(--gt-canvas);
+      color: var(--gt-text-tertiary);
       cursor: default;
     }
 
@@ -306,7 +306,7 @@ $settings-close-size: 30px;
     padding: 0 $spacing-md;
     background: $white;
     color: $primary-color;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: $font-size-sm;
     font-family: $primary-font;
@@ -332,7 +332,7 @@ $settings-close-size: 30px;
   &__input-group {
     display: flex;
     align-items: center;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     overflow: hidden;
     @include gt-transition(border-color);
@@ -347,12 +347,12 @@ $settings-close-size: 30px;
     align-items: center;
     gap: 6px;
     padding: 10px $spacing-md;
-    background: $background;
+    background: var(--gt-canvas);
     font-size: $font-size-sm;
     font-family: $primary-font;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     white-space: nowrap;
-    border-right: 1px solid $border-color;
+    border-right: 1px solid var(--gt-border);
     flex-shrink: 0;
   }
 
@@ -370,7 +370,7 @@ $settings-close-size: 30px;
     justify-content: space-between;
     gap: $spacing-lg;
     padding: $spacing-md 0;
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--gt-border);
 
     &:first-child {
       padding-top: 0;
@@ -391,14 +391,14 @@ $settings-close-size: 30px;
   &__pref-label {
     font-size: $font-size-base;
     font-weight: $font-weight-medium;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
   }
 
   &__pref-description {
     margin: 0;
     font-size: $font-size-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   // The Calendar section: the link beside its Copy button, the how-to lines, the actions.
@@ -420,7 +420,7 @@ $settings-close-size: 30px;
     flex-direction: column;
     gap: $spacing-xs;
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__calendar-actions {
@@ -432,7 +432,7 @@ $settings-close-size: 30px;
   &__pref-status {
     margin: 0;
     font-size: $font-size-base;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   // A native checkbox drawn as a switch (as CreateClassModal draws its checkbox): the input stays
@@ -482,7 +482,7 @@ $settings-close-size: 30px;
       }
 
       &:hover:not(:disabled) {
-        background: $primary-hover;
+        background: var(--gt-primary-hover);
       }
     }
 
@@ -496,19 +496,19 @@ $settings-close-size: 30px;
     align-self: flex-start;
     padding: 6px $spacing-md;
     background: $white;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: $font-size-sm;
     font-family: $primary-font;
     font-weight: $font-weight-medium;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
     @include gt-transition(background);
 
     // index.css gives every button:hover an indigo border; keep the border's own color.
     &:hover {
-      background: $background;
-      border-color: $border-color;
+      background: var(--gt-canvas);
+      border-color: var(--gt-border);
     }
   }
 
@@ -517,7 +517,7 @@ $settings-close-size: 30px;
   &__footer {
     flex-shrink: 0;
     padding: $spacing-md $spacing-xl;
-    border-top: 1px solid $border-color;
+    border-top: 1px solid var(--gt-border);
     display: flex;
     align-items: center;
     justify-content: flex-end;
@@ -559,7 +559,7 @@ $settings-close-size: 30px;
       // Right padding: the close button's inset, its width and a gap, so no tab sits under it.
       padding: $spacing-sm ($spacing-md + $settings-close-size + $spacing-sm) $spacing-sm $spacing-md;
       border-right: none;
-      border-bottom: 1px solid $border-color;
+      border-bottom: 1px solid var(--gt-border);
       flex-direction: row;
       align-items: center;
       flex-shrink: 0;
@@ -621,7 +621,7 @@ $settings-close-size: 30px;
     @include gt-transition(background);
 
     &:hover:not(:disabled) {
-      background: $primary-hover;
+      background: var(--gt-primary-hover);
     }
 
     &:disabled {

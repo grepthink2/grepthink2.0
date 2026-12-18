@@ -67,14 +67,14 @@
   font-size: $font-size-header;
   font-weight: $font-weight-semibold;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin: 0;
 }
 
 .create-assignment-modal__close-button {
   background: none;
   border: none;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   cursor: pointer;
   padding: 4px;
   display: flex;
@@ -107,14 +107,14 @@
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .create-assignment-modal__sublabel {
   font-size: $font-size-base;
   font-weight: $font-weight-medium;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 // ── Template button ────────────────────────────────────────────
@@ -129,12 +129,12 @@
   min-width: 120px;
   padding: 12px 16px;
   background-color: $white;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
   font-weight: $font-weight-medium;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   cursor: default;
 
   &.active {
@@ -161,14 +161,14 @@
   width: 100%;
   padding: 12px 16px;
   background-color: $white;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   box-sizing: border-box;
 
-  &::placeholder { color: $text-secondary; }
+  &::placeholder { color: var(--gt-text-secondary); }
   &:focus { outline: none; border-color: $accent-color; }
 }
 
@@ -186,7 +186,7 @@
   width: 100%;
   padding: 14px 16px;
   background: $white;
-  border: 1.5px solid $border-color;
+  border: 1.5px solid var(--gt-border);
   border-radius: $border-radius-md;
   cursor: pointer;
   text-align: left;
@@ -221,7 +221,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid $border-color;
+  border: 2px solid var(--gt-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -276,13 +276,13 @@
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .create-assignment-modal__status-card-desc {
   font-size: $font-size-sm;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   line-height: 1.4;
 }
 
@@ -297,14 +297,14 @@
 .create-assignment-modal__cancel-button {
   padding: 14px 24px;
   background-color: $white;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   cursor: pointer;
 
-  &:hover { background-color: $background; }
+  &:hover { background-color: var(--gt-canvas); }
   &:focus { outline: none; }
   // Dead: the global :focus-visible rule (index.css) already forces a ring;
   // no resting box-shadow here to layer with.
@@ -321,7 +321,7 @@
   color: $white;
   cursor: pointer;
 
-  &:hover { background-color: $primary-hover; }
+  &:hover { background-color: var(--gt-primary-hover); }
   &:focus { outline: none; }
   // Dead: the global :focus-visible rule (index.css) already forces a ring;
   // no resting box-shadow here to layer with.

@@ -17,7 +17,7 @@
 }
 
 .container {
-  background-color: $background;
+  background-color: var(--gt-canvas);
   border-radius: $border-radius-lg;
   padding: $spacing-xxl;
   width: $container-width;
@@ -30,14 +30,14 @@
   font-family: $primary-font;
   font-size: $font-size-header;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin: 0;
   text-align: left;
 }
 
 .subtext {
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   font-size: $font-size-base;
   margin-top: $spacing-sm;
   text-align: left;
@@ -57,7 +57,7 @@
 }
 
 .button-rectangle {
-  background-color: $button-secondary;
+  background-color: var(--gt-border);
   border-radius: $border-radius-sm;
   padding: 14px $spacing-md;
   margin-top: $spacing-md;
@@ -80,7 +80,7 @@
   svg {
     flex-shrink: 0;
     stroke-width: 2;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     // 0.25s doesn't match either gt-transition mixin's duration.
     transition: all 0.25s ease;
   }
@@ -121,13 +121,13 @@
 .divider-line {
   flex-grow: 1;
   height: 1px;
-  background-color: $text-tertiary;
+  background-color: var(--gt-text-tertiary);
   max-width: 170px;
 }
 
 .divider-text {
   font-family: $primary-font;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   font-size: $font-size-base;
   font-weight: $font-weight-medium;
 }
@@ -143,7 +143,7 @@
 
 .login-text {
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   font-size: $font-size-base;
 }
 

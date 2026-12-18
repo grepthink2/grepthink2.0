@@ -26,7 +26,7 @@
     align-items: center;
     justify-content: space-between;
     padding: $spacing-md $spacing-lg;
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--gt-border);
     flex-shrink: 0;
   }
 
@@ -34,7 +34,7 @@
     font-family: $primary-font;
     font-size: 1rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     margin: 0;
   }
 
@@ -42,7 +42,7 @@
     background: none;
     border: none;
     cursor: pointer;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     display: flex;
     align-items: center;
     padding: $spacing-xs;
@@ -50,8 +50,8 @@
     @include gt-transition(color, background);
 
     &:hover {
-      color: $text-primary;
-      background: $background;
+      color: var(--gt-text-primary);
+      background: var(--gt-canvas);
     }
   }
 
@@ -122,10 +122,10 @@
     flex: 1;
 
     scrollbar-width: thin;
-    scrollbar-color: $border-color transparent;
+    scrollbar-color: var(--gt-border) transparent;
 
     &::-webkit-scrollbar { width: 4px; }
-    &::-webkit-scrollbar-thumb { background: $border-color; border-radius: 2px; }
+    &::-webkit-scrollbar-thumb { background: var(--gt-border); border-radius: 2px; }
   }
 
   &__section {
@@ -145,7 +145,7 @@
     font-family: $primary-font;
     font-size: 0.8125rem;
     font-weight: 600;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     margin: 0;
@@ -176,20 +176,20 @@
 
   &__cc-btn {
     background: none;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     padding: 2px 8px;
     font-family: $primary-font;
     font-size: 0.6875rem;
     font-weight: 600;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     cursor: pointer;
     letter-spacing: 0.04em;
     @include gt-transition(background, border-color, color);
 
     &:hover {
-      background: $background;
-      color: $text-primary;
+      background: var(--gt-canvas);
+      color: var(--gt-text-primary);
     }
 
     // --active/hover form a deliberate 2-step primary-tint ladder (.08/.12)
@@ -213,7 +213,7 @@
     flex-direction: column;
     gap: $spacing-xs;
     padding-top: $spacing-sm;
-    border-top: 1px dashed $border-color;
+    border-top: 1px dashed var(--gt-border);
   }
 
   // Scrollable chip container
@@ -224,22 +224,22 @@
     max-height: 120px;
     overflow-y: auto;
     padding: $spacing-xs;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
-    background: $background;
+    background: var(--gt-canvas);
     min-height: 40px;
 
     scrollbar-width: thin;
-    scrollbar-color: $border-color transparent;
+    scrollbar-color: var(--gt-border) transparent;
 
     &::-webkit-scrollbar { width: 4px; }
-    &::-webkit-scrollbar-thumb { background: $border-color; border-radius: 2px; }
+    &::-webkit-scrollbar-thumb { background: var(--gt-border); border-radius: 2px; }
   }
 
   &__no-recipients {
     font-family: $primary-font;
     font-size: 0.8125rem;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     font-style: italic;
     align-self: center;
     padding: $spacing-xs;
@@ -250,12 +250,12 @@
     align-items: center;
     gap: 4px;
     background: $white;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: 99px;
     padding: 3px 10px;
     font-family: $primary-font;
     font-size: 0.75rem;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
     @include gt-transition(background, border-color, color);
 
@@ -274,7 +274,7 @@
   }
 
   &__chip-x {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     flex-shrink: 0;
     @include gt-transition(color);
   }
@@ -286,8 +286,8 @@
 
   %modal-input {
     background-color: $white;
-    color: $text-primary;
-    border: 1px solid $border-color;
+    color: var(--gt-text-primary);
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-family: $primary-font;
     font-size: 0.8125rem;
@@ -317,18 +317,18 @@
   &__add-btn {
     padding: 7px $spacing-md;
     background: $white;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-family: $primary-font;
     font-size: 0.8125rem;
     font-weight: 500;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
     white-space: nowrap;
     @include gt-transition(background, border-color);
 
     &:hover {
-      background: $background;
+      background: var(--gt-canvas);
     }
   }
 
@@ -343,7 +343,7 @@
     font-family: $primary-font;
     font-size: 0.75rem;
     font-weight: 500;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     margin: 0 0 2px;
   }
 
@@ -368,8 +368,8 @@
     align-items: center;
     gap: 2px;
     padding: 4px 6px;
-    background: $background;
-    border: 1px solid $border-color;
+    background: var(--gt-canvas);
+    border: 1px solid var(--gt-border);
     border-bottom: none;
     border-radius: $border-radius-sm $border-radius-sm 0 0;
     flex-wrap: wrap;
@@ -385,7 +385,7 @@
     background: none;
     border: 1px solid transparent;
     border-radius: 4px;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     cursor: pointer;
     @include gt-transition(background, color, border-color);
 
@@ -399,8 +399,8 @@
 
     &:hover {
       background: $white;
-      border-color: $border-color;
-      color: $text-primary;
+      border-color: var(--gt-border);
+      color: var(--gt-text-primary);
     }
 
     &--active {
@@ -416,7 +416,7 @@
   &__toolbar-sep {
     width: 1px;
     height: 18px;
-    background: $border-color;
+    background: var(--gt-border);
     margin: 0 4px;
     flex-shrink: 0;
   }
@@ -433,7 +433,7 @@
     gap: $spacing-xs;
     padding: 10px 12px;
     background: $white;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     box-shadow: var(--gt-shadow-pop);
   }
@@ -448,7 +448,7 @@
     font-family: $primary-font;
     font-size: 0.6875rem;
     font-weight: 600;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
@@ -471,7 +471,7 @@
     font-family: $primary-font;
     font-size: 0.6875rem;
     font-weight: 500;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__link-actions {
@@ -521,7 +521,7 @@
     @include gt-transition(background);
 
     &:hover {
-      background: $primary-hover;
+      background: var(--gt-primary-hover);
     }
   }
 
@@ -531,15 +531,15 @@
     justify-content: center;
     background: none;
     border: none;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     cursor: pointer;
     padding: 4px;
     border-radius: 4px;
     @include gt-transition(color, background);
 
     &:hover {
-      color: $text-primary;
-      background: $background;
+      color: var(--gt-text-primary);
+      background: var(--gt-canvas);
     }
   }
 
@@ -547,7 +547,7 @@
   // Top corners are always square — toolbar (and optional link panel) sit directly above.
   &__editor-wrap {
     position: relative;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: 0 0 $border-radius-sm $border-radius-sm;
     overflow: visible; // allows the link panel popup to extend beyond the wrap bounds
 
@@ -560,7 +560,7 @@
   // The contenteditable field inside the fixed-height container
   &__field-textarea {
     background-color: $white;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     font-family: $primary-font;
     font-size: 0.8125rem;
     width: 100%;
@@ -575,10 +575,10 @@
     outline: none;
 
     scrollbar-width: thin;
-    scrollbar-color: $border-color transparent;
+    scrollbar-color: var(--gt-border) transparent;
 
     &::-webkit-scrollbar { width: 4px; }
-    &::-webkit-scrollbar-thumb { background: $border-color; border-radius: 2px; }
+    &::-webkit-scrollbar-thumb { background: var(--gt-border); border-radius: 2px; }
 
     br { display: block; content: ''; }
 
@@ -629,9 +629,9 @@
 
     // Draw the classic 3-line grip using a SVG-like repeating gradient
     background-image:
-      linear-gradient(135deg, transparent 33%, $text-tertiary 33%, $text-tertiary 40%, transparent 40%),
-      linear-gradient(135deg, transparent 53%, $text-tertiary 53%, $text-tertiary 60%, transparent 60%),
-      linear-gradient(135deg, transparent 73%, $text-tertiary 73%, $text-tertiary 80%, transparent 80%);
+      linear-gradient(135deg, transparent 33%, var(--gt-text-tertiary) 33%, var(--gt-text-tertiary) 40%, transparent 40%),
+      linear-gradient(135deg, transparent 53%, var(--gt-text-tertiary) 53%, var(--gt-text-tertiary) 60%, transparent 60%),
+      linear-gradient(135deg, transparent 73%, var(--gt-text-tertiary) 73%, var(--gt-text-tertiary) 80%, transparent 80%);
     background-size: 100% 100%;
 
     &:hover {
@@ -669,7 +669,7 @@
   &__token-row-label {
     font-family: $primary-font;
     font-size: 0.6875rem;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     white-space: nowrap;
   }
 
@@ -716,7 +716,7 @@
     justify-content: flex-end;
     gap: $spacing-sm;
     padding: $spacing-md $spacing-lg;
-    border-top: 1px solid $border-color;
+    border-top: 1px solid var(--gt-border);
     flex-shrink: 0;
   }
 
@@ -740,11 +740,11 @@
 
     &--cancel {
       background: $white;
-      border-color: $border-color;
-      color: $text-primary;
+      border-color: var(--gt-border);
+      color: var(--gt-text-primary);
 
       &:hover:not(:disabled) {
-        background: $background;
+        background: var(--gt-canvas);
       }
     }
 
@@ -753,7 +753,7 @@
       color: $white;
 
       &:hover:not(:disabled) {
-        background: $primary-hover;
+        background: var(--gt-primary-hover);
       }
     }
   }

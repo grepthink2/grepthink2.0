@@ -20,13 +20,13 @@
   &__section-title {
     font-size: 0.875rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     margin: 0 0 $spacing-sm 0;
   }
 
   &__section-hint {
     font-size: 0.8125rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     margin: 0 0 $spacing-md 0;
   }
 
@@ -39,17 +39,17 @@
   &__input {
     width: 100%;
     padding: 0.625rem $spacing-md;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: $font-size-base;
     font-family: inherit;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     background: $white;
     transition: border-color $transition-fast, box-shadow $transition-fast;
     box-sizing: border-box;
 
     &::placeholder {
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
 
     &:focus {
@@ -74,11 +74,11 @@
   &__textarea {
     width: 100%;
     padding: 0.625rem $spacing-md;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: $font-size-base;
     font-family: inherit;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     background: $white;
     resize: vertical;
     transition: border-color $transition-fast, box-shadow $transition-fast;
@@ -86,7 +86,7 @@
     line-height: 1.5;
 
     &::placeholder {
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
 
     &:focus {
@@ -115,7 +115,7 @@
     padding: $spacing-sm 0;
 
     & + & {
-      border-top: 1px solid $border-color;
+      border-top: 1px solid var(--gt-border);
     }
   }
 
@@ -142,17 +142,17 @@
   &__role-name {
     font-size: 0.875rem;
     font-weight: 500;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__select {
     flex: 1;
     padding: 0.5rem $spacing-md;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: 0.875rem;
     font-family: inherit;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     background: $white;
     cursor: pointer;
     transition: border-color $transition-fast;
@@ -183,8 +183,8 @@
     width: 64px;
     height: 64px;
     border-radius: 50%;
-    background: $background;
-    border: 2px solid $border-color;
+    background: var(--gt-canvas);
+    border: 2px solid var(--gt-border);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -199,7 +199,7 @@
   }
 
   &__logo-icon {
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__logo-actions {
@@ -227,15 +227,15 @@
     color: $primary-color;
 
     &:hover {
-      color: $primary-hover;
+      color: var(--gt-primary-hover);
     }
   }
 
   &__logo-remove {
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
 
     &:hover {
-      color: $text-primary;
+      color: var(--gt-text-primary);
     }
   }
 
@@ -250,7 +250,7 @@
     padding: $spacing-sm $spacing-md;
     background: $white;
     border-radius: $border-radius-sm;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     transition: border-color $transition-fast;
 
     &:hover {
@@ -283,7 +283,7 @@
   &__member-name {
     font-size: 0.9375rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -291,7 +291,7 @@
 
   &__member-email {
     font-size: 0.8125rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -316,7 +316,7 @@
 
     &--product-owner {
       background: rgba($primary-color, 0.12);
-      color: $primary-hover;
+      color: var(--gt-primary-hover);
     }
   }
 
@@ -329,17 +329,17 @@
     font-size: 0.8125rem;
     font-weight: 500;
     border-radius: $border-radius-sm;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     cursor: pointer;
     background: $white;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     transition: background-color $transition-fast, color $transition-fast, border-color $transition-fast;
     font-family: inherit;
     white-space: nowrap;
 
     &:hover {
-      background: $background;
-      color: $text-primary;
+      background: var(--gt-canvas);
+      color: var(--gt-text-primary);
     }
 
     // "Give Admin" state — plain outline button, no special treatment needed
@@ -347,7 +347,7 @@
     // "Admin" (on) state
     &--on {
       background: rgba($primary-color, 0.1);
-      color: $primary-hover;
+      color: var(--gt-primary-hover);
       border-color: rgba($primary-color, 0.3);
 
       // Default view: show Shield + "Admin", hide "Remove Admin"
@@ -383,7 +383,7 @@
   // ── Empty state ────────────────────────────────────
   &__empty {
     font-size: 0.875rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     padding: $spacing-md;
     text-align: center;
     margin: 0;

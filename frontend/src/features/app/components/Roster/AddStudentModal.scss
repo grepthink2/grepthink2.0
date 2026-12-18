@@ -25,7 +25,7 @@
     align-items: center;
     justify-content: space-between;
     padding: $spacing-md $spacing-lg;
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--gt-border);
     flex-shrink: 0;
   }
 
@@ -33,7 +33,7 @@
     font-family: $primary-font;
     font-size: 1rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     margin: 0;
   }
 
@@ -41,7 +41,7 @@
     background: none;
     border: none;
     cursor: pointer;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     display: flex;
     align-items: center;
     padding: $spacing-xs;
@@ -49,8 +49,8 @@
     @include gt-transition(color, background);
 
     &:hover {
-      color: $text-primary;
-      background: $background;
+      color: var(--gt-text-primary);
+      background: var(--gt-canvas);
     }
   }
 
@@ -64,7 +64,7 @@
   &__hint {
     font-family: $primary-font;
     font-size: 0.8125rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     margin: 0;
     line-height: 1.4;
   }
@@ -79,13 +79,13 @@
     font-family: $primary-font;
     font-size: 0.75rem;
     font-weight: 500;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__field-input {
     background-color: $white;
-    color: $text-primary;
-    border: 1px solid $border-color;
+    color: var(--gt-text-primary);
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-family: $primary-font;
     font-size: 0.8125rem;
@@ -128,7 +128,7 @@
     justify-content: flex-end;
     gap: $spacing-sm;
     padding: $spacing-md $spacing-lg;
-    border-top: 1px solid $border-color;
+    border-top: 1px solid var(--gt-border);
     flex-shrink: 0;
   }
 
@@ -152,11 +152,11 @@
 
     &--cancel {
       background: $white;
-      border-color: $border-color;
-      color: $text-primary;
+      border-color: var(--gt-border);
+      color: var(--gt-text-primary);
 
       &:hover:not(:disabled) {
-        background: $background;
+        background: var(--gt-canvas);
       }
     }
 
@@ -165,7 +165,7 @@
       color: $white;
 
       &:hover:not(:disabled) {
-        background: $primary-hover;
+        background: var(--gt-primary-hover);
       }
     }
   }

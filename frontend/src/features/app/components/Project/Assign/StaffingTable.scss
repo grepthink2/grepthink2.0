@@ -73,7 +73,7 @@
 
   &__td {
     padding: $spacing-md;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     vertical-align: middle;
 
     &--name {
@@ -88,7 +88,7 @@
 
     &--metric {
       font-variant-numeric: tabular-nums;
-      color: $text-primary;
+      color: var(--gt-text-primary);
       font-size: $font-size-base;
       font-weight: $font-weight-medium;
     }
@@ -113,7 +113,7 @@
     cursor: pointer;
     font-size: 1rem;
     line-height: 1;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     @include gt-transition(background, border-color);
 
     &:hover {
@@ -131,8 +131,8 @@
       font-weight: 700;
 
       &:hover {
-        background: $primary-hover;
-        border-color: $primary-hover;
+        background: var(--gt-primary-hover);
+        border-color: var(--gt-primary-hover);
       }
     }
   }
@@ -142,7 +142,7 @@
     text-align: center;
     font-size: $font-size-base;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     font-variant-numeric: tabular-nums;
   }
 
@@ -160,7 +160,7 @@
 
     &--muted {
       background: $assign-surface-bg;
-      color: $text-primary;
+      color: var(--gt-text-primary);
       font-size: $font-size-base;
     }
 

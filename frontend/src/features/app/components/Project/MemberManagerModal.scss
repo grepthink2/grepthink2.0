@@ -37,7 +37,7 @@
     right: $spacing-md;
     background: transparent;
     border: none;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     cursor: pointer;
     padding: 0.25rem;
     border-radius: 4px;
@@ -47,8 +47,8 @@
     transition: background-color $transition-fast;
 
     &:hover {
-      background-color: $background;
-      color: $text-primary;
+      background-color: var(--gt-canvas);
+      color: var(--gt-text-primary);
     }
   }
 
@@ -60,13 +60,13 @@
   &__title {
     font-size: 1.25rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     margin: 0 0 $spacing-xs 0;
   }
 
   &__summary {
     font-size: 0.875rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     margin: 0;
   }
 
@@ -75,7 +75,7 @@
     gap: 0;
     padding: 4px;
     margin-bottom: $spacing-md;
-    background: $background;
+    background: var(--gt-canvas);
     border-radius: $border-radius-sm;
   }
 
@@ -88,7 +88,7 @@
     padding: 0.75rem 1rem;
     font-size: 0.875rem;
     font-weight: 500;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     background: transparent;
     border: none;
     border-radius: 6px;
@@ -96,11 +96,11 @@
     transition: color $transition-fast, background $transition-fast;
 
     &:hover:not(.member-manager__tab--active) {
-      color: $text-primary;
+      color: var(--gt-text-primary);
     }
 
     &--active {
-      color: $text-primary;
+      color: var(--gt-text-primary);
       background: $white;
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 
@@ -134,7 +134,7 @@
   &__section-title {
     font-size: 0.875rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     margin: 0 0 $spacing-sm 0;
   }
 
@@ -154,7 +154,7 @@
     padding: $spacing-md;
     background: $white;
     border-radius: $border-radius-sm;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
 
     &--request {
       .member-manager__card-actions {
@@ -233,19 +233,19 @@
     flex-shrink: 0;
 
     &--grey {
-      background: $text-tertiary;
+      background: var(--gt-text-tertiary);
     }
   }
 
   &__name {
     font-size: 0.9375rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__email {
     font-size: 0.8125rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__skills {
@@ -260,8 +260,8 @@
     padding: 0.4rem 0.6rem;
     font-size: 0.8125rem;
     font-style: italic;
-    color: $text-secondary;
-    background: $button-secondary;
+    color: var(--gt-text-secondary);
+    background: var(--gt-border);
     border-left: 3px solid rgba($text-tertiary, 0.4);
     border-radius: $border-radius-sm;
     white-space: pre-wrap;
@@ -271,8 +271,8 @@
   &__skill-tag {
     display: inline-flex;
     padding: 0.2rem 0.5rem;
-    background: $button-secondary;
-    color: $text-secondary;
+    background: var(--gt-border);
+    color: var(--gt-text-secondary);
     border-radius: $border-radius-sm;
     font-size: 0.75rem;
     font-weight: 500;
@@ -282,7 +282,7 @@
     flex-shrink: 0;
     padding: 0.25rem 0.625rem;
     background: rgba($primary-color, 0.15);
-    color: $primary-hover;
+    color: var(--gt-primary-hover);
     border-radius: $border-radius-sm;
     font-size: 0.75rem;
     font-weight: 600;
@@ -306,18 +306,18 @@
       color: white;
 
       &:hover:not(:disabled) {
-        background: $primary-hover;
+        background: var(--gt-primary-hover);
       }
     }
 
     &--decline {
       background: $white;
-      color: $text-secondary;
-      border: 1px solid $border-color;
+      color: var(--gt-text-secondary);
+      border: 1px solid var(--gt-border);
 
       &:hover:not(:disabled) {
-        background: $background;
-        color: $text-primary;
+        background: var(--gt-canvas);
+        color: var(--gt-text-primary);
       }
     }
 
@@ -337,13 +337,13 @@
       color: white;
 
       &:hover:not(:disabled) {
-        background: $primary-hover;
+        background: var(--gt-primary-hover);
       }
     }
 
     &--added {
       background: rgba($primary-color, 0.15);
-      color: $primary-hover;
+      color: var(--gt-primary-hover);
       cursor: default;
       pointer-events: none;
     }
@@ -372,8 +372,8 @@
 
     &--remove {
       background: $white;
-      color: $text-secondary;
-      border: 1px solid $border-color;
+      color: var(--gt-text-secondary);
+      border: 1px solid var(--gt-border);
 
       &:hover:not(:disabled) {
         background: rgba($error-color, 0.08);
@@ -398,23 +398,23 @@
     left: $spacing-md;
     top: 50%;
     transform: translateY(-50%);
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     pointer-events: none;
   }
 
   &__search {
     width: 100%;
     padding: 0.75rem $spacing-md 0.75rem 2.75rem;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: $font-size-base;
     font-family: inherit;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     background: $white;
     transition: border-color $transition-fast;
 
     &::placeholder {
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
 
     &:focus {
@@ -426,7 +426,7 @@
   &__empty,
   &__muted {
     font-size: 0.875rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     padding: $spacing-md;
     margin: 0;
     text-align: center;
@@ -438,7 +438,7 @@
     justify-content: space-between;
     padding-top: $spacing-md;
     margin-top: $spacing-md;
-    border-top: 1px solid $border-color;
+    border-top: 1px solid var(--gt-border);
     flex-shrink: 0;
   }
 
@@ -447,7 +447,7 @@
     align-items: center;
     gap: 0.5rem;
     font-size: 0.875rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__spots-dot {
@@ -459,7 +459,7 @@
 
   &__done {
     padding: 0.75rem 1.5rem;
-    background: $text-primary;
+    background: var(--gt-text-primary);
     color: white;
     border: none;
     border-radius: $border-radius-sm;
@@ -470,7 +470,7 @@
     font-family: inherit;
 
     &:hover {
-      background: $text-secondary;
+      background: var(--gt-text-secondary);
     }
   }
 }

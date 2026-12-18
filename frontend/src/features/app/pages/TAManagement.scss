@@ -3,7 +3,7 @@
 .ta-management {
   padding: $spacing-lg;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 
   &__empty {
     text-align: center;
@@ -12,7 +12,7 @@
     h2 {
       margin-bottom: $spacing-sm;
       font-weight: $font-weight-semibold;
-      color: $text-primary;
+      color: var(--gt-text-primary);
     }
   }
 
@@ -23,14 +23,14 @@
       margin: 0 0 $spacing-xs;
       font-size: $font-size-header;
       font-weight: $font-weight-semibold;
-      color: $text-primary;
+      color: var(--gt-text-primary);
     }
 
     p {
       margin: 0;
       max-width: 720px;
       font-size: $font-size-base;
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
   }
 
@@ -55,7 +55,7 @@
 
   &__panel {
     background: $white;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-md;
     padding: $spacing-md;
   }
@@ -73,7 +73,7 @@
       margin: 0;
       font-size: $font-size-large;
       font-weight: $font-weight-semibold;
-      color: $text-primary;
+      color: var(--gt-text-primary);
     }
   }
 
@@ -92,23 +92,23 @@
     align-items: center;
     gap: $spacing-xs;
     padding: 6px $spacing-sm;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
 
     input {
       border: none;
       outline: none;
       font-family: $primary-font;
       font-size: $font-size-sm;
-      color: $text-primary;
+      color: var(--gt-text-primary);
       background: transparent;
     }
   }
 
   &__hint {
     font-size: $font-size-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__list {
@@ -122,7 +122,7 @@
 }
 
 .ta-card {
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   padding: $spacing-sm $spacing-md;
 
@@ -140,19 +140,19 @@
 
   &__name {
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__email {
     font-size: $font-size-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__demote {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     background: $white;
     color: $error-color;
@@ -181,7 +181,7 @@
 
   &__late-count {
     font-size: $font-size-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__projects {
@@ -193,7 +193,7 @@
 
   &__no-projects {
     font-size: $font-size-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     font-style: italic;
   }
 
@@ -204,11 +204,11 @@
     select {
       flex: 1;
       padding: 6px $spacing-sm;
-      border: 1px solid $border-color;
+      border: 1px solid var(--gt-border);
       border-radius: $border-radius-sm;
       font-family: $primary-font;
       font-size: $font-size-sm;
-      color: $text-primary;
+      color: var(--gt-text-primary);
       background: $white;
     }
   }
@@ -228,7 +228,7 @@
     @include gt-transition(background);
 
     &:hover:not(:disabled) {
-      background: $primary-hover;
+      background: var(--gt-primary-hover);
     }
 
     &:disabled {
@@ -259,7 +259,7 @@
     padding: 0;
 
     &:hover:not(:disabled) {
-      color: $primary-hover;
+      color: var(--gt-primary-hover);
     }
 
     &:disabled {
@@ -274,7 +274,7 @@
   align-items: center;
   justify-content: space-between;
   gap: $spacing-sm;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   padding: $spacing-sm $spacing-md;
 
@@ -285,12 +285,12 @@
 
   &__name {
     font-weight: $font-weight-medium;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__email {
     font-size: $font-size-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__promote {

@@ -57,7 +57,7 @@
   margin: 0;
   font-size: $font-size-large;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .student-home__link {
@@ -128,7 +128,7 @@
 }
 
 .student-home__request-card {
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   padding: $spacing-md;
   background: rgba($white, 0.9);
@@ -167,13 +167,13 @@
   margin: 0 0 4px;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .student-home__request-sub {
   margin: 0 0 $spacing-sm;
   font-size: $font-size-sm;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 .student-home__request-message {
@@ -181,7 +181,7 @@
   padding: $spacing-sm $spacing-md;
   font-size: $font-size-sm;
   font-style: italic;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   background: rgba($text-tertiary, 0.08);
   border-left: 3px solid rgba($text-tertiary, 0.3);
   border-radius: 6px;
@@ -201,7 +201,7 @@
   padding: 4px 8px;
   border-radius: 6px;
   background: rgba($text-tertiary, 0.12);
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 
   &--purple {
     background: rgba(142, 68, 173, 0.14);
@@ -237,7 +237,7 @@
   transition: background-color $transition-fast;
 
   &:hover:not(:disabled) {
-    background: $primary-hover;
+    background: var(--gt-primary-hover);
   }
 
   &:disabled {
@@ -291,7 +291,7 @@
   gap: 6px;
   margin-top: $spacing-md;
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 // —— Team ——
@@ -326,7 +326,7 @@
 .student-home__team-name {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .student-home__you {
@@ -338,19 +338,19 @@
 .student-home__team-role {
   display: block;
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   margin-top: 2px;
 }
 
 .student-home__empty {
   margin: 0;
   font-size: $font-size-base;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   line-height: 1.5;
 }
 
 .student-home__loading {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   font-size: $font-size-base;
 }
 

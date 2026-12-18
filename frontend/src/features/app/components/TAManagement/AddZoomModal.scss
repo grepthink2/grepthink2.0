@@ -50,24 +50,24 @@ $ta-placeholder: #9a9a9a;
   margin: 0;
   font-size: 1.125rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .zoom-modal__close {
   border: none;
   background: none;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   cursor: pointer;
   padding: 2px;
   display: inline-flex;
 
-  &:hover { color: $text-primary; }
+  &:hover { color: var(--gt-text-primary); }
 }
 
 .zoom-modal__context {
   margin: -8px 0 0;
   font-size: 0.75rem;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .zoom-modal__row {
@@ -86,17 +86,17 @@ $ta-placeholder: #9a9a9a;
 .zoom-modal__label {
   font-size: 0.75rem;
   font-weight: $font-weight-medium;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 .zoom-modal__input {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: 0.8125rem;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   background: $white;
 
   &::placeholder { color: $ta-placeholder; }
@@ -137,10 +137,10 @@ $ta-placeholder: #9a9a9a;
 
 .zoom-modal__cancel {
   background: $white;
-  border: 1px solid $border-color;
-  color: $text-secondary;
+  border: 1px solid var(--gt-border);
+  color: var(--gt-text-secondary);
 
-  &:hover:not(:disabled) { background: $background; }
+  &:hover:not(:disabled) { background: var(--gt-canvas); }
 }
 
 .zoom-modal__save {
@@ -149,5 +149,5 @@ $ta-placeholder: #9a9a9a;
   color: $white;
   font-weight: $font-weight-semibold;
 
-  &:hover:not(:disabled) { background: $primary-hover; }
+  &:hover:not(:disabled) { background: var(--gt-primary-hover); }
 }

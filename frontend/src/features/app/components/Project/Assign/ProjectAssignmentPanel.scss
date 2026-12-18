@@ -22,7 +22,7 @@
   margin: 0;
   font-size: 1.0625rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .assignment-panel__slots {
@@ -43,12 +43,12 @@
 .assignment-panel__empty {
   padding: $spacing-xl 0;
   text-align: center;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   font-size: $font-size-base;
 }
 
 .assignment-panel__footer {
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   text-align: right;
 }

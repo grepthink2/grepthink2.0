@@ -12,7 +12,7 @@
   align-items: center;
   justify-content: center;
   min-height: 40vh;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   font-size: $font-size-base;
 
   p {
@@ -31,7 +31,7 @@
   margin: 0;
   font-size: 1.125rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .browse-projects__empty-text {
@@ -84,7 +84,7 @@
 .browse-projects__title {
   font-size: 1.1rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin: 0;
 }
 

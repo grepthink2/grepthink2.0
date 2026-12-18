@@ -16,7 +16,7 @@
   height: 28px;
   border-radius: 50%;
   background: var(--gt-gray-100);
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
   flex-shrink: 0;
@@ -82,12 +82,12 @@
 .drop-slot__name {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .drop-slot__email {
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .drop-slot__group-badge {
@@ -113,7 +113,7 @@
   height: 28px;
   border: none;
   background: transparent;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   cursor: pointer;
   flex-shrink: 0;
   padding: 0;

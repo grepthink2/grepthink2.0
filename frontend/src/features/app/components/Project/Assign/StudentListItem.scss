@@ -94,7 +94,7 @@
 }
 
 .student-item__chevron {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   flex-shrink: 0;
   @include gt-transition(transform);
   // Restore pointer cursor just for the arrow area so it signals "expand".
@@ -116,12 +116,12 @@
 .student-item__name {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .student-item__email {
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .student-item__stats {
@@ -137,7 +137,7 @@
   gap: 4px;
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 
   &--interest .student-item__stat-icon {
     color: $accent-color;
