@@ -12,7 +12,7 @@
   z-index: 1000;
   min-width: 160px;
   padding: 8px 12px;
-  background: $white;
+  background: var(--gt-surface-raised);
   border: 1px solid $assign-muted-border;
   border-radius: $border-radius-sm;
   box-shadow: var(--gt-shadow-pop);
@@ -27,7 +27,7 @@
     left: 50%;
     width: 8px;
     height: 8px;
-    background: $white;
+    background: var(--gt-surface-raised);
     border-right: 1px solid $assign-muted-border;
     border-bottom: 1px solid $assign-muted-border;
     transform: translate(-50%, -4px) rotate(45deg);
@@ -61,6 +61,6 @@
 
   &--self {
     font-weight: $font-weight-semibold;
-    color: $primary-color;
+    color: var(--gt-primary-text);
   }
 }

@@ -11,7 +11,7 @@
   color: var(--gt-text-primary);
 
   &__card {
-    background: var(--gt-gray-0);
+    background: var(--gt-surface);
     border: 1px solid var(--gt-border);
     border-radius: var(--gt-radius-md);
     box-shadow: var(--gt-shadow-card);
@@ -106,7 +106,7 @@
     align-items: center;
     padding: var(--gt-space-xs) var(--gt-space-sm);
     background: var(--gt-primary);
-    color: var(--gt-text-inverse);
+    color: var(--gt-on-primary);
     border-radius: var(--gt-radius-sm);
     font-size: var(--gt-text-caption);
     font-weight: var(--gt-weight-medium);
@@ -120,7 +120,7 @@
     gap: var(--gt-space-sm);
     padding: 10px var(--gt-space-md);
     background: var(--gt-primary);
-    color: var(--gt-text-inverse);
+    color: var(--gt-on-primary);
     border: 0;
     border-radius: var(--gt-radius-sm);
     font: inherit;
@@ -153,7 +153,7 @@
 
     &--unsend {
       background: var(--gt-error-soft);
-      color: var(--gt-error);
+      color: var(--gt-error-text);
     }
 
     // Deleting a project nobody is left in (its creator only).
@@ -163,7 +163,7 @@
 
       &:hover {
         background: var(--gt-error);
-        color: var(--gt-text-inverse);
+        color: var(--gt-on-fill);
       }
 
       &:disabled {
@@ -264,7 +264,7 @@
     height: 32px;
     flex-shrink: 0;
     background: var(--gt-primary);
-    color: var(--gt-text-inverse);
+    color: var(--gt-on-primary);
     border-radius: var(--gt-radius-sm);
   }
 

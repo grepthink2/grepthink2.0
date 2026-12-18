@@ -40,8 +40,8 @@
     align-items: center;
     gap: $spacing-sm;
     padding: $spacing-sm $spacing-md;
-    background: $primary-color;
-    color: $white;
+    background: var(--gt-primary);
+    color: var(--gt-on-primary);
     border: none;
     border-radius: $border-radius-sm;
     font-size: $font-size-sm;

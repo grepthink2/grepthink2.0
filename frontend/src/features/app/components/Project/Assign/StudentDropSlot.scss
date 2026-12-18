@@ -15,7 +15,7 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--gt-gray-100);
+  background: var(--gt-fill-quiet);
   color: var(--gt-text-tertiary);
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
@@ -37,9 +37,9 @@
   @include gt-transition(border-color, background-color, color);
 
   &--drag-over {
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
     background: $assign-primary-soft-bg;
-    color: $primary-color;
+    color: var(--gt-primary-text);
   }
 }
 
@@ -51,7 +51,7 @@
   padding: 10px 12px;
   border: 1px solid $assign-muted-border;
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   min-height: $assign-row-min-height;
   box-sizing: border-box;
   cursor: grab;
@@ -97,7 +97,7 @@
   padding: 2px 7px;
   border-radius: 999px;
   background: $assign-primary-soft-bg;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
   cursor: default;

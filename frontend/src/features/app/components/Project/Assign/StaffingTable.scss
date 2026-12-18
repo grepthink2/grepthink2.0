@@ -33,14 +33,12 @@
 
     &--sortable {
       cursor: pointer;
-      // Same color as $assign-surface-bg (now var(--gt-gray-50)), but
-      // darken() needs a real Sass color to compute against, not a CSS
-      // custom property — left as the raw hex.
-      &:hover { background: darken(#f7f8fa, 3%); }
+      // One step down from the header's --gt-surface-muted.
+      &:hover { background: var(--gt-surface-sunken); }
     }
 
     &--sorted {
-      color: $primary-color;
+      color: var(--gt-primary-text);
     }
   }
 
@@ -59,7 +57,7 @@
   &__sort-icon {
     flex-shrink: 0;
     &--idle   { color: $assign-subtle-text; }
-    &--active { color: $primary-color; }
+    &--active { color: var(--gt-primary-text); }
   }
 
   // ── Rows ────────────────────────────────────────────────────────
@@ -106,7 +104,7 @@
     height: 28px;
     border-radius: $border-radius-sm;
     border: 1px solid $assign-card-border;
-    background: $white;
+    background: var(--gt-surface);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -117,17 +115,14 @@
     @include gt-transition(background, border-color);
 
     &:hover {
-      // Same color as $assign-card-border (now var(--gt-gray-200)); left as
-      // the raw hex — darken() needs a real Sass color, not a CSS custom
-      // property.
-      border-color: darken(#e5e7eb, 10%);
+      border-color: var(--gt-border-strong);
       background: $assign-surface-bg;
     }
 
     &--plus {
-      background: $primary-color;
-      border-color: $primary-color;
-      color: $white;
+      background: var(--gt-primary);
+      border-color: var(--gt-primary);
+      color: var(--gt-on-primary);
       font-weight: 700;
 
       &:hover {
@@ -165,8 +160,8 @@
     }
 
     &--total {
-      background: $primary-color;
-      color: $white;
+      background: var(--gt-primary);
+      color: var(--gt-on-primary);
     }
   }
 }

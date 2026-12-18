@@ -3,7 +3,7 @@
 
 .view-toggle {
   display: inline-flex;
-  background: $white;
+  background: var(--gt-surface);
   border: 1px solid $assign-muted-border;
   border-radius: $border-radius-sm;
   overflow: hidden;
@@ -25,11 +25,11 @@
   }
 
   &--active {
-    background: $primary-color;
-    color: $white;
+    background: var(--gt-primary);
+    color: var(--gt-on-primary);
 
     &:hover {
-      color: $white;
+      color: var(--gt-on-primary);
     }
   }
 

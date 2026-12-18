@@ -22,7 +22,7 @@
 }
 
 .project-list__card {
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
   overflow: hidden;
   box-shadow: var(--gt-shadow-hairline);
@@ -61,7 +61,7 @@
   font-weight: $font-weight-medium;
 
   &--positive {
-    color: var(--gt-primary);
+    color: var(--gt-primary-text);
   }
 
   // Same bespoke amber as AssignmentList.scss's $bar-orange — no close
@@ -71,7 +71,7 @@
   }
 
   &--negative {
-    color: var(--gt-error);
+    color: var(--gt-error-text);
   }
 }
 
@@ -81,7 +81,7 @@
   width: 64px;
   white-space: nowrap;
   text-align: right;
-  color: $primary-color;
+  color: var(--gt-primary-text);
 
   svg {
     vertical-align: middle;
@@ -102,7 +102,7 @@ td.projects-table__arrow-cell {
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   cursor: pointer;
   vertical-align: middle;
   @include gt-transition(background);
@@ -125,7 +125,7 @@ td.projects-table__arrow-cell {
 
 // Ensure arrow color wins over base table cell color
 .project-list__table td.projects-table__arrow-cell {
-  color: $primary-color;
+  color: var(--gt-primary-text);
 }
 
 // ── Mobile cards — hide desktop table, show the list ─────────
@@ -157,10 +157,10 @@ td.projects-table__arrow-cell {
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-md;
     padding: $spacing-md;
-    background: $white;
+    background: var(--gt-surface);
     touch-action: manipulation;
 
-    &:active { background-color: var(--gt-gray-50); }
+    &:active { background-color: var(--gt-surface-muted); }
 
     &-top {
       display: flex;
@@ -212,7 +212,7 @@ td.projects-table__arrow-cell {
   }
 
   .projects-table__mobile-arrow {
-    color: $primary-color;
+    color: var(--gt-primary-text);
     flex-shrink: 0;
   }
 

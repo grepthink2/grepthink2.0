@@ -32,8 +32,8 @@
   @include gt-transition(background, border-color, color);
 
   &:hover {
-    background: var(--gt-gray-100);
-    border-color: darken($border-color, 10%);
+    background: var(--gt-fill-quiet);
+    border-color: var(--gt-border-strong);
     color: var(--gt-text-primary);
   }
 }
@@ -43,8 +43,8 @@
   align-items: center;
   gap: $spacing-xs;
   padding: $spacing-sm $spacing-md;
-  background: $primary-color;
-  color: $white;
+  background: var(--gt-primary);
+  color: var(--gt-on-primary);
   border: none;
   border-radius: $border-radius-sm;
   font-family: $primary-font;
@@ -72,7 +72,7 @@
 }
 
 .assign-page__save-message {
-  color: $primary-color;
+  color: var(--gt-primary-text);
   margin: 0;
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;

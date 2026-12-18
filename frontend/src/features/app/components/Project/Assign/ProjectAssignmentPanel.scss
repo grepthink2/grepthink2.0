@@ -35,7 +35,7 @@
   @include gt-transition(border-color, background-color);
 
   &--drag-over {
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
     background: $assign-primary-soft-bg;
   }
 }

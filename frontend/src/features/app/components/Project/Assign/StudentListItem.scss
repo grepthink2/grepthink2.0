@@ -10,15 +10,15 @@
 .student-item {
   border: 1px solid $assign-muted-border;
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   @include gt-transition(border-color, box-shadow, opacity);
   min-height: $assign-row-min-height;
 
   &--open {
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
     // Deliberately stronger than --gt-primary-soft's ~10% (this is a 1px
-    // solid-reading emphasis ring, not a routine soft tint); left as-is.
-    box-shadow: 0 0 0 1px rgba(1, 129, 86, 0.2);
+    // solid-reading emphasis ring, not a routine soft tint): the primary at 20%.
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--gt-primary) 20%, transparent);
   }
 
   &--dragging {
@@ -76,10 +76,10 @@
   margin-right: $spacing-sm;
   height: 28px;
   padding: 0 10px;
-  border: 1px solid $primary-color;
+  border: 1px solid var(--gt-primary);
   border-radius: 6px;
-  background: $white;
-  color: $primary-color;
+  background: var(--gt-surface);
+  color: var(--gt-primary-text);
   font-family: $primary-font;
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
@@ -88,8 +88,8 @@
   @include gt-transition(background-color, color);
 
   &:hover {
-    background: $primary-color;
-    color: $white;
+    background: var(--gt-primary);
+    color: var(--gt-on-primary);
   }
 }
 
@@ -140,23 +140,23 @@
   color: var(--gt-text-primary);
 
   &--interest .student-item__stat-icon {
-    color: $accent-color;
+    color: var(--gt-text-link);
   }
 
   &--matches .student-item__stat-icon {
-    color: $primary-color;
+    color: var(--gt-primary-text);
   }
 
   &--team {
     padding: 3px 8px;
     border-radius: 999px;
     background: $assign-primary-soft-bg;
-    color: $primary-color;
+    color: var(--gt-primary-text);
     font-weight: $font-weight-semibold;
     cursor: default;
 
     .student-item__stat-icon {
-      color: $primary-color;
+      color: var(--gt-primary-text);
     }
   }
 
@@ -188,7 +188,7 @@
   &--assigned {
     padding: 3px 8px;
     border-radius: 999px;
-    background: $white;
+    background: var(--gt-surface);
     border: 1px solid $assign-muted-border;
     color: $assign-muted-text;
     font-weight: $font-weight-semibold;

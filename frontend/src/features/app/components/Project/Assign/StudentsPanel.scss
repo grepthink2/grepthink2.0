@@ -47,7 +47,7 @@
   font-size: $font-size-base;
   background: $assign-surface-bg;
   color: var(--gt-text-primary);
-  caret-color: $primary-color;
+  caret-color: var(--gt-primary-text);
 
   &::placeholder {
     color: $assign-subtle-text;
@@ -55,8 +55,8 @@
 
   &:focus {
     outline: none;
-    border-color: $primary-color;
-    background: $white;
+    border-color: var(--gt-primary);
+    background: var(--gt-surface);
     box-shadow: 0 0 0 3px var(--gt-primary-soft);
   }
 }

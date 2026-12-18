@@ -89,7 +89,7 @@
   padding: 6px 12px;
   border: 1px solid $assign-muted-border;
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   color: var(--gt-text-secondary);
   font-family: $primary-font;
   font-size: $font-size-sm;
@@ -107,9 +107,9 @@
   }
 
   &--primary {
-    background: $primary-color;
-    border-color: $primary-color;
-    color: $white;
+    background: var(--gt-primary);
+    border-color: var(--gt-primary);
+    color: var(--gt-on-primary);
 
     &:hover:not(:disabled) {
       background: var(--gt-primary-hover);

@@ -15,7 +15,7 @@
 }
 
 .request-modal {
-  background: $white;
+  background: var(--gt-surface-raised);
   border-radius: 12px;
   padding: $spacing-lg;
   max-width: 500px;
@@ -39,7 +39,7 @@
     @include gt-transition(background-color);
 
     &:hover {
-      background-color: var(--gt-canvas);
+      background-color: var(--gt-fill-quiet);
       color: var(--gt-text-primary);
     }
   }
@@ -61,7 +61,7 @@
 
   &__error {
     font-size: $font-size-base;
-    color: $error-color;
+    color: var(--gt-error-text);
     margin: 0;
     font-family: $primary-font;
   }
@@ -93,7 +93,7 @@
     font-size: $font-size-base;
     font-family: $primary-font;
     color: var(--gt-text-primary);
-    background: $white;
+    background: var(--gt-surface-raised);
     resize: vertical;
     @include gt-transition(border-color);
 
@@ -103,7 +103,7 @@
 
     &:focus {
       outline: none;
-      border-color: $primary-color;
+      border-color: var(--gt-primary);
     }
   }
 
@@ -133,19 +133,19 @@
     font-family: $primary-font;
 
     &--cancel {
-      background: $white;
+      background: var(--gt-surface-raised);
       color: var(--gt-text-secondary);
       border: 1px solid var(--gt-border);
 
       &:hover {
-        background: var(--gt-canvas);
+        background: var(--gt-fill-quiet);
         color: var(--gt-text-primary);
       }
     }
 
     &--submit {
-      background: $primary-color;
-      color: white;
+      background: var(--gt-primary);
+      color: var(--gt-on-primary);
       border: none;
 
       &:hover {

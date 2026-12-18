@@ -1,11 +1,13 @@
 @use '@styles/index.scss' as *;
 
-// $tag-closed-bg and the banner placeholder gray further down predate the
-// --gt-* design-token system; left as raw hex rather than churned as a side
-// effect of wiring the adherence lint. $tag-closed-text is --gt-info-text
-// because blue-500 on #dce8f5 is only 3.46:1 (WCAG 1.4.3 needs 4.5:1).
+// $tag-closed-bg predates the --gt-* design-token system; left as raw hex
+// rather than churned as a side effect of wiring the adherence lint. No token
+// has its light value, so the closed tag keeps this pale blue in both themes,
+// and its text keeps --gt-info-text's light blue-700 with it, because
+// blue-500 on #dce8f5 is only 3.46:1 (WCAG 1.4.3 needs 4.5:1). The logo's
+// small drop shadow is left as raw rgba: no --gt-shadow-* token is that shadow.
 $tag-closed-bg: #dce8f5;
-$tag-closed-text: var(--gt-info-text);
+$tag-closed-text: var(--gt-blue-700); /* theme-constant: the text of the closed tag's pale blue fill, which is the same in both themes */
 
 // ── Grid ───────────────────────────────────────────────────────
 .project-grid {
@@ -18,16 +20,16 @@ $tag-closed-text: var(--gt-info-text);
 .project-grid__card {
   display: flex;
   flex-direction: column;
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
   overflow: hidden;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--gt-shadow-hairline);
   text-decoration: none;
   color: inherit;
   transition: box-shadow $transition-fast;
 
   &:hover {
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--gt-shadow-hover);
 
     .project-grid__see-all {
       opacity: 1;
@@ -36,14 +38,14 @@ $tag-closed-text: var(--gt-info-text);
 
   &:focus-visible {
     outline: none;
-    box-shadow: var(--gt-focus-ring), 0 0 4px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--gt-focus-ring), var(--gt-shadow-hairline);
   }
 }
 
 // ── Banner ─────────────────────────────────────────────────────
 .project-grid__banner {
   position: relative;
-  background-color: #eeeeee;
+  background-color: var(--gt-surface-sunken);
   min-height: 120px;
   display: flex;
   align-items: center;
@@ -61,8 +63,8 @@ $tag-closed-text: var(--gt-info-text);
   white-space: nowrap;
 
   &--open {
-    background-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    color: var(--gt-on-primary);
   }
 
   &--closed {
@@ -71,8 +73,8 @@ $tag-closed-text: var(--gt-info-text);
   }
 
   &--member {
-    background-color: rgba($primary-color, 0.12);
-    color: $primary-color;
+    background-color: color-mix(in srgb, var(--gt-primary) 12%, transparent);
+    color: var(--gt-primary-text);
   }
 }
 
@@ -86,7 +88,7 @@ $tag-closed-text: var(--gt-info-text);
   height: 64px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid $white;
+  border: 2px solid var(--gt-surface);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
   flex-shrink: 0;
 }
@@ -135,7 +137,7 @@ $tag-closed-text: var(--gt-info-text);
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-size: 0.875rem;
   font-weight: $font-weight-medium;
   opacity: 0;

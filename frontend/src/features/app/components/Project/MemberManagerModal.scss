@@ -2,7 +2,11 @@
 
 // The `&--invited`/`&--unsend` green/red pairs further down predate the
 // --gt-* design-token system; left as raw hex rather than churned as a side
-// effect of wiring the adherence lint.
+// effect of wiring the adherence lint. Each fill is kept with its own text
+// colour, the same in both themes: --gt-error-soft has #fdecea's light value,
+// but on dark it turns dark under a text colour that does not.
+// The active tab's faint black lift is left as raw rgba: no --gt-shadow-*
+// token is that shadow, and it is the same in both themes.
 
 .member-manager-backdrop {
   position: fixed;
@@ -10,7 +14,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: var(--gt-scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -19,7 +23,7 @@
 }
 
 .member-manager {
-  background: $white;
+  background: var(--gt-surface-raised);
   border-radius: $border-radius-md;
   padding: $spacing-lg;
   max-width: 560px;
@@ -28,7 +32,7 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--gt-shadow-modal);
   font-family: $primary-font;
 
   &__close {
@@ -47,7 +51,7 @@
     transition: background-color $transition-fast;
 
     &:hover {
-      background-color: var(--gt-canvas);
+      background-color: var(--gt-fill-quiet);
       color: var(--gt-text-primary);
     }
   }
@@ -75,7 +79,7 @@
     gap: 0;
     padding: 4px;
     margin-bottom: $spacing-md;
-    background: var(--gt-canvas);
+    background: var(--gt-fill-quiet);
     border-radius: $border-radius-sm;
   }
 
@@ -101,7 +105,7 @@
 
     &--active {
       color: var(--gt-text-primary);
-      background: $white;
+      background: var(--gt-fill-selected);
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 
       &:focus-visible {
@@ -119,7 +123,7 @@
 
   &__error {
     font-size: $font-size-base;
-    color: $error-color;
+    color: var(--gt-error-text);
     margin: 0 0 $spacing-sm 0;
   }
 
@@ -152,7 +156,7 @@
     align-items: center;
     gap: $spacing-md;
     padding: $spacing-md;
-    background: $white;
+    background: var(--gt-surface-raised);
     border-radius: $border-radius-sm;
     border: 1px solid var(--gt-border);
 
@@ -223,8 +227,8 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background: $primary-color;
-    color: white;
+    background: var(--gt-avatar-1);
+    color: var(--gt-on-fill);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -233,7 +237,7 @@
     flex-shrink: 0;
 
     &--grey {
-      background: var(--gt-text-tertiary);
+      background: var(--gt-gray-600); /* theme-constant: a neutral avatar fill under white initials, constant like the avatar fills */
     }
   }
 
@@ -262,7 +266,7 @@
     font-style: italic;
     color: var(--gt-text-secondary);
     background: var(--gt-border);
-    border-left: 3px solid rgba($text-tertiary, 0.4);
+    border-left: 3px solid color-mix(in srgb, var(--gt-text-tertiary) 40%, transparent);
     border-radius: $border-radius-sm;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -281,7 +285,7 @@
   &__role-tag {
     flex-shrink: 0;
     padding: 0.25rem 0.625rem;
-    background: rgba($primary-color, 0.15);
+    background: color-mix(in srgb, var(--gt-primary) 15%, transparent);
     color: var(--gt-primary-hover);
     border-radius: $border-radius-sm;
     font-size: 0.75rem;
@@ -302,8 +306,8 @@
     font-family: inherit;
 
     &--accept {
-      background: $primary-color;
-      color: white;
+      background: var(--gt-primary);
+      color: var(--gt-on-primary);
 
       &:hover:not(:disabled) {
         background: var(--gt-primary-hover);
@@ -311,30 +315,30 @@
     }
 
     &--decline {
-      background: $white;
+      background: var(--gt-surface-raised);
       color: var(--gt-text-secondary);
       border: 1px solid var(--gt-border);
 
       &:hover:not(:disabled) {
-        background: var(--gt-canvas);
+        background: var(--gt-fill-quiet);
         color: var(--gt-text-primary);
       }
     }
 
     &--message {
-      background: $white;
-      color: $primary-color;
-      border: 1px solid $primary-color;
+      background: var(--gt-surface-raised);
+      color: var(--gt-primary-text);
+      border: 1px solid var(--gt-primary);
 
       &:hover:not(:disabled) {
-        background: $primary-color;
-        color: $white;
+        background: var(--gt-primary);
+        color: var(--gt-on-primary);
       }
     }
 
     &--invite {
-      background: $primary-color;
-      color: white;
+      background: var(--gt-primary);
+      color: var(--gt-on-primary);
 
       &:hover:not(:disabled) {
         background: var(--gt-primary-hover);
@@ -342,7 +346,7 @@
     }
 
     &--added {
-      background: rgba($primary-color, 0.15);
+      background: color-mix(in srgb, var(--gt-primary) 15%, transparent);
       color: var(--gt-primary-hover);
       cursor: default;
       pointer-events: none;
@@ -371,14 +375,14 @@
     }
 
     &--remove {
-      background: $white;
+      background: var(--gt-surface-raised);
       color: var(--gt-text-secondary);
       border: 1px solid var(--gt-border);
 
       &:hover:not(:disabled) {
-        background: rgba($error-color, 0.08);
-        color: $error-color;
-        border-color: rgba($error-color, 0.3);
+        background: color-mix(in srgb, var(--gt-error) 8%, transparent);
+        color: var(--gt-error-text);
+        border-color: color-mix(in srgb, var(--gt-error) 30%, transparent);
       }
     }
 
@@ -410,7 +414,7 @@
     font-size: $font-size-base;
     font-family: inherit;
     color: var(--gt-text-primary);
-    background: $white;
+    background: var(--gt-surface-raised);
     transition: border-color $transition-fast;
 
     &::placeholder {
@@ -419,7 +423,7 @@
 
     &:focus {
       outline: none;
-      border-color: $primary-color;
+      border-color: var(--gt-primary);
     }
   }
 
@@ -454,13 +458,13 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: $primary-color;
+    background: var(--gt-primary);
   }
 
   &__done {
     padding: 0.75rem 1.5rem;
     background: var(--gt-text-primary);
-    color: white;
+    color: var(--gt-text-inverse);
     border: none;
     border-radius: $border-radius-sm;
     font-size: 0.875rem;
