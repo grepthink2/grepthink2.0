@@ -358,6 +358,13 @@ describe('DocumentPage: readers', () => {
     expect(await screen.findByRole('heading', { name: 'This document is not here' })).toBeInTheDocument();
   });
 
+  it('says the document is for the team and its class staff', async () => {
+    vi.mocked(api.getDocument).mockRejectedValueOnce(new ApiError(403, 'Forbidden', 'x'));
+    renderAt();
+    expect(await screen.findByRole('heading', { level: 1, name: 'You can’t read this document' })).toBeInTheDocument();
+    expect(screen.getByText('A team’s documents are for the team and its class staff.')).toBeInTheDocument();
+  });
+
   it('opens a document of another project under its own', async () => {
     vi.mocked(api.getDocument).mockResolvedValue(makeDocument('sprint_report', { document: { project_id: 'p2' } }));
     renderAt('/app/projects/p1/documents/d1');
@@ -372,9 +379,14 @@ describe('DocumentRedirect', () => {
     await waitFor(() => expect(where()).toBe('/app/projects/p7/documents/d1'));
   });
 
-  it('says when the document is not there', async () => {
-    vi.mocked(api.getDocument).mockRejectedValue(new ApiError(404, 'Document not found', 'x'));
+  it.each([
+    { status: 404, heading: 'This document is not here', description: 'It may have been deleted.' },
+    { status: 403, heading: 'You can’t read this document', description: 'A team’s documents are for the team and its class staff.' },
+    { status: 500, heading: 'Couldn’t open the document', description: 'Try again in a moment.' },
+  ])('says when the document is not there, or cannot be read or opened: $status', async ({ status, heading, description }) => {
+    vi.mocked(api.getDocument).mockRejectedValue(new ApiError(status, 'Document not found', 'x'));
     renderAt('/app/documents/d1');
-    expect(await screen.findByRole('heading', { name: 'This document is not here' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    expect(screen.getByText(description)).toBeInTheDocument();
   });
 });

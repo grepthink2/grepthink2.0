@@ -17,6 +17,7 @@ import { ReadOnlyPreviewError } from '@/lib/previewGuard';
 import ChecksPanel from '../components/ChecksPanel';
 import DocumentEditor from '../components/DocumentEditor';
 import DocumentShell from '../components/DocumentShell';
+import DocumentUnavailable from '../components/DocumentUnavailable';
 import RevisionsDrawer from '../components/RevisionsDrawer';
 import { useDocument } from '../hooks/useDocument';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
@@ -195,22 +196,13 @@ export default function DocumentPage() {
       );
     } else if (failure?.kind === 'not_found') {
       content = (
-        <EmptyState
-          icon={<FileX size={28} />}
-          title="This document is not here"
-          description="It may have been deleted."
+        <DocumentUnavailable
+          reason="not_found"
           action={<Button variant="outline" to={backTo}>Back to the documents</Button>}
-          titleAs="h1"
         />
       );
     } else if (failure?.kind === 'forbidden') {
-      content = (
-        <EmptyState
-          title="You can’t read this document"
-          description="A team’s documents are for the team and its class staff."
-          titleAs="h1"
-        />
-      );
+      content = <DocumentUnavailable reason="forbidden" icon={false} />;
     } else {
       content = <EmptyState variant="error" title="Couldn’t load the document." onRetry={page.reload} titleAs="h1" />;
     }
