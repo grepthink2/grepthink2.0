@@ -130,6 +130,14 @@ describe('how a slot reads', () => {
     expect(fmtOccurrence('2026-11-16T21:00:00+00:00', 'Etc/GMT-5')).toBe('Tue, Nov 17 · 2:00 AM');
   });
 
+  it('puts a plain space before AM/PM, not the narrow or no-break one Intl gives', () => {
+    // Built from code points, so the test file holds no invisible character either.
+    const oddSpace = new RegExp(`[${String.fromCharCode(0x202f, 0x00a0)}]`);
+    const text = fmtOccurrence('2026-11-16T21:00:00+00:00', CAMPUS);
+    expect(text).not.toMatch(oddSpace);
+    expect(text.split(' ').at(-1)).toBe('PM');
+  });
+
   it('says a length in hours and minutes', () => {
     expect([15, 60, 90, 120].map(fmtLength)).toEqual(['15 min', '1 h', '1 h 30 min', '2 h']);
   });
