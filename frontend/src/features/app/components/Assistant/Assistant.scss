@@ -1,5 +1,10 @@
 // Project assistant surfaces (ported from design/components/assistant/assistant.css).
 //
+// The Project assistant is not built yet. These cards are illustrations, mounted only on the
+// landing page (AssistantSpotlight) on the `landing` and `bare` surfaces. The `app` surface's
+// rules (`.gt-asst--app`, `.gt-asst-unlinked--app`) are rendered by no page until the feature
+// exists; they stay here, next to the cards, so the in-app look is ready for it.
+//
 // An assistant-authored card is told apart from a person's without a new hue: the spark mark in
 // a green-50 tile where an avatar would be, a "Project assistant" label in green-700, and, in the
 // app, a dashed green hairline instead of the solid border (a proposal, not a fact). The
