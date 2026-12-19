@@ -105,9 +105,9 @@ const ALL_COMING_SOON =
   'Deadline reminders and message digests are coming soon. What you choose here will apply when they start.';
 
 /**
- * The note under the intro, about the categories GrepThink does not send yet (`sending` is not
- * true: an older backend says nothing, and sends neither). Until the list loads, or when it cannot,
- * it names them all; once every category is sent, there is none.
+ * The note under the intro, about the categories GrepThink does not send yet (`sending` is false).
+ * Until the list loads, or when it cannot, it names them all; once every category is sent, there is
+ * none.
  */
 function comingSoonNote(preferences: ApiEmailPreference[] | null): string | null {
   if (!preferences) return ALL_COMING_SOON;

@@ -26,7 +26,7 @@ export interface Assignment {
   hasFeedbackResponses?: boolean;
   /** A TSR's counts (instructor Modules list; missing for a TA or an older backend). */
   tsrStats?: TsrStats;
-  /** ISO instants from the backend (missing on older backends). */
+  /** ISO instants from the backend; dueAt is null when the assignment has no due date. */
   dueAt?: string | null;
   acceptUntil?: string | null;
 }
