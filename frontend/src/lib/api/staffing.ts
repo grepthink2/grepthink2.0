@@ -37,27 +37,10 @@ export const staffingApi = {
     userId: string,
     projectId: string,
   ): Promise<ApiStaffingAssignResult> => {
-    const res = await apiRequest<
-      | ApiStaffingAssignResult
-      | {
-          message: string;
-          user_id: string;
-          project_id: string;
-          previous_project_ids?: string[];
-          added?: { role: string };
-        }
-    >(`/api/staffing/${classId}/assign`, {
+    return apiRequest<ApiStaffingAssignResult>(`/api/staffing/${classId}/assign`, {
       method: 'POST',
       body: JSON.stringify({ user_id: userId, project_id: projectId }),
     });
-    if ('role' in res) return res;
-    // An older backend answers {message, user_id, project_id, previous_project_ids, added}.
-    return {
-      project_id: res.project_id,
-      user_id: res.user_id,
-      role: res.added?.role ?? 'member',
-      previous_project_ids: res.previous_project_ids ?? [],
-    };
   },
 
   /** Remove a student from their project assignment in this class. */

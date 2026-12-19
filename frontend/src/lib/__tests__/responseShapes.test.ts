@@ -10,9 +10,7 @@ import type {
   ApiScrumTask,
 } from '../api/types';
 
-// These calls are checked at the `apiRequest` seam. Each answers its resource whichever shape
-// the backend sends: the resource itself, or { message, <resource> } from a backend deployed
-// before this client (the two deploy separately).
+// These calls are checked at the `apiRequest` seam. Each answers its resource as the backend sends it.
 const apiRequest = vi.hoisted(() => vi.fn());
 vi.mock('../api/client', () => ({ apiRequest }));
 
@@ -138,7 +136,6 @@ beforeEach(() => {
 describe('moveScrumTask', () => {
   it.each([
     ['the task itself', TASK],
-    ['{ message, task }', { message: 'Task moved successfully', task: TASK }],
   ])('answers the task when the backend sends %s', async (_shape, body) => {
     apiRequest.mockResolvedValue(body);
     await expect(scrumApi.moveScrumTask('t1', 'done')).resolves.toEqual(TASK);
@@ -152,7 +149,6 @@ describe('moveScrumTask', () => {
 describe('createStory', () => {
   it.each([
     ['the story itself', STORY],
-    ['{ message, story }', { message: 'Story created successfully', story: STORY }],
   ])('answers the story when the backend sends %s', async (_shape, body) => {
     apiRequest.mockResolvedValue(body);
     const fields = { title: 'Find a ride', sprint_id: 'sp1', acceptance_criteria: ['Shows rides nearby'] };
@@ -167,7 +163,6 @@ describe('createStory', () => {
 describe('updateStory', () => {
   it.each([
     ['the story itself', STORY],
-    ['{ message, story }', { message: 'Story updated successfully', story: STORY }],
   ])('answers the story when the backend sends %s', async (_shape, body) => {
     apiRequest.mockResolvedValue(body);
     await expect(scrumApi.updateStory('s1', { points: 5 })).resolves.toEqual(STORY);
@@ -181,7 +176,6 @@ describe('updateStory', () => {
 describe('updateScrumTask', () => {
   it.each([
     ['the task itself', TASK],
-    ['{ message, task }', { message: 'Task updated successfully', task: TASK }],
   ])('answers the task when the backend sends %s', async (_shape, body) => {
     apiRequest.mockResolvedValue(body);
     await expect(scrumApi.updateScrumTask('t1', { points: 3 })).resolves.toEqual(TASK);
@@ -195,7 +189,6 @@ describe('updateScrumTask', () => {
 describe('createScrumComment', () => {
   it.each([
     ['the comment itself', COMMENT],
-    ['{ message, comment }', { message: 'Comment added successfully', comment: COMMENT }],
   ])('answers the comment when the backend sends %s', async (_shape, body) => {
     apiRequest.mockResolvedValue(body);
     await expect(scrumApi.createScrumComment('tasks', 't1', 'Looks good')).resolves.toEqual(COMMENT);
@@ -209,7 +202,6 @@ describe('createScrumComment', () => {
 describe('createSprint', () => {
   it.each([
     ['the sprint itself', SPRINT],
-    ['{ message, sprint }', { message: 'Sprint created successfully', sprint: SPRINT }],
   ])('answers the sprint when the backend sends %s', async (_shape, body) => {
     apiRequest.mockResolvedValue(body);
     const fields = { name: 'Sprint 1', starts_at: '2026-10-19', ends_at: '2026-11-01' };
@@ -224,7 +216,6 @@ describe('createSprint', () => {
 describe('updateSprint', () => {
   it.each([
     ['the sprint itself', SPRINT],
-    ['{ message, sprint }', { message: 'Sprint updated successfully', sprint: SPRINT }],
   ])('answers the sprint when the backend sends %s', async (_shape, body) => {
     apiRequest.mockResolvedValue(body);
     await expect(scrumApi.updateSprint('sp1', { name: 'Sprint 1' })).resolves.toEqual(SPRINT);
@@ -246,7 +237,6 @@ describe('getScrumBoard', () => {
 describe('createClass', () => {
   it.each([
     ['the class itself', CLASS],
-    ['{ message, class }', { message: 'Class created successfully', class: CLASS }],
   ])('answers the class when the backend sends %s', async (_shape, body) => {
     apiRequest.mockResolvedValue(body);
     const fields: Parameters<typeof classesApi.createClass>[0] = {
@@ -268,7 +258,6 @@ describe('createClass', () => {
 describe('updateClassEndDate', () => {
   it.each([
     ['the class itself', CLASS],
-    ['{ message, class }', { message: 'Last day of classes updated', class: CLASS }],
   ])('answers the class when the backend sends %s', async (_shape, body) => {
     apiRequest.mockResolvedValue(body);
     await expect(classesApi.updateClassEndDate('c1', '2026-12-04')).resolves.toEqual(CLASS);
@@ -282,7 +271,6 @@ describe('updateClassEndDate', () => {
 describe('createProject', () => {
   it.each([
     ['the project itself', PROJECT],
-    ['{ message, project }', { message: 'Project created successfully', project: PROJECT }],
   ])('answers the project when the backend sends %s', async (_shape, body) => {
     apiRequest.mockResolvedValue(body);
     const fields = { class_id: 'c1', name: 'Trailhead', description: 'Bike sharing', team_size: 4 };
@@ -297,7 +285,6 @@ describe('createProject', () => {
 describe('updateAssignmentTsr', () => {
   it.each([
     ['the entry itself', ENTRY],
-    ['{ message, tsr }', { message: 'TSR updated successfully', tsr: ENTRY }],
   ])('answers the entry when the backend sends %s', async (_shape, body) => {
     apiRequest.mockResolvedValue(body);
     await expect(
@@ -322,7 +309,6 @@ describe('updateProjectMeetingSlot', () => {
 
   it.each([
     ['the slot itself', SLOT],
-    ['{ message, meeting }', { message: 'Meeting updated successfully', meeting: SLOT }],
   ])('answers the slot when the backend sends %s', async (_shape, body) => {
     apiRequest.mockResolvedValue(body);
     const fields = { meeting_in_week: 1, zoom_url: 'https://ucsc.zoom.us/j/1' };

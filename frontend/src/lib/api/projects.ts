@@ -34,15 +34,10 @@ export const projectsApi = {
   /** Ask to join a project; answers the request as saved. */
   requestJoinProject: async (projectId: string, message?: string): Promise<ApiJoinRequestRow> => {
     const trimmed = message?.trim();
-    const res = await apiRequest<ApiJoinRequestRow | { message: string; request: ApiJoinRequestRow }>(
-      '/api/projects/request-join',
-      {
-        method: 'POST',
-        body: JSON.stringify({ project_id: projectId, message: trimmed ? trimmed : null }),
-      },
-    );
-    // An older backend answers {message, request, project}.
-    return 'request' in res ? res.request : res;
+    return apiRequest<ApiJoinRequestRow>('/api/projects/request-join', {
+      method: 'POST',
+      body: JSON.stringify({ project_id: projectId, message: trimmed ? trimmed : null }),
+    });
   },
 
   getProjectJoinRequests: async (projectId: string) => {
@@ -84,20 +79,15 @@ export const projectsApi = {
   },
 
   /** Accept a join request or a team invitation; answers the new membership as saved. */
-  acceptProjectJoinRequest: async (requestId: string): Promise<ApiProjectMembership | null> => {
+  acceptProjectJoinRequest: async (requestId: string): Promise<ApiProjectMembership> => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       throw new Error('No authenticated user available');
     }
-    const res = await apiRequest<ApiProjectMembership | { message: string; user_id: string }>(
-      '/api/projects/accept-request',
-      {
-        method: 'POST',
-        body: JSON.stringify({ request_id: requestId, user_id: user.id }),
-      },
-    );
-    // An older backend answers {message, user_id}, which names no team or role.
-    return 'project_id' in res ? res : null;
+    return apiRequest<ApiProjectMembership>('/api/projects/accept-request', {
+      method: 'POST',
+      body: JSON.stringify({ request_id: requestId, user_id: user.id }),
+    });
   },
 
   rejectProjectJoinRequest: async (requestId: string) => {
@@ -138,12 +128,10 @@ export const projectsApi = {
 
   /** Create a project (full form: POST /api/projects); answers the project created. */
   createProject: async (data: CreateProjectPayload): Promise<ApiProject> => {
-    const res = await apiRequest<ApiProject | { message: string; project: ApiProject }>('/api/projects', {
+    return apiRequest<ApiProject>('/api/projects', {
       method: 'POST',
       body: JSON.stringify(data),
     });
-    // An older backend answers {message, project}.
-    return 'project' in res ? res.project : res;
   },
 
   /**
@@ -154,17 +142,10 @@ export const projectsApi = {
     projectId: string,
     data: { user_id: string; role?: string },
   ): Promise<ApiProjectMembership | ApiJoinRequestRow> => {
-    const res = await apiRequest<
-      | ApiProjectMembership
-      | ApiJoinRequestRow
-      | { message: string; request?: ApiJoinRequestRow | null; role?: string }
-    >(`/api/projects/${projectId}/members`, {
+    return apiRequest<ApiProjectMembership | ApiJoinRequestRow>(`/api/projects/${projectId}/members`, {
       method: 'POST',
       body: JSON.stringify(data),
     });
-    if ('project_id' in res) return res;
-    // An older backend answers {message, request} for an invitation and {message, user_id, role} otherwise.
-    return res.request ?? { project_id: projectId, user_id: data.user_id, role: res.role ?? data.role ?? 'member' };
   },
 
   /** Remove a member from a project (instructor or authorized role). */

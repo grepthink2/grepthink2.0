@@ -3,8 +3,7 @@ import type { ApiScrumTask, ApiTaskRef } from '@/lib/api';
 /**
  * Task dependencies as the board reads them: the card's chip, the
  * editor's Status select and the board's drag and drop all ask these, about the same
- * `depends_on` list, so they never disagree. Each tolerates a task from a backend older than
- * this client, which sends no `depends_on` at all.
+ * `depends_on` list, so they never disagree.
  */
 
 /** The tasks that keep `task` in To do: its dependencies that are not done. */

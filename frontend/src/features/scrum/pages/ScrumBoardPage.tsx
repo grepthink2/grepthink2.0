@@ -442,8 +442,7 @@ export default function ScrumBoardPage() {
   // Only the class's instructor sets the sprint schedule. Staff access also covers the class's TAs
   // and the team's meeting TA, so the instructor's role in the class is needed as well.
   const setsSchedule = board.access === 'staff' && classRole === 'instructor';
-  // A team that can still bring its board in and hasn't started to. A backend older than this
-  // client sends none of these, and then nothing about the move-in shows.
+  // A team that can still bring its board in and hasn't started to.
   const invitesMoveIn = MOVE_IN_NUDGE_ON && canWrite && board.connector_ready && board.import_window_open
     && !board.has_imported_stories;
 
