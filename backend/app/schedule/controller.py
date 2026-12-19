@@ -39,8 +39,8 @@ Round trips: one wave reads the class, the caller's enrollment, the teams with t
 the Review TAs, the published assignments, both kinds of meeting and the office hours (their hosts'
 profiles and cancelled days embedded); a second reads the people named on the items, the
 attendance for the TA-meeting occurrences, and a student's sprints. Two waves, at most eleven
-requests. Before the office hours tables exist the schedule is sent without them. The school's
-zone comes from the institutions list, which its in-process cache usually answers without a query.
+requests. The school's zone comes from the institutions list, which its in-process cache usually
+answers without a query.
 
 The builder (``class_items``, or ``class_reads`` then ``build_items``) serves any caller that
 already holds a class row and a lens, over any range, and for fewer kinds: the calendar feed
@@ -60,8 +60,7 @@ from fastapi import HTTPException
 from app.assignments import deadlines
 from app.attendance.controller import _current_term_week, _parse_date
 from app.core import authz
-from app.core.db import MISSING_TABLE_CODES, fan_out, get_client
-from app.core.errors import DatabaseError
+from app.core.db import fan_out, get_client
 from app.institutions.controller import institution_timezone
 from app.office_hours import controller as office_hours
 from app.schedule.recurrence import (
@@ -133,19 +132,13 @@ def class_sprint_edges(class_row: dict) -> list[tuple[str, str, date]]:
 
 
 def _office_hours_rows(client, class_id: str) -> list[dict]:
-    """The class's office hours with their hosts and cancelled days, or none while the table is
-    missing (its migration not applied yet): Home's schedule keeps working without them."""
-    try:
-        return (
-            client.table(office_hours.TABLE)
-            .select(office_hours.SELECT)
-            .eq("class_id", class_id)
-            .execute()
-        ).data or []
-    except DatabaseError as exc:
-        if exc.pg_code in MISSING_TABLE_CODES:
-            return []
-        raise
+    """The class's office hours with their hosts and cancelled days."""
+    return (
+        client.table(office_hours.TABLE)
+        .select(office_hours.SELECT)
+        .eq("class_id", class_id)
+        .execute()
+    ).data or []
 
 
 # -------------------------------------------------------------------- items ----

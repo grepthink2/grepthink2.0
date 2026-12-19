@@ -200,9 +200,10 @@ def board_context(*, project_id: str, user_id: str) -> dict:
             "stories": lambda: (
                 (
                     client.table("user_stories")
-                    # Every column rather than a list: acceptance_criteria arrives with a migration,
-                    # and a read that named it would fail on a database without it.
-                    .select("*, tasks(key, title, status)")
+                    .select(
+                        "key, title, sprint_id, archived_at, imported_at, acceptance_criteria, "
+                        "tasks(key, title, status)"
+                    )
                     .eq("project_id", pid)
                     .order("created_at")
                     .execute()

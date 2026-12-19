@@ -24,7 +24,6 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.core import authz
-from app.core.errors import DatabaseError
 from app.office_hours import controller
 from app.office_hours.models import CancellationsUpdate, OfficeHoursCreate, OfficeHoursUpdate
 from tests.conftest import make_token
@@ -628,24 +627,3 @@ def test_a_ta_who_leaves_the_class_keeps_no_office_hours_there(db):
     db.rows("projects")
     classes.leave_class(CLASS, TA)
     assert {r["id"] for r in db.rows("office_hours")} == {OH_INSTR, OH_OTHER}
-
-
-@pytest.mark.parametrize("pg_code", ["PGRST205", "42P01"])
-def test_demoting_a_ta_works_before_the_office_hours_table_exists(db, monkeypatch, pg_code):
-    from app.tas import controller as tas
-
-    real_execute = type(db.table("office_hours")).execute
-
-    def execute(query):
-        if query._table == "office_hours":
-            query._record()
-            raise DatabaseError(
-                operation="write", target="office_hours", pg_code=pg_code, pg_message="missing"
-            )
-        return real_execute(query)
-
-    monkeypatch.setattr(type(db.table("office_hours")), "execute", execute)
-    tas.demote_ta(INSTR, CLASS, TA)
-    assert next(e for e in db.rows("class_enrollments") if e["user_id"] == TA)[
-        "enrollment_role"
-    ] == ("student")

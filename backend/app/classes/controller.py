@@ -25,10 +25,10 @@ from app.institutions.controller import (
 from app.outbox import controller as outbox
 from app.outbox import invite_jobs
 from app.scrum.controller import (
+    SPRINT_WORK_EMBEDS,
     SPRINTS_IN_USE,
     ensure_project_sprints,
     sprint_in_use,
-    sprints_with_work,
 )
 from app.scrum.schedule import Schedule, latest_sprint_end, schedule_end, schedule_problem
 from app.tas.controller import delete_office_hours_of
@@ -549,15 +549,11 @@ def get_classes_for_user(user_id: str) -> list:
     ``enrolled_count`` (students, not TAs) and ``institution`` (``{id, name, slug}`` or ``None``).
 
     Round trips: the created and the enrolled classes in one concurrent wave, then the
-    enrollment counts. Institutions come from their in-process cache; before the institutions
-    migration is applied (``load_institutions() is None``) ``institution_id`` is not selected.
+    enrollment counts. Institutions come from their in-process cache.
     """
     try:
         client = get_client()
         institutions = load_institutions()
-        enrolled_columns = _ENROLLED_CLASS_COLUMNS
-        if institutions is not None:
-            enrolled_columns += ", institution_id"
         reads = fan_out(
             {
                 "owned": lambda: (
@@ -568,7 +564,7 @@ def get_classes_for_user(user_id: str) -> list:
                     (
                         client.table("class_enrollments")
                         .select(
-                            f"enrollment_role, classes({enrolled_columns}, "
+                            f"enrollment_role, classes({_ENROLLED_CLASS_COLUMNS}, institution_id, "
                             "instructor:profiles!classes_created_by_fkey(email))"
                         )
                         .eq("user_id", user_id)
@@ -834,24 +830,19 @@ def _refuse_sprints_in_use(client, teams: list[dict], count: int) -> None:
 
     The first such team in ``teams``' order is named, with its lowest such sprint. One read: the
     teams' sprints whose ``sequence`` is above ``count``, each with its stories' and documents' ids
-    (:func:`~app.scrum.controller.sprints_with_work`). None without teams. Sprints with no
+    (:data:`~app.scrum.controller.SPRINT_WORK_EMBEDS`). None without teams. Sprints with no
     ``sequence`` are never deleted, so never read.
     """
     if not teams:
         return
     team_ids = [team["id"] for team in teams]
-    beyond = sprints_with_work(
-        lambda embeds: (
-            (
-                client.table("sprints")
-                .select(f"project_id, sequence, {embeds}")
-                .in_("project_id", team_ids)
-                .gt("sequence", count)
-                .execute()
-            ).data
-            or []
-        )
-    )
+    beyond = (
+        client.table("sprints")
+        .select(f"project_id, sequence, {SPRINT_WORK_EMBEDS}")
+        .in_("project_id", team_ids)
+        .gt("sequence", count)
+        .execute()
+    ).data or []
     lowest: dict[str, int] = {}
     for sprint in beyond:
         if sprint_in_use(sprint):
@@ -2175,10 +2166,10 @@ def cancel_invite(class_id: UUID, job_id: str, instructor_id: str) -> dict:
 
     Cancelling is final for every email of the job no dispatcher has claimed yet: rows a tick
     already queued for it (one that failed before it could mark the job sent) are cancelled too
-    (``invite_jobs.cancel_pending_rows``; before the outbox migration there are none). A dropped
-    connection there is raised, so ``@retry_on_disconnect`` runs the whole cancel again; any
-    other failure to cancel those rows is logged and the job stays cancelled. Students a
-    standard job enrolled when it was expanded stay enrolled.
+    (``invite_jobs.cancel_pending_rows``). A dropped connection there is raised, so
+    ``@retry_on_disconnect`` runs the whole cancel again; any other failure to cancel those rows
+    is logged and the job stays cancelled. Students a standard job enrolled when it was expanded
+    stay enrolled.
     """
     try:
         client = get_client()

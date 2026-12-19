@@ -346,24 +346,6 @@ def test_tick_does_nothing_with_the_setting_off(db, clock, discord, monkeypatch,
     assert db.rows("discord_posts")[0]["status"] == "pending"
 
 
-@pytest.mark.parametrize("pg_code", ["PGRST205", "42P01"])
-@pytest.mark.parametrize("table", ["discord_connections", "discord_posts"])
-def test_tick_does_nothing_with_the_tables_missing(
-    db, clock, discord, monkeypatch, caplog, pg_code, table
-):
-    real_table = db.table
-
-    def missing(name):
-        if name == table:
-            raise DatabaseError(operation="read", target=name, pg_code=pg_code)
-        return real_table(name)
-
-    monkeypatch.setattr(db, "table", missing)
-
-    assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 0}
-    assert [r for r in caplog.records if r.levelname in ("ERROR", "CRITICAL")] == []
-
-
 def test_a_planning_failure_does_not_stop_delivery(db, clock, discord, monkeypatch, caplog):
     def broken(*_args, **_kwargs):
         raise ValueError("a bug in the planner")

@@ -20,8 +20,7 @@ Read this before changing attendance, TA assignment, team meetings, final review
   and `office_hour_cancellations` the single weeks a host called off (`app/office_hours`). The host
   is the caller's token, never the body; only the host edits or cancels weeks, the host or the class
   instructor deletes. Demoting a TA, or a TA leaving the class, deletes their office hours there.
-  Every lens of `GET /api/schedule` shows them, a called-off week with `status: "cancelled"`; the
-  schedule skips them while the table is missing, so the code runs before the SQL is applied.
+  Every lens of `GET /api/schedule` shows them, a called-off week with `status: "cancelled"`.
 - **The calendar feed is built from the schedule's builder.** `GET /api/calendar/{token}.ics`
   (`app/calendar_feed`) calls `app.schedule.controller.class_items` once per active class the person
   teaches or is enrolled in (at most 20, newest first), by that class's lens, so it never disagrees with

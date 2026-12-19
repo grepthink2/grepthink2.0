@@ -32,8 +32,8 @@ from fastapi import HTTPException
 from app.assignments import deadlines
 from app.config import settings
 from app.core import authz, events
-from app.core.db import MISSING_TABLE_CODES, fan_out, get_client
-from app.core.errors import AppError, DatabaseConflictError, DatabaseError
+from app.core.db import fan_out, get_client
+from app.core.errors import AppError, DatabaseConflictError
 from app.institutions.controller import institution_timezone
 from app.notifications.controller import notify_mention
 from app.scrum.burnup import (
@@ -355,25 +355,13 @@ def update_sprint(*, sprint_id: str, user_id: str, fields: dict) -> dict:
 
 # ----------------------------------------------------------- class schedule ----
 
-#: A database without the documents' table (2026-11-17_project_documents.sql not applied yet): PostgREST
-#: knows no relationship from sprints to it (PGRST200), or no table at all.
-_NO_DOCUMENTS_CODES = frozenset({"PGRST200"}) | MISSING_TABLE_CODES
-
-
-def sprints_with_work(read) -> list[dict]:
-    """``read(embeds)``'s sprints, each with what keeps it from being deleted embedded: its stories and
-    its documents (a sprint report goes with its sprint). On a database without the documents' table
-    yet, the stories alone, one more round trip."""
-    try:
-        return read("user_stories(id), project_documents(id)")
-    except DatabaseError as exc:
-        if exc.pg_code not in _NO_DOCUMENTS_CODES:
-            raise
-        return read("user_stories(id)")
+#: What keeps a sprint from being deleted, embedded in a read of sprints: its stories and its
+#: documents (a sprint report goes with its sprint).
+SPRINT_WORK_EMBEDS = "user_stories(id), project_documents(id)"
 
 
 def sprint_in_use(row: dict) -> bool:
-    """Whether a sprint read by :func:`sprints_with_work` holds a story or a document."""
+    """Whether a sprint read with :data:`SPRINT_WORK_EMBEDS` holds a story or a document."""
     return bool(row.get("user_stories") or row.get("project_documents"))
 
 
@@ -399,21 +387,15 @@ def ensure_project_sprints(
     or a document is in a sprint beyond the count (deleting the sprint would take a sprint report with
     it); nothing is written then. Round trips: the read and at most one of each write. The schedule's
     own writes leave a team's sequences running from 1 with no gap, so its count either grows (the
-    insert) or shrinks (the delete): three at most, and one more read on a database without the
-    documents' table yet (:func:`sprints_with_work`).
+    insert) or shrinks (the delete): three at most.
     """
-    rows = sprints_with_work(
-        lambda embeds: (
-            (
-                client.table("sprints")
-                .select(f"id, name, starts_at, ends_at, sequence, {embeds}")
-                .eq("project_id", str(project_id))
-                .not_.is_("sequence", "null")
-                .execute()
-            ).data
-            or []
-        )
-    )
+    rows = (
+        client.table("sprints")
+        .select(f"id, name, starts_at, ends_at, sequence, {SPRINT_WORK_EMBEDS}")
+        .eq("project_id", str(project_id))
+        .not_.is_("sequence", "null")
+        .execute()
+    ).data or []
     by_sequence = {row["sequence"]: row for row in rows}
     extras = {k: row for k, row in by_sequence.items() if k > schedule.count}
     in_use = [k for k, row in extras.items() if sprint_in_use(row)]
@@ -521,9 +503,8 @@ def create_story(*, project_id: str, user_id: str, fields: dict) -> dict:
     for k in ("title", "description_md", "points", "assignee_id", "sprint_id"):
         if fields.get(k) is not None:
             row[k] = fields[k]
-    # Named only when there are some: the column's default is the empty list, and a story without
-    # criteria is created on a database that has no such column yet. No rank: a new story comes
-    # last in its list, among the ones nobody has ordered.
+    # Named only when there are some: the column's default is the empty list. No rank: a new story
+    # comes last in its list, among the ones nobody has ordered.
     if fields.get("acceptance_criteria"):
         row["acceptance_criteria"] = fields["acceptance_criteria"]
     res = client.table("user_stories").insert(row).execute()
@@ -544,8 +525,6 @@ def update_story(*, story_id: str, user_id: str, fields: dict) -> dict:
     if "acceptance_criteria" in fields and fields["acceptance_criteria"] is None:
         raise HTTPException(status_code=422, detail=CRITERIA_REQUIRED)
     payload: dict = {}
-    # The criteria only when the request names them, so an edit that leaves them out works on a
-    # database without the column.
     for k in ("title", "description_md", "points", "assignee_id", "acceptance_criteria"):
         if k in fields:
             payload[k] = fields[k]
@@ -556,10 +535,9 @@ def update_story(*, story_id: str, user_id: str, fields: dict) -> dict:
         # a sprint write also clears the legacy archive flag
         payload["archived_at"] = None
         # A story that changes lists comes last in its new one, among the stories nobody has
-        # ordered: its rank was its place in the list it left. Sent whenever the row has the column,
-        # even when it read NULL, since a reorder of the old list may rank it before this write
-        # lands; a database without the column gets no such key (the read is select *).
-        if "rank" in story and _changes_list(story, fields["sprint_id"]):
+        # ordered: its rank was its place in the list it left. Sent even when it read NULL, since a
+        # reorder of the old list may rank it before this write lands.
+        if _changes_list(story, fields["sprint_id"]):
             payload["rank"] = None
     if not payload:
         return story
@@ -728,7 +706,7 @@ def _key_order(key: str) -> tuple:
 
 def _story_order(story: dict) -> tuple:
     """Sort key for one list of stories (a sprint's, or the backlog's): by ``rank``, then the
-    stories nobody has ordered (``rank`` NULL, or no such column yet) by key. The web client
+    stories nobody has ordered (``rank`` NULL) by key. The web client
     sorts the same way (``features/scrum/utils/storyOrder.ts``)."""
     rank = story.get("rank")
     return (rank is None, rank or 0, _key_order(story["key"]))
@@ -1007,8 +985,7 @@ def _sprint_progress(stories: list[dict]) -> dict:
 def _live_sprint_stories(client, sprint_id: str) -> list[dict]:
     """The sprint's live stories with their tasks embedded, straight from the database, for writes
     that have no board loaded: one read. Every story column, as the board reads them: the snapshot
-    lists the stories in board order, and ``rank`` exists only where
-    2026-11-16_story_rank_and_criteria.sql has been applied."""
+    lists the stories in board order."""
     return (
         client.table("user_stories")
         .select("*, tasks(points, estimate_hours, status)")
@@ -1034,11 +1011,6 @@ def _story_record(stories: list[dict]) -> list[dict]:
     ]
 
 
-#: A column the table does not have, as PostgREST and Postgres say it: the snapshot's ``stories`` on a
-#: database 2026-11-17_project_documents.sql has not reached yet.
-_MISSING_COLUMN_CODES = frozenset({"PGRST204", "42703"})
-
-
 def _snapshot_burnup_safe(
     client,
     sprint_id: str,
@@ -1049,9 +1021,7 @@ def _snapshot_burnup_safe(
     """Best-effort daily snapshot in both units, with the sprint's stories as they stand
     (:func:`_story_record`), filed under the day at the project's school (``institution_id``); never
     fails the triggering write, an unreadable school included. Pass the sprint's live ``stories``
-    (``tasks`` embedded) the caller has loaded, and their ``totals``, to skip the read. Without the
-    ``stories`` column (its migration not applied yet) the day is saved again without it, one more
-    round trip."""
+    (``tasks`` embedded) the caller has loaded, and their ``totals``, to skip the read."""
     try:
         day = _today(institution_timezone(institution_id))
         if stories is None:
@@ -1059,12 +1029,7 @@ def _snapshot_burnup_safe(
         if totals is None:
             totals = _totals(stories, _done_tasks(stories))
         row = {"sprint_id": str(sprint_id), "day": day.isoformat(), **totals.values()}
-        try:
-            _upsert_snapshot(client, {**row, "stories": _story_record(stories)})
-        except DatabaseError as exc:
-            if exc.pg_code not in _MISSING_COLUMN_CODES:
-                raise
-            _upsert_snapshot(client, row)
+        _upsert_snapshot(client, {**row, "stories": _story_record(stories)})
     except Exception:
         logger.exception("scrum: burnup snapshot failed | sprint=%s", sprint_id)
 
