@@ -35,6 +35,26 @@ describe('stripTokenDeclarations', () => {
   it('removes a :root rule it empties', () => {
     expect(stripTokenDeclarations(tokens, new Set(['gt-a', 'gt-b', 'gt-c']))).toBe('/* Header */\n');
   });
+
+  it('strips carried declarations in every theme while keeping colour scheme and CSS-only values', () => {
+    const css = [
+      ':root, [data-theme="light"] {',
+      '  color-scheme: light;',
+      '  --gt-surface: #fff;',
+      '  --gt-shadow-edge: 0 0 0 0 transparent;',
+      '}',
+      '[data-theme="dark"] {',
+      '  color-scheme: dark;',
+      '  --gt-surface: #111;',
+      '  --gt-shadow-edge: 0 0 0 1px var(--gt-night-700);',
+      '}',
+      ':root, [data-theme] { --gt-ring: var(--gt-surface); }',
+      '',
+    ].join('\n');
+    expect(stripTokenDeclarations(css, new Set(['gt-surface', 'gt-ring']))).toBe(
+      css.split('\n').filter((line) => !line.includes('--gt-surface')).join('\n'),
+    );
+  });
 });
 
 describe('kitRootSelectors', () => {

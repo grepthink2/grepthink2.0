@@ -24,3 +24,9 @@ An icon is drawn in `currentColor`, so it takes the text colour around it.
 - Do use the same icon for the same action everywhere (Trash2 for delete, Pencil for edit, X for close).
 - Do put an icon-only action in an IconButton, whose `ariaLabel` names it.
 - Don't colour an icon with a hex value: colour its container with a token.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

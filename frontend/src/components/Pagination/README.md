@@ -34,3 +34,9 @@ const { pageRows, page, pageCount, setPage, from, to, total, pageSize, setPageSi
 ```
 
 `pageRows` are the rows of the current page, and `from`, `to` and `total` make the "Showing 1–25 of 132" line. Changing the page size or `resetKey` goes back to page 1, and a list that shrinks under the current page shows its last page. `PAGE_SIZE_OPTIONS` is 10, 25, 50 and 100, and `pageItems(page, pageCount)` lists the numbers and gaps the pager draws.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

@@ -28,3 +28,9 @@ The bubble is dark with white text and appears at once. It describes its trigger
 ## useTooltipDismiss
 
 The Esc and press behaviour Tooltip and IconButton share, for a hover label the kit does not draw: `useTooltipDismiss(enabled)` returns `{ dismissed, handlers }`. Spread `handlers` on the `.gt-tooltip` element and add `gt-tooltip--dismissed` while `dismissed`; Esc then hides the bubble without reaching a dialog around it, and a press hides it until the pointer comes back or keyboard focus arrives.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

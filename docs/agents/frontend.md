@@ -9,7 +9,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   no backend act-as, so it does not show a specific student's real data.
 - **Shared UI components.** Basic elements (buttons, fields, dialogs, alerts, badges, avatars, cards,
   tabs) come from `frontend/src/components/`, which the Design System artifact is built from; today
-  the kit holds Button, IconButton (ghost, solid, danger, and raised: the app header's white surface), Spinner, the fields (FieldShell, Input, Textarea, Select,
+  the kit holds Button, IconButton (ghost, solid, danger, and raised: the app header's raised surface), Spinner, the fields (FieldShell, Input, Textarea, Select,
   SearchField, PasswordField, CodeInput, Checkbox, Toggle, RadioGroup, DatePickerField, Slider), the
   dialogs (Modal, with a dark tone for the landing page, Drawer, ConfirmDialog with InlineConfirm), Alert,
   EmptyState with NoClassSelected, InfoPopover, Badge (with a small size), CountBadge, UnreadBadge, NewDot
@@ -60,8 +60,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   a tool that loads the compiler API, such as typescript-eslint, cannot be added without
   TypeScript 6 beside it (Microsoft's `@typescript/typescript6` package, under an `npm:` alias).
 - **The header family.** The bell, the search trigger and the profile button sit in `.gt-header-actions`
-  (`Layout/Header.tsx`, `Header.scss`): one height (36px), radius, surface (white, the card shadow, the
-  canvas grey on hover and while open) and 18px icon, and 44 × 44 together at the header's 768px breakpoint.
+  (`Layout/Header.tsx`, `Header.scss`): one height (36px), radius, surface (`--gt-surface-raised` with the
+  card shadow, `--gt-surface-raised-hover` on hover and while open) and 18px icon, and 44 × 44 together at the header's 768px breakpoint.
   A new control there joins the family: the bell is `IconButton variant="raised"`, and the other two carry the
   same values in their own stylesheets. The bell's panel (`features/notifications/`) is a lazy chunk, a
   non-modal dialog in the kit's Popover, and a sheet under the header on phones; its rows' keyboard and
@@ -82,6 +82,35 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   `index-*.js` into a chunk that is still preloaded. The floating message widget's popover and the
   command palette's dialog are lazy too (`frontend/README.md`, Performance). Measured 2026-12-16: `index-*.js` 170 kB minified; all the files `index.html` loads, 693 kB of JS
   (205 kB gzipped, each file on its own) and 116 kB of CSS (22 kB gzipped).
+
+## Themes
+
+- **Use semantic aliases for colours.** The ramps are primitives with a fixed value across themes.
+  Aliases in `src/styles/tokens/colors.css` give each role its light and dark values. Composite
+  aliases such as focus rings re-resolve in each theme scope. Shadows live in
+  `src/styles/tokens/spacing.css`, which loads after colours. Menus, popovers, dialogs and toasts
+  use `--gt-surface-raised` so they step lighter in dark. Use `--gt-fill-hover` for hovered rows
+  on raised surfaces and `--gt-fill-quiet` for quiet chips, counts and tracks.
+- **Pair labels with fills.** Use `--gt-on-primary` on `--gt-primary` and its hover, and
+  `--gt-on-fill` on other solid fills such as danger buttons, solid badges and avatars. Status
+  solids keep their white labels, while their soft fills and text change with the theme.
+  `--gt-text-inverse` pairs with `--gt-surface-inverse`.
+- **`npm run lint:design` enforces the theme rules.** In feature CSS, SCSS, TS and TSX, outside
+  `features/landing/`, use tokens in place of Sass colour variables and colour functions. A
+  deliberate fixed ramp step needs a comment on the line, for example
+  `/* theme-constant: white initials on an avatar */`. Raw `rgb()`/`rgba()` and hex kept on purpose
+  need the file's colour ledger marker (see `frontend/scripts/hexLedger.mjs`). Feature
+  stylesheets outside landing cannot use `[data-theme]` selectors. Put theme-specific values
+  in the token files.
+- **`src/lib/theme.ts` owns the preference.** Settings → General applies System, Light or Dark
+  immediately with `useThemeMode()`. System is the default and follows the device's colour scheme.
+  The boot script in `index.html` resolves `localStorage['gt-theme']` before styles load and sets
+  `data-theme` on `<html>` and the `theme-color` meta tag. `startThemeSync()` keeps both current
+  when the system setting or another tab changes. The theme blocks set `color-scheme` for native controls.
+- **The landing and contact pages stay light.** Their roots carry `data-theme="light"` and both
+  pages call `useForceLightTheme()` to hold `<html>` at light while mounted, so portaled dialogs and
+  popovers also stay light. On exit the module restores the resolved theme. All other routes,
+  including login and sign-up, follow the preference.
 
 ## The design system, built from the kit
 
@@ -104,7 +133,7 @@ design copies. In `frontend/`:
   `design-system/runtime/react.ts` for every `react` import (React 19's `ref` prop and
   `useEffectEvent` on React 18). `react-router-dom` stays the real package there.
 - `npm run design:check` holds the built tree to the artifact's format, and renders every preview in
-  jsdom on React 18 against the built bundle. It also fails when the header names a component without a
+  jsdom on React 18 against the built bundle, in both themes for the kit. It also fails when the header names a component without a
   preview or leaves out one with a preview, when an export without a card is named in no guide, when
   `tokens.css` is not `tokens.json` compiled, when the brand book misses an icon or the fonts link, and
   when a published file holds the build machine's path.
@@ -124,7 +153,7 @@ Every folder of `src/components/` (but `ErrorBoundary`, `hooks` and `icons`), an
 
 - `README.md`, the guide, for a designer or an agent composing a screen. It opens with a one-sentence
   summary (no `#` title: the page adds the name), then `## Use` with `jsx` examples, `## Props that
-  matter`, `## The consumer supplies` and `## Do and don't`, and a `## <Name>` section for each
+  matter`, `## The consumer supplies`, `## Do and don't` and `## Themes`, and a `## <Name>` section for each
   companion the folder exports (`AvatarGroup`, `TabPanel`). Plain words, second person, the app's
   vocabulary; invented names and `example.edu` emails. Every element in an example is a bundle export
   or a lucide icon the preview imports, and its opening tag, props and all, is in the preview as
@@ -138,7 +167,8 @@ Every folder of `src/components/` (but `ErrorBoundary`, `hooks` and `icons`), an
   `ds-stack`, `ds-section`, `ds-row` and `ds-grid`), holds state so controls work, renders overlays open
   and in place (`portal={false}`), takes no focus on its own (it would pull focus out of the page
   around the card), and reads no clock. Set `height` to what the card needs at 800px wide, where the
-  kit draws its desktop sizes.
+  kit draws its desktop sizes. The preview document adds the Light/Dark control and includes it in
+  the generated card height.
 
 The design build compiles each preview against the bundle's namespace (`vite.design-preview.config.ts`),
 so a preview proves the published bundle. Previews are left out of the app's build, its coverage, the

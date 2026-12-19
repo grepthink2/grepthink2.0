@@ -26,3 +26,9 @@ The eye is a small IconButton named "Show password" that stays named so: its pre
 - Do say the password rules in `helperText` before someone types, not only in the error after.
 - Don't build a show/hide toggle of your own beside an Input: use this.
 - Don't pass `type`: the eye switches it.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

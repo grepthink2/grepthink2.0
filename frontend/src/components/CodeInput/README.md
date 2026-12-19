@@ -37,3 +37,9 @@ Typing fills a box and moves on; Backspace clears it, or steps back from an empt
 - Do use it only for a code someone copies from elsewhere (an email, their instructor).
 - Do keep the value after a wrong code, so one box can be fixed.
 - Don't use it for a password or a PIN the person chooses: that is a PasswordField.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

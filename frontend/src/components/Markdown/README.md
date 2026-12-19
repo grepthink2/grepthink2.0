@@ -24,3 +24,9 @@ It renders GitHub-flavoured Markdown: tables, task lists (shown checked or not, 
 - Do use it for anything a person typed in Markdown, so every surface renders it the same way.
 - Don't render user text with your own HTML: this is the one safe renderer.
 - Don't use `document` inside a card or a comment thread; it is for a page's main body.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

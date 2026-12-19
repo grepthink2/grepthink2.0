@@ -40,3 +40,9 @@ A screen reader hears the counter as "128 of 500 characters", and a polite annou
 - Do use one limit style everywhere: `maxLength` and the counter, nothing cut.
 - Don't use a Textarea for a single line: that is an Input.
 - Don't hide the counter on a field that has a limit the person can reach.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

@@ -43,3 +43,9 @@ The whole row is the click and tap target: the native input covers the label, an
 - Do keep the label short and put the explanation in `description`.
 - Don't use a group of Checkboxes for a one-of-many choice: that is a RadioGroup.
 - Don't phrase a label as a negative ("Don't notify"): checked should mean yes.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

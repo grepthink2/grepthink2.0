@@ -34,3 +34,9 @@ It sizes to its options, where Tabs stretch across their track. It is a radio gr
 - Do keep it to two to four short options.
 - Don't use it to switch between panels of different content: that is Tabs.
 - Don't use it to filter a list: that is a FilterChip.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

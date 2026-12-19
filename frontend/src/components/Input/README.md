@@ -43,3 +43,9 @@ A toolbar filter, with its label kept for screen readers:
 - Do use Textarea for more than a line, SearchField for a list's search box, PasswordField for a password.
 - Don't use a placeholder as the label, or to hold instructions that disappear as the person types.
 - Don't set the native `maxlength`: pasted text would be cut without a word.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.
