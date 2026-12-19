@@ -39,7 +39,7 @@
     @include gt-transition(background-color);
 
     &:hover:not(:disabled) {
-      background-color: var(--gt-canvas);
+      background-color: var(--gt-fill-quiet);
     }
 
     &:disabled {

@@ -108,7 +108,7 @@
   border-radius: $border-radius-sm;
 
   &:hover {
-    background-color: var(--gt-canvas);
+    background-color: var(--gt-fill-quiet);
   }
 
   &:focus {
@@ -179,7 +179,7 @@
   }
 
   &[aria-invalid='true'] {
-    border-color: var(--gt-error);
+    border-color: var(--gt-error-icon);
   }
 
   &--narrow {
@@ -359,7 +359,7 @@
   cursor: pointer;
 
   &:hover {
-    background-color: var(--gt-canvas);
+    background-color: var(--gt-fill-quiet);
   }
 
   &:focus {

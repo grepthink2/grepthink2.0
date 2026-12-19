@@ -214,7 +214,7 @@
     @include gt-transition(background-color, border-color);
 
     &:hover:not(:disabled) {
-      background: var(--gt-canvas);
+      background: var(--gt-fill-quiet);
       border-color: var(--gt-primary);
       color: var(--gt-primary-text);
     }
@@ -254,7 +254,7 @@
     }
 
     &[aria-invalid='true'] {
-      border-color: var(--gt-error);
+      border-color: var(--gt-error-icon);
     }
   }
 

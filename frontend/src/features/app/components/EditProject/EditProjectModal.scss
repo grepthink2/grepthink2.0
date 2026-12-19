@@ -58,7 +58,7 @@
     }
 
     &--error {
-      border-color: var(--gt-error);
+      border-color: var(--gt-error-icon);
 
       &:focus {
         box-shadow: 0 0 0 3px color-mix(in srgb, var(--gt-error) 12%, transparent);
@@ -337,7 +337,7 @@
     white-space: nowrap;
 
     &:hover {
-      background: var(--gt-canvas);
+      background: var(--gt-fill-quiet);
       color: var(--gt-text-primary);
     }
 
