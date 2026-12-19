@@ -409,12 +409,8 @@ def _sprints_of(db, project_id: str) -> list[tuple]:
     )
 
 
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
-
 def _sprint_trips(db) -> list[str]:
-    return [trip for trip in _trace(db) if trip.startswith("sprints:")]
+    return [trip for trip in db.trace() if trip.startswith("sprints:")]
 
 
 @pytest.mark.parametrize("who", ["student", "instructor"])
@@ -424,7 +420,7 @@ def test_a_new_team_gets_the_sprints_of_its_class(client, teams, who):
     team = _new_team(teams)
     assert _sprints_of(teams, team["id"]) == THREE_BIWEEKLY
     assert _sprint_trips(teams) == ["sprints:select", "sprints:insert"]
-    assert teams.executes == WITHOUT_SPRINTS[who] + SPRINT_ROUND_TRIPS, _trace(teams)
+    assert teams.executes == WITHOUT_SPRINTS[who] + SPRINT_ROUND_TRIPS, teams.trace()
     # Another team's sprints, on the same numbers, are left as they were.
     assert [s for s in teams.rows("sprints") if s["project_id"] == OLD_TEAM] == OLD_SPRINTS
     # The row, not {"message": ..., "project": ...} (STYLE_GUIDE.md, Response Format).
@@ -438,7 +434,7 @@ def test_a_new_team_in_a_class_without_a_schedule_gets_no_sprints(client, teams,
     team = _new_team(teams)
     assert _sprints_of(teams, team["id"]) == []
     assert _sprint_trips(teams) == []
-    assert teams.executes == WITHOUT_SPRINTS[who], _trace(teams)
+    assert teams.executes == WITHOUT_SPRINTS[who], teams.trace()
     assert res.json() == _answered(team)
 
 
@@ -633,7 +629,7 @@ def _story(db, team: str, k: int, *, archived: bool = False) -> None:
 
 
 def _writes(db) -> list[str]:
-    return sorted(trip for trip in _trace(db) if not trip.endswith(":select"))
+    return sorted(trip for trip in db.trace() if not trip.endswith(":select"))
 
 
 def test_the_instructor_sets_the_schedule_and_every_team_gets_its_sprints(client, term):
@@ -654,7 +650,7 @@ def test_the_instructor_sets_the_schedule_and_every_team_gets_its_sprints(client
     assert LEGACY_SPRINT in term.rows("sprints")
     assert ELSEWHERE_SPRINT in term.rows("sprints")
     # The checks, the class, then per team its numbered sprints (none yet) and one insert.
-    assert sorted(_trace(term)) == sorted(
+    assert sorted(term.trace()) == sorted(
         [*CHECKS, "classes:update", *["sprints:select", "sprints:insert"] * 2]
     )
 
@@ -679,7 +675,7 @@ def test_teams_made_before_the_schedule_get_it_and_the_same_schedule_again_write
     assert term.rows("sprints") == sprints
     # Each team costs one read; the class row is the only write.
     assert _writes(term) == ["classes:update"]
-    assert term.executes == len(CHECKS) + 1 + 2, _trace(term)
+    assert term.executes == len(CHECKS) + 1 + 2, term.trace()
 
 
 def test_a_changed_schedule_rewrites_the_sprints_in_place_and_deletes_the_empty_extras(
@@ -706,7 +702,7 @@ def test_a_changed_schedule_rewrites_the_sprints_in_place_and_deletes_the_empty_
     assert story["sprint_id"] == f"{ALPHA}-2"
     assert LEGACY_SPRINT in term.rows("sprints")
     # Per team: its numbered sprints, one delete and one upsert.
-    assert sorted(_trace(term)) == sorted(
+    assert sorted(term.trace()) == sorted(
         [*CHECKS, "classes:update", *["sprints:select", "sprints:delete", "sprints:upsert"] * 2]
     )
 
@@ -751,7 +747,7 @@ def test_a_story_in_a_sprint_the_change_would_delete_refuses_it_before_anything_
     assert (res.status_code, res.json()["detail"]) == (409, detail)
     assert term.rows("classes") == classes_before
     assert term.rows("sprints") == sprints_before
-    assert sorted(_trace(term)) == CHECKS
+    assert sorted(term.trace()) == CHECKS
 
 
 @pytest.mark.parametrize(
@@ -777,7 +773,7 @@ def test_a_change_that_does_not_fit_the_class_is_refused_before_anything_is_writ
     assert (res.status_code, res.json()["detail"]) == (422, detail)
     assert _schedule(_term(term)) == (None, None, None)
     # The owner check (with the class's dates) beside the teams, nothing more.
-    assert sorted(_trace(term)) == ["classes:select", "projects:select"]
+    assert sorted(term.trace()) == ["classes:select", "projects:select"]
 
 
 def test_a_change_may_end_on_the_sunday_after_the_last_day(client, term):
@@ -832,7 +828,7 @@ def test_a_class_with_no_teams_takes_a_schedule_in_three_round_trips(client, ter
         "updated": 0,
         "deleted": 0,
     }
-    assert sorted(_trace(term)) == ["classes:select", "classes:update", "projects:select"]
+    assert sorted(term.trace()) == ["classes:select", "classes:update", "projects:select"]
 
 
 @pytest.mark.parametrize(
@@ -930,4 +926,4 @@ def test_a_document_in_a_sprint_the_change_would_delete_refuses_it_before_anythi
 
     assert (res.status_code, res.json()["detail"]) == (409, IN_USE.format(team="Alpha", k=5))
     assert term.rows("sprints") == sprints_before
-    assert sorted(_trace(term)) == CHECKS
+    assert sorted(term.trace()) == CHECKS

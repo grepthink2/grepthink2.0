@@ -23,7 +23,7 @@ from pydantic import ValidationError
 
 from app.team_meetings import controller
 from app.team_meetings.models import TeamMeetingCreate, TeamMeetingUpdate
-from tests.conftest import make_token
+from tests.conftest import header_for
 from tests.fake_supabase import FakeSupabase
 
 INSTR = "10000000-0000-0000-0000-000000000001"
@@ -146,10 +146,6 @@ def db(monkeypatch):
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
     monkeypatch.setattr("app.assignments.deadlines.now_utc", lambda: NOW)
     return fake
-
-
-def _as(user_id: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {make_token(sub=user_id)}"}
 
 
 def _stored(db: FakeSupabase, meeting_id: str) -> dict:
@@ -285,7 +281,9 @@ def test_null_or_blank_clears_an_optional_field(db):
 def test_an_edit_that_names_no_field_is_400_and_writes_nothing(client: TestClient, db, body):
     before = copy.deepcopy(db.rows("meetings"))
 
-    response = client.patch(f"/api/projects/{P1}/meetings/{TM1}", json=body, headers=_as(PO))
+    response = client.patch(
+        f"/api/projects/{P1}/meetings/{TM1}", json=body, headers=header_for(sub=PO)
+    )
 
     assert (response.status_code, response.json()["detail"]) == (
         400,
@@ -484,17 +482,17 @@ REFUSED_FIELDS = [
 ]
 
 
+def _send(client: TestClient, method: str, body: dict):
+    path = f"/api/projects/{P1}/meetings"
+    if method == "post":
+        return client.post(path, json={**BODY, **body}, headers=header_for(sub=PO))
+    return client.patch(f"{path}/{TM1}", json=body, headers=header_for(sub=PO))
+
+
 @pytest.mark.parametrize(("field", "value"), REFUSED_FIELDS)
 @pytest.mark.parametrize("method", ["post", "patch"])
 def test_invalid_fields_are_422(client: TestClient, db, method, field, value):
-    if method == "post":
-        response = client.post(
-            f"/api/projects/{P1}/meetings", json={**BODY, field: value}, headers=_as(PO)
-        )
-    else:
-        response = client.patch(
-            f"/api/projects/{P1}/meetings/{TM1}", json={field: value}, headers=_as(PO)
-        )
+    response = _send(client, method, {field: value})
 
     assert response.status_code == 422
     assert [error["loc"] for error in response.json()["detail"]] == [["body", field]]
@@ -525,14 +523,7 @@ def test_a_start_with_no_utc_instant_is_422_and_writes_nothing(
 ):
     before = copy.deepcopy(db.rows("meetings"))
 
-    if method == "post":
-        response = client.post(
-            f"/api/projects/{P1}/meetings", json={**BODY, "starts_at": starts_at}, headers=_as(PO)
-        )
-    else:
-        response = client.patch(
-            f"/api/projects/{P1}/meetings/{TM1}", json={"starts_at": starts_at}, headers=_as(PO)
-        )
+    response = _send(client, method, {"starts_at": starts_at})
 
     assert response.status_code == 422
     assert [error["loc"] for error in response.json()["detail"]] == [["body", "starts_at"]]
@@ -550,9 +541,13 @@ def test_the_body_cannot_choose_whose_meeting_it_is_or_what_kind(client: TestCli
         "created_by": INSTR,
     }
 
-    created = client.post(f"/api/projects/{P1}/meetings", json={**BODY, **claim}, headers=_as(PO))
+    created = client.post(
+        f"/api/projects/{P1}/meetings", json={**BODY, **claim}, headers=header_for(sub=PO)
+    )
     edited = client.patch(
-        f"/api/projects/{P1}/meetings/{TM1}", json={"title": "Edited", **claim}, headers=_as(PO)
+        f"/api/projects/{P1}/meetings/{TM1}",
+        json={"title": "Edited", **claim},
+        headers=header_for(sub=PO),
     )
     assert (created.status_code, edited.status_code) == (200, 200)
 
@@ -569,7 +564,7 @@ def test_the_body_cannot_choose_whose_meeting_it_is_or_what_kind(client: TestCli
 
 
 def test_the_routes_answer_the_way_the_web_client_reads_them(client: TestClient, db):
-    headers = _as(PO)
+    headers = header_for(sub=PO)
     base = f"/api/projects/{P1}/meetings"
 
     created = client.post(base, json=BODY | {"title": "Retro"}, headers=headers)
@@ -606,7 +601,7 @@ def test_the_ta_slots_zoom_link_is_capped_where_the_database_caps_it(
     link = prefix + "1" * (length - len(prefix))
 
     response = client.patch(
-        f"/api/projects/{P1}/meeting", json={"zoom_url": link}, headers=_as(INSTR)
+        f"/api/projects/{P1}/meeting", json={"zoom_url": link}, headers=header_for(sub=INSTR)
     )
 
     assert response.status_code == status

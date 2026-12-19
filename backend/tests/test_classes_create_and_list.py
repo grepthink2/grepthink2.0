@@ -31,10 +31,6 @@ IST_ID = ISTINYE_INSTITUTION["id"]
 SCHEDULE = {"sprint_count": 5, "sprint_frequency": "biweekly"}
 
 
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
-
 # -------------------------------------------------------------- create_class
 
 
@@ -81,9 +77,9 @@ def test_create_class_takes_the_first_free_code_in_one_probe(create_db, monkeypa
     assert [a["Title"] for a in tsrs] == [f"TSR {n}" for n in range(1, 6)]
 
     probes = [q for q in create_db.queries if q["table"] == "classes" and q["op"] == "select"]
-    assert len(probes) == 1, _trace(create_db)
+    assert len(probes) == 1, create_db.trace()
     # probe, class insert, banner url update, TSR insert
-    assert create_db.executes <= 4, _trace(create_db)
+    assert create_db.executes <= 4, create_db.trace()
 
 
 def test_create_class_gives_up_when_every_candidate_is_taken(create_db, monkeypatch):
@@ -100,24 +96,38 @@ def test_create_class_gives_up_when_every_candidate_is_taken(create_db, monkeypa
         500,
         "Failed to generate unique course code",
     )
-    assert not [q for q in create_db.queries if q["op"] != "select"], _trace(create_db)
+    assert not [q for q in create_db.queries if q["op"] != "select"], create_db.trace()
 
 
-def test_create_class_records_a_known_institution(create_db, monkeypatch):
-    # _pick_course_code always draws _COURSE_CODE_ATTEMPTS (5) candidates up front; repeat the
-    # one free code so the generator isn't exhausted (dict.fromkeys collapses the duplicates).
+@pytest.mark.parametrize(
+    ("column", "value", "stored"),
+    [
+        pytest.param("institution_id", UCSC_ID, UCSC_ID, id="institution"),
+        pytest.param("institution_id", None, None, id="no-institution"),
+        pytest.param(
+            "external_tasks_url",
+            "https://job191.yeterly.ai/",
+            "https://job191.yeterly.ai/",
+            id="tasks-link",
+        ),
+        pytest.param("external_tasks_url", None, None, id="no-tasks-link"),
+        pytest.param("end_date", datetime.date(2026, 12, 4), "2026-12-04", id="last-day"),
+        pytest.param("end_date", None, None, id="no-last-day"),
+    ],
+)
+def test_create_class_optional_columns(create_db, monkeypatch, column, value, stored):
+    # The generator draws five candidates up front, then collapses duplicates.
     _codes(monkeypatch, ["FREE0001"] * 5)
+    options = {} if value is None else {column: value}
     created = classes.create_class(
-        "SE 301",
-        None,
-        "Fall",
-        datetime.date(2026, 9, 24),
-        INSTR,
-        institution_id=UCSC_ID,
-        **SCHEDULE,
+        "SE 301", None, "Fall", datetime.date(2026, 9, 24), INSTR, **SCHEDULE, **options
     )
-    assert created["institution_id"] == UCSC_ID
-    assert create_db.executes <= 4, _trace(create_db)
+
+    if value is None:
+        assert column not in created
+    else:
+        assert created[column] == stored
+        assert create_db.executes <= 4, create_db.trace()
 
 
 def test_create_class_refuses_an_unknown_institution_before_writing(create_db, monkeypatch):
@@ -134,62 +144,6 @@ def test_create_class_refuses_an_unknown_institution_before_writing(create_db, m
         )
     assert (exc.value.status_code, exc.value.detail) == (400, "Unknown institution")
     assert create_db.executes == 0
-
-
-def test_create_class_without_an_institution_leaves_it_unset(create_db, monkeypatch):
-    _codes(monkeypatch, ["FREE0001"] * 5)
-    created = classes.create_class(
-        "SE 301", None, "Fall", datetime.date(2026, 9, 24), INSTR, **SCHEDULE
-    )
-    assert "institution_id" not in created
-
-
-def test_create_class_records_its_tasks_link(create_db, monkeypatch):
-    _codes(monkeypatch, ["FREE0001"] * 5)
-    created = classes.create_class(
-        "JOB-191",
-        None,
-        "Fall",
-        datetime.date(2026, 9, 21),
-        INSTR,
-        external_tasks_url="https://job191.yeterly.ai/",
-        **SCHEDULE,
-    )
-    assert created["external_tasks_url"] == "https://job191.yeterly.ai/"
-    assert create_db.executes <= 4, _trace(create_db)
-
-
-def test_create_class_without_a_tasks_link_leaves_the_column_out(create_db, monkeypatch):
-    # Not written at all, so creating a class without a link never depends on the column.
-    _codes(monkeypatch, ["FREE0001"] * 5)
-    created = classes.create_class(
-        "SE 301", None, "Fall", datetime.date(2026, 9, 24), INSTR, **SCHEDULE
-    )
-    assert "external_tasks_url" not in created
-
-
-def test_create_class_records_its_last_day(create_db, monkeypatch):
-    _codes(monkeypatch, ["FREE0001"] * 5)
-    created = classes.create_class(
-        "CSE 115A",
-        None,
-        "Fall",
-        datetime.date(2026, 9, 24),
-        INSTR,
-        end_date=datetime.date(2026, 12, 4),
-        **SCHEDULE,
-    )
-    assert created["end_date"] == "2026-12-04"
-    assert create_db.executes <= 4, _trace(create_db)
-
-
-def test_create_class_without_a_last_day_leaves_the_column_out(create_db, monkeypatch):
-    # Not written at all, so a client that names no last day never depends on the column.
-    _codes(monkeypatch, ["FREE0001"] * 5)
-    created = classes.create_class(
-        "SE 301", None, "Fall", datetime.date(2026, 9, 24), INSTR, **SCHEDULE
-    )
-    assert "end_date" not in created
 
 
 def test_auto_created_tsrs_carry_their_deadline_in_the_schools_zone(
@@ -265,7 +219,22 @@ def _route_header() -> dict[str, str]:
     return {"Authorization": f"Bearer {make_token(sub=ROUTE_INSTR)}"}
 
 
-def test_create_class_route_passes_institution_id_through(client, instructor_route_db, monkeypatch):
+@pytest.mark.parametrize(
+    ("column", "value", "expected"),
+    [
+        pytest.param("institution_id", UCSC_ID, UUID(UCSC_ID), id="institution"),
+        pytest.param(
+            "external_tasks_url",
+            " https://tasks.grepthink2.com/cse115a ",
+            "https://tasks.grepthink2.com/cse115a",
+            id="tasks-link",
+        ),
+        pytest.param("end_date", "2026-12-04", datetime.date(2026, 12, 4), id="last-day"),
+    ],
+)
+def test_create_class_route_passes_optional_fields_through(
+    client, instructor_route_db, monkeypatch, column, value, expected
+):
     captured: dict = {}
     monkeypatch.setattr(
         classes,
@@ -276,47 +245,11 @@ def test_create_class_route_passes_institution_id_through(client, instructor_rou
     res = client.post(
         "/api/classes",
         headers=_route_header(),
-        json={**ROUTE_BODY, "institution_id": UCSC_ID},
+        json={**ROUTE_BODY, column: value},
     )
 
     assert res.status_code == 200, res.text
-    assert captured["institution_id"] == UUID(UCSC_ID)
-
-
-def test_create_class_route_passes_the_tasks_link_through(client, instructor_route_db, monkeypatch):
-    captured: dict = {}
-    monkeypatch.setattr(
-        classes,
-        "create_class",
-        lambda *args, **kwargs: captured.update(kwargs) or {"id": "new-class"},
-    )
-
-    res = client.post(
-        "/api/classes",
-        headers=_route_header(),
-        json={**ROUTE_BODY, "external_tasks_url": " https://tasks.grepthink2.com/cse115a "},
-    )
-
-    assert res.status_code == 200, res.text
-    assert captured["external_tasks_url"] == "https://tasks.grepthink2.com/cse115a"
-
-
-def test_create_class_route_passes_the_last_day_through(client, instructor_route_db, monkeypatch):
-    captured: dict = {}
-    monkeypatch.setattr(
-        classes,
-        "create_class",
-        lambda *args, **kwargs: captured.update(kwargs) or {"id": "new-class"},
-    )
-
-    res = client.post(
-        "/api/classes",
-        headers=_route_header(),
-        json={**ROUTE_BODY, "end_date": "2026-12-04"},
-    )
-
-    assert res.status_code == 200, res.text
-    assert captured["end_date"] == datetime.date(2026, 12, 4)
+    assert captured[column] == expected
 
 
 def test_create_class_route_rejects_a_non_uuid_institution_id(client, instructor_route_db):
@@ -442,7 +375,7 @@ def test_students_see_their_classes_with_the_teacher_email(list_db):
     # The last day of classes, which a student's TA Meetings view runs to: set for C1, none for C2.
     assert [c["end_date"] for c in out] == [C1_END, None]
     # created and enrolled classes in one wave, then the counts
-    assert list_db.executes <= 3, _trace(list_db)
+    assert list_db.executes <= 3, list_db.trace()
 
 
 def test_a_ta_sees_the_tasks_link_of_a_class_they_assist(list_db):
@@ -475,7 +408,7 @@ def test_instructors_see_the_classes_they_created(list_db):
         "institution": UCSC_SUMMARY,
     }
     assert by_id[C3]["enrolled_count"] == 0
-    assert list_db.executes <= 3, _trace(list_db)
+    assert list_db.executes <= 3, list_db.trace()
 
 
 def test_one_account_teaches_one_class_and_assists_in_another(list_db, with_istinye):
@@ -495,7 +428,7 @@ def test_one_account_teaches_one_class_and_assists_in_another(list_db, with_isti
     }
     assert set(assisted) == STUDENT_KEYS
     # created and enrolled classes in one wave, then the counts
-    assert list_db.executes <= 3, _trace(list_db)
+    assert list_db.executes <= 3, list_db.trace()
 
 
 def test_a_class_both_created_and_enrolled_in_is_listed_once_as_taught(list_db):
