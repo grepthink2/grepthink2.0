@@ -617,3 +617,8 @@ Re-run on `beta` at `2a023cb6` on 2026-12-17, from `frontend/src`, over the file
   build. They are marketing pages with fixed light colours, so they follow the landing and contact pages (§10): the
   page calls `useForceLightTheme()` and carries `data-theme="light"`, and the boot script and `lib/theme.ts` know both
   paths. Without it, a reader with Dark selected got dark cards with near-black titles on a white page.
+- **2026-12-19, K. Native selects and placeholders outside Chrome.** Checked in Firefox and WebKit, the theme's colours
+  matched Chrome's, with two differences older than the theme. WebKit drew the hand-built selects as grey system
+  buttons, without their background and border: in WebKit only, `index.css` now gives them the field's look and a
+  small arrow in the text colour. A light placeholder with no rule of its own was 3.4:1 in Firefox and 2.3:1
+  in WebKit: it now takes `#757575`, the grey Chrome already shows. Light in Chrome does not move.
