@@ -128,7 +128,7 @@ $settings-close-size: 30px;
     }
 
     &:hover {
-      background: var(--gt-canvas);
+      background: var(--gt-fill-quiet);
       color: var(--gt-text-primary);
     }
   }
@@ -209,7 +209,7 @@ $settings-close-size: 30px;
     @include gt-transition(background);
 
     &:hover {
-      background: var(--gt-canvas);
+      background: var(--gt-fill-quiet);
     }
   }
 
@@ -509,7 +509,7 @@ $settings-close-size: 30px;
 
     // index.css gives every button:hover an indigo border; keep the border's own color.
     &:hover {
-      background: var(--gt-canvas);
+      background: var(--gt-fill-quiet);
       border-color: var(--gt-border);
     }
   }

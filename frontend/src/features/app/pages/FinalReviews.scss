@@ -225,7 +225,7 @@
   @include gt-transition(background-color, color, border-color);
   @include gt-press;
 
-  &:hover { background: var(--gt-canvas); color: var(--gt-text-primary); }
+  &:hover { background: var(--gt-fill-quiet); color: var(--gt-text-primary); }
 }
 
 .fr-row__cell {
@@ -340,14 +340,14 @@
   @include gt-transition(background-color, color, border-color);
   @include gt-press;
 
-  &:hover:not(:disabled) { background: var(--gt-canvas); }
+  &:hover:not(:disabled) { background: var(--gt-fill-quiet); }
   &:disabled { opacity: 0.55; cursor: default; }
 }
 
 .fr-btn--primary,
 .fr-btn--signup {
   background: var(--gt-primary);
-  border-color: var(--gt-primary-text);
+  border-color: var(--gt-primary);
   color: var(--gt-on-primary);
 
   &:hover:not(:disabled) { background: var(--gt-primary-hover); }

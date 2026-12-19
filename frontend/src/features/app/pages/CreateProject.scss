@@ -261,7 +261,7 @@
     @include gt-transition(background, color, border-color);
 
     &:hover {
-      background: var(--gt-canvas);
+      background: var(--gt-fill-quiet);
       color: var(--gt-primary-text);
       border-color: var(--gt-primary);
     }
@@ -283,7 +283,7 @@
     }
 
     &:hover:not(.active) {
-      background: var(--gt-canvas);
+      background: var(--gt-fill-quiet);
     }
   }
 
@@ -424,7 +424,7 @@
     @include gt-transition(background-color);
 
     &:hover {
-      background: var(--gt-canvas);
+      background: var(--gt-fill-quiet);
     }
 
     &:not(:last-child) {
@@ -490,6 +490,12 @@
     text-align: center;
     font-weight: 500;
 
+    // The tag is borderless and 1.08:1 off its section in dark. Only at rest: hovered and selected tags
+    // have a border, and a box-shadow on the focused tag would hide the global focus ring.
+    &:not(:hover, :focus-visible, .active) {
+      box-shadow: var(--gt-shadow-edge);
+    }
+
     // .05 is below --gt-primary-soft's ~10% intensity; left as a bespoke,
     // deliberately barely-there hover wash.
     &:hover {
@@ -546,7 +552,7 @@
       border: 1px solid var(--gt-border);
 
       &:hover {
-        background: var(--gt-canvas);
+        background: var(--gt-fill-quiet);
         color: var(--gt-text-primary);
       }
     }

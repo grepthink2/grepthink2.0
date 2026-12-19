@@ -148,7 +148,9 @@ $my-classes-app-header-height: 64px;
   background: var(--gt-surface);
   border-radius: $border-radius-md;
   overflow: hidden;
-  box-shadow: var(--gt-shadow-hairline);
+  // The edge keeps the dark banner and the card off the dark page; it draws nothing in light. Each state's shadow
+  // keeps it, so a hovered card does not lose its outline.
+  box-shadow: var(--gt-shadow-edge), var(--gt-shadow-hairline);
   transition: box-shadow $transition-fast;
 
   &--student {
@@ -156,7 +158,7 @@ $my-classes-app-header-height: 64px;
     text-align: left;
 
     &:hover {
-      box-shadow: var(--gt-shadow-hover);
+      box-shadow: var(--gt-shadow-edge), var(--gt-shadow-hover);
 
       .my-classes-select-cta {
         opacity: 1;
@@ -177,7 +179,7 @@ $my-classes-app-header-height: 64px;
     text-align: left;
 
     &:hover {
-      box-shadow: var(--gt-shadow-hover);
+      box-shadow: var(--gt-shadow-edge), var(--gt-shadow-hover);
 
       .my-classes-select-cta {
         opacity: 1;
@@ -264,7 +266,7 @@ $my-classes-app-header-height: 64px;
   cursor: pointer;
   background-color: color-mix(in srgb, var(--gt-surface) 92%, transparent);
   color: var(--gt-text-primary);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--gt-shadow-edge), 0 1px 3px rgba(0, 0, 0, 0.12);
   opacity: 0;
   transition: opacity $transition-fast, background-color $transition-fast, color $transition-fast;
 
@@ -305,7 +307,7 @@ $my-classes-app-header-height: 64px;
   cursor: pointer;
   background-color: color-mix(in srgb, var(--gt-surface) 92%, transparent);
   color: var(--gt-text-primary);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--gt-shadow-edge), 0 1px 3px rgba(0, 0, 0, 0.12);
   transition: background-color $transition-fast, color $transition-fast, transform $transition-fast;
 
   &:hover {
@@ -463,7 +465,7 @@ $my-classes-app-header-height: 64px;
   font-weight: $font-weight-medium;
   font-family: $primary-font;
   line-height: 1.2;
-  background-color: var(--gt-surface-sunken);
+  background-color: var(--gt-fill-quiet);
   color: var(--gt-text-secondary);
 }
 
