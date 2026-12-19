@@ -87,9 +87,7 @@ In this order (the SQL files are in `backend/database/migrations/2026-09/`):
    creates a class outside UC Santa Cruz. Until the first file runs, no class can be given a school,
    and that file's one-time backfill labels every existing class UC Santa Cruz; a non-UCSC class
    created before both files have run would be mislabeled the same way, and re-running the backfill
-   afterwards is not a fix (see the migration's own header). The backend works on either schema (the
-   institutions loader in `app/institutions/controller.py` falls back to "no schools" while the
-   table is missing), so both may be applied before or after the per-class-roles release.
+   afterwards is not a fix (see the migration's own header).
 2. `2026-09-25_messages_inbox_class_roles.sql` (the inbox's `can_send` now follows shared classes,
    not the account role), DEV then PROD. It is independent of the release and may be applied on
    either side of it, but it must run before the role flip in step 4: until it does, the inbox
@@ -127,11 +125,7 @@ of their own, only the schedule below to go out on time).
 before giving up and notifying whoever sent the invite. In this order:
 
 1. `2026-09-30_email_outbox.sql` and `2026-09-30_email_preferences.sql`, DEV then PROD, **before**
-   the release. The code works without them (it sends invites directly, as before the outbox, and
-   treats every email category as on), but until they run scheduled invites keep the old
-   mark-sent-then-send path — the bug this fixes. Before releasing, look for stale due jobs, which
-   the first dispatch would send however old they are:
-   `SELECT id, send_at FROM pending_invites WHERE NOT sent AND NOT cancelled AND send_at < now() - interval '1 hour';`
+   the release.
 2. `2026-09-30_institution_timezones.sql`, DEV then PROD, any time.
 3. Release beta → main. Until step 5 the API dispatches from inside its own process every few
    seconds (like the old invite poller, but through the outbox, so a failed send is retried).

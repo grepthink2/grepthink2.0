@@ -39,8 +39,8 @@ from uuid import UUID
 from fastapi import HTTPException
 
 from app.core import authz
-from app.core.db import MISSING_TABLE_CODES, fan_out, get_client
-from app.core.errors import DatabaseConflictError, DatabaseError
+from app.core.db import fan_out, get_client
+from app.core.errors import DatabaseConflictError
 from app.utils.profiles import PROFILE_SELECT, profile_display_name
 
 logger = logging.getLogger(__name__)
@@ -158,14 +158,10 @@ def promote_to_ta(instructor_id: str, class_id: UUID, target_user_id: UUID) -> d
 
 def delete_office_hours_of(client, class_id: str, user_id: str) -> None:
     """Delete the office hours ``user_id`` hosts in the class: only the instructor and the class's
-    TAs hold them. Nothing to do while the table does not exist yet (its migration unapplied)."""
-    try:
-        client.table(OFFICE_HOURS_TABLE).delete().eq("class_id", class_id).eq(
-            "host_id", user_id
-        ).execute()
-    except DatabaseError as exc:
-        if exc.pg_code not in MISSING_TABLE_CODES:
-            raise
+    TAs hold them."""
+    client.table(OFFICE_HOURS_TABLE).delete().eq("class_id", class_id).eq(
+        "host_id", user_id
+    ).execute()
 
 
 def demote_ta(instructor_id: str, class_id: UUID, target_user_id: UUID) -> dict:

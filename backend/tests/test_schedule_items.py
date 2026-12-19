@@ -633,13 +633,6 @@ class _NoOfficeHoursTable(FakeSupabase):
         return super().table(name)
 
 
-@pytest.mark.parametrize("pg_code", ["PGRST205", "42P01"])
-def test_the_schedule_works_before_the_office_hours_table_exists(db, monkeypatch, pg_code):
-    monkeypatch.setattr("app.core.db.service_client", _NoOfficeHoursTable(db, pg_code))
-    out = schedule.get_schedule(S3, CLASS, LO, HI)
-    assert out == {"lens": "student", "items": [TSR_DEADLINE]}
-
-
 def test_any_other_failure_reading_office_hours_is_raised(db, monkeypatch):
     monkeypatch.setattr("app.core.db.service_client", _NoOfficeHoursTable(db, "57014"))
     with pytest.raises(DatabaseError):

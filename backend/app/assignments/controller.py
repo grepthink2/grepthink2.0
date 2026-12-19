@@ -523,13 +523,7 @@ def update_assignment(
         if status is not None:
             updates["status"] = status
         if assignment_type is not None:
-            normalized_type = assignment_type.strip().lower()
-            if normalized_type not in ALLOWED_ASSIGNMENT_TYPES:
-                raise HTTPException(
-                    status_code=400,
-                    detail="assignment_type must be one of: tsr, interest_form, feedback",
-                )
-            updates["assignment_type"] = normalized_type
+            updates["assignment_type"] = assignment_type
 
         if updates:
             effective_open = open_date or (
@@ -562,11 +556,7 @@ def update_assignment(
                     institution_id=cls.get("institution_id"),
                 )
 
-        effective_type = (
-            assignment_type.strip().lower()
-            if assignment_type
-            else assignment.get("assignment_type")
-        )
+        effective_type = assignment_type or assignment.get("assignment_type")
         if effective_type == "tsr":
             assignment["tsrs"] = _fetch_tsr_entries(client, str(assignment_id))
 

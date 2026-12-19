@@ -506,15 +506,6 @@ def test_a_class_both_created_and_enrolled_in_is_listed_once_as_taught(list_db):
     assert sorted((c["id"], c["my_role"]) for c in out) == [(C1, "instructor"), (C3, "instructor")]
 
 
-def test_before_the_migration_classes_have_no_school(list_db, monkeypatch):
-    from app.institutions import controller as institutions
-
-    monkeypatch.setattr(institutions, "_cache", (float("inf"), None))
-    out = classes.get_classes_for_user(S1)
-    assert [c["institution"] for c in out] == [None, None]
-    assert all("institution_id" not in c for c in out)  # not selected: the column may not exist
-
-
 def test_a_ta_in_a_class_with_no_institution_sees_no_school(list_db):
     # C2 has no institution_id at all (unlike C1/C_IST); make TA1 its TA too.
     list_db.rows("class_enrollments").append(
