@@ -310,8 +310,8 @@ Settings, Login and sign-up. Any difference is either on §8.2's list or a bug.
 | Disabled and secondary-hover greys | 14 uses of `$disabled-bg`, `$button-secondary-hover` | `#CCCCCC` → `#BDBDBD` (`--gt-border-strong`) |
 
 Amendment A adds the ten colour-maths lines, amendment D the features' red and blue text, amendment G the
-leftover one-off colours and amendment H a few hidden states. The pull request lists each changed declaration. Any
-other light change found on the way stops the build and goes to the maintainer.
+leftover one-off colours, amendment H a few hidden states and amendment I three faded texts. The pull request lists
+each changed declaration. Any other light change found on the way stops the build and goes to the maintainer.
 
 ## 9. The lint rule
 
@@ -600,3 +600,14 @@ Re-run on `beta` at `2a023cb6` on 2026-12-17, from `frontend/src`, over the file
 
   An entry of the light-diff's approved list can now name one declaration exactly, by its file, selector, property and
   both values, so an added declaration can be approved too.
+- **2026-12-19, I. What the whole-branch review found.** The maintainer approved these.
+
+  - A message being sent fades to 90%, not 60%: 4.8:1 or more in dark (was 2.8), and 4.1:1 in light (was 2.5).
+  - The counts in search, on a filter and beside a group's title, are no longer faded. Both themes had some under
+    4.5:1 (3.5 to 4.3:1), and every one is now 4.9:1 or more.
+  - The counts in the analytics page's stacked bars keep `--gt-on-primary` on the blue segment as well as the green
+    one, an exception to §5.3. Both chart fills are light in dark, and `--gt-on-fill` would be 2.7:1 on the blue.
+  - The open Messages panel takes `--gt-surface-raised`, its composer too, and its hovers take `--gt-fill-hover`.
+    Both tokens have the light values that were there, so light looks the same.
+  - `/app/settings` opens Settings on Profile. On `beta` the bare address went to Home, so §10's "keeps" was wrong.
+  - The boot script and `lib/theme.ts` match `/contact` in any letter case, as the router does.

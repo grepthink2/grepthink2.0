@@ -13,7 +13,7 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/app/home" element={<Home />} />
-        <Route path="/app/settings/:section" element={<SettingsRedirect />} />
+        <Route path="/app/settings/:section?" element={<SettingsRedirect />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -33,6 +33,12 @@ describe('SettingsRedirect', () => {
     renderAt(`/app/settings/${section}`);
     expect(screen.getByTestId('at')).toHaveTextContent('/app/home');
     expect(asked).toHaveBeenCalledWith(section);
+  });
+
+  it('asks for Profile when the link names no section', () => {
+    renderAt('/app/settings');
+    expect(screen.getByTestId('at')).toHaveTextContent('/app/home');
+    expect(asked).toHaveBeenCalledExactlyOnceWith('profile');
   });
 
   it('goes Home alone for a section Settings does not have', () => {

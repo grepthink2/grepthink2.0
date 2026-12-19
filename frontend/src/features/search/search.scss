@@ -106,14 +106,14 @@
 .gt-scope:hover { background: var(--gt-primary-soft); border-color: var(--gt-green-200); color: var(--gt-success-text); } /* theme-constant: the hovered chip's pale green edge, which no alias holds */
 .gt-scope:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); }
 .gt-scope--active, .gt-scope--active:hover { background: var(--gt-primary); border-color: var(--gt-primary); color: var(--gt-on-primary); }
-.gt-scope__count { font-size: 10.5px; font-weight: var(--gt-weight-semibold); opacity: 0.75; font-variant-numeric: tabular-nums; }
+.gt-scope__count { font-size: 10.5px; font-weight: var(--gt-weight-semibold); font-variant-numeric: tabular-nums; }
 .gt-scope:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* results */
 .gt-palette__body { flex: 1; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; padding: 4px 0; }
 .gt-palette__list { list-style: none; margin: 0; padding: 0; }
 .gt-result-group { padding: 10px 16px 4px; font-size: 10.5px; font-weight: var(--gt-weight-semibold); text-transform: uppercase; letter-spacing: 0.04em; color: var(--gt-text-tertiary); display: flex; align-items: center; gap: 6px; }
-.gt-result-group__count { font-weight: var(--gt-weight-medium); opacity: 0.8; font-variant-numeric: tabular-nums; }
+.gt-result-group__count { font-weight: var(--gt-weight-medium); font-variant-numeric: tabular-nums; }
 .gt-result-group__action { margin-left: auto; border: none; background: transparent; padding: 0; font: inherit; text-transform: none; letter-spacing: 0; color: var(--gt-text-link); cursor: pointer; }
 .gt-result-group__action:hover { text-decoration: underline; }
 .gt-result-group__action:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); border-radius: 3px; }

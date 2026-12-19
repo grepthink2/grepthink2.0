@@ -93,7 +93,7 @@ $proposal-hairline: color-mix(in srgb, var(--gt-primary) 35%, transparent);
   &__time {
     font-size: 10.5px;
     font-weight: var(--gt-weight-medium);
-    color: var(--gt-gray-500); /* theme-constant: a mid grey that reads on both themes; no text alias has this light value */
+    color: var(--gt-gray-500); /* theme-constant: these cards show only on the landing page, always light; no text alias has this value */
   }
 
   &__body {

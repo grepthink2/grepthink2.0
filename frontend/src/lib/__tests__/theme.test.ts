@@ -73,6 +73,8 @@ describe('theme startup', () => {
     ['/', 'dark', true, 'dark', 'light'],
     ['/contact', 'system', true, 'system', 'light'],
     ['/contact/', 'dark', false, 'dark', 'light'],
+    ['/CONTACT', 'dark', false, 'dark', 'light'],
+    ['/Contact/', 'system', true, 'system', 'light'],
     ['/contacts', 'dark', false, 'dark', 'dark'],
     ['/login/', 'dark', false, 'dark', 'dark'],
   ])('agrees for path %s, stored mode %s and OS dark %s', async (path, stored, osDark, mode, theme) => {

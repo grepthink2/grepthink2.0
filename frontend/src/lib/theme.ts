@@ -34,9 +34,9 @@ function applyTheme(theme: Theme): void {
   if (meta) meta.content = theme === 'dark' ? '#0E1612' : '#EEEEEE';
 }
 
-// The landing and contact pages stay light; a trailing slash is the same page.
+// The landing and contact pages stay light; a trailing slash or capital letters are the same page to the router.
 function isPublicPath(pathname: string): boolean {
-  const path = pathname.replace(/\/+$/, '');
+  const path = pathname.replace(/\/+$/, '').toLowerCase();
   return path === '' || path === '/contact';
 }
 

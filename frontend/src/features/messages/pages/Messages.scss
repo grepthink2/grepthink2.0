@@ -218,7 +218,7 @@
 
     &:hover,
     &:focus-visible {
-      background: var(--gt-surface-muted);
+      background: var(--gt-fill-hover);
     }
 
     /* Reveal the three-dot menu only on hover/focus (keyboard accessible). */
@@ -335,7 +335,7 @@
 
     &:hover,
     &:focus-visible {
-      background: var(--gt-surface-muted);
+      background: var(--gt-fill-hover);
       border-color: transparent;
       opacity: 1;
     }
@@ -515,7 +515,7 @@
     border: 1px solid var(--gt-border);
     color: var(--gt-text-primary);
   }
-  &--pending { opacity: 0.6; animation: none; }
+  &--pending { opacity: 0.9; animation: none; } // a slight fade: the text stays readable while it sends
 
   &__author {
     font-size: var(--gt-text-caption);
@@ -684,9 +684,14 @@
     height: 480px;
     display: flex;
     flex-direction: column;
+    background: var(--gt-surface-raised);
     border-radius: var(--gt-radius-md) var(--gt-radius-md) 0 0;
     box-shadow: var(--gt-shadow-card);
     overflow: hidden;
+
+    .messages-composer {
+      background: var(--gt-surface-raised);
+    }
 
     /* This file loads after the tab's, so its display: flex would win over the frame's phone rule. */
     @media (max-width: 767px) {
@@ -731,7 +736,7 @@
 
     &:hover,
     &:focus-visible {
-      background: var(--gt-surface-muted);
+      background: var(--gt-fill-hover);
     }
   }
 
