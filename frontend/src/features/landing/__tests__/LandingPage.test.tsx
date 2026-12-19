@@ -51,6 +51,7 @@ describe('LandingPage', () => {
   it('ends with the closing band', () => {
     renderAt();
     const band = screen.getByRole('region', { name: 'Ready to run your class on grepthink?' });
+    expect(within(band).getByText('Create a class and import your roster. Every team gets a scrum board and its own channels from day one.')).toBeInTheDocument();
     expect(within(band).getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/select');
     expect(within(band).getByRole('link', { name: 'Talk to us' })).toHaveAttribute('href', '/contact');
   });
@@ -63,6 +64,14 @@ describe('LandingPage', () => {
     expect(within(footer).getByRole('link', { name: 'Scrum board' })).toHaveAttribute('href', '/#scrum-board');
     expect(within(footer).getByRole('link', { name: 'Messaging' })).toHaveAttribute('href', '/#messaging');
     expect(within(footer).getByRole('link', { name: 'Project assistant' })).toHaveAttribute('href', '/#project-assistant');
+  });
+
+  it('links the header and footer to the project showcase', () => {
+    renderAt();
+    const primary = screen.getByRole('navigation', { name: 'Primary' });
+    const footer = screen.getByRole('contentinfo');
+    expect(within(primary).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
+    expect(within(footer).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
   });
 
   it('scrolls to the section named in the URL hash', () => {

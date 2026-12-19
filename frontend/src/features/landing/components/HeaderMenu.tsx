@@ -12,9 +12,9 @@ import { SECTION_IDS, sectionLink } from '../landing.config';
 import { scrollToSection } from '../sectionScroll';
 
 /**
- * The landing header's menu on phones (640px and below, where Header.scss shows it and hides the bar's
- * text links): a menu button at the end of the bar over the kit's Popover and Menu, holding Features,
- * "What's new" and Contact, so Sign in and Get started always fit beside the logo. The panel wears the
+ * At 700px and below, the landing header moves its text links into a menu at the end of the bar.
+ * The menu holds Features, Projects, "What's new" and Contact, so Sign in and Get started
+ * fit beside the logo. The panel wears the
  * pill's dark surface and hangs off the button, so it follows the bar into the pill.
  *
  * While a release is unread the button carries the dot and the "What's new" row a dot of its own, and both
@@ -106,6 +106,7 @@ export default function HeaderMenu() {
       <Popover open={menuOpen} onClose={close} anchor={button} placement="bottom" align="end" padded={false}>
         <Menu ariaLabel="Site" autoFocus onClose={close} onBlur={onMenuBlur}>
           <MenuItem onSelect={pick(goToFeatures)}>Features</MenuItem>
+          <MenuItem onSelect={pick(() => navigate('/projects'))}>Projects</MenuItem>
           <MenuItem
             trailing={unseen ? <NewDot /> : undefined}
             aria-describedby={unseen ? descriptionId : undefined}

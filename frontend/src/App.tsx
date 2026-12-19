@@ -1,12 +1,8 @@
-import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { Suspense, useEffect, lazy } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
 import './App.scss';
 
-function ScrollToTop() {
-  const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
-  return null;
-}
+import ScrollToTop from '@/lib/ScrollToTop';
 import LandingPage from '@features/landing/LandingPage';
 import AppView from '@/features/app/AppView';
 import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute';
@@ -84,6 +80,8 @@ const OAuthConsent = lazy(() => import('@features/auth/pages/OAuthConsent'));
 // The issue form previews its text with MarkdownText, so an eager ContactPage put the
 // Markdown renderer in the entry chunk every visitor downloads.
 const ContactPage = lazy(() => import('@features/landing/ContactPage'));
+const ShowcasePage = lazy(() => import('@features/landing/showcase/ShowcasePage'));
+
 function App() {
   return (
     <ErrorBoundary>
@@ -95,6 +93,8 @@ function App() {
           <Route path="/auth/callback" element={<AuthCallback />} />
           <Route element={<Suspense fallback={null}><Outlet /></Suspense>}>
             <Route path="/contact" element={<ContactPage />} />
+            <Route path="/projects" element={<ShowcasePage />} />
+            <Route path="/projects/:slug" element={<ShowcasePage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/auth/confirm" element={<AuthConfirm />} />
             <Route path="/studentsignup" element={<SignUpOrchestrator />} />

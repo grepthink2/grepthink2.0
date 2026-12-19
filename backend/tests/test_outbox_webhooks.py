@@ -28,11 +28,11 @@ from app.outbox import controller as outbox
 from app.outbox import views, webhooks
 from app.outbox.kinds import KINDS, Kind, Rendered
 from tests.fake_supabase import FakeSupabase
+from tests.outbox_support import NOW, Clock
 
 URL = "/api/email/webhooks/maileroo"
 SECRET = "maileroo-webhook-secret-for-tests"
 
-NOW = datetime(2026, 9, 30, 12, 0, tzinfo=UTC)
 EVENT_TIME = 1_790_000_000  # 2026-09-21T14:13:20Z, as Maileroo sends it: Unix seconds
 REF = "c843204e3af03193bd14f339"  # the reference id the outbox row was sent under
 OTHER_REF = "0123456789abcdef01234567"
@@ -98,17 +98,6 @@ def denied(operation, target):
         pg_code="42501",
         pg_message=f"permission denied for table {target}",
     )
-
-
-class Clock:
-    def __init__(self):
-        self.wall = NOW
-
-    def now(self) -> datetime:
-        return self.wall
-
-    def advance(self, seconds: float) -> None:
-        self.wall += timedelta(seconds=seconds)
 
 
 @pytest.fixture(autouse=True)

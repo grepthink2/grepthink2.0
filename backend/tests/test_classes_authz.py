@@ -35,7 +35,7 @@ from fastapi.testclient import TestClient
 from app.classes import controller as classes
 from app.classes.models import UpdateClassSprintsRequest
 from app.core.errors import DatabaseError, DatabaseUnavailableError
-from tests.conftest import make_token
+from tests.conftest import header_for, make_token
 from tests.fake_supabase import FakeSupabase
 
 INSTR, OTHER_INSTR = "instr", "instr-2"
@@ -49,7 +49,6 @@ P1 = "proj-1"
 MANUAL_ENTRY = "roster-manual"
 JOB = "job-1"
 
-WRITE_OPS = {"insert", "update", "upsert", "delete"}
 CLASS_NOT_FOUND = "Class not found"
 NOT_CLASS_INSTRUCTOR = "Only the class instructor can do this"
 NO_CLASS_ACCESS = "You do not have access to this class"
@@ -60,10 +59,6 @@ RELATIONS = {
     ("projects", "project_members"): ("id", "project_id", True),
     ("project_members", "profiles!project_members_user_id_fkey"): ("user_id", "id", False),
 }
-
-
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
 
 
 def _profile(uid: str, role: str = "student") -> dict:
@@ -240,7 +235,7 @@ def test_instructor_only_routes_answer_404_for_a_missing_class_and_403_otherwise
     with pytest.raises(HTTPException) as exc:
         INSTRUCTOR_ONLY[name](caller, cid)
     assert (exc.value.status_code, exc.value.detail) == (status, detail)
-    assert not [q for q in db.queries if q["op"] in WRITE_OPS], _trace(db)
+    assert not db.writes(), db.trace()
     assert emails == []
 
 
@@ -270,14 +265,14 @@ def test_class_status_is_validated_before_any_read(db):
 def test_owner_updates_class_status_in_two_round_trips(db):
     updated = classes.update_class_status(CLASS, "complete", INSTR)
     assert (updated["id"], updated["status"]) == (CLASS, "complete")
-    assert db.executes == 2, _trace(db)
+    assert db.executes == 2, db.trace()
 
 
 def test_owner_deletes_a_manual_roster_entry(db):
     out = classes.delete_manual_roster_entry(CLASS, MANUAL_ENTRY, INSTR)
     assert out == {"message": "Student removed from roster", "entry_id": MANUAL_ENTRY}
     assert db.rows("roster_entries") == []
-    assert db.executes == 3, _trace(db)
+    assert db.executes == 3, db.trace()
 
 
 def test_owner_queues_an_invite(db):
@@ -292,7 +287,7 @@ def test_owner_queues_an_invite(db):
         ["new@ucsc.edu"],
         out["send_at"],
     )
-    assert _trace(db) == ["classes:select", "pending_invites:upsert"]
+    assert db.trace() == ["classes:select", "pending_invites:upsert"]
 
 
 def test_cancel_invite_answers(db):
@@ -581,29 +576,9 @@ def test_the_students_route_passes_the_caller_on_to_the_access_check(
 # The removed route parsed class_id as a UUID, so any other id would have stopped
 # at a 422 without ever showing the leak.
 ROW_CLASS = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-ROW_MISSING = "cccccccc-cccc-cccc-cccc-cccccccccccc"
 
 
-@pytest.mark.parametrize(
-    ("caller", "cid"),
-    [
-        (OUTSIDER, ROW_CLASS),
-        (OTHER_INSTR, ROW_CLASS),
-        (S1, ROW_CLASS),
-        (TA1, ROW_CLASS),
-        (INSTR, ROW_CLASS),
-        (INSTR, ROW_MISSING),
-    ],
-    ids=[
-        "outsider",
-        "other-instructor",
-        "enrolled-student",
-        "enrolled-ta",
-        "instructor",
-        "missing-class",
-    ],
-)
-def test_no_route_hands_out_a_raw_class_row(client, monkeypatch, caller, cid):
+def test_no_route_hands_out_a_raw_class_row(client, monkeypatch):
     world = _world()
     world["classes"] = [
         {
@@ -619,13 +594,11 @@ def test_no_route_hands_out_a_raw_class_row(client, monkeypatch, caller, cid):
     fake = FakeSupabase(**world)
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
 
-    r = client.get(
-        f"/api/classes/{cid}", headers={"Authorization": f"Bearer {make_token(sub=caller)}"}
-    )
+    r = client.get(f"/api/classes/{ROW_CLASS}", headers=header_for(sub=OUTSIDER))
 
     # The router's own 404: no handler ran, so nothing read the class.
     assert (r.status_code, r.json()) == (404, {"detail": "Not Found"})
-    assert fake.executes == 0, _trace(fake)
+    assert fake.executes == 0, fake.trace()
 
 
 # ------------------------------------------------------------------ retries

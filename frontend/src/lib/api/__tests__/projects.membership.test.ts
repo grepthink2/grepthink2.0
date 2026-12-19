@@ -54,24 +54,6 @@ describe('addProjectMember', () => {
       membership,
     );
   });
-
-  it("still reads an older backend's {message, request} and {message, user_id, role}", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse(200, { message: 'Invitation sent', request: invitation, user_id: 'u2', role: 'member' }),
-    );
-    await expect(projectsApi.addProjectMember('p1', { user_id: 'u2', role: 'member' })).resolves.toEqual(
-      invitation,
-    );
-
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse(200, { message: 'Added member successfully', user_id: 'u2', role: 'admin' }),
-    );
-    await expect(projectsApi.addProjectMember('p1', { user_id: 'u2', role: 'admin' })).resolves.toEqual({
-      project_id: 'p1',
-      user_id: 'u2',
-      role: 'admin',
-    });
-  });
 });
 
 describe('requestJoinProject', () => {
@@ -92,14 +74,6 @@ describe('requestJoinProject', () => {
     expect(String(url)).toContain('/api/projects/request-join');
     expect(JSON.parse(init.body)).toEqual({ project_id: 'p1', message: 'hello team' });
   });
-
-  it("still reads an older backend's {message, request, project}", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse(200, { message: 'Join request submitted successfully', request, project: { id: 'p1' } }),
-    );
-
-    await expect(projectsApi.requestJoinProject('p1', 'hello team')).resolves.toEqual(request);
-  });
 });
 
 describe('acceptProjectJoinRequest', () => {
@@ -111,11 +85,5 @@ describe('acceptProjectJoinRequest', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toContain('/api/projects/accept-request');
     expect(JSON.parse(init.body)).toEqual({ request_id: 'req-1', user_id: 'me' });
-  });
-
-  it("answers null for an older backend's {message, user_id}", async () => {
-    fetchMock.mockResolvedValue(jsonResponse(200, { message: 'Join request accepted successfully', user_id: 'u2' }));
-
-    await expect(projectsApi.acceptProjectJoinRequest('req-1')).resolves.toBeNull();
   });
 });

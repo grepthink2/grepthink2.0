@@ -204,12 +204,8 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone }) => {
     if (hasPrior) setIsEditMode(true);
   }
 
-  // The TSR's scrum master answers its Scrum Master step, even after handing the role on. An older
-  // backend does not name them (undefined): then today's holder of the role does, as before.
-  const isScrumMaster =
-    assignment.scrumMasterId === undefined
-      ? members.find((m) => m.isCurrentUser)?.role === 'scrum master'
-      : Boolean(userId) && assignment.scrumMasterId === userId;
+  // The TSR's scrum master answers its Scrum Master step, even after handing the role on.
+  const isScrumMaster = Boolean(userId) && assignment.scrumMasterId === userId;
 
   // Late = first submitted at or after the deadline (isSubmittedLate, the rule behind the
   // reviewer's late badge). Editing later does not change submitted_at.

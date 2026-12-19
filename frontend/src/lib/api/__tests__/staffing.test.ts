@@ -37,23 +37,4 @@ describe('staffingAssign', () => {
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ user_id: 'u1', project_id: 'p2' });
   });
-
-  it("still reads an older backend's {message, user_id, project_id, previous_project_ids, added}", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse(200, {
-        message: 'User assigned to project',
-        user_id: 'u1',
-        project_id: 'p2',
-        previous_project_ids: ['p1'],
-        added: { message: 'Added member successfully', user_id: 'u1', role: 'member' },
-      }),
-    );
-
-    await expect(staffingApi.staffingAssign('c1', 'u1', 'p2')).resolves.toEqual({
-      project_id: 'p2',
-      user_id: 'u1',
-      role: 'member',
-      previous_project_ids: ['p1'],
-    });
-  });
 });
