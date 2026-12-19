@@ -34,9 +34,16 @@ function applyTheme(theme: Theme): void {
   if (meta) meta.content = theme === 'dark' ? '#0E1612' : '#EEEEEE';
 }
 
-// The landing and contact pages stay light; a trailing slash or capital letters are the same page to the router.
+// The landing and contact pages stay light. A trailing slash, capital letters or percent-encoded
+// letters are the same page to the router; an encoded slash (%2F) is not, and decodeURI keeps it.
 function isPublicPath(pathname: string): boolean {
-  const path = pathname.replace(/\/+$/, '').toLowerCase();
+  let path = pathname;
+  try {
+    path = decodeURI(pathname);
+  } catch {
+    // The router matches a malformed path as it is written.
+  }
+  path = path.replace(/\/+$/, '').toLowerCase();
   return path === '' || path === '/contact';
 }
 

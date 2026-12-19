@@ -1,4 +1,5 @@
 import { waitFor } from '@testing-library/react';
+import { matchRoutes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import indexHtml from '../../../index.html?raw';
 import type { Theme, ThemeMode } from '../theme';
@@ -75,7 +76,11 @@ describe('theme startup', () => {
     ['/contact/', 'dark', false, 'dark', 'light'],
     ['/CONTACT', 'dark', false, 'dark', 'light'],
     ['/Contact/', 'system', true, 'system', 'light'],
+    ['/%63ontact', 'dark', false, 'dark', 'light'],
+    ['/%43ONTAC%54/', 'system', true, 'system', 'light'],
     ['/contacts', 'dark', false, 'dark', 'dark'],
+    ['/contact%2F', 'dark', false, 'dark', 'dark'],
+    ['/%63ontact%', 'dark', false, 'dark', 'dark'],
     ['/login/', 'dark', false, 'dark', 'dark'],
   ])('agrees for path %s, stored mode %s and OS dark %s', async (path, stored, osDark, mode, theme) => {
     window.history.replaceState(null, '', path);
@@ -92,6 +97,24 @@ describe('theme startup', () => {
     expect(themeModule.getThemeMode()).toBe(mode);
     expect(themeModule.getTheme()).toBe(theme);
     expectTheme(theme);
+  });
+
+  it.each([
+    '/', '/contact', '/contact//', '/CONTACT', '/%63ontact', '/%43ontact/', '/contact%2F', '/contact%20',
+    '/%2563ontact', '/%63ontact%', '/contact/team', '/contacts', '/login',
+  ])('starts %s in light exactly when the router shows a public page there', async (path) => {
+    const isPublic = matchRoutes([{ path: '/' }, { path: '/contact' }], path) !== null;
+    vi.spyOn(console, 'warn').mockImplementation(() => {}); // the router warns about a malformed path
+    window.history.replaceState(null, '', path);
+    window.localStorage.setItem(storageKey, 'dark');
+
+    runBoot();
+    expectTheme(isPublic ? 'light' : 'dark');
+
+    document.documentElement.removeAttribute('data-theme');
+    const { startThemeSync } = await import('../theme');
+    stopSync = startThemeSync();
+    expectTheme(isPublic ? 'light' : 'dark');
   });
 
   it('follows System when storage throws and can still switch in memory', async () => {

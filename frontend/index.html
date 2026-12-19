@@ -7,7 +7,9 @@
       (() => {
         let mode;
         try { mode = localStorage.getItem('gt-theme'); } catch {}
-        const path = location.pathname.replace(/\/+$/, '').toLowerCase();
+        let path = location.pathname;
+        try { path = decodeURI(path); } catch {}
+        path = path.replace(/\/+$/, '').toLowerCase();
         const theme = path === '' || path === '/contact' ? 'light'
           : mode === 'light' || mode === 'dark' ? mode
           : window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
