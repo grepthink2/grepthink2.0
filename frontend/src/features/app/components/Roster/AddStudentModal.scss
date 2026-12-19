@@ -50,7 +50,7 @@
 
     &:hover {
       color: var(--gt-text-primary);
-      background: var(--gt-canvas);
+      background: var(--gt-fill-quiet);
     }
   }
 
@@ -101,7 +101,7 @@
     }
 
     &--error {
-      border-color: var(--gt-error);
+      border-color: var(--gt-error-icon);
 
       &:focus {
         box-shadow: 0 0 0 2px var(--gt-error-soft);
@@ -156,7 +156,7 @@
       color: var(--gt-text-primary);
 
       &:hover:not(:disabled) {
-        background: var(--gt-canvas);
+        background: var(--gt-fill-quiet);
       }
     }
 

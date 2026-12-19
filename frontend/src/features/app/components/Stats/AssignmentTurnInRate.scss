@@ -8,6 +8,7 @@ $bar-orange: #e6a817;
 .turn-in-card {
   background: var(--gt-canvas);
   border-radius: $border-radius-md;
+  box-shadow: var(--gt-shadow-edge);
   padding: $spacing-lg;
 }
 

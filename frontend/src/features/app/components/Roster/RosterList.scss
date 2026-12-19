@@ -391,7 +391,7 @@ $gt-not-reg-text:     var(--gt-text-tertiary);
     @include gt-transition(background-color);
 
     &:hover {
-      background: var(--gt-canvas);
+      background: var(--gt-fill-quiet);
     }
 
     &--danger {

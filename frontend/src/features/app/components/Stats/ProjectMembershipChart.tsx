@@ -86,7 +86,16 @@ const ProjectMembershipChart: React.FC<ProjectMembershipChartProps> = ({
 
       <div className="pie-charts__chart-wrapper">
         <PieChart width={200} height={200}>
-          <Pie data={chartData} cx={100} cy={100} outerRadius={90} dataKey="value" labelLine={false}>
+          {/* The gaps between slices are the card's own colour; Recharts draws them white otherwise. */}
+          <Pie
+            data={chartData}
+            cx={100}
+            cy={100}
+            outerRadius={90}
+            dataKey="value"
+            labelLine={false}
+            stroke="var(--gt-surface)"
+          >
             {chartData.map((entry, idx) => (
               <Cell key={idx} fill={entry.color} />
             ))}

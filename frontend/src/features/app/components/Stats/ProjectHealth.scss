@@ -28,6 +28,7 @@ $health-orange-light: var(--gt-warning-soft);
 .project-health__container {
   background-color: var(--gt-canvas);
   border-radius: $border-radius-md;
+  box-shadow: var(--gt-shadow-edge);
   padding: $spacing-md;
   display: flex;
   flex-direction: column;
@@ -166,6 +167,7 @@ $health-orange-light: var(--gt-warning-soft);
 .project-health__coming-soon {
   background-color: var(--gt-canvas);
   border-radius: $border-radius-md;
+  box-shadow: var(--gt-shadow-edge);
   padding: $spacing-md;
   min-height: 80px;
   display: flex;

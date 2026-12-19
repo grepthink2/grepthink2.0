@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import PieCharts from '../PieCharts';
 import type { ClassStatus, GrepthinkStatus, UiStudent } from '../rosterTypes';
 
@@ -51,5 +51,20 @@ describe('PieCharts colours', () => {
       Registered: 'var(--gt-chart-1)',
       'Not Registered': 'var(--gt-chart-context)',
     });
+  });
+
+  it("separates the slices with the card's surface, not Recharts' own white", async () => {
+    const { container } = render(
+      <PieCharts
+        students={[student('enrolled', 'registered'), student('waitlisted', 'not_registered')]}
+      />,
+    );
+
+    // Two slices in each of the two charts.
+    await waitFor(() => expect(container.querySelectorAll('.recharts-sector')).toHaveLength(4));
+    const strokes = Array.from(container.querySelectorAll('.recharts-sector')).map((s) =>
+      s.getAttribute('stroke'),
+    );
+    expect(new Set(strokes)).toEqual(new Set(['var(--gt-surface)']));
   });
 });

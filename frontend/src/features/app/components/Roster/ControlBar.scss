@@ -118,7 +118,7 @@
     @include gt-transition(background-color);
 
     &:hover {
-      background: var(--gt-canvas);
+      background: var(--gt-fill-quiet);
     }
 
     &--active {
@@ -168,7 +168,7 @@
       border-color: var(--gt-border);
 
       &:hover {
-        background-color: var(--gt-canvas);
+        background-color: var(--gt-fill-quiet);
       }
     }
 
@@ -178,7 +178,7 @@
       border-color: var(--gt-border);
 
       &:hover {
-        background-color: var(--gt-canvas);
+        background-color: var(--gt-fill-quiet);
       }
     }
   }
@@ -190,8 +190,9 @@
     min-width: 20px;
     height: 20px;
     padding: 0 5px;
-    // Sits on the green invite button: a quarter of its label colour.
-    background-color: color-mix(in srgb, var(--gt-on-primary) 25%, transparent);
+    // Sits on the green invite button, a step lighter than it in both themes: in dark the count is
+    // dark ink, which a tint of its own colour would hide.
+    background-color: color-mix(in srgb, var(--gt-on-fill) 25%, transparent);
     border-radius: 10px;
     font-size: $font-size-sm;
     font-weight: $font-weight-semibold;
