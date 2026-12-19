@@ -10,7 +10,7 @@
         let path = location.pathname;
         try { path = decodeURI(path); } catch {}
         path = path.replace(/\/+$/, '').toLowerCase();
-        const theme = path === '' || path === '/contact' ? 'light'
+        const theme = /^(\/contact|\/projects(\/[^/]+)?)?$/.test(path) ? 'light'
           : mode === 'light' || mode === 'dark' ? mode
           : window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = theme;

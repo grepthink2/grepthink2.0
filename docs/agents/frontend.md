@@ -107,10 +107,11 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   The boot script in `index.html` resolves `localStorage['gt-theme']` before styles load and sets
   `data-theme` on `<html>` and the `theme-color` meta tag. `startThemeSync()` keeps both current
   when the system setting or another tab changes. The theme blocks set `color-scheme` for native controls.
-- **The landing and contact pages stay light.** Their roots carry `data-theme="light"` and both
+- **The landing, contact and showcase pages stay light.** Their roots carry `data-theme="light"` and the
   pages call `useForceLightTheme()` to hold `<html>` at light while mounted, so portaled dialogs and
-  popovers also stay light. On exit the module restores the resolved theme. All other routes,
-  including login and sign-up, follow the preference.
+  popovers also stay light. On exit the module restores the resolved theme. Their paths are also in the
+  boot script (`index.html`) and in `lib/theme.ts`, so a new public page that stays light goes in both.
+  All other routes, including login and sign-up, follow the preference.
 
 ## The design system, built from the kit
 

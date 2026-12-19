@@ -7,6 +7,7 @@ import { Modal } from '@/components/Modal/Modal';
 import { THEME_STORAGE_KEY, getThemeMode, setThemeMode, useForceLightTheme } from '@/lib/theme';
 import LandingPage from '../LandingPage';
 import ContactPage from '../ContactPage';
+import ShowcasePage from '../showcase/ShowcasePage';
 
 // Use the default modal tone to exercise the page's theme through a portal.
 vi.mock('../components/Header', () => ({
@@ -36,6 +37,7 @@ afterEach(() => {
 it.each([
   ['/', LandingPage],
   ['/contact', ContactPage],
+  ['/projects', ShowcasePage],
 ] as const)('keeps a dialog on %s in the light theme', async (path, Page) => {
   setThemeMode('dark');
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
@@ -66,6 +68,8 @@ it.each([
   ['/contact', 'light'],
   ['/contact/', 'light'],
   ['/', 'light'],
+  ['/projects', 'light'],
+  ['/projects/dell-lcbot', 'light'],
   ['/login', 'dark'],
 ] as const)('ending the light hold at %s leaves the theme %s', (path, theme) => {
   setThemeMode('dark');

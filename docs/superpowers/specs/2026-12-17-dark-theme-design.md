@@ -613,3 +613,7 @@ Re-run on `beta` at `2a023cb6` on 2026-12-17, from `frontend/src`, over the file
     1.15:1 in dark, where `--gt-surface-muted` is 1.08:1.
   - `/app/settings` opens Settings on Profile. On `beta` the bare address went to Home, so §10's "keeps" was wrong.
   - The boot script and `lib/theme.ts` match `/contact` in any letter case and percent-encoded, as the router does.
+- **2026-12-19, J. The project showcase stays light.** `/projects` and `/projects/<project>` reached `beta` during the
+  build. They are marketing pages with fixed light colours, so they follow the landing and contact pages (§10): the
+  page calls `useForceLightTheme()` and carries `data-theme="light"`, and the boot script and `lib/theme.ts` know both
+  paths. Without it, a reader with Dark selected got dark cards with near-black titles on a white page.

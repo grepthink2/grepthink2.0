@@ -102,8 +102,10 @@ describe('theme startup', () => {
   it.each([
     '/', '/contact', '/contact//', '/CONTACT', '/%63ontact', '/%43ontact/', '/contact%2F', '/contact%20',
     '/%2563ontact', '/%63ontact%', '/contact/team', '/contacts', '/login',
+    '/projects', '/PROJECTS/', '/%70rojects', '/projects/dell-lcbot', '/projects/dell-lcbot/', '/projects/a%2Fb',
+    '/projects/dell-lcbot/team', '/projects%2Fdell-lcbot', '/projectsboard', '/app/projects', '/app/projects/7',
   ])('starts %s in light exactly when the router shows a public page there', async (path) => {
-    const isPublic = matchRoutes([{ path: '/' }, { path: '/contact' }], path) !== null;
+    const isPublic = matchRoutes(['/', '/contact', '/projects', '/projects/:slug'].map((route) => ({ path: route })), path) !== null;
     vi.spyOn(console, 'warn').mockImplementation(() => {}); // the router warns about a malformed path
     window.history.replaceState(null, '', path);
     window.localStorage.setItem(storageKey, 'dark');

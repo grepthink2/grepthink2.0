@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from '
 import { Select } from '@components/Select/Select';
 import { TabPanel, Tabs } from '@components/Tabs/Tabs';
 import { lazyModal } from '@/lib/lazyModal';
+import { useForceLightTheme } from '@/lib/theme';
 import ClosingBand from '../components/ClosingBand';
 import Footer from '../components/Footer';
 import Header from '../components/Header';
@@ -25,6 +26,7 @@ const INSTITUTION_OPTIONS = INSTITUTIONS.map(({ id, name }) => ({ value: id, lab
  * picks the Student tab, and a slug opens that project's dialog over the tab it belongs to.
  */
 const ShowcasePage: React.FC = () => {
+  useForceLightTheme();
   const { slug } = useParams();
   const [searchParams] = useSearchParams();
   const location = useLocation();
@@ -51,7 +53,7 @@ const ShowcasePage: React.FC = () => {
   const lists = KINDS.map(({ value, label }) => ({ value, label, projects: projectsFor(institution, value) }));
 
   return (
-    <div className="showcase">
+    <div className="showcase" data-theme="light">
       <Header />
 
       <main>
