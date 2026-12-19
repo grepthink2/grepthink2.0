@@ -20,7 +20,7 @@ from postgrest.exceptions import APIError
 from app.assignments import deadlines
 from app.tas import controller as tas
 from app.tas import review_slots
-from tests.conftest import make_token
+from tests.conftest import header_for
 from tests.fake_supabase import FakeSupabase
 from tests.review_slot_support import book_function, release_function
 
@@ -162,23 +162,9 @@ def db(monkeypatch):
     return fake
 
 
-@pytest.fixture
-def clock(monkeypatch):
-    """Move the clock the slot rules read (``deadlines.now_utc``)."""
-
-    def set_now(value: datetime) -> None:
-        monkeypatch.setattr(deadlines, "now_utc", lambda: value)
-
-    return set_now
-
-
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
-
 def _rpc_params(db) -> dict:
     """The params of the last call, which must be the booking function's."""
-    assert db.queries[-1]["op"] == "rpc", _trace(db)
+    assert db.queries[-1]["op"] == "rpc", db.trace()
     [params] = db.queries[-1]["filters"]
     return params
 
@@ -209,7 +195,7 @@ def test_a_product_owner_books_a_free_slot_while_signups_are_open(db):
     params = _rpc_params(db)
     assert params == {"p_slot": SLOT_A, "p_project": P1, "p_actor": PO1}
     assert {type(value) for value in params.values()} == {str}
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
 
 def test_moving_frees_the_old_slot_and_drops_the_review_ta(db):
@@ -223,7 +209,7 @@ def test_moving_frees_the_old_slot_and_drops_the_review_ta(db):
     held = _held(db)
     assert held[SLOT_A] is None and held[SLOT_B] == P1 and db.rows("project_review_tas") == []
     assert _project(db, P1)["final_review_at"] == SLOT_B_START
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
 
 @pytest.mark.parametrize(
@@ -240,7 +226,7 @@ def test_a_first_booking_keeps_the_review_ta(db, old_time):
     assert out["status"] == "booked"
     assert _review_tas(db) == [(P1, TA2)]
     assert _project(db, P1)["final_review_at"] == SLOT_A_START
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
 
 def test_a_taken_slot_is_409(db):
@@ -252,7 +238,7 @@ def test_a_taken_slot_is_409(db):
 
     assert (exc.value.status_code, exc.value.detail) == (409, SLOT_TAKEN)
     assert _held(db)[SLOT_A] == P1 and _project(db, P2)["final_review_at"] is None
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
 
 def test_one_team_booking_two_slots_at_once_is_409(db):
@@ -273,7 +259,7 @@ def test_one_team_booking_two_slots_at_once_is_409(db):
         review_slots.book_review_slot(PO1, SLOT_A, P1)
 
     assert (exc.value.status_code, exc.value.detail) == (409, SLOT_TAKEN)
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
 
 def test_a_slot_from_another_class_is_404(db):
@@ -282,9 +268,9 @@ def test_a_slot_from_another_class_is_404(db):
 
     assert (exc.value.status_code, exc.value.detail) == (404, SLOT_NOT_FOUND)
     # Refused before the booking function: nothing is written, through it or otherwise.
-    assert {q["op"] for q in db.queries} == {"select"}, _trace(db)
+    assert {q["op"] for q in db.queries} == {"select"}, db.trace()
     assert _held(db)[SLOT_ELSEWHERE] is None and _project(db, P1)["final_review_at"] is None
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
 
 def test_a_slot_deleted_just_before_the_booking_is_404(db):
@@ -303,7 +289,7 @@ def test_a_slot_deleted_just_before_the_booking_is_404(db):
 
     assert (exc.value.status_code, exc.value.detail) == (404, SLOT_NOT_FOUND)
     assert _project(db, P1)["final_review_at"] is None
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
 
 def test_closed_signups_stop_the_product_owner_not_the_instructor(db):
@@ -312,7 +298,7 @@ def test_closed_signups_stop_the_product_owner_not_the_instructor(db):
     with pytest.raises(HTTPException) as exc:
         review_slots.book_review_slot(PO1, SLOT_A, P1)
     assert (exc.value.status_code, exc.value.detail) == (403, "Sign-ups aren't open.")
-    assert "rpc" not in {q["op"] for q in db.queries}, _trace(db)
+    assert "rpc" not in {q["op"] for q in db.queries}, db.trace()
 
     # The instructor places any team, any time, naming it in the request.
     db.reset_counter()
@@ -321,7 +307,7 @@ def test_closed_signups_stop_the_product_owner_not_the_instructor(db):
     assert out == {"status": "booked", "slot_id": SLOT_A, "starts_at": SLOT_A_START}
     assert _rpc_params(db) == {"p_slot": SLOT_A, "p_project": P2, "p_actor": INSTR}
     assert _held(db)[SLOT_A] == P2 and _project(db, P2)["final_review_at"] == SLOT_A_START
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
 
 # --------------------------------------------------------------- releasing
@@ -339,7 +325,7 @@ def test_a_product_owner_releases_the_team_slot_while_signups_are_open(db):
     assert db.rows("project_review_tas") == []
     params = _rpc_params(db)
     assert params == {"p_project": P1} and type(params["p_project"]) is str
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
 
 
 def test_the_instructor_releases_a_team_while_signups_are_closed(db):
@@ -351,7 +337,7 @@ def test_the_instructor_releases_a_team_while_signups_are_closed(db):
 
     assert out == {"released": True}
     assert _held(db)[SLOT_A] is None and _project(db, P1)["final_review_at"] is None
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
 
 
 def test_releasing_a_team_that_holds_no_slot_releases_nothing(db):
@@ -360,7 +346,7 @@ def test_releasing_a_team_that_holds_no_slot_releases_nothing(db):
     # The function answers a bare false, which must not become a truthy or empty value.
     assert out == {"released": False}
     assert db.queries[-1]["table"] == "rpc:release_final_review_slot"
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
 
 
 # -------------------------------------------------------------- past times
@@ -389,7 +375,7 @@ def test_a_product_owner_cannot_move_or_release_once_the_team_time_has_passed(
 
     assert (exc.value.status_code, exc.value.detail) == (403, TIME_PASSED)
     # Refused before the booking functions: the team keeps its slot, its time and its Review TA.
-    assert {q["op"] for q in db.queries} == {"select"}, _trace(db)
+    assert {q["op"] for q in db.queries} == {"select"}, db.trace()
     assert _held(db) == {SLOT_A: P1, SLOT_B: None, SLOT_ELSEWHERE: None}
     assert _project(db, P1)["final_review_at"] == SLOT_A_START
     assert _review_tas(db) == [(P1, TA2)]
@@ -405,7 +391,7 @@ def test_a_product_owner_cannot_book_a_slot_that_has_started(db, clock, now):
         review_slots.book_review_slot(PO2, SLOT_A, P2)
 
     assert (exc.value.status_code, exc.value.detail) == (409, SLOT_STARTED)
-    assert {q["op"] for q in db.queries} == {"select"}, _trace(db)
+    assert {q["op"] for q in db.queries} == {"select"}, db.trace()
     assert _held(db)[SLOT_A] is None and _project(db, P2)["final_review_at"] is None
     # A slot that hasn't started is still theirs to book.
     assert review_slots.book_review_slot(PO2, SLOT_B, P2)["status"] == "booked"
@@ -419,7 +405,7 @@ def test_a_time_set_before_slots_existed_also_counts_once_it_has_passed(db):
         review_slots.book_review_slot(PO1, SLOT_A, P1)
 
     assert (exc.value.status_code, exc.value.detail) == (403, TIME_PASSED)
-    assert {q["op"] for q in db.queries} == {"select"}, _trace(db)
+    assert {q["op"] for q in db.queries} == {"select"}, db.trace()
     assert _project(db, P1)["final_review_at"] == "2026-07-22T20:00:00+00:00"
 
 
@@ -460,7 +446,7 @@ def test_creating_slots_skips_times_that_already_exist(db):
         (CLASS, "2026-12-08T18:00:00+00:00", INSTR),
     ]
     assert [q["op"] for q in db.queries].count("upsert") == 1
-    assert db.executes <= 2, _trace(db)
+    assert db.executes <= 2, db.trace()
 
 
 def test_a_booked_slot_cannot_be_deleted(db):
@@ -474,7 +460,7 @@ def test_a_booked_slot_cannot_be_deleted(db):
     db.reset_counter()
     assert review_slots.delete_review_slot(INSTR, UUID(SLOT_B)) is None
     assert SLOT_B not in _held(db)
-    assert db.executes <= 2, _trace(db)
+    assert db.executes <= 2, db.trace()
 
 
 def test_a_slot_booked_while_it_is_being_deleted_is_kept(db, monkeypatch):
@@ -550,7 +536,7 @@ def test_students_see_every_slot_and_their_own_details_once_booked(db):
         "unbooked_teams": [],
         "review_zoom_url": None,
     }
-    assert db.executes <= 6, _trace(db)
+    assert db.executes <= 6, db.trace()
 
     # A member who is not the Product Owner, on a team with no slot: no time, no room, no names.
     other = review_slots.get_review_slots(M2, CLASS)["my_team"]
@@ -581,7 +567,7 @@ def test_staff_see_unbooked_teams_with_their_product_owner(db, viewer):
     assert out["review_zoom_url"] == ZOOM
     assert out["my_team"] is None
     assert [s["team"] for s in out["slots"]] == [{"project_id": P1, "name": "Team 1"}, None]
-    assert db.executes <= 6, _trace(db)
+    assert db.executes <= 6, db.trace()
 
 
 # ------------------------------------------------------------ Review TAs
@@ -597,7 +583,7 @@ def test_a_ta_cannot_sign_up_to_review_a_team_without_a_slot(db):
     )
     assert db.rows("project_review_tas") == []
     # Decided from the project read the other checks already make: no extra round trip.
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
 
     # Checked after the TA check: anyone else gets the answer they always got, and learns
     # nothing about whether the team has booked.
@@ -614,10 +600,6 @@ def test_a_ta_cannot_sign_up_to_review_a_team_without_a_slot(db):
 
 
 # ------------------------------------------------------------------ routes
-
-
-def _as(user_id: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {make_token(sub=user_id)}"}
 
 
 @pytest.mark.parametrize(
@@ -676,7 +658,7 @@ def test_each_slot_route_passes_the_caller_and_its_ids_to_the_controller(
         return returns
 
     monkeypatch.setattr(review_slots, name, controller)
-    res = getattr(client, method)(path, headers=_as(PO1), **kwargs)
+    res = getattr(client, method)(path, headers=header_for(sub=PO1), **kwargs)
 
     assert res.status_code == status, res.text
     if status == 204:
@@ -713,7 +695,9 @@ def test_creating_slots_takes_1_to_200_distinct_times_with_a_zone(
     )
 
     res = client.post(
-        f"/api/tas/classes/{CLASS}/review-slots", json={"starts_at": starts_at}, headers=_as(INSTR)
+        f"/api/tas/classes/{CLASS}/review-slots",
+        json={"starts_at": starts_at},
+        headers=header_for(sub=INSTR),
     )
 
     assert res.status_code == status, res.text
@@ -731,10 +715,12 @@ def test_creating_slots_takes_1_to_200_distinct_times_with_a_zone(
 )
 def test_a_start_time_must_be_a_whole_minute_that_utc_can_hold(client, db, start):
     res = client.post(
-        f"/api/tas/classes/{CLASS}/review-slots", json={"starts_at": [start]}, headers=_as(INSTR)
+        f"/api/tas/classes/{CLASS}/review-slots",
+        json={"starts_at": [start]},
+        headers=header_for(sub=INSTR),
     )
 
     assert res.status_code == 422, res.text
     # Refused by the request model: the controller never runs, so nothing is read or written.
-    assert db.queries == [], _trace(db)
+    assert db.queries == [], db.trace()
     assert len(db.rows("final_review_slots")) == 3

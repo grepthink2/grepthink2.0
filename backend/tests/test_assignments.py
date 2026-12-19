@@ -23,29 +23,30 @@ from app.core import authz
 from app.tsr import controller as tsr_controller
 from app.tsr.models import CreateTSRRequest
 from app.tsr.scrum_master import NOT_TSR_SCRUM_MASTER
+from tests.assignments_support import (
+    A_DRAFT,
+    A_FB,
+    A_TSR,
+    CLASS,
+    INSTR,
+    NOW_AFTER,
+    OTHER_INSTR,
+    OUTSIDER,
+    P1,
+    S1,
+    S2,
+    S3,
+    TA1,
+    profile,
+    published_tsr,
+    tsr_response,
+)
 from tests.conftest import ISTINYE_INSTITUTION, header_for
 from tests.fake_supabase import FakeSupabase
 
-INSTR, OTHER_INSTR = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"
-TA1 = "00000000-0000-4000-8000-0000000000b1"
-S1, S2, S3, OUTSIDER = (
-    "00000000-0000-4000-8000-000000000001",
-    "00000000-0000-4000-8000-000000000002",
-    "00000000-0000-4000-8000-000000000003",
-    "00000000-0000-4000-8000-000000000009",
-)
-CLASS = "00000000-0000-4000-8000-0000000000c1"
-P1, P2, P3 = (
-    "00000000-0000-4000-8000-0000000000d1",
-    "00000000-0000-4000-8000-0000000000d2",
-    "00000000-0000-4000-8000-0000000000d3",
-)
-A_TSR, A_DRAFT, A_FB, A_FORM = (
-    "00000000-0000-4000-8000-0000000000e1",
-    "00000000-0000-4000-8000-0000000000e2",
-    "00000000-0000-4000-8000-0000000000e3",
-    "00000000-0000-4000-8000-0000000000e4",
-)
+P2 = "00000000-0000-4000-8000-0000000000d2"
+P3 = "00000000-0000-4000-8000-0000000000d3"
+A_FORM = "00000000-0000-4000-8000-0000000000e4"
 
 
 #: What ``tsr_submission_stats`` answers for each TSR; A_DRAFT has no row.
@@ -78,20 +79,6 @@ def _tsr_submission_stats(params: dict) -> list[dict]:
     ]
 
 
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
-
-def _profile(uid: str, first: str, role: str = "student") -> dict:
-    return {
-        "id": uid,
-        "email": f"{uid}@ucsc.edu",
-        "first_name": first,
-        "last_name": "X",
-        "role": role,
-    }
-
-
 @pytest.fixture
 def db(monkeypatch, fixed_school):
     """P1 (TA1) = {S1, S2}; P2 = {S3}; P3 has no members. S1 submitted TSRs about
@@ -102,13 +89,13 @@ def db(monkeypatch, fixed_school):
     08:00 UTC whatever the date's daylight-saving status in a real zone."""
     fake = FakeSupabase(
         profiles=[
-            _profile(INSTR, "Ina", "instructor"),
-            _profile(OTHER_INSTR, "Ivo", "instructor"),
-            _profile(TA1, "Tara"),
-            _profile(S1, "Sam"),
-            _profile(S2, "Sara"),
-            _profile(S3, "Sid"),
-            _profile(OUTSIDER, "Oz"),
+            profile(INSTR, "Ina", "instructor"),
+            profile(OTHER_INSTR, "Ivo", "instructor"),
+            profile(TA1, "Tara"),
+            profile(S1, "Sam"),
+            profile(S2, "Sara"),
+            profile(S3, "Sid"),
+            profile(OUTSIDER, "Oz"),
         ],
         classes=[{"id": CLASS, "created_by": INSTR, "institution_id": fixed_school["id"]}],
         class_enrollments=[
@@ -140,17 +127,7 @@ def db(monkeypatch, fixed_school):
             },
         ],
         assignments=[
-            {
-                "id": A_TSR,
-                "class_id": CLASS,
-                "Title": "TSR 1",
-                "assignment_type": "tsr",
-                "status": "publish",
-                "open_date": "2026-01-01",
-                "close_date": "2026-01-08",
-                "due_at": "2026-01-09T08:00:00+00:00",
-                "created_at": "2026-01-01T00:00:00+00:00",
-            },
+            published_tsr(),
             {
                 "id": A_DRAFT,
                 "class_id": CLASS,
@@ -186,36 +163,18 @@ def db(monkeypatch, fixed_school):
             },
         ],
         TSRs=[
-            {
-                "id": "t-old",
-                "assignment_id": A_TSR,
-                "project_id": P1,
-                "evaluator_id": S1,
-                "evaluatee_id": S2,
-                "percent_contribution": 40,
-                "positive_feedback": "old",
-                "constructive_feedback": None,
-                "scrum_master_tickets": None,
-                "scrum_master_assessment": None,
-                "scrum_master_notes": None,
-                "created_at": "2026-01-02T00:00:00+00:00",
-                "updated_at": "2026-01-02T00:00:00+00:00",
-            },
-            {
-                "id": "t-new",
-                "assignment_id": A_TSR,
-                "project_id": P1,
-                "evaluator_id": S1,
-                "evaluatee_id": S2,
-                "percent_contribution": 50,
-                "positive_feedback": "new",
-                "constructive_feedback": "c",
-                "scrum_master_tickets": None,
-                "scrum_master_assessment": None,
-                "scrum_master_notes": None,
-                "created_at": "2026-01-03T00:00:00+00:00",
-                "updated_at": "2026-01-03T00:00:00+00:00",
-            },
+            tsr_response(
+                "t-old",
+                "2026-01-02T00:00:00+00:00",
+                percent_contribution=40,
+                positive_feedback="old",
+            ),
+            tsr_response(
+                "t-new",
+                "2026-01-03T00:00:00+00:00",
+                positive_feedback="new",
+                constructive_feedback="c",
+            ),
             {
                 "id": "t-s2",
                 "assignment_id": A_TSR,
@@ -297,10 +256,10 @@ def test_instructor_list_has_stats_and_is_bounded(db):
     calls = [q for q in db.queries if q["table"] == "rpc:tsr_submission_stats"]
     assert len(calls) == 1
     assert set(calls[0]["filters"][0]["p_assignment_ids"]) == {A_TSR, A_DRAFT}
-    assert not [q for q in db.queries if q["table"] in ("TSRs", "projects")], _trace(db)
+    assert not [q for q in db.queries if q["table"] in ("TSRs", "projects")], db.trace()
     # the class, the enrollment and the assignments, then the stats function and the two
     # feedback reads
-    assert db.executes <= 6, _trace(db)
+    assert db.executes <= 6, db.trace()
 
 
 def test_a_class_without_tsrs_calls_no_stats_function(db):
@@ -309,7 +268,7 @@ def test_a_class_without_tsrs_calls_no_stats_function(db):
     ]
     db.reset_counter()
     assignments.get_assignments_for_class(INSTR, CLASS)
-    assert not [q for q in db.queries if q["table"] == "rpc:tsr_submission_stats"], _trace(db)
+    assert not [q for q in db.queries if q["table"] == "rpc:tsr_submission_stats"], db.trace()
 
 
 def test_stat_keys_are_absent_when_a_type_has_no_assignments(db):
@@ -323,7 +282,7 @@ def test_student_list_is_published_only_and_bounded(db):
     out = assignments.get_assignments_for_class(S1, CLASS)
     assert [a["id"] for a in out] == [A_FORM, A_FB, A_TSR]
     assert all("teams_total" not in a and "feedback_total" not in a for a in out)
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
 
 
 def test_list_access_rules(db):
@@ -367,7 +326,7 @@ def test_evaluator_edit_returns_the_entry_with_its_project_and_is_bounded(db, cl
     assert next(r for r in db.rows("TSRs") if r["id"] == "t-new")["percent_contribution"] == 60
     # the TSR (its project, class and assignment window embedded), the update (both people
     # embedded) and the tsr_updated event write
-    assert db.executes == 3, _trace(db)
+    assert db.executes == 3, db.trace()
 
 
 def test_the_instructor_edits_any_tsr_entry_and_the_event_says_so(db):
@@ -375,7 +334,7 @@ def test_the_instructor_edits_any_tsr_entry_and_the_event_says_so(db):
     assert next(r for r in db.rows("TSRs") if r["id"] == "t-s2")["positive_feedback"] == "edited"
     # the TSR (its project, class and assignment window embedded), the update (both people
     # embedded) and the event; the instructor's edit checks no window
-    assert db.executes == 3, _trace(db)
+    assert db.executes == 3, db.trace()
     # One event, by the instructor: analytics tells staff corrections from evaluator edits by actor.
     (event,) = db.rows("events")
     assert {k: event[k] for k in ("kind", "actor_id", "class_id", "project_id", "meta")} == {
@@ -393,12 +352,12 @@ def test_an_evaluators_scrum_master_answers_follow_the_tsrs_scrum_master(db, clo
     db.reset_counter()
     entry = assignments.update_tsr_entry(S2, A_TSR, "t-s2", scrum_master_notes="ran standups")
     assert entry["scrum_master_notes"] == "ran standups"
-    assert db.executes == 3, _trace(db)
+    assert db.executes == 3, db.trace()
     db.reset_counter()
     with pytest.raises(HTTPException) as exc:
         assignments.update_tsr_entry(S1, A_TSR, "t-new", scrum_master_notes="")
     assert (exc.value.status_code, exc.value.detail) == (403, NOT_TSR_SCRUM_MASTER)
-    assert _trace(db) == ["TSRs:select"]
+    assert db.trace() == ["TSRs:select"]
     assert next(r for r in db.rows("TSRs") if r["id"] == "t-new")["scrum_master_notes"] is None
 
 
@@ -482,7 +441,7 @@ def test_instructor_overview_shape_and_budget(db):
     assert by_id["t-new"]["evaluatee_name"] == "Sara X"
     # P1: both members submitted; P2: S3 did not; P3 has no members, so no key.
     assert out["non_submitters_by_project"] == {P1: [], P2: [{"id": S3, "name": "Sid X"}]}
-    assert db.executes <= 6, _trace(db)
+    assert db.executes <= 6, db.trace()
 
 
 def test_ta_overview_is_scoped_to_assigned_teams(db):
@@ -490,7 +449,7 @@ def test_ta_overview_is_scoped_to_assigned_teams(db):
     assert out["projects"] == [{"id": P1, "name": "Alpha", "scrum_master_id": S2}]
     assert {e["project_id"] for e in out["entries"]} == {P1}
     assert set(out["non_submitters_by_project"]) == {P1}
-    assert db.executes <= 6, _trace(db)
+    assert db.executes <= 6, db.trace()
 
 
 def test_the_overview_names_the_scrum_master_each_tsr_opened_with(db):
@@ -498,7 +457,7 @@ def test_the_overview_names_the_scrum_master_each_tsr_opened_with(db):
     db.reset_counter()
     out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
     assert {p["id"]: p["scrum_master_id"] for p in out["projects"]} == {P1: S2, P2: None, P3: None}
-    assert db.executes <= 6, _trace(db)
+    assert db.executes <= 6, db.trace()
 
 
 def _join(db, project: str, user: str, at: str) -> None:
@@ -598,7 +557,7 @@ def test_feedback_overview_shape_and_budget(db):
         {"id": S3, "name": "Sid X"},
         {"id": TA1, "name": "Tara X"},
     ]
-    assert db.executes <= 5, _trace(db)
+    assert db.executes <= 5, db.trace()
 
 
 def test_feedback_submission_timestamp_is_timezone_aware(db, clock):
@@ -608,7 +567,7 @@ def test_feedback_submission_timestamp_is_timezone_aware(db, clock):
     assert row["updated_at"] == "2026-03-05T07:00:00+00:00"  # the clock is deadlines.now_utc
     # the assignment (class embedded), the enrollment, the upsert and the event; the school's
     # zone comes from the in-process institutions cache
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
 
 # ----------------------------------------------------------- my submissions
@@ -620,7 +579,7 @@ def test_my_submissions_lists_only_the_callers_rows(db):
         "tsrs": [{"assignment_id": A_TSR, "project_id": P1}],
         "feedback_assignment_ids": [A_FB],
     }
-    assert db.executes <= 5, _trace(db)
+    assert db.executes <= 5, db.trace()
     assert assignments.get_my_submissions(S3, CLASS) == {"tsrs": [], "feedback_assignment_ids": []}
 
 
@@ -695,7 +654,7 @@ def test_a_form_has_no_teams_and_three_reads(teams_db):
     teams_db.reset_counter()
     out = assignments.get_assignment(S1, A_FB)
     assert out["teams"] == [] and out["assignment_type"] == "feedback"
-    assert _trace(teams_db) == [
+    assert teams_db.trace() == [
         "assignments:select",
         "classes:select",
         "class_enrollments:select",
@@ -705,7 +664,7 @@ def test_a_form_has_no_teams_and_three_reads(teams_db):
 def test_a_tsr_takes_at_most_five_requests(teams_db):
     teams_db.reset_counter()
     assignments.get_assignment(S1, A_TSR)
-    assert teams_db.executes == 5, _trace(teams_db)
+    assert teams_db.executes == 5, teams_db.trace()
 
 
 def test_each_team_names_the_scrum_master_its_tsr_opened_with(teams_db):
@@ -759,15 +718,6 @@ def test_the_route_answers_the_assignment(teams_db, client):
 
 # TSR 1 due 2026-01-08 → due_at 01-09 08:00 UTC
 NOW_BEFORE = dt.datetime(2026, 1, 5, 12, 0, tzinfo=dt.UTC)
-NOW_AFTER = dt.datetime(2026, 1, 10, 12, 0, tzinfo=dt.UTC)
-
-
-@pytest.fixture
-def clock(monkeypatch):
-    def set_now(value):
-        monkeypatch.setattr(deadlines, "now_utc", lambda: value)
-
-    return set_now
 
 
 def test_create_assignment_derives_due_at_in_the_schools_zone(db, clock):
@@ -819,7 +769,7 @@ def test_late_window_after_the_deadline_is_recorded_as_a_reopening(db, clock):
     # assignment, class, update, event; then the recipients (enrollments, TSR rows) and the
     # notification insert; then the TSR entries a TSR assignment's response carries (TSR rows,
     # profiles), which update_assignment read before deadlines existed
-    assert db.executes <= 9, _trace(db)
+    assert db.executes <= 9, db.trace()
 
 
 def test_the_editors_save_after_the_deadline_sets_the_late_window(db, clock):
@@ -841,7 +791,7 @@ def test_the_editors_save_after_the_deadline_sets_the_late_window(db, clock):
     assert [e["kind"] for e in db.rows("events")] == ["assignment_reopened"]
     # as above: assignment, class, update, event, recipients (enrollments, TSR rows), the
     # notification insert, then the response's TSR entries (TSR rows, profiles)
-    assert db.executes <= 9, _trace(db)
+    assert db.executes <= 9, db.trace()
 
 
 def test_a_late_window_set_before_the_deadline_is_not_after_it(db, clock):
@@ -1046,7 +996,7 @@ def test_tsr_submission_inside_the_window_is_recorded_as_an_event(db, clock):
     assert (db.rows("events")[0]["project_id"], db.rows("events")[0]["class_id"]) == (P1, CLASS)
     # the project (class embedded), the enrollment, the assignment, the existing-row lookup,
     # the insert and the event
-    assert db.executes <= 6, _trace(db)
+    assert db.executes <= 6, db.trace()
 
 
 def test_tsr_submission_after_the_deadline_without_a_late_window_is_refused(db, clock):
@@ -1147,7 +1097,7 @@ def test_a_submitter_off_the_team_is_refused(db, clock):
     with pytest.raises(HTTPException) as exc:
         tsr_controller.create_tsr(S3, _tsr_request(S1))  # S3 is enrolled, on P2
     assert (exc.value.status_code, exc.value.detail) == (403, authz.NOT_PROJECT_MEMBER)
-    assert _trace(db) == ["projects:select", "class_enrollments:select"]
+    assert db.trace() == ["projects:select", "class_enrollments:select"]
 
 
 def test_a_review_of_someone_off_the_team_is_refused(db, clock):
@@ -1219,7 +1169,7 @@ def test_a_tsr_with_scrum_master_answers_keeps_its_six_requests(db, clock):
     db.reset_counter()
     tsr_controller.create_tsr(S2, _tsr_request(S1).model_copy(update={"scrum_master_notes": "n"}))
     # The team's members and terms come embedded in the project read.
-    assert _trace(db) == [
+    assert db.trace() == [
         "projects:select",
         "class_enrollments:select",
         "assignments:select",
@@ -1236,7 +1186,7 @@ def test_student_edit_of_a_tsr_entry_after_close_is_refused_but_the_instructor_m
     assert (exc.value.status_code, exc.value.detail) == (403, assignments.ASSIGNMENT_CLOSED)
     assert next(r for r in db.rows("TSRs") if r["id"] == "t-new")["percent_contribution"] == 50
     # Refused from the window embedded in the TSR read, before any write.
-    assert _trace(db) == ["TSRs:select"]
+    assert db.trace() == ["TSRs:select"]
     entry = assignments.update_tsr_entry(INSTR, A_TSR, "t-new", percent_contribution=40)
     assert entry["percent_contribution"] == 40
     assert [e["kind"] for e in db.rows("events")] == ["tsr_updated"]
@@ -1251,7 +1201,7 @@ def test_an_evaluator_edit_fails_closed_when_its_assignment_is_gone(db):
     assert (exc.value.status_code, exc.value.detail) == (404, "Assignment not found")
     assert next(r for r in db.rows("TSRs") if r["id"] == "t-new")["percent_contribution"] == 50
     assert db.rows("events") == []
-    assert _trace(db) == ["TSRs:select"]  # the TSR's assignment embeds as nothing
+    assert db.trace() == ["TSRs:select"]  # the TSR's assignment embeds as nothing
 
 
 def test_tsr_entries_carry_their_timestamps(db):
