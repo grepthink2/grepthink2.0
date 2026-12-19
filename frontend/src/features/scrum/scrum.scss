@@ -118,7 +118,7 @@
   box-sizing: border-box;
   transition: border-color var(--gt-transition-fast), box-shadow var(--gt-transition-fast);
 }
-.gt-story:hover { box-shadow: var(--gt-shadow-hover); }
+.gt-story:hover { box-shadow: var(--gt-shadow-edge), var(--gt-shadow-hover); }
 .gt-story:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
 .gt-story--active {
   border-color: var(--gt-primary);
@@ -158,7 +158,7 @@
   box-sizing: border-box;
 }
 .gt-task--clickable { cursor: pointer; transition: box-shadow var(--gt-transition-fast); }
-.gt-task--clickable:hover { box-shadow: var(--gt-shadow-hover); }
+.gt-task--clickable:hover { box-shadow: var(--gt-shadow-edge), var(--gt-shadow-hover); }
 .gt-task--clickable:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
 .gt-task__top { display: flex; align-items: center; gap: 6px; }
 .gt-task__key { font-family: var(--gt-font-mono); font-size: 10.5px; font-weight: 500; color: var(--gt-text-secondary); }

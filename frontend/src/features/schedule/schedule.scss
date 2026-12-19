@@ -112,7 +112,7 @@
 
 /* ── States: loading, empty, error ───────────────────────── */
 .gt-sched__state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 28px 16px; text-align: center; }
-.gt-sched__state-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-bottom: 4px; border-radius: 50%; background: var(--gt-surface-sunken); color: var(--gt-text-tertiary); }
+.gt-sched__state-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-bottom: 4px; border-radius: 50%; background: var(--gt-fill-quiet); color: var(--gt-text-tertiary); }
 .gt-sched__state-title { margin: 0; font-size: 13.5px; font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
 .gt-sched__state--error .gt-sched__state-title { color: var(--gt-text-secondary); }
 .gt-sched__state-hint { margin: 0; max-width: 340px; font-size: 12px; line-height: var(--gt-leading-normal); color: var(--gt-text-tertiary); }

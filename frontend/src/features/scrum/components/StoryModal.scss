@@ -312,7 +312,7 @@
   // A backlog story's delete: a danger outline, so it never reads as the footer's main action.
   &__delete {
     padding: 6px 14px;
-    border: 1px solid var(--gt-error);
+    border: 1px solid var(--gt-error-icon);
     border-radius: var(--gt-radius-sm);
     background: var(--gt-surface-raised);
     font-family: $primary-font;

@@ -5,7 +5,7 @@
 .gt-series--2 { --series: var(--gt-chart-2); }
 .gt-series--3 { --series: var(--gt-chart-3); }
 .gt-series--4 { --series: var(--gt-chart-4); }
-.gt-series--gray { --series: var(--gt-chart-context); }
+.gt-series--gray { --series: var(--gt-chart-context-line); } // the previous range, only ever drawn as a thin line
 .gt-status--todo { --series: var(--gt-status-todo); }
 .gt-status--in_progress { --series: var(--gt-status-in-progress); }
 .gt-status--done { --series: var(--gt-status-done); }
@@ -168,7 +168,7 @@
   .gt-table__sort-icon { opacity: 0.35; }
   .gt-table__sort--active .gt-table__sort-icon { opacity: 1; color: var(--gt-primary-text); }
   .gt-table tbody th { font-weight: var(--gt-weight-medium); }
-  .gt-table__meter { width: 56px; height: 3px; border-radius: 2px; background: var(--gt-surface-sunken); overflow: hidden; flex-shrink: 0; }
+  .gt-table__meter { width: 56px; height: 3px; border-radius: 2px; background: var(--gt-fill-quiet); overflow: hidden; flex-shrink: 0; }
   // Codebase change: the meter stays under its figure, at the cell's right edge.
   .gt-table__meter { display: block; margin: 3px 0 0 auto; }
   .gt-table__meter-fill { display: block; height: 100%; background: var(--gt-primary); border-radius: 2px; }
