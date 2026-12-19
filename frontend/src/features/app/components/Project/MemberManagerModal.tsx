@@ -17,7 +17,7 @@ import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { MessageButton } from '@features/messages/components/MessageButton';
 
 /** Their role in this class (Student or TA), not the account role: an account that may create
- * classes can be a student or TA in this one. '' when an older backend leaves it out. */
+ * classes can be a student or TA in this one. */
 function classRoleLabel(student: ApiStudent): string {
   return student.enrollment_role ? CLASS_ROLE_LABELS[student.enrollment_role] : '';
 }
@@ -170,8 +170,6 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
   const filteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return classStudents.filter((s) => {
-      const studentId = s.id ?? (s as { user_id?: string }).user_id;
-      if (!studentId) return false;
       if (!q) return true;
       const email = (s.email ?? '').toLowerCase();
       const role = classRoleLabel(s).toLowerCase();
@@ -476,7 +474,7 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
                     </li>
                   ) : (
                     filteredStudents.map((s) => {
-                      const studentId = s.id ?? (s as { user_id?: string }).user_id ?? '';
+                      const studentId = s.id;
                       const name = emailToDisplayName(s.email);
                       const initials = getInitials(name, s.email ?? '');
                       const isAlreadyMember = memberIds.has(studentId);

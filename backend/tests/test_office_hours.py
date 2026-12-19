@@ -27,11 +27,10 @@ from app.core import authz
 from app.core.errors import DatabaseError
 from app.office_hours import controller
 from app.office_hours.models import CancellationsUpdate, OfficeHoursCreate, OfficeHoursUpdate
-from tests.conftest import make_token
+from tests.conftest import header_for
 from tests.fake_supabase import FakeSupabase
 from tests.office_hours_support import RELATIONS, office_hours_row
 
-SCHOOL = "00000000-0000-4000-8000-0000000000e8"
 INSTR = "10000000-0000-0000-0000-000000000001"
 OTHER_INSTR = "10000000-0000-0000-0000-000000000002"
 TA = "20000000-0000-0000-0000-000000000001"
@@ -52,11 +51,7 @@ NAMES = {INSTR: "Ines", OTHER_INSTR: "Omar", TA: "Tara", TA2: "Theo", OTHER_TA: 
 
 
 @pytest.fixture
-def db(monkeypatch):
-    from app.institutions import controller as institutions
-
-    school = {"id": SCHOOL, "name": "Test U", "timezone": "Etc/GMT+8", "email_domains": []}
-    monkeypatch.setattr(institutions, "_cache", (float("inf"), [school]))
+def db(monkeypatch, fixed_school):
     term = {"term": "fall", "start_date": "2026-09-28", "end_date": "2026-12-04"}
     fake = FakeSupabase(
         relations=RELATIONS,
@@ -71,8 +66,13 @@ def db(monkeypatch):
             for uid, name in NAMES.items()
         ],
         classes=[
-            {"id": CLASS, "created_by": INSTR, "institution_id": SCHOOL, **term},
-            {"id": OTHER_CLASS, "created_by": OTHER_INSTR, "institution_id": SCHOOL, **term},
+            {"id": CLASS, "created_by": INSTR, "institution_id": fixed_school["id"], **term},
+            {
+                "id": OTHER_CLASS,
+                "created_by": OTHER_INSTR,
+                "institution_id": fixed_school["id"],
+                **term,
+            },
         ],
         class_enrollments=[
             {"id": "e1", "class_id": CLASS, "user_id": TA, "enrollment_role": "ta"},
@@ -97,10 +97,6 @@ def db(monkeypatch):
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
     monkeypatch.setattr("app.assignments.deadlines.now_utc", lambda: NOW)
     return fake
-
-
-def _as(user_id: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {make_token(sub=user_id)}"}
 
 
 def _slot(db: FakeSupabase, oid: str) -> dict:
@@ -184,7 +180,7 @@ def test_everyone_in_the_class_reads_every_hosts_slots_by_day_in_three_reads(db)
 
 
 def test_the_list_over_http(client: TestClient, db):
-    response = client.get(f"/api/classes/{CLASS}/office-hours", headers=_as(S1))
+    response = client.get(f"/api/classes/{CLASS}/office-hours", headers=header_for(sub=S1))
     assert response.status_code == 200
     assert response.json()["office_hours"][0] == TA_SLOT
 
@@ -254,7 +250,7 @@ def test_the_host_is_the_caller_whatever_the_body_says(client: TestClient, db):
     response = client.post(
         f"/api/classes/{CLASS}/office-hours",
         json={"day_of_week": "monday", "start_time": "09:00", "location": "BE 1", "host_id": TA},
-        headers=_as(TA2),
+        headers=header_for(sub=TA2),
     )
     assert response.status_code == 201
     assert db.rows("office_hours")[-1]["host_id"] == TA2
@@ -326,7 +322,7 @@ def test_a_slot_without_a_place_is_a_422_before_anything_is_read(client: TestCli
     response = client.post(
         f"/api/classes/{CLASS}/office-hours",
         json={"day_of_week": "monday", "start_time": "09:00", **place},
-        headers=_as(TA),
+        headers=header_for(sub=TA),
     )
     # The same plain detail an edit answers, so the form shows it either way.
     assert (response.status_code, response.json()["detail"]) == (422, controller.PLACE_REQUIRED)
@@ -335,7 +331,7 @@ def test_a_slot_without_a_place_is_a_422_before_anything_is_read(client: TestCli
 
 def test_an_edit_that_leaves_no_place_answers_the_same_detail_over_http(client: TestClient, db):
     response = client.patch(
-        f"/api/office-hours/{OH_INSTR}", json={"zoom_url": None}, headers=_as(INSTR)
+        f"/api/office-hours/{OH_INSTR}", json={"zoom_url": None}, headers=header_for(sub=INSTR)
     )
     assert (response.status_code, response.json()["detail"]) == (422, controller.PLACE_REQUIRED)
 
@@ -402,7 +398,7 @@ def test_an_edit_cannot_move_a_slot_to_another_class_or_host(client: TestClient,
     response = client.patch(
         f"/api/office-hours/{OH_TA}",
         json={"note": "Moved", "class_id": OTHER_CLASS, "host_id": TA2},
-        headers=_as(TA),
+        headers=header_for(sub=TA),
     )
     assert response.status_code == 200
     stored = _slot(db, OH_TA)
@@ -411,7 +407,7 @@ def test_an_edit_cannot_move_a_slot_to_another_class_or_host(client: TestClient,
 
 
 def test_an_edit_that_names_no_field_is_400_before_anything_is_read(client: TestClient, db):
-    response = client.patch(f"/api/office-hours/{OH_TA}", json={}, headers=_as(TA))
+    response = client.patch(f"/api/office-hours/{OH_TA}", json={}, headers=header_for(sub=TA))
     assert (response.status_code, response.json()["detail"]) == (400, controller.NOTHING_TO_UPDATE)
     assert db.executes == 0
 
@@ -442,7 +438,7 @@ def test_who_may_not_edit(db, caller, oid, status, detail):
 
 @pytest.mark.parametrize("caller", [TA, INSTR])
 def test_the_host_or_the_class_instructor_removes_a_slot(client: TestClient, db, caller):
-    response = client.delete(f"/api/office-hours/{OH_TA}", headers=_as(caller))
+    response = client.delete(f"/api/office-hours/{OH_TA}", headers=header_for(sub=caller))
     assert response.status_code == 204
     assert [r["id"] for r in db.rows("office_hours")] == [OH_INSTR, OH_OTHER]
     assert db.executes == 2  # the slot, the delete (its cancellations go by the foreign key)
@@ -472,7 +468,7 @@ def test_the_host_sets_the_cancelled_dates_in_one_request(client: TestClient, db
     response = client.put(
         f"/api/office-hours/{OH_TA}/cancellations",
         json={"days": ["2026-11-30", "2026-11-16", "2026-11-30"]},
-        headers=_as(TA),
+        headers=header_for(sub=TA),
     )
     assert response.status_code == 200
     out = response.json()
@@ -625,7 +621,6 @@ def test_demoting_a_ta_removes_their_office_hours_in_that_class_before_the_role_
 def test_a_ta_who_leaves_the_class_keeps_no_office_hours_there(db):
     from app.classes import controller as classes
 
-    db.rows("projects")
     classes.leave_class(CLASS, TA)
     assert {r["id"] for r in db.rows("office_hours")} == {OH_INSTR, OH_OTHER}
 

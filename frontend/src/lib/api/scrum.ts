@@ -53,44 +53,36 @@ export const scrumApi = {
     projectId: string,
     body: { name: string; starts_at: string; ends_at: string },
   ): Promise<ApiScrumSprint> => {
-    const res = await apiRequest<ApiScrumSprint | { message: string; sprint: ApiScrumSprint }>(
+    return apiRequest<ApiScrumSprint>(
       `/api/projects/${projectId}/scrum/sprints`,
       { method: 'POST', body: JSON.stringify(body) },
     );
-    // An older backend answers {message, sprint}.
-    return 'sprint' in res ? res.sprint : res;
   },
 
   updateSprint: async (
     sprintId: string,
     body: ApiUpdateSprintBody,
   ): Promise<ApiScrumSprint> => {
-    const res = await apiRequest<ApiScrumSprint | { message: string; sprint: ApiScrumSprint }>(
+    return apiRequest<ApiScrumSprint>(
       `/api/scrum/sprints/${sprintId}`,
       { method: 'PATCH', body: JSON.stringify(body) },
     );
-    // An older backend answers {message, sprint}.
-    return 'sprint' in res ? res.sprint : res;
   },
 
   /** The story as saved, without tasks. */
   createStory: async (projectId: string, body: ApiCreateStoryBody): Promise<ApiScrumStory> => {
-    const res = await apiRequest<ApiScrumStory | { message: string; story: ApiScrumStory }>(
+    return apiRequest<ApiScrumStory>(
       `/api/projects/${projectId}/scrum/stories`,
       { method: 'POST', body: JSON.stringify(body) },
     );
-    // An older backend answers {message, story}.
-    return 'story' in res ? res.story : res;
   },
 
   /** The story as saved, without its tasks. */
   updateStory: async (storyId: string, body: ApiUpdateStoryBody): Promise<ApiScrumStory> => {
-    const res = await apiRequest<ApiScrumStory | { message: string; story: ApiScrumStory }>(
+    return apiRequest<ApiScrumStory>(
       `/api/scrum/stories/${storyId}`,
       { method: 'PATCH', body: JSON.stringify(body) },
     );
-    // An older backend answers {message, story}.
-    return 'story' in res ? res.story : res;
   },
 
   /**
@@ -119,12 +111,10 @@ export const scrumApi = {
 
   /** The task as saved. */
   updateScrumTask: async (taskId: string, body: ApiUpdateTaskBody): Promise<ApiScrumTask> => {
-    const res = await apiRequest<ApiScrumTask | { message: string; task: ApiScrumTask }>(
+    return apiRequest<ApiScrumTask>(
       `/api/scrum/tasks/${taskId}`,
       { method: 'PATCH', body: JSON.stringify(body) },
     );
-    // An older backend answers {message, task}.
-    return 'task' in res ? res.task : res;
   },
 
   deleteScrumTask: async (taskId: string) => {
@@ -133,12 +123,10 @@ export const scrumApi = {
 
   /** 409 with code `task_blocked` for a task in To do that depends on a task not yet done. */
   moveScrumTask: async (taskId: string, toStatus: ApiBoardStatus): Promise<ApiScrumTask> => {
-    const res = await apiRequest<ApiScrumTask | { message: string; task: ApiScrumTask }>(
+    return apiRequest<ApiScrumTask>(
       `/api/scrum/tasks/${taskId}/move`,
       { method: 'POST', body: JSON.stringify({ to_status: toStatus }) },
     );
-    // An older backend answers {message, task}.
-    return 'task' in res ? res.task : res;
   },
 
   /** Make a task depend on another task of its project; answers with the task's dependencies. */
@@ -165,12 +153,10 @@ export const scrumApi = {
     id: string,
     bodyMd: string,
   ): Promise<ApiScrumComment> => {
-    const res = await apiRequest<ApiScrumComment | { message: string; comment: ApiScrumComment }>(
+    return apiRequest<ApiScrumComment>(
       `/api/scrum/${parent}/${id}/comments`,
       { method: 'POST', body: JSON.stringify({ body_md: bodyMd }) },
     );
-    // An older backend answers {message, comment}.
-    return 'comment' in res ? res.comment : res;
   },
 
   refreshScrumPrStates: async (projectId: string) => {

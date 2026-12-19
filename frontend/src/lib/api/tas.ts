@@ -144,12 +144,10 @@ export const tasApi = {
     projectId: string,
     data: { meeting_in_week?: number; zoom_url?: string | null; meeting_day?: string | null; meeting_time?: string | null },
   ): Promise<ApiProjectMeetingSlot> => {
-    const res = await apiRequest<ApiProjectMeetingSlot | { message: string; meeting: ApiProjectMeetingSlot }>(
-      `/api/projects/${projectId}/meeting`,
-      { method: 'PATCH', body: JSON.stringify(data) },
-    );
-    // An older backend answers {message, meeting}.
-    return 'meeting' in res ? res.meeting : res;
+    return apiRequest<ApiProjectMeetingSlot>(`/api/projects/${projectId}/meeting`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
   },
 
   /** Instructor: enrolled students with their class-TA flag (attendance UI). */

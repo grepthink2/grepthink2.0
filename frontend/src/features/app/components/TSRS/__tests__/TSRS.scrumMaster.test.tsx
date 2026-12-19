@@ -60,16 +60,4 @@ describe('TSRS Scrum Master step', () => {
     await renderForm(null);
     expect(screen.queryByRole('button', { name: 'Scrum Master' })).not.toBeInTheDocument();
   });
-
-  it("follows the live role when an older backend names no TSR's scrum master", async () => {
-    api.getProjectMembers.mockResolvedValue(members('me'));
-    await renderForm(undefined);
-    expect(screen.getByRole('button', { name: 'Scrum Master' })).toBeInTheDocument();
-  });
-
-  it("hides the step from a member when an older backend names no TSR's scrum master", async () => {
-    api.getProjectMembers.mockResolvedValue(members('teammate'));
-    await renderForm(undefined);
-    expect(screen.queryByRole('button', { name: 'Scrum Master' })).not.toBeInTheDocument();
-  });
 });
