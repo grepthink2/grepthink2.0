@@ -199,7 +199,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
     color: var(--gt-text-secondary);
     border: 1px solid var(--gt-border);
 
-    &:hover { background: var(--gt-canvas); }
+    &:hover { background: var(--gt-fill-quiet); }
   }
 
   &--disabled {

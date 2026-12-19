@@ -304,7 +304,7 @@
   color: var(--gt-text-primary);
   cursor: pointer;
 
-  &:hover { background-color: var(--gt-canvas); }
+  &:hover { background-color: var(--gt-fill-quiet); }
   &:focus { outline: none; }
   // Dead: the global :focus-visible rule (index.css) already forces a ring;
   // no resting box-shadow here to layer with.

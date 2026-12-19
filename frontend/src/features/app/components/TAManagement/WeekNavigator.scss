@@ -23,7 +23,7 @@
   border-radius: $border-radius-sm;
 
   &:hover:not(:disabled) {
-    background: var(--gt-canvas);
+    background: var(--gt-fill-quiet);
     color: var(--gt-text-primary);
   }
 

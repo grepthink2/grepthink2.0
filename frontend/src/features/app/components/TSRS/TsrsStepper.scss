@@ -50,7 +50,7 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background-color: var(--gt-surface);
+  background-color: var(--gt-surface-raised);
   color: var(--gt-text-tertiary);
   @include gt-transition(background-color, color);
 

@@ -126,16 +126,16 @@
   }
 
   &--error {
-    border-color: var(--gt-error);
+    border-color: var(--gt-error-icon);
     background-color: var(--gt-error-soft);
     animation: team-feedback-tab__shake 0.4s ease-in-out;
 
     &:focus {
-      border-color: var(--gt-error);
+      border-color: var(--gt-error-icon);
       // Deliberately stronger than the default .08 ring above (0.2 vs the
       // ~0.1 --gt-error-soft equivalent) to emphasize the error state;
       // left as-is rather than weakened to match the token.
-      box-shadow: 0 0 0 2px color-mix(in srgb, var(--gt-error) 20%, transparent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--gt-error-icon) 20%, transparent);
     }
   }
 }

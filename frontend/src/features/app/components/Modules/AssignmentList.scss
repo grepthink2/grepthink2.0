@@ -158,7 +158,7 @@ $bar-orange: #e6a817;
 
 .submissions__bar {
   height: 5px;
-  background-color: var(--gt-canvas);
+  background-color: var(--gt-fill-quiet);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -220,7 +220,7 @@ $bar-orange: #e6a817;
 
   &--complete { background-color: var(--gt-primary); }
   &--partial { background-color: $bar-orange; }
-  &--none { background-color: var(--gt-canvas); }
+  &--none { background-color: var(--gt-fill-quiet); }
 }
 
 .tsr-submissions__students {

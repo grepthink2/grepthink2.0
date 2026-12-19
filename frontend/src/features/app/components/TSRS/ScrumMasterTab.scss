@@ -153,15 +153,15 @@
   }
 
   &--error {
-    border-color: var(--gt-error);
+    border-color: var(--gt-error-icon);
     background-color: var(--gt-error-soft);
     animation: scrum-master-tab__shake 0.4s ease-in-out;
 
     &:focus {
-      border-color: var(--gt-error);
+      border-color: var(--gt-error-icon);
       // Deliberately stronger than the default .08 ring above; see the
       // identical comment in TeamFeedbackTab.scss.
-      box-shadow: 0 0 0 2px color-mix(in srgb, var(--gt-error) 20%, transparent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--gt-error-icon) 20%, transparent);
     }
   }
 }

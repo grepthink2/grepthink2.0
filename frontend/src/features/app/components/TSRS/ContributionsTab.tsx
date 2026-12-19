@@ -8,14 +8,15 @@ import './ContributionsTab.scss';
 // slices (Recharts `Cell` fills, an SVG `fill`), the legend dots and the slider
 // thumbs (through --thumb-color) follow the theme. Nothing here parses the
 // colour in script. The sixth member, beside the first in the pie, takes the
-// context grey, which stands apart from green where a lighter green would not.
+// context grey, which stands apart from green where a lighter green would not;
+// it is the line's grey, the one that keeps 3:1 on a dark card.
 const CHART_COLORS = [
   'var(--gt-chart-1)',
   'var(--gt-chart-2)',
   'var(--gt-chart-4)',
   'var(--gt-status-missing)',
   'var(--gt-chart-3)',
-  'var(--gt-chart-context)',
+  'var(--gt-chart-context-line)',
 ];
 
 interface ContributionsTabProps {
@@ -278,6 +279,7 @@ const ContributionsTab: React.FC<ContributionsTabProps> = ({
 
         <div className="contributions-tab__chart-wrapper">
           <PieChart width={260} height={260}>
+            {/* The gaps between slices take the theme's surface; Recharts draws them white otherwise. */}
             <Pie
               data={pieData}
               cx={130}
@@ -285,6 +287,7 @@ const ContributionsTab: React.FC<ContributionsTabProps> = ({
               outerRadius={120}
               dataKey="value"
               labelLine={false}
+              stroke="var(--gt-surface)"
             >
               {pieData.map((_, idx) => (
                 <Cell key={`cell-${idx}`} fill={CHART_COLORS[idx % CHART_COLORS.length]} />

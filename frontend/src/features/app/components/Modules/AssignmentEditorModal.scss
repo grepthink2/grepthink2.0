@@ -94,7 +94,7 @@ $panel-width: 420px;
   flex-shrink: 0;
   margin-top: 2px;
 
-  &:hover { background-color: var(--gt-canvas); color: var(--gt-text-primary); }
+  &:hover { background-color: var(--gt-fill-quiet); color: var(--gt-text-primary); }
   &:focus { outline: none; }
   // Dead: the global :focus-visible rule (index.css) already forces a ring;
   // no resting box-shadow here to layer with.
@@ -329,7 +329,7 @@ $panel-width: 420px;
   cursor: pointer;
   white-space: nowrap;
 
-  &:hover { background-color: var(--gt-canvas); }
+  &:hover { background-color: var(--gt-fill-quiet); }
   &:focus { outline: none; }
   // Dead: the global :focus-visible rule (index.css) already forces a ring;
   // no resting box-shadow here to layer with.
@@ -372,7 +372,7 @@ $panel-width: 420px;
 
   &:hover {
     color: var(--gt-error-text);
-    border-color: var(--gt-error);
+    border-color: var(--gt-error-icon);
   }
   &:focus { outline: none; }
   // Dead: the global :focus-visible rule (index.css) already forces a ring;
@@ -406,7 +406,7 @@ $panel-width: 420px;
   color: var(--gt-text-secondary);
   cursor: pointer;
 
-  &:hover { background: var(--gt-canvas); }
+  &:hover { background: var(--gt-fill-quiet); }
   &:focus { outline: none; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }

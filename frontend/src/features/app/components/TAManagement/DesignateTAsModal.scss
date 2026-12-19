@@ -94,7 +94,7 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--gt-canvas);
+  background: var(--gt-fill-quiet);
   color: var(--gt-text-secondary);
   font-size: 0.6875rem;
   font-weight: $font-weight-semibold;
@@ -137,7 +137,7 @@
   cursor: pointer;
   flex-shrink: 0;
 
-  &:hover:not(:disabled) { background: var(--gt-canvas); }
+  &:hover:not(:disabled) { background: var(--gt-fill-quiet); }
   &:disabled { opacity: 0.6; cursor: default; }
 
   &.is-ta {

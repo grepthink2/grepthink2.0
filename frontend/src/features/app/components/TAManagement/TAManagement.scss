@@ -55,7 +55,7 @@
   font-family: $primary-font;
   cursor: pointer;
 
-  &:hover { background: var(--gt-canvas); }
+  &:hover { background: var(--gt-fill-quiet); }
 }
 
 // ── Section header + count badge ────────────────────────────────
@@ -131,7 +131,7 @@
   display: inline-flex;
   gap: $spacing-xs;
   margin-bottom: $spacing-md;
-  background: var(--gt-fill-quiet);
+  background: var(--gt-surface-sunken); // a well, not the quiet fill: the active tab's green label needs the darker base
   padding: 3px;
   border-radius: $border-radius-md;
 }

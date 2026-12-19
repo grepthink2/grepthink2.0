@@ -140,7 +140,7 @@ $ta-placeholder: #9a9a9a;
   border: 1px solid var(--gt-border);
   color: var(--gt-text-secondary);
 
-  &:hover:not(:disabled) { background: var(--gt-canvas); }
+  &:hover:not(:disabled) { background: var(--gt-fill-quiet); }
 }
 
 .zoom-modal__save {
