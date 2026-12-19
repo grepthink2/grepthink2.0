@@ -19,17 +19,11 @@ from app.core.db import get_client
 from app.outbox import controller as outbox
 from app.outbox import producing, reminders
 from app.outbox.kinds import Skip, get_kind
+from tests.conftest import FIXED_SCHOOL
 from tests.fake_supabase import FakeSupabase
 from tests.outbox_support import Clock, Mailbox, claim_function
 
 ZONE = ZoneInfo("Etc/GMT+8")
-SCHOOL = {
-    "id": "5c400000-0000-4000-8000-000000000001",
-    "name": "Test College",
-    "slug": "test-college",
-    "email_domains": ["test.edu"],
-    "timezone": "Etc/GMT+8",
-}
 INSTRUCTOR = "11111111-2222-4333-8444-555555555555"
 CLASS = "c1a55000-0000-4000-8000-000000000001"
 OTHER_CLASS = "c1a55000-0000-4000-8000-000000000002"
@@ -115,14 +109,14 @@ def world() -> dict[str, list[dict]]:
         {
             "id": CLASS,
             "name": "CSE 115A",
-            "institution_id": SCHOOL["id"],
+            "institution_id": FIXED_SCHOOL["id"],
             "created_by": INSTRUCTOR,
             "status": "active",
         },
         {
             "id": OTHER_CLASS,
             "name": "CSE 183",
-            "institution_id": SCHOOL["id"],
+            "institution_id": FIXED_SCHOOL["id"],
             "created_by": INSTRUCTOR,
             "status": "active",
         },
@@ -163,7 +157,7 @@ def world() -> dict[str, list[dict]]:
 
 
 @pytest.fixture(autouse=True)
-def _settings(monkeypatch):
+def _settings(monkeypatch, fixed_school):
     for name, value in {
         "MAILEROO_API_KEY": "",
         "SMTP_HOST": "",
@@ -174,9 +168,6 @@ def _settings(monkeypatch):
         "EMAIL_MESSAGE_DIGESTS": False,
     }.items():
         monkeypatch.setattr(settings, name, value)
-    from app.institutions import controller as institutions
-
-    monkeypatch.setattr(institutions, "_cache", (float("inf"), [dict(SCHOOL)]))
     producing.forget_runs()
     yield
     producing.forget_runs()
@@ -666,66 +657,105 @@ def test_an_item_submitted_since_it_was_queued_is_left_out(db, clock, mail):
     assert "Midpoint feedback" not in message.text
 
 
-def test_everything_submitted_since_skips_the_email(db, clock, mail):
-    run()
-    db.rows("TSRs").append(
-        {"id": "t2", "assignment_id": TSR, "project_id": FALCON, "evaluator_id": SAM}
-    )
+def dropped(user_id: str, class_id: str = CLASS, status: str = "dropped") -> dict:
+    return {
+        "id": f"r-{user_id}-{class_id}",
+        "course_id": class_id,
+        "matched_profile_id": user_id,
+        "email": f"{user_id}@test.edu",
+        "status": status,
+    }
 
-    tick()
 
-    assert mail.sent == []
-    [row] = queued_rows(db)
-    assert (row["status"], row["last_error"]) == ("skipped", "no longer relevant")
+def _set_assignment_and_student(db, row, student):
+    db.rows("assignments")[:] = [row]
+    db.rows("class_enrollments")[:] = [enrolled(student)]
+
+
+def _late_window_before_queueing(db, clock):
+    db.rows("assignments")[:] = [assignment(accept_until=datetime(2026, 10, 12, 8, tzinfo=UTC))]
+    clock.wall = datetime(2026, 10, 11, 17, tzinfo=UTC)
+
+
+FRIDAY_5PM = datetime(2026, 10, 10, 1, 0, tzinfo=UTC)
+
+
+def _late_window_with_time_left(db, clock):
+    db.rows("assignments")[:] = [assignment(accept_until=FRIDAY_5PM)]
+    clock.wall = datetime(2026, 10, 9, 17, tzinfo=UTC)  # 9:00 AM Friday
 
 
 @pytest.mark.parametrize(
-    "change",
+    ("setup", "change"),
     [
-        lambda db: db.rows("assignments")[0].update(status="draft"),
-        lambda db: db.rows("assignments")[0].update(due_at=iso(DUE_AT + timedelta(days=1))),
-        lambda db: db.rows("class_enrollments")[0].update(enrollment_role="ta"),
-        lambda db: db.rows("project_members").pop(0),
-        lambda db: db.rows("assignments").clear(),
+        pytest.param(
+            None,
+            lambda db, clock: db.rows("assignments")[0].update(status="draft"),
+            id="unpublished",
+        ),
+        pytest.param(
+            None,
+            lambda db, clock: db.rows("assignments")[0].update(
+                due_at=iso(DUE_AT + timedelta(days=1))
+            ),
+            id="moved",
+        ),
+        pytest.param(
+            None,
+            lambda db, clock: db.rows("class_enrollments")[0].update(enrollment_role="ta"),
+            id="no-longer-a-student",
+        ),
+        pytest.param(None, lambda db, clock: db.rows("project_members").pop(0), id="left-the-team"),
+        pytest.param(None, lambda db, clock: db.rows("assignments").clear(), id="deleted"),
+        pytest.param(
+            None,
+            lambda db, clock: db.rows("TSRs").append(
+                {"id": "t2", "assignment_id": TSR, "project_id": FALCON, "evaluator_id": SAM}
+            ),
+            id="tsr-submitted",
+        ),
+        pytest.param(
+            lambda db, clock: _set_assignment_and_student(
+                db, assignment(INTEREST, title="Interest form", kind="interest_form"), SAM
+            ),
+            lambda db, clock: db.rows("interest_submissions").append(
+                {"id": "i1", "class_id": CLASS, "user_id": SAM, "submitted_at": iso(THURSDAY_9AM)}
+            ),
+            id="interest-form-submitted",
+        ),
+        pytest.param(
+            _late_window_before_queueing,
+            lambda db, clock: db.rows("assignments")[0].update(accept_until=None),
+            id="late-window-removed",
+        ),
+        pytest.param(None, lambda db, clock: setattr(clock, "wall", DUE_AT), id="window-closed"),
+        pytest.param(
+            None,
+            lambda db, clock: db.rows("classes")[0].update(status="complete"),
+            id="class-completed",
+        ),
+        pytest.param(
+            lambda db, clock: _set_assignment_and_student(
+                db, assignment(FORM, title="Midpoint feedback", kind="feedback"), LEE
+            ),
+            lambda db, clock: db.rows("roster_entries").append(dropped(LEE)),
+            id="student-dropped",
+        ),
+        pytest.param(
+            _late_window_with_time_left,
+            lambda db, clock: setattr(clock, "wall", FRIDAY_5PM - timedelta(minutes=90)),
+            id="less-than-two-hours-left",
+        ),
     ],
-    ids=["unpublished", "moved", "no-longer-a-student", "left-the-team", "deleted"],
 )
-def test_a_reminder_that_no_longer_applies_is_skipped(db, clock, mail, change):
-    run()
-    change(db)
+def test_a_reminder_that_no_longer_applies_is_skipped(db, clock, mail, setup, change):
+    if setup is not None:
+        setup(db, clock)
+    assert run() == 1
+
+    change(db, clock)
     tick()
-    assert mail.sent == []
-    assert queued_rows(db)[0]["last_error"] == "no longer relevant"
 
-
-def test_an_interest_form_submitted_since_it_was_queued_is_skipped(db, clock, mail):
-    db.rows("assignments")[:] = [assignment(INTEREST, title="Interest form", kind="interest_form")]
-    db.rows("class_enrollments")[:] = [enrolled(SAM)]
-    run()
-    db.rows("interest_submissions").append(
-        {"id": "i1", "class_id": CLASS, "user_id": SAM, "submitted_at": iso(THURSDAY_9AM)}
-    )
-    tick()
-    assert mail.sent == []
-    assert queued_rows(db)[0]["last_error"] == "no longer relevant"
-
-
-def test_a_late_window_taken_away_since_it_was_queued_is_skipped(db, clock, mail):
-    sunday_midnight = datetime(2026, 10, 12, 8, 0, tzinfo=UTC)
-    db.rows("assignments")[:] = [assignment(accept_until=sunday_midnight)]
-    clock.wall = datetime(2026, 10, 11, 17, 0, tzinfo=UTC)
-    run()
-    db.rows("assignments")[0]["accept_until"] = None
-    tick()
-    assert mail.sent == []
-    [row] = queued_rows(db)
-    assert (row["status"], row["last_error"]) == ("skipped", "no longer relevant")
-
-
-def test_a_window_that_closed_before_it_was_sent_is_skipped(db, clock, mail):
-    run()
-    clock.wall = DUE_AT
-    tick()
     assert mail.sent == []
     [row] = queued_rows(db)
     assert (row["status"], row["last_error"]) == ("skipped", "no longer relevant")
@@ -794,25 +824,6 @@ def test_no_reminder_in_a_class_marked_complete(db, clock):
     assert queued_rows(db) == []
 
 
-def test_a_class_marked_complete_after_queuing_skips_the_reminder(db, clock, mail):
-    run()
-    db.rows("classes")[0]["status"] = "complete"
-    tick()
-    assert mail.sent == []
-    [row] = queued_rows(db)
-    assert (row["status"], row["last_error"]) == ("skipped", "no longer relevant")
-
-
-def dropped(user_id: str, class_id: str = CLASS, status: str = "dropped") -> dict:
-    return {
-        "id": f"r-{user_id}-{class_id}",
-        "course_id": class_id,
-        "matched_profile_id": user_id,
-        "email": f"{user_id}@test.edu",
-        "status": status,
-    }
-
-
 def test_a_student_dropped_on_the_roster_is_not_reminded(db, clock):
     # A dropped student keeps their class_enrollments row: only their teams are taken away.
     db.rows("assignments")[:] = [assignment(FORM, title="Midpoint feedback", kind="feedback")]
@@ -822,30 +833,7 @@ def test_a_student_dropped_on_the_roster_is_not_reminded(db, clock):
     assert set(by_user(db)) == {SAM, KIM}
 
 
-def test_a_student_dropped_after_queuing_is_skipped(db, clock, mail):
-    db.rows("assignments")[:] = [assignment(FORM, title="Midpoint feedback", kind="feedback")]
-    db.rows("class_enrollments")[:] = [enrolled(LEE)]
-    run()
-    db.rows("roster_entries").append(dropped(LEE))
-    tick()
-    assert mail.sent == []
-    [row] = queued_rows(db)
-    assert (row["status"], row["last_error"]) == ("skipped", "no longer relevant")
-
-
 # -- the hours a reminder goes in, checked again when it is sent -------------------------------
-
-
-def test_a_reminder_held_until_its_last_two_hours_is_skipped(db, clock, mail):
-    friday_5pm = datetime(2026, 10, 10, 1, 0, tzinfo=UTC)
-    db.rows("assignments")[:] = [assignment(accept_until=friday_5pm)]
-    clock.wall = datetime(2026, 10, 9, 17, 0, tzinfo=UTC)  # 9:00 AM Friday
-    assert run() == 1
-    clock.wall = friday_5pm - timedelta(minutes=90)  # 3:30 PM: an hour and a half left
-    tick()
-    assert mail.sent == []
-    [row] = queued_rows(db)
-    assert (row["status"], row["last_error"]) == ("skipped", "no longer relevant")
 
 
 def test_a_reminder_that_would_go_out_at_night_waits_for_eight(db, clock, mail):

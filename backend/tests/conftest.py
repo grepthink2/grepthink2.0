@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Callable
+from datetime import datetime
 
 # Set env vars BEFORE importing the app so app.config picks them up.
 os.environ.setdefault("SUPABASE_URL", "https://test.supabase.co")
@@ -85,9 +87,20 @@ def make_token(
     return jwt.encode(payload, secret or TEST_SECRET, algorithm="HS256")
 
 
-def header_for(email: str, sub: str = "user-abc") -> dict[str, str]:
-    """An Authorization header for ``sub`` whose token carries ``email``."""
+def header_for(email: str | None = None, sub: str = "user-abc") -> dict[str, str]:
+    """An Authorization header for ``sub``, with an email claim when supplied."""
     return {"Authorization": f"Bearer {make_token(sub=sub, email=email)}"}
+
+
+@pytest.fixture
+def clock(monkeypatch) -> Callable[[datetime], None]:
+    """Set the instant read by the assignment and scheduling rules."""
+    from app.assignments import deadlines
+
+    def set_now(value: datetime) -> None:
+        monkeypatch.setattr(deadlines, "now_utc", lambda: value)
+
+    return set_now
 
 
 @pytest.fixture

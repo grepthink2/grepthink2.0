@@ -31,11 +31,11 @@ from app.core.errors import DatabaseError
 from app.core.sentry import before_send
 from app.limiter import limiter
 from app.main import app
+from tests.conftest import FIXED_SCHOOL
 from tests.fake_supabase import FakeSupabase
 from tests.office_hours_support import RELATIONS as OFFICE_HOURS_RELATIONS
 from tests.office_hours_support import office_hours_row
 
-SCHOOL = "00000000-0000-4000-8000-0000000000e8"
 INSTR = "10000000-0000-4000-8000-000000000001"
 INSTR2 = "10000000-0000-4000-8000-000000000002"
 TA = "20000000-0000-4000-8000-000000000001"
@@ -65,7 +65,7 @@ def _class(cid, owner, created_at, start, end, status="active", name=None):
         "term": "fall",
         "start_date": start,
         "end_date": end,
-        "institution_id": SCHOOL,
+        "institution_id": FIXED_SCHOOL["id"],
         "meetings_per_week": 1,
         "meeting_duration_minutes": 30,
         "review_zoom_url": "https://zoom.example/reviews",
@@ -120,11 +120,7 @@ def _project(pid, cid, name, ta, review_at):
 
 
 @pytest.fixture
-def db(monkeypatch):
-    from app.institutions import controller as institutions
-
-    school = {"id": SCHOOL, "name": "Test U", "timezone": "Etc/GMT+8", "email_domains": []}
-    monkeypatch.setattr(institutions, "_cache", (float("inf"), [school]))
+def db(monkeypatch, fixed_school):
     monkeypatch.setattr(deadlines, "now_utc", lambda: NOW)
     monkeypatch.setattr(settings, "CALENDAR_FEED_SECRET", "")
     fake = FakeSupabase(
@@ -511,13 +507,11 @@ class _FailingWrites(FakeSupabase):
     def table(self, name):
         query = super().table(name)
         if name == "calendar_feeds":
-            original = query.update
 
             def update(*args, **kwargs):
                 raise DatabaseError(operation="write", target=name, pg_code="57014")
 
             query.update = update
-            del original
         return query
 
 
