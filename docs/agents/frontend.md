@@ -72,7 +72,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   selects its class (`AssignmentDetail`), so the class route guard lets that path through whatever class
   is selected and the page holds itself to the class's students and TAs. `/app/settings/<section>` (an
   email's "Email settings") is a lazy route that goes Home and calls `openSettings`: lazy, so the shell
-  is already listening when it asks.
+  is already listening when it asks. `/app/settings` alone opens Settings on Profile.
 - **The entry chunk stays lean.** Every `/app` page except Home is a `lazy()` route in
   `frontend/src/App.tsx`, heavy modals (Settings among them) go through `lib/lazyModal.ts`, and the
   shell (`AppView`, `Header`, `Sidebar`) imports no page and no Markdown renderer statically: whatever

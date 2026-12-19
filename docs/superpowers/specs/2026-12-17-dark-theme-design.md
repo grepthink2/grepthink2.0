@@ -608,6 +608,8 @@ Re-run on `beta` at `2a023cb6` on 2026-12-17, from `frontend/src`, over the file
   - The counts in the analytics page's stacked bars keep `--gt-on-primary` on the blue segment as well as the green
     one, an exception to §5.3. Both chart fills are light in dark, and `--gt-on-fill` would be 2.7:1 on the blue.
   - The open Messages panel takes `--gt-surface-raised`, its composer too, and its hovers take `--gt-fill-hover`.
-    Both tokens have the light values that were there, so light looks the same.
+    Both tokens have the light values that were there, so light looks the same. The Messages page shares the rows and
+    their menu button, and the maintainer kept the same hover there, an exception to amendment F: on a card it is
+    1.15:1 in dark, where `--gt-surface-muted` is 1.08:1.
   - `/app/settings` opens Settings on Profile. On `beta` the bare address went to Home, so §10's "keeps" was wrong.
-  - The boot script and `lib/theme.ts` match `/contact` in any letter case, as the router does.
+  - The boot script and `lib/theme.ts` match `/contact` in any letter case and percent-encoded, as the router does.

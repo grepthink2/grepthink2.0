@@ -216,6 +216,7 @@
     position: relative;
     outline: none;
 
+    /* The raised panel's hover, kept on the Messages page too; the menu button below matches it. */
     &:hover,
     &:focus-visible {
       background: var(--gt-fill-hover);
