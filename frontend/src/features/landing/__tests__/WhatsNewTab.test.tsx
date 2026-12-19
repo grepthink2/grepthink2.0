@@ -134,7 +134,7 @@ describe('the landing header', () => {
     renderHeader();
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     const items = Array.from(nav.querySelectorAll('a, button')).map((el) => el.getAttribute('aria-label') ?? el.textContent);
-    expect(items).toEqual(['Features', "What's new", 'Contact', 'Sign in', 'Get started', 'Menu']);
+    expect(items).toEqual(['Features', 'Projects', "What's new", 'Contact', 'Sign in', 'Get started', 'Menu']);
   });
 
   it('sits below the modal: the chrome layer, under --gt-z-modal', () => {
@@ -145,18 +145,17 @@ describe('the landing header', () => {
     expect(layer('--gt-z-sidebar')).toBeLessThan(layer('--gt-z-modal'));
   });
 
-  it('swaps the text links for the menu at 640px and below, and keeps Sign in and Get started', () => {
+  it('swaps the text links for the menu at 700px and below, and keeps Sign in and Get started', () => {
     renderHeader();
-    // Wider than a phone: the menu is not drawn.
+    // Above the menu breakpoint, the text links are visible.
     expect(cssRules('.landing-header__menu')[0].getPropertyValue('display')).toBe('none');
-    const [links] = cssRules('.landing-header__link', 'max-width: 640px');
+    const [links] = cssRules('.landing-header__link', 'max-width: 700px');
     expect(links.getPropertyValue('display')).toBe('none');
-    const [menu] = cssRules('.landing-header__menu', 'max-width: 640px');
+    const [menu] = cssRules('.landing-header__menu', 'max-width: 700px');
     expect(menu.getPropertyValue('display')).toBe('inline-flex');
-    // Features, the tab and Contact are the text links; the two buttons are not.
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     const hidden = Array.from(nav.querySelectorAll('.landing-header__link')).map((el) => el.getAttribute('aria-label') ?? el.textContent);
-    expect(hidden).toEqual(['Features', "What's new", 'Contact']);
-    expect(cssRules('.landing-header__btn', 'max-width: 640px').every((rule) => rule.getPropertyValue('display') === '')).toBe(true);
+    expect(hidden).toEqual(['Features', 'Projects', "What's new", 'Contact']);
+    expect(cssRules('.landing-header__btn', 'max-width: 700px').every((rule) => rule.getPropertyValue('display') === '')).toBe(true);
   });
 });
