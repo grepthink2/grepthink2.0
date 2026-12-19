@@ -10,8 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabaseClient';
 import './ResetPassword.scss';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
-import eyeIcon from '@assets/ph_eye.svg?url';
-import eyeSlashIcon from '@assets/eye-slash.svg?url';
+import PasswordEyeIcon from '@features/auth/components/PasswordEyeIcon';
 
 const ResetPassword: React.FC = () => {
   const navigate = useNavigate();
@@ -144,11 +143,7 @@ const ResetPassword: React.FC = () => {
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   aria-pressed={showPassword}
                 >
-                  <img
-                    src={showPassword ? eyeSlashIcon : eyeIcon}
-                    alt=""
-                    className="eyeIcon"
-                  />
+                  <PasswordEyeIcon shown={showPassword} />
                 </button>
               </div>
             </div>
@@ -173,11 +168,7 @@ const ResetPassword: React.FC = () => {
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   aria-pressed={showPassword}
                 >
-                  <img
-                    src={showPassword ? eyeSlashIcon : eyeIcon}
-                    alt=""
-                    className="eyeIcon"
-                  />
+                  <PasswordEyeIcon shown={showPassword} />
                 </button>
               </div>
             </div>

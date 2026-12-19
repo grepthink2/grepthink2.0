@@ -18,9 +18,8 @@ import { fetchInstitutions } from '@/lib/institutions';
 import { isSchoolEmail } from '@/lib/schoolEmail';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
+import PasswordEyeIcon from '@features/auth/components/PasswordEyeIcon';
 import './SignUp.scss';
-import eyeIcon from '@assets/ph_eye.svg?url';
-import eyeSlashIcon from '@assets/eye-slash.svg?url';
 import googleIcon from '@assets/google.svg?url';
 import arrowIcon from '@assets/Arrow.svg?url';
 
@@ -365,11 +364,7 @@ const SignUp: React.FC<SignUpProps> = ({ userType, embedded = false, onAccountCr
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 aria-pressed={showPassword}
               >
-                <img
-                  src={showPassword ? eyeSlashIcon : eyeIcon}
-                  alt=""
-                  className="eyeIcon"
-                />
+                <PasswordEyeIcon shown={showPassword} />
               </button>
             </div>
           </div>
@@ -393,11 +388,7 @@ const SignUp: React.FC<SignUpProps> = ({ userType, embedded = false, onAccountCr
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 aria-pressed={showPassword}
               >
-                <img
-                  src={showPassword ? eyeSlashIcon : eyeIcon}
-                  alt=""
-                  className="eyeIcon"
-                />
+                <PasswordEyeIcon shown={showPassword} />
               </button>
             </div>
           </div>

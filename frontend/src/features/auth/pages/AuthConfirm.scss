@@ -10,6 +10,7 @@
 
   &__card {
     background-color: var(--gt-canvas);
+    box-shadow: var(--gt-shadow-edge);
     border-radius: 20px;
     padding: 48px 60px;
     width: min(480px, calc(100vw - 2rem));

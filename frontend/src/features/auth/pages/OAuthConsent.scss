@@ -11,6 +11,7 @@
 
   &__card {
     background-color: var(--gt-canvas);
+    box-shadow: var(--gt-shadow-edge);
     border-radius: $border-radius-lg;
     padding: ($spacing-xl + $spacing-md) $spacing-xxl;
     width: min(480px, calc(100vw - 2rem));

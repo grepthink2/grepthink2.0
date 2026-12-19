@@ -18,6 +18,7 @@
 
 .container {
   background-color: var(--gt-canvas);
+  box-shadow: var(--gt-shadow-edge);
   border-radius: $border-radius-lg;
   padding: $spacing-xxl;
   width: $container-width;
