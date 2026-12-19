@@ -175,6 +175,7 @@
   --gt-purple-soft: rgba(125, 60, 152, 0.12);  /* merged PR, purple badge fill */
   --gt-gold-text: #8A6D00;                      /* readable text on the gold-soft tag background */
   --gt-gold-soft: rgba(253, 199, 0, 0.18);     /* gold badge fill */
+  --gt-ucsc-blue-text: var(--gt-ucsc-blue);     /* the research tag: its text, and its fill at 10% */
 
   /* ---- Skeleton (_skeleton.scss) ---- */
   --gt-skeleton-base:  var(--gt-gray-100);   /* the block */
@@ -278,6 +279,7 @@
   --gt-purple-soft: #382541;
   --gt-gold-text:   var(--gt-gold);         /* 8.1:1 on its soft */
   --gt-gold-soft:   #3B3212;
+  --gt-ucsc-blue-text: #8FBCE0;             /* 7.0:1 on its own 10% fill, on a card */
 
   /* ---- Skeleton ---- */
   --gt-skeleton-base:  var(--gt-night-800);

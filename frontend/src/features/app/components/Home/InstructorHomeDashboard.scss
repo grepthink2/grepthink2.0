@@ -1,15 +1,7 @@
 @use '@styles/index.scss' as *;
 
-// This file predates the --gt-* design-token system: the count-badge/alert-icon
-// colors (#b3261e, #d08700) and the status-pill hex (#d4f5ee+#018156 active,
-// #dce8f5 complete background — the same pill palette copy-pasted across
-// several Home/roster files) are raw hex left over from before the token
-// sweep, not a reviewed bespoke choice. Left as-is (not part of this token
-// sweep's touched scope) rather than churned as a side effect of wiring the
-// adherence lint — a real value sweep is follow-up work. The complete pill's
-// text is --gt-info-text's light value: the old #2771ff was only 3.46:1 on #dce8f5
-// (WCAG 1.4.3 needs 4.5:1). The pills' fills keep their light value in both
-// themes, so their text is held to its light value too.
+// The roster-missing alert icon's amber (#d08700) further down predates the
+// --gt-* design-token system; it is left as raw hex.
 
 .instructor-home {
   min-height: calc(100vh - 64px);
@@ -80,7 +72,7 @@
   padding: 0 7px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--gt-error) 14%, transparent);
-  color: #b3261e;
+  color: var(--gt-error-text);
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
 }
@@ -343,13 +335,13 @@
   flex-shrink: 0;
 
   &--active {
-    background-color: #d4f5ee;
-    color: var(--gt-green-500); // theme-constant: text on the pill's raw mint fill, which keeps its light value
+    background-color: var(--gt-success-soft);
+    color: var(--gt-success-text);
   }
 
   &--complete {
-    background-color: #dce8f5;
-    color: var(--gt-blue-700); // theme-constant: text on the pill's raw blue fill, which keeps its light value
+    background-color: var(--gt-info-soft);
+    color: var(--gt-info-text);
   }
 }
 

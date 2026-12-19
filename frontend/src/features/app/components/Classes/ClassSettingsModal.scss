@@ -303,13 +303,11 @@
     gap: $spacing-sm;
     align-self: flex-start;
     padding: 10px 16px;
-    // border/bg/hover-bg/hover-border form a deliberate Tailwind-red ramp
-    // (red-200/red-50/red-100/red-300) with a resting->hover progression;
-    // our single --gt-error/--gt-error-soft pair can't represent that
-    // without erasing the hover distinction, so left as raw hex.
-    border: 1px solid #fecaca;
+    // Hovering mixes more red into the same fill and border, so the step from
+    // resting to hover shows in both themes.
+    border: 1px solid color-mix(in srgb, var(--gt-error) 25%, transparent);
     border-radius: $border-radius-sm;
-    background: #fef2f2;
+    background: var(--gt-error-soft);
     color: var(--gt-error-text);
     font-size: 0.875rem;
     font-weight: $font-weight-medium;
@@ -318,8 +316,8 @@
     @include gt-transition(background-color, border-color);
 
     &:hover {
-      background: #fee2e2;
-      border-color: #fca5a5;
+      background: color-mix(in srgb, var(--gt-error) 14%, var(--gt-error-soft));
+      border-color: color-mix(in srgb, var(--gt-error) 45%, transparent);
     }
 
   }

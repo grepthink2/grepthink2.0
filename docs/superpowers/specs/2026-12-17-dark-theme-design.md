@@ -129,7 +129,7 @@ They are not added: the status solids stay the literals they are today (`--gt-er
 `--gt-text-inverse` keeps its light value and turns `night-900` in dark: it now means "text on the inverse
 surface" only, never "a label on a fill".
 
-Amendments E and F add eleven more.
+Amendments E and F add eleven more, and amendment G one.
 
 ### 5.4 Existing aliases: their dark values
 
@@ -309,9 +309,9 @@ Settings, Login and sign-up. Any difference is either on §8.2's list or a bug.
 | Dark text | 8 uses of `$text-dark` | `#212B36` → `#303030` (`--gt-text-primary`) |
 | Disabled and secondary-hover greys | 14 uses of `$disabled-bg`, `$button-secondary-hover` | `#CCCCCC` → `#BDBDBD` (`--gt-border-strong`) |
 
-Amendment A adds the ten colour-maths lines, and amendment D the features' red and blue text. The pull request
-lists each changed declaration. Any other light change found on the way stops the build and goes to the
-maintainer.
+Amendment A adds the ten colour-maths lines, amendment D the features' red and blue text, and amendment G the
+leftover one-off colours. The pull request lists each changed declaration. Any other light change found on the way
+stops the build and goes to the maintainer.
 
 ## 9. The lint rule
 
@@ -532,3 +532,36 @@ Re-run on `beta` at `2a023cb6` on 2026-12-17, from `frontend/src`, over the file
   The light-diff counts a declaration that `beta` does not have as a light change, and no approval can cover it; the
   one exception is a shadow that draws nothing in light, such as `--gt-shadow-edge` (amendment B). So a colour that
   differs only in dark goes into a token on a declaration that is already there.
+- **2026-12-19, G. The leftover one-off colours take the kit's.** With the features on the tokens, some labels,
+  buttons and messages still wrote their own colours, because no token has the same light value. On dark most of them
+  are hard to read: dark text on a dark card, or light text on a box that stays pale. The maintainer approved moving
+  them to the kit's colours. Light shifts a little, and these moves join §8.2's list:
+
+  | Where | Today | Becomes |
+  |---|---|---|
+  | green labels (active, enrolled, registered), the Invited button, the success messages of My Classes, Join class and Forgot password | greens of their own | `--gt-success-soft`, `--gt-success-text` |
+  | blue labels (complete, closed, the dashboard's active) | `#DCE8F5`, `#1E5BB8` | `--gt-info-soft`, `--gt-info-text` |
+  | amber labels (waitlisted, manual, owner), and the body of a health card in the warning tier | ambers of their own, `#FDF3DC` | `--gt-warning-soft`, `--gt-warning-text` |
+  | red labels and text (dropped, denied, Remove, Unsend, the instructor Home's count badge, a failed request), and Delete class | reds of their own | `--gt-error-soft`, `--gt-error-text` |
+  | grey text on the roster, the Assign page, the TSR view and the TA card's attendance buttons | `#6B7280`, `#7A7A7A` | `--gt-text-tertiary` |
+  | the closed assignment button, and an assignment card while it is tapped | `#F3F3F3`, `#F5F5F5` | `--gt-fill-quiet` |
+  | the health list's scrollbar, and the turn-in card's divider | `#CCCCCC` | `--gt-border-strong` |
+  | the student Home's round add button, and hovered | `#212121`, `#424242` | `--gt-surface-inverse` with `--gt-text-inverse`, and `--gt-text-secondary` |
+
+  A green label takes the success pair, not the primary one: the two fills are the same, but in light the success
+  text is 6.3:1 on it and the primary text 4.3:1. The borders of the success messages and of Delete class are tints of
+  `--gt-success` and `--gt-error`.
+
+  One more token, with light unchanged: `--gt-ucsc-blue-text` is `--gt-ucsc-blue` in light and `#8FBCE0` in dark. The
+  scrum board's research tag takes it for its text and for its fill at 10% (7.0:1 in dark).
+
+  The four `color-scheme: light` lines on the final-review fields are gone. The theme block on `<html>` already sets
+  the scheme and the fields inherit it, so in light they stay light even on a computer set to dark.
+
+  These keep their own colour in both themes: the amber bars, the health cards' amber and brick-red headers, the
+  owner and roster-missing icons, the light greys `#9CA3AF` and `#9A9A9A`, the purple badge's fill, the sidebar's
+  count badge, the preview banner and the TA card's late amber. In dark each is readable, or no weaker than it is in
+  light today. The Assistant cards keep theirs too, because they appear only on the landing page.
+
+  The light-diff's approved list can now also name a removed declaration, by its file, its property and the value it
+  had; an added one still cannot be approved. `--paths` now stops on a path that neither tree has.

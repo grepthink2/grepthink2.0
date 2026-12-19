@@ -370,7 +370,6 @@
   border-radius: $border-radius-sm;
   background: var(--gt-surface);
   color: var(--gt-text-primary);
-  color-scheme: light; // Keep the native picker legible under a dark OS theme.
   max-width: 100%;
 
   // The global focus-visible rule (index.css) already forces a visible

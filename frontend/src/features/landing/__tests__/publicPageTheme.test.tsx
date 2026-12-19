@@ -1,10 +1,10 @@
 import { StrictMode, useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Modal } from '@/components/Modal/Modal';
-import { THEME_STORAGE_KEY, getThemeMode, setThemeMode } from '@/lib/theme';
+import { THEME_STORAGE_KEY, getThemeMode, setThemeMode, useForceLightTheme } from '@/lib/theme';
 import LandingPage from '../LandingPage';
 import ContactPage from '../ContactPage';
 
@@ -21,7 +21,13 @@ vi.mock('../components/Header', () => ({
   },
 }));
 
+// The pages render in a MemoryRouter; the window's own path is what the theme reads once the hold ends.
+beforeEach(() => {
+  window.history.replaceState(null, '', '/login');
+});
+
 afterEach(() => {
+  window.history.replaceState(null, '', '/');
   setThemeMode('system');
   window.localStorage.removeItem(THEME_STORAGE_KEY);
   document.documentElement.removeAttribute('data-theme');
@@ -54,4 +60,19 @@ it.each([
   expect(document.documentElement).toHaveAttribute('data-theme', 'light');
   unmount();
   expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+});
+
+it.each([
+  ['/contact', 'light'],
+  ['/contact/', 'light'],
+  ['/', 'light'],
+  ['/login', 'dark'],
+] as const)('ending the light hold at %s leaves the theme %s', (path, theme) => {
+  setThemeMode('dark');
+  const { unmount } = renderHook(() => useForceLightTheme());
+  expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+
+  window.history.replaceState(null, '', path);
+  unmount();
+  expect(document.documentElement).toHaveAttribute('data-theme', theme);
 });

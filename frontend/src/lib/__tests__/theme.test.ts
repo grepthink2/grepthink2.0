@@ -72,6 +72,9 @@ describe('theme startup', () => {
     ['/app/home', null, true, 'system', 'dark'],
     ['/', 'dark', true, 'dark', 'light'],
     ['/contact', 'system', true, 'system', 'light'],
+    ['/contact/', 'dark', false, 'dark', 'light'],
+    ['/contacts', 'dark', false, 'dark', 'dark'],
+    ['/login/', 'dark', false, 'dark', 'dark'],
   ])('agrees for path %s, stored mode %s and OS dark %s', async (path, stored, osDark, mode, theme) => {
     window.history.replaceState(null, '', path);
     if (stored !== null) window.localStorage.setItem(storageKey, stored);

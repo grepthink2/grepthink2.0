@@ -39,7 +39,9 @@
  *    A change is approved by the first entry that matches it and has approved fewer than `max`
  *    declarations: the entry's file (when set) is the declaration's source file, its property (when
  *    set) the declaration's property, and the base and branch values are the same but for colours
- *    equal to `from` (any colour when null) that became `to`.
+ *    equal to `from` (any colour when null) that became `to`. An entry
+ *      {"file": <path>, "property": <name>, "removed": <value>, "max": <n>|null, "note": <text>}
+ *    approves a declaration the branch no longer has, by its file, its property and the value it had.
  *
  * Prints each change (with --json, only {"changes":[{"file","selector","property","base","branch",
  * "approved"}]}); exits 0 when every change is approved, 1 when one is not, 2 on an error. The base
@@ -85,7 +87,8 @@ const SHADOW_PROPERTIES = new Set(['box-shadow', 'text-shadow']);
 const USAGE = `Usage: node scripts/light-diff.mjs --base <commit> [--paths <path>,<path>] [--allow <file>] [--theme light|dark] [--json]
   --base <commit>   the commit to compare with (required)
   --paths <list>    repository-relative folders or files: keep the changes whose source file is one of them
-  --allow <file>    the approved changes, {"changes":[{"file","property","from","to","max","note"}]}
+  --allow <file>    the approved changes, {"changes":[{"file","property","from","to","max","note"}]},
+                    with "removed" in place of "from" and "to" for a declaration that is gone
   --theme dark      resolve the tokens to their dark values (light by default)
   --json            print only {"changes":[{"file","selector","property","base","branch","approved"}]}
 Exit status: 0 when every change is approved, 1 when one is not, 2 on an error.
@@ -846,6 +849,7 @@ const splitColours = (value) => value.split(CANONICAL_RE);
 function entryMatches(entry, change) {
   if (entry.file && entry.file !== change.file) return false;
   if (entry.property && entry.property !== change.property) return false;
+  if (entry.removed != null) return change.branch == null && change.base === entry.removed;
   if (change.base == null || change.branch == null) return false;
   const from = entry.from == null ? null : normaliseColour(entry.from);
   const to = normaliseColour(entry.to);
@@ -886,7 +890,11 @@ export function readAllow(path) {
   }
   if (!data || !Array.isArray(data.changes)) throw new Error(`${path} has no "changes" list`);
   data.changes.forEach((entry, i) => {
-    if (!entry || typeof entry.to !== 'string' || !normaliseColour(entry.to)) throw new Error(`${path}: entry ${i} has no colour "to"`);
+    if (entry?.removed != null) {
+      if (!entry.file || !entry.property || typeof entry.removed !== 'string' || entry.to != null) {
+        throw new Error(`${path}: entry ${i} approves a removed declaration, so it names its file, its property and the value it had, and no "to"`);
+      }
+    } else if (!entry || typeof entry.to !== 'string' || !normaliseColour(entry.to)) throw new Error(`${path}: entry ${i} has no colour "to"`);
     if (entry.from != null && !normaliseColour(entry.from)) throw new Error(`${path}: entry ${i}'s "from" is not a colour`);
     if (entry.max != null && !(Number.isInteger(entry.max) && entry.max >= 0)) throw new Error(`${path}: entry ${i}'s "max" is not a count`);
   });
@@ -896,6 +904,17 @@ export function readAllow(path) {
 // ── Running it ──────────────────────────────────────────────────────────────
 
 const git = (cwd, args, options = {}) => execFileSync('git', ['-C', cwd, ...args], { maxBuffer: 1 << 30, stdio: ['pipe', 'pipe', 'pipe'], ...options });
+
+/** Whether the repository has `path` now, or had it at `sha`. */
+function knownPath(repoRoot, sha, path) {
+  if (existsSync(join(repoRoot, path))) return true;
+  try {
+    git(repoRoot, ['cat-file', '-e', `${sha}:${path}`]);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const isFrontend = (dir) => existsSync(join(dir, 'package.json')) && existsSync(join(dir, 'src', TOKENS_DIR));
 
@@ -1020,6 +1039,8 @@ export async function main(argv, io = {}) {
     } catch {
       throw new Error(`the base commit ${options.base} is not in this repository`);
     }
+    const unknown = options.paths.filter((path) => !knownPath(repoRoot, sha, path));
+    if (unknown.length) throw new Error(`--paths names nothing in the repository: ${unknown.join(', ')} (write each from the repository root)`);
     const allow = options.allow ? readAllow(resolve(cwd, options.allow)) : [];
     const sass = loadSass(frontendRoot);
     const base = baseTree({ frontendRoot, repoRoot, prefix, sha, sass });

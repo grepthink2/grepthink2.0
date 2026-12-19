@@ -1,8 +1,7 @@
 @use '@styles/index.scss' as *;
 
-// The owner role-icon/role-badge amber (#f59e0b, #b45309) further down
-// predates the --gt-* design-token system; left as raw hex rather than churned as
-// a side effect of wiring the adherence lint.
+// The owner role icon's amber (#f59e0b) further down predates the --gt-*
+// design-token system; it is left as raw hex.
 
 // The sheet, header, ×, body scrolling and footer chrome are the shared Modal's (components/Modal), and
 // the tab strip in its header is the shared Tabs (components/Tabs); `.edit-project` is this feature's
@@ -310,8 +309,8 @@
     font-weight: 600;
 
     &--owner {
-      background: rgba(#f59e0b, 0.12);
-      color: #b45309;
+      background: var(--gt-warning-soft);
+      color: var(--gt-warning-text);
     }
 
     &--product-owner {

@@ -92,9 +92,7 @@ $bar-orange: #e6a817;
 
 .turn-in-card__divider {
   height: 1px;
-  // ~15 units off --gt-gray-400 on every channel — outside this sweep's
-  // imperceptible band; left as bespoke.
-  background-color: #cccccc;
+  background-color: var(--gt-border-strong);
   margin: $spacing-md 0;
 }
 

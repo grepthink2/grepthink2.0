@@ -104,7 +104,9 @@ describe('HomeSchedule', () => {
 
   it('switches weeks, shows another week Monday to Sunday, asks for each week, and goes back with Back', async () => {
     api.getSchedule.mockResolvedValue(
+      // Each week visited has an item: an empty one asks again, further ahead, for "Next up".
       answer([
+        item({ id: 'Interviews', starts_at: '2026-11-03T18:00:00Z' }), // last Tuesday
         item({ id: 'Standup', starts_at: '2026-11-10T17:00:00Z' }),
         item({ id: 'Planning', starts_at: '2026-11-16T18:00:00Z' }), // next Monday
       ]),

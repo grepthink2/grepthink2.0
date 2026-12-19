@@ -260,7 +260,6 @@
   border-radius: $border-radius-sm;
   background: var(--gt-surface);
   color: var(--gt-text-primary);
-  color-scheme: light;
   font-family: $primary-font;
   // 13.5px rounds up to the 14px body step (nearest of caption/body).
   font-size: var(--gt-text-body);
@@ -290,7 +289,6 @@
   border-radius: $border-radius-sm;
   background: var(--gt-surface);
   color: var(--gt-text-primary);
-  color-scheme: light;
   font-family: $primary-font;
   // 13px rounded down to the 12px caption step (nearest of caption/body).
   font-size: var(--gt-text-caption);
@@ -366,7 +364,6 @@
   border-radius: $border-radius-sm;
   background: var(--gt-surface);
   color: var(--gt-text-primary);
-  color-scheme: light;
   font-family: $primary-font;
   // 13.5px rounds up to the 14px body step (nearest of caption/body).
   font-size: var(--gt-text-body);

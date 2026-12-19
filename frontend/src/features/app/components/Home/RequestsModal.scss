@@ -1,10 +1,7 @@
 @use '@styles/index.scss' as *;
 
-// This file predates the --gt-* design-token system: the `&--purple`/`&--denied`
-// badge fills and the `&--denied` text (#c0392b) further down are raw colours
-// left over from before the token sweep, not a reviewed bespoke choice, and so
-// is the active tab's small shadow. No token has their light value, so they
-// stay until a value sweep moves them.
+// The `&--purple` badge's fill further down and the active tab's small shadow
+// are left as raw rgba: no --gt-* token has their light value.
 
 .requests-modal-backdrop {
   position: fixed;
@@ -252,8 +249,8 @@
     }
 
     &--denied {
-      background: rgba(192, 57, 43, 0.14);
-      color: #c0392b;
+      background: var(--gt-error-soft);
+      color: var(--gt-error-text);
     }
   }
 

@@ -4,11 +4,11 @@
 // "excellent" takes the success solid, which keeps its value in both themes.
 $health-green: var(--gt-success);
 $health-green-light: var(--gt-primary-soft);
-// Bespoke amber pair (same amber as AssignmentTurnInRate.scss's $bar-orange)
-// — neither is close enough to --gt-warning/--gt-warning-soft to substitute
-// without shifting the "warning" tier's hue relative to "excellent"/"poor".
+// A bespoke amber, the same as AssignmentTurnInRate.scss's $bar-orange: it is
+// not close enough to --gt-warning to substitute without shifting the
+// "warning" tier's hue relative to "excellent"/"poor".
 $health-orange: #e6a817;
-$health-orange-light: #fdf3dc;
+$health-orange-light: var(--gt-warning-soft);
 
 // ── Wrapper (floating heading + scrollable container) ──────────
 .project-health {
@@ -44,15 +44,13 @@ $health-orange-light: #fdf3dc;
     background: transparent;
   }
 
-  // ~15 units off --gt-gray-400 on every channel — outside this sweep's
-  // imperceptible band; left as bespoke (both occurrences).
   &::-webkit-scrollbar-thumb {
-    background-color: #cccccc;
+    background-color: var(--gt-border-strong);
     border-radius: 4px;
   }
 
   scrollbar-width: thin;
-  scrollbar-color: #cccccc transparent;
+  scrollbar-color: var(--gt-border-strong) transparent;
 }
 
 // ── Health cards ───────────────────────────────────────────────

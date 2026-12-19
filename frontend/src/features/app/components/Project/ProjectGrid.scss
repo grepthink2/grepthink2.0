@@ -1,13 +1,10 @@
 @use '@styles/index.scss' as *;
 
-// $tag-closed-bg predates the --gt-* design-token system; left as raw hex
-// rather than churned as a side effect of wiring the adherence lint. No token
-// has its light value, so the closed tag keeps this pale blue in both themes,
-// and its text keeps --gt-info-text's light blue-700 with it, because
-// blue-500 on #dce8f5 is only 3.46:1 (WCAG 1.4.3 needs 4.5:1). The logo's
-// small drop shadow is left as raw rgba: no --gt-shadow-* token is that shadow.
-$tag-closed-bg: #dce8f5;
-$tag-closed-text: var(--gt-blue-700); /* theme-constant: the text of the closed tag's pale blue fill, which is the same in both themes */
+// The logo's small drop shadow is left as raw rgba: no --gt-shadow-* token is
+// that shadow.
+
+$tag-closed-bg: var(--gt-info-soft);
+$tag-closed-text: var(--gt-info-text);
 
 // ── Grid ───────────────────────────────────────────────────────
 .project-grid {

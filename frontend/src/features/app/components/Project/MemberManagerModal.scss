@@ -1,10 +1,5 @@
 @use '@styles/index.scss' as *;
 
-// The `&--invited`/`&--unsend` green/red pairs further down predate the
-// --gt-* design-token system; left as raw hex rather than churned as a side
-// effect of wiring the adherence lint. Each fill is kept with its own text
-// colour, the same in both themes: --gt-error-soft has #fdecea's light value,
-// but on dark it turns dark under a text colour that does not.
 // The active tab's faint black lift is left as raw rgba: no --gt-shadow-*
 // token is that shadow, and it is the same in both themes.
 
@@ -353,14 +348,14 @@
     }
 
     &--invited {
-      background: #e8f5e9;
-      color: #2e7d32;
+      background: var(--gt-success-soft);
+      color: var(--gt-success-text);
       cursor: pointer;
       transition: background-color $transition-fast, color $transition-fast;
 
       &:hover:not(:disabled) {
-        background: #fdecea;
-        color: #c62828;
+        background: var(--gt-error-soft);
+        color: var(--gt-error-text);
       }
 
       &:disabled {
@@ -370,8 +365,8 @@
     }
 
     &--unsend {
-      background: #fdecea;
-      color: #c62828;
+      background: var(--gt-error-soft);
+      color: var(--gt-error-text);
     }
 
     &--remove {

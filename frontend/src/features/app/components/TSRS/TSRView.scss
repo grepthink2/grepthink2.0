@@ -56,10 +56,7 @@
     font-weight: $font-weight-semibold;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    // #6b7280 (also below, twice more) is a blue-tinted Tailwind gray with
-    // no close --gt-* equivalent (nearest, --gt-gray-600, is a ~20-unit-off
-    // neutral gray); left as bespoke hex throughout this file.
-    color: #6b7280;
+    color: var(--gt-text-tertiary);
   }
 
   // ── View toggle buttons ─────────────────────────────────────
@@ -194,7 +191,7 @@
     font-size: 0.6875rem;
     font-weight: $font-weight-semibold;
     line-height: 1.3;
-    color: #6b7280;
+    color: var(--gt-text-tertiary);
   }
 
   &__td-pct {

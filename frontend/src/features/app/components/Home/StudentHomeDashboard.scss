@@ -1,11 +1,8 @@
 @use '@styles/index.scss' as *;
 
-// This file predates the --gt-* design-token system: the status/priority
-// accents scattered through it (reds, ambers, blues, greens, grays used for
-// banners, badges, and cards) are raw hex left over from before the token
-// sweep, not a reviewed bespoke choice. Left as-is (not part of this token
-// sweep's touched scope) rather than churned as a side effect of wiring the
-// adherence lint — a real value sweep is follow-up work.
+// The `&--purple` badge's fill and the round add button's shadow are left as raw
+// rgba: no --gt-* token has their light value. The team picker's arrow is an
+// image, which cannot read a token, so its green stroke is written out.
 
 .student-home {
   min-height: calc(100vh - 64px);
@@ -116,7 +113,7 @@
   border-radius: $border-radius-sm;
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;
-  color: #8b1a1a;
+  color: var(--gt-error-text);
   background: color-mix(in srgb, var(--gt-error) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--gt-error) 25%, transparent);
 }
@@ -209,8 +206,8 @@
   }
 
   &--denied {
-    background: rgba(192, 57, 43, 0.14);
-    color: #c0392b;
+    background: var(--gt-error-soft);
+    color: var(--gt-error-text);
   }
 }
 
@@ -374,8 +371,8 @@
   height: 48px;
   border-radius: 50%;
   border: none;
-  background: #212121;
-  color: var(--gt-on-fill);
+  background: var(--gt-surface-inverse);
+  color: var(--gt-text-inverse);
   font-size: 22px;
   font-weight: $font-weight-semibold;
   cursor: pointer;
@@ -387,7 +384,7 @@
   transition: transform $transition-fast, background-color $transition-fast;
 
   &:hover {
-    background: #424242;
+    background: var(--gt-text-secondary);
     transform: scale(1.04);
   }
 

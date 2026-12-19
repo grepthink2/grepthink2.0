@@ -1,23 +1,20 @@
 @use '@styles/index.scss' as *;
 
 // ── Status badge color tokens ─────────────────────────────────
-// *-bg values that are a genuinely distinct bespoke shade (delta beyond the
-// imperceptible band vs. the nearest --gt-*-soft) are left as raw hex;
-// their text pairs are similarly bespoke except where byte-exact.
-$enrolled-bg:         #d4f5ee;
-$enrolled-text:       var(--gt-primary-text);
+$enrolled-bg:         var(--gt-success-soft);
+$enrolled-text:       var(--gt-success-text);
 $waitlisted-bg:       var(--gt-warning-soft);
-$waitlisted-text:     #d97706;
+$waitlisted-text:     var(--gt-warning-text);
 $dropped-bg:          var(--gt-error-soft);
-$dropped-text:        #ef4444;
+$dropped-text:        var(--gt-error-text);
 $not-on-roster-bg:    var(--gt-fill-quiet);
-$not-on-roster-text:  #6b7280;
+$not-on-roster-text:  var(--gt-text-tertiary);
 $manual-bg:           var(--gt-warning-soft);
-$manual-text:         #a16207;
-$gt-registered-bg:    #d4f5ee;
-$gt-registered-text:  var(--gt-primary-text);
+$manual-text:         var(--gt-warning-text);
+$gt-registered-bg:    var(--gt-success-soft);
+$gt-registered-text:  var(--gt-success-text);
 $gt-not-reg-bg:       var(--gt-fill-quiet);
-$gt-not-reg-text:     #6b7280;
+$gt-not-reg-text:     var(--gt-text-tertiary);
 
 // ── Wrapper ───────────────────────────────────────────────────
 .roster-list {
@@ -341,10 +338,10 @@ $gt-not-reg-text:     #6b7280;
 
     &--invite {
       background: transparent;
-      color: $enrolled-text;
+      color: var(--gt-primary-text);
 
       &:hover:not(:disabled) {
-        background-color: $enrolled-bg;
+        background-color: var(--gt-primary-soft);
       }
 
       &:disabled {
@@ -371,7 +368,7 @@ $gt-not-reg-text:     #6b7280;
     border-radius: $border-radius-sm;
     // Navy-tinted shadow color (16,24,40, not neutral black) — a
     // deliberately different hue from the --gt-shadow-* ramp, not just a
-    // size/alpha difference; left as-is.
+    // size/alpha difference; left as raw rgba.
     box-shadow: 0 8px 24px rgba(16, 24, 40, 0.15);
     padding: 4px;
   }

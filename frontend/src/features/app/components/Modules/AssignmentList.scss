@@ -1,14 +1,12 @@
 @use '@styles/index.scss' as *;
 
-// active-bg/closed-bg/bar-orange are a bespoke 3-tone status palette with no
-// visually-indistinguishable --gt-* equivalent (deltas exceed the ~10-unit
-// imperceptible band used elsewhere in this sweep) — left as raw hex.
-$status-active-bg: #d4f5ee;
-$status-active-text: var(--gt-primary-text);
+$status-active-bg: var(--gt-success-soft);
+$status-active-text: var(--gt-success-text);
 $status-draft-bg: var(--gt-fill-quiet);
 $status-draft-text: var(--gt-text-tertiary);
-$status-closed-bg: #dce8f5;
+$status-closed-bg: var(--gt-info-soft);
 $status-closed-text: var(--gt-info-text);
+// A bespoke amber with no close --gt-* equivalent, so it is left as raw hex.
 $bar-orange: #e6a817;
 
 // ── Floating header ───────────────────────────────────────────
@@ -369,7 +367,7 @@ $bar-orange: #e6a817;
   padding: 5px 12px;
   background: transparent;
   border: none;
-  color: $status-active-text;
+  color: var(--gt-primary-text);
   font-family: $primary-font;
   font-size: 0.8125rem;
   font-weight: $font-weight-medium;

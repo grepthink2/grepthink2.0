@@ -2,17 +2,8 @@
 @use '../components/Modules/AddAssignmentButton.scss' as *;
 @use '../components/Project/AddProjectButton.scss' as *;
 
-// This file predates the --gt-* design-token system: the success-banner
-// colors (#ecfdf5/#a7f3d0/#047857) and the status pills' backgrounds further
-// down (#d4f5ee active, #dce8f5 complete — the same pill palette used across
-// several Home/roster files) are raw hex with no --gt-* equivalent of the same
-// value, so they keep their colour in both themes. Each pill's text is a
-// primitive marked theme-constant, so it stays legible on its constant
-// background in dark too. The complete pill's text is blue-700 (the light
-// --gt-info-text): the old #2771ff was only 3.46:1 on #dce8f5 (WCAG 1.4.3
-// needs 4.5:1). The small drop shadow on the banner's round buttons
-// (0 1px 3px at 12% black) has no --gt-shadow-* token of the same value, so it
-// is left as raw rgba.
+// The small drop shadow on the banner's round buttons (0 1px 3px at 12% black)
+// has no --gt-shadow-* token of the same value, so it is left as raw rgba.
 
 // Match Browse Projects / ProjectGrid card system (ProjectGrid.scss)
 $my-classes-banner-min-height: 120px;
@@ -36,10 +27,10 @@ $my-classes-app-header-height: 64px;
 .my-classes-success {
   flex-shrink: 0;
   padding: $spacing-sm $spacing-md;
-  background-color: #ecfdf5;
-  border: 1px solid #a7f3d0;
+  background-color: var(--gt-success-soft);
+  border: 1px solid color-mix(in srgb, var(--gt-success) 30%, transparent);
   border-radius: $border-radius-sm;
-  color: #047857;
+  color: var(--gt-success-text);
   font-size: $font-size-base;
   font-weight: $font-weight-medium;
   margin: 0 $spacing-lg $spacing-md;
@@ -442,13 +433,13 @@ $my-classes-app-header-height: 64px;
   line-height: 1.2;
 
   &--active {
-    background-color: #d4f5ee;
-    color: var(--gt-green-500); /* theme-constant: text on the pill's constant mint background */
+    background-color: var(--gt-success-soft);
+    color: var(--gt-success-text);
   }
 
   &--complete {
-    background-color: #dce8f5;
-    color: var(--gt-blue-700); /* theme-constant: text on the pill's constant pale-blue background */
+    background-color: var(--gt-info-soft);
+    color: var(--gt-info-text);
   }
 }
 

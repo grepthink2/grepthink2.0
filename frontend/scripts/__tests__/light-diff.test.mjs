@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -201,6 +201,25 @@ describe('approveChanges', () => {
     const allow = [{ file: null, property: null, from: null, to: '#ffffff' }];
     expect(approveChanges([change('color', null, '#ffffff')], allow)[0].approved).toBe(false);
   });
+
+  it('approves a removed declaration by its file, its property and the value it had', () => {
+    const entry = { file: 'src/a.scss', property: 'color-scheme', removed: 'light', max: null, note: 'the page sets it' };
+    const gone = change('color-scheme', 'light', null);
+    const result = approveChanges(
+      [
+        gone,
+        change('color-scheme', 'dark', null),
+        change('color-scheme', 'light', 'dark'),
+        change('color-scheme', null, 'light'),
+        change('color-scheme', 'light', null, 'src/b.scss'),
+        change('color', 'light', null),
+      ],
+      [entry],
+    );
+    expect(result.map((c) => c.approved)).toEqual([true, false, false, false, false, false]);
+    expect(result[0].note).toBe('the page sets it');
+    expect(approveChanges([gone, gone], [{ ...entry, max: 1 }]).map((c) => c.approved)).toEqual([true, false]);
+  });
 });
 
 describe('parseArgs and inPaths', () => {
@@ -368,6 +387,34 @@ describe('the command', () => {
     const bad = join(repo, 'bad.json');
     writeFileSync(bad, JSON.stringify({ changes: [{ file: null, property: null, from: null, to: 'blue-ish' }] }));
     expect((await run(['--base', sha, '--allow', bad])).code).toBe(2);
+    for (const entry of [
+      { property: 'color-scheme', removed: 'light' },
+      { file: 'frontend/src/index.css', removed: 'light' },
+      { file: 'frontend/src/index.css', property: 'color-scheme', removed: 1 },
+      { file: 'frontend/src/index.css', property: 'color-scheme', removed: 'light', to: '#ffffff' },
+    ]) {
+      writeFileSync(bad, JSON.stringify({ changes: [entry] }));
+      const refused = await run(['--base', sha, '--allow', bad]);
+      expect(refused.code).toBe(2);
+      expect(refused.stderr).toMatch(/entry 0 approves a removed declaration/);
+    }
+  }, 30000);
+
+  it('exits 2 on a path the repository never had, and reads one that only the base has', async () => {
+    const wrong = await run(['--base', sha, '--paths', 'frontend/src/components,src/features/home']);
+    expect(wrong.code).toBe(2);
+    expect(wrong.stderr).toMatch(/names nothing in the repository: src\/features\/home /);
+    const home = join(repo, 'frontend/src/features/home/Home.scss');
+    const text = readFileSync(home, 'utf8');
+    rmSync(dirname(home), { recursive: true });
+    try {
+      const gone = await json(['--base', sha, '--paths', 'frontend/src/features/home']);
+      expect(gone.code).toBe(1);
+      expect(gone.changes.map((c) => [c.property, c.branch])).toEqual([['border-color', null], ['outline-color', null]]);
+    } finally {
+      mkdirSync(dirname(home), { recursive: true });
+      writeFileSync(home, text);
+    }
   }, 30000);
 });
 

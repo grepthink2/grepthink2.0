@@ -34,11 +34,25 @@ function applyTheme(theme: Theme): void {
   if (meta) meta.content = theme === 'dark' ? '#0E1612' : '#EEEEEE';
 }
 
+// The landing and contact pages stay light; a trailing slash is the same page.
+function isPublicPath(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '');
+  return path === '' || path === '/contact';
+}
+
 function applyResolvedTheme(): void {
   if (lightHolds) return;
   const current = getThemeMode();
   const theme = current === 'system' ? (window.matchMedia?.(DARK_QUERY).matches ? 'dark' : 'light') : current;
   applyTheme(theme);
+}
+
+// A public route can still be loading before its layout effect holds the theme, or after the
+// previous page's hold has ended, so the path decides as well.
+function applyThemeForPath(): void {
+  if (lightHolds) return;
+  if (isPublicPath(window.location.pathname)) applyTheme('light');
+  else applyResolvedTheme();
 }
 
 function notifyModeChange(): void {
@@ -58,15 +72,8 @@ export function setThemeMode(next: ThemeMode): void {
 
 export function startThemeSync(): () => void {
   const system = window.matchMedia?.(DARK_QUERY);
-  const sync = () => {
-    if (lightHolds) return;
-    // A public route can still be loading before its layout effect holds the theme.
-    const { pathname } = window.location;
-    if (pathname === '/' || pathname === '/contact') applyTheme('light');
-    else applyResolvedTheme();
-  };
   const onSystemChange = () => {
-    if (getThemeMode() === 'system') sync();
+    if (getThemeMode() === 'system') applyThemeForPath();
   };
   const onStorage = (event: StorageEvent) => {
     if (event.key !== THEME_STORAGE_KEY && event.key !== null) return;
@@ -77,11 +84,11 @@ export function startThemeSync(): () => void {
     }
     // Read the current value in case another write followed this event.
     mode = readMode();
-    sync();
+    applyThemeForPath();
     notifyModeChange();
   };
 
-  sync();
+  applyThemeForPath();
   system?.addEventListener('change', onSystemChange);
   window.addEventListener('storage', onStorage);
   return () => {
@@ -105,7 +112,7 @@ export function useForceLightTheme(): void {
     applyTheme('light');
     return () => {
       lightHolds -= 1;
-      applyResolvedTheme();
+      applyThemeForPath();
     };
   }, []);
 }

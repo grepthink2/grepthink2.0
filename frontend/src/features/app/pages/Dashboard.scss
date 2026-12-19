@@ -238,9 +238,7 @@
 
     &--active {
       background: var(--gt-info-soft);
-      // #1e5bb8 is a notably darker/more saturated blue than --gt-accent
-      // (#2771FF) — a deliberate "pressed" shade with no close --gt-* equivalent.
-      color: #1e5bb8;
+      color: var(--gt-info-text);
     }
 
     &--closed {
