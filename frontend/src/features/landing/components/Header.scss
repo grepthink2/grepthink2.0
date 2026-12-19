@@ -177,7 +177,7 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   // The phone menu (HeaderMenu.tsx): a menu button at the end of the bar over the kit's Popover and Menu.
-  // Hidden until 640px, where the text links leave the bar for it.
+  // Hidden until 700px, where the text links leave the bar for it.
   &__menu {
     display: none;
     position: relative;
@@ -290,7 +290,7 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .landing-header__inner {
     gap: 0;
     padding: 16px $spacing-md;
@@ -329,10 +329,9 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
   }
 }
 
-// Phones: the row of five needs about 575px beside the logo, so below 640px the text links (Features,
-// the "What's new" tab, Contact) leave the bar for the menu at its end. The logo, Sign in and Get started
-// stay, in the bar and in the pill.
-@media (max-width: 640px) {
+// Up to 700px: Features, Projects, What's new and Contact move to the menu.
+// The logo, Sign in and Get started stay in the bar and in the pill.
+@media (max-width: 700px) {
   .landing-header__link {
     display: none;
   }

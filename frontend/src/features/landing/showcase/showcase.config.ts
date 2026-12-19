@@ -1,0 +1,243 @@
+import attackOfTheLlmsPoster from '@assets/showcase/attack-of-the-llms-poster.webp';
+import attackOfTheLlmsThumb from '@assets/showcase/attack-of-the-llms-thumb.webp';
+import dawlabThumb from '@assets/showcase/dawlab-thumb.webp';
+import dellLcbotPoster from '@assets/showcase/dell-lcbot-poster.webp';
+import dellLcbotThumb from '@assets/showcase/dell-lcbot-thumb.webp';
+import experimentVisualizationToolPoster from '@assets/showcase/experiment-visualization-tool-poster.webp';
+import experimentVisualizationToolThumb from '@assets/showcase/experiment-visualization-tool-thumb.webp';
+import islandEarthOdysseyPoster from '@assets/showcase/island-earth-odyssey-poster.webp';
+import islandEarthOdysseyThumb from '@assets/showcase/island-earth-odyssey-thumb.webp';
+import xRayArtifactDetectionPoster from '@assets/showcase/x-ray-artifact-detection-poster.webp';
+import xRayArtifactDetectionThumb from '@assets/showcase/x-ray-artifact-detection-thumb.webp';
+
+/**
+ * The public showcase's content. To add a project, add a record here and its images under
+ * assets/showcase/: <slug>-thumb.webp (800 x 500) and, with a poster, <slug>-poster.webp (1920 wide).
+ * Its text comes from the source named above it and from its poster, and claims nothing they do not say.
+ */
+
+export type ProjectKind = 'sponsored' | 'student';
+
+export interface Institution {
+  id: string;
+  name: string;
+}
+
+export interface ShowcaseImage {
+  src: string;
+  alt: string;
+}
+
+export interface ShowcaseProject {
+  /** Unique and URL-safe: the project's address is /projects/<slug>. */
+  slug: string;
+  kind: ProjectKind;
+  /** An Institution id. */
+  institution: string;
+  title: string;
+  /** What the product does, in one sentence of at most TAGLINE_MAX characters. */
+  tagline: string;
+  /** Paragraphs. */
+  summary: string[];
+  /** Set on every sponsored project, and on no student one. */
+  sponsor?: string;
+  /** '2024-25' for a sponsored project, 'Fall 2025' for a student one. */
+  term: string;
+  course: 'CSE 115A' | 'CSE 115B/C';
+  /** One line, only where the source states a result. */
+  outcome?: string;
+  /** Students only, never the sponsor's staff. */
+  team: string[];
+  thumbnail: ShowcaseImage;
+  poster?: ShowcaseImage & { pdfUrl?: string };
+  links: { label: string; href: string }[];
+}
+
+export const TAGLINE_MAX = 110;
+
+export const DEFAULT_INSTITUTION = 'ucsc';
+
+export const INSTITUTIONS: Institution[] = [{ id: 'ucsc', name: 'UC Santa Cruz' }];
+
+export const PROJECTS: ShowcaseProject[] = [
+  // Source: https://csspp.engineering.ucsc.edu/capstone/attack-of-the-llms-project-brinqa-inc/
+  {
+    slug: 'attack-of-the-llms',
+    kind: 'sponsored',
+    institution: 'ucsc',
+    title: 'Attack of the LLMs',
+    tagline: 'Turns plain-language questions into Brinqa Query Language, so customers can skip the syntax.',
+    summary: [
+      "Brinqa's Unified Exposure Management platform lets companies manage cyber risk data and act on threats. The data sits in data models that can vary by company, and customers reach it through the proprietary Brinqa Query Language (BQL).",
+      "The team's large language model converts natural language prompts to BQL queries, so Brinqa customers can manage their data without knowing BQL syntax.",
+    ],
+    sponsor: 'Brinqa',
+    term: '2024-25',
+    course: 'CSE 115B/C',
+    outcome: 'From the team\'s poster: the final architecture "is now being adopted by Brinqa as part of their internal text-to-BQL system."',
+    team: ['Advik Kunta', 'Anusha Pai', 'Anurag Umale', 'Nathan Nguyen', 'Sai Bhujangari', 'Tyler Pragides'],
+    thumbnail: {
+      src: attackOfTheLlmsThumb,
+      alt: 'Diagram of the BQL generator: a user prompt passes through document retrieval and a fine-tuned model to become a BQL query',
+    },
+    poster: {
+      src: attackOfTheLlmsPoster,
+      alt: 'Project poster for Attack of the LLMs, with the user flow, the BQL generator and evaluator diagrams, and the results',
+      pdfUrl: 'https://drive.google.com/file/d/11H_QQhKAn3z9tH2JPkKUpHrGg_fp9t_n/view',
+    },
+    links: [
+      { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/attack-of-the-llms-project-brinqa-inc/' },
+    ],
+  },
+  // Source: https://csspp.engineering.ucsc.edu/capstone/experiment-visualization-tool-arsenal-bio-inc/
+  {
+    slug: 'experiment-visualization-tool',
+    kind: 'sponsored',
+    institution: 'ucsc',
+    title: 'Experiment Visualization Tool',
+    tagline: 'An interactive tool for scientists to plan, visualize and manage biological experiments.',
+    summary: [
+      'The team built an interactive tool that supports scientists in planning, visualizing and managing biological experiments.',
+      'It is designed to replace visualizing experiments by hand in Google Sheets or Lucidchart, which is time-consuming and error-prone.',
+    ],
+    sponsor: 'Arsenal Bio',
+    term: '2024-25',
+    course: 'CSE 115B/C',
+    team: [
+      'Arnav Nepal', 'Diego Yanez', 'Eric Phuong', 'Jia Cheng Liu', 'Katherine Kosolapova',
+      'Margaret Heathcote', 'Navaneeth Srinivasan', 'Simon Zhao', 'Sakshi Konnur', 'Violet Solorio Gaitan',
+    ],
+    thumbnail: {
+      src: experimentVisualizationToolThumb,
+      alt: "The tool's plate view: a grid of wells colored by group, beside panels for plate settings, one well's attributes and the audit log",
+    },
+    poster: {
+      src: experimentVisualizationToolPoster,
+      alt: 'Project poster for the Experiment Visualization Tool, with screenshots of its dashboard, experiment view and plate view, and its architecture',
+      pdfUrl: 'https://drive.google.com/file/d/1FMx7JlH9zvbgh5HMX1SdNSIA9JZFKgyW/view',
+    },
+    links: [
+      { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/experiment-visualization-tool-arsenal-bio-inc/' },
+    ],
+  },
+  // Source: https://csspp.engineering.ucsc.edu/capstone/oxford-instruments-x-ray-technologies/
+  {
+    slug: 'x-ray-artifact-detection',
+    kind: 'sponsored',
+    institution: 'ucsc',
+    title: 'X-Ray Artifact Detection Automation',
+    tagline: 'Automates finding radio-opaque artifacts in beryllium disks for quality assurance operators.',
+    summary: [
+      "The team's Alpine Software is an automated production system that detects radio-opaque artifacts within a beryllium disk. It brings instrument control and image processing together in one skeuomorphic interface.",
+      "Quality assurance operators get a streamlined way to flag potential artifacts, then replace or categorize samples that do not meet a customer's requirements.",
+    ],
+    sponsor: 'Oxford Instruments',
+    term: '2023-24',
+    course: 'CSE 115B/C',
+    outcome: 'Acquisition time can be cut by up to 80%.',
+    team: ['Akash Balakrishnan', 'Andrew Yegiayan', 'Alec Navapanich', 'Colby Frey', 'Alan Tan'],
+    thumbnail: {
+      src: xRayArtifactDetectionThumb,
+      alt: "Diagram linking the Alpine Tower's power supply, pneumatics, camera and items under test to the software that controls them",
+    },
+    poster: {
+      src: xRayArtifactDetectionPoster,
+      alt: 'Project poster for X-Ray Artifact Detection Automation, with an X-ray showing an artifact, the Alpine Tower, a system diagram and the results',
+      pdfUrl: 'https://csspp.engineering.ucsc.edu/files/2024/09/Oxford-Instruments-X-Ray-Technologies-Artifact-Detection-Automation.pdf',
+    },
+    links: [
+      { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/oxford-instruments-x-ray-technologies/' },
+    ],
+  },
+  // Source: https://csspp.engineering.ucsc.edu/capstone/dell-lcbot/
+  {
+    slug: 'dell-lcbot',
+    kind: 'sponsored',
+    institution: 'ucsc',
+    title: 'Dell LCBot',
+    tagline: 'A chatbot that helps system administrators troubleshoot failed upgrades and pre-check issues.',
+    summary: [
+      'When a system upgrade fails or a pre-check reports issues, system administrators may spend a few days sifting through documents by hand to find a solution.',
+      'Dell LCBot aims to cut that downtime with a retrieval-augmented generation (RAG) chatbot, built on open-source large language models, that semi-automates troubleshooting. The team also used techniques such as markdown chunk splitting and prompt engineering to reduce downtime further.',
+    ],
+    sponsor: 'Dell Technologies',
+    term: '2023-24',
+    course: 'CSE 115B/C',
+    outcome: 'From the team\'s poster: the chatbot answers questions about upgrade workflows and bug fixes, "reducing the time it takes to find the right documents from several days to seconds."',
+    team: ['Avneesh Muralitharan', 'Brandon Llanes', 'Eunice Hong', 'Jodh Khubbar', 'Josue Martinez', 'Justin Lu'],
+    thumbnail: {
+      src: dellLcbotThumb,
+      alt: "Diagram of the chatbot: the user's product, error type and question lead to a keyword search, retrieved documents and a generated answer",
+    },
+    poster: {
+      src: dellLcbotPoster,
+      alt: 'Project poster for Dell LCBot, with diagrams of how it answers a question, its workflow, and a chart of certification exam scores',
+      pdfUrl: 'https://csspp.engineering.ucsc.edu/files/2024/09/Dell-LCBot.pdf',
+    },
+    links: [
+      { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/dell-lcbot/' },
+    ],
+  },
+  // Source: https://csspp.engineering.ucsc.edu/capstone/island-earth-odyssey/
+  {
+    slug: 'island-earth-odyssey',
+    kind: 'sponsored',
+    institution: 'ucsc',
+    title: 'Island Earth Odyssey',
+    tagline: 'Unity mini-games that show players the causes of the climate crisis and its solutions.',
+    summary: [
+      'The goal of this project was to create independent mini-games in Unity that encourage climate activism. The games show players the causes of the climate crisis and the solutions to it.',
+    ],
+    sponsor: 'See Change Now',
+    term: '2023-24',
+    course: 'CSE 115B/C',
+    outcome: 'The team made two games, Green City Manager and Turtle Recon, and posted Green City Manager on itch.io.',
+    team: ['Granger Pasko', 'Victor Maher', 'Cindy Wong', 'Ben Styles', 'Hersh Rudrawal', 'Keith Zhou'],
+    thumbnail: {
+      src: islandEarthOdysseyThumb,
+      alt: 'Screenshots of the two games: a city seen from above with a solar farm, and a sea turtle swimming over a reef',
+    },
+    poster: {
+      src: islandEarthOdysseyPoster,
+      alt: 'Project poster for Island Earth Odyssey, with screenshots and system diagrams of Green City Manager and Turtle Recon',
+      pdfUrl: 'https://csspp.engineering.ucsc.edu/files/2024/09/Island-Earth-Odyssey.pdf',
+    },
+    links: [
+      // Where the poster's short link, tinyurl.com/grnctymn, leads.
+      { label: 'Play Green City Manager', href: 'https://apileofbacon.itch.io/green-city-manager' },
+      { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/island-earth-odyssey/' },
+    ],
+  },
+  // Source: https://github.com/omrynskyi/DAWLab (README)
+  {
+    slug: 'dawlab',
+    kind: 'student',
+    institution: 'ucsc',
+    title: 'DAWLab',
+    tagline: 'Version control for music producers: snapshot, branch and roll back sessions on your own machine.',
+    summary: [
+      'DAWLab is a Git-like version control system for digital audio workstation (DAW) project files, packaged as a desktop app for macOS, Windows and Linux. It detects and tracks projects from Ableton Live, FL Studio, Logic Pro, Pro Tools and Reaper.',
+      'Producers save named versions, browse them in a visual commit graph, try arrangements on a branch, and leave timestamped comments on a mix. Everything stays on their machine, with no account, cloud or internet connection required.',
+    ],
+    term: 'Fall 2025',
+    course: 'CSE 115A',
+    team: ['Oleg', 'Anthony', 'Rohit', 'Malco', 'Tora'],
+    thumbnail: {
+      src: dawlabThumb,
+      alt: "DAWLab's project view: saved versions across the top, then the project's files, its instruments and effects, and comments on the mix",
+    },
+    links: [
+      { label: 'Website', href: 'https://dawlab.online' },
+      { label: 'GitHub repository', href: 'https://github.com/omrynskyi/DAWLab' },
+    ],
+  },
+];
+
+/** One institution's projects of one kind, in the order they are listed above. */
+export function projectsFor(institution: string, kind: ProjectKind): ShowcaseProject[] {
+  return PROJECTS.filter((p) => p.institution === institution && p.kind === kind);
+}
+
+export function findProject(slug: string): ShowcaseProject | undefined {
+  return PROJECTS.find((p) => p.slug === slug);
+}

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <!-- Design token values: green-50, green-100, gray-0, gray-100, gray-200. An image file cannot read CSS variables. -->
+  <rect width="800" height="500" fill="#E6F4EF"/>
+  <rect x="200" y="115" width="400" height="270" rx="20" fill="#FFFFFF"/>
+  <rect x="228" y="143" width="344" height="134" rx="10" fill="#C2E5D8"/>
+  <rect x="228" y="301" width="220" height="16" rx="8" fill="#E0E0E0"/>
+  <rect x="228" y="333" width="300" height="16" rx="8" fill="#EEEEEE"/>
+</svg>

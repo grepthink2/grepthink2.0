@@ -22,6 +22,7 @@ const Footer: React.FC = () => {
             <span className="landing-footer__col-title">Product</span>
             <Link to="/select">Get started</Link>
             <SectionLink sectionId="solutions">Solutions</SectionLink>
+            <Link to="/projects">Projects</Link>
             <SectionLink sectionId={SECTION_IDS.scrum}>Scrum board</SectionLink>
             <SectionLink sectionId={SECTION_IDS.messaging}>Messaging</SectionLink>
             <SectionLink sectionId={SECTION_IDS.assistant}>Project assistant</SectionLink>
