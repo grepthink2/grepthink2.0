@@ -43,7 +43,7 @@ export function avatarBgFromEmail(email: string | undefined): string {
   for (let i = 0; i < email.length; i += 1) {
     h = (h + email.charCodeAt(i) * (i + 1)) % 360;
   }
-  return `hsl(${h} 42% 40%)`;
+  return `hsl(${h} 42% 33%)`;
 }
 
 export function formatRequestedMeta(iso: string | undefined): string | null {

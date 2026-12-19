@@ -7,13 +7,13 @@ $sidebar-rail-width: 64px;
 $sidebar-open-width: 256px;
 $sidebar-gutter: 0.75rem;
 $sidebar-item-pad-x: 0.6875rem;
-// The sidebar is a --gt-primary fill, so its labels, dividers and hovers are --gt-on-primary at
-// some strength. The open sidebar's and the drawer's shadows have no --gt-* equivalent of the
-// same value, so they stay raw rgba.
-$sidebar-divider: color-mix(in srgb, var(--gt-on-primary) 18%, transparent);
+// The sidebar is a --gt-sidebar fill, green in both themes, so its labels, dividers and hovers are
+// --gt-on-fill at some strength. The open sidebar's and the drawer's shadows have no --gt-*
+// equivalent of the same value, so they stay raw rgba.
+$sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
 
 .sidebar {
-  background-color: var(--gt-primary);
+  background-color: var(--gt-sidebar);
   width: $sidebar-rail-width;
   display: flex;
   flex-direction: column;
@@ -272,7 +272,7 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-primary) 18%, transparent);
   align-items: center;
   margin: 0.25rem 0 0;
   padding: 0 $sidebar-gutter 0 calc(#{$sidebar-gutter} + #{$sidebar-item-pad-x});
-  color: var(--gt-on-primary);
+  color: var(--gt-on-fill);
   font-size: 0.65rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -308,7 +308,7 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-primary) 18%, transparent);
 
 .group-title {
   font-size: 0.6rem;
-  color: color-mix(in srgb, var(--gt-on-primary) 72%, transparent);
+  color: color-mix(in srgb, var(--gt-on-fill) 72%, transparent);
 }
 
 // A category heading right under its section's: one divider between them is enough.
@@ -355,7 +355,7 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-primary) 18%, transparent);
   padding: 0.625rem $sidebar-item-pad-x;
   background: transparent;
   border: none;
-  color: var(--gt-on-primary);
+  color: var(--gt-on-fill);
   font-size: 0.8125rem;
   cursor: pointer;
   @include gt-transition(background-color, color);
@@ -399,12 +399,12 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-primary) 18%, transparent);
   }
 
   &:hover {
-    background-color: color-mix(in srgb, var(--gt-on-primary) 10%, transparent);
+    background-color: color-mix(in srgb, var(--gt-on-fill) 10%, transparent);
   }
 
   &:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--gt-on-primary) 80%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--gt-on-fill) 80%, transparent);
   }
 
   &.active {

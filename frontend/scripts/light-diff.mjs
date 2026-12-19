@@ -42,6 +42,11 @@
  *    equal to `from` (any colour when null) that became `to`. An entry
  *      {"file": <path>, "property": <name>, "removed": <value>, "max": <n>|null, "note": <text>}
  *    approves a declaration the branch no longer has, by its file, its property and the value it had.
+ *    And an entry that names a selector is exact, with the fields --json prints:
+ *      {"file": <path>, "selector": <selector>, "property": <name>, "base": <value>|null,
+ *       "branch": <value>|null, "max": <n>, "note": <text>}
+ *    It approves that one declaration (`max` is 1 unless given), whatever its kind of value: new
+ *    when base is null, gone when branch is.
  *
  * Prints each change (with --json, only {"changes":[{"file","selector","property","base","branch",
  * "approved"}]}); exits 0 when every change is approved, 1 when one is not, 2 on an error. The base
@@ -88,7 +93,8 @@ const USAGE = `Usage: node scripts/light-diff.mjs --base <commit> [--paths <path
   --base <commit>   the commit to compare with (required)
   --paths <list>    repository-relative folders or files: keep the changes whose source file is one of them
   --allow <file>    the approved changes, {"changes":[{"file","property","from","to","max","note"}]},
-                    with "removed" in place of "from" and "to" for a declaration that is gone
+                    with "removed" in place of "from" and "to" for a declaration that is gone, or with
+                    "selector", "base" and "branch", as --json prints them, for exactly that one
   --theme dark      resolve the tokens to their dark values (light by default)
   --json            print only {"changes":[{"file","selector","property","base","branch","approved"}]}
 Exit status: 0 when every change is approved, 1 when one is not, 2 on an error.
@@ -850,6 +856,7 @@ function entryMatches(entry, change) {
   if (entry.file && entry.file !== change.file) return false;
   if (entry.property && entry.property !== change.property) return false;
   if (entry.removed != null) return change.branch == null && change.base === entry.removed;
+  if (entry.selector != null) return change.selector === entry.selector && change.base === entry.base && change.branch === entry.branch;
   if (change.base == null || change.branch == null) return false;
   const from = entry.from == null ? null : normaliseColour(entry.from);
   const to = normaliseColour(entry.to);
@@ -866,6 +873,9 @@ function entryMatches(entry, change) {
   return moved;
 }
 
+/** How many declarations an entry may approve: an exact one a single declaration, unless it says more. */
+const limitOf = (entry) => entry.max ?? (entry.selector != null ? 1 : Infinity);
+
 /**
  * Each change with `approved` (and the approving entry's note), by the first entry of `allow`
  * that matches it and has approved fewer than its `max`.
@@ -873,7 +883,7 @@ function entryMatches(entry, change) {
 export function approveChanges(changes, allow) {
   const used = allow.map(() => 0);
   return changes.map((change) => {
-    const k = allow.findIndex((entry, i) => (entry.max == null || used[i] < entry.max) && entryMatches(entry, change));
+    const k = allow.findIndex((entry, i) => used[i] < limitOf(entry) && entryMatches(entry, change));
     if (k === -1) return { ...change, approved: false };
     used[k]++;
     return { ...change, approved: true, note: allow[k].note ?? '' };
@@ -889,8 +899,15 @@ export function readAllow(path) {
     throw new Error(`cannot read the approved changes ${path}: ${error.message}`);
   }
   if (!data || !Array.isArray(data.changes)) throw new Error(`${path} has no "changes" list`);
+  const isValue = (value) => value === null || typeof value === 'string';
   data.changes.forEach((entry, i) => {
-    if (entry?.removed != null) {
+    if (entry?.selector != null) {
+      const { file, selector, property, base, branch } = entry;
+      const complete = file && typeof selector === 'string' && property && isValue(base) && isValue(branch) && base !== branch;
+      if (!complete || entry.from != null || entry.to != null || entry.removed != null) {
+        throw new Error(`${path}: entry ${i} names a selector, so it also names its file, its property, and the values "base" and "branch" (null on the side without the declaration), and no "from", "to" or "removed"`);
+      }
+    } else if (entry?.removed != null) {
       if (!entry.file || !entry.property || typeof entry.removed !== 'string' || entry.to != null) {
         throw new Error(`${path}: entry ${i} approves a removed declaration, so it names its file, its property and the value it had, and no "to"`);
       }

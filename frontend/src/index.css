@@ -104,3 +104,11 @@ button {
     animation: none !important;
   }
 }
+
+/* A placeholder with no rule of its own is the browser's #757575 in both themes, 3:1 on a dark field. On
+   dark it takes the kit fields' colour (opacity: Firefox fades it otherwise); light keeps the browser's grey.
+   :where() and the bare pseudo-element keep this below every component's own ::placeholder rule. */
+:where([data-theme="dark"]) ::placeholder {
+  color: var(--gt-text-tertiary);
+  opacity: 1;
+}

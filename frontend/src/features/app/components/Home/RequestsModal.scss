@@ -77,7 +77,7 @@
     gap: 0;
     padding: 4px;
     margin: $spacing-md $spacing-lg 0;
-    background: var(--gt-fill-quiet);
+    background: var(--gt-surface-sunken); // a well, not the quiet fill: the green tab counts need the darker base
     border-radius: $border-radius-sm;
   }
 

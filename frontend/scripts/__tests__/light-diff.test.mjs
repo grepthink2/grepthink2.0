@@ -220,6 +220,29 @@ describe('approveChanges', () => {
     expect(result[0].note).toBe('the page sets it');
     expect(approveChanges([gone, gone], [{ ...entry, max: 1 }]).map((c) => c.approved)).toEqual([true, false]);
   });
+
+  it('approves one declaration by its selector and both its values, one that is new included', () => {
+    const at = (selector, property, base, branch, file) => ({ ...change(property, base, branch, file), selector });
+    const added = { file: 'src/a.scss', selector: '.tab:focus-visible', property: 'box-shadow', base: null, branch: '0 0 0 2px #2771ff', note: 'the ring shows' };
+    const faded = { file: 'src/a.scss', selector: '.unsend', property: 'opacity', base: '0.85', branch: '0.9' };
+    const ring = at('.tab:focus-visible', 'box-shadow', null, '0 0 0 2px #2771ff');
+    const result = approveChanges(
+      [
+        ring,
+        at('.unsend', 'opacity', '0.85', '0.9'),
+        ring,
+        at('.tab', 'box-shadow', null, '0 0 0 2px #2771ff'),
+        at('.tab:focus-visible', 'box-shadow', 'none', '0 0 0 2px #2771ff'),
+        at('.tab:focus-visible', 'box-shadow', null, '0 0 0 4px #2771ff'),
+        at('.tab:focus-visible', 'outline', null, '0 0 0 2px #2771ff'),
+        at('.tab:focus-visible', 'box-shadow', null, '0 0 0 2px #2771ff', 'src/b.scss'),
+      ],
+      [added, faded],
+    );
+    expect(result.map((c) => c.approved)).toEqual([true, true, false, false, false, false, false, false]);
+    expect(result[0].note).toBe('the ring shows');
+    expect(approveChanges([ring, ring], [{ ...added, max: 2 }]).map((c) => c.approved)).toEqual([true, true]);
+  });
 });
 
 describe('parseArgs and inPaths', () => {
@@ -397,6 +420,23 @@ describe('the command', () => {
       const refused = await run(['--base', sha, '--allow', bad]);
       expect(refused.code).toBe(2);
       expect(refused.stderr).toMatch(/entry 0 approves a removed declaration/);
+    }
+    const exact = { file: 'frontend/src/index.css', selector: 'a:hover', property: 'color', base: null, branch: '#ffffff' };
+    for (const entry of [
+      { ...exact, file: null },
+      { ...exact, property: undefined },
+      { ...exact, base: undefined },
+      { ...exact, branch: undefined },
+      { ...exact, branch: null },
+      { ...exact, branch: 1 },
+      { ...exact, to: '#ffffff' },
+      { ...exact, from: '#000000' },
+      { ...exact, removed: '#000000' },
+    ]) {
+      writeFileSync(bad, JSON.stringify({ changes: [entry] }));
+      const refused = await run(['--base', sha, '--allow', bad]);
+      expect(refused.code).toBe(2);
+      expect(refused.stderr).toMatch(/entry 0 names a selector/);
     }
   }, 30000);
 

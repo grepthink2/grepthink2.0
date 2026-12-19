@@ -148,6 +148,8 @@
   --gt-primary-soft:  var(--gt-green-50);
   --gt-primary-soft-hover: var(--gt-green-100);   /* a pressed toggle button, hovered */
   --gt-primary-text:  var(--gt-green-500);   /* green text, icons and ghost buttons */
+  --gt-primary-text-hover: var(--gt-green-700);   /* green text that changes only its colour on hover */
+  --gt-sidebar:       var(--gt-green-500);   /* the app's sidebar; its labels are --gt-on-fill */
 
   /* Focus ring parts (the rings themselves are in the last block) */
   --gt-focus-ring-gap:   var(--gt-gray-0);
@@ -252,6 +254,8 @@
   --gt-primary-soft:  #163527;
   --gt-primary-soft-hover: #1C4232;   /* its label (--gt-primary-hover) 4.7:1; 1.19:1 over --gt-primary-soft, as green-100 over green-50 */
   --gt-primary-text:  var(--gt-green-300);
+  --gt-primary-text-hover: var(--gt-green-200);   /* 9.6:1 on a card, where --gt-primary-hover is the text's own green */
+  --gt-sidebar:       var(--gt-green-800);   /* green-400 would be the brightest thing on the page; white is 10.3:1 on it */
 
   /* Focus ring parts */
   --gt-focus-ring-gap:   var(--gt-night-850);

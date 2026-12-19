@@ -23,6 +23,12 @@
     &:hover {
       background: var(--gt-border-subtle);
     }
+
+    // Inset: the list clips a ring drawn outside the header. The list's corners keep the ring whole.
+    &:focus-visible {
+      border-radius: inherit;
+      box-shadow: inset var(--gt-focus-ring-tight);
+    }
   }
 
   &__title {

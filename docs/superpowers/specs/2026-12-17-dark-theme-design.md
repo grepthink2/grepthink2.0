@@ -129,7 +129,7 @@ They are not added: the status solids stay the literals they are today (`--gt-er
 `--gt-text-inverse` keeps its light value and turns `night-900` in dark: it now means "text on the inverse
 surface" only, never "a label on a fill".
 
-Amendments E and F add eleven more, and amendment G one.
+Amendments E and F add eleven more, amendment G one and amendment H two.
 
 ### 5.4 Existing aliases: their dark values
 
@@ -309,9 +309,9 @@ Settings, Login and sign-up. Any difference is either on §8.2's list or a bug.
 | Dark text | 8 uses of `$text-dark` | `#212B36` → `#303030` (`--gt-text-primary`) |
 | Disabled and secondary-hover greys | 14 uses of `$disabled-bg`, `$button-secondary-hover` | `#CCCCCC` → `#BDBDBD` (`--gt-border-strong`) |
 
-Amendment A adds the ten colour-maths lines, amendment D the features' red and blue text, and amendment G the
-leftover one-off colours. The pull request lists each changed declaration. Any other light change found on the way
-stops the build and goes to the maintainer.
+Amendment A adds the ten colour-maths lines, amendment D the features' red and blue text, amendment G the
+leftover one-off colours and amendment H a few hidden states. The pull request lists each changed declaration. Any
+other light change found on the way stops the build and goes to the maintainer.
 
 ## 9. The lint rule
 
@@ -565,3 +565,38 @@ Re-run on `beta` at `2a023cb6` on 2026-12-17, from `frontend/src`, over the file
 
   The light-diff's approved list can now also name a removed declaration, by its file, its property and the value it
   had; an added one still cannot be approved. `--paths` now stops on a path that neither tree has.
+- **2026-12-19, H. What the dark sweep left open.** Reading every screen in dark found text still under 4.5:1, and
+  four states that nobody could see in either theme. The maintainer approved these fixes.
+
+  With light unchanged:
+
+  - Placeholders with no rule of their own were the browser's `#757575`, 3.1 to 3.7:1 on a dark field. A rule in
+    `index.css`, for `[data-theme="dark"]` only, gives them `--gt-text-tertiary` (5.8:1 or more). It is the one theme
+    selector outside the token files; amendment C's ban is on the features' stylesheets, and it stands.
+  - `--gt-sidebar` is `green-500` in light, as before, and `green-800` in dark, where `--gt-primary` made the sidebar
+    the brightest thing on the page. Its labels are `--gt-on-fill`, white in both themes: 10.3:1 on the dark green,
+    and 6.2:1 for the group titles at 72%.
+  - `--gt-primary-text-hover` is `green-700` in light and `green-200` in dark. Green text that changes only its colour
+    on hover takes it, because `--gt-primary-hover` is the text's own green in dark.
+  - The Board Settings fields take `--gt-surface`; the browser painted them grey in dark.
+
+  Where light moves too:
+
+  | Where | Today | Becomes |
+  |---|---|---|
+  | a hovered "TA" button in Manage TAs | its label on the neutral hover, 1.2:1 | `--gt-primary-hover` under the label |
+  | the active meeting tab, and the Missing Submissions header, with keyboard focus | no ring | the focus ring, inset in the header |
+  | an invalid email in Invite | the plain border | `--gt-error-icon`, and the soft red ring with focus |
+  | the analytics page's checkbox | the browser's blue | `--gt-primary` |
+  | the Roster's Unsend button | opacity 0.85 | 0.9 (4.8:1 in dark) |
+  | the Requests avatars | `hsl(h 42% 40%)`, 3.3:1 at worst | `hsl(h 42% 33%)`, 4.7:1 at worst |
+
+  The reset-password page imports the stylesheet that draws its card, so a reload keeps it. Three icon files that
+  nothing imports any more are deleted.
+
+  These stay as they are: the scrum board's pale docs tag, the sort icons of unsorted columns, and the three class
+  and assignment dialogs painted in the page colour. The outlines of the hand-built fields (about 1.5:1 in both
+  themes) are a change of their own, after this one.
+
+  An entry of the light-diff's approved list can now name one declaration exactly, by its file, selector, property and
+  both values, so an added declaration can be approved too.

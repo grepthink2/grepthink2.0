@@ -144,6 +144,9 @@
     background: var(--gt-primary);
     border-color: var(--gt-primary);
     color: var(--gt-on-primary);
+
+    // Keeps the label readable: the neutral hover above would put it on the quiet fill.
+    &:hover:not(:disabled) { background: var(--gt-primary-hover); }
   }
 }
 

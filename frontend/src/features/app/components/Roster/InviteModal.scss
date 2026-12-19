@@ -305,10 +305,13 @@
     flex: 1;
     padding: 7px 12px;
 
-    &--error {
+    // Named with the field's own class: %modal-input sits under .invite-modal, so the modifier alone loses
+    // to its border and its focus.
+    &#{&}--error {
       border-color: var(--gt-error-icon);
 
       &:focus {
+        border-color: var(--gt-error-icon);
         box-shadow: 0 0 0 2px var(--gt-error-soft);
       }
     }

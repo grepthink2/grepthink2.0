@@ -25,6 +25,7 @@
 .gt-analytics__toggle { margin-left: 0;
   &[aria-pressed='true'] { background: var(--gt-primary-soft); color: var(--gt-success-text); } }
 .gt-analytics__check { font-size: 12.5px; color: var(--gt-text-secondary); display: inline-flex; gap: 6px; align-items: center; }
+.gt-analytics__check input { accent-color: var(--gt-primary); }
 .gt-analytics__scrum { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 @media (max-width: 999px) { .gt-analytics__scrum { grid-template-columns: minmax(0, 1fr); } }
 .gt-analytics__forbidden { font-size: 14px; color: var(--gt-text-secondary); }

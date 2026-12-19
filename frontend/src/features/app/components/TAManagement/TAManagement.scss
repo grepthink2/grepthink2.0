@@ -151,6 +151,9 @@
     background: var(--gt-fill-selected);
     color: var(--gt-primary-text);
     box-shadow: var(--gt-shadow-hairline);
+
+    // The hairline above replaces the global focus ring.
+    &:focus-visible { box-shadow: var(--gt-focus-ring); }
   }
 }
 
