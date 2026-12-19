@@ -33,8 +33,8 @@
 
     &--sortable {
       cursor: pointer;
-      // One step down from the header's --gt-surface-muted.
-      &:hover { background: var(--gt-surface-sunken); }
+      // A step off the header's --gt-surface-muted: darker in light, lighter in dark.
+      &:hover { background: var(--gt-fill-quiet); }
     }
 
     &--sorted {

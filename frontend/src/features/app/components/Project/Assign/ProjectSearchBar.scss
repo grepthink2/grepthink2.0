@@ -83,7 +83,7 @@
 
   &:hover,
   &--highlighted {
-    background: $assign-surface-bg;
+    background: var(--gt-fill-hover);
   }
 
   &--active {

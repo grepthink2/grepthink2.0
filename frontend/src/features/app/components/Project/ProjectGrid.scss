@@ -26,7 +26,8 @@ $tag-closed-text: var(--gt-info-text);
   transition: box-shadow $transition-fast;
 
   &:hover {
-    box-shadow: var(--gt-shadow-hover);
+    // The edge token keeps the card's ring on dark, where the shadow alone barely shows.
+    box-shadow: var(--gt-shadow-edge), var(--gt-shadow-hover);
 
     .project-grid__see-all {
       opacity: 1;
