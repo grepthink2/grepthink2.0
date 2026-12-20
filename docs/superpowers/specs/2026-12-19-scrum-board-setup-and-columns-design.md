@@ -23,7 +23,7 @@ Decided in conversation: **columns can change after setup**, in board settings.
   (`features/scrum/config/scrumTags.ts`) mirrors them.
 - A move is one insert into `task_moves`; the trigger `scrum_apply_task_move` copies `to_status` onto
   the task (`POST /api/scrum/tasks/{task_id}/move`, body `{to_status}`). The connector's
-  `scrum_import` SQL function inserts moves the same way.
+  `scrum_fill_board` SQL function inserts moves the same way.
 - The three values are read by: the burnup (`done`), `_sprint_progress`, the summary's counts, the
   dependency rule (a task leaves `todo` only when its dependencies are `done`), the analytics SQL
   functions and the nightly rollup, the search index, sprint reports (`app/documents/derive.py`) and
@@ -34,7 +34,8 @@ Decided in conversation: **columns can change after setup**, in board settings.
 - The board has no Realtime: it refetches when the window regains focus (`useScrumBoard.ts`).
 - A task card's "moved" line prints the task's current status with `moved_by_name` and `moved_at` from
   the task row; it never reads `task_moves`.
-- The kit has no Stepper. `frontend/scripts/names.mjs` lists the design's `Stepper` as not ported yet,
+- When this was written the kit had no Stepper; it has since been added, with `OrderControls`.
+- (At the time:) The kit has no Stepper. `frontend/scripts/names.mjs` lists the design's `Stepper` as not ported yet,
   and the TSR flow has its own `TsrsStepper`.
 
 ## Goals, non-goals, anti-goals
@@ -84,7 +85,7 @@ the code. SQL, so it is reviewed on its own. Label the pull request `needs-prod-
 - `tasks.column_id text` (nullable) and `task_moves.to_column_id text` (nullable).
 - `scrum_apply_task_move` also copies the column: `UPDATE tasks SET status = NEW.to_status,
   column_id = NEW.to_column_id, …`. A move inserted without a column (the old code during rollout,
-  `scrum_import`, which stays as it is) clears the task's column, and the task shows in its stage's
+  `scrum_fill_board`, which stays as it is) clears the task's column, and the task shows in its stage's
   default column. The test double's stand-in for the trigger (`backend/tests/scrum_support.py`)
   copies the column too, or the tests pass while the SQL differs.
 
@@ -113,7 +114,7 @@ The backend stores a real column wherever it writes (my calls):
 
 - `create_task` writes the first column's id.
 - A move given only `to_status` stores the id of that stage's default column, not NULL.
-- Only `scrum_import` and old code leave NULL. So that reordering or removing the second column never
+- Only `scrum_fill_board` and old code leave NULL. So that reordering or removing the second column never
   shifts those tasks silently, the columns route first pins them: when a save changes which column is
   second, one `UPDATE tasks SET column_id = <the current second column> WHERE project_id = … AND
   column_id IS NULL AND status = 'in_progress'` runs before the project row is written.
