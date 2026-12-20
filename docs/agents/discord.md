@@ -128,7 +128,6 @@ stops one is logged and the other still runs.
      another class: no class waits behind the others.
 
 What one tick plans, the next ticks post: a reminder is queued ten minutes before its window opens.
-Before the tables exist the steps do nothing, quietly (`MISSING_TABLE_CODES`).
 
 ## The claim
 

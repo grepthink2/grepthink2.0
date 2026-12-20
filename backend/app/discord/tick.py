@@ -15,7 +15,6 @@ goes wrong here stops email.
   plans the next ones post in time.
 * Both end at the dispatch run's own deadline if that is sooner, so email keeps its budget.
 * The two steps are independent: whatever stops one is logged, and the other still runs.
-* Before the tables exist (their migration not applied) the steps do nothing, quietly.
 """
 
 from __future__ import annotations
@@ -24,8 +23,7 @@ import logging
 
 from app.assignments import deadlines
 from app.config import settings
-from app.core.db import MISSING_TABLE_CODES
-from app.core.errors import DatabaseError, DatabaseUnavailableError
+from app.core.errors import DatabaseUnavailableError
 from app.discord import api, posts, reminders
 from app.outbox import controller as outbox
 from app.outbox import producing
@@ -50,11 +48,9 @@ def _plan_is_due() -> bool:
 
 
 def _report(step: str, error: Exception) -> None:
-    """Log what stopped ``step``: nothing for tables that are not there yet, a warning for an
-    outage (the next tick tries again), and anything else as an error, with no row's data."""
-    if isinstance(error, DatabaseError) and error.pg_code in MISSING_TABLE_CODES:
-        logger.debug("discord: not migrated yet, %s skipped", step)
-    elif isinstance(error, DatabaseUnavailableError):
+    """Log what stopped ``step``: a warning for an outage (the next tick tries again), and anything
+    else as an error, with no row's data."""
+    if isinstance(error, DatabaseUnavailableError):
         logger.warning(
             "discord: %s skipped, the database is unavailable | pg_code=%s", step, error.pg_code
         )
