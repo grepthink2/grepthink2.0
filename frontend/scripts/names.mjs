@@ -141,6 +141,11 @@ export const NAMES_ALLOWLIST = [
       'frozen, so no export there names them.',
   },
   {
+    path: 'src/components/OrderControls',
+    reason:
+      'OrderControls was added to the kit after the design manifest was frozen, so no export there names it.',
+  },
+  {
     path: 'src/components/ErrorBoundary',
     reason: 'The error boundary App.tsx puts around the routes has no design counterpart.',
   },
