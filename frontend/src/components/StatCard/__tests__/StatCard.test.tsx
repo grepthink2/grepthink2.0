@@ -274,7 +274,7 @@ describe('StatCard', () => {
     const [skeleton] = cssRules('.gt-stat-card__value .gt-skeleton');
     expect(skeleton.getPropertyValue('width')).toBe('64px');
     expect(skeleton.getPropertyValue('height')).toBe('22px');
-    expect(cssRules('.gt-stat-card__spark-line')[0].getPropertyValue('stroke')).toBe('var(--gt-chart-context)');
+    expect(cssRules('.gt-stat-card__spark-line')[0].getPropertyValue('stroke')).toBe('var(--gt-chart-context-line)');
     const [hit] = cssRules('.gt-stat-card__hit');
     expect(hit.getPropertyValue('inset')).toBe('0px');
     expect(hit.getPropertyValue('padding')).toBe('0px');

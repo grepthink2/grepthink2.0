@@ -10,10 +10,10 @@
   &--loading,
   &--error {
     padding: $spacing-xl;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
-  &--error p { color: $error-color; }
+  &--error p { color: var(--gt-error-text); }
 }
 
 .feedback-view__header {
@@ -26,26 +26,26 @@
   margin: 0;
   font-size: 1.35rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   letter-spacing: -0.01em;
 }
 
 .feedback-view__count {
   margin: 0;
   font-size: $font-size-sm;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 .feedback-view__empty {
   margin: 0;
   font-size: $font-size-sm;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 // ── Table card ────────────────────────────────────────────────────────────────
 .feedback-view__table-card {
-  background: $white;
-  border: 1px solid $border-color;
+  background: var(--gt-surface);
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   overflow: hidden;
@@ -63,32 +63,32 @@
 }
 
 .feedback-view__th {
-  background: $background;
+  background: var(--gt-canvas);
   padding: 10px 14px;
   text-align: left;
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
-  color: $text-secondary;
-  border-bottom: 1px solid $border-color;
+  color: var(--gt-text-secondary);
+  border-bottom: 1px solid var(--gt-border);
   white-space: nowrap;
 }
 
 .feedback-view__row {
   &:not(:last-child) td {
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--gt-border);
   }
 
   // .03 is well below --gt-primary-soft's ~10% intensity — a deliberately
   // barely-there hover wash; left as-is rather than darkened to match.
   &:hover {
-    background: rgba($primary-color, 0.03);
+    background: color-mix(in srgb, var(--gt-primary) 3%, transparent);
   }
 }
 
 .feedback-view__name {
   padding: 12px 14px;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   white-space: nowrap;
   vertical-align: top;
 }
@@ -96,7 +96,7 @@
 .feedback-view__answer {
   padding: 12px 14px;
   vertical-align: top;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   max-width: 240px;
   word-break: break-word;
   line-height: 1.5;

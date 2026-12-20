@@ -50,7 +50,7 @@ describe('UnreadBadge', () => {
     expect(box.getPropertyValue('height')).toBe('18px');
     const [, look] = cssRules('.gt-unread');
     expect(look.getPropertyValue('background')).toBe('var(--gt-error)');
-    expect(look.getPropertyValue('color')).toBe('var(--gt-text-inverse)');
+    expect(look.getPropertyValue('color')).toBe('var(--gt-on-fill)');
     expect(look.getPropertyValue('font-weight')).toBe('var(--gt-weight-bold)');
     expect(look.getPropertyValue('padding')).toBe('0px 6px');
     const [dot] = cssRules('.gt-unread--dot');

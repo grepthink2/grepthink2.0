@@ -1,15 +1,12 @@
 @use '@styles/index.scss' as *;
 
-// This file predates the --gt-* design-token system: the `&--purple`/`&--denied`
-// badge colors (#7d3c98, #c0392b) further down are raw hex left over from
-// before the token sweep, not a reviewed bespoke choice. Left as-is (not part
-// of this token sweep's touched scope) rather than churned as a side effect
-// of wiring the adherence lint — a real value sweep is follow-up work.
+// The `&--purple` badge's fill further down and the active tab's small shadow
+// are left as raw rgba: no --gt-* token has their light value.
 
 .requests-modal-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: var(--gt-scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -19,14 +16,14 @@
 }
 
 .requests-modal {
-  background: $white;
+  background: var(--gt-surface-raised);
   border-radius: $border-radius-md;
   width: min(640px, 100%);
   max-height: 85vh;
   display: flex;
   flex-direction: column;
   position: relative;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--gt-shadow-modal);
   font-family: $primary-font;
 
   &__close {
@@ -35,7 +32,7 @@
     right: $spacing-md;
     background: transparent;
     border: none;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     cursor: pointer;
     padding: 0.25rem;
     border-radius: 4px;
@@ -45,8 +42,8 @@
     transition: background-color $transition-fast;
 
     &:hover:not(:disabled) {
-      background-color: $background;
-      color: $text-primary;
+      background-color: var(--gt-fill-quiet);
+      color: var(--gt-text-primary);
     }
 
     &:disabled {
@@ -58,20 +55,20 @@
   &__header {
     padding: $spacing-lg $spacing-lg $spacing-md;
     padding-right: 3rem;
-    border-bottom: 1px solid rgba($border-color, 0.6);
+    border-bottom: 1px solid color-mix(in srgb, var(--gt-border) 60%, transparent);
   }
 
   &__title {
     margin: 0 0 $spacing-xs;
     font-size: 1.35rem;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__subtitle {
     margin: 0;
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     line-height: 1.45;
   }
 
@@ -80,7 +77,7 @@
     gap: 0;
     padding: 4px;
     margin: $spacing-md $spacing-lg 0;
-    background: $background;
+    background: var(--gt-surface-sunken); // a well, not the quiet fill: the green tab counts need the darker base
     border-radius: $border-radius-sm;
   }
 
@@ -94,7 +91,7 @@
     border: none;
     border-radius: 6px;
     background: transparent;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     font-family: $primary-font;
     font-size: $font-size-sm;
     font-weight: $font-weight-semibold;
@@ -102,8 +99,8 @@
     transition: background-color $transition-fast, color $transition-fast;
 
     &--active {
-      background: $white;
-      color: $text-primary;
+      background: var(--gt-fill-selected);
+      color: var(--gt-text-primary);
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 
       &:focus-visible {
@@ -121,8 +118,8 @@
     height: 20px;
     padding: 0 6px;
     border-radius: 999px;
-    background: rgba($primary-color, 0.12);
-    color: $primary-color;
+    background: color-mix(in srgb, var(--gt-primary) 12%, transparent);
+    color: var(--gt-primary-text);
     font-size: 11px;
     font-weight: $font-weight-semibold;
   }
@@ -131,9 +128,9 @@
     margin: $spacing-md $spacing-lg 0;
     padding: $spacing-sm $spacing-md;
     border-radius: $border-radius-sm;
-    background: rgba($error-color, 0.1);
-    border: 1px solid rgba($error-color, 0.25);
-    color: $error-color;
+    background: color-mix(in srgb, var(--gt-error) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--gt-error) 25%, transparent);
+    color: var(--gt-error-text);
     font-size: $font-size-sm;
   }
 
@@ -147,7 +144,7 @@
   &__empty {
     margin: $spacing-lg 0;
     text-align: center;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     font-size: $font-size-sm;
   }
 
@@ -177,10 +174,10 @@
     display: flex;
     gap: $spacing-md;
     align-items: flex-start;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-md;
     padding: $spacing-md;
-    background: rgba($white, 0.95);
+    background: color-mix(in srgb, var(--gt-surface-raised) 95%, transparent);
   }
 
   &__avatar {
@@ -190,7 +187,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: $white;
+    color: var(--gt-on-fill);
     font-size: $font-size-sm;
     font-weight: $font-weight-semibold;
     flex-shrink: 0;
@@ -210,13 +207,13 @@
     margin: 0 0 4px;
     font-size: $font-size-base;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__card-sub {
     margin: 0 0 $spacing-sm;
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__card-message {
@@ -224,9 +221,9 @@
     padding: $spacing-sm $spacing-md;
     font-size: $font-size-sm;
     font-style: italic;
-    color: $text-secondary;
-    background: rgba($text-tertiary, 0.08);
-    border-left: 3px solid rgba($text-tertiary, 0.3);
+    color: var(--gt-text-secondary);
+    background: color-mix(in srgb, var(--gt-text-tertiary) 8%, transparent);
+    border-left: 3px solid color-mix(in srgb, var(--gt-text-tertiary) 30%, transparent);
     border-radius: 6px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -243,17 +240,17 @@
     font-weight: $font-weight-semibold;
     padding: 4px 8px;
     border-radius: 6px;
-    background: rgba($text-tertiary, 0.12);
-    color: $text-secondary;
+    background: color-mix(in srgb, var(--gt-text-tertiary) 12%, transparent);
+    color: var(--gt-text-secondary);
 
     &--purple {
       background: rgba(142, 68, 173, 0.14);
-      color: #7d3c98;
+      color: var(--gt-purple);
     }
 
     &--denied {
-      background: rgba(192, 57, 43, 0.14);
-      color: #c0392b;
+      background: var(--gt-error-soft);
+      color: var(--gt-error-text);
     }
   }
 
@@ -263,7 +260,7 @@
     gap: 6px;
     margin-top: $spacing-md;
     font-size: $font-size-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__actions {
@@ -292,18 +289,18 @@
     }
 
     &--accept {
-      background: $primary-color;
-      color: $white;
+      background: var(--gt-primary);
+      color: var(--gt-on-primary);
 
       &:hover:not(:disabled) {
-        background: $primary-hover;
+        background: var(--gt-primary-hover);
       }
 
     }
 
     &--decline {
-      background: $error-color;
-      color: $white;
+      background: var(--gt-error);
+      color: var(--gt-on-fill);
 
       &:hover:not(:disabled) {
         opacity: 0.92;

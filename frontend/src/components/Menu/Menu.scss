@@ -22,17 +22,17 @@
   transition: background-color var(--gt-transition-fast);
 }
 
-.gt-menu__item:hover:not(:disabled) { background: var(--gt-surface-muted); }
+.gt-menu__item:hover:not(:disabled) { background: var(--gt-fill-hover); }
 .gt-menu__item:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); }
 .gt-menu__item:disabled { opacity: 0.45; cursor: not-allowed; }
 .gt-menu__icon { display: inline-flex; color: var(--gt-text-tertiary); flex-shrink: 0; }
 .gt-menu__label { flex: 1; white-space: nowrap; }
 .gt-menu__shortcut { font-family: var(--gt-font-mono); font-size: 10px; color: var(--gt-text-tertiary); }
 .gt-menu__item--destructive { color: var(--gt-error-text); }
-.gt-menu__item--destructive .gt-menu__icon { color: var(--gt-error); }
+.gt-menu__item--destructive .gt-menu__icon { color: var(--gt-error-icon); }
 .gt-menu__item--destructive:hover:not(:disabled) { background: var(--gt-error-soft); }
-.gt-menu__item--checked .gt-menu__icon { color: var(--gt-primary); }
-.gt-menu__check { display: inline-flex; width: 16px; flex-shrink: 0; color: var(--gt-primary); }
+.gt-menu__item--checked .gt-menu__icon { color: var(--gt-primary-text); }
+.gt-menu__check { display: inline-flex; width: 16px; flex-shrink: 0; color: var(--gt-primary-text); }
 .gt-menu__sep { height: 1px; margin: 4px 6px; background: var(--gt-border-subtle); }
 /* MenuGroup (2026-10-23): a caps label over a run of rows ("School" over the radio rows); role="group" named by it */
 .gt-menu__group { display: flex; flex-direction: column; }

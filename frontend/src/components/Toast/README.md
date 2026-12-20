@@ -50,3 +50,9 @@ The fixed container at the bottom right of the window: newest first, at most thr
 ## useToasts
 
 The queue for a ToastStack: `const { toasts, push, dismiss } = useToasts()`. `push(variant, message, extra?)` adds a toast and returns its id; `dismiss(id)` removes one.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

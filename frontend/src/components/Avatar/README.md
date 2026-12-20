@@ -40,3 +40,9 @@ Overlapping avatars for a team, collapsing past `max` into a "+n" chip. The grou
 - `names`: the people, in order. `max`, default 4: the faces shown before "+n". `size`, default `sm`: `xs`, `sm` or `md`.
 
 `avatarHelpers` also exports `initialsOf`, `hashColor`, `AVATAR_COLORS` and `AVATAR_PX` (each size in px), for a placeholder that must match an avatar.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

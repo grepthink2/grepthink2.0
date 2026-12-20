@@ -28,3 +28,9 @@ Keys: the arrows move one step, Page Up and Page Down one `pageStep`, Home and E
 - Do put a rule that spans several sliders in one Alert or help line under the group, not an error on every slider.
 - Do take `color` from the avatar or chart tokens, never a hex value.
 - Don't use a Slider where the exact number matters more than the feel: use an Input with `type="number"`, or `withInput`.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

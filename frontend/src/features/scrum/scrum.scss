@@ -2,6 +2,8 @@
 
 // Scrum layer, first ported from design/components/scrum/scrum.css. That export is frozen, so
 // edit values here. .gt-comments__input needs its own background: without one it is left to the UA.
+// The tag's remove button darkens on hover with a black wash over whatever tag it sits on; that
+// wash is left as raw rgba, since no token is a translucent black of that strength.
 
 /* ============================================================
    GrepThink · Scrum layer (.gt-tagbadge, .gt-points, .gt-estimate,
@@ -25,14 +27,14 @@
 }
 .gt-tagbadge--backend      { background: var(--gt-success-soft); color: var(--gt-success-text); }
 .gt-tagbadge--frontend     { background: var(--gt-info-soft); color: var(--gt-info-text); }
-.gt-tagbadge--uiux         { background: rgba(125, 60, 152, 0.12); color: var(--gt-purple); }
-.gt-tagbadge--infra        { background: var(--gt-gray-800); color: var(--gt-gray-0); }
-.gt-tagbadge--design       { background: rgba(253, 199, 0, 0.18); color: var(--gt-gold-text); }
-.gt-tagbadge--research     { background: rgba(0, 60, 108, 0.10); color: var(--gt-ucsc-blue); }
+.gt-tagbadge--uiux         { background: var(--gt-purple-soft); color: var(--gt-purple); }
+.gt-tagbadge--infra        { background: var(--gt-gray-800); color: var(--gt-gray-0); } /* theme-constant: the infra tag is a dark chip with white text in both themes */
+.gt-tagbadge--design       { background: var(--gt-gold-soft); color: var(--gt-gold-text); }
+.gt-tagbadge--research     { background: color-mix(in srgb, var(--gt-ucsc-blue-text) 10%, transparent); color: var(--gt-ucsc-blue-text); }
 .gt-tagbadge--bug          { background: var(--gt-error-soft); color: var(--gt-error-text); }
-.gt-tagbadge--chore        { background: var(--gt-gray-100); color: var(--gt-gray-600); }
+.gt-tagbadge--chore        { background: var(--gt-fill-quiet); color: var(--gt-text-tertiary); }
 .gt-tagbadge--optimization { background: var(--gt-warning-soft); color: var(--gt-warning-text); }
-.gt-tagbadge--docs         { background: var(--gt-green-100); color: var(--gt-green-900); }
+.gt-tagbadge--docs         { background: var(--gt-green-100); color: var(--gt-green-900); } /* theme-constant: the docs tag is a pale green chip with dark green text in both themes */
 .gt-tagbadge__remove {
   display: inline-flex; align-items: center; justify-content: center;
   width: 12px; height: 12px; padding: 0;
@@ -49,8 +51,8 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--gt-radius-sm);
-  background: var(--gt-green-50);
-  color: var(--gt-green-700);
+  background: var(--gt-primary-soft);
+  color: var(--gt-success-text);
   font-family: var(--gt-font-mono);
   font-weight: 500;
   flex-shrink: 0;
@@ -89,14 +91,14 @@
 .gt-prchip:hover { filter: brightness(0.94); }
 .gt-prchip:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); }
 .gt-prchip--open   { background: var(--gt-success-soft); color: var(--gt-success-text); }
-.gt-prchip--merged { background: rgba(125, 60, 152, 0.12); color: var(--gt-purple); }
+.gt-prchip--merged { background: var(--gt-purple-soft); color: var(--gt-purple); }
 .gt-prchip--closed { background: var(--gt-error-soft); color: var(--gt-error-text); }
-.gt-prchip--draft  { background: var(--gt-gray-100); color: var(--gt-gray-600); }
+.gt-prchip--draft  { background: var(--gt-fill-quiet); color: var(--gt-text-tertiary); }
 .gt-userpair {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: var(--gt-gray-400);
+  color: var(--gt-border-strong);
 }
 
 /* ── StoryCard ──────────────────────────────────────────── */
@@ -106,7 +108,7 @@
   gap: 6px;
   width: 100%;
   padding: 12px 14px 10px;
-  background: var(--gt-gray-0);
+  background: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: var(--gt-radius-md);
   box-shadow: var(--gt-shadow-hairline);
@@ -116,30 +118,30 @@
   box-sizing: border-box;
   transition: border-color var(--gt-transition-fast), box-shadow var(--gt-transition-fast);
 }
-.gt-story:hover { box-shadow: var(--gt-shadow-hover); }
+.gt-story:hover { box-shadow: var(--gt-shadow-edge), var(--gt-shadow-hover); }
 .gt-story:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
 .gt-story--active {
   border-color: var(--gt-primary);
   box-shadow: 0 0 0 1px var(--gt-primary);
-  background: var(--gt-green-50);
+  background: var(--gt-primary-soft);
 }
 /* A selected card keeps its selection ring while hovered, and still lifts. */
 .gt-story--active:hover { box-shadow: 0 0 0 1px var(--gt-primary), var(--gt-shadow-hover); }
 /* Keyboard focus still wins over the hover treatment above. */
 .gt-story:focus-visible { box-shadow: var(--gt-focus-ring); }
-.gt-story--active .gt-story__bar { background: var(--gt-gray-0); }
+.gt-story--active .gt-story__bar { background: var(--gt-surface); }
 .gt-story__top { display: flex; align-items: center; gap: 8px; }
 .gt-story__key {
   font-family: var(--gt-font-mono);
   font-size: 10.5px;
   font-weight: 500;
-  color: var(--gt-primary);
+  color: var(--gt-primary-text);
   margin-right: auto;
 }
 .gt-story__title { font-size: 13px; font-weight: var(--gt-weight-medium); color: var(--gt-text-primary); line-height: 1.35; }
 .gt-story__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gt-story__rollup { font-size: 10px; color: var(--gt-text-tertiary); font-variant-numeric: tabular-nums; }
-.gt-story__bar { height: 3px; border-radius: 2px; background: var(--gt-gray-100); overflow: hidden; }
+.gt-story__bar { height: 3px; border-radius: 2px; background: var(--gt-fill-quiet); overflow: hidden; }
 .gt-story__bar-fill { display: block; height: 100%; border-radius: 2px; background: var(--gt-primary); transition: width var(--gt-transition-medium); }
 
 /* ── TaskCard ───────────────────────────────────────────── */
@@ -148,7 +150,7 @@
   flex-direction: column;
   gap: 7px;
   padding: 10px 12px;
-  background: var(--gt-gray-0);
+  background: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: var(--gt-radius-sm);
   box-shadow: var(--gt-shadow-card);
@@ -156,7 +158,7 @@
   box-sizing: border-box;
 }
 .gt-task--clickable { cursor: pointer; transition: box-shadow var(--gt-transition-fast); }
-.gt-task--clickable:hover { box-shadow: var(--gt-shadow-hover); }
+.gt-task--clickable:hover { box-shadow: var(--gt-shadow-edge), var(--gt-shadow-hover); }
 .gt-task--clickable:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
 .gt-task__top { display: flex; align-items: center; gap: 6px; }
 .gt-task__key { font-family: var(--gt-font-mono); font-size: 10.5px; font-weight: 500; color: var(--gt-text-secondary); }
@@ -164,8 +166,8 @@
   font-family: var(--gt-font-mono);
   font-size: 9.5px;
   font-weight: 500;
-  color: var(--gt-primary);
-  background: var(--gt-green-50);
+  color: var(--gt-primary-text);
+  background: var(--gt-primary-soft);
   padding: 1px 5px;
   border-radius: 4px;
 }
@@ -202,7 +204,7 @@
   font-family: var(--gt-font-sans);
 }
 .gt-board__col {
-  background: var(--gt-gray-100);
+  background: var(--gt-surface-sunken);
   border: 1px solid transparent;
   border-radius: var(--gt-radius-md);
   padding: 10px;
@@ -217,9 +219,9 @@
   padding: 2px 4px 10px;
 }
 .gt-board__dot { width: 8px; height: 8px; border-radius: 50%; }
-.gt-board__dot--todo { background: var(--gt-gray-400); }
-.gt-board__dot--in_progress { background: var(--gt-accent); }
-.gt-board__dot--done { background: var(--gt-primary); }
+.gt-board__dot--todo { background: var(--gt-status-todo); }
+.gt-board__dot--in_progress { background: var(--gt-status-in-progress); }
+.gt-board__dot--done { background: var(--gt-status-done); }
 .gt-board__label {
   font-size: 11px;
   font-weight: var(--gt-weight-semibold);
@@ -234,7 +236,7 @@
   min-width: 18px; height: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  background: var(--gt-gray-0);
+  background: var(--gt-surface);
   color: var(--gt-text-tertiary);
   font-size: 10.5px;
   font-weight: var(--gt-weight-semibold);
@@ -261,19 +263,19 @@
 .gt-burnup__title { display: block; font-size: 13px; font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
 .gt-burnup__subtitle { display: block; font-size: 10.5px; color: var(--gt-text-tertiary); }
 .gt-burnup__stat { font-size: 11px; color: var(--gt-text-tertiary); font-variant-numeric: tabular-nums; }
-.gt-burnup__stat strong { font-size: 15px; color: var(--gt-primary); font-weight: var(--gt-weight-semibold); }
+.gt-burnup__stat strong { font-size: 15px; color: var(--gt-primary-text); font-weight: var(--gt-weight-semibold); }
 .gt-burnup__note { margin: 0; font-size: 11px; color: var(--gt-text-secondary); }
 .gt-burnup__plot { width: 100%; display: block; border-radius: 4px; }
-.gt-burnup__grid { stroke: var(--gt-gray-200); stroke-width: 1; }
-.gt-burnup__area { fill: rgba(1, 129, 86, 0.10); }
-.gt-burnup__scope { fill: none; stroke: var(--gt-gray-400); stroke-width: 1.5; stroke-dasharray: 4 3; }
-.gt-burnup__line { fill: none; stroke: var(--gt-primary); stroke-width: 2; stroke-linejoin: round; }
+.gt-burnup__grid { stroke: var(--gt-chart-grid); stroke-width: 1; }
+.gt-burnup__area { fill: var(--gt-chart-wash); }
+.gt-burnup__scope { fill: none; stroke: var(--gt-chart-context-line); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.gt-burnup__line { fill: none; stroke: var(--gt-chart-1); stroke-width: 2; stroke-linejoin: round; }
 .gt-burnup__axis { display: flex; justify-content: space-between; font-size: 9px; color: var(--gt-text-tertiary); }
 .gt-burnup__legend { display: flex; gap: 14px; font-size: 10px; color: var(--gt-text-secondary); }
 .gt-burnup__legend span { display: inline-flex; align-items: center; gap: 5px; }
 .gt-burnup__swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
-.gt-burnup__swatch--done { background: var(--gt-primary); }
-.gt-burnup__swatch--scope { background: var(--gt-gray-400); }
+.gt-burnup__swatch--done { background: var(--gt-chart-1); }
+.gt-burnup__swatch--scope { background: var(--gt-chart-context-line); }
 
 /* ── ScalePicker / PointPicker ──────────────────────────── */
 .gt-scalepicker { display: flex; gap: 8px; font-family: var(--gt-font-sans); }
@@ -285,7 +287,7 @@
   padding: 9px 12px;
   border: 1px solid var(--gt-border);
   border-radius: var(--gt-radius-sm);
-  background: var(--gt-gray-0);
+  background: var(--gt-surface);
   font-family: var(--gt-font-sans);
   cursor: pointer;
   text-align: left;
@@ -293,16 +295,16 @@
 }
 .gt-scalepicker__opt:hover { border-color: var(--gt-border-strong); }
 .gt-scalepicker__opt:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
-.gt-scalepicker__opt--active { border-color: var(--gt-primary); background: var(--gt-green-50); }
+.gt-scalepicker__opt--active { border-color: var(--gt-primary); background: var(--gt-primary-soft); }
 .gt-scalepicker__name { font-size: 11.5px; font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); text-transform: capitalize; }
-.gt-scalepicker__opt--active .gt-scalepicker__name { color: var(--gt-green-700); }
+.gt-scalepicker__opt--active .gt-scalepicker__name { color: var(--gt-success-text); }
 .gt-scalepicker__preview { font-size: 9.5px; font-family: var(--gt-font-mono); color: var(--gt-text-tertiary); }
 .gt-pointpicker { display: inline-flex; gap: 6px; font-family: var(--gt-font-sans); }
 .gt-pointpicker__chip {
   min-width: 34px; height: 30px;
   border: 1px solid var(--gt-border);
   border-radius: var(--gt-radius-sm);
-  background: var(--gt-gray-0);
+  background: var(--gt-surface);
   font-family: var(--gt-font-mono);
   font-size: 12px;
   font-weight: 500;
@@ -312,7 +314,7 @@
 }
 .gt-pointpicker__chip:hover { border-color: var(--gt-border-strong); color: var(--gt-text-primary); }
 .gt-pointpicker__chip:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
-.gt-pointpicker__chip--active { background: var(--gt-primary); border-color: var(--gt-primary); color: var(--gt-gray-0); }
+.gt-pointpicker__chip--active { background: var(--gt-primary); border-color: var(--gt-primary); color: var(--gt-on-primary); }
 /* Blocked by the story-points budget — visibly out of reach, with a title
    explaining why. */
 .gt-pointpicker__chip--blocked {
@@ -346,7 +348,7 @@
   font-family: var(--gt-font-sans);
   font-size: 12.5px;
   color: var(--gt-text-primary);
-  background: var(--gt-gray-0);
+  background: var(--gt-surface);
   resize: vertical;
   outline: none;
   box-sizing: border-box;
@@ -366,7 +368,7 @@
   border: none;
   border-radius: var(--gt-radius-sm);
   background: var(--gt-primary);
-  color: var(--gt-gray-0);
+  color: var(--gt-on-primary);
   font-family: var(--gt-font-sans);
   font-size: 12px;
   font-weight: var(--gt-weight-medium);
@@ -385,12 +387,12 @@
   align-items: center;
   gap: 12px;
   padding: 9px 14px;
-  background: var(--gt-gray-0);
+  background: var(--gt-surface);
   border-bottom: 1px solid var(--gt-border);
   font-family: var(--gt-font-sans);
 }
 .gt-backlog-row:last-child { border-bottom: none; }
-.gt-backlog-row:hover { background: var(--gt-gray-50); }
+.gt-backlog-row:hover { background: var(--gt-surface-muted); }
 .gt-backlog-row__key { font-family: var(--gt-font-mono); font-size: 10.5px; font-weight: 500; color: var(--gt-text-tertiary); flex-shrink: 0; }
 .gt-backlog-row__title {
   border: none; background: none; padding: 0;
@@ -402,7 +404,7 @@
   text-align: left;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.gt-backlog-row__title:hover { color: var(--gt-primary); }
+.gt-backlog-row__title:hover { color: var(--gt-primary-text); }
 .gt-backlog-row__title:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); border-radius: 3px; }
 .gt-backlog-row__meta { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .gt-backlog-row__restore {
@@ -412,7 +414,7 @@
   padding: 4px 10px;
   border: 1px solid var(--gt-border);
   border-radius: var(--gt-radius-sm);
-  background: var(--gt-gray-0);
+  background: var(--gt-surface);
   font-family: var(--gt-font-sans);
   font-size: 11px;
   font-weight: var(--gt-weight-medium);
@@ -421,7 +423,7 @@
   flex-shrink: 0;
   transition: all var(--gt-transition-fast);
 }
-.gt-backlog-row__restore:hover { border-color: var(--gt-primary); color: var(--gt-primary); }
+.gt-backlog-row__restore:hover { border-color: var(--gt-primary); color: var(--gt-primary-text); }
 .gt-backlog-row__restore:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
 
 /* ── MentionListbox (Popover-family; anchors to a composer) ─ */
@@ -432,7 +434,7 @@
   max-width: 280px;
   max-height: 248px; /* ~6 rows — scroll beyond */
   overflow-y: auto;
-  background: var(--gt-gray-0);
+  background: var(--gt-surface-raised);
   border: 1px solid var(--gt-border);
   border-radius: var(--gt-radius-sm);
   box-shadow: var(--gt-shadow-pop);
@@ -451,7 +453,7 @@
   border-radius: var(--gt-radius-sm);
   cursor: pointer;
 }
-.gt-mentionbox__row:hover { background: var(--gt-surface-muted); }
+.gt-mentionbox__row:hover { background: var(--gt-fill-hover); }
 .gt-mentionbox__row--active,
 .gt-mentionbox__row--active:hover { background: var(--gt-info-soft); }
 .gt-mentionbox__avatar {
@@ -461,8 +463,8 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--gt-green-100);
-  color: var(--gt-green-900);
+  background: var(--gt-green-100); /* theme-constant: pale green initials disc, as the docs tag */
+  color: var(--gt-green-900); /* theme-constant: dark green initials on the pale disc */
   font-size: 8px;
   font-weight: var(--gt-weight-semibold);
   letter-spacing: 0.02em;

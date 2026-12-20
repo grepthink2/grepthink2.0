@@ -17,12 +17,12 @@
 
     h2 {
       font-size: 1.5rem;
-      color: $text-primary;
+      color: var(--gt-text-primary);
       margin-bottom: 0.5rem;
     }
 
     p {
-      color: $text-secondary;
+      color: var(--gt-text-secondary);
       font-size: 1rem;
     }
   }
@@ -76,8 +76,8 @@
     display: flex;
     flex-direction: column;
     gap: $spacing-md;
-    background: $white;
-    border: 1px solid $border-color;
+    background: var(--gt-surface);
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-md;
     padding: $spacing-lg;
     box-shadow: var(--gt-shadow-hairline);
@@ -96,10 +96,10 @@
     gap: $spacing-sm;
     font-size: $font-size-large;
     font-weight: $font-weight-semibold;
-    color: $text-dark;
+    color: var(--gt-text-primary);
 
     svg {
-      color: $primary-color;
+      color: var(--gt-primary-text);
       flex-shrink: 0;
     }
   }
@@ -114,19 +114,19 @@
     font-family: $primary-font;
     font-size: $font-size-sm;
     font-weight: $font-weight-semibold;
-    color: $primary-color;
+    color: var(--gt-primary-text);
     padding: 4px 6px;
     border-radius: $border-radius-sm;
     @include gt-transition(background-color, color);
 
     &:hover {
       background: var(--gt-primary-soft);
-      color: $primary-hover;
+      color: var(--gt-primary-hover);
     }
   }
 
   &__card-empty {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     font-size: $font-size-base;
     margin: 0;
     padding: $spacing-sm 0;
@@ -154,7 +154,7 @@
     justify-content: space-between;
     gap: $spacing-md;
     padding: $spacing-md 0;
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--gt-border);
 
     &:first-child {
       padding-top: 0;
@@ -176,7 +176,7 @@
   &__assignment-title {
     font-size: $font-size-base;
     font-weight: $font-weight-medium;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -189,7 +189,7 @@
     font: inherit;
     font-size: $font-size-base;
     font-weight: $font-weight-medium;
-    color: $primary-color;
+    color: var(--gt-primary-text);
     cursor: pointer;
     text-align: left;
     text-decoration: underline;
@@ -200,13 +200,13 @@
     max-width: 100%;
 
     &:hover {
-      color: $primary-hover;
+      color: var(--gt-primary-text-hover);
     }
   }
 
   &__assignment-due {
     font-size: $font-size-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__assignment-end {
@@ -219,7 +219,7 @@
   &__assignment-count {
     font-size: $font-size-sm;
     font-weight: $font-weight-medium;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__pill {
@@ -230,22 +230,20 @@
     font-weight: $font-weight-semibold;
     white-space: nowrap;
 
-    // No gray --gt-*-soft pair exists; left as rgba on the scss var.
+    // No gray --gt-*-soft pair exists: a 12% wash of the tertiary text.
     &--draft {
-      background: rgba($text-tertiary, 0.12);
-      color: $text-secondary;
+      background: color-mix(in srgb, var(--gt-text-tertiary) 12%, transparent);
+      color: var(--gt-text-secondary);
     }
 
     &--active {
       background: var(--gt-info-soft);
-      // #1e5bb8 is a notably darker/more saturated blue than --gt-accent
-      // (#2771FF) — a deliberate "pressed" shade with no close --gt-* equivalent.
-      color: #1e5bb8;
+      color: var(--gt-info-text);
     }
 
     &--closed {
       background: var(--gt-primary-soft);
-      color: $primary-hover;
+      color: var(--gt-primary-hover);
     }
   }
 
@@ -259,31 +257,31 @@
   &__tsr-num {
     font-size: 2.25rem;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     line-height: 1;
   }
 
   &__tsr-total {
     font-size: 1.25rem;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__tsr-label {
     font-size: $font-size-base;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__progress {
     height: 8px;
     border-radius: 999px;
-    background: $background;
+    background: var(--gt-fill-quiet);
     overflow: hidden;
   }
 
   &__progress-fill {
     height: 100%;
     border-radius: 999px;
-    background: $primary-color;
+    background: var(--gt-primary);
     @include gt-transition-medium(width);
   }
 
@@ -297,14 +295,14 @@
 
   &__tsr-current {
     font-weight: $font-weight-medium;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   &__tsr-due {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     flex-shrink: 0;
   }
 }

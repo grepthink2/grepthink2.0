@@ -15,7 +15,7 @@
 .gt-select__control:disabled { background: var(--gt-surface-sunken); border-color: var(--gt-border); color: var(--gt-text-tertiary); cursor: not-allowed; }
 .gt-select__chevron { position: absolute; right: 12px; color: var(--gt-text-tertiary); pointer-events: none; }
 .gt-select--compact .gt-select__control { min-height: 32px; padding-top: 4px; padding-bottom: 4px; font-size: 12.5px; }
-.gt-field--error .gt-select__control { border-color: var(--gt-error); }
+.gt-field--error .gt-select__control { border-color: var(--gt-error-icon); }
 
 /* ── Phones (< 768px): 44px controls ─────────────────────── */
 @media (max-width: 767px) {

@@ -21,11 +21,11 @@
  * renderPreviewHtml wraps it in the document the format asks for. The document's head carries a few
  * layout classes a preview's own markup may use: `ds-stack` (sections, top to bottom), `ds-section`
  * (a caption over its examples), `ds-caption`, `ds-row` (examples side by side, wrapping) and
- * `ds-grid`.
+ * `ds-grid`. Its theme control switches the document's theme without remounting the kit.
  *
  * checkPreview loads a document in jsdom as the Design System's frame does (tokens, bundle.css, React
- * and React DOM 18, the bundle, then the preview's script), twice, with the clock a year and a half
- * apart, and returns what keeps it from being published.
+ * and React DOM 18, the bundle, then the preview's script), at two fixed times in each requested
+ * theme, and returns what keeps it from being published.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -187,14 +187,26 @@ export const PREVIEW_CAP = 256 * 1024;
 /** The Google Fonts stylesheet every preview links, and the brand book tells a canvas to add. */
 export const FONTS = 'https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Poppins:wght@400;500;600;700&display=swap';
 const FONT_HOSTS = ['https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'];
+const THEME_CONTROL_HEIGHT = 44;
+const cardHeight = (height) => Math.min(height + THEME_CONTROL_HEIGHT, PREVIEW_HEIGHT.max);
 const PREVIEW_STYLE = [
   'body { margin: 0; padding: 16px; background: var(--gt-surface); font-family: var(--gt-font-sans); font-size: var(--gt-text-body); line-height: 1.5; color: var(--gt-text-primary); }',
+  '.ds-theme { display: flex; align-items: center; gap: var(--gt-space-sm); margin-bottom: 12px; font-size: var(--gt-text-caption); }',
+  '.ds-theme select { height: 32px; padding-inline: var(--gt-space-sm); border: 1px solid var(--gt-border-control); border-radius: var(--gt-radius-sm); font: inherit; background: var(--gt-surface); color: var(--gt-text-primary); }',
   '.ds-stack { display: flex; flex-direction: column; gap: 20px; }',
   '.ds-section { display: flex; flex-direction: column; gap: 8px; }',
   '.ds-caption { margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--gt-text-tertiary); }',
   '.ds-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }',
   '.ds-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 320px)); gap: 16px; align-items: start; }',
 ];
+const THEME_SCRIPT = [
+  '(() => {',
+  '  const root = document.documentElement;',
+  '  const control = document.getElementById("ds-theme");',
+  '  control.value = root.dataset.theme === "dark" ? "dark" : "light";',
+  '  control.addEventListener("change", () => { root.dataset.theme = control.value; });',
+  '})();',
+].join('\n');
 
 const escapeAttribute = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -206,13 +218,13 @@ export const inlineScript = (code) => code.replace(/<\/(script)/gi, '<\\/$1').re
  * @returns {string} preview.html
  */
 export function renderPreviewHtml({ meta, script, title }) {
-  const marker = `<!-- @dsCard group="${escapeAttribute(meta.group)}" height=${meta.height}${
+  const marker = `<!-- @dsCard group="${escapeAttribute(meta.group)}" height=${cardHeight(meta.height)}${
     meta.subtitle ? ` subtitle="${escapeAttribute(meta.subtitle)}"` : ''
   } -->`;
   return [
     marker,
     '<!doctype html>',
-    '<html lang="en">',
+    '<html lang="en" data-theme="light">',
     '<head>',
     '<meta charset="utf-8">',
     `<title>${escapeAttribute(title)}</title>`,
@@ -222,8 +234,9 @@ export function renderPreviewHtml({ meta, script, title }) {
     '</style>',
     '</head>',
     '<body>',
+    '<label class="ds-theme">Theme <select id="ds-theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>',
     '<div id="ds-preview"></div>',
-    `<script>\n${inlineScript(script).trimEnd()}\n</script>`,
+    `<script>\n${THEME_SCRIPT}\n${inlineScript(script).trimEnd()}\n</script>`,
     '</body>',
     '</html>',
     '',
@@ -290,7 +303,7 @@ async function settle(window) {
 }
 
 /** One render of a preview document in jsdom under a fixed clock: its problems and the body's HTML. */
-async function renderOnce({ html, libs, bundleJs, bundleCss, tokensJson, tokensCssText, clock }) {
+async function renderOnce({ html, libs, bundleJs, bundleCss, tokensJson, tokensCssText, clock, theme }) {
   // Loaded here, not with the module: lint:design reads previews without rendering one.
   const { JSDOM, VirtualConsole } = await import('jsdom');
   const problems = [];
@@ -303,6 +316,7 @@ async function renderOnce({ html, libs, bundleJs, bundleCss, tokensJson, tokensC
   const { window } = dom;
   try {
     const { document } = window;
+    if (theme) document.documentElement.dataset.theme = theme;
     const style = (text) => {
       const element = document.createElement('style');
       element.textContent = text;
@@ -339,28 +353,32 @@ async function renderOnce({ html, libs, bundleJs, bundleCss, tokensJson, tokensC
 
 /**
  * The problems that keep a preview document from being published, none when it can be.
- * @param {{ html: string; libs: string[]; bundleJs: string; bundleCss: string; tokensJson?: string | object; tokensCssText?: string; expects?: string; groups?: string[] }} options
+ * @param {{ html: string; libs: string[]; bundleJs: string; bundleCss: string; tokensJson?: string | object; tokensCssText?: string; expects?: string; groups?: string[]; themes?: string[] }} options
  *   `libs`: React and React DOM 18, in that order, as the frame loads them; `groups`: the groups the
  *   card may name, the kit's unless given
  * @returns {Promise<string[]>}
  */
-export async function checkPreview({ html, libs, bundleJs, bundleCss, tokensJson, tokensCssText, expects, groups }) {
+export async function checkPreview({ html, libs, bundleJs, bundleCss, tokensJson, tokensCssText, expects, groups, themes }) {
   const problems = documentProblems(html, groups);
   if (problems.length) return problems;
-  const renders = [];
-  for (const clock of CLOCKS) {
-    const render = await renderOnce({ html, libs, bundleJs, bundleCss, tokensJson, tokensCssText, clock });
-    if (render.window && expects && !render.window.document.querySelector(expects)) {
-      render.problems.push(`nothing in the document matches ${expects}`);
+  const found = new Set();
+  for (const theme of themes ?? [undefined]) {
+    const renders = [];
+    for (const clock of CLOCKS) {
+      const render = await renderOnce({ html, libs, bundleJs, bundleCss, tokensJson, tokensCssText, clock, theme });
+      if (expects && !render.window.document.querySelector(expects)) {
+        render.problems.push(`nothing in the document matches ${expects}`);
+      }
+      render.window.close();
+      renders.push(render);
     }
-    render.window?.close();
-    renders.push(render);
+    const renderProblems = renders.flatMap((render) => render.problems);
+    if (renderProblems.length === 0 && renders[0].body !== renders[1].body) {
+      renderProblems.push(`renders differently with the clock at ${CLOCKS[0]} and at ${CLOCKS[1]}`);
+    }
+    for (const problem of renderProblems) found.add(theme ? `${theme}: ${problem}` : problem);
   }
-  const found = [...new Set(renders.flatMap((render) => render.problems))];
-  if (found.length === 0 && renders[0].body !== renders[1].body) {
-    found.push(`renders differently with the clock at ${CLOCKS[0]} and at ${CLOCKS[1]}`);
-  }
-  return found;
+  return [...found];
 }
 
 // ── The build ─────────────────────────────────────────────────────────────────────────────────────
@@ -389,7 +407,7 @@ export function kitIndex({ exports, componentsDir, runtimeDir }) {
  * Compiles every preview against the bundle's namespace.
  * @param {{ root: string; exports: { name: string; file: string }[] }} options the frontend
  *   directory, and the kit's exports as collectKitExports gives them
- * @returns {Promise<{ component: string; html: string; meta: PreviewMeta }[]>}
+ * @returns {Promise<{ component: string; html: string; meta: PreviewMeta; height: number }[]>}
  */
 export async function buildPreviews({ root, exports }) {
   const componentsDir = join(root, 'src/components');
@@ -434,6 +452,7 @@ export async function buildPreviews({ root, exports }) {
   return previews.map(({ component, meta }) => ({
     component,
     meta,
+    height: cardHeight(meta.height),
     html: renderPreviewHtml({ meta, title: component, script: readFileSync(join(raw, `${component}.js`), 'utf8') }),
   }));
 }

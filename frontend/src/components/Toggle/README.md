@@ -30,3 +30,9 @@ The track is green when on. The native input covers the row, so the whole row to
 - Do use a Toggle only where the change applies immediately.
 - Don't put a Toggle in a form with a Save button: a choice saved with a form is a Checkbox.
 - Don't use a Toggle to choose between two named options ("Weekly / Daily"): that is a RadioGroup or a SegmentedControl.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

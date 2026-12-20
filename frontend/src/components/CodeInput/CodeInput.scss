@@ -14,7 +14,7 @@
 .gt-code__box:focus { border-color: var(--gt-accent); box-shadow: var(--gt-focus-ring-tight); }
 .gt-code__box:disabled { background: var(--gt-surface-sunken); border-color: var(--gt-border); color: var(--gt-text-tertiary); cursor: not-allowed; }
 .gt-code__sep { flex: 0 0 8px; height: 2px; border-radius: 1px; background: var(--gt-border-strong); }
-.gt-field--error .gt-code__box { border-color: var(--gt-error); }
+.gt-field--error .gt-code__box { border-color: var(--gt-error-icon); }
 
 /* ── Phones (< 768px): 44px controls ─────────────────────── */
 @media (max-width: 767px) {

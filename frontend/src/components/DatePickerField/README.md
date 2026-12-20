@@ -30,3 +30,9 @@ The trigger looks like a field and opens the calendar as a dialog, above everyth
 - Don't use a native date input beside it; one date control across the app.
 
 The folder also exports `parseDateValue(value)` (a value as a local `Date` and its `'HH:mm'` time, or `null`), `formatClock('15:00')` ("3:00 PM"), the formats `DATE_ONLY_FORMAT` and `DATETIME_FORMAT`, and `onCalendarEscape`, which the calendar uses to take Esc before anything around it.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

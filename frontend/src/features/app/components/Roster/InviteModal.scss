@@ -12,7 +12,7 @@
     padding: $spacing-md;
   }
 
-  background: $white;
+  background: var(--gt-surface-raised);
   border-radius: $border-radius-md;
   width: 100%;
   max-width: 560px;
@@ -26,7 +26,7 @@
     align-items: center;
     justify-content: space-between;
     padding: $spacing-md $spacing-lg;
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--gt-border);
     flex-shrink: 0;
   }
 
@@ -34,7 +34,7 @@
     font-family: $primary-font;
     font-size: 1rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     margin: 0;
   }
 
@@ -42,7 +42,7 @@
     background: none;
     border: none;
     cursor: pointer;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     display: flex;
     align-items: center;
     padding: $spacing-xs;
@@ -50,8 +50,8 @@
     @include gt-transition(color, background);
 
     &:hover {
-      color: $text-primary;
-      background: $background;
+      color: var(--gt-text-primary);
+      background: var(--gt-fill-quiet);
     }
   }
 
@@ -63,11 +63,11 @@
     // Draft-banner group (this + restore/discard below) deliberately uses
     // four different accent-blue intensities (.06/.18/.4/.1) for four
     // different sub-elements; none is close enough to a single --gt-*
-    // token to convert without erasing that gradation, so left as rgba on
-    // the existing $accent-color scss var. Text uses --gt-info-text instead:
+    // token to convert without erasing that gradation, so each mixes
+    // --gt-accent with transparent. Text uses --gt-info-text instead:
     // blue-500 on the 6% tint is only ~3.98:1 (WCAG 1.4.3 needs 4.5:1).
-    background: rgba($accent-color, 0.06);
-    border-bottom: 1px solid rgba($accent-color, 0.18);
+    background: color-mix(in srgb, var(--gt-accent) 6%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--gt-accent) 18%, transparent);
     font-family: $primary-font;
     font-size: 0.75rem;
     color: var(--gt-info-text);
@@ -80,7 +80,7 @@
 
   &__draft-restore {
     background: none;
-    border: 1px solid rgba($accent-color, 0.4);
+    border: 1px solid color-mix(in srgb, var(--gt-accent) 40%, transparent);
     border-radius: $border-radius-sm;
     padding: 2px $spacing-sm;
     font-family: $primary-font;
@@ -92,7 +92,7 @@
     @include gt-transition(background);
 
     &:hover {
-      background: rgba($accent-color, 0.1);
+      background: color-mix(in srgb, var(--gt-accent) 10%, transparent);
     }
   }
 
@@ -122,10 +122,10 @@
     flex: 1;
 
     scrollbar-width: thin;
-    scrollbar-color: $border-color transparent;
+    scrollbar-color: var(--gt-border) transparent;
 
     &::-webkit-scrollbar { width: 4px; }
-    &::-webkit-scrollbar-thumb { background: $border-color; border-radius: 2px; }
+    &::-webkit-scrollbar-thumb { background: var(--gt-border); border-radius: 2px; }
   }
 
   &__section {
@@ -145,7 +145,7 @@
     font-family: $primary-font;
     font-size: 0.8125rem;
     font-weight: 600;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     margin: 0;
@@ -158,8 +158,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: $primary-color;
-    color: $white;
+    background: var(--gt-primary);
+    color: var(--gt-on-primary);
     font-size: 0.6875rem;
     font-weight: 600;
     border-radius: 99px;
@@ -176,33 +176,33 @@
 
   &__cc-btn {
     background: none;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     padding: 2px 8px;
     font-family: $primary-font;
     font-size: 0.6875rem;
     font-weight: 600;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     cursor: pointer;
     letter-spacing: 0.04em;
     @include gt-transition(background, border-color, color);
 
     &:hover {
-      background: $background;
-      color: $text-primary;
+      background: var(--gt-fill-quiet);
+      color: var(--gt-text-primary);
     }
 
     // --active/hover form a deliberate 2-step primary-tint ladder (.08/.12)
-    // plus a .3 border; left as rgba on $primary-color rather than
-    // flattened onto one --gt-primary-soft token, which would erase the
-    // hover step.
+    // plus a .3 border; each mixes --gt-primary with transparent rather
+    // than flattening onto one --gt-primary-soft token, which would erase
+    // the hover step.
     &--active {
-      background: rgba($primary-color, 0.08);
-      border-color: rgba($primary-color, 0.3);
-      color: $primary-color;
+      background: color-mix(in srgb, var(--gt-primary) 8%, transparent);
+      border-color: color-mix(in srgb, var(--gt-primary) 30%, transparent);
+      color: var(--gt-primary-text);
 
       &:hover {
-        background: rgba($primary-color, 0.12);
+        background: color-mix(in srgb, var(--gt-primary) 12%, transparent);
       }
     }
   }
@@ -213,7 +213,7 @@
     flex-direction: column;
     gap: $spacing-xs;
     padding-top: $spacing-sm;
-    border-top: 1px dashed $border-color;
+    border-top: 1px dashed var(--gt-border);
   }
 
   // Scrollable chip container
@@ -224,22 +224,22 @@
     max-height: 120px;
     overflow-y: auto;
     padding: $spacing-xs;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
-    background: $background;
+    background: var(--gt-canvas);
     min-height: 40px;
 
     scrollbar-width: thin;
-    scrollbar-color: $border-color transparent;
+    scrollbar-color: var(--gt-border) transparent;
 
     &::-webkit-scrollbar { width: 4px; }
-    &::-webkit-scrollbar-thumb { background: $border-color; border-radius: 2px; }
+    &::-webkit-scrollbar-thumb { background: var(--gt-border); border-radius: 2px; }
   }
 
   &__no-recipients {
     font-family: $primary-font;
     font-size: 0.8125rem;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     font-style: italic;
     align-self: center;
     padding: $spacing-xs;
@@ -249,32 +249,32 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    background: $white;
-    border: 1px solid $border-color;
+    background: var(--gt-surface-raised);
+    border: 1px solid var(--gt-border);
     border-radius: 99px;
     padding: 3px 10px;
     font-family: $primary-font;
     font-size: 0.75rem;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
     @include gt-transition(background, border-color, color);
 
-    // Hover-only fill/border tint (.06/.35 on $error-color); no resting
+    // Hover-only fill/border tint (.06/.35 of --gt-error); no resting
     // counterpart to collapse it with, and neither alpha is close enough
     // to --gt-error-soft's ~10% to substitute without a visible shift.
     &:hover {
-      background: rgba($error-color, 0.06);
-      border-color: rgba($error-color, 0.35);
-      color: $error-color;
+      background: color-mix(in srgb, var(--gt-error) 6%, transparent);
+      border-color: color-mix(in srgb, var(--gt-error) 35%, transparent);
+      color: var(--gt-error-text);
 
       .invite-modal__chip-x {
-        color: $error-color;
+        color: var(--gt-error-text);
       }
     }
   }
 
   &__chip-x {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     flex-shrink: 0;
     @include gt-transition(color);
   }
@@ -285,9 +285,9 @@
   }
 
   %modal-input {
-    background-color: $white;
-    color: $text-primary;
-    border: 1px solid $border-color;
+    background-color: var(--gt-surface-raised);
+    color: var(--gt-text-primary);
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-family: $primary-font;
     font-size: 0.8125rem;
@@ -295,7 +295,7 @@
     @include gt-transition(border-color, box-shadow);
 
     &:focus {
-      border-color: $primary-color;
+      border-color: var(--gt-primary);
       box-shadow: 0 0 0 2px var(--gt-primary-soft);
     }
   }
@@ -305,10 +305,13 @@
     flex: 1;
     padding: 7px 12px;
 
-    &--error {
-      border-color: $error-color;
+    // Named with the field's own class: %modal-input sits under .invite-modal, so the modifier alone loses
+    // to its border and its focus.
+    &#{&}--error {
+      border-color: var(--gt-error-icon);
 
       &:focus {
+        border-color: var(--gt-error-icon);
         box-shadow: 0 0 0 2px var(--gt-error-soft);
       }
     }
@@ -316,26 +319,26 @@
 
   &__add-btn {
     padding: 7px $spacing-md;
-    background: $white;
-    border: 1px solid $border-color;
+    background: var(--gt-surface-raised);
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-family: $primary-font;
     font-size: 0.8125rem;
     font-weight: 500;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
     white-space: nowrap;
     @include gt-transition(background, border-color);
 
     &:hover {
-      background: $background;
+      background: var(--gt-fill-quiet);
     }
   }
 
   &__input-error {
     font-family: $primary-font;
     font-size: 0.75rem;
-    color: $error-color;
+    color: var(--gt-error-text);
     margin: 0;
   }
 
@@ -343,7 +346,7 @@
     font-family: $primary-font;
     font-size: 0.75rem;
     font-weight: 500;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     margin: 0 0 2px;
   }
 
@@ -368,8 +371,8 @@
     align-items: center;
     gap: 2px;
     padding: 4px 6px;
-    background: $background;
-    border: 1px solid $border-color;
+    background: var(--gt-canvas);
+    border: 1px solid var(--gt-border);
     border-bottom: none;
     border-radius: $border-radius-sm $border-radius-sm 0 0;
     flex-wrap: wrap;
@@ -385,7 +388,7 @@
     background: none;
     border: 1px solid transparent;
     border-radius: 4px;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     cursor: pointer;
     @include gt-transition(background, color, border-color);
 
@@ -398,25 +401,25 @@
     }
 
     &:hover {
-      background: $white;
-      border-color: $border-color;
-      color: $text-primary;
+      background: var(--gt-surface-raised);
+      border-color: var(--gt-border);
+      color: var(--gt-text-primary);
     }
 
     &--active {
       background: var(--gt-primary-soft);
       // .25 border has no clean token: too light for solid --gt-primary,
       // and mapping it to --gt-primary-soft too would make it disappear
-      // against the fill above. Left as rgba on the existing scss var.
-      border-color: rgba($primary-color, 0.25);
-      color: $primary-color;
+      // against the fill above. A 25% mix of --gt-primary instead.
+      border-color: color-mix(in srgb, var(--gt-primary) 25%, transparent);
+      color: var(--gt-primary-text);
     }
   }
 
   &__toolbar-sep {
     width: 1px;
     height: 18px;
-    background: $border-color;
+    background: var(--gt-border);
     margin: 0 4px;
     flex-shrink: 0;
   }
@@ -432,8 +435,8 @@
     flex-direction: column;
     gap: $spacing-xs;
     padding: 10px 12px;
-    background: $white;
-    border: 1px solid $border-color;
+    background: var(--gt-surface-raised);
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     box-shadow: var(--gt-shadow-pop);
   }
@@ -448,7 +451,7 @@
     font-family: $primary-font;
     font-size: 0.6875rem;
     font-weight: 600;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
@@ -471,7 +474,7 @@
     font-family: $primary-font;
     font-size: 0.6875rem;
     font-weight: 500;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__link-actions {
@@ -498,7 +501,7 @@
     font-family: $primary-font;
     font-size: 0.75rem;
     font-weight: 500;
-    color: $error-color;
+    color: var(--gt-error-text);
     cursor: pointer;
     @include gt-transition(background);
 
@@ -509,19 +512,19 @@
 
   &__link-apply {
     padding: 5px 10px;
-    background: $primary-color;
+    background: var(--gt-primary);
     border: none;
     border-radius: $border-radius-sm;
     font-family: $primary-font;
     font-size: 0.75rem;
     font-weight: 500;
-    color: $white;
+    color: var(--gt-on-primary);
     cursor: pointer;
     white-space: nowrap;
     @include gt-transition(background);
 
     &:hover {
-      background: $primary-hover;
+      background: var(--gt-primary-hover);
     }
   }
 
@@ -531,15 +534,15 @@
     justify-content: center;
     background: none;
     border: none;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     cursor: pointer;
     padding: 4px;
     border-radius: 4px;
     @include gt-transition(color, background);
 
     &:hover {
-      color: $text-primary;
-      background: $background;
+      color: var(--gt-text-primary);
+      background: var(--gt-fill-quiet);
     }
   }
 
@@ -547,20 +550,20 @@
   // Top corners are always square — toolbar (and optional link panel) sit directly above.
   &__editor-wrap {
     position: relative;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: 0 0 $border-radius-sm $border-radius-sm;
     overflow: visible; // allows the link panel popup to extend beyond the wrap bounds
 
     &:focus-within {
-      border-color: $primary-color;
+      border-color: var(--gt-primary);
       box-shadow: 0 0 0 2px var(--gt-primary-soft);
     }
   }
 
   // The contenteditable field inside the fixed-height container
   &__field-textarea {
-    background-color: $white;
-    color: $text-primary;
+    background-color: var(--gt-surface-raised);
+    color: var(--gt-text-primary);
     font-family: $primary-font;
     font-size: 0.8125rem;
     width: 100%;
@@ -575,10 +578,10 @@
     outline: none;
 
     scrollbar-width: thin;
-    scrollbar-color: $border-color transparent;
+    scrollbar-color: var(--gt-border) transparent;
 
     &::-webkit-scrollbar { width: 4px; }
-    &::-webkit-scrollbar-thumb { background: $border-color; border-radius: 2px; }
+    &::-webkit-scrollbar-thumb { background: var(--gt-border); border-radius: 2px; }
 
     br { display: block; content: ''; }
 
@@ -604,7 +607,7 @@
     }
 
     a {
-      color: $primary-color;
+      color: var(--gt-primary-text);
       text-decoration: underline;
       cursor: pointer;
       border-radius: 2px;
@@ -629,9 +632,9 @@
 
     // Draw the classic 3-line grip using a SVG-like repeating gradient
     background-image:
-      linear-gradient(135deg, transparent 33%, $text-tertiary 33%, $text-tertiary 40%, transparent 40%),
-      linear-gradient(135deg, transparent 53%, $text-tertiary 53%, $text-tertiary 60%, transparent 60%),
-      linear-gradient(135deg, transparent 73%, $text-tertiary 73%, $text-tertiary 80%, transparent 80%);
+      linear-gradient(135deg, transparent 33%, var(--gt-text-tertiary) 33%, var(--gt-text-tertiary) 40%, transparent 40%),
+      linear-gradient(135deg, transparent 53%, var(--gt-text-tertiary) 53%, var(--gt-text-tertiary) 60%, transparent 60%),
+      linear-gradient(135deg, transparent 73%, var(--gt-text-tertiary) 73%, var(--gt-text-tertiary) 80%, transparent 80%);
     background-size: 100% 100%;
 
     &:hover {
@@ -646,9 +649,9 @@
     background: var(--gt-primary-soft);
     // .25 border has no clean token (too light for solid, would vanish
     // against the fill above if also mapped to --gt-primary-soft).
-    border: 1px solid rgba($primary-color, 0.25);
+    border: 1px solid color-mix(in srgb, var(--gt-primary) 25%, transparent);
     border-radius: 4px;
-    color: $primary-color;
+    color: var(--gt-primary-text);
     font-size: 0.8125rem;
     font-family: $primary-font;
     padding: 0 5px;
@@ -669,7 +672,7 @@
   &__token-row-label {
     font-family: $primary-font;
     font-size: 0.6875rem;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     white-space: nowrap;
   }
 
@@ -678,34 +681,34 @@
     align-items: center;
     gap: 4px;
     background: none;
-    // Dashed border goes .4 -> solid $primary-color on hover below; that's
-    // a deliberate 2-step progression, left as rgba rather than collapsed
+    // Dashed border goes .4 -> solid --gt-primary on hover below; that's
+    // a deliberate 2-step progression, kept as a mix rather than collapsed
     // onto one token (which would erase the hover step).
-    border: 1px dashed rgba($primary-color, 0.4);
+    border: 1px dashed color-mix(in srgb, var(--gt-primary) 40%, transparent);
     border-radius: 4px;
     padding: 2px $spacing-xs;
     font-family: $primary-font;
     font-size: 0.6875rem;
     font-weight: 500;
-    color: $primary-color;
+    color: var(--gt-primary-text);
     cursor: pointer;
     @include gt-transition(background, border-color);
 
     &:hover {
-      background: rgba($primary-color, 0.06);
-      border-color: $primary-color;
+      background: color-mix(in srgb, var(--gt-primary) 6%, transparent);
+      border-color: var(--gt-primary);
     }
   }
 
   &__error {
     font-family: $primary-font;
     font-size: 0.8125rem;
-    color: $error-color;
-    // Fill (.06)/border (.2) sit below the soft-token intensity and above
-    // "leave as fully bespoke"; kept as rgba on $error-color to preserve
-    // this modal's deliberately muted tone rather than darkening it.
-    background: rgba($error-color, 0.06);
-    border: 1px solid rgba($error-color, 0.2);
+    color: var(--gt-error-text);
+    // Fill (.06)/border (.2) sit below the soft-token intensity; mixed
+    // from --gt-error to keep this modal's deliberately muted tone rather
+    // than darkening it onto --gt-error-soft.
+    background: color-mix(in srgb, var(--gt-error) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--gt-error) 20%, transparent);
     border-radius: $border-radius-sm;
     padding: $spacing-sm $spacing-md;
     margin: 0;
@@ -716,7 +719,7 @@
     justify-content: flex-end;
     gap: $spacing-sm;
     padding: $spacing-md $spacing-lg;
-    border-top: 1px solid $border-color;
+    border-top: 1px solid var(--gt-border);
     flex-shrink: 0;
   }
 
@@ -739,21 +742,21 @@
     }
 
     &--cancel {
-      background: $white;
-      border-color: $border-color;
-      color: $text-primary;
+      background: var(--gt-surface-raised);
+      border-color: var(--gt-border);
+      color: var(--gt-text-primary);
 
       &:hover:not(:disabled) {
-        background: $background;
+        background: var(--gt-fill-quiet);
       }
     }
 
     &--send {
-      background: $primary-color;
-      color: $white;
+      background: var(--gt-primary);
+      color: var(--gt-on-primary);
 
       &:hover:not(:disabled) {
-        background: $primary-hover;
+        background: var(--gt-primary-hover);
       }
     }
   }

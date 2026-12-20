@@ -278,7 +278,7 @@ describe('Table', () => {
     expect(body.getPropertyValue('color')).toBe('var(--gt-text-primary)');
     expect(body.getPropertyValue('padding')).toBe('var(--gt-space-md)');
     expect(body.getPropertyValue('white-space')).toBe('normal');
-    expect(cssRules('.gt-table tbody tr:hover th')[0].getPropertyValue('background')).toBe('var(--gt-gray-50)');
+    expect(cssRules('.gt-table tbody tr:hover th')[0].getPropertyValue('background')).toBe('var(--gt-surface-muted)');
     expect(cssRules('.gt-table--dense tbody th')[0].getPropertyValue('padding')).toBe('8px 12px');
   });
 
@@ -378,7 +378,7 @@ describe('Table', () => {
     expect(th.getPropertyValue('white-space')).toBe('nowrap');
     const [td] = cssRules('.gt-table td');
     expect(td.getPropertyValue('border-bottom')).toBe('1px solid var(--gt-border)');
-    expect(cssRules('.gt-table tbody tr:hover td')[0].getPropertyValue('background')).toBe('var(--gt-gray-50)');
+    expect(cssRules('.gt-table tbody tr:hover td')[0].getPropertyValue('background')).toBe('var(--gt-surface-muted)');
     const [open] = cssRules('.gt-table__open');
     expect(open.getPropertyValue('padding')).toBe('0px');
     expect(open.getPropertyValue('border-style')).toBe('none');

@@ -197,8 +197,8 @@ describe('Tabs', () => {
     expect(tab('Outgoing 0').querySelector('.gt-count')).toHaveTextContent('0');
     expect(tab('Incoming 3 incoming requests')).toBeInTheDocument();
     expect(tab('Archive').querySelector('.gt-count')).toBeNull();
-    expect(cssRules('.gt-tabs__tab .gt-count')[0].getPropertyValue('background')).toBe('var(--gt-gray-200)');
-    expect(cssRules('.gt-tabs__tab--active .gt-count')[0].getPropertyValue('background')).toBe('var(--gt-gray-100)');
+    expect(cssRules('.gt-tabs__tab .gt-count')[0].getPropertyValue('background')).toBe('var(--gt-border-subtle)');
+    expect(cssRules('.gt-tabs__tab--active .gt-count')[0].getPropertyValue('background')).toBe('var(--gt-fill-inset)');
   });
 
   it('keepMounted hides the inactive panel without unmounting it', async () => {
@@ -330,7 +330,7 @@ describe('Tabs', () => {
   it('ports the track and its tabs, and sets what the global button rule would', () => {
     render(<Sections />);
     const [track] = cssRules('.gt-tabs');
-    expect(track.getPropertyValue('background')).toBe('var(--gt-gray-100)');
+    expect(track.getPropertyValue('background')).toBe('var(--gt-fill-quiet)');
     expect(track.getPropertyValue('padding')).toBe('4px');
     expect(track.getPropertyValue('box-sizing')).toBe('border-box');
     const [tabRule] = cssRules('.gt-tabs__tab');

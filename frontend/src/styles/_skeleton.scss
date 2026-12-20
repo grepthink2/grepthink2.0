@@ -1,4 +1,3 @@
-@use './colors' as *;
 @use './variables' as *;
 
 /**
@@ -13,14 +12,14 @@
 // @keyframes skeleton-shimmer lives in keyframes.css, which main.tsx loads once.
 
 @mixin skeleton-block {
-  background-color: $background;
-  // The highlight is the design's --gt-skeleton-shine token: a step lighter than the block,
-  // close to but not --gt-gray-50.
+  // The block is --gt-skeleton-base and the highlight --gt-skeleton-shine, a step lighter than the
+  // block in light (close to but not --gt-gray-50) and in dark.
+  background-color: var(--gt-skeleton-base);
   background-image: linear-gradient(
     90deg,
-    $background 25%,
+    var(--gt-skeleton-base) 25%,
     var(--gt-skeleton-shine) 37%,
-    $background 63%
+    var(--gt-skeleton-base) 63%
   );
   background-size: 400% 100%;
   border-radius: $border-radius-sm;

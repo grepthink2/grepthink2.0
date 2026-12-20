@@ -42,3 +42,9 @@ PersonLink places it against the window, under the name, or above it when only t
 
 - `roleLine` and `teamLine`: each is left out when empty.
 - The card opens after `HOVER_OPEN_MS` (150 ms) and closes `HOVER_CLOSE_MS` (300 ms) after the pointer leaves the name and the card, so the pointer can cross the gap between them. Esc, or following the link, closes it at once.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

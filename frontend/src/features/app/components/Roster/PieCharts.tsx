@@ -8,16 +8,15 @@ interface PieChartsProps {
   students: UiStudent[];
 }
 
-// Chart palette (Recharts `Cell`/legend-dot fills) predates the --gt-*
-// design-token system. Some values happen to match a --gt-* token exactly
-// (enrolled/registered = --gt-primary); others don't. Left as raw hex rather than
-// churned as a side effect of wiring the adherence lint.
+// Chart palette: each colour is a token string, so the slices (Recharts `Cell`
+// fills, an SVG `fill`) and the legend and tooltip dots follow the theme. Nothing
+// here parses the colour in script.
 const CLASS_STATUS_COLORS: Record<ClassStatus, string> = {
-  enrolled: '#018156',
-  waitlisted: '#F59E0B',
-  dropped: '#EF4444',
-  not_on_roster: '#9CA3AF',
-  manual: '#CA8A04',
+  enrolled: 'var(--gt-chart-1)',
+  waitlisted: 'var(--gt-chart-4)',
+  dropped: 'var(--gt-status-missing)',
+  not_on_roster: 'var(--gt-chart-context)',
+  manual: 'var(--gt-chart-2)',
 };
 
 const CLASS_STATUS_LABELS: Record<ClassStatus, string> = {
@@ -29,8 +28,8 @@ const CLASS_STATUS_LABELS: Record<ClassStatus, string> = {
 };
 
 const GT_STATUS_COLORS: Record<GrepthinkStatus, string> = {
-  registered: '#018156',
-  not_registered: '#DADADA',
+  registered: 'var(--gt-chart-1)',
+  not_registered: 'var(--gt-chart-context)',
 };
 
 const GT_STATUS_LABELS: Record<GrepthinkStatus, string> = {
@@ -100,7 +99,16 @@ const PieCharts: React.FC<PieChartsProps> = ({ students }) => {
 
       <div className="pie-charts__chart-wrapper">
         <PieChart width={200} height={200}>
-          <Pie data={data} cx={100} cy={100} outerRadius={90} dataKey="value" labelLine={false}>
+          {/* The gaps between slices are the card's own colour; Recharts draws them white otherwise. */}
+          <Pie
+            data={data}
+            cx={100}
+            cy={100}
+            outerRadius={90}
+            dataKey="value"
+            labelLine={false}
+            stroke="var(--gt-surface)"
+          >
             {data.map((entry, idx) => (
               <Cell key={idx} fill={entry.color} />
             ))}

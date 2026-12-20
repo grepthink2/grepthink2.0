@@ -31,3 +31,9 @@ It is always solid red with white bold figures, 18px tall.
 - Do use it only for things waiting to be read.
 - Don't use it for totals: a total is a grey CountBadge.
 - Don't use it for "something new" with nothing to read through: that is the blue NewDot.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

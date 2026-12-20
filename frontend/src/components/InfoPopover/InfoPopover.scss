@@ -10,7 +10,7 @@
   border: none; border-radius: 50%; background: transparent; color: var(--gt-text-tertiary); cursor: pointer;
   transition: background-color var(--gt-transition-fast), color var(--gt-transition-fast);
 }
-.gt-infopop__trigger:hover, .gt-infopop__trigger[aria-expanded="true"] { background: var(--gt-surface-sunken); color: var(--gt-text-primary); }
+.gt-infopop__trigger:hover, .gt-infopop__trigger[aria-expanded="true"] { background: var(--gt-fill-quiet); color: var(--gt-text-primary); }
 .gt-infopop__trigger:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); }
 /* the panel renders inside its trigger's label (a StatCard caption is uppercase, tracked, semibold): it resets those text styles */
 .gt-infopop__panel { width: 352px; max-width: calc(100vw - 16px); padding: 16px; box-sizing: border-box; text-align: left; text-transform: none; letter-spacing: normal; font-weight: var(--gt-weight-regular); font-style: normal; line-height: var(--gt-leading-normal); white-space: normal; }

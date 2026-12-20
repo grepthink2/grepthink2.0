@@ -22,7 +22,7 @@
   border: none;
   background: none;
   padding: 4px 8px 4px 0;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   font-family: $primary-font;
   // 13px rounded down to the 12px caption step (nearest of caption/body).
   font-size: var(--gt-text-caption);
@@ -30,7 +30,7 @@
   @include gt-transition(color);
   @include gt-press;
 
-  &:hover { color: $text-primary; }
+  &:hover { color: var(--gt-text-primary); }
 }
 
 // ── Loading skeleton ──────────────────────────────────────────────
@@ -49,8 +49,8 @@
   flex-direction: column;
   gap: var(--gt-space-sm);
   padding: $spacing-md;
-  background: $white;
-  border: 1px solid $border-color;
+  background: var(--gt-surface);
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
 }
 
@@ -61,15 +61,15 @@
   margin-bottom: $spacing-md;
   // 13.5px rounds up to the 14px body step (nearest of caption/body).
   font-size: var(--gt-text-body);
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 
-  strong { font-weight: $font-weight-semibold; color: $text-primary; }
+  strong { font-weight: $font-weight-semibold; color: var(--gt-text-primary); }
 }
 
 // ── Cards ───────────────────────────────────────────────────────
 .frd__card {
-  background: $white;
-  border: 1px solid $border-color;
+  background: var(--gt-surface);
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   padding: $spacing-md;
   margin-bottom: $spacing-lg;
@@ -93,15 +93,15 @@
   // 17px rounds down to the 16px body-lg step (nearest of body-lg/h3).
   font-size: var(--gt-text-body-lg);
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 
-  svg { color: $primary-color; }
+  svg { color: var(--gt-primary-text); }
 }
 
 .frd__card-hint {
   // 12.5px rounds down to the 12px caption step (nearest of caption/body).
   font-size: var(--gt-text-caption);
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 // ── Score grid ──────────────────────────────────────────────────
@@ -117,7 +117,9 @@
 
 // Static hint that the table scrolls horizontally — a right-edge fade over
 // the scroll container (not a mask-image on it, which would also wash out
-// the opaque sticky student column at the left edge).
+// the opaque sticky student column at the left edge). The fade's start is
+// left as raw rgba: a fully transparent stop draws nothing in either theme
+// (gradients mix premultiplied), so it needs no token.
 .frd__grid-fade {
   position: absolute;
   top: 0;
@@ -137,7 +139,7 @@
   th, td {
     padding: 6px 8px;
     text-align: center;
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--gt-border);
     white-space: nowrap;
   }
 
@@ -148,7 +150,7 @@
     font-weight: $font-weight-semibold;
     letter-spacing: 0.4px;
     text-transform: uppercase;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   // Sticky first (student) column — every row's first cell, header through
@@ -165,9 +167,9 @@
 .frd__grid-groups th {
   border-bottom: none;
   padding-bottom: 0;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 
-  &.frd__col--editable { color: $primary-color; }
+  &.frd__col--editable { color: var(--gt-primary-text); }
 }
 
 .frd__col-student {
@@ -178,17 +180,17 @@
 .frd__col-note { min-width: 180px; }
 
 .frd__setall th {
-  background: $background;
+  background: var(--gt-canvas);
 
   // Ties the sticky first-column background (see .frd__grid th:first-child)
   // back to this row's own grey — same specificity, later in the cascade.
-  &:first-child { background: $background; }
+  &:first-child { background: var(--gt-canvas); }
 
   &.frd__setall-label {
     // 11px rounds up to the 12px caption step (nearest available; there's
     // no smaller token).
     font-size: var(--gt-text-caption);
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     text-transform: none;
     letter-spacing: 0;
   }
@@ -204,14 +206,14 @@
   display: inline-flex;
   border: none;
   background: none;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   cursor: pointer;
   padding: 4px;
   border-radius: $border-radius-sm;
   @include gt-transition(background-color, color, border-color);
   @include gt-press;
 
-  &:hover:not(:disabled) { color: var(--gt-primary); background: var(--gt-primary-soft); }
+  &:hover:not(:disabled) { color: var(--gt-primary-text); background: var(--gt-primary-soft); }
   &:disabled { opacity: 0.55; cursor: default; }
 }
 
@@ -225,7 +227,7 @@
 
 .frd__student-name {
   font-weight: $font-weight-medium;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .frd__other-notes {
@@ -238,7 +240,7 @@
   display: block;
   // 11.5px rounds up to the 12px caption step (nearest of caption/body).
   font-size: var(--gt-text-caption);
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 // Clearing a role's score(s) deletes the whole backend row, including its
@@ -254,11 +256,10 @@
 .frd__score-input {
   width: 64px;
   padding: 5px 6px;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
-  color: $text-primary;
-  color-scheme: light;
+  background: var(--gt-surface);
+  color: var(--gt-text-primary);
   font-family: $primary-font;
   // 13.5px rounds up to the 14px body step (nearest of caption/body).
   font-size: var(--gt-text-body);
@@ -284,11 +285,10 @@
   width: 100%;
   min-width: 160px;
   padding: 5px 8px;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
-  color: $text-primary;
-  color-scheme: light;
+  background: var(--gt-surface);
+  color: var(--gt-text-primary);
   font-family: $primary-font;
   // 13px rounded down to the 12px caption step (nearest of caption/body).
   font-size: var(--gt-text-caption);
@@ -301,23 +301,23 @@
   &:disabled { opacity: 0.6; }
 }
 
-.frd__score-read { color: $text-primary; }
+.frd__score-read { color: var(--gt-text-primary); }
 
 .frd__avg td {
   border-bottom: none;
   font-weight: $font-weight-semibold;
-  color: $text-secondary;
-  background: $background;
+  color: var(--gt-text-secondary);
+  background: var(--gt-canvas);
 
   // Ties the sticky first-column background (see .frd__grid th:first-child)
   // back to this row's own grey — same specificity, later in the cascade.
-  &:first-child { background: $background; }
+  &:first-child { background: var(--gt-canvas); }
 }
 
 // ── Notes form ──────────────────────────────────────────────────
 .frd__section {
   padding: $spacing-md 0;
-  border-top: 1px solid $border-color;
+  border-top: 1px solid var(--gt-border);
 
   &:first-of-type { border-top: none; padding-top: 0; }
 }
@@ -328,14 +328,14 @@
   // it visually heavier than the 14px body copy in the fields below it.
   font-size: var(--gt-text-body-lg);
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .frd__section-hint {
   margin: 0 0 $spacing-sm;
   // 12.5px rounds down to the 12px caption step (nearest of caption/body).
   font-size: var(--gt-text-caption);
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .frd__field {
@@ -354,17 +354,16 @@
   // 13px rounded down to the 12px caption step (nearest of caption/body).
   font-size: var(--gt-text-caption);
   font-weight: $font-weight-medium;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 .frd__textarea {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
-  color: $text-primary;
-  color-scheme: light;
+  background: var(--gt-surface);
+  color: var(--gt-text-primary);
   font-family: $primary-font;
   // 13.5px rounds up to the 14px body step (nearest of caption/body).
   font-size: var(--gt-text-body);
@@ -382,11 +381,11 @@
 .frd__field-read {
   // 13.5px rounds up to the 14px body step (nearest of caption/body).
   font-size: var(--gt-text-body);
-  color: $text-primary;
+  color: var(--gt-text-primary);
   white-space: pre-wrap;
   line-height: 1.45;
 
-  &:empty::before { content: '—'; color: $text-tertiary; }
+  &:empty::before { content: '—'; color: var(--gt-text-tertiary); }
 }
 
 // ── Sticky save bar — the ONLY save surface (no more per-card buttons) ───
@@ -398,8 +397,8 @@
   justify-content: flex-end;
   gap: $spacing-sm;
   padding: $spacing-sm $spacing-md;
-  background: $white;
-  border: 1px solid $border-color;
+  background: var(--gt-surface-raised);
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-pop);
   z-index: 5;
@@ -421,7 +420,7 @@
   // 13px rounded down to the 12px caption step (nearest of caption/body).
   font-size: var(--gt-text-caption);
   font-weight: $font-weight-medium;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 .frd__savebar-undo {
@@ -429,7 +428,7 @@
   align-items: center;
   gap: var(--gt-space-xs);
   font-size: var(--gt-text-caption);
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .frd__undo-btn {

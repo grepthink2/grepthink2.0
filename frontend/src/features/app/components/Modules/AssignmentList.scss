@@ -1,14 +1,12 @@
 @use '@styles/index.scss' as *;
 
-// active-bg/closed-bg/bar-orange are a bespoke 3-tone status palette with no
-// visually-indistinguishable --gt-* equivalent (deltas exceed the ~10-unit
-// imperceptible band used elsewhere in this sweep) — left as raw hex.
-$status-active-bg: #d4f5ee;
-$status-active-text: var(--gt-primary);
-$status-draft-bg: var(--gt-gray-100);
-$status-draft-text: var(--gt-gray-600);
-$status-closed-bg: #dce8f5;
+$status-active-bg: var(--gt-success-soft);
+$status-active-text: var(--gt-success-text);
+$status-draft-bg: var(--gt-fill-quiet);
+$status-draft-text: var(--gt-text-tertiary);
+$status-closed-bg: var(--gt-info-soft);
 $status-closed-text: var(--gt-info-text);
+// A bespoke amber with no close --gt-* equivalent, so it is left as raw hex.
 $bar-orange: #e6a817;
 
 // ── Floating header ───────────────────────────────────────────
@@ -27,13 +25,13 @@ $bar-orange: #e6a817;
   margin-left: auto;
   font-size: 0.8125rem;
   font-weight: 500;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 .assignment-list__title {
   font-size: 1.1rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin: 0;
 }
 
@@ -44,8 +42,8 @@ $bar-orange: #e6a817;
   min-width: 26px;
   height: 26px;
   padding: 0 7px;
-  background-color: $primary-color;
-  color: $white;
+  background-color: var(--gt-primary);
+  color: var(--gt-on-primary);
   border-radius: 13px;
   font-size: 0.8rem;
   font-weight: $font-weight-semibold;
@@ -60,7 +58,7 @@ $bar-orange: #e6a817;
 
 // ── White card ────────────────────────────────────────────────
 .assignment-list__table-card {
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
   overflow: hidden;
   box-shadow: var(--gt-shadow-hairline);
@@ -83,7 +81,7 @@ $bar-orange: #e6a817;
   th {
     text-align: left;
     padding: 10px $spacing-md;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     font-weight: $font-weight-medium;
     font-size: 0.8125rem;
     white-space: nowrap;
@@ -91,10 +89,10 @@ $bar-orange: #e6a817;
 
   td {
     padding: $spacing-md;
-    color: $text-primary;
-    border-bottom: 1px solid $border-color;
+    color: var(--gt-text-primary);
+    border-bottom: 1px solid var(--gt-border);
     vertical-align: middle;
-    background-color: $white;
+    background-color: var(--gt-surface);
     font-weight: 500;
   }
 
@@ -109,7 +107,7 @@ $bar-orange: #e6a817;
 
 .assignment-list__td-title {
   font-weight: $font-weight-medium;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .assignment-list__title-link {
@@ -118,14 +116,14 @@ $bar-orange: #e6a817;
   padding: 0;
   font: inherit;
   font-weight: $font-weight-medium;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   cursor: pointer;
   text-align: left;
   text-decoration: underline;
   text-underline-offset: 2px;
 
   &:hover {
-    color: $primary-hover;
+    color: var(--gt-primary-text-hover);
   }
 
   &:focus {
@@ -137,7 +135,7 @@ $bar-orange: #e6a817;
 }
 
 .assignment-list__td-date {
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   white-space: nowrap;
 }
 
@@ -149,18 +147,18 @@ $bar-orange: #e6a817;
 .submissions__label {
   display: block;
   font-size: 0.8125rem;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin-bottom: 6px;
   font-weight: 500;
 }
 
 .submissions__pct {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .submissions__bar {
   height: 5px;
-  background-color: $background;
+  background-color: var(--gt-fill-quiet);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -180,7 +178,7 @@ $bar-orange: #e6a817;
   column-gap: $spacing-sm;
   row-gap: 2px;
   font-size: 0.8125rem;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin-bottom: 6px;
   font-weight: 500;
 }
@@ -203,7 +201,7 @@ $bar-orange: #e6a817;
 }
 
 .tsr-submissions__of {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   white-space: nowrap;
 }
 
@@ -222,14 +220,14 @@ $bar-orange: #e6a817;
 
   &--complete { background-color: var(--gt-primary); }
   &--partial { background-color: $bar-orange; }
-  &--none { background-color: $background; }
+  &--none { background-color: var(--gt-fill-quiet); }
 }
 
 .tsr-submissions__students {
   display: block;
   margin-top: 6px;
   font-size: 0.8125rem;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   font-weight: 500;
 }
 
@@ -289,10 +287,10 @@ $bar-orange: #e6a817;
       grid-template-rows: auto auto auto auto;
       column-gap: $spacing-sm;
       row-gap: 4px;
-      border: 1px solid $border-color;
+      border: 1px solid var(--gt-border);
       border-radius: $border-radius-md;
       padding: $spacing-md;
-      background: $white;
+      background: var(--gt-surface);
       cursor: default;
 
       td {
@@ -308,7 +306,7 @@ $bar-orange: #e6a817;
         grid-row: 1;
         font-size: 1rem;
         font-weight: $font-weight-semibold;
-        color: $text-primary;
+        color: var(--gt-text-primary);
         align-self: center;
       }
 
@@ -317,7 +315,7 @@ $bar-orange: #e6a817;
         grid-column: 1;
         grid-row: 2;
         font-size: 0.8rem;
-        color: $text-secondary;
+        color: var(--gt-text-secondary);
         align-self: center;
       }
 
@@ -369,7 +367,7 @@ $bar-orange: #e6a817;
   padding: 5px 12px;
   background: transparent;
   border: none;
-  color: $status-active-text;
+  color: var(--gt-primary-text);
   font-family: $primary-font;
   font-size: 0.8125rem;
   font-weight: $font-weight-medium;

@@ -7,7 +7,7 @@
 }
 
 .scrum-master-tab__card {
-  background: $background;
+  background: var(--gt-canvas);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   overflow: hidden;
@@ -15,7 +15,7 @@
 
 .scrum-master-tab__card-header {
   padding: $spacing-lg $spacing-lg $spacing-md;
-  border-bottom: 1px solid $border-color;
+  border-bottom: 1px solid var(--gt-border);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -25,8 +25,8 @@
   display: inline-flex;
   align-items: center;
   padding: 4px 12px;
-  background-color: $primary-color;
-  color: $white;
+  background-color: var(--gt-primary);
+  color: var(--gt-on-primary);
   border-radius: 20px;
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
@@ -38,13 +38,13 @@
   margin: 0;
   font-size: 1.05rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .scrum-master-tab__subtitle {
   margin: 0;
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 // ── Member block ────────────────────────────────────────────────
@@ -57,7 +57,7 @@
   padding: $spacing-lg;
 
   &--divider {
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--gt-border);
   }
 }
 
@@ -76,24 +76,24 @@
   height: 40px;
   border-radius: 50%;
   background-color: var(--gt-primary-soft);
-  color: $primary-color;
+  color: var(--gt-primary-text);
   flex-shrink: 0;
 }
 
 .scrum-master-tab__member-name {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .scrum-master-tab__you-label {
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-weight: $font-weight-medium;
 }
 
 .scrum-master-tab__member-role {
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 // ── Fields ──────────────────────────────────────────────────────
@@ -112,24 +112,24 @@
 .scrum-master-tab__label {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .scrum-master-tab__field-hint {
   margin: 0;
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .scrum-master-tab__textarea {
   width: 100%;
   padding: $spacing-sm $spacing-md;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   font-family: $primary-font;
   font-size: $font-size-base;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   resize: vertical;
   outline: none;
   @include gt-transition(border-color);
@@ -137,13 +137,13 @@
   line-height: 1.5;
 
   &::placeholder {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     font-weight: $font-weight-normal;
   }
 
   &:focus {
     outline: none;
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
     box-shadow: 0 0 0 2px var(--gt-primary-soft);
   }
 
@@ -153,15 +153,15 @@
   }
 
   &--error {
-    border-color: $error-color;
+    border-color: var(--gt-error-icon);
     background-color: var(--gt-error-soft);
     animation: scrum-master-tab__shake 0.4s ease-in-out;
 
     &:focus {
-      border-color: $error-color;
+      border-color: var(--gt-error-icon);
       // Deliberately stronger than the default .08 ring above; see the
       // identical comment in TeamFeedbackTab.scss.
-      box-shadow: 0 0 0 2px rgba($error-color, 0.2);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--gt-error-icon) 20%, transparent);
     }
   }
 }

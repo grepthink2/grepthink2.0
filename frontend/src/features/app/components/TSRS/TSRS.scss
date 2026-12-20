@@ -32,7 +32,7 @@
   justify-content: center;
   gap: $spacing-md;
   padding: $spacing-xxl $spacing-lg;
-  background: $background;
+  background: var(--gt-canvas);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   text-align: center;
@@ -46,7 +46,7 @@
   height: 64px;
   border-radius: 50%;
   background-color: var(--gt-primary-soft);
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-size: 2rem;
   font-weight: $font-weight-semibold;
 }
@@ -55,13 +55,13 @@
   margin: 0;
   font-size: 1.25rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .tsrs__submitted-sub {
   margin: 0;
   font-size: $font-size-base;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   max-width: 400px;
 }
 

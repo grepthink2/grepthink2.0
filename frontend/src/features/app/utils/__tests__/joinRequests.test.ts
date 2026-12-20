@@ -41,10 +41,10 @@ describe('email display helpers', () => {
 
   it('gives a stable avatar colour per email and a fallback without one', () => {
     expect(avatarBgFromEmail('a@b.c')).toBe(avatarBgFromEmail('a@b.c'));
-    expect(avatarBgFromEmail('a@b.c')).toMatch(/^hsl\(\d+ 42% 40%\)$/);
-    // The no-email fallback predates the design tokens and is left as raw hex in
-    // joinRequests.ts; the value is pinned here so changing it is deliberate.
-    expect(avatarBgFromEmail(undefined)).toBe('#018156');
+    expect(avatarBgFromEmail('a@b.c')).toMatch(/^hsl\(\d+ 42% 33%\)$/);
+    // The no-email fallback is the first avatar fill, #018156 in both themes;
+    // the value is pinned here so changing it is deliberate.
+    expect(avatarBgFromEmail(undefined)).toBe('var(--gt-avatar-1)');
   });
 });
 

@@ -35,3 +35,9 @@ A screen reader hears the counter as "12 of 40 characters", and a polite announc
 - Do write errors as what to do ("Use at least two characters."), and move focus to the first invalid field when a form is submitted.
 - Don't hand-build a label, help line or error under a control: wrap it in a FieldShell.
 - Don't cut text at the limit: `max` flags it, and the form refuses it.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

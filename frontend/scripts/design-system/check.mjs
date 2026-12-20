@@ -90,11 +90,20 @@ function tokensProblems(tokens) {
     }
   }
   for (const { name, value } of Array.isArray(tokens.color?.tokens) ? tokens.color.tokens : []) {
-    const alias = ALIAS.exec(String(value));
-    if (alias) {
-      if (!colours.has(alias[1])) problems.push(`tokens.json: colour ${name} aliases ${alias[1]}, which is not a colour token`);
-    } else if (!HEX.test(String(value)) && !COLOR_FUNCTION.test(String(value))) {
-      problems.push(`tokens.json: colour ${name} has value ${JSON.stringify(value)}, which the format does not accept`);
+    const themed = value !== null && typeof value === 'object' && !Array.isArray(value);
+    const values = themed ? Object.entries(value) : [[undefined, value]];
+    const themes = Array.isArray(tokens.color.themes) ? tokens.color.themes : [];
+    if (themed && values.length === 0) problems.push(`tokens.json: colour ${name} has no theme values`);
+    for (const [theme, colour] of values) {
+      if (theme !== undefined && !themes.some(({ id }) => id === theme)) {
+        problems.push(`tokens.json: colour ${name} names unknown theme ${theme}`);
+      }
+      const alias = typeof colour === 'string' && ALIAS.exec(colour);
+      if (alias) {
+        if (!colours.has(alias[1])) problems.push(`tokens.json: colour ${name} aliases ${alias[1]}, which is not a colour token`);
+      } else if (typeof colour !== 'string' || (!HEX.test(colour) && !COLOR_FUNCTION.test(colour))) {
+        problems.push(`tokens.json: colour ${name} has value ${JSON.stringify(colour)}, which the format does not accept`);
+      }
     }
   }
   return problems;
@@ -216,12 +225,17 @@ export async function checkTree(
     }
     const carried = tokenNamesOf(tokens);
     const declared = new Set(parseTokenCss(css).map((token) => token.name));
+    const dark = new Set(parseTokenCss(`${compiled}\n${css}`, 'dark').map((token) => token.name));
     const tokensDir = join(srcDir, 'styles/tokens');
     for (const file of readdirSync(tokensDir).filter((f) => f.endsWith('.css')).sort()) {
-      for (const { name } of parseTokenCss(readFileSync(join(tokensDir, file), 'utf8'))) {
+      const source = readFileSync(join(tokensDir, file), 'utf8');
+      for (const { name } of parseTokenCss(source)) {
         if (!carried.has(name) && !declared.has(name)) {
           problems.push(`--${name} (styles/tokens/${file}) is neither in tokens.json nor declared in bundle.css`);
         }
+      }
+      for (const { name } of parseTokenCss(source, 'dark')) {
+        if (!dark.has(name)) problems.push(`--${name} (styles/tokens/${file}) has no dark declaration in tokens.css or bundle.css`);
       }
     }
   }
@@ -342,7 +356,15 @@ async function previewProblems(dir, { header, exportNames, bundle, css, srcDir, 
       problems.push(`missing ${path}`);
       continue;
     }
-    const found = await checkPreview({ html: read(dir, path), libs, bundleJs: bundle, bundleCss: css, tokensCssText: read(dir, 'tokens.css'), expects: meta.expects });
+    const found = await checkPreview({
+      html: read(dir, path),
+      libs,
+      bundleJs: bundle,
+      bundleCss: css,
+      tokensCssText: read(dir, 'tokens.css'),
+      expects: meta.expects,
+      themes: ['light', 'dark'],
+    });
     problems.push(...found.map((problem) => `${path}: ${problem}`));
   }
   return problems;

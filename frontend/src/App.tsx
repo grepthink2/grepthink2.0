@@ -57,8 +57,8 @@ const Staffing = lazy(() => import('@features/app/components/Project/Assign/Staf
 // InterestForm, and FeedbackForm depending on assignment type — the
 // heaviest single leaf in the app after FinalReviewDetail.
 const AssignmentDetail = lazy(() => import('@features/app/pages/AssignmentDetail'));
-// An email's "Email settings" link: Home, with Settings open on that section. Lazy, so the shell
-// is already listening when it asks (see SettingsRedirect).
+// A link to Settings, such as an email's "Email settings": Home, with Settings open on that section.
+// Lazy, so the shell is already listening when it asks (see SettingsRedirect).
 const SettingsRedirect = lazy(() => import('@features/app/components/Settings/SettingsRedirect'));
 // Where Discord returns the browser after a team's install screen: it finishes the install and
 // goes to the team's page.
@@ -157,8 +157,7 @@ function App() {
               <Route path="my-project" element={<MyProject />} />
               <Route path="assignments" element={<Assignments />} />
               <Route path="assignments/:assignmentId" element={<AssignmentDetail />} />
-              <Route path="settings" element={<Navigate to="/app/home" replace />} />
-              <Route path="settings/:section" element={<SettingsRedirect />} />
+              <Route path="settings/:section?" element={<SettingsRedirect />} />
               <Route path="discord/callback" element={<DiscordCallback />} />
               <Route path="help-center" element={<div>Help Center - Coming Soon</div>} />
             </Route>

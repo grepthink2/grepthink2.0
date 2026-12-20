@@ -24,3 +24,9 @@ It is 18px tall, grey, with tabular figures, and sits beside the label it counts
 - Do use it for totals: members, requests, "Past (3)".
 - Don't use it for unread messages or notifications: that is the red UnreadBadge.
 - Don't colour it to signal a state: a state is a Badge.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

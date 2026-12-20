@@ -1,12 +1,14 @@
 @use '@styles/index.scss' as *;
 
-$health-green: var(--gt-primary);
+// The three tiers are status fills under a white label (--gt-on-fill), so
+// "excellent" takes the success solid, which keeps its value in both themes.
+$health-green: var(--gt-success);
 $health-green-light: var(--gt-primary-soft);
-// Bespoke amber pair (same amber as AssignmentTurnInRate.scss's $bar-orange)
-// — neither is close enough to --gt-warning/--gt-warning-soft to substitute
-// without shifting the "warning" tier's hue relative to "excellent"/"poor".
+// A bespoke amber, the same as AssignmentTurnInRate.scss's $bar-orange: it is
+// not close enough to --gt-warning to substitute without shifting the
+// "warning" tier's hue relative to "excellent"/"poor".
 $health-orange: #e6a817;
-$health-orange-light: #fdf3dc;
+$health-orange-light: var(--gt-warning-soft);
 
 // ── Wrapper (floating heading + scrollable container) ──────────
 .project-health {
@@ -18,7 +20,7 @@ $health-orange-light: #fdf3dc;
 .project-health__heading {
   font-size: 1.1rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin: 0;
 }
 
@@ -26,6 +28,7 @@ $health-orange-light: #fdf3dc;
 .project-health__container {
   background-color: var(--gt-canvas);
   border-radius: $border-radius-md;
+  box-shadow: var(--gt-shadow-edge);
   padding: $spacing-md;
   display: flex;
   flex-direction: column;
@@ -42,15 +45,13 @@ $health-orange-light: #fdf3dc;
     background: transparent;
   }
 
-  // ~15 units off --gt-gray-400 on every channel — outside this sweep's
-  // imperceptible band; left as bespoke (both occurrences).
   &::-webkit-scrollbar-thumb {
-    background-color: #cccccc;
+    background-color: var(--gt-border-strong);
     border-radius: 4px;
   }
 
   scrollbar-width: thin;
-  scrollbar-color: #cccccc transparent;
+  scrollbar-color: var(--gt-border-strong) transparent;
 }
 
 // ── Health cards ───────────────────────────────────────────────
@@ -61,22 +62,22 @@ $health-orange-light: #fdf3dc;
 
   &--excellent {
     background-color: $health-green;
-    color: $white;
+    color: var(--gt-on-fill);
 
     .health-card__header  { background-color: $health-green; }
-    .health-card__body    { background-color: $health-green-light; color: $text-primary; }
+    .health-card__body    { background-color: $health-green-light; color: var(--gt-text-primary); }
     .health-card__via,
-    .health-card__description { color: $text-secondary; }
+    .health-card__description { color: var(--gt-text-secondary); }
   }
 
   &--warning {
     background-color: $health-orange;
-    color: $white;
+    color: var(--gt-on-fill);
 
     .health-card__header  { background-color: $health-orange; }
-    .health-card__body    { background-color: $health-orange-light; color: $text-primary; }
+    .health-card__body    { background-color: $health-orange-light; color: var(--gt-text-primary); }
     .health-card__via,
-    .health-card__description { color: $text-secondary; }
+    .health-card__description { color: var(--gt-text-secondary); }
   }
 
   // #c0392b is a distinctly different, more brick-toned red than
@@ -84,12 +85,12 @@ $health-orange-light: #fdf3dc;
   // bespoke so the trio's warning/poor tiers keep their intended relationship.
   &--poor {
     background-color: #c0392b;
-    color: $white;
+    color: var(--gt-on-fill);
 
     .health-card__header  { background-color: #c0392b; }
-    .health-card__body    { background-color: var(--gt-error-soft); color: $text-primary; }
+    .health-card__body    { background-color: var(--gt-error-soft); color: var(--gt-text-primary); }
     .health-card__via,
-    .health-card__description { color: $text-secondary; }
+    .health-card__description { color: var(--gt-text-secondary); }
   }
 }
 
@@ -117,11 +118,11 @@ $health-orange-light: #fdf3dc;
 .health-card__name {
   font-size: 0.9375rem;
   font-weight: $font-weight-semibold;
-  color: $white;
+  color: var(--gt-on-fill);
 }
 
 .health-card__trend-icon {
-  color: $white;
+  color: var(--gt-on-fill);
   display: flex;
   align-items: center;
   opacity: 0.9;
@@ -153,12 +154,12 @@ $health-orange-light: #fdf3dc;
   font-family: $primary-font;
   font-size: 0.8rem;
   font-weight: $font-weight-semibold;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   cursor: pointer;
   padding: 0;
   @include gt-transition(color);
 
-  &:hover  { color: $text-primary; }
+  &:hover  { color: var(--gt-text-primary); }
   &:focus  { outline: none; }
 }
 
@@ -166,6 +167,7 @@ $health-orange-light: #fdf3dc;
 .project-health__coming-soon {
   background-color: var(--gt-canvas);
   border-radius: $border-radius-md;
+  box-shadow: var(--gt-shadow-edge);
   padding: $spacing-md;
   min-height: 80px;
   display: flex;
@@ -176,7 +178,7 @@ $health-orange-light: #fdf3dc;
     margin: 0;
     font-size: 0.9rem;
     font-weight: $font-weight-semibold;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     letter-spacing: 0.02em;
   }
 }

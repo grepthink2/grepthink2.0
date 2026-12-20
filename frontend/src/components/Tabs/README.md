@@ -51,3 +51,9 @@ The panel a tab controls, labelled by its tab. An inactive panel stays in the pa
 - `idBase` and `value`, matching its tab; `active`.
 - `keepMounted`: keeps the content while hidden.
 - `focusable`, default `true`: the panel joins the tab order; pass `false` when its content starts with a control of its own.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

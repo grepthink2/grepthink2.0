@@ -8,7 +8,7 @@
   &--instructor {
     min-height: calc(100vh - 64px);
     padding: $spacing-xl $spacing-lg;
-    background-color: $background;
+    background-color: var(--gt-canvas);
   }
 
   &--guest {
@@ -20,11 +20,11 @@
 
     h1 {
       margin-bottom: $spacing-md;
-      color: $text-primary;
+      color: var(--gt-text-primary);
     }
 
     p {
-      color: $text-secondary;
+      color: var(--gt-text-secondary);
       margin-bottom: $spacing-lg;
     }
 
@@ -32,26 +32,26 @@
       padding: 10px 20px;
       border: none;
       border-radius: $border-radius-sm;
-      background: $primary-color;
-      color: $white;
+      background: var(--gt-primary);
+      color: var(--gt-on-primary);
       font-family: $primary-font;
       font-weight: $font-weight-semibold;
       cursor: pointer;
 
       &:hover {
-        background: $primary-hover;
+        background: var(--gt-primary-hover);
       }
     }
   }
 
   &--loading {
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 }
 
 .home-page__welcome-card {
   max-width: 520px;
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   padding: $spacing-xl;

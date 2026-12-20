@@ -37,7 +37,7 @@
 .gt-tm-row__when { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; line-height: 1.4; color: var(--gt-text-secondary); font-variant-numeric: tabular-nums; }
 .gt-tm-row__day { font-weight: var(--gt-weight-medium); white-space: nowrap; }
 .gt-tm-row__range { white-space: nowrap; }
-.gt-tm-row__sep { color: var(--gt-gray-400); }
+.gt-tm-row__sep { color: var(--gt-border-strong); }
 .gt-tm-row__dur { color: var(--gt-text-tertiary); }
 .gt-tm-row__place { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--gt-text-tertiary); }
 .gt-tm-row__place--link { color: var(--gt-text-link); text-decoration: none; }
@@ -46,7 +46,7 @@
 .gt-tm-row__note { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--gt-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gt-tm-row__actions { display: flex; align-items: center; gap: 4px; justify-self: end; }
 .gt-tm__btn { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 10px; border: none; border-radius: var(--gt-radius-sm); background: transparent; color: var(--gt-text-secondary); font-family: var(--gt-font-sans); font-size: 12.5px; font-weight: var(--gt-weight-medium); cursor: pointer; transition: background-color var(--gt-transition-fast), color var(--gt-transition-fast); }
-.gt-tm__btn:hover:not(:disabled) { background: var(--gt-surface-muted); color: var(--gt-text-primary); }
+.gt-tm__btn:hover:not(:disabled) { background: var(--gt-fill-hover); color: var(--gt-text-primary); }
 .gt-tm__btn--danger:hover:not(:disabled) { background: var(--gt-error-soft); color: var(--gt-error-text); }
 .gt-tm__btn:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); }
 .gt-tm__btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -57,17 +57,17 @@
 .gt-tm-row + .gt-tm-row--confirm, .gt-tm-row--confirm + .gt-tm-row { border-top-color: transparent; }
 .gt-tm-row--confirm .gt-tm-row__main { padding-top: 0; }
 .gt-tm-row__confirm-text { margin: 0; font-size: 13px; line-height: 1.45; color: var(--gt-text-primary); overflow-wrap: anywhere; }
-.gt-tm-row__error { margin: 2px 0 0; font-size: 12px; font-weight: var(--gt-weight-medium); color: var(--gt-error); }
+.gt-tm-row__error { margin: 2px 0 0; font-size: 12px; font-weight: var(--gt-weight-medium); color: var(--gt-error-text); }
 /* past toggle (manage: "Past (n)" · card: "Past meetings (n)") */
 .gt-tm__past { margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--gt-border-subtle); }
 .gt-tm__past-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px 0 4px; border: none; border-radius: var(--gt-radius-sm); background: transparent; font-family: var(--gt-font-sans); font-size: 12.5px; font-weight: var(--gt-weight-medium); color: var(--gt-text-secondary); cursor: pointer; transition: background-color var(--gt-transition-fast), color var(--gt-transition-fast); }
-.gt-tm__past-toggle:hover { background: var(--gt-surface-muted); color: var(--gt-text-primary); }
+.gt-tm__past-toggle:hover { background: var(--gt-fill-hover); color: var(--gt-text-primary); }
 .gt-tm__past-toggle:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); }
 .gt-tm__past-toggle svg { transition: transform var(--gt-transition-fast); }
 .gt-tm__past-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 /* list states */
 .gt-tm__empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 16px; text-align: center; }
-.gt-tm__empty-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-bottom: 4px; border-radius: 50%; background: var(--gt-surface-sunken); color: var(--gt-text-tertiary); }
+.gt-tm__empty-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-bottom: 4px; border-radius: 50%; background: var(--gt-fill-quiet); color: var(--gt-text-tertiary); }
 .gt-tm__empty-title { margin: 0; font-size: 13.5px; font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
 .gt-tm__empty-hint { margin: 0; max-width: 340px; font-size: 12px; line-height: var(--gt-leading-normal); color: var(--gt-text-tertiary); text-wrap: pretty; }
 .gt-tm__empty .gt-button { margin-top: 8px; }

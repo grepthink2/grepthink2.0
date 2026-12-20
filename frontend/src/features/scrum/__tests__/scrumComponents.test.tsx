@@ -38,7 +38,8 @@ describe('PointsChip', () => {
     expect(missing.getPropertyValue('background-color')).toBe('transparent');
     expect(missing.getPropertyValue('color')).toBe('var(--gt-text-tertiary)');
     // The rule wins over .gt-points, whose green text and fill it replaces. jsdom resolves var() in a
-    // computed colour, so the token gets a value the colour can be told by.
+    // computed colour, so the token gets a value the colour can be told by: rgb(1, 2, 3) is a pinned
+    // literal no token holds, a sentinel rather than a colour anyone sees.
     document.documentElement.style.setProperty('--gt-text-tertiary', 'rgb(1, 2, 3)');
     onTestFinished(() => { document.documentElement.style.removeProperty('--gt-text-tertiary'); });
     expect(getComputedStyle(screen.getByRole('img')).color).toBe('rgb(1, 2, 3)');

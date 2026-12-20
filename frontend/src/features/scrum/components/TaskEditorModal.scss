@@ -26,7 +26,7 @@
   flex-direction: column;
   gap: 14px;
   padding: 22px 24px;
-  background: var(--gt-gray-0);
+  background: var(--gt-surface-raised);
   border-radius: var(--gt-radius-md);
   box-shadow: var(--gt-shadow-modal);
   font-family: $primary-font;
@@ -44,7 +44,7 @@
     cursor: pointer;
     @include gt-transition(background-color, color);
 
-    &:hover { background: var(--gt-gray-100); color: var(--gt-text-primary); }
+    &:hover { background: var(--gt-fill-quiet); color: var(--gt-text-primary); }
     &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
   }
 
@@ -64,14 +64,14 @@
     cursor: pointer;
     @include gt-transition(color);
 
-    &:hover { color: var(--gt-primary); }
+    &:hover { color: var(--gt-primary-text); }
     &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); border-radius: 4px; }
   }
 
   &__back-key {
     font-family: var(--gt-font-mono);
     font-weight: 500;
-    color: var(--gt-primary);
+    color: var(--gt-primary-text);
   }
 
   &__back-title {
@@ -92,7 +92,7 @@
   &__story-key {
     font-family: var(--gt-font-mono);
     font-size: 13px;
-    color: var(--gt-primary);
+    color: var(--gt-primary-text);
   }
 
   &__field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
@@ -139,12 +139,12 @@
     font-family: $primary-font;
     font-size: 11.5px;
     font-weight: var(--gt-weight-medium);
-    color: var(--gt-primary);
+    color: var(--gt-primary-text);
     cursor: pointer;
     @include gt-transition(background-color);
 
     // Same tint as design/components/primitives `.gt-button--ghost:hover`.
-    &:hover { background-color: rgba(1, 129, 86, 0.08); }
+    &:hover { background-color: color-mix(in srgb, var(--gt-primary) 8%, transparent); }
     &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
   }
 
@@ -158,7 +158,7 @@
     height: 30px;
     border: 1px solid var(--gt-border);
     border-radius: var(--gt-radius-sm);
-    background: var(--gt-gray-0);
+    background: var(--gt-surface-raised);
     font-family: var(--gt-font-mono);
     font-size: 12px;
     font-weight: 500;
@@ -175,7 +175,7 @@
     &--on {
       background: var(--gt-primary);
       border-color: var(--gt-primary);
-      color: var(--gt-gray-0);
+      color: var(--gt-on-primary);
       opacity: 1;
     }
   }
@@ -186,7 +186,7 @@
     padding: 8px 12px;
     border: 1px solid var(--gt-border);
     border-radius: var(--gt-radius-sm);
-    background: var(--gt-gray-0);
+    background: var(--gt-surface);
     font-family: $primary-font;
     font-size: 12.5px;
     color: var(--gt-text-primary);
@@ -194,7 +194,7 @@
 
     &::placeholder { color: var(--gt-text-tertiary); }
     &:focus { outline: none; border-color: var(--gt-accent); box-shadow: var(--gt-focus-ring-tight); }
-    &[aria-invalid='true'] { border-color: var(--gt-error); }
+    &[aria-invalid='true'] { border-color: var(--gt-error-icon); }
   }
 
   input[aria-invalid='true'] + .task-editor__hint { color: var(--gt-error-text); }
@@ -227,7 +227,7 @@
 
   &__cancel {
     border: 1px solid var(--gt-border);
-    background: var(--gt-gray-0);
+    background: var(--gt-surface-raised);
     color: var(--gt-text-secondary);
 
     &:hover { border-color: var(--gt-border-strong); color: var(--gt-text-primary); }
@@ -243,7 +243,7 @@
     min-width: 112px;
     border: none;
     background: var(--gt-primary);
-    color: var(--gt-gray-0);
+    color: var(--gt-on-primary);
 
     &:hover:not(:disabled) { background: var(--gt-primary-hover); }
     &:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -276,7 +276,7 @@
   &__dep-key {
     font-family: var(--gt-font-mono);
     font-size: 11px;
-    color: var(--gt-primary);
+    color: var(--gt-primary-text);
     background: none;
     border: 0;
     padding: 0;
@@ -306,7 +306,7 @@
     cursor: pointer;
     @include gt-transition(background-color, color);
 
-    &:hover { background: var(--gt-gray-100); color: var(--gt-text-primary); }
+    &:hover { background: var(--gt-fill-quiet); color: var(--gt-text-primary); }
     &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
   }
 
@@ -322,7 +322,7 @@
     padding: 8px 14px;
     border: 1px solid var(--gt-border);
     border-radius: var(--gt-radius-sm);
-    background: var(--gt-gray-0);
+    background: var(--gt-surface-raised);
     font-family: $primary-font;
     font-size: 12.5px;
     font-weight: var(--gt-weight-medium);
