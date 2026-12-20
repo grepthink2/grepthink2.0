@@ -1,0 +1,195 @@
+.gt-stepper {
+  min-width: 0;
+  font-family: var(--gt-font-sans);
+}
+
+.gt-stepper__list {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gt-stepper__step {
+  display: flex;
+  align-items: flex-start;
+  flex: 1 1 0;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gt-stepper__step:last-child {
+  flex: 0 1 auto;
+}
+
+.gt-stepper__step:last-child:not(:only-child) {
+  // Keep a long final label from taking the space needed by the earlier steps.
+  max-width: 25%;
+}
+
+.gt-stepper__step:not(:last-child)::after {
+  content: '';
+  flex: 1 1 12px;
+  min-width: 12px;
+  height: 2px;
+  margin-top: 13px;
+  border-radius: 1px;
+  background: var(--gt-border);
+}
+
+.gt-stepper__step--done:not(:last-child)::after {
+  background: var(--gt-primary);
+}
+
+.gt-stepper__hit,
+.gt-stepper__static {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--gt-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.gt-stepper__hit {
+  cursor: pointer;
+}
+
+.gt-stepper__hit:hover .gt-stepper__label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.gt-stepper__hit:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--gt-focus-ring);
+}
+
+.gt-stepper__marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--gt-border-control);
+  border-radius: var(--gt-radius-pill);
+  background: var(--gt-surface);
+  color: var(--gt-text-tertiary);
+  font-size: 12.5px;
+  font-weight: var(--gt-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.gt-stepper__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.gt-stepper__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  line-height: 20px;
+  font-weight: var(--gt-weight-medium);
+  color: var(--gt-text-tertiary);
+}
+
+.gt-stepper__optional {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--gt-text-tertiary);
+}
+
+.gt-stepper__step--current .gt-stepper__marker {
+  border-color: var(--gt-primary);
+  background: var(--gt-primary);
+  color: var(--gt-on-primary);
+}
+
+.gt-stepper__step--current .gt-stepper__label {
+  color: var(--gt-text-primary);
+  font-weight: var(--gt-weight-semibold);
+}
+
+.gt-stepper__step--done .gt-stepper__marker {
+  border-color: var(--gt-primary);
+  background: var(--gt-primary-soft);
+  color: var(--gt-success-text);
+}
+
+.gt-stepper__step--visited .gt-stepper__marker {
+  border-color: var(--gt-primary);
+  color: var(--gt-success-text);
+}
+
+.gt-stepper__step--done .gt-stepper__label,
+.gt-stepper__step--visited .gt-stepper__label {
+  color: var(--gt-text-secondary);
+}
+
+.gt-stepper__step--error .gt-stepper__marker {
+  border-color: var(--gt-error);
+  background: var(--gt-error-soft);
+  color: var(--gt-error-text);
+}
+
+.gt-stepper__step--error .gt-stepper__label {
+  color: var(--gt-error-text);
+  font-weight: var(--gt-weight-semibold);
+}
+
+.gt-stepper__compact {
+  display: none;
+}
+
+.gt-stepper__compact-text {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--gt-text-secondary);
+}
+
+.gt-stepper__compact-step {
+  display: inline-flex;
+  gap: 4px;
+  max-width: 100%;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.gt-stepper__compact-text b {
+  font-size: inherit;
+  color: var(--gt-text-primary);
+  font-weight: var(--gt-weight-semibold);
+}
+
+.gt-stepper__compact-error {
+  color: var(--gt-error-text);
+  font-weight: var(--gt-weight-semibold);
+}
+
+.gt-stepper--compact .gt-stepper__compact {
+  display: block;
+}
+
+@media (width < 768px) {
+  .gt-stepper__list {
+    display: none;
+  }
+
+  .gt-stepper__compact {
+    display: block;
+  }
+}
