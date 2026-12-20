@@ -14,10 +14,10 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   dialogs (Modal, with a dark tone for the landing page, Drawer, ConfirmDialog with InlineConfirm), Alert,
   EmptyState with NoClassSelected, InfoPopover, Badge (with a small size), CountBadge, UnreadBadge, NewDot
   (the blue "something new" dot, never the red unread count), Tag, FilterChip with FilterChipGroup, Avatar
-  with AvatarGroup, Card, StatCard, ProgressBar, Tabs with TabPanel, SegmentedControl,
+  with AvatarGroup, Card, StatCard, ProgressBar, Stepper, Tabs with TabPanel, SegmentedControl,
   Pagination with `usePagination`, Table with
   SortableHeader and `useTableSort`, Popover, Menu (with MenuGroup and a `trailing` slot on MenuItem),
-  Tooltip, Toast, Skeleton, Markdown and PersonLink with PersonHoverCard. Tabs switch
+  Tooltip, Toast, Skeleton, Markdown, PersonLink with PersonHoverCard and OrderControls. Tabs switch
   panels of different content, a SegmentedControl the view of the same content, and a FilterChip narrows
   a list. A table row that opens something carries a link or button in its first cell (Table's
   `rowHref` / `onRowClick`), never `<tr onClick>`. A status pill names its status

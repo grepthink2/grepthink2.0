@@ -195,7 +195,8 @@ frontend/src/
   lib/openSettings.ts # openSettings(section): the shell opens Settings on that section (/app/settings/<section> too)
   lib/profileSaved.ts # announceProfileSaved(): Settings saved a profile, so a page showing it asks again
   components/         # the shared UI kit, each component with its README.md guide and <Folder>.preview.tsx
-                      # (what it holds and its rules: docs/agents/frontend.md)
+                      # Stepper for ordered form progress, OrderControls for reordering a list's rows
+                      # (kit inventory and rules: docs/agents/frontend.md)
   styles/             # design tokens (@use '@styles/index.scss' as *)
   App.tsx             # router config: lazy routes, ErrorBoundary
 frontend/public/      # served at site root (llms.txt, .well-known/grepthink-actions.json)
