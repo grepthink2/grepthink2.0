@@ -441,6 +441,12 @@ def test_the_class_owner_whose_account_is_a_student_creates_a_sponsored_project(
     assert _members(db, project["id"]) == {}  # the instructor does not join the team
 
 
+def test_a_new_project_tracks_progress_in_hours(db):
+    project = projects.create_project(CLASS, "Gamma", "d", TA1, 4)
+    row = next(p for p in db.rows("projects") if p["id"] == project["id"])
+    assert row["progress_unit"] == "hours"
+
+
 def test_update_project_follows_the_class_owner_not_the_account_role(db):
     _set_account_role(db, INSTR, "student")
     assert projects.update_project(P1, INSTR, name="Renamed")["name"] == "Renamed"
