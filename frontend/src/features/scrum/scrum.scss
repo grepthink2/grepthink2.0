@@ -59,8 +59,10 @@
 }
 .gt-points--md { min-width: 26px; height: 22px; padding: 0 6px; font-size: 12px; }
 .gt-points--sm { min-width: 22px; height: 18px; padding: 0 5px; font-size: 10.5px; }
-/* After .gt-points, whose fill it replaces: equal specificity, so source order decides. */
-.gt-points--missing {
+/* After .gt-points, whose fill it replaces: equal specificity, so source order decides. A task without
+   hours on a board that counts them takes the same dashed look. */
+.gt-points--missing,
+.gt-estimate--missing {
   border: 1px dashed var(--gt-border-subtle);
   background: transparent;
   color: var(--gt-text-tertiary);
@@ -74,6 +76,12 @@
   font-weight: var(--gt-weight-medium);
   color: var(--gt-text-tertiary);
   white-space: nowrap;
+}
+/* The dashed hours chip (its border with .gt-points--missing), sized as the small points chip. */
+.gt-estimate--missing {
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--gt-radius-sm);
 }
 .gt-prchip {
   display: inline-flex;

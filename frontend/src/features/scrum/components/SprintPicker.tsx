@@ -4,7 +4,7 @@ import {
 import { Check, ChevronDown, Plus } from 'lucide-react';
 import { Menu, MenuItem, MenuSeparator } from '@/components/Menu/Menu';
 import { Popover } from '@/components/Popover/Popover';
-import type { ApiScrumBoardSprint, ApiScrumBurnupUnit, ApiSprintProgress } from '@/lib/api';
+import type { ApiProgressUnit, ApiScrumBoardSprint, ApiScrumBurnupUnit, ApiSprintProgress } from '@/lib/api';
 import { percentDone, sprintDates } from '../utils/sprints';
 import SprintStatusPill from './SprintStatusPill';
 import './SprintPicker.scss';
@@ -36,6 +36,11 @@ interface SprintPickerProps {
   onSelect: (sprintId: string) => void;
   /** The board's burnup unit, which every row's progress counts in (the selected sprint decides it). */
   unit: ApiScrumBurnupUnit;
+  /**
+   * What the board counts progress in. On 'hours' every row counts hours, whatever unit the burnup is
+   * drawn in, and its bar fills by hours done. @default 'points'
+   */
+  progressUnit?: ApiProgressUnit;
   /** Given to team members: the menu ends with a New sprint row that calls it. */
   onNewSprint?: () => void;
   /** The trigger button. React 19.2 passes `ref` as an ordinary prop — the first function component in
@@ -51,7 +56,10 @@ interface SprintPickerProps {
  * back on the trigger, and Tab out of the menu closes it.
  * Spec: docs/superpowers/specs/2026-10-16-scrum-sprint-picker-design.md.
  */
-export default function SprintPicker({ sprints, selectedId, onSelect, unit, onNewSprint, ref }: SprintPickerProps) {
+export default function SprintPicker({
+  sprints, selectedId, onSelect, unit, progressUnit = 'points', onNewSprint, ref,
+}: SprintPickerProps) {
+  const hourly = progressUnit === 'hours';
   const [open, setOpen] = useState(false);
   const [shift, setShift] = useState(0);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -155,7 +163,9 @@ export default function SprintPicker({ sprints, selectedId, onSelect, unit, onNe
           {sprints.map((s) => {
             // Without progress (a backend older than this client), the row shows the dates alone.
             const p = s.progress;
-            const percent = p ? percentDone(p.tasks_done, p.tasks_total) : 0;
+            const percent = !p ? 0
+              : hourly ? percentDone(p.hours_done ?? 0, p.hours_total ?? 0)
+                : percentDone(p.tasks_done, p.tasks_total);
             return (
               <MenuItem
                 key={s.id}
@@ -169,7 +179,7 @@ export default function SprintPicker({ sprints, selectedId, onSelect, unit, onNe
                   <span className="sprint-picker__name">{s.name}</span>
                   <SprintStatusPill status={s.status} />
                 </span>
-                <span className="sprint-picker__meta">{sprintDates(s)}{p && ` · ${progressSummary(p, unit)}`}</span>
+                <span className="sprint-picker__meta">{sprintDates(s)}{p && ` · ${progressSummary(p, hourly ? 'hours' : unit)}`}</span>
                 {/* Spans only: the row is a <button>. The bar is decorative, as on the story card. */}
                 {p && (
                   <span className="sprint-picker__progress">

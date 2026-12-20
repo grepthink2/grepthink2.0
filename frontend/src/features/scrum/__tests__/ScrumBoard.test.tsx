@@ -39,6 +39,19 @@ describe('ScrumBoard layout', () => {
     expect(within(col('Done')).getByText('2 pts')).toBeInTheDocument();
   });
 
+  it('totals each column in hours on an hours board', () => {
+    const hourly = [
+      makeTask({ id: 'a', status: 'todo', points: 3, estimate_hours: 2 }),
+      makeTask({ id: 'b', status: 'in_progress', points: 5, estimate_hours: 8 }),
+      makeTask({ id: 'c', status: 'todo', points: 2, estimate_hours: null }),
+    ];
+    render(<ScrumBoard tasks={hourly} members={members} storyKeys={storyKeys} progressUnit="hours" />);
+    const total = (label: string) => col(label).querySelector('.gt-board__pts')?.textContent;
+    expect(total('TODO')).toBe('2h');                       // a task without hours counts zero
+    expect(total('In Progress')).toBe('8h');
+    expect(total('Done')).toBe('0h');
+  });
+
   it('places each task in its status column with the parent story chip', () => {
     renderBoard();
     expect(within(col('TODO')).getByText('Todo task')).toBeInTheDocument();

@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { useSelectedClassRole } from '@/lib/classContext';
 import { usePreview } from '@/lib/previewContext';
 import type {
-  ApiCreateStoryBody, ApiCreateTaskBody, ApiScrumBurnupUnit, ApiScrumStory, ApiScrumTask, ApiTaskRef,
+  ApiBoardStatus, ApiCreateStoryBody, ApiCreateTaskBody, ApiScrumBurnupUnit, ApiScrumStory, ApiScrumTask, ApiTaskRef,
   ApiUpdateTaskBody,
 } from '@/lib/api';
 import BacklogRow from '../components/BacklogRow';
@@ -104,7 +104,7 @@ export default function ScrumBoardPage() {
 
   const {
     board, loading, error, notice, clearNotice, canWrite,
-    selectSprint, setBurnupUnit, moveTask, createStory, updateStory, reorderStories, deleteStory, createTask,
+    selectSprint, setBurnupUnit, moveTask, saveAndMoveTask, createStory, updateStory, reorderStories, deleteStory, createTask,
     updateTask, deleteTask, addDependency, removeDependency, updateSettings, refresh, createSprint,
   } = useScrumBoard(projectId, viewerName, user?.id);
   const { toasts, push, dismiss } = useToasts();
@@ -119,6 +119,11 @@ export default function ScrumBoardPage() {
   const sprintParam = searchParams.get('sprint');
   const [addTaskStoryId, setAddTaskStoryId] = useState<string | null>(null);
   const [savingTask, setSavingTask] = useState(false);
+  /**
+   * A drag that needs the task's hours first: the column chosen, which the task's editor opens on.
+   * Only the editor of that task reads it, and any change of ?task= drops it.
+   */
+  const [startIn, setStartIn] = useState<{ taskId: string; to: ApiBoardStatus } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [creatingStory, setCreatingStory] = useState(false);
   const [savingStory, setSavingStory] = useState(false);
@@ -258,6 +263,7 @@ export default function ScrumBoardPage() {
    * in one event only the last lands. A handler that changes several passes them here, once.
    */
   const setParams = (patch: Partial<Record<'task' | 'story' | 'sprint', string | null>>) => {
+    if ('task' in patch) setStartIn(null);
     setSearchParams((prev) => {
       const params = new URLSearchParams(prev);
       for (const [key, value] of Object.entries(patch)) {
@@ -338,6 +344,26 @@ export default function ScrumBoardPage() {
     await updateTask(taskId, body);
     setSavingTask(false);
     closeTaskEditor();
+  };
+
+  /**
+   * Save a task's fields, its new hours among them, then move it to the column chosen: how a task
+   * without hours starts on a board that counts them. A refused move leaves the hours saved and the
+   * card where it was, and the hook's toast says why.
+   */
+  const handleSaveAndMove = async (taskId: string, body: ApiUpdateTaskBody, to: ApiBoardStatus) => {
+    setSavingTask(true);
+    await saveAndMoveTask(taskId, body, to);
+    setSavingTask(false);
+    closeTaskEditor();
+  };
+
+  /** A card dropped on a column. One that needs its hours first opens its editor on that column. */
+  const handleBoardMove = async (taskId: string, to: ApiBoardStatus) => {
+    if (await moveTask(taskId, to) !== 'needs_hours') return;
+    setAddTaskStoryId(null);
+    setParams({ story: null, task: taskId });
+    setStartIn({ taskId, to });
   };
 
   /** A refused delete leaves the story open: the hook's toast says why. */
@@ -436,7 +462,9 @@ export default function ScrumBoardPage() {
   // A sprint that draws in either unit offers both. One in hours that can't draw points says why
   // instead; one in hours by the viewer's choice needs no note, as the toggle already says it.
   const offersUnits = unitsAvailable.includes('points') && unitsAvailable.includes('hours');
-  const unitNote = burnupUnit === 'hours' && !unitsAvailable.includes('points')
+  // A board that counts hours draws its burnup in hours by default: no note asks for points there.
+  const progressUnit = board.project.progress_unit ?? 'points';
+  const unitNote = progressUnit === 'points' && burnupUnit === 'hours' && !unitsAvailable.includes('points')
     ? hoursNote(board.burnup.tasks_without_points ?? 0)
     : null;
   // Only the class's instructor sets the sprint schedule. Staff access also covers the class's TAs
@@ -469,6 +497,7 @@ export default function ScrumBoardPage() {
               selectedId={board.sprint_id}
               onSelect={pickSprint}
               unit={burnupUnit}
+              progressUnit={progressUnit}
               onNewSprint={canAddSprint ? openSprintEditor : undefined}
             />
           )}
@@ -528,6 +557,7 @@ export default function ScrumBoardPage() {
                       onSelect={() => setStoryFilter(storyFilter === s.id ? null : s.id)}
                       onOpen={() => setStoryParam(s.id)}
                       order={orderOf(board.stories, board.sprint_id, i)}
+                      progressUnit={progressUnit}
                     />
                   ))}
                 </div>
@@ -542,8 +572,9 @@ export default function ScrumBoardPage() {
                 members={members}
                 storyKeys={storyKeys}
                 canWrite={canWrite}
-                onMove={moveTask}
+                onMove={(id, to) => { void handleBoardMove(id, to); }}
                 onOpenTask={openTask}
+                progressUnit={progressUnit}
               />
             </>
           ) : (
@@ -653,10 +684,15 @@ export default function ScrumBoardPage() {
           task={openTaskPair.task}
           members={board.members}
           scale={board.project.estimate_scale}
+          progressUnit={progressUnit}
           saving={savingTask}
           onClose={closeTaskEditor}
           onBack={() => backToStory(openTaskPair.story.id)}
           onSave={(body) => handleSaveTask(openTaskPair.task.id, body)}
+          startIn={startIn?.taskId === openTaskPair.task.id ? startIn.to : undefined}
+          onSaveAndMove={canWrite && !isBacklogStory(openTaskPair.story)
+            ? (body, to) => { void handleSaveAndMove(openTaskPair.task.id, body, to); }
+            : undefined}
           // Staff never move tasks, and the optimistic move only knows sprint stories.
           onMove={canWrite && !isBacklogStory(openTaskPair.story)
             ? (to) => moveTask(openTaskPair.task.id, to)
@@ -677,6 +713,7 @@ export default function ScrumBoardPage() {
           story={addTaskStory}
           members={board.members}
           scale={board.project.estimate_scale}
+          progressUnit={progressUnit}
           saving={savingTask}
           onClose={closeTaskEditor}
           onBack={() => backToStory(addTaskStory.id)}
