@@ -1,0 +1,34 @@
+// OrderControls: Move up, Move down and an optional mouse drag grip, at the start of a row in a
+// list the user reorders. Buttons stay focusable with aria-disabled at list ends and while saving.
+
+.gt-order { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.gt-order__buttons { display: inline-flex; flex-direction: column; gap: 0; }
+.gt-order--inline .gt-order__buttons { flex-direction: row; gap: 2px; }
+.gt-order__buttons .gt-icon-button { width: 28px; height: 20px; }
+.gt-order--inline .gt-order__buttons .gt-icon-button { height: 28px; }
+.gt-order .gt-icon-button[aria-disabled='true'] { opacity: var(--gt-opacity-disabled); cursor: default; }
+.gt-order .gt-icon-button[aria-disabled='true']:hover { background: transparent; color: var(--gt-text-secondary); }
+.gt-order .gt-icon-button[aria-disabled='true']:active { transform: none; }
+
+.gt-order__grip {
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 32px;
+  border-radius: var(--gt-radius-sm); color: var(--gt-text-tertiary); cursor: grab;
+  transition: background-color var(--gt-transition-fast), color var(--gt-transition-fast);
+}
+.gt-order__grip:hover { color: var(--gt-text-secondary); background: var(--gt-surface-muted); }
+.gt-order__grip:active { cursor: grabbing; }
+.gt-order__grip[aria-disabled='true'] { opacity: var(--gt-opacity-disabled); cursor: default; }
+.gt-order__grip[aria-disabled='true']:hover { color: var(--gt-text-tertiary); background: transparent; }
+.gt-order__grip[aria-disabled='true']:active { cursor: default; }
+
+/* ── Phones (< 768px): 44px row buttons, no drag grip ────── */
+@media (max-width: 767px) {
+  .gt-order__grip { display: none; }
+  .gt-order .gt-order__buttons { flex-direction: row; gap: 4px; }
+  .gt-order .gt-order__buttons .gt-icon-button { width: 44px; height: 44px; }
+}
+
+/* ── Reduced motion ─────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .gt-order__grip { transition: none; }
+}
