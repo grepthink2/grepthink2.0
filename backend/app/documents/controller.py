@@ -430,7 +430,7 @@ def create_document(project_id: UUID, user_id: str, kind_name: str, sprint_id) -
         raise HTTPException(status_code=422, detail=NO_SPRINT_FOR_KIND)
     client = get_client()
     pid = str(project_id)
-    access, institution_id, class_id = board_place(client, project_id=pid, user_id=user_id)
+    access, institution_id, class_id, _ = board_place(client, project_id=pid, user_id=user_id)
     _require_member(access)
     if kind.per_sprint and sprint_id is None:
         raise HTTPException(status_code=404, detail=SPRINT_NOT_FOUND)

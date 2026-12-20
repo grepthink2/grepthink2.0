@@ -49,8 +49,11 @@ def units_available(t: Totals) -> list[str]:
     return ["hours"]
 
 
-def default_unit(t: Totals) -> str:
-    """Points when available, else hours."""
+def default_unit(t: Totals, progress_unit: str = "points") -> str:
+    """The unit a burnup opens in: hours on a project that counts progress in hours
+    (``projects.progress_unit``); otherwise points when available, else hours."""
+    if progress_unit == "hours":
+        return "hours"
     return "points" if "points" in units_available(t) else "hours"
 
 

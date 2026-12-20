@@ -46,7 +46,7 @@ def _story(sid, sprint, **extra):
     }
 
 
-def _task(tid, story, status):
+def _task(tid, story, status, hours=None):
     return {
         "id": tid,
         "story_id": story,
@@ -54,6 +54,7 @@ def _task(tid, story, status):
         "key": f"GT-{tid}",
         "title": tid,
         "status": status,
+        "estimate_hours": hours,
         "reporter_id": UID,
     }
 
@@ -110,6 +111,9 @@ def test_a_member_gets_the_active_sprint_task_counts_and_the_backlog_size(monkey
         "backlog_stories": 2,
         "story_count": 5,
         "connector_ready": False,
+        "progress_unit": "points",
+        "hours_done": 0,
+        "hours_total": 0,
     }
 
 
@@ -128,6 +132,9 @@ def test_a_project_without_sprints_has_no_sprint_and_no_tasks(monkeypatch, clien
         "backlog_stories": 1,
         "story_count": 1,
         "connector_ready": False,
+        "progress_unit": "points",
+        "hours_done": 0,
+        "hours_total": 0,
     }
 
 
@@ -179,3 +186,40 @@ def test_the_summary_records_nothing_and_writes_nothing(monkeypatch, client):
     assert {q["op"] for q in db.queries} == {"select"}
     # access 1 + sprints and stories 2 (concurrent) + the live stories' tasks 1
     assert db.executes <= 4
+
+
+def _hours_seed(monkeypatch, unit):
+    """Sprint 2's one live story holds 4 hours done, 6 hours in progress and an unestimated task
+    to do; the backlog's done task does not count."""
+    monkeypatch.setattr(controller, "_today", lambda zone: TODAY)
+    db = scrum_db(
+        monkeypatch,
+        sprints=[S2],
+        user_stories=[_story("B", "S2"), _story("D", None)],
+        tasks=[
+            _task("b1", "B", "done", hours=4),
+            _task("b2", "B", "in_progress", hours=6),
+            _task("b3", "B", "todo"),
+            _task("d1", "D", "done", hours=9),
+        ],
+    )
+    if unit:
+        next(p for p in db.rows("projects") if p["id"] == PID)["progress_unit"] = unit
+    return db
+
+
+@pytest.mark.parametrize("uid", [UID, INSTR])  # the member's read and the staff's read
+def test_the_summary_counts_hours_and_names_the_projects_unit(monkeypatch, client, uid):
+    db = _hours_seed(monkeypatch, "hours")
+    db.reset_counter()
+    body = client.get(URL, headers=header_for("tony@ucsc.edu", sub=uid)).json()
+    assert (body["progress_unit"], body["hours_done"], body["hours_total"]) == ("hours", 4, 10)
+    assert body["counts"] == {"todo": 1, "in_progress": 1, "done": 1}
+    assert db.executes <= (4 if uid == UID else 5)  # staff: the project read, then the TA check
+
+
+@pytest.mark.parametrize("unit", ["points", None])  # None: a row from before the column
+def test_a_points_projects_summary_says_points(monkeypatch, client, unit):
+    _hours_seed(monkeypatch, unit)
+    body = client.get(URL, headers=header_for("tony@ucsc.edu", sub=UID)).json()
+    assert (body["progress_unit"], body["hours_done"], body["hours_total"]) == ("points", 4, 10)

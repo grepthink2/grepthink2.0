@@ -15,6 +15,8 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator
 BoardStatus = Literal["todo", "in_progress", "done"]
 EstimateScale = Literal["linear", "exponential", "fibonacci"]
 BurnupUnit = Literal["points", "hours"]
+#: What a project's board counts progress in (``projects.progress_unit``).
+ProgressUnit = Literal["points", "hours"]
 TASK_TAGS = (
     "backend",
     "frontend",
@@ -277,6 +279,9 @@ class BoardProject(BaseModel):
     estimate_scale: EstimateScale
     #: The class's sprint count when it has a sprint schedule: the team may hold no more sprints.
     sprint_limit: int | None = None
+    #: ``hours``: progress counts the estimated hours of done tasks, and a task leaves To do only
+    #: with an estimate. ``points``: the board as it was before that rule.
+    progress_unit: ProgressUnit = "points"
 
 
 class BurnupOut(BaseModel):
@@ -325,6 +330,11 @@ class BoardSummaryResponse(BaseModel):
     # included, and whether an assistant can reach the connector.
     story_count: int
     connector_ready: bool = False
+    #: The project's ``progress_unit``, and the sprint's estimated hours: of its done tasks and of
+    #: all its tasks (a task without hours counts zero).
+    progress_unit: ProgressUnit = "points"
+    hours_done: int = 0
+    hours_total: int = 0
 
 
 class StoryOrderResponse(BaseModel):

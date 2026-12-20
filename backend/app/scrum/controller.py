@@ -118,17 +118,20 @@ def _board_access(client, *, project_id: str, user_id: str) -> tuple[str, str | 
     :data:`authz.NOT_PROJECT_MEMBER` when it exists but the caller is neither on the
     team nor staff for its class. One round trip for a member, the common case.
     """
-    access, institution_id, _ = _board_place(client, project_id=project_id, user_id=user_id)
+    access, institution_id, _, _ = _board_place(client, project_id=project_id, user_id=user_id)
     return access, institution_id
 
 
-def _board_place(client, *, project_id: str, user_id: str) -> tuple[str, str | None, str | None]:
-    """:func:`_board_access`, and the project's class id, from the same reads."""
+def _board_place(
+    client, *, project_id: str, user_id: str
+) -> tuple[str, str | None, str | None, str]:
+    """:func:`_board_access`, the project's class id and its ``progress_unit`` (``points`` when
+    the row has none), from the same reads."""
     # Row existence rather than ``authz.get_project_role``: ``project_members.role``
     # is nullable, and a member whose role is NULL is still on the team.
     member = (
         client.table("project_members")
-        .select("id, projects(class_id, classes(institution_id))")
+        .select("id, projects(class_id, progress_unit, classes(institution_id))")
         .eq("project_id", str(project_id))
         .eq("user_id", str(user_id))
         .limit(1)
@@ -136,11 +139,21 @@ def _board_place(client, *, project_id: str, user_id: str) -> tuple[str, str | N
     )
     if member.data:  # a membership row means the project exists
         project = member.data[0].get("projects") or {}
-        return "member", _institution_of(project), project.get("class_id")
-    project = authz.load_project(client, project_id, class_columns="created_by, institution_id")
+        return "member", _institution_of(project), project.get("class_id"), _unit_of(project)
+    project = authz.load_project(
+        client,
+        project_id,
+        columns=f"{authz.PROJECT_COLUMNS}, progress_unit",
+        class_columns="created_by, institution_id",
+    )
     if _staff_among(client, project, {str(user_id)}):
-        return "staff", _institution_of(project), project.get("class_id")
+        return "staff", _institution_of(project), project.get("class_id"), _unit_of(project)
     raise HTTPException(status_code=403, detail=authz.NOT_PROJECT_MEMBER)
+
+
+def _unit_of(project: dict | None) -> str:
+    """The unit a project counts progress in: ``projects.progress_unit``, ``points`` when unset."""
+    return (project or {}).get("progress_unit") or "points"
 
 
 def _institution_of(project: dict | None) -> str | None:
@@ -1208,7 +1221,7 @@ def get_board(
             "project": lambda: authz.load_project(
                 client,
                 pid,
-                columns="id, name, estimate_scale, class_id",
+                columns="id, name, estimate_scale, class_id, progress_unit",
                 class_columns="sprint_count",
             ),
             "sprints": lambda: rows(
@@ -1375,7 +1388,7 @@ def get_board(
     totals = _totals(stories, _done_tasks(stories))
     available = units_available(totals)
     if unit is None:
-        unit = default_unit(totals)
+        unit = default_unit(totals, _unit_of(project))
     elif unit not in available:
         raise HTTPException(status_code=422, detail=UNIT_UNAVAILABLE)
 
@@ -1445,6 +1458,7 @@ def get_board(
     return {
         "project": {
             **project,
+            "progress_unit": _unit_of(project),
             # A class with a sprint schedule caps a team's sprints at its count (create_sprint).
             "sprint_limit": (project.get("classes") or {}).get("sprint_count"),
         },
@@ -1474,7 +1488,9 @@ def get_summary(*, project_id: str, user_id: str) -> dict:
     board_viewed event and snapshots the burnup; this must not). ``story_count`` is every story
     not archived, in a sprint or the backlog, imported or not."""
     client = get_client()
-    _, institution_id = _board_access(client, project_id=project_id, user_id=user_id)
+    _, institution_id, _, progress_unit = _board_place(
+        client, project_id=project_id, user_id=user_id
+    )
     pid = str(project_id)
 
     def rows(query) -> list[dict]:
@@ -1514,17 +1530,29 @@ def get_summary(*, project_id: str, user_id: str) -> dict:
     )
     backlog_stories = sum(1 for s in stories if _in_backlog(s))
     tasks = (
-        rows(client.table("tasks").select("story_id, status").in_("story_id", live_ids))
+        rows(
+            client.table("tasks")
+            .select("story_id, status, estimate_hours")
+            .in_("story_id", live_ids)
+        )
         if live_ids
         else []
     )
     counts = {"todo": 0, "in_progress": 0, "done": 0}
+    hours_done = hours_total = 0  # a task without hours counts zero
     for t in tasks:
         if t.get("status") in counts:
             counts[t["status"]] += 1
+        hours = t.get("estimate_hours") or 0
+        hours_total += hours
+        if t.get("status") == "done":
+            hours_done += hours
     return {
         "sprint": sprint,
         "counts": counts,
+        "progress_unit": progress_unit,
+        "hours_done": hours_done,
+        "hours_total": hours_total,
         "backlog_stories": backlog_stories,
         "story_count": sum(1 for s in stories if not s.get("archived_at")),
     }
