@@ -186,6 +186,15 @@ Board settings". The design's answer is `design_handoff_board_setup/` in the Gre
 (copied to `docs/superpowers/handoffs/2026-12-19-board-setup-wizard/design-answer/`): where it and
 this spec differ on a screen, it wins; on a rule, this spec wins.
 
+**Decided 2026-12-20 (maintainer): existing boards take the new board look.** The redrawn board is
+one layout for every project: the design's column header, the dot that fills by the column's place,
+the count and hours in the header, the sideways scroll, and one column at a time on phones. An
+existing project still has exactly its three fixed columns, no wizard and no Columns section in
+Board settings: what it gains is the look, not the feature. This replaces "existing projects are
+unchanged" wherever this spec says it about the board's appearance; the rules and the data of an
+existing project do not change. (On a `points` project the header keeps points where an `hours`
+project shows hours, as the first spec has it.)
+
 Three steps, with the kit's new `Stepper` at the top:
 
 1. **Estimates.** A line on how progress is counted ("in hours: every task gets an estimate before it
