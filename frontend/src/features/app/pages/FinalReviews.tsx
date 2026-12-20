@@ -205,7 +205,7 @@ const FinalReviews: React.FC = () => {
     // Open Review TA seat.
     if (!isTa) return <span className="fr-row__open">Open</span>;
     if (viewerIsHomeTa) {
-      return <span className="fr-row__hint">You&rsquo;re the Home TA</span>;
+      return <span className="fr-row__hint">You&rsquo;re the Meeting TA</span>;
     }
     if (!schedule?.review_period_open) {
       return (
@@ -388,7 +388,7 @@ const FinalReviews: React.FC = () => {
                       <span className="fr-row__value fr-row__team">{team.name ?? 'Untitled team'}</span>
                     </div>
                     <div className="fr-row__cell">
-                      <span className="fr-row__label">Home TA</span>
+                      <span className="fr-row__label">Meeting TA</span>
                       {team.home_ta ? (
                         <span className="fr-row__value">
                           <Avatar name={team.home_ta.name ?? 'TA'} email={team.home_ta.email} />
