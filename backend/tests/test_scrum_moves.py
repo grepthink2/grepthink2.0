@@ -270,6 +270,15 @@ def test_a_task_leaves_todo_only_with_hours_on_an_hours_project(
     assert db.rows("tasks")[0]["status"] == frm
 
 
+@pytest.mark.parametrize("caller", [TA, STUDENT])
+def test_someone_off_the_team_is_refused_before_the_hours_rule(monkeypatch, caller):
+    db = _hours_board(monkeypatch)
+    with pytest.raises(HTTPException) as e:
+        controller.move_task(task_id="t1", user_id=caller, to_status="in_progress")
+    assert e.value.status_code == 403
+    assert db.rows("task_moves") == []
+
+
 def test_hours_are_checked_before_the_dependencies(monkeypatch):
     db = _hours_board(
         monkeypatch,

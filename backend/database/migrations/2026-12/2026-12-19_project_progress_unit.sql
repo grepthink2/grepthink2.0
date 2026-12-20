@@ -7,9 +7,12 @@
 -- project it creates; every project that exists when this is applied stays 'points'.
 --
 -- EXPAND, idempotent, one transaction. ⚠️  Apply on a database BEFORE the code that reads or writes
--- the column runs against it: on PROD, before beta is merged into main. Without it that code fails
--- to create a project (its insert names the column) and to open a scrum board (the board reads it).
--- The code before it never names the column, so applying this early is safe.
+-- the column runs against it: on PROD, before beta is merged into main. Without it every request
+-- that checks board access reads a column that is not there and answers 500: the scrum board and its
+-- summary (the project page's sprint card with it), every scrum write and comment, the pull request
+-- refresh, the document endpoints, the connector's board context and import, and creating a project
+-- (its insert names the column). The code before it never names the column, so applying this early
+-- is safe.
 --
 -- Applied: DEV — pending   PROD — pending
 --

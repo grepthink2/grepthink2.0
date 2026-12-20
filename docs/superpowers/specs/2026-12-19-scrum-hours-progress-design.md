@@ -160,12 +160,15 @@ the maintainer asked to move progress off points, not to remove them.)
 ### Moving a task without hours in the web client
 
 - **Drag** out of TODO, or the editor's **Status** select: the client checks before calling the API.
-  It opens the task editor on that task with the hours field focused and marked invalid ("Add an
-  estimate to start GT-12"), and the status the user chose pre-selected. For such a task the Status
+  It opens the task editor on that task with the hours field focused and marked invalid, under an
+  `info` Alert, "Estimate this task before it starts" (the design round's wording), and the status the user chose pre-selected. For such a task the Status
   select stops applying at once: Save sends the `PATCH` with the hours, then the move. If the move is
   refused (a dependency reopened meanwhile), the hours stay saved, the task stays where it was and the
   error shows. Cancelling changes nothing. (My call: two calls from the client, no status on `PATCH`.)
 - The optimistic move in `useScrumBoard` is not applied for such a task, so nothing snaps back.
+- A task that is both blocked and unestimated is told it is blocked: the client checks the
+  dependencies first, so it never asks for an estimate and then refuses the move. The API checks the
+  hours first. Either answer is correct, and the task stays in TODO.
 - A 409 `task_needs_hours` from the API (another tab, the connector) rolls the card back and shows the
   detail as an error toast.
 
