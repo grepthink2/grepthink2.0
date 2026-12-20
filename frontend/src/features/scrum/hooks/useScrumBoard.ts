@@ -315,7 +315,7 @@ export function useScrumBoard(
     }
   }, []);
 
-  const patchTask = useCallback(async (taskId: string, body: ApiUpdateTaskBody) => {
+  const patchTask = useCallback(async (taskId: string, body: ApiUpdateTaskBody, reload = true) => {
     const current = boardRef.current;
     // A task on a backlog story lives in `backlog`, not the sprint's `stories`.
     const snapshot = current
@@ -343,7 +343,7 @@ export function useScrumBoard(
       } : prev));
       // Points and hours feed what only the board load computes: the burnup and its unit, the points
       // nudge and the sprint picker's progress. Reload behind the patch, without the skeleton.
-      if (changesEstimate(snapshot, body)) void refresh();
+      if (reload && changesEstimate(snapshot, body)) void refresh();
       return task;
     } catch (err) {
       if (writeSeq.current.get(taskId) !== seq) return null;   // superseded
@@ -451,10 +451,15 @@ export function useScrumBoard(
    */
   const saveAndMoveTask = useCallback(
     async (taskId: string, body: ApiUpdateTaskBody, to: ApiBoardStatus): Promise<MoveOutcome> => {
-      const saved = await patchTask(taskId, body);
-      return saved ? move(taskId, to, saved) : 'failed';
+      // The save's own reload would leave before the move and could land after it, putting the
+      // card back where the board read it: one reload instead, once the move has its answer.
+      const saved = await patchTask(taskId, body, false);
+      if (!saved) return 'failed';
+      const outcome = await move(taskId, to, saved);
+      void refresh();
+      return outcome;
     },
-    [patchTask, move],
+    [patchTask, move, refresh],
   );
   const deleteTask = useCallback(
     (taskId: string) => mutate(() => api.deleteScrumTask(taskId), 'Couldn’t delete the task', 'Task deleted'),
