@@ -254,7 +254,6 @@ def test_choosing_a_unit_costs_no_round_trip(monkeypatch, client):
     assert default <= 13
 
 
-
 def _track_in(db, unit: str) -> None:
     next(p for p in db.rows("projects") if p["id"] == PID)["progress_unit"] = unit
 
@@ -290,6 +289,7 @@ def test_the_progress_unit_costs_no_round_trip(monkeypatch, client):
     db.reset_counter()
     _board(client)
     assert db.executes == points
+
 
 # -------------------------------------------------------------------- helpers ----
 

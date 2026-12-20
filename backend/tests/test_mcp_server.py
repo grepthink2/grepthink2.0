@@ -133,6 +133,7 @@ def test_the_descriptions_say_an_hours_board_needs_hours_on_work_under_way(mcp_c
     assert "a task that is in progress or done needs estimate_hours" in board
     assert "and estimate_hours on a board whose progress_unit is hours" in fill
 
+
 def test_a_get_for_a_message_stream_is_refused(mcp_client):
     # The MCP app would answer a GET with a stream that never ends.
     r = mcp_client.get(

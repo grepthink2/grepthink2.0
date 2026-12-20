@@ -108,6 +108,7 @@ def ctx(sprint_id: str | None = None, *, today: date = AFTER_SPRINT_2, **changes
         burnup_days=changes.pop("burnup_days", BURNUP_S2),
         repos=changes.pop("repos", [REPO]),
         zone=ZONE,
+        progress_unit=changes.pop("progress_unit", "points"),
     )
 
 
@@ -508,6 +509,18 @@ def test_the_burnup_is_in_points_when_every_task_of_the_sprint_has_them():
 
     assert out["burnup"]["unit"] == "points"
     assert out["burnup"]["scope"] == [8] * 14
+
+
+def test_the_burnup_is_in_hours_on_a_project_that_counts_hours():
+    """As the board opens it: an hours project draws hours though every task has points."""
+    tasks = [{**t, "points": 2} if t["story_id"] in (sid(4), sid(5), sid(7)) else t for t in TASKS]
+    days = [{**d, "scope_points": 8, "completed_points": 6} for d in BURNUP_S2]
+    out = derive.derive_sprint_report(
+        ctx(S2, tasks=tasks, burnup_days=days, progress_unit="hours"), {}
+    )
+
+    assert out["burnup"]["unit"] == "hours"
+    assert out["burnup"]["scope"] == [14] * 14
 
 
 def test_a_sprint_under_way_ends_its_burnup_today_with_the_live_values():

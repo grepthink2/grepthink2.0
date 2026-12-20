@@ -223,6 +223,7 @@ def test_a_task_without_hours_outside_todo_answers_409_with_its_code(
     assert db.rows("tasks")[0]["status"] == status
     assert db.rows("tasks")[0]["estimate_hours"] == hours
 
+
 def test_delete_story_route_answers_204(monkeypatch, client):
     db = scrum_db(
         monkeypatch,
