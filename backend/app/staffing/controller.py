@@ -1,11 +1,12 @@
 """
 Staffing / Interest-Form business logic.
 
-This module is the canonical implementation of the workflow described in
-backend/cse115b Project staffing.xlsx:
+This module implements the staffing workflow:
 
     1. Students submit an interest form per class:
-         * up to 5 ranked projects with a free-form reason for each
+         * ranked projects with a free-form reason for each; the API does not
+           limit how many projects are ranked, and each ``interest_value`` is
+           1 to 5
          * general background fields (CS 115C, previous project, notes)
          * optional work-with / don't-work-with peer lists
        (see ``submit_interest`` and ``submit_form``).
@@ -37,8 +38,7 @@ from uuid import UUID
 from fastapi import HTTPException
 
 from app.core import authz
-from app.core.db import get_client
-from app.database.client import query_pool
+from app.core.db import fan_out, get_client
 from app.projects.controller import (
     ROLE_MEMBER,
     ROLE_SCRUM_MASTER,
@@ -50,7 +50,7 @@ from app.staffing.models import RankedProject
 logger = logging.getLogger(__name__)
 
 
-# Interest value bounds matching the spreadsheet (5 = top, 1 = lowest ranked).
+# Interest value bounds (5 = top, 1 = lowest ranked).
 MIN_INTEREST_VALUE = 1
 MAX_INTEREST_VALUE = 5
 
@@ -70,22 +70,7 @@ def _require_class_member(user_id: str, class_id: UUID) -> None:
 
     Used for student-facing routes (submitting interest, viewing own form).
     """
-    client = get_client()
-    enrollment = (
-        client.table("class_enrollments")
-        .select("id")
-        .eq("class_id", str(class_id))
-        .eq("user_id", user_id)
-        .execute()
-    )
-    if enrollment.data:
-        return
-
-    cls = authz.load_class(client, class_id)
-    if cls is None:
-        raise HTTPException(status_code=404, detail=authz.CLASS_NOT_FOUND)
-    if str(cls.get("created_by")) != str(user_id):
-        raise HTTPException(status_code=403, detail=authz.NOT_CLASS_MEMBER)
+    authz.require_class_access(get_client(), user_id, class_id)
 
 
 def _project_in_class(client, project_id: UUID, class_id: UUID) -> dict:
@@ -170,9 +155,6 @@ def _project_members_for_class(
     Pass ``projects`` from a prior ``_list_class_projects`` call to avoid a
     second identical projects query (several instructor endpoints were
     fetching the class project list twice per request).
-
-    Done as two queries (projects → members) unless ``projects`` is preset;
-    the in-memory test client does not rely on PostgREST embeds.
     """
     if projects is None:
         projects = _list_class_projects(client, class_id)
@@ -581,10 +563,14 @@ def pref_by_student(user_id: str, class_id: UUID) -> list[dict]:
     _require_class_instructor(user_id, class_id)
     client = get_client()
 
-    fut_students = query_pool.submit(lambda: _list_class_students(client, class_id))
-    fut_interest = query_pool.submit(lambda: _list_class_interest_rows(client, class_id))
-    students = fut_students.result()
-    interest_rows = fut_interest.result()
+    reads = fan_out(
+        {
+            "students": lambda: _list_class_students(client, class_id),
+            "interest": lambda: _list_class_interest_rows(client, class_id),
+        }
+    )
+    students = reads["students"]
+    interest_rows = reads["interest"]
     student_lookup = {str(s["id"]): s for s in students}
     project_map = _project_lookup(client, [r["project_id"] for r in interest_rows])
 
@@ -643,10 +629,14 @@ def pref_by_project(user_id: str, class_id: UUID) -> list[dict]:
     _require_class_instructor(user_id, class_id)
     client = get_client()
 
-    fut_projects = query_pool.submit(lambda: _list_class_projects(client, class_id))
-    fut_interest = query_pool.submit(lambda: _list_class_interest_rows(client, class_id))
-    projects = fut_projects.result()
-    interest_rows = fut_interest.result()
+    reads = fan_out(
+        {
+            "projects": lambda: _list_class_projects(client, class_id),
+            "interest": lambda: _list_class_interest_rows(client, class_id),
+        }
+    )
+    projects = reads["projects"]
+    interest_rows = reads["interest"]
     student_lookup = _name_lookup(client, [r["user_id"] for r in interest_rows])
 
     grouped: dict[str, list[dict]] = {str(p["id"]): [] for p in projects}
@@ -711,10 +701,14 @@ def project_rank(user_id: str, class_id: UUID) -> list[dict]:
     _require_class_instructor(user_id, class_id)
     client = get_client()
 
-    fut_projects = query_pool.submit(lambda: _list_class_projects(client, class_id))
-    fut_interest = query_pool.submit(lambda: _list_class_interest_rows(client, class_id))
-    projects = fut_projects.result()
-    interest_rows = fut_interest.result()
+    reads = fan_out(
+        {
+            "projects": lambda: _list_class_projects(client, class_id),
+            "interest": lambda: _list_class_interest_rows(client, class_id),
+        }
+    )
+    projects = reads["projects"]
+    interest_rows = reads["interest"]
     members = _project_members_for_class(client, class_id, projects=projects)
 
     member_counts: dict[str, int] = {}
@@ -797,10 +791,14 @@ def get_assignments(user_id: str, class_id: UUID) -> list[dict]:
     _require_class_instructor(user_id, class_id)
     client = get_client()
 
-    fut_students = query_pool.submit(lambda: _list_class_students(client, class_id))
-    fut_projects = query_pool.submit(lambda: _list_class_projects(client, class_id))
-    students = fut_students.result()
-    projects = fut_projects.result()
+    reads = fan_out(
+        {
+            "students": lambda: _list_class_students(client, class_id),
+            "projects": lambda: _list_class_projects(client, class_id),
+        }
+    )
+    students = reads["students"]
+    projects = reads["projects"]
     members = _project_members_for_class(client, class_id, projects=projects)
     project_lookup = _project_lookup(client, [m.get("project_id") for m in members])
 
@@ -855,10 +853,14 @@ def get_project_availability(user_id: str, class_id: UUID) -> list[dict]:
     _require_class_instructor(user_id, class_id)
     client = get_client()
 
-    fut_projects = query_pool.submit(lambda: _list_class_projects(client, class_id))
-    fut_interest = query_pool.submit(lambda: _list_class_interest_rows(client, class_id))
-    projects = fut_projects.result()
-    interest_rows = fut_interest.result()
+    reads = fan_out(
+        {
+            "projects": lambda: _list_class_projects(client, class_id),
+            "interest": lambda: _list_class_interest_rows(client, class_id),
+        }
+    )
+    projects = reads["projects"]
+    interest_rows = reads["interest"]
     members = _project_members_for_class(client, class_id, projects=projects)
 
     project_lookup = {str(p["id"]): p for p in projects}
@@ -934,17 +936,20 @@ def get_class_students_with_interest(user_id: str, class_id: UUID) -> list[dict]
             .execute()
         )
 
-    fut_students = query_pool.submit(lambda: _list_class_students(client, class_id))
-    fut_sub = query_pool.submit(_fetch_submissions)
-    fut_int = query_pool.submit(lambda: _list_class_interest_rows(client, class_id))
-    fut_pref = query_pool.submit(_fetch_prefs)
-    fut_proj = query_pool.submit(lambda: _list_class_projects(client, class_id))
-
-    students = fut_students.result()
-    submissions = fut_sub.result()
-    interest_rows = fut_int.result()
-    prefs = fut_pref.result()
-    projects = fut_proj.result()
+    reads = fan_out(
+        {
+            "students": lambda: _list_class_students(client, class_id),
+            "submissions": _fetch_submissions,
+            "interest": lambda: _list_class_interest_rows(client, class_id),
+            "prefs": _fetch_prefs,
+            "projects": lambda: _list_class_projects(client, class_id),
+        }
+    )
+    students = reads["students"]
+    submissions = reads["submissions"]
+    interest_rows = reads["interest"]
+    prefs = reads["prefs"]
+    projects = reads["projects"]
 
     members = _project_members_for_class(client, class_id, projects=projects)
 
@@ -966,10 +971,14 @@ def get_class_students_with_interest(user_id: str, class_id: UUID) -> list[dict]
             project_ids.add(str(m["project_id"]))
 
     peer_ids = [p["peer_user_id"] for rows in prefs_by_user.values() for p in rows]
-    fut_proj_lookup = query_pool.submit(lambda: _project_lookup(client, project_ids))
-    fut_peer = query_pool.submit(lambda: _name_lookup(client, peer_ids))
-    project_lookup = fut_proj_lookup.result()
-    peer_lookup = fut_peer.result()
+    lookups = fan_out(
+        {
+            "projects": lambda: _project_lookup(client, project_ids),
+            "peers": lambda: _name_lookup(client, peer_ids),
+        }
+    )
+    project_lookup = lookups["projects"]
+    peer_lookup = lookups["peers"]
 
     out: list[dict] = []
     for profile in students:
@@ -1175,12 +1184,16 @@ def auto_assign(user_id: str, class_id: UUID) -> list[dict]:
     _require_class_instructor(user_id, class_id)
     client = get_client()
 
-    fut_students = query_pool.submit(lambda: _list_class_students(client, class_id))
-    fut_projects = query_pool.submit(lambda: _list_class_projects(client, class_id))
-    fut_interest = query_pool.submit(lambda: _list_class_interest_rows(client, class_id))
-    students = fut_students.result()
-    projects = fut_projects.result()
-    all_interest_rows = fut_interest.result()
+    reads = fan_out(
+        {
+            "students": lambda: _list_class_students(client, class_id),
+            "projects": lambda: _list_class_projects(client, class_id),
+            "interest": lambda: _list_class_interest_rows(client, class_id),
+        }
+    )
+    students = reads["students"]
+    projects = reads["projects"]
+    all_interest_rows = reads["interest"]
 
     student_ids = {str(s["id"]) for s in students}
     if not student_ids:
