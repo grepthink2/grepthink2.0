@@ -57,6 +57,16 @@ not chosen. Moving the list to a left panel changes only the page's layout style
 
 ### `StoryRow` replaces `StoryCard` and `BacklogRow`
 
+**Amended 2026-12-20, after the design round:** the Move up and Move down buttons and the grip are
+the kit's `OrderControls` (`frontend/src/components/OrderControls/`), shared with the board's column
+editor; the feature's `StoryOrderButtons` is removed. Where this spec says "`StoryOrderButtons`,
+unchanged" read `OrderControls`. Two things follow from the kit component. Its buttons are never
+`disabled`: at an end of the list and while an order saves they are `aria-disabled` and ignore
+clicks. And after a move, focus stays on the button that was pressed, even when the move made it
+the end of the list (the design's rule, replacing today's jump to the other button), so the page's
+focus handling and the one test that asserts a disabled button change with it. The drag logic is a
+kit hook, `useDragReorder`, which the column editor reuses.
+
 `features/scrum/components/StoryRow.tsx`, one component for both views. Left to right:
 
 ```
