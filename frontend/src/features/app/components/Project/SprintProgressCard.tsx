@@ -100,7 +100,12 @@ export default function SprintProgressCard({ projectId, projectName }: SprintPro
   } else if (summary) {
     const { sprint, counts, backlog_stories: backlogStories } = summary;
     const total = counts.todo + counts.in_progress + counts.done;
-    const percent = percentDone(counts.done, total);
+    // An hours project fills the bar by the estimated hours of done tasks; a summary without a unit
+    // (an older backend) is a points project, whose bar counts tasks.
+    const hourly = summary.progress_unit === 'hours';
+    const hoursDone = summary.hours_done ?? 0;
+    const hoursTotal = summary.hours_total ?? 0;
+    const percent = hourly ? percentDone(hoursDone, hoursTotal) : percentDone(counts.done, total);
     body = sprint ? (
       <>
         <p className="sprint-progress__sprint">
@@ -125,13 +130,17 @@ export default function SprintProgressCard({ projectId, projectName }: SprintPro
         <div
           className="sprint-progress__bar"
           role="progressbar"
-          aria-label="Tasks done"
+          aria-label={hourly ? 'Hours done' : 'Tasks done'}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}
+          aria-valuetext={hourly ? `${hoursDone} of ${hoursTotal} hours` : undefined}
         >
           <div className="sprint-progress__bar-fill" style={{ width: `${percent}%` }} />
         </div>
+        {hourly && total > 0 && hoursTotal === 0 && (
+          <p className="sprint-progress__estimates">No estimates yet</p>
+        )}
         <p className="sprint-progress__backlog">
           {`${backlogStories} ${backlogStories === 1 ? 'story' : 'stories'} in the backlog`}
         </p>

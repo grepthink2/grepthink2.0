@@ -1,0 +1,118 @@
+{
+  "about": "One team (Tidepool, CSE 115B, Winter 2027, UC Santa Cruz) in the shapes the board will send. Names are invented. Pick a case with the demo bar.",
+  "estimate_scales": {
+    "linear": [1, 2, 3, 4, 5, 6],
+    "exponential": [1, 2, 4, 8, 16, 32],
+    "fibonacci": [1, 2, 3, 5, 8, 13]
+  },
+  "limits": { "columns_min": 4, "columns_max": 8, "label_max": 24, "hours_min": 1, "hours_max": 15 },
+  "members": [
+    { "user_id": "u-1", "name": "Rhea Castellanos", "role": "product owner" },
+    { "user_id": "u-2", "name": "Jonah Whitfield", "role": "scrum master" },
+    { "user_id": "u-3", "name": "Mei Okafor", "role": "member" },
+    { "user_id": "u-4", "name": "Tomas Lindqvist", "role": "member" }
+  ],
+  "cases": {
+    "needs_setup": {
+      "viewer": "member",
+      "project": { "id": "p-1", "name": "Tidepool", "estimate_scale": "fibonacci", "needs_setup": true },
+      "columns": [
+        { "id": "todo", "label": "TODO", "stage": "todo" },
+        { "id": "in_progress", "label": "In progress", "stage": "in_progress" },
+        { "id": "in_review", "label": "In review", "stage": "in_progress" },
+        { "id": "done", "label": "Done", "stage": "done" }
+      ],
+      "repos": []
+    },
+    "needs_setup_staff": {
+      "viewer": "staff",
+      "project": { "id": "p-1", "name": "Tidepool", "estimate_scale": "fibonacci", "needs_setup": true }
+    },
+    "wizard_draft_five_columns": {
+      "viewer": "member",
+      "step": 2,
+      "draft": {
+        "estimate_scale": "fibonacci",
+        "columns": [
+          { "id": "todo", "label": "Backlog" },
+          { "id": "in_progress", "label": "Building" },
+          { "label": "Blocked" },
+          { "id": "in_review", "label": "In review" },
+          { "id": "done", "label": "Shipped" }
+        ]
+      }
+    },
+    "wizard_draft_errors": {
+      "viewer": "member",
+      "step": 2,
+      "draft": {
+        "columns": [
+          { "id": "todo", "label": "TODO" },
+          { "id": "in_progress", "label": "" },
+          { "id": "in_review", "label": "todo" },
+          { "id": "done", "label": "Done" }
+        ]
+      },
+      "errors": { "1": "Give this column a name", "2": "Another column is already called TODO" }
+    },
+    "wizard_eight_columns": {
+      "viewer": "member",
+      "step": 2,
+      "draft": {
+        "columns": [
+          { "id": "todo", "label": "TODO" },
+          { "id": "c-1", "label": "Ready" },
+          { "id": "in_progress", "label": "In progress" },
+          { "id": "c-2", "label": "Blocked" },
+          { "id": "in_review", "label": "In review" },
+          { "id": "c-3", "label": "Waiting on design review" },
+          { "id": "c-4", "label": "QA" },
+          { "id": "done", "label": "Done" }
+        ]
+      }
+    },
+    "wizard_repos": {
+      "viewer": "member",
+      "step": 3,
+      "repos": [
+        { "id": "r-1", "repo_url": "https://github.com/tidepool-115b/app", "has_token": false },
+        { "id": "r-2", "repo_url": "https://git.ucsc.edu/tidepool/api", "has_token": true }
+      ]
+    },
+    "board_six_columns": {
+      "viewer": "member",
+      "project": { "id": "p-1", "name": "Tidepool", "estimate_scale": "fibonacci", "needs_setup": false },
+      "columns": [
+        { "id": "todo", "label": "TODO", "stage": "todo" },
+        { "id": "c-1", "label": "Ready", "stage": "in_progress" },
+        { "id": "in_progress", "label": "In progress", "stage": "in_progress" },
+        { "id": "in_review", "label": "In review", "stage": "in_progress" },
+        { "id": "c-4", "label": "QA", "stage": "in_progress" },
+        { "id": "done", "label": "Done", "stage": "done" }
+      ],
+      "stories": [
+        { "id": "s-1", "key": "US-1", "title": "Sign in with a school email", "points": 5, "rank": 1 },
+        { "id": "s-2", "key": "US-2", "title": "Log a tide reading from a phone", "points": 8, "rank": 2 }
+      ],
+      "tasks": [
+        { "id": "t-1", "key": "TP-1", "story_id": "s-1", "title": "Auth callback route", "estimate_hours": 4, "points": 3, "status": "done", "column_id": "done", "assignee_id": "u-2" },
+        { "id": "t-2", "key": "TP-2", "story_id": "s-1", "title": "School email check", "estimate_hours": 2, "points": 2, "status": "in_progress", "column_id": "in_review", "assignee_id": "u-3" },
+        { "id": "t-3", "key": "TP-3", "story_id": "s-2", "title": "Reading form", "estimate_hours": 6, "points": 5, "status": "in_progress", "column_id": "in_progress", "assignee_id": "u-4" },
+        { "id": "t-4", "key": "TP-4", "story_id": "s-2", "title": "Offline queue", "estimate_hours": null, "points": null, "status": "todo", "column_id": "todo", "assignee_id": null },
+        { "id": "t-5", "key": "TP-5", "story_id": "s-2", "title": "Photo upload", "estimate_hours": 5, "points": 3, "status": "in_progress", "column_id": "c-4", "assignee_id": "u-1" },
+        { "id": "t-6", "key": "TP-6", "story_id": "s-2", "title": "Units toggle", "estimate_hours": 1, "points": 1, "status": "in_progress", "column_id": "c-1", "assignee_id": "u-3" }
+      ],
+      "settings_note": "In Board settings, every column but 'Ready', 'QA' and the two anchored ones shows a task count and cannot be removed; removing 'QA' answers 409 'Move its tasks to another column first' if a teammate moved TP-5 there meanwhile."
+    },
+    "existing_project": {
+      "viewer": "member",
+      "project": { "id": "p-0", "name": "Kelp Forest", "estimate_scale": "linear", "needs_setup": false },
+      "columns": [
+        { "id": "todo", "label": "TODO", "stage": "todo" },
+        { "id": "in_progress", "label": "In Progress", "stage": "in_progress" },
+        { "id": "done", "label": "Done", "stage": "done" }
+      ],
+      "note": "Three fixed columns: Board settings has no Columns section."
+    }
+  }
+}

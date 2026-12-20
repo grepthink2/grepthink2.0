@@ -61,6 +61,13 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
 - **Never depend on unapplied SQL.** Migrations in `backend/database/migrations/` are
   applied by hand, dev first and then prod; merging does not apply them. Code must work on
   the schema that is live, and an upsert needs a unique constraint that already exists.
+- **`projects.progress_unit` decides how a board counts progress.** `points` is a project from before
+  2026-12 and behaves as it always did. `hours` is every project created since
+  (`projects.controller.create_project` writes it): its progress figures count the estimated hours of
+  done tasks, its burnup opens in hours, and a task needs `estimate_hours` to be anywhere but To do.
+  That rule lives in `scrum.controller.move_task` and `update_task` (409 `task_needs_hours`) and in the
+  connector's `_Checker`; any new writer of `tasks.status` must keep it. The web client reads the unit
+  from the board payload (`project.progress_unit`; absent means `points`).
 - **`projects.num_members` is derived.** After any `project_members` write call
   `projects.controller.recount_num_members(client, project_ids)`; never read-modify-write it.
 - **`scrum_master_terms` has one writer.** Only the trigger `project_members_scrum_master_terms`

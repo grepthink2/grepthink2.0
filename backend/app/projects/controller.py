@@ -261,6 +261,9 @@ def create_project(
             "created_by": user_id,
             "team_size": team_size,
             "num_members": 0,
+            # The column defaults to 'points', which keeps projects created before this on the
+            # points board; every project created from here counts progress in hours.
+            "progress_unit": "hours",
         }
         if looking_for_roles is not None:
             project_data["looking_for_roles"] = looking_for_roles

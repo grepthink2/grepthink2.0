@@ -87,6 +87,9 @@ class Ctx:
     repos: list[str] = field(default_factory=list)
     #: The school's time zone, which files a task move under a day.
     zone: ZoneInfo = field(default_factory=lambda: ZoneInfo(DEFAULT_TIMEZONE))
+    #: What the project's board counts progress in (``projects.progress_unit``), which picks the unit
+    #: a sprint report's burnup opens in. It comes from the board's access check, which reads it.
+    progress_unit: str = "points"
 
     @cached_property
     def tasks_by_story(self) -> dict[str, list[dict]]:
@@ -148,7 +151,13 @@ def context_jobs(
 
 
 def build_context(
-    reads: dict, *, project_id, sprint_id, today: date, zone: ZoneInfo | None = None
+    reads: dict,
+    *,
+    project_id,
+    sprint_id,
+    today: date,
+    zone: ZoneInfo | None = None,
+    progress_unit: str = "points",
 ) -> Ctx:
     """A :class:`Ctx` from the results of :func:`context_jobs`."""
     sprints, days = [], []
@@ -167,6 +176,7 @@ def build_context(
         burnup_days=days,
         repos=[r["repo_url"] for r in reads.get("repos") or []],
         zone=zone or ZoneInfo(DEFAULT_TIMEZONE),
+        progress_unit=progress_unit,
     )
 
 
@@ -179,11 +189,19 @@ def load_context(
     zone: ZoneInfo | None = None,
     burnup: bool = False,
     repos: bool = False,
+    progress_unit: str = "points",
 ) -> Ctx:
     """The board for one document, in one round of concurrent reads: three, and one more for the
     repositories when asked."""
     reads = fan_out(context_jobs(client, project_id, sprint_id, burnup=burnup, repos=repos))
-    return build_context(reads, project_id=project_id, sprint_id=sprint_id, today=today, zone=zone)
+    return build_context(
+        reads,
+        project_id=project_id,
+        sprint_id=sprint_id,
+        today=today,
+        zone=zone,
+        progress_unit=progress_unit,
+    )
 
 
 # ----------------------------------------------------------------- the board's lists ----
@@ -433,7 +451,7 @@ def _burnup(ctx: Ctx, sprint: dict, stories: list[dict]) -> dict:
     for the days nobody saved, and today's live values while it runs."""
     staged = [{**s, "tasks": ctx.tasks_of(s)} for s in stories]
     totals = burnup_totals(staged, done_tasks(staged))
-    unit = default_unit(totals)
+    unit = default_unit(totals, ctx.progress_unit)
     first, last = sprint_days(sprint)
     live = totals.values()
     series = build_sprint_series(

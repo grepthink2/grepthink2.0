@@ -174,13 +174,14 @@ def _context_jobs(client, document: dict, kind: Kind, *, board: bool = True) -> 
     return jobs if board else {"sprints": jobs["sprints"]}
 
 
-def _context(reads: dict, document: dict, zone: ZoneInfo) -> Ctx:
+def _context(reads: dict, document: dict, zone: ZoneInfo, progress_unit: str) -> Ctx:
     return derive.build_context(
         reads,
         project_id=document["project_id"],
         sprint_id=document.get("sprint_id"),
         today=school_today(zone),
         zone=zone,
+        progress_unit=progress_unit,
     )
 
 
@@ -301,6 +302,7 @@ def _derived(
             zone=ctx.zone,
             burnup=kind.reads_burnup,
             repos=kind.reads_repos,
+            progress_unit=ctx.progress_unit,
         )
     return kind.derive(ctx, revision["body"]), False
 
@@ -430,7 +432,7 @@ def create_document(project_id: UUID, user_id: str, kind_name: str, sprint_id) -
         raise HTTPException(status_code=422, detail=NO_SPRINT_FOR_KIND)
     client = get_client()
     pid = str(project_id)
-    access, institution_id, class_id = board_place(client, project_id=pid, user_id=user_id)
+    access, institution_id, class_id, unit = board_place(client, project_id=pid, user_id=user_id)
     _require_member(access)
     if kind.per_sprint and sprint_id is None:
         raise HTTPException(status_code=404, detail=SPRINT_NOT_FOUND)
@@ -441,7 +443,12 @@ def create_document(project_id: UUID, user_id: str, kind_name: str, sprint_id) -
     jobs["role"] = lambda: authz.get_project_role(client, pid, user_id)
     reads = fan_out(jobs)
     ctx = derive.build_context(
-        reads, project_id=pid, sprint_id=sprint_id, today=school_today(zone), zone=zone
+        reads,
+        project_id=pid,
+        sprint_id=sprint_id,
+        today=school_today(zone),
+        zone=zone,
+        progress_unit=unit,
     )
     if kind.per_sprint and ctx.sprint is None:
         raise HTTPException(status_code=404, detail=SPRINT_NOT_FOUND)
@@ -511,7 +518,7 @@ def get_document(document_id: UUID, user_id: str, revision: int | None = None) -
     """
     client = get_client()
     document = _load_document(client, document_id)
-    access, institution_id = board_access(
+    access, institution_id, _, unit = board_place(
         client, project_id=document["project_id"], user_id=user_id
     )
     kind = _kind_of(document)
@@ -532,7 +539,7 @@ def get_document(document_id: UUID, user_id: str, revision: int | None = None) -
     found = reads["revision"]
     if found is None:
         raise HTTPException(status_code=404, detail=REVISION_NOT_FOUND)
-    ctx = _context(reads, document, zone)
+    ctx = _context(reads, document, zone, unit)
     derived, is_frozen = _derived(client, document, kind, found, ctx, board_read=board)
     return _view(
         document,
@@ -654,18 +661,20 @@ def list_revisions(document_id: UUID, user_id: str) -> dict:
     }
 
 
-def _require_team_role(client, document: dict, user_id: str, denied: str) -> tuple[str | None, str]:
+def _require_team_role(
+    client, document: dict, user_id: str, denied: str
+) -> tuple[str | None, str, str]:
     """Finalizing and deleting: 403 :data:`MEMBERS_ONLY` for staff and ``denied`` for a member
-    without a finalizing role (a stranger gets the board's 403). Returns the project's school and the
-    caller's role."""
-    access, institution_id = board_access(
+    without a finalizing role (a stranger gets the board's 403). Returns the project's school, the
+    caller's role and the project's ``progress_unit``."""
+    access, institution_id, _, unit = board_place(
         client, project_id=document["project_id"], user_id=user_id
     )
     _require_member(access)
     role = authz.get_project_role(client, document["project_id"], user_id)
     if role not in FINALIZE_ROLES:
         raise HTTPException(status_code=403, detail=denied)
-    return institution_id, role
+    return institution_id, role, unit
 
 
 def finalize_document(document_id: UUID, user_id: str, revision: int) -> dict:
@@ -683,7 +692,7 @@ def finalize_document(document_id: UUID, user_id: str, revision: int) -> dict:
     """
     client = get_client()
     document = _load_document(client, document_id)
-    institution_id, role = _require_team_role(client, document, user_id, FINALIZE_DENIED)
+    institution_id, role, unit = _require_team_role(client, document, user_id, FINALIZE_DENIED)
     kind = _kind_of(document)
     if revision != document["head_revision"]:
         raise HTTPException(status_code=409, detail=DOCUMENT_CHANGED)
@@ -701,7 +710,7 @@ def finalize_document(document_id: UUID, user_id: str, revision: int) -> dict:
     found = reads["revision"]
     if found is None:
         raise HTTPException(status_code=404, detail=REVISION_NOT_FOUND)
-    ctx = _context(reads, document, zone)
+    ctx = _context(reads, document, zone, unit)
     if already:
         derived, frozen = _derived(client, document, kind, found, ctx, board_read=False)
         return _view(
@@ -840,7 +849,9 @@ def document_markdown(document_id: UUID, user_id: str) -> tuple[str, str]:
     """
     client = get_client()
     document = _load_document(client, document_id)
-    _, institution_id = board_access(client, project_id=document["project_id"], user_id=user_id)
+    _, institution_id, _, unit = board_place(
+        client, project_id=document["project_id"], user_id=user_id
+    )
     kind = _kind_of(document)
     zone = institution_timezone(institution_id)
     today = school_today(zone)
@@ -856,7 +867,7 @@ def document_markdown(document_id: UUID, user_id: str) -> tuple[str, str]:
     found = reads["revision"]
     if found is None:
         raise HTTPException(status_code=404, detail=REVISION_NOT_FOUND)
-    ctx = _context(reads, document, zone)
+    ctx = _context(reads, document, zone, unit)
     derived, _ = _derived(client, document, kind, found, ctx, board_read=final is None)
     finalized_at = document.get("finalized_at")
     project_name = reads["project"].get("name") or ""

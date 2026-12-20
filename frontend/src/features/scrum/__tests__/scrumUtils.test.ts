@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ApiBoardStatus, ApiScrumTask } from '@/lib/api';
 import { isBacklogStory } from '../utils/backlog';
 import { blockedMessage, blockers, isBlocked } from '../utils/dependencies';
-import { parseHours } from '../utils/estimateHours';
-import { storyRollup, storyHours, columnPoints, tasksIn, collectTasks } from '../utils/rollups';
+import { needsHours, parseHours } from '../utils/estimateHours';
+import {
+  storyRollup, storyHours, storyProgressLabel, columnHours, columnPoints, tasksIn, collectTasks,
+} from '../utils/rollups';
 import { prLabel, prState } from '../utils/prLabel';
 import { relativeTime } from '../utils/relativeTime';
 import { newSprintDraft, percentDone, sprintDates, STATUS_LABELS } from '../utils/sprints';
@@ -76,6 +78,59 @@ describe('storyRollup', () => {
   });
 });
 
+describe('progress in hours', () => {
+  const story = makeStory({ points: 8, tasks: [
+    makeTask({ id: 'a', status: 'done', estimate_hours: 6, points: 3 }),
+    makeTask({ id: 'b', status: 'in_progress', estimate_hours: 8, points: 5 }),
+  ] });
+
+  it('rolls a story up in hours', () => {
+    const r = storyRollup(story, 'hours');
+    expect([r.hoursDone, r.hoursTotal, r.percent]).toEqual([6, 14, 43]);
+    expect(storyProgressLabel(r, 'hours')).toBe('1/2 tasks · 6/14h');
+  });
+
+  it('keeps the points rollup for a points project', () => {
+    const r = storyRollup(story);
+    expect(r.percent).toBe(50);
+    expect(storyProgressLabel(r, 'points')).toBe('1/2 tasks · 3/8 pts');
+  });
+
+  it('keeps the points label of a story without points', () => {
+    const r = storyRollup(makeStory({ tasks: [makeTask({ id: 'a', status: 'done' }), makeTask({ id: 'b' })] }));
+    expect(storyProgressLabel(r, 'points')).toBe('1/2 tasks');
+  });
+
+  it('says when nothing is estimated, with an empty bar', () => {
+    const r = storyRollup(makeStory({ tasks: [
+      makeTask({ id: 'a', status: 'done', estimate_hours: null }),
+      makeTask({ id: 'b', estimate_hours: null }),
+    ] }), 'hours');
+    expect(r.percent).toBe(0);
+    expect(storyProgressLabel(r, 'hours')).toBe('1/2 tasks · no estimates yet');
+  });
+
+  it('says when a story has no tasks', () => {
+    const r = storyRollup(makeStory({ tasks: [] }), 'hours');
+    expect(r.percent).toBe(0);
+    expect(storyProgressLabel(r, 'hours')).toBe('No tasks yet');
+  });
+
+  it('counts a task without hours as zero', () => {
+    const r = storyRollup(makeStory({ tasks: [
+      makeTask({ id: 'a', status: 'done', estimate_hours: 4 }),
+      makeTask({ id: 'b', status: 'done', estimate_hours: null }),
+      makeTask({ id: 'c', estimate_hours: 4 }),
+    ] }), 'hours');
+    expect([r.hoursDone, r.hoursTotal, r.percent]).toEqual([4, 8, 50]);
+  });
+
+  it('sums a column in hours', () => {
+    expect(columnHours(story.tasks, 'in_progress')).toBe(8);
+    expect(columnHours(story.tasks, 'todo')).toBe(0);
+  });
+});
+
 describe('storyHours', () => {
   it('is null with no tasks and with tasks that have no hours', () => {
     expect(storyHours(makeStory({ tasks: [] }))).toBeNull();
@@ -109,6 +164,18 @@ describe('parseHours', () => {
     ['4', true, { hours: null, invalid: true }],
   ])('reads %j (badInput %s)', (value, badInput, expected) => {
     expect(parseHours(value, badInput)).toEqual(expected);
+  });
+});
+
+describe('needsHours', () => {
+  it.each([
+    [null, 'in_progress', 'hours', true],
+    [null, 'done', 'hours', true],
+    [null, 'todo', 'hours', false],
+    [3, 'in_progress', 'hours', false],
+    [null, 'done', 'points', false],
+  ] as const)('hours %s to %s on a %s board: %s', (hours, to, unit, expected) => {
+    expect(needsHours(makeTask({ estimate_hours: hours }), to, unit)).toBe(expected);
   });
 });
 

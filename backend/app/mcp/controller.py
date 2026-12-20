@@ -193,7 +193,10 @@ def board_context(*, project_id: str, user_id: str) -> dict:
     reads = fan_out(
         {
             "project": lambda: authz.load_project(
-                client, pid, columns="id, estimate_scale", class_columns=CLASS_SPRINT_COLUMNS
+                client,
+                pid,
+                columns="id, estimate_scale, progress_unit",
+                class_columns=CLASS_SPRINT_COLUMNS,
             ),
             "members": lambda: _members(client, pid),
             "sprints": lambda: _sprints(client, pid, today),
@@ -218,6 +221,9 @@ def board_context(*, project_id: str, user_id: str) -> dict:
         "estimate_scale": scale,
         "allowed_points": ESTIMATE_SCALES[scale],
         "hours_range": [HOURS_MIN, HOURS_MAX],
+        # hours: progress counts the estimated hours of done tasks, and a task that is in
+        # progress or done needs estimate_hours.
+        "progress_unit": reads["project"].get("progress_unit") or "points",
         "tags": list(TASK_TAGS),
         "limits": {
             "title": TITLE_MAX,
@@ -279,8 +285,11 @@ class _Checker:
         zone: ZoneInfo,
         move_in: bool,
         klass: dict | None = None,
+        needs_hours: bool = False,
     ):
         self.klass = klass or {}
+        #: The project counts progress in hours: a task outside To do needs estimate_hours.
+        self.needs_hours = needs_hours
         self.scale = scale
         self.allowed = ESTIMATE_SCALES[scale]
         self.member_ids = member_ids
@@ -358,6 +367,10 @@ class _Checker:
             self._err(f"{path}.done_on: only a done task has a done day")
         if task.done_on is not None and task.done_on > self.today:
             self._err(f"{path}.done_on: {task.done_on} is after today, {self.today}")
+        if self.needs_hours and task.status != "todo" and task.estimate_hours is None:
+            self._err(
+                f"{path}.estimate_hours: a task that is {task.status} needs an estimate in hours"
+            )
         if task.status != "todo" and not self.move_in:
             self._err(f"{path}.status: {task.status} work can be imported {MOVE_IN_OVER}")
             return None
@@ -612,7 +625,7 @@ def fill_board(*, project_id: str, user_id: str, client_id: str, request: FillBo
             "project": lambda: authz.load_project(
                 client,
                 pid,
-                columns="id, class_id, estimate_scale",
+                columns="id, class_id, estimate_scale, progress_unit",
                 class_columns=CLASS_SPRINT_COLUMNS,
             ),
             "members": lambda: (
@@ -637,6 +650,7 @@ def fill_board(*, project_id: str, user_id: str, client_id: str, request: FillBo
         now=deadlines.now_utc(),
         zone=zone,
         move_in=import_window_open(reads["not_imported"]),
+        needs_hours=reads["project"].get("progress_unit") == "hours",
     )
     stories = _check(request, checker)
     if checker.errors:

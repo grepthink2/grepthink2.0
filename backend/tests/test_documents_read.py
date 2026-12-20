@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 import pytest
 from fastapi import HTTPException
 
-from app.documents import controller
+from app.documents import controller, derive
 from tests.conftest import header_for
 from tests.documents_support import (
     AFTER_SPRINT_2,
@@ -455,3 +455,39 @@ def test_a_revision_number_past_the_databases_integer_is_422(db, client):
         f"/api/documents/{doc}?revision=2147483648", headers=header_for("t@ucsc.edu", sub=UID)
     )
     assert response.status_code == 422
+
+
+def _every_s2_task_has_points(db, unit):
+    for t in db.rows("tasks"):
+        if t["story_id"] == ST3:
+            t["points"] = 3
+    if unit:
+        next(p for p in db.rows("projects") if p["id"] == PID)["progress_unit"] = unit
+
+
+@pytest.mark.parametrize("user", [UID, INSTR])  # the member's access read and the staff's
+@pytest.mark.parametrize(
+    ("unit", "drawn"), [("hours", "hours"), ("points", "points"), (None, "points")]
+)
+def test_a_sprint_reports_burnup_opens_in_the_projects_unit(db, user, unit, drawn):
+    _every_s2_task_has_points(db, unit)
+    doc = add_document(db, "sprint_report", sprint_id=S2)
+    db.reset_counter()
+    out = controller.get_document(doc, user)
+    assert out["derived"]["burnup"]["unit"] == drawn
+    assert db.executes <= 8  # as test_reading_a_sprint_report_reads_its_burnup_too pins
+
+
+def test_a_sprint_reports_markdown_draws_its_burnup_in_the_projects_unit(db, monkeypatch):
+    _every_s2_task_has_points(db, "hours")
+    doc = add_document(db, "sprint_report", sprint_id=S2)
+    asked = []
+    real = derive.default_unit
+
+    def default_unit(totals, progress_unit="points"):
+        asked.append(progress_unit)
+        return real(totals, progress_unit)
+
+    monkeypatch.setattr(derive, "default_unit", default_unit)
+    controller.document_markdown(doc, UID)
+    assert asked == ["hours"]
