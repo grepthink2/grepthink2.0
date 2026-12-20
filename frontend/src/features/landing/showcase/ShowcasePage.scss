@@ -155,6 +155,17 @@
     color: $text-dark;
   }
 
+  // A sponsor's logo at one height, starting at the text's edge; the width cap keeps wide wordmarks
+  // from outweighing compact ones.
+  &__logo {
+    display: block;
+    width: auto;
+    max-width: min(160px, 60%);
+    height: 28px;
+    object-fit: contain;
+    object-position: left center;
+  }
+
   &__meta {
     display: flex;
     flex-wrap: wrap;

@@ -130,7 +130,10 @@ future table row (see "Data").
   this work.
 - Thumbnail: a 16:10 image cropped ahead of time from the poster's main figure (or a product
   screenshot where one exists), with descriptive alt text.
-- Sponsor shown as text (a `Tag`), not a logo file: no trademark assets to source or keep current.
+- Sponsor shown as its logo, at one height above the title, with the sponsor's name as alt text.
+  Logos come from the sponsor's own site (SVG where it has one) or its CSSPP project page, and live
+  under `assets/showcase/logos/`. A sponsor without a logo falls back to its name in a `Tag`. In the
+  dark dialog the logo sits on a light plate, since the logos are drawn for light backgrounds.
 - Meta line: sponsor and academic year for sponsored projects; term for student projects.
 - Tagline: one sentence, at most 110 characters, saying what the product does.
 
