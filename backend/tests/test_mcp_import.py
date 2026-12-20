@@ -544,3 +544,65 @@ def test_a_sprint_that_hasnt_started_keeps_its_snapshot_and_needs_no_rows(monkey
     # access, four fanned-out reads, the rpc, the snapshot's read and write, the event: no work
     # to replay.
     assert fake.executes - before == 9
+
+
+# ------------------------------------------------------- hours on work under way ----
+
+
+def _track_in(fake, unit: str) -> None:
+    next(p for p in fake.rows("projects") if p["id"] == PID)["progress_unit"] = unit
+
+
+def _work(*tasks: dict):
+    return fill_request(
+        **_stories({"title": "Moved in", "sprint": SPRINT_DONE, "tasks": list(tasks)})
+    )
+
+
+def test_an_hours_board_refuses_work_under_way_without_hours(monkeypatch):
+    fake = mcp_db(monkeypatch)
+    _track_in(fake, "hours")
+    pin_today(monkeypatch, TODAY)
+
+    with pytest.raises(FillRejected) as exc:
+        run_fill(
+            _work(
+                {"title": "started", "status": "in_progress"},
+                {"title": "finished", "status": "done", "done_on": "2026-10-14"},
+                {
+                    "title": "estimated",
+                    "status": "done",
+                    "done_on": "2026-10-14",
+                    "estimate_hours": 2,
+                },
+            )
+        )
+
+    assert exc.value.errors == [
+        "stories[0].tasks[0].estimate_hours: a task that is in_progress needs an estimate in hours",
+        "stories[0].tasks[1].estimate_hours: a task that is done needs an estimate in hours",
+    ]
+    assert fake.fill_calls == []
+
+
+def test_an_hours_board_takes_a_todo_task_without_hours_and_warns_as_before(monkeypatch):
+    fake = mcp_db(monkeypatch)
+    _track_in(fake, "hours")
+    pin_today(monkeypatch, TODAY)
+
+    result = run_fill(_work({"title": "open"}))
+
+    assert [t["title"] for t in _sent(fake)[0]["tasks"]] == ["open"]
+    assert any("'open'" in w and "hours" in w for w in result["warnings"])
+
+
+@pytest.mark.parametrize("unit", ["points", None])  # None: a row from before the column
+def test_a_points_board_takes_work_under_way_without_hours(monkeypatch, unit):
+    fake = mcp_db(monkeypatch)
+    if unit:
+        _track_in(fake, unit)
+    pin_today(monkeypatch, TODAY)
+
+    run_fill(_work({"title": "started", "status": "in_progress"}))
+
+    assert [t["status"] for t in _sent(fake)[0]["tasks"]] == ["in_progress"]

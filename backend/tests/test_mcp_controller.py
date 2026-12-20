@@ -135,6 +135,7 @@ def test_board_context_member(monkeypatch):
     assert ctx["estimate_scale"] == "fibonacci"
     assert ctx["allowed_points"] == [1, 2, 3, 5, 8, 13]
     assert ctx["hours_range"] == [1, 15]
+    assert ctx["progress_unit"] == "points"  # a row from before the column
     assert "frontend" in ctx["tags"]
     assert ctx["today"] == "2026-10-25"
     assert {m["user_id"]: m["name"] for m in ctx["members"]} == {
@@ -457,3 +458,11 @@ def test_new_sprints_stay_within_the_class(monkeypatch):
         "sprints[1]: A sprint must run between Sep 24, 2026 and Dec 6, 2026",
     ]
     assert fake.fill_calls == []
+
+
+def test_board_context_reports_the_progress_unit(monkeypatch):
+    fake = mcp_db(monkeypatch)
+    next(p for p in fake.rows("projects") if p["id"] == PID)["progress_unit"] = "hours"
+    pin_today(monkeypatch, date(2026, 10, 25))
+
+    assert controller.board_context(project_id=PID, user_id=UID)["progress_unit"] == "hours"
