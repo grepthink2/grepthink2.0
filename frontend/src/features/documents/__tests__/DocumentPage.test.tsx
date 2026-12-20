@@ -1,9 +1,11 @@
+import { useEffect, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ApiSprintReportBody } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
+import { PreviewProvider, usePreview } from '@/lib/previewContext';
 import DocumentPage from '../pages/DocumentPage';
 import DocumentRedirect from '../pages/DocumentRedirect';
 import { makeDocument, releaseSummaryDerived } from './fixtures';
@@ -22,7 +24,7 @@ vi.mock('@/lib/api', () => ({
   },
 }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'u1', email: 'tony@ucsc.edu' } }) }));
-/** The read-only preview, as AppView hands it to its pages through the outlet context. */
+/** The read-only preview: the page reads it from the preview context, as every page does. */
 const preview = { on: false };
 const saveFile = vi.hoisted(() => vi.fn());
 vi.mock('../utils/saveFile', () => ({ saveFile }));
@@ -37,22 +39,33 @@ const ready = (over: Partial<ApiSprintReportBody> = {}): ApiSprintReportBody => 
   ...over,
 });
 
+/** Enters the preview when asked, and renders the page once the context agrees. */
+function Preview({ on, children }: { on: boolean; children: ReactNode }) {
+  const { isPreviewing, enterPreview } = usePreview();
+  useEffect(() => {
+    if (on) enterPreview();
+  }, [on, enterPreview]);
+  return isPreviewing === on ? children : null;
+}
+
 function Where() {
   const { pathname, search } = useLocation();
   return <output data-testid="where">{pathname + search}</output>;
 }
 
 const renderAt = (entry = '/app/projects/p1/documents/d1') => render(
-  <MemoryRouter initialEntries={[entry]}>
-    <Routes>
-      <Route element={<Outlet context={{ openJoinClassModal: () => {}, isPreviewing: preview.on }} />}>
-        <Route path="/app/projects/:projectId/documents/:documentId" element={<DocumentPage />} />
-        <Route path="/app/documents/:documentId" element={<DocumentRedirect />} />
-        <Route path="*" element={<p>Elsewhere</p>} />
-      </Route>
-    </Routes>
-    <Where />
-  </MemoryRouter>,
+  <PreviewProvider>
+    <Preview on={preview.on}>
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route path="/app/projects/:projectId/documents/:documentId" element={<DocumentPage />} />
+          <Route path="/app/documents/:documentId" element={<DocumentRedirect />} />
+          <Route path="*" element={<p>Elsewhere</p>} />
+        </Routes>
+        <Where />
+      </MemoryRouter>
+    </Preview>
+  </PreviewProvider>,
 );
 const where = () => screen.getByTestId('where').textContent;
 
@@ -345,6 +358,13 @@ describe('DocumentPage: readers', () => {
     expect(await screen.findByRole('heading', { name: 'This document is not here' })).toBeInTheDocument();
   });
 
+  it('says the document is for the team and its class staff', async () => {
+    vi.mocked(api.getDocument).mockRejectedValueOnce(new ApiError(403, 'Forbidden', 'x'));
+    renderAt();
+    expect(await screen.findByRole('heading', { level: 1, name: 'You can’t read this document' })).toBeInTheDocument();
+    expect(screen.getByText('A team’s documents are for the team and its class staff.')).toBeInTheDocument();
+  });
+
   it('opens a document of another project under its own', async () => {
     vi.mocked(api.getDocument).mockResolvedValue(makeDocument('sprint_report', { document: { project_id: 'p2' } }));
     renderAt('/app/projects/p1/documents/d1');
@@ -359,9 +379,14 @@ describe('DocumentRedirect', () => {
     await waitFor(() => expect(where()).toBe('/app/projects/p7/documents/d1'));
   });
 
-  it('says when the document is not there', async () => {
-    vi.mocked(api.getDocument).mockRejectedValue(new ApiError(404, 'Document not found', 'x'));
+  it.each([
+    { status: 404, heading: 'This document is not here', description: 'It may have been deleted.' },
+    { status: 403, heading: 'You can’t read this document', description: 'A team’s documents are for the team and its class staff.' },
+    { status: 500, heading: 'Couldn’t open the document', description: 'Try again in a moment.' },
+  ])('says when the document is not there, or cannot be read or opened: $status', async ({ status, heading, description }) => {
+    vi.mocked(api.getDocument).mockRejectedValue(new ApiError(status, 'Document not found', 'x'));
     renderAt('/app/documents/d1');
-    expect(await screen.findByRole('heading', { name: 'This document is not here' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    expect(screen.getByText(description)).toBeInTheDocument();
   });
 });

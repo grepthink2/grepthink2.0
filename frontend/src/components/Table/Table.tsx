@@ -3,6 +3,7 @@ import { Link, type LinkProps } from 'react-router-dom';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { SortableHeader } from './SortableHeader';
+import { nextSortState } from './useTableSort';
 import './Table.scss';
 
 export interface TableColumn<Row extends object = Record<string, unknown>> {
@@ -118,10 +119,13 @@ export function Table<Row extends object = Record<string, unknown>>({
   }, []);
 
   const opens = Boolean(onRowClick || rowHref || rowTo);
-  const sortBy = (key: string) => {
-    onSort?.({ key, dir: sort?.key === key && sort.dir === 'asc' ? 'desc' : 'asc' });
-  };
   const current = sort ? { key: sort.key, direction: sort.dir } : null;
+  // useTableSort's toggle. With no sort yet, the column reads as sorted descending, so its first
+  // press sorts it ascending, as a press on any column not sorted does.
+  const sortBy = (key: string) => {
+    const next = nextSortState(current ?? { key, direction: 'desc' }, key);
+    onSort?.({ key: next.key, dir: next.direction });
+  };
 
   return (
     <div

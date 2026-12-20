@@ -32,3 +32,9 @@ Esc hides an open tooltip before anything else hears it, and pressing the button
 - Don't leave out `ariaLabel` or rely on the icon alone to name the action.
 - Don't put a `title` on it: the tooltip already shows the label.
 - Do keep `raised` for a control on a white bar beside other raised controls (the header's bell, search and profile button); on a card or in a toolbar use `ghost`.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

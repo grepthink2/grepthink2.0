@@ -4,7 +4,7 @@
 -- runs, the backend treats every category as on and no address as suppressed, and the
 -- preference endpoints answer 503 for writes (app/outbox/preferences.py).
 --
--- Applied: DEV 2026-09-30 (by Claude, via the Supabase connector)   PROD ____-__-__
+-- Applied: DEV 2026-09-30 (by Claude, via the Supabase connector)   PROD — applied, verified 2026-12-15 (catalog check)
 --
 -- ⚠️  ORDER: with 2026-09-30_email_outbox.sql, before the release that ships the outbox.
 --

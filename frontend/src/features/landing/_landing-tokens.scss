@@ -79,7 +79,7 @@ $mkt-bullet-tile: 34px; // bullet icon tile, radius 10, green-50
 
 // Stage backdrops
 $mkt-stage-radius: 28px;
-$mkt-stage-height: 470px; // ≥1080; 420px 768–1079; auto (content height) below 768
+$mkt-stage-height: 470px; // ≥1080; 430px 768–1079; below 768 a fixed canvas per band (Spotlight.scss)
 $mkt-stage-bg: #f5f8f7; // live feature (band on white)
 $mkt-stage-alt-bg: #eef5f2; // live feature (band on alt bg)
 $mkt-stage-tint: radial-gradient(70% 60% at 60% 40%, rgba(1, 129, 86, 0.10), transparent 70%);

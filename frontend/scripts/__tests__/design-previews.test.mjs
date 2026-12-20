@@ -192,9 +192,9 @@ describe('renderPreviewHtml', () => {
 
   it('puts the @dsCard marker on line 1, then a small complete document with one script', () => {
     const lines = html.split('\n');
-    expect(lines[0]).toBe('<!-- @dsCard group="Primitives" height=220 -->');
+    expect(lines[0]).toBe('<!-- @dsCard group="Primitives" height=264 -->');
     expect(lines[1]).toBe('<!doctype html>');
-    expect(html).toContain('<html lang="en">');
+    expect(html).toContain('<html lang="en" data-theme="light">');
     expect(html).toContain('<meta charset="utf-8">');
     expect(html).toContain('<title>Button</title>');
     expect(html).toContain(
@@ -213,7 +213,7 @@ describe('renderPreviewHtml', () => {
       script: 'var a = "</script>", b = "<!-- x";',
       title: 'Badge',
     });
-    expect(marked.split('\n')[0]).toBe('<!-- @dsCard group="Display" height=300 subtitle="The &quot;status&quot; map &amp; &lt;more&gt;" -->');
+    expect(marked.split('\n')[0]).toBe('<!-- @dsCard group="Display" height=344 subtitle="The &quot;status&quot; map &amp; &lt;more&gt;" -->');
     expect(marked).toContain('var a = "<\\/script>", b = "<\\!-- x";');
     expect(marked.match(/<\/script/g)).toHaveLength(1);
   });
@@ -238,11 +238,30 @@ const page = (element, { meta = { group: 'Display', height: 120 }, before = '' }
     title: 'Box',
     script: `${before}(function () { var ns = window.${NAMESPACE}; ReactDOM.createRoot(document.getElementById('ds-preview')).render(${element}); })();`,
   });
-const check = (html, expects) => checkPreview({ html, libs: LIBS, bundleJs: BUNDLE, bundleCss: '.gt-box{color:red}', tokensJson: TOKENS, expects });
+const check = (html, expects, themes) =>
+  checkPreview({ html, libs: LIBS, bundleJs: BUNDLE, bundleCss: '.gt-box{color:red}', tokensJson: TOKENS, expects, themes });
 
 describe('checkPreview', () => {
   it('finds nothing wrong with a preview that renders the bundle', async () => {
     expect(await check(page("React.createElement(ns.Box, { role: 'dialog' }, 'Hello')"), '[role="dialog"]')).toEqual([]);
+  });
+
+  it('mounts in both themes and lets the theme control change the document theme', async () => {
+    const html = page("React.createElement(ns.Box, { role: 'dialog' }, 'Hello')", {
+      before: `
+        {
+          const control = document.getElementById('ds-theme');
+          const root = document.documentElement;
+          if (control.value !== root.dataset.theme) throw new Error('Theme control is out of sync');
+          control.value = control.value === 'light' ? 'dark' : 'light';
+          control.dispatchEvent(new Event('change'));
+          if (control.value !== root.dataset.theme) throw new Error('The theme did not change');
+        }
+      `,
+    });
+    expect(await check(html, '[role="dialog"]', ['light', 'dark'])).toEqual([]);
+    const lightOnly = page('document.documentElement.dataset.theme === "light" ? React.createElement(ns.Box) : null');
+    expect(await check(lightOnly, undefined, ['light', 'dark'])).toEqual(['dark: #ds-preview is empty']);
   });
 
   it('reports a script that throws, as it runs or as it renders', async () => {
@@ -281,10 +300,10 @@ describe('checkPreview', () => {
       'preview.html holds an <embed>',
     ]);
     expect(await check(good.split('\n').slice(1).join('\n'))).toEqual(['line 1 is not a @dsCard marker with a group and a height']);
-    expect(await check(good.replace('group="Display" height=120', 'group="Other" height=120'))).toEqual([
+    expect(await check(good.replace('group="Display" height=164', 'group="Other" height=164'))).toEqual([
       '@dsCard group "Other" is not one of Primitives, Display, Feedback, Navigation',
     ]);
-    expect(await check(good.replace('height=120', 'height=20'))).toEqual(['@dsCard height 20 is outside 40–4000']);
+    expect(await check(good.replace('height=164', 'height=20'))).toEqual(['@dsCard height 20 is outside 40–4000']);
     expect(await check(`${good}<!--${'x'.repeat(256 * 1024)}-->`)).toEqual(['preview.html is over 256 KB']);
     expect(await check(good.replace('</head>', '<script src="https://cdn.example.com/x.js"></script></head>'))).toEqual([
       'preview.html holds 2 scripts; a preview has one inline script',

@@ -1,15 +1,21 @@
 /**
  * Standalone profile-completion step (`/complete-profile`).
  *
- * When email confirmation is enabled, signup is split across two page loads:
- * the email/password step, then the confirmation-link click. The in-orchestrator
- * name step (AccountDetails) never runs, so AuthConfirm and AuthCallback
- * (`afterSignIn.ts`) send users whose profile has no name here to collect it (and a roster school email for students)
- * before dropping them in the app.
+ * The sign-up form's own name step (AccountDetails inside SignUpOrchestrator) only runs when
+ * `signUp` returns a session. On every other way in, this page collects the name (and a
+ * student's roster school email) before the app:
+ *
+ *   - `pathAfterSignIn` (`afterSignIn.ts`) sends a profile with no first or last name here.
+ *     AuthConfirm runs it for a confirmed password sign-up (a `token_hash` link). AuthCallback
+ *     runs it for every session that has a role: a confirmed password sign-up (a PKCE link), a
+ *     Google sign-in, an email change.
+ *   - RoleSelection sends a Google sign-up here once it has chosen a role.
+ *
+ * A profile that already has both names goes on to /app/home.
  *
  * The profile row itself already exists — Supabase's handle_new_user trigger
- * creates it at signup with the role from user_metadata — so AccountDetails
- * only needs to PATCH the name/edu fields.
+ * creates it at signup with the role from user_metadata (none for a Google
+ * sign-up) — so AccountDetails only needs to PATCH the name/edu fields.
  */
 import React from 'react';
 import { useNavigate } from 'react-router-dom';

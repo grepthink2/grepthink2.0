@@ -43,3 +43,9 @@ An `error` alert is announced at once (`role="alert"`), so mount it when the err
 - Do use a Toast instead for a passing confirmation ("Saved"), and an EmptyState with Try again for a region that failed to load.
 - Don't stack several alerts for one problem.
 - Don't make an error alert dismissible while the error still holds.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

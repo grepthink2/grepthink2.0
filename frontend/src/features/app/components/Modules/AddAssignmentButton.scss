@@ -5,8 +5,8 @@
   align-items: center;
   gap: $spacing-sm;
   padding: 10px $spacing-md;
-  background-color: $primary-color;
-  color: $white;
+  background-color: var(--gt-primary);
+  color: var(--gt-on-primary);
   border: none;
   border-radius: $border-radius-sm;
   font-family: $primary-font;
@@ -17,7 +17,7 @@
   align-self: flex-start;
 
   &:hover {
-    background-color: $primary-hover;
+    background-color: var(--gt-primary-hover);
   }
 
   &:focus {

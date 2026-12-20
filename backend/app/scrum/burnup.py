@@ -1,9 +1,10 @@
 """Pure burnup math (no I/O — the controller feeds it rows).
 
-Semantics (spec D21): the burnup counts tasks, in points or in hours. Scope = the sum of the
-sprint's task estimates in the unit; completed = the same sum over its DONE tasks; story points
-count nowhere. Points are available only when the sprint has a task and every task has points;
-hours always are, a task without hours counting zero.
+Semantics (D21 of docs/superpowers/specs/2026-10-22-sprint-plan-docs-design.md): the burnup
+counts tasks, in points or in hours. Scope = the sum of the sprint's task estimates in the unit;
+completed = the same sum over its DONE tasks; story points count nowhere. Points are available
+only when the sprint has a task and every task has points; hours always are, a task without hours
+counting zero.
 
 Past days come from sprint_burnup_days snapshots, which keep both units; days without a snapshot
 take exact completed values reconstructed from the task_moves audit (`completed_by_day`) when

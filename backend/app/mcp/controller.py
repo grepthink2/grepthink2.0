@@ -34,24 +34,24 @@ from app.institutions.controller import institution_timezone
 from app.mcp.models import FillBoardRequest, NewSprint, NewStory, NewTask
 from app.scrum.burnup import replay_completed
 from app.scrum.controller import (
-    _UNIT_COLUMN,
     MOVE_IN_STORIES,
-    _as_date,
-    _board_access,
-    _check_class_dates,
-    _in_backlog,
-    _key_order,
-    _require_writer,
-    _school_day,
-    _snapshot_burnup_safe,
-    _sprint_days,
-    _today,
-    _with_status,
+    UNIT_COLUMN,
+    as_date,
+    board_access,
+    check_class_dates,
     import_window_open,
+    in_backlog,
+    key_order,
+    require_writer,
+    school_day,
+    school_today,
+    snapshot_burnup_safe,
+    sprint_days,
+    with_status,
 )
-from app.scrum.models import ESTIMATE_SCALES, TASK_TAGS
+from app.scrum.models import DEFAULT_ESTIMATE_SCALE, ESTIMATE_SCALES, TASK_TAGS
 from app.scrum.schedule import latest_sprint_end, sprint_status
-from app.utils.profiles import profile_display_name
+from app.utils.profiles import profile_name
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +79,9 @@ BOARD_CHANGED = (
 )
 #: 422: an assistant passed a project's name, or anything else that is not an id.
 BAD_PROJECT_ID = "project_id must be a project's id from list_my_projects"
+#: A teammate's name in an answer when their profile has none: their email never leaves for the
+#: connected app.
+NAMELESS_MEMBER = "A teammate"
 
 
 class FillRejected(Exception):
@@ -102,11 +105,13 @@ def _project_id(value: str) -> str:
 
 
 def list_my_projects(*, user_id: str) -> list[dict]:
-    """The projects the caller is on the team of, with their class: one round trip."""
+    """The projects the caller is on the team of, with their class: one round trip. The class's
+    course_code is never read: it is the code that joins the class, and these answers go to an
+    outside app."""
     rows = (
         get_client()
         .table("project_members")
-        .select("projects(id, name, classes(name, course_code, term, year))")
+        .select("projects(id, name, classes(name, term, year))")
         .eq("user_id", str(user_id))
         .execute()
     ).data or []
@@ -121,7 +126,6 @@ def list_my_projects(*, user_id: str) -> list[dict]:
                 "project_id": project["id"],
                 "name": project.get("name"),
                 "class_name": cls.get("name"),
-                "course_code": cls.get("course_code"),
                 "term": cls.get("term"),
                 "year": cls.get("year"),
             }
@@ -130,18 +134,17 @@ def list_my_projects(*, user_id: str) -> list[dict]:
 
 
 def _members(client, project_id: str) -> list[dict]:
+    """The team, each by their name or :data:`NAMELESS_MEMBER`; no email is read."""
     rows = (
         client.table("project_members")
-        .select(
-            "user_id, role, profiles!project_members_user_id_fkey(first_name, last_name, email)"
-        )
+        .select("user_id, role, profiles!project_members_user_id_fkey(first_name, last_name)")
         .eq("project_id", project_id)
         .execute()
     ).data or []
     return [
         {
             "user_id": r["user_id"],
-            "name": profile_display_name(r.get("profiles")),
+            "name": profile_name(r.get("profiles")) or NAMELESS_MEMBER,
             "project_role": r.get("role"),
         }
         for r in rows
@@ -162,7 +165,7 @@ def _sprints(client, project_id: str, today) -> list[dict]:
         .order("starts_at")
         .execute()
     ).data or []
-    return [_with_status(r, today) for r in rows]
+    return [with_status(r, today) for r in rows]
 
 
 def _sprint_rules(klass: dict, sprint_count: int) -> dict:
@@ -174,7 +177,7 @@ def _sprint_rules(klass: dict, sprint_count: int) -> dict:
         "max_sprints": cap,
         "new_sprints_allowed": max(cap - sprint_count, 0) if cap else None,
         "first_day": str(klass["start_date"]) if klass.get("start_date") else None,
-        "last_day": latest_sprint_end(_as_date(end)).isoformat() if end else None,
+        "last_day": latest_sprint_end(as_date(end)).isoformat() if end else None,
     }
 
 
@@ -185,8 +188,8 @@ def board_context(*, project_id: str, user_id: str) -> dict:
     caller can add to it."""
     pid = _project_id(project_id)
     client = get_client()
-    access, institution_id = _board_access(client, project_id=pid, user_id=user_id)
-    today = _today(institution_timezone(institution_id))
+    access, institution_id = board_access(client, project_id=pid, user_id=user_id)
+    today = school_today(institution_timezone(institution_id))
     reads = fan_out(
         {
             "project": lambda: authz.load_project(
@@ -197,9 +200,10 @@ def board_context(*, project_id: str, user_id: str) -> dict:
             "stories": lambda: (
                 (
                     client.table("user_stories")
-                    # Every column rather than a list: acceptance_criteria arrives with a migration,
-                    # and a read that named it would fail on a database without it.
-                    .select("*, tasks(key, title, status)")
+                    .select(
+                        "key, title, sprint_id, archived_at, imported_at, acceptance_criteria, "
+                        "tasks(key, title, status)"
+                    )
                     .eq("project_id", pid)
                     .order("created_at")
                     .execute()
@@ -208,7 +212,7 @@ def board_context(*, project_id: str, user_id: str) -> dict:
             ),
         }
     )
-    scale = reads["project"].get("estimate_scale") or "linear"
+    scale = reads["project"].get("estimate_scale") or DEFAULT_ESTIMATE_SCALE
     return {
         "can_write": access == "member",
         "estimate_scale": scale,
@@ -231,11 +235,11 @@ def board_context(*, project_id: str, user_id: str) -> dict:
             {
                 "key": s["key"],
                 "title": s["title"],
-                "sprint_id": None if _in_backlog(s) else s.get("sprint_id"),
+                "sprint_id": None if in_backlog(s) else s.get("sprint_id"),
                 "acceptance_criteria": s.get("acceptance_criteria") or [],
                 "tasks": [
                     {"key": t["key"], "title": t["title"], "status": t["status"]}
-                    for t in sorted(s.get("tasks") or [], key=lambda t: _key_order(t["key"]))
+                    for t in sorted(s.get("tasks") or [], key=lambda t: key_order(t["key"]))
                 ],
             }
             for s in reads["stories"]
@@ -314,7 +318,7 @@ class _Checker:
         if value in self.new_sprints:
             return self.new_sprints[value].starts_at, self.new_sprints[value].ends_at
         sprint = self.sprints.get(value)
-        return _sprint_days(sprint) if sprint else None
+        return sprint_days(sprint) if sprint else None
 
     def sprint(self, path: str, value: str | None) -> dict:
         """The story's placement for ``scrum_fill_board``: a ref, an existing id, or neither."""
@@ -441,7 +445,7 @@ def _check(request: FillBoardRequest, checker: _Checker) -> list[dict]:
         if sp.ends_at < sp.starts_at:
             checker.errors.append(f"{path}: ends_at must be on or after starts_at")
         try:
-            _check_class_dates(checker.klass, sp.starts_at, sp.ends_at)
+            check_class_dates(checker.klass, sp.starts_at, sp.ends_at)
         except HTTPException as exc:
             checker.errors.append(f"{path}: {exc.detail}")
         checker._err(_length_error(f"{path}.name", sp.name, low=1, high=SPRINT_NAME_MAX))
@@ -541,11 +545,11 @@ def _burnup_rows(
                 if t["moved_at"]:
                     moves.append((t["moved_at"], new_id, t["status"]))
         moves.sort(key=lambda m: datetime.fromisoformat(m[0].replace("Z", "+00:00")))
-        replay = [(task, to, _school_day(at, checker.zone)) for at, task, to in moves]
+        replay = [(task, to, school_day(at, checker.zone)) for at, task, to in moves]
 
         first, last = checker.sprint_days(sprint)
         scope, completed = {}, {}
-        for unit, column in _UNIT_COLUMN.items():
+        for unit, column in UNIT_COLUMN.items():
             values = {t["id"]: t.get(column) or 0 for t in tasks}
             scope[unit] = sum(values.values())
             completed[unit] = replay_completed(replay, values, first, checker.today)
@@ -588,9 +592,9 @@ def fill_board(*, project_id: str, user_id: str, client_id: str, request: FillBo
         raise FillRejected([NOT_CONFIRMED])
     pid = _project_id(project_id)
     client = get_client()
-    institution_id = _require_writer(client, project_id=pid, user_id=user_id)
+    institution_id = require_writer(client, project_id=pid, user_id=user_id)
     zone = institution_timezone(institution_id)
-    today = _today(zone)
+    today = school_today(zone)
     reads = fan_out(
         {
             "not_imported": lambda: (
@@ -625,7 +629,7 @@ def fill_board(*, project_id: str, user_id: str, client_id: str, request: FillBo
     )
     checker = _Checker(
         klass=reads["project"].get("classes") or {},
-        scale=reads["project"].get("estimate_scale") or "linear",
+        scale=reads["project"].get("estimate_scale") or DEFAULT_ESTIMATE_SCALE,
         member_ids={str(m["user_id"]) for m in reads["members"]},
         sprints=reads["sprints"],
         new_sprints=request.sprints,
@@ -669,7 +673,7 @@ def fill_board(*, project_id: str, user_id: str, client_id: str, request: FillBo
     for sprint_id in sorted(
         {s["sprint_id"] for s in created.get("stories", []) if s.get("sprint_id")} - rebuilt
     ):
-        _snapshot_burnup_safe(client, sprint_id, institution_id)
+        snapshot_burnup_safe(client, sprint_id, institution_id)
     statuses = [t.status for s in request.stories for t in s.tasks]
     events.record(
         "board_agent_fill",

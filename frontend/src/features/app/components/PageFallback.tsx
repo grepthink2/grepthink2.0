@@ -4,11 +4,9 @@ import { Skeleton } from '@/components/Skeleton/Skeleton';
 /**
  * Fallback for the shared route-level <Suspense> boundary in AppView, shown
  * while a lazily-loaded page chunk (see the `React.lazy` routes in App.tsx)
- * is being fetched. Deliberately generic — unlike the per-page skeletons
- * from Task E1 (which mirror the exact layout they precede), this boundary
- * can sit in front of any of a dozen different pages, so it can't shape
- * itself to the destination. Mirrors AppView's own auth-loading gate
- * treatment (a centered shimmer stack) rather than inventing a new idiom.
+ * is being fetched. Generic: it can precede any page, so it does not mirror
+ * a layout (a page's own skeleton does that once its code has loaded). It
+ * follows AppView's auth-loading gate (a centered shimmer stack).
  */
 export const PageFallback: React.FC = () => (
   <div

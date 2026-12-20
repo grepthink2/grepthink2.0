@@ -21,7 +21,7 @@
 
   50% {
     background-color: var(--gt-primary);
-    color: var(--gt-text-inverse);
+    color: var(--gt-on-primary);
   }
 }
 
@@ -36,6 +36,6 @@
   @media (prefers-reduced-motion: reduce) {
     animation: none;
     background-color: var(--gt-primary);
-    color: var(--gt-text-inverse);
+    color: var(--gt-on-primary);
   }
 }

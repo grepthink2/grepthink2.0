@@ -7,6 +7,7 @@ import type { Class, ClassRole, School } from '@/lib/classContext';
 
 const state = vi.hoisted(() => ({
   role: 'instructor' as ClassRole | null | undefined,
+  avatarUrl: null as string | null,
   preview: { isPreviewing: false, enterPreview: vi.fn(), exitPreview: vi.fn() },
   notifications: [] as ApiNotification[],
   ctx: {
@@ -19,7 +20,7 @@ const state = vi.hoisted(() => ({
     selectSchool: vi.fn(),
   },
 }));
-vi.mock('@/lib/auth', () => ({ useAuth: () => ({ signOut: vi.fn(), user: null }) }));
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ signOut: vi.fn(), user: null, avatarUrl: state.avatarUrl }) }));
 vi.mock('@/lib/previewContext', () => ({ usePreview: () => state.preview }));
 vi.mock('@/lib/classContext', () => ({
   useClass: () => state.ctx,
@@ -40,7 +41,8 @@ vi.mock('@features/notifications/hooks/useNotifications', () => ({
     };
   },
 }));
-vi.mock('@/lib/api', () => ({ apiRequest: vi.fn() }));
+const apiRequest = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/api', () => ({ apiRequest }));
 
 import Header from '../Header';
 
@@ -86,6 +88,8 @@ function openProfileMenu(): string[] {
 
 beforeEach(() => {
   state.role = 'instructor';
+  state.avatarUrl = null;
+  apiRequest.mockReset();
   state.notifications = [];
   state.preview.isPreviewing = false;
   state.preview.enterPreview.mockReset();
@@ -191,6 +195,44 @@ describe('Header', () => {
     renderAt('/app/analytics');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Analytics');
     expect(screen.queryByText('Access Code:')).not.toBeInTheDocument();
+  });
+
+  it.each(['/app/messages/c1', '/app/messages/compose'])('names %s "Messages", as the inbox is', (path) => {
+    renderAt(path);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Messages');
+  });
+
+  it.each([
+    ['instructor', taught, '/app/ta-meetings', 'AlphaTA Meetings'],
+    ['ta', assisted, '/app/ta-review', 'BetaTSRs'],
+    ['ta', assisted, '/app/ta-review/final-reviews', 'BetaFinal Reviews'],
+    ['student', assisted, '/app/roster', 'BetaRoster'],
+  ] as const)('gives a class %s on %s its breadcrumbs', (role, selected, path, crumbs) => {
+    state.role = role;
+    state.ctx.selectedClass = selected;
+    renderAt(path);
+    expect(screen.getByRole('heading', { level: 1 }).textContent?.replace(/ > /g, '')).toBe(crumbs);
+  });
+});
+
+describe('Header — the profile photo', () => {
+  it('shows the photo AuthProvider read, without asking for the profile itself', () => {
+    state.avatarUrl = 'https://img.example/me.png';
+    renderAt('/app/home');
+    expect(document.querySelector('.gt-header-actions img')).toHaveAttribute('src', 'https://img.example/me.png');
+    expect(apiRequest).not.toHaveBeenCalledWith('/api/profiles/me');
+  });
+
+  it('shows the new photo when AuthProvider has read it again', () => {
+    state.avatarUrl = 'https://img.example/old.png';
+    const { rerender } = renderAt('/app/home');
+    state.avatarUrl = 'https://img.example/new.png';
+    rerender(
+      <MemoryRouter initialEntries={['/app/home']}>
+        <Header onOpenSettings={vi.fn()} onToggleNav={vi.fn()} onOpenSearch={vi.fn()} onPrefetchSearch={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(document.querySelector('.gt-header-actions img')).toHaveAttribute('src', 'https://img.example/new.png');
   });
 });
 

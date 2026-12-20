@@ -54,3 +54,9 @@ A row of chips with the right group behaviour: `type="single"` is a radio group 
 - `options`: `{ value, label, count?, icon?, disabled?, title? }`. A `title` is a pointer-only hint; say a disabled option's reason in text too when it matters.
 - `type="single"` takes a string `value` and calls `onChange` with a string; without it, `value` is a list and `onChange` gets the new list.
 - `size`, default `md`.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

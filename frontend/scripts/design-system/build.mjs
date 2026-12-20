@@ -125,10 +125,10 @@ export async function build(root) {
     props,
     sizes,
     guides: guides.map(({ component, text }) => ({ name: component, bytes: Buffer.byteLength(text) })),
-    previews: previews.map(({ component, meta, html }) => ({
+    previews: previews.map(({ component, meta, height, html }) => ({
       name: component,
       group: meta.group,
-      height: meta.height,
+      height,
       bytes: Buffer.byteLength(html),
     })),
     emails: emails.map(({ component, html }) => ({ name: component, bytes: Buffer.byteLength(html) })),

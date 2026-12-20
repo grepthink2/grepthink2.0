@@ -1,12 +1,8 @@
-import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { Suspense, useEffect, lazy } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
 import './App.scss';
 
-function ScrollToTop() {
-  const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
-  return null;
-}
+import ScrollToTop from '@/lib/ScrollToTop';
 import LandingPage from '@features/landing/LandingPage';
 import AppView from '@/features/app/AppView';
 import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute';
@@ -61,8 +57,8 @@ const Staffing = lazy(() => import('@features/app/components/Project/Assign/Staf
 // InterestForm, and FeedbackForm depending on assignment type — the
 // heaviest single leaf in the app after FinalReviewDetail.
 const AssignmentDetail = lazy(() => import('@features/app/pages/AssignmentDetail'));
-// An email's "Email settings" link: Home, with Settings open on that section. Lazy, so the shell
-// is already listening when it asks (see SettingsRedirect).
+// A link to Settings, such as an email's "Email settings": Home, with Settings open on that section.
+// Lazy, so the shell is already listening when it asks (see SettingsRedirect).
 const SettingsRedirect = lazy(() => import('@features/app/components/Settings/SettingsRedirect'));
 // Where Discord returns the browser after a team's install screen: it finishes the install and
 // goes to the team's page.
@@ -84,6 +80,8 @@ const OAuthConsent = lazy(() => import('@features/auth/pages/OAuthConsent'));
 // The issue form previews its text with MarkdownText, so an eager ContactPage put the
 // Markdown renderer in the entry chunk every visitor downloads.
 const ContactPage = lazy(() => import('@features/landing/ContactPage'));
+const ShowcasePage = lazy(() => import('@features/landing/showcase/ShowcasePage'));
+
 function App() {
   return (
     <ErrorBoundary>
@@ -95,6 +93,8 @@ function App() {
           <Route path="/auth/callback" element={<AuthCallback />} />
           <Route element={<Suspense fallback={null}><Outlet /></Suspense>}>
             <Route path="/contact" element={<ContactPage />} />
+            <Route path="/projects" element={<ShowcasePage />} />
+            <Route path="/projects/:slug" element={<ShowcasePage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/auth/confirm" element={<AuthConfirm />} />
             <Route path="/studentsignup" element={<SignUpOrchestrator />} />
@@ -157,8 +157,7 @@ function App() {
               <Route path="my-project" element={<MyProject />} />
               <Route path="assignments" element={<Assignments />} />
               <Route path="assignments/:assignmentId" element={<AssignmentDetail />} />
-              <Route path="settings" element={<Navigate to="/app/home" replace />} />
-              <Route path="settings/:section" element={<SettingsRedirect />} />
+              <Route path="settings/:section?" element={<SettingsRedirect />} />
               <Route path="discord/callback" element={<DiscordCallback />} />
               <Route path="help-center" element={<div>Help Center - Coming Soon</div>} />
             </Route>

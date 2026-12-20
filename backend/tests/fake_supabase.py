@@ -24,6 +24,17 @@ Supported:
     rpc(name, params).execute()          # FakeSupabase(rpc={"name": callable})
     FakeSupabase(max_rows=N)             # PostgREST's row cap on a top-level select
 
+The fake knows no column types, so it compares values by what they look like:
+
+- ``.lt/.lte/.gt/.gte`` compare as numbers when both sides parse as one. Otherwise, when
+  both sides parse with ``datetime.fromisoformat`` and both carry an offset (or neither
+  does), they compare as instants: ``…07:00:00Z`` equals ``…07:00:00+00:00``, and a
+  ``-08:00`` time sorts by its UTC instant. Anything else, a date-only value against an
+  aware timestamp included, compares as text.
+- ``.eq/.neq/.in_`` compare as text, so the same instant spelled two ways does not match.
+- ``.order()`` sorts as text unless every value is an int or float, so rows ordered by a
+  timestamp should spell their instants one way (all ``+00:00``, say).
+
 Embedded selects (`select("id, project_members(user_id, role)")`,
 `select("*, classes!projects_class_id_fkey(created_by)")`, nested embeds) need
 the relationship declared up front, exactly like PostgREST needs a foreign key:
@@ -67,6 +78,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 _SELECT_SEGMENT = re.compile(
@@ -157,6 +169,36 @@ def _parse_or(expr: str) -> list[Any]:
     return terms
 
 
+def _as_datetime(value: Any) -> datetime | None:
+    """``value`` read as an ISO 8601 date or timestamp, or ``None`` when it is not one.
+
+    A date-only string reads as a naive midnight, as ``datetime.fromisoformat`` does.
+    """
+    if isinstance(value, datetime):
+        return value
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def _ordered_pair(cell: Any, val: Any) -> tuple[Any, Any]:
+    """The two sides of a range filter (``lt``/``lte``/``gt``/``gte``) on a non-numeric value.
+
+    Two timestamps that both carry an offset, or both carry none, compare as instants, so
+    ``2026-01-09T07:00:00Z`` equals ``2026-01-09T07:00:00+00:00``, and
+    ``2026-01-09T00:30:00-08:00`` (08:30 UTC) comes after ``2026-01-09T07:30:00+00:00``.
+    Anything else (a naive value against an aware one, which would raise, or a value that is
+    not a date) compares as text.
+    """
+    left, right = _as_datetime(cell), _as_datetime(val)
+    if left is not None and right is not None and (left.tzinfo is None) == (right.tzinfo is None):
+        return left, right
+    return str(cell), str(val)
+
+
 def _compare(cell: Any, op: str, val: Any) -> bool:
     if op == "eq":
         return cell == val or (cell is not None and val is not None and str(cell) == str(val))
@@ -171,7 +213,7 @@ def _compare(cell: Any, op: str, val: Any) -> bool:
     if op == "not.is":
         return not _compare(cell, "is", val)
     if op == "ilike":
-        pattern = "^" + re.escape(str(val or "")).replace("%", ".*").replace("\\%", ".*") + "$"
+        pattern = "^" + re.escape(str(val or "")).replace("%", ".*") + "$"
         return re.match(pattern, str(cell or ""), re.I) is not None
     if op in {"lt", "lte", "gt", "gte"}:
         if cell is None:
@@ -179,7 +221,7 @@ def _compare(cell: Any, op: str, val: Any) -> bool:
         try:
             left, right = float(cell), float(val)
         except (TypeError, ValueError):
-            left, right = str(cell), str(val)
+            left, right = _ordered_pair(cell, val)
         return {"lt": left < right, "lte": left <= right, "gt": left > right, "gte": left >= right}[
             op
         ]
@@ -558,6 +600,16 @@ class FakeSupabase:
 
     def rows(self, name: str) -> list[dict]:
         return self.store.setdefault(name, [])
+
+    def trace(self) -> list[str]:
+        return [f"{query['table']}:{query['op']}" for query in self.queries]
+
+    def writes(self) -> list[dict]:
+        return [
+            query
+            for query in self.queries
+            if query["op"] in {"insert", "update", "upsert", "delete"}
+        ]
 
     def reset_counter(self) -> None:
         self.executes = 0

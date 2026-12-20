@@ -8,19 +8,21 @@ table exists. ``meta`` holds ids and short enums only — never names, emails, g
 
 ``record`` runs inside the request (Vercel may freeze the function once the response is
 complete), costs one round trip, and never raises on a database failure: an analytics row is
-not worth failing a submission over. A programming error does raise, before anything is
-written: an unknown ``kind`` (``ValueError``), an id that is not a ``str`` or ``None``, or a
-``meta`` value JSON cannot hold, such as a ``UUID`` or ``datetime`` (``TypeError``). Raising is
-what lets tests catch them: the fake client does not serialize, and the real one would fail inside
-the insert and lose the event to a warning.
+not worth failing a submission over. The client from ``get_client()`` sends a ``UUID`` as text
+and a date or datetime in ISO form (``app.core.db._jsonable``), so ids and instants may be passed
+as they are. A programming error does raise, before anything is written: an unknown ``kind``
+(``ValueError``), or a ``meta`` value JSON cannot hold even after that conversion, such as a set
+or an object (``TypeError``). The insert would fail on it and lose the event to a warning, and the
+fake client does not serialize, so without the check no test would notice.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+from uuid import UUID
 
-from app.core.db import get_client
+from app.core.db import _jsonable, get_client
 
 logger = logging.getLogger(__name__)
 
@@ -47,23 +49,18 @@ KINDS = frozenset(
 def record(
     kind: str,
     *,
-    actor_id: str | None,
-    class_id: str | None = None,
-    project_id: str | None = None,
+    actor_id: str | UUID | None,
+    class_id: str | UUID | None = None,
+    project_id: str | UUID | None = None,
     meta: dict | None = None,
 ) -> None:
     """Insert one event. A database failure is logged at WARNING and never raised; a programming
     error raises before anything is written: ``ValueError`` for an unregistered ``kind``,
-    ``TypeError`` for a ``meta`` value JSON cannot hold or an id that is not a ``str`` or ``None``.
+    ``TypeError`` for a ``meta`` value JSON cannot hold once UUIDs and dates are text.
     """
     if kind not in KINDS:
         raise ValueError(f"unknown event kind {kind!r}; add it to app.core.events.KINDS")
-    json.dumps(meta or {})  # TypeError for a UUID, datetime, ...: the insert would fail on it
-    for name, value in (("actor_id", actor_id), ("class_id", class_id), ("project_id", project_id)):
-        if value is not None and not isinstance(value, str):
-            raise TypeError(
-                f"events.record: {name} must be a str or None, not {type(value).__name__}"
-            )
+    json.dumps(_jsonable(meta or {}))  # TypeError for a set, an object, ...: the insert would fail
     row = {
         "kind": kind,
         "actor_id": actor_id,

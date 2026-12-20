@@ -79,7 +79,7 @@ export default function StoryModal({
   const reporter = personOf(members, story.reporter_id, UNKNOWN_PERSON);
   const assignee = personOf(members, story.assignee_id);
   const backlog = isBacklogStory(story);
-  // The story's points are a budget (maintainer 2026-08-29): once its tasks claim them all,
+  // The story's points are a budget: once its tasks claim them all,
   // no task can be added. A story without points is never capped (null).
   const capped = remainingStoryPoints(story) === 0;
   const taskCount = story.tasks.length;
@@ -300,7 +300,7 @@ export default function StoryModal({
           )}
         </section>
 
-        {/* The story's own thread; staff comment too (D2). A task's thread is in its editor. */}
+        {/* The story's own thread; staff comment too, though they never edit the board. A task's thread is in its editor. */}
         <section className="story-modal__comments">
           <h3 className="story-modal__section-title">Comments</h3>
           <CommentThread

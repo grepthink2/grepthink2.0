@@ -11,7 +11,7 @@
   color: var(--gt-text-primary);
 
   &__card {
-    background: var(--gt-gray-0);
+    background: var(--gt-surface);
     border: 1px solid var(--gt-border);
     border-radius: var(--gt-radius-md);
     box-shadow: var(--gt-shadow-card);
@@ -106,7 +106,7 @@
     align-items: center;
     padding: var(--gt-space-xs) var(--gt-space-sm);
     background: var(--gt-primary);
-    color: var(--gt-text-inverse);
+    color: var(--gt-on-primary);
     border-radius: var(--gt-radius-sm);
     font-size: var(--gt-text-caption);
     font-weight: var(--gt-weight-medium);
@@ -120,7 +120,7 @@
     gap: var(--gt-space-sm);
     padding: 10px var(--gt-space-md);
     background: var(--gt-primary);
-    color: var(--gt-text-inverse);
+    color: var(--gt-on-primary);
     border: 0;
     border-radius: var(--gt-radius-sm);
     font: inherit;
@@ -129,8 +129,14 @@
     cursor: pointer;
     transition: background-color var(--gt-transition-fast), color var(--gt-transition-fast);
 
-    &:hover {
+    &:hover:not(:disabled) {
       background: var(--gt-primary-hover);
+    }
+
+    // Add/Drop Members while the team's members could not load, for one: it must not look clickable.
+    &:disabled {
+      cursor: not-allowed;
+      opacity: var(--gt-opacity-disabled);
     }
 
     &:focus-visible {
@@ -140,7 +146,7 @@
 
     // A pending join request: hovering offers to unsend it.
     &--requested {
-      &:hover {
+      &:hover:not(:disabled) {
         background: var(--gt-error-soft);
         color: var(--gt-error-text);
       }
@@ -153,7 +159,7 @@
 
     &--unsend {
       background: var(--gt-error-soft);
-      color: var(--gt-error);
+      color: var(--gt-error-text);
     }
 
     // Deleting a project nobody is left in (its creator only).
@@ -161,9 +167,9 @@
       background: var(--gt-error-soft);
       color: var(--gt-error-text);
 
-      &:hover {
+      &:hover:not(:disabled) {
         background: var(--gt-error);
-        color: var(--gt-text-inverse);
+        color: var(--gt-on-fill);
       }
 
       &:disabled {
@@ -264,7 +270,7 @@
     height: 32px;
     flex-shrink: 0;
     background: var(--gt-primary);
-    color: var(--gt-text-inverse);
+    color: var(--gt-on-primary);
     border-radius: var(--gt-radius-sm);
   }
 

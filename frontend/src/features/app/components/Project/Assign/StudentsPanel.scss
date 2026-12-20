@@ -22,7 +22,7 @@
   margin: 0;
   font-size: 1.0625rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .students-panel__search {
@@ -46,8 +46,8 @@
   font-family: $primary-font;
   font-size: $font-size-base;
   background: $assign-surface-bg;
-  color: $text-primary;
-  caret-color: $primary-color;
+  color: var(--gt-text-primary);
+  caret-color: var(--gt-primary-text);
 
   &::placeholder {
     color: $assign-subtle-text;
@@ -55,8 +55,8 @@
 
   &:focus {
     outline: none;
-    border-color: $primary-color;
-    background: $white;
+    border-color: var(--gt-primary);
+    background: var(--gt-surface);
     box-shadow: 0 0 0 3px var(--gt-primary-soft);
   }
 }
@@ -81,7 +81,7 @@
 .students-panel__empty {
   padding: $spacing-lg 0;
   text-align: center;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   font-size: $font-size-base;
 }
 
@@ -91,7 +91,7 @@
   align-items: center;
   justify-content: center;
   padding: 80px $spacing-lg;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   gap: $spacing-sm;
 }
 
@@ -104,11 +104,11 @@
   margin: 0;
   font-size: 1.25rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .students-panel__graph-subtitle {
   margin: 0;
   font-size: $font-size-base;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }

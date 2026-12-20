@@ -40,6 +40,32 @@ $cycle: 6s;
   --float-y: -8px;
 }
 
+// Phones: the board on top, the task card below it to the right, the burnup under that, on the
+// phone canvas (Spotlight.scss). The task card covers only the board's empty column feet, and the
+// burnup's top padding tucks under the task card, so GT-12's move, the burnup line and its points
+// total stay clear.
+@media (max-width: 767px) {
+  .scrum-stage {
+    height: 580px;
+  }
+
+  .scrum-board-card {
+    top: 14px;
+    left: 10px;
+  }
+
+  .scrum-task-card {
+    top: 214px;
+    right: 8px;
+  }
+
+  .scrum-burnup-card {
+    top: 396px;
+    bottom: auto;
+    left: 10px;
+  }
+}
+
 // --- Board ------------------------------------------------------------------------------------
 .scrum-board {
   &__cols {

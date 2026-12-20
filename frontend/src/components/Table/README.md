@@ -53,3 +53,9 @@ A sortable column header for a table you draw yourself: a `<th scope="col">` hol
 ## useTableSort
 
 Sorts rows for a table: `useTableSort(rows, accessors, initial)` returns `{ sortedRows, sort, toggleSort }`. `accessors` maps each sortable key to a function giving a row's value (numbers compare as numbers, text without regard to case), and `initial` is `{ key, direction }`. `toggleSort(key)` sorts a new column ascending and flips the current one. Keep `accessors` stable (a module constant), as `BY` is here. `sortRows`, `compareValues` and `nextSortState` are exported too.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

@@ -61,7 +61,7 @@ const UNIT_OPTIONS: SegmentedOption<ApiScrumBurnupUnit>[] = [
   { value: 'hours', label: 'Hours' },
 ];
 
-/** Why a sprint's burnup is in hours: it has a task without points, or no task yet (spec D21). */
+/** Why a sprint's burnup is in hours: it has a task without points, or no task yet. */
 function hoursNote(withoutPoints: number): string {
   const count = withoutPoints > 0
     ? ` (${withoutPoints} ${withoutPoints === 1 ? 'task' : 'tasks'} without points)`
@@ -154,7 +154,7 @@ export default function ScrumBoardPage() {
   );
 
   /**
-   * Exactly one modal is ever on screen (maintainer 2026-09-10). A task deep
+   * Exactly one modal is ever on screen. A task deep
    * link (?task=, also what a mention notification links to) opens the *task*,
    * with its story reachable by the back arrow; the story detail opens on its
    * own. They swap rather than stacking.
@@ -292,7 +292,7 @@ export default function ScrumBoardPage() {
   };
 
   /**
-   * A dependency's (or dependent's) key in the task editor → that task (spec D6). One in the shown
+   * A dependency's (or dependent's) key in the task editor → that task. One in the shown
    * sprint or the backlog opens in place; one in another sprint goes through ?sprint=, which the
    * deep-link effect above switches to, and the editor opens once that board is on screen.
    */
@@ -442,8 +442,7 @@ export default function ScrumBoardPage() {
   // Only the class's instructor sets the sprint schedule. Staff access also covers the class's TAs
   // and the team's meeting TA, so the instructor's role in the class is needed as well.
   const setsSchedule = board.access === 'staff' && classRole === 'instructor';
-  // A team that can still bring its board in and hasn't started to. A backend older than this
-  // client sends none of these, and then nothing about the move-in shows.
+  // A team that can still bring its board in and hasn't started to.
   const invitesMoveIn = MOVE_IN_NUDGE_ON && canWrite && board.connector_ready && board.import_window_open
     && !board.has_imported_stories;
 
@@ -644,7 +643,7 @@ export default function ScrumBoardPage() {
       </div>
 
       {/* One modal at a time: the task editor takes precedence over the story
-          detail, and opening either closes the other (maintainer 2026-09-10).
+          detail, and opening either closes the other.
           Keyed by task: another ?task= starts a fresh form, while a refetch of the same
           task (after a comment is posted) keeps the unsaved edits. */}
       {openTaskPair && (
@@ -667,7 +666,7 @@ export default function ScrumBoardPage() {
           sprints={board.sprints}
           taskIndex={board.task_index ?? []}
           onOpenRef={openTaskRef}
-          // Staff see both lists and change neither (spec D7).
+          // Staff see both lists and change neither.
           onAddDependency={canWrite ? (id) => addDependency(openTaskPair.task.id, id) : undefined}
           onRemoveDependency={canWrite ? (id) => removeDependency(openTaskPair.task.id, id) : undefined}
         />

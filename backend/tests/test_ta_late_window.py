@@ -15,51 +15,38 @@ import pytest
 from fastapi import HTTPException
 
 from app.assignments import controller as assignments
-from app.assignments import deadlines
 from app.core import authz
-from app.institutions import controller as institutions
 from app.tas import controller as tas
+from tests.assignments_support import (
+    A_DRAFT,
+    A_FB,
+    A_TSR,
+    CLASS,
+    INSTR,
+    NOW_AFTER,
+    OTHER_INSTR,
+    OUTSIDER,
+    P1,
+    S1,
+    S2,
+    S3,
+    profile,
+    published_tsr,
+    tsr_response,
+)
+from tests.assignments_support import TA1 as TA_ON
 from tests.fake_supabase import FakeSupabase
 
-INSTR, OTHER_INSTR = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"
-TA_ON, TA_OFF = "00000000-0000-4000-8000-0000000000b1", "00000000-0000-4000-8000-0000000000b2"
-S1, S2, S3, OUTSIDER = (
-    "00000000-0000-4000-8000-000000000001",
-    "00000000-0000-4000-8000-000000000002",
-    "00000000-0000-4000-8000-000000000003",
-    "00000000-0000-4000-8000-000000000009",
-)
+TA_OFF = "00000000-0000-4000-8000-0000000000b2"
 S_OTHER = "00000000-0000-4000-8000-000000000004"  # a student of OTHER_CLASS
 S_FLAGGED = "00000000-0000-4000-8000-000000000005"  # enrolled only by the test that needs it
-CLASS, OTHER_CLASS = "00000000-0000-4000-8000-0000000000c1", "00000000-0000-4000-8000-0000000000c2"
+OTHER_CLASS = "00000000-0000-4000-8000-0000000000c2"
 MISSING_CLASS = "00000000-0000-4000-8000-0000000000cf"
-SCHOOL = "00000000-0000-4000-8000-0000000000f1"  # CLASS's school, on UTC-8 all year
-P1 = "00000000-0000-4000-8000-0000000000d1"
-A_TSR, A_DRAFT, A_FB, A_OTHER = (
-    "00000000-0000-4000-8000-0000000000e1",
-    "00000000-0000-4000-8000-0000000000e2",
-    "00000000-0000-4000-8000-0000000000e3",
-    "00000000-0000-4000-8000-0000000000e4",
-)
+A_OTHER = "00000000-0000-4000-8000-0000000000e4"
 MISSING_ASSIGNMENT = "00000000-0000-4000-8000-0000000000ef"
 
-NOW_AFTER = dt.datetime(2026, 1, 10, 12, 0, tzinfo=dt.UTC)  # after A_TSR's deadline
 LATE = dt.datetime(2026, 1, 12, 8, 0, tzinfo=dt.UTC)  # a late window three days past it
 EARLIER = LATE - dt.timedelta(days=1)  # a shorter window, still after the deadline
-
-
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
-
-def _profile(uid: str, first: str, role: str = "student") -> dict:
-    return {
-        "id": uid,
-        "email": f"{uid}@ucsc.edu",
-        "first_name": first,
-        "last_name": "X",
-        "role": role,
-    }
 
 
 def _enrollment(class_id: str, uid: str, role: str = "student", *, can_extend: bool = False):
@@ -87,27 +74,25 @@ def _assignment(aid: str, class_id: str, title: str, kind: str, status: str) -> 
 
 
 @pytest.fixture
-def db(monkeypatch):
+def db(monkeypatch, fixed_school):
     """INSTR teaches CLASS, at a school whose zone is UTC-8 all year (``Etc/GMT+8``). TA_ON may open
     late windows there, TA_OFF may not; S1, S2 and S3 are its students, and S1 has submitted A_TSR.
     TA_ON is also a TA without the permission in OTHER_CLASS, which OTHER_INSTR teaches and S_OTHER
     is a student of. OUTSIDER is enrolled nowhere."""
-    school = {"id": SCHOOL, "name": "Test U", "timezone": "Etc/GMT+8", "email_domains": []}
-    monkeypatch.setattr(institutions, "_cache", (float("inf"), [school]))
     fake = FakeSupabase(
         profiles=[
-            _profile(INSTR, "Ina", "instructor"),
-            _profile(OTHER_INSTR, "Ivo", "instructor"),
-            _profile(TA_ON, "Tara"),
-            _profile(TA_OFF, "Theo"),
-            _profile(S1, "Sam"),
-            _profile(S2, "Sara"),
-            _profile(S3, "Sid"),
-            _profile(S_OTHER, "Sol"),
-            _profile(OUTSIDER, "Oz"),
+            profile(INSTR, "Ina", "instructor"),
+            profile(OTHER_INSTR, "Ivo", "instructor"),
+            profile(TA_ON, "Tara"),
+            profile(TA_OFF, "Theo"),
+            profile(S1, "Sam"),
+            profile(S2, "Sara"),
+            profile(S3, "Sid"),
+            profile(S_OTHER, "Sol"),
+            profile(OUTSIDER, "Oz"),
         ],
         classes=[
-            {"id": CLASS, "created_by": INSTR, "institution_id": SCHOOL},
+            {"id": CLASS, "created_by": INSTR, "institution_id": fixed_school["id"]},
             {"id": OTHER_CLASS, "created_by": OTHER_INSTR},
         ],
         class_enrollments=[
@@ -121,42 +106,18 @@ def db(monkeypatch):
         ],
         projects=[{"id": P1, "class_id": CLASS, "name": "Alpha", "assigned_ta_id": TA_ON}],
         assignments=[
-            _assignment(A_TSR, CLASS, "TSR 1", "tsr", "publish"),
+            published_tsr(),
             _assignment(A_DRAFT, CLASS, "TSR 2", "tsr", "draft"),
             _assignment(A_FB, CLASS, "Feedback", "feedback", "publish"),
             _assignment(A_OTHER, OTHER_CLASS, "TSR 1", "tsr", "publish"),
         ],
-        TSRs=[
-            {
-                "id": "t-1",
-                "assignment_id": A_TSR,
-                "project_id": P1,
-                "evaluator_id": S1,
-                "evaluatee_id": S2,
-                "percent_contribution": 50,
-                "positive_feedback": "p",
-                "constructive_feedback": None,
-                "scrum_master_tickets": None,
-                "scrum_master_assessment": None,
-                "scrum_master_notes": None,
-                "created_at": "2026-01-05T00:00:00+00:00",
-                "updated_at": "2026-01-05T00:00:00+00:00",
-            }
-        ],
+        TSRs=[tsr_response("t-1", "2026-01-05T00:00:00+00:00")],
         project_review_tas=[],
         events=[],
         notifications=[],
     )
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
     return fake
-
-
-@pytest.fixture
-def clock(monkeypatch):
-    def set_now(value):
-        monkeypatch.setattr(deadlines, "now_utc", lambda: value)
-
-    return set_now
 
 
 # ------------------------------------------------------------- the permission
@@ -183,7 +144,7 @@ def test_demote_clears_the_late_window_permission(db):
 def test_late_window_access_for_the_instructor_and_a_permitted_ta(db):
     assert authz.require_late_window_access(db, INSTR, CLASS)["id"] == CLASS
     assert authz.require_late_window_access(db, TA_ON, CLASS)["id"] == CLASS
-    assert db.executes == 4, _trace(db)  # class + enrollment, twice
+    assert db.executes == 4, db.trace()  # class + enrollment, twice
 
 
 @pytest.mark.parametrize("user", [TA_OFF, S1, OUTSIDER, OTHER_INSTR])
@@ -261,7 +222,7 @@ def test_shortening_the_window_is_recorded_and_tells_nobody(db, clock, shorten, 
         ("assignment_reopened", "2026-01-11T08:00:00+00:00")
     ]
     assert db.rows("notifications") == []
-    assert db.executes == executes, _trace(db)
+    assert db.executes == executes, db.trace()
 
 
 def test_a_window_with_nobody_left_to_tell_inserts_nothing(db, clock):
@@ -273,7 +234,7 @@ def test_a_window_with_nobody_left_to_tell_inserts_nothing(db, clock):
     assignments.set_late_window(TA_ON, A_TSR, LATE)
     assert db.rows("notifications") == []
     # assignment, class + enrollment, update, event, recipients (enrollments, TSR rows)
-    assert db.executes == 7, _trace(db)
+    assert db.executes == 7, db.trace()
 
 
 def test_a_failed_notice_never_fails_the_write(db, clock, monkeypatch):
@@ -303,7 +264,7 @@ def test_a_permitted_ta_sets_the_window_and_students_are_told(db, clock):
     }
     assert sorted(r["user_id"] for r in db.rows("notifications")) == sorted([S2, S3])
     # assignment, class + enrollment, update, event, recipients (enrollments, TSR rows), insert
-    assert db.executes == 8, _trace(db)
+    assert db.executes == 8, db.trace()
 
 
 def test_the_instructor_uses_the_same_route(db, clock):
@@ -399,7 +360,7 @@ def test_resending_the_current_window_writes_nothing(db, clock):
     row = assignments.set_late_window(TA_ON, A_TSR, LATE)
     assert row["accept_until"] == "2026-01-12T08:00:00+00:00"
     assert db.rows("events") == [] and db.rows("notifications") == []
-    assert db.executes == 3, _trace(db)  # assignment, class + enrollment
+    assert db.executes == 3, db.trace()  # assignment, class + enrollment
 
 
 def test_removing_notifies_nobody(db, clock):
@@ -411,13 +372,13 @@ def test_removing_notifies_nobody(db, clock):
         ("late_window_removed", {"assignment_id": A_TSR})
     ]
     assert db.rows("notifications") == []
-    assert db.executes == 5, _trace(db)  # assignment, class + enrollment, update, event
+    assert db.executes == 5, db.trace()  # assignment, class + enrollment, update, event
 
 
 def test_removing_an_absent_window_writes_nothing(db, clock):
     clock(NOW_AFTER)
     assignments.set_late_window(INSTR, A_TSR, None)
-    assert db.rows("events") == [] and db.executes == 3, _trace(db)
+    assert db.rows("events") == [] and db.executes == 3, db.trace()
 
 
 def test_set_late_window_on_a_missing_assignment_is_404(db, clock):
@@ -454,7 +415,7 @@ def test_the_instructor_grants_and_withdraws_the_permission(db):
         e for e in db.rows("class_enrollments") if e["user_id"] == TA_OFF and e["class_id"] == CLASS
     )
     assert row["can_extend_deadlines"] is True
-    assert db.executes == 3, _trace(db)  # class + enrollment, update
+    assert db.executes == 3, db.trace()  # class + enrollment, update
     tas.set_ta_late_window_permission(INSTR, CLASS, TA_OFF, False)
     assert row["can_extend_deadlines"] is False
 
@@ -510,7 +471,7 @@ def test_late_windows_opened_counts_this_tas_windows_in_this_class(db):
     tas_ = {t["id"]: t for t in tas.list_class_tas(INSTR, CLASS)}
     assert (tas_[TA_ON]["can_extend_deadlines"], tas_[TA_ON]["late_windows_opened"]) == (True, 2)
     assert (tas_[TA_OFF]["can_extend_deadlines"], tas_[TA_OFF]["late_windows_opened"]) == (False, 0)
-    assert db.executes == 5, _trace(db)  # class + enrollments; profiles + projects + events
+    assert db.executes == 5, db.trace()  # class + enrollments; profiles + projects + events
 
 
 def test_review_targets_carry_the_flag_and_the_window(db):

@@ -72,7 +72,8 @@ export const ConversationsProvider: React.FC<{ children: ReactNode }> = ({ child
       })
       .catch((err: unknown) => {
         if (cancelled.current || seq !== requestSeq.current) return;
-        // Silent on poll: stale data > intrusive error.
+        // Whatever is loaded stays: ConversationList shows the error (with a retry) only when
+        // nothing is.
         setError((err as Error).message);
         setLoading(false);
       });
@@ -89,8 +90,8 @@ export const ConversationsProvider: React.FC<{ children: ReactNode }> = ({ child
     if (!userId) return;
     authorizeRealtime();
     refetch();
-    // No column filter: the B1 migration's participant RLS SELECT policy on
-    // `messages` scopes delivery to rows this user can see server-side.
+    // No column filter: the RLS policy messages_select_participant on `messages`
+    // scopes delivery to rows this user can see server-side.
     const channel = supabase
       .channel(`inbox:${userId}`)
       .on(

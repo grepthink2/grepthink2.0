@@ -11,7 +11,7 @@ import type {
 import AssignSummaryBar from './AssignSummaryBar';
 import StudentsPanel from './StudentsPanel';
 import ProjectAssignmentPanel from './ProjectAssignmentPanel';
-import type { AssignProject, ProjectPreference, Student } from './assignTypes';
+import { summarizeSeats, type AssignProject, type ProjectPreference, type Student } from './assignTypes';
 import { buildWorkWithGroups, compareStudentDisplayName } from './workWithGroups';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import './Assign.scss';
@@ -143,8 +143,9 @@ function toStudent(
     previousProjectName: row.previous_project_name ?? undefined,
     takingCS115C:        Boolean(row.taking_115c),
     preferences,
-    // Each student's "I want to work with" list becomes the directed
-    // teammate edges that drive the nested-tree layout in StudentsPanel.
+    // The students this student asked to work with. buildWorkWithGroups joins
+    // these into undirected clusters led by the alphabetically first member,
+    // which drive the nested layout in StudentsPanel.
     teammateIds: row.work_with.map((p) => p.user_id),
   };
 }
@@ -349,19 +350,7 @@ const Assign: React.FC = () => {
     return map;
   }, [assignmentRows, projectsById]);
 
-  const availableSeats = useMemo(
-    () =>
-      projects.reduce(
-        (sum, p) => sum + Math.max(p.totalSeats - p.seatsTaken, 0),
-        0,
-      ),
-    [projects],
-  );
-
-  const projectsRemaining = useMemo(
-    () => projects.filter((p) => p.seatsTaken < p.totalSeats).length,
-    [projects],
-  );
+  const seatSummary = useMemo(() => summarizeSeats(projects), [projects]);
 
   const studentsUnassigned = students.length - assignedStudentIds.size;
 
@@ -522,12 +511,7 @@ const Assign: React.FC = () => {
       )}
 
       <AssignSummaryBar
-        summary={{
-          studentsUnassigned,
-          availableSeats,
-          projectsRemaining,
-          projectsTotal: projects.length,
-        }}
+        summary={{ studentsUnassigned, ...seatSummary }}
       />
 
       {loading ? (

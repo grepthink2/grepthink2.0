@@ -14,9 +14,10 @@ from app.config import settings
 from app.main import app
 from app.mcp import controller as mcp_controller
 from app.mcp.server import mcp_endpoint
+from app.scrum.controller import MOVE_IN_STORIES
 from tests.conftest import header_for, make_token
+from tests.mcp_support import SPRINT_DONE, mcp_db
 from tests.scrum_support import PID, UID, scrum_db
-from tests.test_mcp_controller import SPRINT_DONE, _db
 
 HEADERS = {
     "Accept": "application/json, text/event-stream",
@@ -41,7 +42,7 @@ def _rpc(client: TestClient, method: str, params: dict | None = None, *, token: 
 
 @pytest.fixture(autouse=True)
 def _board(monkeypatch):
-    return _db(monkeypatch)
+    return mcp_db(monkeypatch)
 
 
 def _app_token(sub: str = UID) -> str:
@@ -112,6 +113,17 @@ def test_app_token_lists_the_three_tools(mcp_client):
     assert "existing[].acceptance_criteria" in tools["get_board_context"]["description"]
 
 
+def test_the_descriptions_give_the_numbers_the_controller_enforces(mcp_client):
+    r = _rpc(mcp_client, "tools/list", token=_app_token())
+
+    tools = {t["name"]: t for t in r.json()["result"]["tools"]}
+    board = " ".join(tools["get_board_context"]["description"].split())
+    assert f"for one person in at most {mcp_controller.HOURS_MAX} hours" in board
+    assert f"true while the board holds {MOVE_IN_STORIES} or fewer stories" in board
+    # course_code joins the class: it is not sent, nor named as a way to tell projects apart.
+    assert "course_code" not in tools["list_my_projects"]["description"]
+
+
 def test_a_get_for_a_message_stream_is_refused(mcp_client):
     # The MCP app would answer a GET with a stream that never ends.
     r = mcp_client.get(
@@ -154,16 +166,17 @@ def test_a_listen_stream_is_not_served(mcp_client):
 
 
 def test_list_my_projects_tool(mcp_client, monkeypatch):
-    _db(monkeypatch)
+    mcp_db(monkeypatch)
 
     result = _call(mcp_client, "list_my_projects", {}, token=_app_token())
 
     assert not result.get("isError")
     assert result["structuredContent"]["result"][0]["project_id"] == PID
+    assert "course_code" not in result["structuredContent"]["result"][0]
 
 
 def test_fill_board_unconfirmed_is_a_tool_error(mcp_client, monkeypatch):
-    fake = _db(monkeypatch)
+    fake = mcp_db(monkeypatch)
 
     result = _call(
         mcp_client,
@@ -180,7 +193,7 @@ def test_fill_board_unconfirmed_is_a_tool_error(mcp_client, monkeypatch):
 def test_fill_board_by_staff_is_a_tool_error(mcp_client, monkeypatch):
     from tests.scrum_support import TA
 
-    _db(monkeypatch)
+    mcp_db(monkeypatch)
 
     result = _call(
         mcp_client,
@@ -194,7 +207,7 @@ def test_fill_board_by_staff_is_a_tool_error(mcp_client, monkeypatch):
 
 
 def test_fill_board_writes_and_returns_keys(mcp_client, monkeypatch):
-    fake = _db(monkeypatch)
+    fake = mcp_db(monkeypatch)
 
     result = _call(
         mcp_client,
@@ -215,12 +228,12 @@ def test_fill_board_writes_and_returns_keys(mcp_client, monkeypatch):
 
 
 def test_fill_board_takes_a_status_and_a_done_day(mcp_client, monkeypatch):
-    fake = _db(monkeypatch)
+    fake = mcp_db(monkeypatch)
     # The app's own token check reads the real clock, so only the board's "today" is pinned, at a
     # school that keeps UTC-8 all year (an ``Etc/GMT`` name inverts the sign).
     school = ZoneInfo("Etc/GMT+8")
     monkeypatch.setattr(mcp_controller, "institution_timezone", lambda _institution_id: school)
-    monkeypatch.setattr(mcp_controller, "_today", lambda zone: date(2026, 10, 27))
+    monkeypatch.setattr(mcp_controller, "school_today", lambda zone: date(2026, 10, 27))
     task = {"title": "Form", "points": 3, "status": "done", "done_on": "2026-10-14"}
 
     result = _call(
@@ -241,7 +254,7 @@ def test_fill_board_takes_a_status_and_a_done_day(mcp_client, monkeypatch):
 
 
 def test_a_status_the_board_has_not_is_a_tool_error(mcp_client, monkeypatch):
-    fake = _db(monkeypatch)
+    fake = mcp_db(monkeypatch)
 
     result = _call(
         mcp_client,
@@ -305,7 +318,7 @@ def test_the_board_and_its_summary_say_whether_the_connector_is_ready(monkeypatc
 
 
 def test_a_project_name_instead_of_an_id_is_a_readable_tool_error(mcp_client, monkeypatch):
-    _db(monkeypatch)
+    mcp_db(monkeypatch)
 
     result = _call(mcp_client, "get_board_context", {"project_id": "Trailhead"}, token=_app_token())
 

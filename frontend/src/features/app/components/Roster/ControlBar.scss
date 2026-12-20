@@ -18,28 +18,28 @@
   &__search-icon {
     position: absolute;
     left: 10px;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     pointer-events: none;
   }
 
   &__search-input {
     width: 100%;
     padding: 8px 12px 8px 34px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-family: $primary-font;
     font-size: $font-size-base;
-    color: $text-primary;
-    background: $white;
+    color: var(--gt-text-primary);
+    background: var(--gt-surface);
     outline: none;
     @include gt-transition(border-color);
 
     &:focus {
-      border-color: $primary-color;
+      border-color: var(--gt-primary);
     }
 
     &::placeholder {
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
   }
 
@@ -53,28 +53,28 @@
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-family: $primary-font;
     font-size: $font-size-base;
-    color: $text-primary;
-    background: $white;
+    color: var(--gt-text-primary);
+    background: var(--gt-surface);
     cursor: pointer;
     white-space: nowrap;
     @include gt-transition(border-color);
     outline: none;
 
     &:hover {
-      border-color: darken($border-color, 10%);
+      border-color: var(--gt-border-strong);
     }
 
     &--open {
-      border-color: $primary-color;
+      border-color: var(--gt-primary);
     }
   }
 
   &__filter-chevron {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     @include gt-transition(transform);
     flex-shrink: 0;
 
@@ -88,11 +88,12 @@
     top: calc(100% + 4px);
     left: 0;
     min-width: 220px;
-    background: $white;
-    border: 1px solid $border-color;
+    background: var(--gt-surface-raised);
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
-    // Navy-tinted shadow color (16,24,40, not neutral black); left as-is —
-    // see the identical value in RosterList.scss.
+    // Navy-tinted shadow color (16,24,40, not neutral black): bespoke, with no
+    // --gt-shadow-* of the same value, so left as raw rgba — see the matching
+    // value in RosterList.scss.
     box-shadow: 0 8px 24px rgba(16, 24, 40, 0.1);
     z-index: $z-index-dropdown;
     padding: 4px;
@@ -111,24 +112,24 @@
     background: transparent;
     font-family: $primary-font;
     font-size: $font-size-base;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
     text-align: left;
     @include gt-transition(background-color);
 
     &:hover {
-      background: $background;
+      background: var(--gt-fill-quiet);
     }
 
     &--active {
-      color: $primary-color;
+      color: var(--gt-primary-text);
       font-weight: $font-weight-medium;
     }
   }
 
   &__filter-check {
     font-size: $font-size-sm;
-    color: $primary-color;
+    color: var(--gt-primary-text);
     width: 14px;
     flex-shrink: 0;
   }
@@ -148,11 +149,11 @@
     white-space: nowrap;
 
     &--invite {
-      background-color: $primary-color;
-      color: $white;
+      background-color: var(--gt-primary);
+      color: var(--gt-on-primary);
 
       &:hover:not(:disabled) {
-        background-color: $primary-hover;
+        background-color: var(--gt-primary-hover);
       }
 
       &:disabled {
@@ -162,22 +163,22 @@
     }
 
     &--upload {
-      background-color: $white;
-      color: $text-secondary;
-      border-color: $border-color;
+      background-color: var(--gt-surface);
+      color: var(--gt-text-secondary);
+      border-color: var(--gt-border);
 
       &:hover {
-        background-color: $background;
+        background-color: var(--gt-fill-quiet);
       }
     }
 
     &--timeline {
-      background-color: $white;
-      color: $text-secondary;
-      border-color: $border-color;
+      background-color: var(--gt-surface);
+      color: var(--gt-text-secondary);
+      border-color: var(--gt-border);
 
       &:hover {
-        background-color: $background;
+        background-color: var(--gt-fill-quiet);
       }
     }
   }
@@ -189,7 +190,9 @@
     min-width: 20px;
     height: 20px;
     padding: 0 5px;
-    background-color: rgba($white, 0.25);
+    // Sits on the green invite button, a step lighter than it in both themes: in dark the count is
+    // dark ink, which a tint of its own colour would hide.
+    background-color: color-mix(in srgb, var(--gt-on-fill) 25%, transparent);
     border-radius: 10px;
     font-size: $font-size-sm;
     font-weight: $font-weight-semibold;

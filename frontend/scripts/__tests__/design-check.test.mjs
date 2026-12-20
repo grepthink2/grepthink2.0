@@ -138,6 +138,20 @@ describe('checkTree', () => {
     ]);
   });
 
+  it('checks colour overrides and needs a dark declaration for each dark token', async () => {
+    expect(await check(tokensWith((tokens) => {
+      tokens.color.themes.push({ id: 'dark', name: 'Dark' });
+      tokens.color.tokens[0].value = { light: '#ffffff', dark: '#000000' };
+    }))).toEqual([]);
+    expect(await check(tokensWith((tokens) => {
+      tokens.color.themes.push({ id: 'dark', name: 'Dark' });
+      tokens.color.tokens[0].value = { light: '#ffffff', dark: '{missing}' };
+    }))).toEqual(['tokens.json: colour gt-a aliases missing, which is not a colour token']);
+    expect(await check((root) => appendFileSync(join(root, 'src/styles/tokens/colors.css'), '[data-theme="dark"] { --gt-a: #000; }\n'))).toEqual([
+      '--gt-a (styles/tokens/colors.css) has no dark declaration in tokens.css or bundle.css',
+    ]);
+  });
+
   it('needs the brand book to list the icons and give the fonts link, within 200 KB', async () => {
     expect(await check((root) => write(root, 'project/README.md', README.replace('`Trash2`', 'none')))).toEqual(['README.md does not list the icons Trash2']);
     expect(await check((root) => write(root, 'project/README.md', `${README}<!-- icons -->\n`))).toEqual(['README.md still holds the <!-- icons --> line']);
@@ -236,11 +250,13 @@ describe('checkTree', () => {
       'missing components/Button/preview.html',
     ]);
     expect(await check((root) => write(root, 'project/components/Button/preview.html', previewHtml('null')))).toEqual([
-      'components/Button/preview.html: #ds-preview is empty',
+      'components/Button/preview.html: light: #ds-preview is empty',
+      'components/Button/preview.html: dark: #ds-preview is empty',
     ]);
     const expectsDialog = PREVIEW_SOURCE(`{ group: 'Primitives', height: 120, expects: '[role="dialog"]' }`);
     expect(await check((root) => write(root, 'src/components/Button/Button.preview.tsx', expectsDialog))).toEqual([
-      'components/Button/preview.html: nothing in the document matches [role="dialog"]',
+      'components/Button/preview.html: light: nothing in the document matches [role="dialog"]',
+      'components/Button/preview.html: dark: nothing in the document matches [role="dialog"]',
     ]);
   });
 

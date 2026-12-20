@@ -1,6 +1,11 @@
-"""Request/response layer for the scrum board feature (filled in by Tasks B4-B10)."""
+"""Request/response layer for the scrum board.
+
+Refreshing PR states and AI drafts are limited per signed-in user (``_scrum_rate_key``): a refresh
+asks GitHub or GitLab for the state of the board's stale PRs, and a draft calls the AI provider.
+"""
 
 from fastapi import Depends, Request, Response, status
+from slowapi.util import get_remote_address
 
 from app.dependencies import require_user
 from app.limiter import limiter
@@ -38,6 +43,19 @@ from app.scrum.models import (
     UpdateStoryRequest,
     UpdateTaskRequest,
 )
+
+
+def _caller(request: Request, user_id: str = Depends(require_user)) -> str:
+    """The signed-in user, also kept on the request as its rate-limit key."""
+    request.state.scrum_rate_key = user_id
+    return user_id
+
+
+def _scrum_rate_key(request: Request) -> str:
+    """A limited request's bucket: the signed-in user's own. On Vercel every request arrives from the
+    proxy's address, so a limit keyed by address would be one bucket for everybody; the address is only
+    a fallback (the limit is checked after ``_caller`` has run)."""
+    return getattr(request.state, "scrum_rate_key", None) or get_remote_address(request)
 
 
 def _task_out(row: dict) -> TaskOut:
@@ -229,16 +247,16 @@ def create_task_comment(
     return CommentOut(**row)
 
 
-@limiter.limit("10/minute")
+@limiter.limit("10/minute", key_func=_scrum_rate_key)
 def refresh_pr_states(
-    request: Request, project_id: str, user_id: str = Depends(require_user)
+    request: Request, project_id: str, user_id: str = Depends(_caller)
 ) -> PrRefreshResponse:
     return PrRefreshResponse(**controller.refresh_pr_states(project_id=project_id, user_id=user_id))
 
 
-@limiter.limit("5/minute")
+@limiter.limit("5/minute", key_func=_scrum_rate_key)
 def ai_draft(
-    request: Request, project_id: str, body: AiDraftRequest, user_id: str = Depends(require_user)
+    request: Request, project_id: str, body: AiDraftRequest, user_id: str = Depends(_caller)
 ) -> AiDraftResponse:
     out = controller.ai_draft(
         project_id=project_id,

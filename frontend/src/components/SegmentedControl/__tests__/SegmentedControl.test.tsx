@@ -200,7 +200,7 @@ describe('SegmentedControl', () => {
     render(<Unit />);
     const [track] = cssRules('.gt-segmented');
     expect(track.getPropertyValue('display')).toBe('inline-flex');
-    expect(track.getPropertyValue('background')).toBe('var(--gt-gray-100)');
+    expect(track.getPropertyValue('background')).toBe('var(--gt-fill-quiet)');
     expect(track.getPropertyValue('box-sizing')).toBe('border-box');
     const [option] = cssRules('.gt-segmented__option');
     expect(option.getPropertyValue('box-sizing')).toBe('border-box');
@@ -213,7 +213,7 @@ describe('SegmentedControl', () => {
     expect(cssRules('.gt-segmented--md .gt-segmented__option')[0].getPropertyValue('font-size')).toBe('0.8125rem');
     const [active] = cssRules('.gt-segmented__option--active');
     expect(active.getPropertyValue('font-weight')).toBe('var(--gt-weight-semibold)');
-    expect(active.getPropertyValue('background')).toBe('var(--gt-surface)');
+    expect(active.getPropertyValue('background')).toBe('var(--gt-fill-selected)');
     expect(cssRules('.gt-segmented__option:disabled')[0].getPropertyValue('opacity')).toBe('var(--gt-opacity-disabled)');
     expect(cssRules('.gt-segmented__option:focus-visible')[0].getPropertyValue('box-shadow')).toBe('var(--gt-focus-ring)');
     expect(cssRules('.gt-segmented__option', 'prefers-reduced-motion')[0].getPropertyValue('transition')).toBe('none');

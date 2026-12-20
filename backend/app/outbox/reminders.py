@@ -310,14 +310,13 @@ def _owed(client, windows: list[Window]) -> list[tuple[Window, str, str | None]]
     if tsr:
         tsr_classes = sorted({w.class_id for w in tsr})
         tsr_ids = sorted({w.assignment_id for w in tsr})
-        jobs["teams"] = lambda: (
-            (
+        jobs["teams"] = lambda: paged(
+            lambda count: (
                 client.table("projects")
-                .select("id, name, class_id, project_members(user_id)")
+                .select("id, name, class_id, project_members(user_id)", count=count)
                 .in_("class_id", tsr_classes)
-                .execute()
-            ).data
-            or []
+                .order("id")
+            )
         )
         jobs["tsrs"] = lambda: paged(
             lambda count: (
@@ -429,20 +428,19 @@ def _addresses(client, user_ids: list[str]) -> dict[str, str]:
 
 def _candidates(client, now: datetime) -> list[dict]:
     """The published assignments with a deadline or a late window closing in the next
-    ``HORIZON``: two reads side by side."""
+    ``HORIZON``: two reads side by side, each paged (they span every class)."""
     lo, hi = (now + MIN_NOTICE).isoformat(), (now + HORIZON).isoformat()
 
     def closing(column: str):
-        return lambda: (
-            (
+        return lambda: paged(
+            lambda count: (
                 client.table("assignments")
-                .select(_ASSIGNMENT_COLUMNS)
+                .select(_ASSIGNMENT_COLUMNS, count=count)
                 .eq("status", "publish")
                 .gte(column, lo)
                 .lte(column, hi)
-                .execute()
-            ).data
-            or []
+                .order("id")
+            )
         )
 
     reads = fan_out({"due": closing("due_at"), "late": closing("accept_until")})

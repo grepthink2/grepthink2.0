@@ -21,10 +21,10 @@ A list of actions or choices shown in a Popover from a button, with dense rows, 
 ## Props that matter
 
 - `ariaLabel`, required: the menu's name.
-- `onClose`: Esc in the menu calls it. A chosen row does not close the menu: close it in the row's `onSelect` when it should.
+- `onClose`: the menu never calls it. Esc goes to the `Popover` around the menu, which takes the key first and calls its own `onClose`, so put what closing should do (refocusing the trigger, say) there. A chosen row does not close the menu either: close it in the row's `onSelect` when it should.
 - `autoFocus`: focuses the first row as it opens, right for a menu opened from a button; `'checked'` focuses the chosen row of a single-choice menu. The preview leaves it off so the card does not take focus.
 
-Rows are 32px (44px on phones). The arrow keys, Home and End move, Enter activates, and Esc closes. Put it in a `Popover` with `padded={false}`.
+Rows are 32px (44px on phones). The arrow keys, Home and End move, Enter activates, and Esc closes the Popover. Put it in a `Popover` with `padded={false}`.
 
 ## The consumer supplies
 
@@ -62,3 +62,9 @@ A labelled run of rows (the profile menu's "School"): the caps label names the g
 ## MenuSeparator
 
 A thin rule between groups of rows: `<MenuSeparator />`.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

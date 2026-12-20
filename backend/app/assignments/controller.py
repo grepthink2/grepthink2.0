@@ -40,7 +40,7 @@ WINDOW_COLUMNS = "open_date, due_at, accept_until"
 
 
 def _require_window_open(assignment: dict, institution_id) -> None:
-    """403 unless now is inside the assignment's submission window (spec §5).
+    """403 unless now is inside the assignment's submission window.
 
     The window opens at the start of ``open_date`` in the school's zone and closes at
     ``accept_until`` when set, else at ``due_at``. An assignment without those bounds never
@@ -523,13 +523,7 @@ def update_assignment(
         if status is not None:
             updates["status"] = status
         if assignment_type is not None:
-            normalized_type = assignment_type.strip().lower()
-            if normalized_type not in ALLOWED_ASSIGNMENT_TYPES:
-                raise HTTPException(
-                    status_code=400,
-                    detail="assignment_type must be one of: tsr, interest_form, feedback",
-                )
-            updates["assignment_type"] = normalized_type
+            updates["assignment_type"] = assignment_type
 
         if updates:
             effective_open = open_date or (
@@ -562,11 +556,7 @@ def update_assignment(
                     institution_id=cls.get("institution_id"),
                 )
 
-        effective_type = (
-            assignment_type.strip().lower()
-            if assignment_type
-            else assignment.get("assignment_type")
-        )
+        effective_type = assignment_type or assignment.get("assignment_type")
         if effective_type == "tsr":
             assignment["tsrs"] = _fetch_tsr_entries(client, str(assignment_id))
 
@@ -1159,11 +1149,12 @@ def get_tsr_responses_about_user(
     evaluatee_id: UUID,
 ) -> list:
     """
-    Return all TSR responses about a specific user (evaluatee) for an assignment.
+    Return the TSR responses about a specific user (evaluatee) for an assignment: the latest
+    row per (evaluator, project), as the instructor's overview shows them.
 
     Instructor only. The requester must be the class instructor for the assignment's class.
 
-    Each entry is in the same shape as _fetch_tsr_entries (tsr_id, evaluator_id,
+    Each entry is in the same shape as _fetch_tsr_entries (tsr_id, evaluator_id, project_id,
     evaluator_name, evaluatee_name, percent_contribution, positive_feedback,
     plus optional constructive_feedback and Scrum Master fields).
     """
@@ -1186,16 +1177,12 @@ def get_tsr_responses_about_user(
 
         tsr_result = (
             client.table("TSRs")
-            .select(
-                "id, evaluator_id, evaluatee_id, percent_contribution, "
-                "positive_feedback, constructive_feedback, scrum_master_tickets, "
-                "scrum_master_assessment, scrum_master_notes, created_at, updated_at"
-            )
+            .select(_TSR_COLUMNS)
             .eq("assignment_id", str(assignment_id))
             .eq("evaluatee_id", str(evaluatee_id))
             .execute()
         )
-        rows = tsr_result.data or []
+        rows = _latest_tsr_rows(tsr_result.data or [])
         if not rows:
             return []
 

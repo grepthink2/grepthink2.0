@@ -15,18 +15,18 @@
   @include gt-transition(background-color, opacity);
 
   &--primary {
-    background-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    color: var(--gt-on-primary);
 
-    &:hover:not(:disabled) { background-color: $primary-hover; }
+    &:hover:not(:disabled) { background-color: var(--gt-primary-hover); }
     &:disabled { opacity: 0.45; cursor: not-allowed; }
   }
 
   &--secondary {
-    background-color: $background;
-    color: $text-secondary;
+    background-color: var(--gt-fill-quiet);
+    color: var(--gt-text-secondary);
 
-    &:hover:not(:disabled) { background-color: $border-color; }
+    &:hover:not(:disabled) { background-color: var(--gt-border); }
   }
 }
 
@@ -38,7 +38,7 @@
 
 // ── Single unified white container ───────────────────────────────────────────
 .if-shell {
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   overflow: visible;
@@ -61,7 +61,7 @@
   margin: 0 0 6px;
   font-size: 1.35rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -71,7 +71,7 @@
 .if-section__subtitle {
   margin: 0;
   font-size: $font-size-base;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   line-height: 1.5;
 }
 
@@ -82,7 +82,7 @@
 }
 
 .if-required {
-  color: $error-color;
+  color: var(--gt-error-text);
   font-weight: $font-weight-semibold;
 }
 
@@ -107,32 +107,32 @@
 .if-label {
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .if-label--optional {
   font-weight: $font-weight-normal;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 // ── Text inputs ───────────────────────────────────────────────────────────────
 .if-input {
   width: 100%;
   padding: 9px 13px;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   font-family: $primary-font;
   font-size: $font-size-base;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   outline: none;
   box-sizing: border-box;
   @include gt-transition(border-color, box-shadow);
 
-  &::placeholder { color: $text-tertiary; }
+  &::placeholder { color: var(--gt-text-tertiary); }
 
   &:focus {
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
     box-shadow: 0 0 0 3px var(--gt-primary-soft);
   }
 
@@ -147,7 +147,7 @@
     left: 12px;
     top: 50%;
     transform: translateY(-50%);
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     pointer-events: none;
   }
 }
@@ -156,28 +156,28 @@
 .if-textarea {
   width: 100%;
   padding: 9px 13px;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   font-family: $primary-font;
   font-size: $font-size-base;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   resize: vertical;
   outline: none;
   box-sizing: border-box;
   @include gt-transition(border-color, box-shadow);
   line-height: 1.5;
 
-  &::placeholder { color: $text-tertiary; }
+  &::placeholder { color: var(--gt-text-tertiary); }
 
   &:focus {
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
     box-shadow: 0 0 0 3px var(--gt-primary-soft);
   }
 
   &:disabled {
-    background-color: $background;
-    color: $text-tertiary;
+    background-color: var(--gt-canvas);
+    color: var(--gt-text-tertiary);
     cursor: not-allowed;
   }
 
@@ -190,23 +190,23 @@
   align-items: center;
   gap: $spacing-sm;
   padding: 9px 13px;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   cursor: text;
   @include gt-transition(border-color, box-shadow);
 
-  &:hover:not(.if-slot__trigger--disabled) { border-color: darken($border-color, 15%); }
+  &:hover:not(.if-slot__trigger--disabled) { border-color: var(--gt-border-strong); }
 
   &--open {
-    border-color: $border-color;
+    border-color: var(--gt-border);
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
     box-shadow: none;
   }
 
   &--disabled {
-    background: $background;
+    background: var(--gt-canvas);
     cursor: not-allowed;
   }
 }
@@ -217,15 +217,15 @@
   background: transparent;
   font-family: $primary-font;
   font-size: $font-size-base;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   outline: none;
 
-  &::placeholder { color: $text-tertiary; }
-  &:disabled { cursor: not-allowed; color: $text-tertiary; }
+  &::placeholder { color: var(--gt-text-tertiary); }
+  &:disabled { cursor: not-allowed; color: var(--gt-text-tertiary); }
 }
 
 .if-chevron {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   flex-shrink: 0;
   @include gt-transition(transform);
 
@@ -240,8 +240,8 @@
   top: 100%;
   left: 0;
   right: 0;
-  background: $white;
-  border: 1px solid $border-color;
+  background: var(--gt-surface-raised);
+  border: 1px solid var(--gt-border);
   border-top: none;
   border-bottom-left-radius: $border-radius-sm;
   border-bottom-right-radius: $border-radius-sm;
@@ -253,7 +253,7 @@
   &__empty {
     padding: $spacing-md;
     font-size: $font-size-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     text-align: center;
   }
 
@@ -264,7 +264,7 @@
     width: 100%;
     padding: 10px $spacing-md;
     border: none;
-    border-top: 1px solid $border-color;
+    border-top: 1px solid var(--gt-border);
     background: transparent;
     cursor: pointer;
     font-family: $primary-font;
@@ -272,24 +272,24 @@
     @include gt-transition(background-color);
 
     // hover (.05) / focus-visible (.08) form a deliberate 2-step highlight
-    // pair on this row; left as rgba on $primary-color rather than
+    // pair on this row; left as alpha blends of --gt-primary rather than
     // collapsed onto one --gt-primary-soft token, which would erase the
     // distinction between the two states.
     &:first-child { border-top: none; }
-    &:hover { background-color: rgba($primary-color, 0.05); }
+    &:hover { background-color: color-mix(in srgb, var(--gt-primary) 5%, transparent); }
     &:focus { outline: none; }
-    &:focus-visible { outline: none; background-color: rgba($primary-color, 0.08); }
+    &:focus-visible { outline: none; background-color: color-mix(in srgb, var(--gt-primary) 8%, transparent); }
   }
 
   &__name {
     font-size: $font-size-base;
     font-weight: $font-weight-medium;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__sub {
     font-size: $font-size-sm;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     margin-top: 2px;
   }
 }
@@ -336,7 +336,7 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
     top: calc(#{$rank-offset-top} + #{$rank-badge-height} / 2);
     height: calc(100% + #{$spacing-md});
     width: 1px;
-    background-color: $border-color;
+    background-color: var(--gt-border);
     z-index: 0;
     pointer-events: none;
   }
@@ -351,8 +351,8 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   height: $rank-badge-height;
   margin-top: $rank-offset-top;
   border-radius: $border-radius-lg;
-  background-color: $background;
-  color: $text-tertiary;
+  background-color: var(--gt-canvas);
+  color: var(--gt-text-tertiary);
   font-size: 0.75rem;
   font-weight: $font-weight-semibold;
   flex-shrink: 0;
@@ -362,22 +362,22 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   z-index: 2;
 
   .if-slot--filled & {
-    background-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    color: var(--gt-on-primary);
   }
 }
 
 // Slot card — the bordered container with picker + reasoning
 .if-slot__card {
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   @include gt-transition(border-color);
   overflow: visible;
   min-width: 0;
 
   .if-slot--filled & {
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
   }
 }
 
@@ -399,7 +399,7 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   .if-dropdown-list {
     left: 0;
     right: 0;
-    border-top: 1px solid $border-color;
+    border-top: 1px solid var(--gt-border);
     border-radius: 0 0 $border-radius-sm $border-radius-sm;
   }
 }
@@ -417,7 +417,7 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   flex: 1;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -432,25 +432,25 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   border: none;
   padding: 4px;
   cursor: pointer;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   border-radius: $border-radius-sm;
   flex-shrink: 0;
   @include gt-transition(color, background-color);
 
   &:hover {
-    color: $error-color;
+    color: var(--gt-error-text);
     background-color: var(--gt-error-soft);
   }
 }
 
 // Reasoning row inside the card
 .if-slot__body {
-  border-top: 1px solid $border-color;
+  border-top: 1px solid var(--gt-border);
   padding: $spacing-sm $spacing-md;
 
   .if-slot--filled & {
-    // .3 border has no clean token match; left as rgba on the scss var.
-    border-top-color: rgba($primary-color, 0.3);
+    // .3 border has no clean token match; left as an alpha blend of --gt-primary.
+    border-top-color: color-mix(in srgb, var(--gt-primary) 30%, transparent);
   }
 }
 
@@ -467,7 +467,7 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
 
   &:disabled {
     background: transparent;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 }
 
@@ -484,7 +484,7 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   gap: 5px;
   padding: 5px 8px 5px 11px;
   background-color: var(--gt-primary-soft);
-  color: $primary-color;
+  color: var(--gt-primary-text);
   border-radius: $border-radius-lg;
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;
@@ -497,7 +497,7 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
     border: none;
     padding: 2px;
     cursor: pointer;
-    color: $primary-color;
+    color: var(--gt-primary-text);
     border-radius: 50%;
     opacity: 0.65;
     @include gt-transition(opacity);
@@ -521,32 +521,32 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
 
 .if-toggle {
   padding: 9px 30px;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
+  background: var(--gt-surface);
   font-family: $primary-font;
   font-size: $font-size-base;
   font-weight: $font-weight-medium;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   cursor: pointer;
   @include gt-transition(background-color, border-color, color);
 
   &:hover:not(.if-toggle--active) {
-    border-color: $primary-color;
-    color: $primary-color;
+    border-color: var(--gt-primary);
+    color: var(--gt-primary-text);
   }
 
   &--active {
-    background-color: $primary-color;
-    border-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    border-color: var(--gt-primary);
+    color: var(--gt-on-primary);
   }
 }
 
 // ── Footer ───────────────────────────────────────────────────────────────────
 .if-footer {
   padding: $spacing-md $spacing-xl;
-  background: $white;
+  background: var(--gt-surface);
   border-bottom-left-radius: $border-radius-md;
   border-bottom-right-radius: $border-radius-md;
   display: flex;
@@ -562,7 +562,7 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
 
 .interest-form__error {
   font-size: $font-size-sm;
-  color: $error-color;
+  color: var(--gt-error-text);
   font-weight: $font-weight-medium;
   margin: 0;
 }
@@ -575,7 +575,7 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   justify-content: center;
   gap: $spacing-md;
   padding: $spacing-xxl $spacing-lg;
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   text-align: center;
@@ -589,7 +589,7 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   height: 64px;
   border-radius: 50%;
   background-color: var(--gt-primary-soft);
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-size: 2rem;
   font-weight: $font-weight-semibold;
 }
@@ -598,13 +598,13 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   margin: 0;
   font-size: 1.25rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .interest-form__submitted-sub {
   margin: 0;
   font-size: $font-size-base;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   max-width: 440px;
 }
 

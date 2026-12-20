@@ -25,3 +25,9 @@ It turns every 0.7s, and keeps turning, slower, under reduced motion. It takes t
 - Do let a busy Button show its own spinner: pass it `loading` and `loadingLabel`.
 - Do use a Skeleton instead when the layout of the coming content is known.
 - Don't cover a page that could render as Skeletons with one large spinner.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

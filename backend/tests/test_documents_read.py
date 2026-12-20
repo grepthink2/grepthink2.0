@@ -128,9 +128,10 @@ def test_a_member_may_finalize_only_with_a_team_role(db):
     assert controller.get_document(doc, INSTR)["can_finalize"] is False
 
 
-def test_reading_a_document_costs_three_rounds(db):
-    """The document; the caller's access; then the revision, the caller's role and the board, side
-    by side. A release summary reads the sprints, stories and tasks."""
+def test_reading_a_document_takes_at_most_seven_reads(db):
+    """Meant as three rounds: the document; the caller's access; then the revision, the caller's
+    role and the board, side by side. A release summary reads the sprints, stories and tasks. The
+    fake counts reads, not rounds, so only the total is pinned."""
     doc = add_document(db, "release_summary", body=SUMMARY)
     db.reset_counter()
     controller.get_document(doc, UID)
@@ -143,6 +144,29 @@ def test_reading_a_handed_in_revision_skips_the_board(db):
     doc = final_then_edited(db)
     controller.get_document(doc, INSTR)  # staff: two reads for the access check
     assert db.executes <= 5
+
+
+def test_reading_an_earlier_hand_in_skips_the_board(db):
+    """Handed in at 2, then at 3: revision 2 answers its own snapshot, and of the board only the
+    sprints are read. Revision 1, never handed in, still reads the board, one round later."""
+    doc = final_then_edited(db)
+    db.rpcs["document_finalize"](
+        {"p_document_id": doc, "p_revision": 3, "p_snapshot": {"later": True}, "p_user": SM}
+    )
+    db.reset_counter()
+
+    out = controller.get_document(doc, UID, 2)
+
+    assert (out["derived_frozen"], out["derived"]) == (True, SNAPSHOT)
+    assert {q["table"] for q in db.queries} & {"user_stories", "tasks"} == set()
+
+    db.reset_counter()
+    first = controller.get_document(doc, UID, 1)
+
+    assert first["derived_frozen"] is False
+    [key_story] = first["derived"]["key_stories"]
+    assert "completed" in key_story  # found on the board, not "missing"
+    assert {"user_stories", "tasks"} <= {q["table"] for q in db.queries}
 
 
 def test_reading_a_sprint_report_reads_its_burnup_too(db):
@@ -339,10 +363,11 @@ def test_the_class_list_holds_every_teams_documents(db):
     }
     assert (rows[summary]["status"], rows[summary]["edited_since"]) == ("final", True)
     assert rows[early]["sprint_name"] == "Sprint 1"
-    assert db.executes <= 2  # the class, then the teams with their documents
+    # the class and the caller's enrollment together, then the teams with their documents
+    assert db.executes <= 3
 
 
-def test_a_class_ta_costs_one_more_read(db):
+def test_a_class_ta_costs_the_same_reads(db):
     add_document(db, "test_report")
     db.reset_counter()
     controller.list_class_documents(CLASS, TA)

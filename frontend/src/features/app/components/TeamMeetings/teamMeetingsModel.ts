@@ -7,6 +7,7 @@
  * Everything here is camelCase and times are ISO instants; the API's snake_case rows are mapped
  * to this shape at the edge of the feature, never in here.
  */
+import { LINK_ERROR, isHttpLink } from '@/lib/links';
 import {
   dayKey,
   fmtTime,
@@ -221,17 +222,9 @@ export function draftFrom(m: TeamMeeting | null, zone: string = viewerZone()): T
   };
 }
 
-export function isHttpUrl(s: string): boolean {
-  try {
-    const u = new URL(s);
-    return u.protocol === 'http:' || u.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
 /**
- * Validate a draft typed on the viewer's clock.
+ * Validate a draft typed on the viewer's clock. The Zoom link goes through the web client's one link
+ * rule (lib/links), the API's own, so a link this passes is not refused with a 422.
  * → { valid, errors: { title?, date?, time?, zoomUrl?, note? }, value: API payload { title, startsAt, durationMinutes, location, zoomUrl, note } | null }
  * `creating` adds the no-past-start rule; edits may keep (or move) a time that has passed.
  */
@@ -251,7 +244,7 @@ export function validateTeamMeeting(
     if (creating && startsAt.getTime() < toDate(now).getTime()) errors.time = 'That time has already passed.';
   }
   const zoomUrl = (draft.zoomUrl || '').trim();
-  if (zoomUrl && !isHttpUrl(zoomUrl)) errors.zoomUrl = 'Enter the full link, like https://ucsc.zoom.us/j/…';
+  if (zoomUrl && !isHttpLink(zoomUrl)) errors.zoomUrl = LINK_ERROR;
   const note = (draft.note || '').trim();
   if (note.length > TEAM_MEETING_NOTE_MAX) errors.note = `Keep the note under ${TEAM_MEETING_NOTE_MAX} characters.`;
   const valid = Object.keys(errors).length === 0;

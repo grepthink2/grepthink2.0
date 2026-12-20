@@ -14,9 +14,8 @@ import './Header.scss';
  * user scrolls past `SCROLL_THRESHOLD`, collapses into a centered floating
  * pill. The morph is pure CSS (driven by the `--scrolled` modifier); this
  * component only owns the scroll-state boolean. The "What's new" tab sits
- * between Features and Contact, in both states. On phones (640px and below)
- * the three text links leave the bar for the menu at its end (HeaderMenu), so
- * the logo, Sign in and Get started always fit.
+ * between Features and Contact, in both states. At 700px and below,
+ * Features, Projects, What's new and Contact move into HeaderMenu.
  */
 const SCROLL_THRESHOLD = 64;
 
@@ -53,6 +52,9 @@ const Header: React.FC = () => {
           <SectionLink sectionId={SECTION_IDS.scrum} className="landing-header__link">
             Features
           </SectionLink>
+          <Link to="/projects" className="landing-header__link">
+            Projects
+          </Link>
           <WhatsNewTab />
           <Link to="/contact" className="landing-header__link">
             Contact

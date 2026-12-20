@@ -36,6 +36,17 @@ describe('Textarea', () => {
     expect(container.querySelector('.gt-field__count')).toBeNull();
   });
 
+  it('still flags text past the limit with showCount={false}', () => {
+    const { container } = render(
+      <Textarea label="Note" value="Retro notes" onChange={() => {}} maxLength={5} showCount={false} />,
+    );
+    const area = screen.getByRole('textbox', { name: 'Note' });
+    expect(area).toHaveAttribute('aria-invalid', 'true');
+    expect(container.firstChild).toHaveClass('gt-field--over');
+    expect(container.querySelector('.gt-field__count')).toBeNull();
+    expect(area).not.toHaveAccessibleDescription();
+  });
+
   it('keeps text past the limit and flags it', async () => {
     const { container } = render(<Controlled label="Note" maxLength={5} />);
     const area = screen.getByRole('textbox', { name: 'Note' });

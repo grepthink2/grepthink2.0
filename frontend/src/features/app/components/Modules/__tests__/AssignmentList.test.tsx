@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { cssRules } from '@/test/cssRules';
 import AssignmentList, { type Assignment } from '../AssignmentList';
 import type { TsrStats } from '../submissionStats';
@@ -132,5 +132,38 @@ describe('AssignmentList TSR submissions', () => {
   it('wraps the counts rather than overflowing a narrow card', () => {
     render(<AssignmentList assignments={[latest]} />);
     expect(cssRules('.tsr-submissions__counts').map((r) => r.getPropertyValue('flex-wrap'))).toContain('wrap');
+  });
+});
+
+describe('AssignmentList opening a row', () => {
+  const answered = row({ title: 'TSR 3', hasTsrResponses: true, tsrStats: stats(22, 11, 10, 103, 88) });
+  const feedback = row({ title: 'Feedback 1', assignmentType: 'feedback', hasFeedbackResponses: true, submitted: 3, total: 10 });
+
+  it("opens a TSR's responses from its title button, not from the rest of the row", () => {
+    const onViewTsr = vi.fn();
+    const onEdit = vi.fn();
+    render(<AssignmentList assignments={[answered]} onViewTsr={onViewTsr} onEdit={onEdit} />);
+
+    fireEvent.click(cellOf('TSR 3'));
+    fireEvent.click(screen.getByText('Oct 12, 2026'));
+    expect(onViewTsr).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'TSR 3' }));
+    expect(onViewTsr).toHaveBeenCalledWith(answered);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(onEdit).toHaveBeenCalledWith(answered);
+    expect(onViewTsr).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a feedback form's responses from its title button", () => {
+    const onViewFeedback = vi.fn();
+    render(<AssignmentList assignments={[feedback]} onViewFeedback={onViewFeedback} />);
+
+    fireEvent.click(cellOf('Feedback 1'));
+    expect(onViewFeedback).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Feedback 1' }));
+    expect(onViewFeedback).toHaveBeenCalledWith(feedback);
   });
 });

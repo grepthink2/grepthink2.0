@@ -34,7 +34,7 @@ GITHUB_LOGIN_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}
 # decoding character references, so "&#64;x" is a mention too.
 _MENTION_RE = re.compile(r"(?<![A-Za-z0-9_])@(?=[A-Za-z0-9])")
 _AT_REFERENCE_RE = re.compile(r"&(?:#0*64|#[xX]0*40|commat);")
-_ZERO_WIDTH_SPACE = "​"
+_ZERO_WIDTH_SPACE = chr(0x200B)  # built in code: the raw character is invisible in an editor
 
 
 def defuse_mentions(text: str) -> str:

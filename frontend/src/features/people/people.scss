@@ -52,7 +52,7 @@
   background: none;
   font: inherit;
   font-weight: var(--gt-weight-semibold);
-  color: var(--gt-primary);
+  color: var(--gt-primary-text);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -297,7 +297,7 @@
   min-height: 24px;
   font-size: 13px;
   font-weight: var(--gt-weight-medium);
-  color: var(--gt-primary);
+  color: var(--gt-primary-text);
   text-decoration: none;
   border-radius: 3px;
 
@@ -306,7 +306,7 @@
   }
 
   &:hover {
-    color: var(--gt-primary-hover);
+    color: var(--gt-primary-text-hover);
     text-decoration: underline;
     text-underline-offset: 3px;
   }

@@ -45,3 +45,9 @@ A metric card: one figure with its label, and optionally an icon, a change again
 - Do explain a figure people may misread with `info`, not with a tooltip only a mouse can open.
 - Do show "—" with a hint when there is no data yet, never a misleading 0.
 - Don't pass partial weeks to `trend`.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

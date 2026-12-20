@@ -30,9 +30,13 @@ const Bang: React.FC = () => (
 );
 
 /**
- * Staff only (TAs and instructors): a week's status reports set against the tasks and PRs each
- * student closed. Rows that line up get a green check; the rest get an amber mark and "Review".
- * It starts a conversation, it doesn't grade.
+ * The Project assistant's weekly report check, meant for TAs and instructors: a week's status
+ * reports set against the tasks and PRs each student closed. Rows that line up get a green
+ * check; the rest get an amber mark and "Review". It starts a conversation, it doesn't grade.
+ *
+ * The Project assistant is not built yet, so nothing computes these rows and no access check
+ * guards them: the card is an illustration, shown only on the landing page's AssistantSpotlight
+ * (`landing` surface) with sample rows. No app page renders the `app` surface yet.
  */
 export const ReportCheckCard: React.FC<ReportCheckCardProps> = ({
   week = 'Week 5',

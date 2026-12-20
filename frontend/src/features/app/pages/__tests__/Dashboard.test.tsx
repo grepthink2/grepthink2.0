@@ -88,4 +88,46 @@ describe('Dashboard', () => {
     expect(await screen.findByText('All matched')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Not On Roster: 0' }).closest('.gt-stat-card')).not.toHaveAttribute('aria-busy');
   });
+
+  it('says the roster failed to load instead of showing "All matched", and loads it again on Try again', async () => {
+    const user = userEvent.setup();
+    api.getClassRoster.mockRejectedValueOnce(new Error('Network down'));
+    renderDashboard();
+
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveTextContent("Couldn't load the roster.");
+    const notOnRoster = screen.getByRole('button', { name: 'Not On Roster: —' });
+    expect(notOnRoster).toHaveAccessibleDescription('Could not load');
+    expect(screen.queryByText('All matched')).not.toBeInTheDocument();
+    // The sources that loaded keep their figures.
+    expect(screen.getByRole('button', { name: 'Active Projects: 2' })).toBeInTheDocument();
+    expect(screen.getByText('No assignments yet.')).toBeInTheDocument();
+
+    await user.click(within(banner).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'Not On Roster: 1' })).toHaveAccessibleDescription('Registered but unmatched');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(api.getClassRoster).toHaveBeenCalledTimes(2);
+  });
+
+  it('names every source that failed, and shows none of their lists as empty', async () => {
+    api.getProjects.mockRejectedValue(new Error('Network down'));
+    api.getAssignments.mockRejectedValue(new Error('Network down'));
+    api.getClassRoster.mockRejectedValue(new Error('Network down'));
+    renderDashboard();
+
+    expect(await screen.findByRole('status')).toHaveTextContent("Couldn't load projects, assignments and the roster.");
+    expect(screen.getByRole('button', { name: 'Active Projects: —' })).toHaveAccessibleDescription('Could not load');
+    expect(screen.getByRole('button', { name: 'Not On Roster: —' })).toHaveAccessibleDescription('Could not load');
+    expect(screen.getByText("Couldn't load assignments.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load project health.")).toBeInTheDocument();
+    expect(screen.queryByText('No assignments yet.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sentiment appears once teams submit status reports.')).not.toBeInTheDocument();
+  });
+
+  it('joins two failed sources with "and"', async () => {
+    api.getProjects.mockRejectedValue(new Error('Network down'));
+    api.getAssignments.mockRejectedValue(new Error('Network down'));
+    renderDashboard();
+    expect(await screen.findByRole('status')).toHaveTextContent("Couldn't load projects and assignments.");
+  });
 });

@@ -5,6 +5,7 @@ import { EmptyState } from '@components/EmptyState/EmptyState';
 import { api } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import PageFallback from '@features/app/components/PageFallback';
+import DocumentUnavailable from '../components/DocumentUnavailable';
 import { documentPath } from '../utils/documentLinks';
 
 /**
@@ -33,16 +34,17 @@ export default function DocumentRedirect() {
 
   const failed = failure && failure.documentId === documentId ? failure : null;
   if (!failed) return <PageFallback />;
+  const reason = failed.status === 404 ? 'not_found' : failed.status === 403 ? 'forbidden' : null;
   return (
     <div className="document-page">
-      <EmptyState
-        icon={<FileX size={28} />}
-        titleAs="h1"
-        title={failed.status === 404 ? 'This document is not here' : failed.status === 403 ? 'You can’t read this document' : 'Couldn’t open the document'}
-        description={failed.status === 404
-          ? 'It may have been deleted.'
-          : failed.status === 403 ? 'A team’s documents are for the team and its class staff.' : 'Try again in a moment.'}
-      />
+      {reason ? <DocumentUnavailable reason={reason} /> : (
+        <EmptyState
+          icon={<FileX size={28} />}
+          titleAs="h1"
+          title="Couldn’t open the document"
+          description="Try again in a moment."
+        />
+      )}
     </div>
   );
 }

@@ -14,7 +14,7 @@ interface Props {
   scope: number[];
   /** Completed at each step, in `unit`. */
   completed: number[];
-  /** What the series count: the tasks' points or their whole-hour estimates (spec D21). */
+  /** What the series count: the tasks' points or their whole-hour estimates. */
   unit: ApiScrumBurnupUnit;
   height?: number;
   title?: string;
@@ -25,7 +25,7 @@ interface Props {
 
 /**
  * Burnup — completed work (green line over a soft area) climbing toward
- * scope (dashed gray). Hand-rolled SVG per D13: token-driven, no chart lib.
+ * scope (dashed gray). Hand-rolled SVG: token-driven, no chart lib.
  */
 export default function BurnupChart({ labels, scope, completed, unit, height = 150, title, subtitle, note }: Props) {
   const steps = Math.max(labels.length, scope.length, completed.length);

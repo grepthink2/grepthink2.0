@@ -1,19 +1,12 @@
 @use '@styles/index.scss' as *;
 
-// This file predates the --gt-* design-token system: the count-badge/alert-icon
-// colors (#b3261e, #d08700) and the status-pill hex (#d4f5ee+#018156 active,
-// #dce8f5 complete background — the same pill palette copy-pasted across
-// several Home/roster files) are raw hex left over from before the token
-// sweep, not a reviewed bespoke choice. Left as-is (not part of this token
-// sweep's touched scope) rather than churned as a side effect of wiring the
-// adherence lint — a real value sweep is follow-up work. The complete pill's
-// text is --gt-info-text: the old #2771ff was only 3.46:1 on #dce8f5
-// (WCAG 1.4.3 needs 4.5:1).
+// The roster-missing alert icon's amber (#d08700) further down predates the
+// --gt-* design-token system; it is left as raw hex.
 
 .instructor-home {
   min-height: calc(100vh - 64px);
   padding: $spacing-lg $spacing-lg $spacing-xxl;
-  background-color: $white;
+  background-color: var(--gt-surface);
   font-family: $primary-font;
 }
 
@@ -36,10 +29,10 @@
 }
 
 .instructor-home__card {
-  background: $white;
-  border: 1px solid $border-color;
+  background: var(--gt-surface);
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--gt-shadow-hairline);
   padding: $spacing-lg;
 }
 
@@ -61,11 +54,11 @@
   gap: $spacing-sm;
   font-size: $font-size-large;
   font-weight: $font-weight-semibold;
-  color: $text-dark;
+  color: var(--gt-text-primary);
   margin: 0;
 
   svg {
-    color: $primary-color;
+    color: var(--gt-primary-text);
     flex-shrink: 0;
   }
 }
@@ -78,14 +71,14 @@
   height: 22px;
   padding: 0 7px;
   border-radius: 999px;
-  background: rgba($error-color, 0.14);
-  color: #b3261e;
+  background: color-mix(in srgb, var(--gt-error) 14%, transparent);
+  color: var(--gt-error-text);
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
 }
 
 .instructor-home__muted {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   font-size: $font-size-base;
   margin: 0;
 }
@@ -109,21 +102,21 @@
   height: 52px;
   margin-bottom: $spacing-xs;
   border-radius: 50%;
-  background: rgba($primary-color, 0.12);
-  color: $primary-color;
+  background: color-mix(in srgb, var(--gt-primary) 12%, transparent);
+  color: var(--gt-primary-text);
 }
 
 .instructor-home__all-clear-title {
   margin: 0;
   font-size: $font-size-large;
   font-weight: $font-weight-semibold;
-  color: $text-dark;
+  color: var(--gt-text-primary);
 }
 
 .instructor-home__all-clear-sub {
   margin: 0;
   font-size: $font-size-base;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .instructor-home__alert-list {
@@ -140,7 +133,7 @@
   align-items: center;
   gap: $spacing-sm;
   width: 100%;
-  border-bottom: 1px solid $border-color;
+  border-bottom: 1px solid var(--gt-border);
 
   &:last-child {
     border-bottom: none;
@@ -163,7 +156,7 @@
   transition: background-color $transition-fast;
 
   &:hover {
-    background-color: rgba($text-tertiary, 0.06);
+    background-color: color-mix(in srgb, var(--gt-text-tertiary) 6%, transparent);
   }
 
   &:focus-visible {
@@ -180,7 +173,7 @@
   }
 
   .instructor-home__alert--unmatched & {
-    color: $error-color;
+    color: var(--gt-error-icon);
   }
 }
 
@@ -195,16 +188,16 @@
 .instructor-home__alert-class {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .instructor-home__alert-msg {
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .instructor-home__alert-chevron {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   flex-shrink: 0;
 }
 
@@ -218,10 +211,10 @@
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  background: $white;
-  color: $text-tertiary;
+  background: var(--gt-surface);
+  color: var(--gt-text-tertiary);
   cursor: pointer;
   transition: background-color $transition-fast, color $transition-fast,
     border-color $transition-fast;
@@ -231,9 +224,9 @@
   }
 
   &:hover {
-    background: rgba($error-color, 0.1);
-    border-color: rgba($error-color, 0.35);
-    color: $error-color;
+    background: color-mix(in srgb, var(--gt-error) 10%, transparent);
+    border-color: color-mix(in srgb, var(--gt-error) 35%, transparent);
+    color: var(--gt-error-icon);
   }
 
 }
@@ -247,10 +240,10 @@
   gap: $spacing-sm;
   padding: $spacing-xl 0;
   text-align: center;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 
   svg {
-    color: $border-color;
+    color: var(--gt-border);
   }
 
   p {
@@ -276,7 +269,7 @@
 }
 
 .instructor-home__class-list li {
-  border-bottom: 1px solid $border-color;
+  border-bottom: 1px solid var(--gt-border);
 
   &:last-child {
     border-bottom: none;
@@ -298,7 +291,7 @@
   transition: background-color $transition-fast;
 
   &:hover {
-    background-color: rgba($text-tertiary, 0.06);
+    background-color: color-mix(in srgb, var(--gt-text-tertiary) 6%, transparent);
   }
 
   &:focus-visible {
@@ -318,7 +311,7 @@
 .instructor-home__class-name {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -329,7 +322,7 @@
   flex-wrap: wrap;
   gap: $spacing-sm;
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .instructor-home__status-tag {
@@ -342,17 +335,17 @@
   flex-shrink: 0;
 
   &--active {
-    background-color: #d4f5ee;
-    color: #018156;
+    background-color: var(--gt-success-soft);
+    color: var(--gt-success-text);
   }
 
   &--complete {
-    background-color: #dce8f5;
+    background-color: var(--gt-info-soft);
     color: var(--gt-info-text);
   }
 }
 
 .instructor-home__class-arrow {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   flex-shrink: 0;
 }

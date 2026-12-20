@@ -8,20 +8,21 @@ $bar-orange: #e6a817;
 .turn-in-card {
   background: var(--gt-canvas);
   border-radius: $border-radius-md;
+  box-shadow: var(--gt-shadow-edge);
   padding: $spacing-lg;
 }
 
 .turn-in-card__heading {
   font-size: 0.9rem;
   font-weight: $font-weight-semibold;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   margin: 0 0 $spacing-md;
 }
 
 .turn-in-card__percentage {
   font-size: 2.75rem;
   font-weight: 700;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   text-align: center;
   margin-bottom: $spacing-md;
   line-height: 1;
@@ -38,7 +39,7 @@ $bar-orange: #e6a817;
   justify-content: space-between;
   align-items: center;
   font-size: 0.8125rem;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 
   &--spaced {
     margin-top: 10px;
@@ -55,7 +56,7 @@ $bar-orange: #e6a817;
   flex-shrink: 0;
 
   &--green {
-    color: $bar-green;
+    color: var(--gt-primary-text);
   }
 
   &--orange {
@@ -65,12 +66,12 @@ $bar-orange: #e6a817;
 
 .turn-in-item__count {
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .turn-in-bar {
   height: 6px;
-  background-color: var(--gt-gray-300);
+  background-color: var(--gt-border);
   border-radius: 10px;
   overflow: hidden;
   margin-top: 4px;
@@ -92,9 +93,7 @@ $bar-orange: #e6a817;
 
 .turn-in-card__divider {
   height: 1px;
-  // ~15 units off --gt-gray-400 on every channel — outside this sweep's
-  // imperceptible band; left as bespoke.
-  background-color: #cccccc;
+  background-color: var(--gt-border-strong);
   margin: $spacing-md 0;
 }
 
@@ -106,10 +105,10 @@ $bar-orange: #e6a817;
   p {
     margin: 0;
     font-size: 0.8rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
 
     strong {
-      color: $text-primary;
+      color: var(--gt-text-primary);
       font-weight: $font-weight-semibold;
     }
   }

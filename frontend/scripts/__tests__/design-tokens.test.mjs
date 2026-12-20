@@ -48,7 +48,7 @@ describe('buildTokens', () => {
       { name: 'gt-canvas', value: '{gt-gray-100}', usage: '' },
       { name: 'gt-canvas-2', value: '{gt-canvas}', usage: '' },
     ]);
-    expect(result.tokens.color.themes).toEqual([{ id: 'light', name: 'Light' }]);
+    expect(result.tokens.color.themes).toEqual([{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }]);
   });
 
   it('sorts the other tokens into their families by name', () => {
@@ -170,7 +170,7 @@ describe('buildTokens', () => {
       .filter((file) => file.endsWith('.css'))
       .map((file) => ({ path: file, css: readFileSync(join(tokensDir, file), 'utf8') }));
     const { tokens, carried, kept } = buildTokens(files, meta);
-    const declared = new Set(files.flatMap(({ css }) => parseTokenCss(css).map((t) => t.name)));
+    const declared = new Set(files.flatMap(({ css }) => [...parseTokenCss(css), ...parseTokenCss(css, 'dark')].map((t) => t.name)));
     expect(tokens.color.tokens.length).toBeLessThanOrEqual(600);
     expect(new Set([...carried, ...kept.map((k) => k.name)])).toEqual(declared);
     expect(carried.size + kept.length).toBe(declared.size);
@@ -183,6 +183,15 @@ describe('buildTokens', () => {
       expect(tokens[family].tokens.length).toBeLessThanOrEqual(60);
     }
     expect(tokens.type.families.sans).toContain('Poppins');
+    const colours = Object.fromEntries(tokens.color.tokens.map(({ name, value }) => [name, value]));
+    expect(colours['gt-night-850']).toBe('#161e1a');
+    expect(colours['gt-surface']).toEqual({ light: '{gt-gray-0}', dark: '{gt-night-850}' });
+    expect(colours['gt-fill-quiet']).toEqual({ light: '{gt-gray-100}', dark: 'rgba(255, 255, 255, 0.06)' });
+    expect(colours['gt-new-dot-ring']).toBe('{gt-surface}');
+    const shadows = Object.fromEntries(tokens.shadow.tokens.map(({ name, value }) => [name, value]));
+    expect(shadows['gt-shadow-hover']).toEqual({ light: '0 2px 12px rgba(0, 0, 0, 0.1)', dark: '0 2px 12px rgba(0, 0, 0, 0.4)' });
+    expect(carried.has('gt-shadow-edge')).toBe(false);
+    expect(kept).toContainEqual({ name: 'gt-shadow-edge', reason: 'dark value: var() inside a longer value' });
   });
 });
 
@@ -302,5 +311,10 @@ describe('tokensCss', () => {
       for (const { name } of list) expect({ family, declared: css.includes(`  --${name}: `) }).toEqual({ family, declared: true });
     }
     expect(css).toContain("  --font-sans: 'Poppins'");
+    const dark = new Map(parseTokenCss(css, 'dark').map(({ name, value }) => [name, value]));
+    expect(dark.get('gt-surface')).toBe('var(--gt-night-850)');
+    expect(dark.get('gt-new-dot-ring')).toBe('var(--gt-surface)');
+    expect(dark.get('gt-shadow-hover')).toBe('0 2px 12px rgba(0, 0, 0, 0.4)');
+    expect(dark.has('gt-night-850')).toBe(false);
   });
 });

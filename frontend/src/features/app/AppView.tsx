@@ -50,6 +50,14 @@ const modalLoadError = (
   </div>
 );
 
+/**
+ * Starts loading the command palette's dialog (CommandPalette's lazy import), when the header's search
+ * trigger is hovered or focused. A failed load is reported when the dialog itself renders.
+ */
+const preloadPaletteDialog = () => {
+  import('@features/search/components/PaletteDialog').catch(() => {});
+};
+
 /** Phones get the sidebar as an off-canvas drawer (Sidebar's own breakpoint). */
 const PHONE_QUERY = '(max-width: 768px)';
 
@@ -151,7 +159,10 @@ const AppView: React.FC = () => {
             onOpenSettings={() => setSettingsSection('profile')}
             onToggleNav={() => setMobileNavOpen((open) => !open)}
             onOpenSearch={() => setSearchOpen(true)}
-            onPrefetchSearch={() => searchIndex.refresh()}
+            onPrefetchSearch={() => {
+              searchIndex.refresh();
+              preloadPaletteDialog();
+            }}
           />
           {/* Single shared boundary for every lazily-loaded leaf route (see
               App.tsx). Scoped to the Outlet only — Sidebar/Header/modals
@@ -164,7 +175,7 @@ const AppView: React.FC = () => {
               <ClassRouteGuard>
                 <Outlet
                   context={
-                    { openJoinClassModal: handleOpenJoinClassModal, isPreviewing } satisfies AppOutletContext
+                    { openJoinClassModal: handleOpenJoinClassModal } satisfies AppOutletContext
                   }
                 />
               </ClassRouteGuard>
@@ -193,17 +204,22 @@ const AppView: React.FC = () => {
           />
         </ErrorBoundary>
 
-        {/* Global ⌘K search — one instance for every /app route (spec §3). */}
-        <CommandPalette
-          open={searchOpen}
-          onOpen={() => setSearchOpen(true)}
-          onClose={() => setSearchOpen(false)}
-          userId={user?.id ?? null}
-          index={searchIndex}
-        />
+        {/* Global ⌘K search — one instance for every /app route. Its dialog and the chat panel
+            below load on first open, so each gets a boundary like the modals'. */}
+        <ErrorBoundary fallback={modalLoadError}>
+          <CommandPalette
+            open={searchOpen}
+            onOpen={() => setSearchOpen(true)}
+            onClose={() => setSearchOpen(false)}
+            userId={user?.id ?? null}
+            index={searchIndex}
+          />
+        </ErrorBoundary>
 
         {/* Floating chat tab — auto-hides on /app/messages* and screens < 768px. */}
-        <MessageWidget />
+        <ErrorBoundary fallback={modalLoadError}>
+          <MessageWidget />
+        </ErrorBoundary>
       </div>
     </ClassProvider>
   );

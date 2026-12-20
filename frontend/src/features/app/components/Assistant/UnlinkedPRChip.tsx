@@ -13,7 +13,14 @@ export interface UnlinkedPRChipProps {
   style?: React.CSSProperties;
 }
 
-/** A pull request with no task on the board, with an action to add one. */
+/**
+ * The Project assistant's chip for a pull request with no task on the board, with an action to
+ * add one.
+ *
+ * The Project assistant is not built yet, so nothing finds unlinked pull requests: the chip is
+ * an illustration, shown only on the landing page's AssistantSpotlight (`bare` surface, inside
+ * a stage card) with a sample PR. No app page renders the `app` surface yet.
+ */
 export const UnlinkedPRChip: React.FC<UnlinkedPRChipProps> = ({
   pr = 'PR #44',
   onAdd,

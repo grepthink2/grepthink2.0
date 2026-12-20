@@ -19,10 +19,11 @@
 .gt-slider__input::-moz-range-track { height: 24px; background: transparent; border: none; }
 .gt-slider__input::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none; box-sizing: border-box; width: 20px; height: 20px; margin-top: 2px;
-  border: 2px solid var(--gt-surface); border-radius: 50%; background: var(--gt-slider-accent, var(--gt-primary)); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); cursor: grab;
-  transition: transform var(--gt-transition-fast);
+  border: 2px solid var(--gt-surface); border-radius: 50%; background: var(--gt-slider-accent, var(--gt-primary));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); /* theme-constant: the thumb's black drop shadow, the same in both themes */
+  cursor: grab; transition: transform var(--gt-transition-fast);
 }
-.gt-slider__input::-moz-range-thumb { box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--gt-surface); border-radius: 50%; background: var(--gt-slider-accent, var(--gt-primary)); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); cursor: grab; transition: transform var(--gt-transition-fast); }
+.gt-slider__input::-moz-range-thumb { box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--gt-surface); border-radius: 50%; background: var(--gt-slider-accent, var(--gt-primary)); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); cursor: grab; transition: transform var(--gt-transition-fast); } /* theme-constant: the thumb's black drop shadow, the same in both themes */
 .gt-field--error .gt-slider__fill { background: var(--gt-error); }
 .gt-field--error .gt-slider__input::-webkit-slider-thumb { background: var(--gt-error); }
 .gt-field--error .gt-slider__input::-moz-range-thumb { background: var(--gt-error); }

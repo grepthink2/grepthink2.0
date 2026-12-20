@@ -23,37 +23,17 @@ import MoveInInvite from '@features/connector/components/MoveInInvite';
 import { HomeScheduleCard } from '@features/schedule/components/HomeScheduleCard';
 import { OfficeHoursButton } from '@features/officeHours/OfficeHoursButton';
 import { Alert } from '@/components/Alert/Alert';
+import { Avatar } from '@/components/Avatar/Avatar';
+import { AVATAR_PX } from '@/components/Avatar/avatarHelpers';
 import { Button } from '@/components/Button/Button';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import './StudentHomeDashboard.scss';
 
 interface TeamMemberRow {
   userId: string;
-  initials: string;
   displayName: string;
   roleLabel: string;
-  presence: 'green' | 'orange' | 'gray' | 'none';
-  avatarClassIndex: number;
   avatarUrl?: string;
-}
-
-function initialsFromName(
-  firstName: string | undefined,
-  lastName: string | undefined,
-  email: string | undefined,
-): string {
-  if (firstName || lastName) {
-    const f = firstName?.trim()[0] ?? '';
-    const l = lastName?.trim()[0] ?? '';
-    return (f + l).toUpperCase() || '?';
-  }
-  if (!email) return '?';
-  const local = email.split('@')[0] ?? '';
-  const tokens = local.split(/[._-]+/).filter(Boolean);
-  if (tokens.length >= 2) {
-    return (tokens[0][0] + tokens[1][0]).toUpperCase();
-  }
-  return local.slice(0, 2).toUpperCase() || '?';
 }
 
 function displayNameFromParts(
@@ -279,21 +259,10 @@ const StudentHomeDashboard: React.FC = () => {
         const { members } = await api.getProjectMembers(teamProjectId);
         if (cancelled) return;
 
-        const presenceCycle: Array<'green' | 'orange' | 'gray' | 'none'> = [
-          'green',
-          'green',
-          'orange',
-          'gray',
-          'none',
-        ];
-
-        const rows: TeamMemberRow[] = members.map((m, i) => ({
+        const rows: TeamMemberRow[] = members.map((m) => ({
           userId: m.user_id,
-          initials: initialsFromName(m.first_name, m.last_name, m.email),
           displayName: displayNameFromParts(m.first_name, m.last_name, m.email),
           roleLabel: m.project_role || 'Member',
-          presence: presenceCycle[i % presenceCycle.length],
-          avatarClassIndex: i % 5,
           avatarUrl: m.image_url,
         }));
 
@@ -425,7 +394,7 @@ const StudentHomeDashboard: React.FC = () => {
                 {Array.from({ length: 4 }).map((_, i) => (
                   <li key={i} className="student-home__team-item">
                     <div className="student-home__team-avatar-wrap">
-                      <Skeleton circle height={40} />
+                      <Skeleton circle height={AVATAR_PX.lg} />
                     </div>
                     <div className="student-home__team-text">
                       <Skeleton width="60%" height={13} />
@@ -447,24 +416,7 @@ const StudentHomeDashboard: React.FC = () => {
                   return (
                     <li key={m.userId} className="student-home__team-item">
                       <div className="student-home__team-avatar-wrap">
-                        {m.avatarUrl ? (
-                          <img
-                            src={m.avatarUrl}
-                            alt={m.displayName}
-                            className="student-home__team-avatar student-home__team-avatar--photo"
-                          />
-                        ) : (
-                          <div
-                            className={`student-home__team-avatar student-home__team-avatar--${m.avatarClassIndex}`}
-                          >
-                            {m.initials}
-                          </div>
-                        )}
-                        {m.presence !== 'none' && (
-                          <span
-                            className={`student-home__status-dot student-home__status-dot--${m.presence}`}
-                          />
-                        )}
+                        <Avatar name={m.displayName} src={m.avatarUrl} size="lg" decorative />
                       </div>
                       <div className="student-home__team-text">
                         <span className="student-home__team-name">

@@ -143,3 +143,16 @@ describe('FinalReviews: a TA signs up to review a team only once it holds a slot
     await waitFor(() => expect(api.getFinalReviewSchedule).toHaveBeenCalledTimes(2));
   });
 });
+
+describe('FinalReviews: names the team’s first reviewer the Meeting TA', () => {
+  it('labels the column and tells the team’s own TA they are its Meeting TA', async () => {
+    viewer.role = 'ta';
+    viewer.id = 'ta-home';
+    vi.mocked(api.getFinalReviewSchedule).mockResolvedValue(schedule([team()]));
+    renderPage();
+
+    expect(await screen.findByText('You’re the Meeting TA')).toBeInTheDocument();
+    expect(screen.getByText('Meeting TA')).toHaveClass('fr-row__label');
+    expect(screen.queryByText(/Home TA/)).toBeNull();
+  });
+});

@@ -12,8 +12,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { api } from '@/lib/api';
 import './Login.scss';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
-import eyeIcon from '@assets/ph_eye.svg?url';
-import eyeSlashIcon from '@assets/eye-slash.svg?url';
+import PasswordEyeIcon from '@features/auth/components/PasswordEyeIcon';
 import googleIcon from '@assets/google.svg?url';
 import arrowIcon from '@assets/Arrow.svg?url';
 
@@ -164,11 +163,7 @@ const Login: React.FC = () => {
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   aria-pressed={showPassword}
                 >
-                  <img
-                    src={showPassword ? eyeSlashIcon : eyeIcon}
-                    alt=""
-                    className="eyeIcon"
-                  />
+                  <PasswordEyeIcon shown={showPassword} />
                 </button>
               </div>
             </div>

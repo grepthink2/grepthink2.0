@@ -114,8 +114,9 @@ const InstructorHomeDashboard: React.FC = () => {
     };
   }, [activeClasses]);
 
-  // Alerts the user hasn't dismissed. Dismissals persist across reloads; an
-  // alert reappears only if it's a brand-new issue (different id).
+  // Alerts the user hasn't dismissed. Dismissals persist across reloads, by
+  // alert id: a missing roster stays hidden once dismissed, and a not-on-roster
+  // alert shows again when its count changes, since the count is in its id.
   const visibleAlerts = useMemo(
     () => alerts.filter((a) => !dismissedIds.has(a.id)),
     [alerts, dismissedIds],

@@ -354,8 +354,7 @@ def test_create_story_writes_its_acceptance_criteria(monkeypatch):
 
 @pytest.mark.parametrize("fields", [{}, {"acceptance_criteria": []}, {"acceptance_criteria": None}])
 def test_create_story_names_no_criteria_column_without_criteria(monkeypatch, fields):
-    """The insert sends the column only for a list with something in it, so a story without
-    criteria can be created on a database that has no such column yet."""
+    """The insert sends the column only for a list with something in it."""
     db = scrum_db(monkeypatch)
     controller.create_story(project_id=PID, user_id=UID, fields={"title": "Search", **fields})
     [row] = db.rows("user_stories")
@@ -373,7 +372,7 @@ def test_update_story_replaces_its_criteria_and_an_empty_list_clears_them(monkey
 
 
 def test_update_story_names_no_criteria_column_unless_the_request_does(monkeypatch):
-    """An edit that leaves the criteria out works on a database without the column."""
+    """An edit that leaves the criteria out does not name them."""
     db = scrum_db(monkeypatch, user_stories=[dict(STORY)])
     controller.update_story(story_id="st1", user_id=UID, fields={"title": "Find a trail"})
     stored = db.rows("user_stories")[0]
@@ -507,12 +506,3 @@ def test_a_reorder_landing_between_the_read_and_the_move_leaves_no_rank(monkeypa
     controller.update_story(story_id="st1", user_id=UID, fields={"sprint_id": "sp2"})
     [row] = db.rows("user_stories")
     assert (row["sprint_id"], row["rank"]) == ("sp2", None)
-
-
-def test_moving_an_unranked_story_names_no_rank_column(monkeypatch):
-    """Nothing to clear, so the move also works on a database without the column."""
-    db = scrum_db(monkeypatch, sprints=[dict(SPRINT)], user_stories=[dict(STORY)])
-    controller.update_story(story_id="st1", user_id=UID, fields={"sprint_id": "sp1"})
-    [row] = db.rows("user_stories")
-    assert row["sprint_id"] == "sp1"
-    assert "rank" not in row

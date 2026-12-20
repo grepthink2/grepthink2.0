@@ -103,8 +103,6 @@ def db(monkeypatch):
         final_review_scores=[],
         final_review_notes=[],
     )
-    monkeypatch.setattr(tas, "service_client", fake, raising=False)
-    monkeypatch.setattr(tas, "supabase", fake, raising=False)
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
     return fake
 
@@ -238,119 +236,57 @@ def test_scores_rounded_to_tenths(db):
     assert _score_rows(db, "review")[0]["overall"] == 4.3
 
 
-def test_home_scores_clear_deletes_row(db):
-    """Blanking a previously-saved Home TA row (all three fields null) must
-    delete that row server-side, not silently keep the old values."""
-    tas.save_final_review_scores(
-        TA1,
-        P1,
-        "home",
-        [
-            {"student_id": S1, "product": 4.5, "team": 4.0, "scrum": 3.5, "notes": "solid"},
-        ],
-    )
-    assert len(_score_rows(db, "home")) == 1
-
-    out = tas.save_final_review_scores(
-        TA1,
-        P1,
-        "home",
-        [
-            {"student_id": S1, "product": None, "team": None, "scrum": None},
-        ],
-    )
-    assert out["saved"] == 1
-    assert _score_rows(db, "home") == []
+HOME_CLEAR = {"product": None, "team": None, "scrum": None}
+OVERALL_CLEAR = {"overall": None}
 
 
-def test_review_and_instructor_overall_clear_deletes_row(db):
-    """Blanking a previously-saved overall (review or instructor) must delete
-    that role's row, not silently keep the old value."""
-    tas.save_final_review_scores(TA2, P1, "review", [{"student_id": S1, "overall": 4.2}])
-    assert len(_score_rows(db, "review")) == 1
-    tas.save_final_review_scores(TA2, P1, "review", [{"student_id": S1, "overall": None}])
-    assert _score_rows(db, "review") == []
-
-    tas.save_final_review_scores(INSTR, P1, "instructor", [{"student_id": S1, "overall": 3.9}])
-    assert len(_score_rows(db, "instructor")) == 1
-    tas.save_final_review_scores(INSTR, P1, "instructor", [{"student_id": S1, "overall": None}])
-    assert _score_rows(db, "instructor") == []
-
-
-def test_clearing_a_never_scored_student_is_a_noop(db):
-    """An all-null entry for a student with no existing row is a harmless
-    no-op, not a validation error — clearing is idempotent."""
-    out = tas.save_final_review_scores(
-        TA1,
-        P1,
-        "home",
-        [
-            {"student_id": S1, "product": None, "team": None, "scrum": None},
-        ],
-    )
-    assert out["saved"] == 1
-    assert _score_rows(db, "home") == []
-
-    out = tas.save_final_review_scores(TA2, P1, "review", [{"student_id": S1, "overall": None}])
-    assert out["saved"] == 1
-    assert _score_rows(db, "review") == []
-
-
-def test_home_scores_partial_null_still_rejected(db):
-    """Clearing is all-three-or-nothing for Home TA rows — a partial null
-    combination (some filled, some blank) is still a validation error, not a
-    silent partial clear."""
-    with pytest.raises(HTTPException) as exc:
-        tas.save_final_review_scores(
+@pytest.mark.parametrize(
+    ("caller", "role", "initial", "entry", "error_status"),
+    [
+        pytest.param(
             TA1,
-            P1,
             "home",
-            [
-                {"student_id": S1, "product": 4.0, "team": None, "scrum": None},
-            ],
-        )
-    assert exc.value.status_code == 400
-    assert _score_rows(db, "home") == []
+            {"product": 4.5, "team": 4.0, "scrum": 3.5, "notes": "solid"},
+            HOME_CLEAR,
+            None,
+            id="clear-home",
+        ),
+        pytest.param(TA2, "review", {"overall": 4.2}, OVERALL_CLEAR, None, id="clear-review"),
+        pytest.param(
+            INSTR, "instructor", {"overall": 3.9}, OVERALL_CLEAR, None, id="clear-instructor"
+        ),
+        pytest.param(TA1, "home", None, HOME_CLEAR, None, id="clear-unscored-home"),
+        pytest.param(TA2, "review", None, OVERALL_CLEAR, None, id="clear-unscored-review"),
+        pytest.param(TA1, "home", None, {**HOME_CLEAR, "product": 4.0}, 400, id="partial-home"),
+        pytest.param(TA2, "review", {"overall": 4.2}, {}, 400, id="absent-overall"),
+        pytest.param(
+            TA1,
+            "home",
+            {"product": 4.0, "team": 4.0, "scrum": 4.0, "notes": "ok"},
+            {"product": None},
+            400,
+            id="absent-home-keys",
+        ),
+    ],
+)
+def test_clearing_scores_requires_explicit_nulls(db, caller, role, initial, entry, error_status):
+    before = []
+    if initial is not None:
+        tas.save_final_review_scores(caller, P1, role, [{"student_id": S1, **initial}])
+        [stored] = _score_rows(db, role)
+        assert {key: stored[key] for key in initial} == initial
+        before = [dict(stored)]
 
-
-def test_review_overall_key_absent_400s_and_preserves_existing_row(db):
-    """The risky case the absent-vs-null distinction exists to prevent: an
-    entry that never mentions "overall" at all (as opposed to sending it as
-    an explicit null) must still 400 — and, critically, must NOT touch an
-    existing saved row. A bug collapsing "absent" into "null" here would
-    silently delete a student's score the moment a caller forgot a field."""
-    tas.save_final_review_scores(TA2, P1, "review", [{"student_id": S1, "overall": 4.2}])
-    assert _score_rows(db, "review")[0]["overall"] == 4.2
-
-    with pytest.raises(HTTPException) as exc:
-        tas.save_final_review_scores(TA2, P1, "review", [{"student_id": S1}])
-    assert exc.value.status_code == 400
-    rows = _score_rows(db, "review")
-    assert len(rows) == 1
-    assert rows[0]["overall"] == 4.2  # untouched
-
-
-def test_home_scores_key_absent_400s_and_preserves_existing_row(db):
-    """Same risk on the Home TA triple: one key present-and-null plus two
-    entirely absent is still a shape error (clearing needs all three
-    PRESENT), and must not touch the existing row."""
-    tas.save_final_review_scores(
-        TA1,
-        P1,
-        "home",
-        [
-            {"student_id": S1, "product": 4.0, "team": 4.0, "scrum": 4.0, "notes": "ok"},
-        ],
-    )
-    assert _score_rows(db, "home")[0]["product"] == 4.0
-
-    with pytest.raises(HTTPException) as exc:
-        tas.save_final_review_scores(TA1, P1, "home", [{"student_id": S1, "product": None}])
-    assert exc.value.status_code == 400
-    rows = _score_rows(db, "home")
-    assert len(rows) == 1
-    assert (rows[0]["product"], rows[0]["team"], rows[0]["scrum"]) == (4.0, 4.0, 4.0)  # untouched
-    assert rows[0]["notes"] == "ok"
+    entries = [{"student_id": S1, **entry}]
+    if error_status is not None:
+        with pytest.raises(HTTPException) as exc:
+            tas.save_final_review_scores(caller, P1, role, entries)
+        assert exc.value.status_code == error_status
+        assert _score_rows(db, role) == before
+    else:
+        result = tas.save_final_review_scores(caller, P1, role, entries)
+        assert result["saved"] == 1
+        assert _score_rows(db, role) == []
 
 
 def test_scores_require_project_membership(db):

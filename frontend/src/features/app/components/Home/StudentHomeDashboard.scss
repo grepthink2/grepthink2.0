@@ -1,16 +1,13 @@
 @use '@styles/index.scss' as *;
 
-// This file predates the --gt-* design-token system: the status/priority
-// accents scattered through it (reds, ambers, blues, greens, grays used for
-// banners, badges, and cards) are raw hex left over from before the token
-// sweep, not a reviewed bespoke choice. Left as-is (not part of this token
-// sweep's touched scope) rather than churned as a side effect of wiring the
-// adherence lint — a real value sweep is follow-up work.
+// The `&--purple` badge's fill and the round add button's shadow are left as raw
+// rgba: no --gt-* token has their light value. The team picker's arrow is an
+// image, which cannot read a token, so its green stroke is written out.
 
 .student-home {
   min-height: calc(100vh - 64px);
   padding: $spacing-lg $spacing-lg $spacing-xxl;
-  background-color: $white;
+  background-color: var(--gt-surface);
   font-family: $primary-font;
   position: relative;
 }
@@ -39,9 +36,9 @@
 
 
 .student-home__card {
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
-  box-shadow: 0 0 2.61px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--gt-shadow-card);
   padding: $spacing-lg;
 }
 
@@ -57,7 +54,7 @@
   margin: 0;
   font-size: $font-size-large;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .student-home__link {
@@ -67,7 +64,7 @@
   font-family: $primary-font;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   cursor: pointer;
 
   &:hover {
@@ -79,7 +76,7 @@
 .student-home__team-project {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   text-align: right;
   flex-shrink: 0;
 }
@@ -88,15 +85,15 @@
   max-width: min(200px, 55vw);
   min-width: 0;
   padding: 4px 28px 4px 10px;
-  border: 1px solid rgba($primary-color, 0.35);
+  border: 1px solid color-mix(in srgb, var(--gt-primary) 35%, transparent);
   border-radius: $border-radius-sm;
-  background: rgba($primary-color, 0.06)
+  background: color-mix(in srgb, var(--gt-primary) 6%, transparent)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23018156' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 8px center;
   font-family: $primary-font;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   cursor: pointer;
   appearance: none;
   text-align: left;
@@ -116,9 +113,9 @@
   border-radius: $border-radius-sm;
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;
-  color: #8b1a1a;
-  background: rgba($error-color, 0.1);
-  border: 1px solid rgba($error-color, 0.25);
+  color: var(--gt-error-text);
+  background: color-mix(in srgb, var(--gt-error) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gt-error) 25%, transparent);
 }
 
 .student-home__requests-list {
@@ -128,10 +125,10 @@
 }
 
 .student-home__request-card {
-  border: 1px solid $border-color;
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   padding: $spacing-md;
-  background: rgba($white, 0.9);
+  background: color-mix(in srgb, var(--gt-surface) 90%, transparent);
 }
 
 .student-home__request-top {
@@ -147,7 +144,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: $white;
+  color: var(--gt-on-fill);
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
   flex-shrink: 0;
@@ -167,13 +164,13 @@
   margin: 0 0 4px;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .student-home__request-sub {
   margin: 0 0 $spacing-sm;
   font-size: $font-size-sm;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 .student-home__request-message {
@@ -181,9 +178,9 @@
   padding: $spacing-sm $spacing-md;
   font-size: $font-size-sm;
   font-style: italic;
-  color: $text-secondary;
-  background: rgba($text-tertiary, 0.08);
-  border-left: 3px solid rgba($text-tertiary, 0.3);
+  color: var(--gt-text-secondary);
+  background: color-mix(in srgb, var(--gt-text-tertiary) 8%, transparent);
+  border-left: 3px solid color-mix(in srgb, var(--gt-text-tertiary) 30%, transparent);
   border-radius: 6px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -200,17 +197,17 @@
   font-weight: $font-weight-semibold;
   padding: 4px 8px;
   border-radius: 6px;
-  background: rgba($text-tertiary, 0.12);
-  color: $text-secondary;
+  background: color-mix(in srgb, var(--gt-text-tertiary) 12%, transparent);
+  color: var(--gt-text-secondary);
 
   &--purple {
     background: rgba(142, 68, 173, 0.14);
-    color: #7d3c98;
+    color: var(--gt-purple);
   }
 
   &--denied {
-    background: rgba(192, 57, 43, 0.14);
-    color: #c0392b;
+    background: var(--gt-error-soft);
+    color: var(--gt-error-text);
   }
 }
 
@@ -228,8 +225,8 @@
   padding: 8px 18px;
   border: none;
   border-radius: $border-radius-sm;
-  background: $primary-color;
-  color: $white;
+  background: var(--gt-primary);
+  color: var(--gt-on-primary);
   font-family: $primary-font;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
@@ -237,7 +234,7 @@
   transition: background-color $transition-fast;
 
   &:hover:not(:disabled) {
-    background: $primary-hover;
+    background: var(--gt-primary-hover);
   }
 
   &:disabled {
@@ -255,8 +252,8 @@
   padding: 8px 18px;
   border: none;
   border-radius: $border-radius-sm;
-  background: $error-color;
-  color: $white;
+  background: var(--gt-error);
+  color: var(--gt-on-fill);
   font-family: $primary-font;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
@@ -291,7 +288,7 @@
   gap: 6px;
   margin-top: $spacing-md;
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 // —— Team ——
@@ -306,7 +303,7 @@
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-sm 0;
-  border-bottom: 1px solid rgba($border-color, 0.5);
+  border-bottom: 1px solid color-mix(in srgb, var(--gt-border) 50%, transparent);
 
   &:last-child {
     border-bottom: none;
@@ -314,67 +311,8 @@
 }
 
 .student-home__team-avatar-wrap {
-  position: relative;
-  flex-shrink: 0;
-}
-
-.student-home__team-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: $font-size-sm;
-  font-weight: $font-weight-semibold;
-  color: $text-dark;
-}
-
-.student-home__team-avatar--0 {
-  background: rgba(1, 129, 86, 0.2);
-}
-
-.student-home__team-avatar--1 {
-  background: rgba(39, 113, 255, 0.2);
-}
-
-.student-home__team-avatar--2 {
-  background: rgba(142, 68, 173, 0.2);
-}
-
-.student-home__team-avatar--3 {
-  background: rgba(245, 166, 35, 0.25);
-}
-
-.student-home__team-avatar--4 {
-  background: rgba(233, 30, 99, 0.18);
-}
-
-.student-home__team-avatar--photo {
-  object-fit: cover;
-  background: transparent;
-}
-
-.student-home__status-dot {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 2px solid $white;
-
-  &--green {
-    background: #2ecc71;
-  }
-
-  &--orange {
-    background: #f5a623;
-  }
-
-  &--gray {
-    background: #9e9e9e;
-  }
+  flex-shrink: 0;
 }
 
 .student-home__team-text {
@@ -385,11 +323,11 @@
 .student-home__team-name {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .student-home__you {
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-weight: $font-weight-semibold;
   margin-left: 4px;
 }
@@ -397,19 +335,19 @@
 .student-home__team-role {
   display: block;
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   margin-top: 2px;
 }
 
 .student-home__empty {
   margin: 0;
   font-size: $font-size-base;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   line-height: 1.5;
 }
 
 .student-home__loading {
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   font-size: $font-size-base;
 }
 
@@ -433,8 +371,8 @@
   height: 48px;
   border-radius: 50%;
   border: none;
-  background: #212121;
-  color: $white;
+  background: var(--gt-surface-inverse);
+  color: var(--gt-text-inverse);
   font-size: 22px;
   font-weight: $font-weight-semibold;
   cursor: pointer;
@@ -446,7 +384,7 @@
   transition: transform $transition-fast, background-color $transition-fast;
 
   &:hover {
-    background: #424242;
+    background: var(--gt-text-secondary);
     transform: scale(1.04);
   }
 

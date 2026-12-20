@@ -99,6 +99,39 @@ def test_comparison_filters():
     ] == ["p2"]
 
 
+def _ids(query) -> list[str]:
+    return sorted(r["id"] for r in query.execute().data)
+
+
+def test_range_filters_compare_timestamps_as_instants_not_as_text():
+    db = FakeSupabase(
+        events=[
+            {"id": "z", "at": "2026-01-09T07:00:00Z"},
+            {"id": "utc", "at": "2026-01-09T07:00:00+00:00"},
+            {"id": "pacific", "at": "2026-01-09T00:30:00-08:00"},  # 08:30 UTC
+        ]
+    )
+
+    def events():
+        return db.table("events").select("*")
+
+    # "Z" and "+00:00" spell the same instant; as text, "...Z" sorts after "...+00:00".
+    seven = "2026-01-09T07:00:00+00:00"
+    assert _ids(events().gte("at", seven).lte("at", seven)) == ["utc", "z"]
+    assert _ids(events().lt("at", "2026-01-09T07:00:00Z")) == []
+    # 00:30 at UTC-8 is 08:30 UTC; as text, "T00:30" sorts before every 07:00 row.
+    assert _ids(events().gt("at", "2026-01-09T08:00:00+00:00")) == ["pacific"]
+    assert _ids(events().lt("at", "2026-01-09T08:00:00+00:00")) == ["utc", "z"]
+
+
+def test_a_date_against_a_timestamp_compares_as_text_instead_of_raising():
+    # fromisoformat reads a date as a naive midnight, which Python cannot order against an
+    # aware timestamp; the fake falls back to text, where the date sorts first.
+    db = FakeSupabase(assignments=[{"id": "a", "open_date": "2026-01-09"}])
+    query = db.table("assignments").select("*")
+    assert _ids(query.lte("open_date", "2026-01-09T07:00:00+00:00")) == ["a"]
+
+
 def test_upsert_updates_on_conflict_and_inserts_otherwise():
     db = _db()
     res = (

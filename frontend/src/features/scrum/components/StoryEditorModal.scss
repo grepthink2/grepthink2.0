@@ -21,7 +21,7 @@
   flex-direction: column;
   gap: 14px;
   padding: 22px 24px;
-  background: var(--gt-gray-0);
+  background: var(--gt-surface-raised);
   border-radius: var(--gt-radius-md);
   box-shadow: var(--gt-shadow-modal);
   font-family: $primary-font;
@@ -39,7 +39,7 @@
     cursor: pointer;
     @include gt-transition(background-color, color);
 
-    &:hover { background: var(--gt-gray-100); color: var(--gt-text-primary); }
+    &:hover { background: var(--gt-fill-quiet); color: var(--gt-text-primary); }
     &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
   }
 
@@ -77,7 +77,7 @@
     padding: 8px 12px;
     border: 1px solid var(--gt-border);
     border-radius: var(--gt-radius-sm);
-    background: var(--gt-gray-0);
+    background: var(--gt-surface);
     font-family: $primary-font;
     font-size: 12.5px;
     color: var(--gt-text-primary);
@@ -113,7 +113,7 @@
 
   &__cancel {
     border: 1px solid var(--gt-border);
-    background: var(--gt-gray-0);
+    background: var(--gt-surface-raised);
     color: var(--gt-text-secondary);
 
     &:hover { border-color: var(--gt-border-strong); color: var(--gt-text-primary); }
@@ -129,7 +129,7 @@
     min-width: 124px;
     border: none;
     background: var(--gt-primary);
-    color: var(--gt-gray-0);
+    color: var(--gt-on-primary);
 
     &:hover:not(:disabled) { background: var(--gt-primary-hover); }
     &:disabled { opacity: 0.45; cursor: not-allowed; }

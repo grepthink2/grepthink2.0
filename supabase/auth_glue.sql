@@ -40,17 +40,6 @@ BEGIN
   END LOOP;
 END $$;
 
--- 4) OPTIONAL security hardening (from the prod security advisor; safe here).
--- NOTE: must include PUBLIC — Postgres grants EXECUTE to PUBLIC by default, so
--- revoking only anon/authenticated leaves them callable via the PUBLIC grant.
-REVOKE EXECUTE ON FUNCTION public.handle_new_user()  FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.handle_auth_sync() FROM PUBLIC, anon, authenticated;
-ALTER FUNCTION public.handle_new_user()                SET search_path = public;
-ALTER FUNCTION public.handle_auth_sync()               SET search_path = public;
-ALTER FUNCTION public.custom_access_token_hook(jsonb)  SET search_path = public;
-ALTER FUNCTION public.profiles_role_sanitizer()        SET search_path = public;
-ALTER FUNCTION public.bump_conversation_last_message() SET search_path = public;
-
 -- ============================================================================
 -- 5) DASHBOARD-ONLY steps (no SQL — do these in the PROD project UI):
 --

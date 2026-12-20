@@ -44,3 +44,9 @@ The card never clips its content, so a tooltip or a menu opened from its actions
 - Do use `bordered` for cards nested in a card or listed in a column.
 - Don't put a second link or button in the body of an interactive card: put it in `actions` or the `footer`, which stay their own targets.
 - Don't wrap a Card in your own link or click handler: pass `to`, `href` or `onClick`.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

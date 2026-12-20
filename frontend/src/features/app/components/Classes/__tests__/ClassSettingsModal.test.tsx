@@ -80,7 +80,7 @@ describe('ClassSettingsModal — date labels', () => {
     const [label] = cssRules('.class-settings-modal .gt-field__label');
     expect(label.getPropertyValue('font-size')).toBe('0.875rem');
     expect(label.getPropertyValue('font-weight')).toBe('600');
-    expect(label.getPropertyValue('color')).toBe('rgb(48, 48, 48)');
+    expect(label.getPropertyValue('color')).toBe('var(--gt-text-primary)');
   });
 });
 
@@ -550,6 +550,7 @@ describe('ClassSettingsModal — sprints', () => {
     const [pastEnd] = cssRules('.class-settings-modal__sprint-preview--past-end');
     expect(Array.from(pastEnd)).toEqual(['color']);
     // jsdom resolves var() in computed styles: give the token a value, so the colour shows which rule won.
+    // The value is a pinned literal that no theme uses, so it can only come from this rule.
     document.documentElement.style.setProperty('--gt-error-text', 'rgb(200, 0, 0)');
     onTestFinished(() => { document.documentElement.style.removeProperty('--gt-error-text'); });
     expect(getComputedStyle(preview()).color).toBe('rgb(200, 0, 0)'); // over the hint's colour

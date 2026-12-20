@@ -4,7 +4,7 @@
 -- runs, the backend sends invites directly, the way it did before the outbox (app/outbox/
 -- controller.py treats the missing table as "not migrated yet").
 --
--- Applied: DEV 2026-09-30 (by Claude, via the Supabase connector)   PROD ____-__-__
+-- Applied: DEV 2026-09-30 (by Claude, via the Supabase connector)   PROD — applied, verified 2026-12-15 (catalog check)
 --
 -- ⚠️  ORDER: this file (with 2026-09-30_email_preferences.sql) BEFORE the release that ships
 --     the outbox, then prod/2026-09/2026-09-30_email_dispatch_cron.sql AFTER that release is live. See

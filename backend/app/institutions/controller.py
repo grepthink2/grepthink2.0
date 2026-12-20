@@ -262,8 +262,7 @@ def institution_timezone(institution_id: UUID | str | None) -> ZoneInfo:
     if wanted is not None:
         for institution in load_institutions() or []:
             if institution["id"] == wanted:
-                # Defensive: the cache may hold an entry primed before ``timezone`` existed.
-                return ZoneInfo(institution.get("timezone") or DEFAULT_TIMEZONE)
+                return ZoneInfo(institution["timezone"])
     return ZoneInfo(DEFAULT_TIMEZONE)
 
 

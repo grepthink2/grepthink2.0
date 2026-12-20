@@ -12,7 +12,7 @@
     align-items: center;
     justify-content: center;
     height: 60vh;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     text-align: center;
 
     h2 {
@@ -23,7 +23,7 @@
 
     p {
       font-size: $font-size-base;
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
   }
 
@@ -43,14 +43,14 @@
     margin: 0;
     font-size: 1.25rem;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__subtitle {
     margin-top: $spacing-xs;
     margin-bottom: 0;
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 }
 

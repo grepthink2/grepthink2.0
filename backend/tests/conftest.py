@@ -1,16 +1,28 @@
 """
 Pytest fixtures for backend tests.
 
-The tests run fully in-process via FastAPI's TestClient. We do NOT hit a
-real Supabase project — every test either uses a hand-signed HS256 token
-(so we can verify the JWT codepath without network) or mocks the
-``app.auth.controller.get_user_role`` lookup.
+The tests run fully in-process via FastAPI's TestClient and never reach a real
+Supabase project. Three seams stand in for it:
+
+- **Tokens.** ``make_token`` mints a hand-signed HS256 JWT and ``header_for`` wraps one in an
+  ``Authorization`` header, so the JWT check runs without a network. Some tests mock the
+  ``app.auth.controller.get_user_role`` lookup instead.
+- **The database.** A test installs ``tests/fake_supabase.py``'s ``FakeSupabase`` by patching
+  ``app.core.db.service_client``. The fake runs queries in memory and counts round trips
+  (``executes``); its module docstring lists what it supports and where it differs from PostgREST.
+- **The institutions cache.** The autouse ``_known_institutions`` serves UC Santa Cruz from the
+  in-process cache, so the first institutions read costs no round trip and a class with no
+  ``institution_id`` falls back to ``DEFAULT_TIMEZONE``. ``with_istinye`` adds a non-``.edu``
+  school; ``fixed_school`` adds a school on a fixed UTC-8 offset, for a test whose expected
+  instants must not depend on daylight-saving rules.
 """
 
 from __future__ import annotations
 
 import os
 import time
+from collections.abc import Callable
+from datetime import datetime
 
 # Set env vars BEFORE importing the app so app.config picks them up.
 os.environ.setdefault("SUPABASE_URL", "https://test.supabase.co")
@@ -75,9 +87,20 @@ def make_token(
     return jwt.encode(payload, secret or TEST_SECRET, algorithm="HS256")
 
 
-def header_for(email: str, sub: str = "user-abc") -> dict[str, str]:
-    """An Authorization header for ``sub`` whose token carries ``email``."""
+def header_for(email: str | None = None, sub: str = "user-abc") -> dict[str, str]:
+    """An Authorization header for ``sub``, with an email claim when supplied."""
     return {"Authorization": f"Bearer {make_token(sub=sub, email=email)}"}
+
+
+@pytest.fixture
+def clock(monkeypatch) -> Callable[[datetime], None]:
+    """Set the instant read by the assignment and scheduling rules."""
+    from app.assignments import deadlines
+
+    def set_now(value: datetime) -> None:
+        monkeypatch.setattr(deadlines, "now_utc", lambda: value)
+
+    return set_now
 
 
 @pytest.fixture
@@ -142,3 +165,30 @@ def with_istinye(monkeypatch):
         "_cache",
         (float("inf"), [dict(UCSC_INSTITUTION), dict(ISTINYE_INSTITUTION)]),
     )
+
+
+#: A school on a fixed UTC-8 offset. ``Etc/GMT+8`` has no daylight-saving rules for a tzdata
+#: release to change: the POSIX sign is inverted, so ``+8`` is eight hours behind UTC.
+FIXED_SCHOOL = {
+    "id": "00000000-0000-4000-8000-0000000000f8",
+    "name": "Fixed Offset College",
+    "slug": "fixed",
+    "email_domains": ["fixed.example.edu"],
+    "timezone": "Etc/GMT+8",
+}
+
+
+@pytest.fixture
+def fixed_school(monkeypatch) -> dict:
+    """Add ``FIXED_SCHOOL`` to the cached institution list and return its row.
+
+    Point a class at it (``institution_id = fixed_school["id"]``) so the class's calendar days
+    end at 08:00 UTC all year. Real zones stay in the tests of the daylight-saving arithmetic
+    itself (``tests/test_assignment_deadlines.py``).
+    """
+    from app.institutions import controller as institutions
+
+    cached = institutions._cache[1] if institutions._cache is not None else None
+    rows = [dict(row) for row in (cached or [UCSC_INSTITUTION])]
+    monkeypatch.setattr(institutions, "_cache", (float("inf"), [*rows, dict(FIXED_SCHOOL)]))
+    return dict(FIXED_SCHOOL)

@@ -100,11 +100,11 @@ export const NAME_STATUSES = ['same name', 'different name', 'not ported', 'desi
 export const NAMES_ALLOWLIST = [
   // ── Kit ───────────────────────────────────────────────────────────────────────────────────────
   {
-    design: ['Combobox', 'FileUpload', 'MarkdownEditor', 'Stepper'],
+    design: ['Combobox', 'FileUpload', 'MarkdownEditor'],
     status: 'not ported',
     reason:
       'The composites join the kit after the final-review screens. Until then the screens keep ' +
-      'their own pickers, file inputs and Markdown editors, and the TSR flow its TsrsStepper.',
+      'their own pickers, file inputs and Markdown editors.',
   },
   {
     design: 'Markdown',
@@ -139,6 +139,11 @@ export const NAMES_ALLOWLIST = [
     reason:
       'PersonLink and PersonHoverCard were designed in the 2026-11-19 round, after the design manifest was ' +
       'frozen, so no export there names them.',
+  },
+  {
+    path: 'src/components/OrderControls',
+    reason:
+      'OrderControls was added to the kit after the design manifest was frozen, so no export there names it.',
   },
   {
     path: 'src/components/ErrorBoundary',

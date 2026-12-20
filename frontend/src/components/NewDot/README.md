@@ -26,3 +26,9 @@ It is 8px, blue (`--gt-new-dot`, the informational colour) and hidden from scree
 - Don't use it for unread messages or a count: that is the red UnreadBadge.
 - Don't change the control's name while the dot shows; describe it instead.
 - Don't use it inside a list row: the "New" marker on a row is `<Badge status="release.new" size="sm" />`.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

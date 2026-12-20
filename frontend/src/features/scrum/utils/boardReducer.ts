@@ -49,8 +49,8 @@ export function applyOptimisticMove(
 
 /**
  * A single-task response over the board's copy. The response never carries what only the board load
- * supplies — `depends_on`, `blocks`, `comment_count` — and `update_task`'s carries no `moved_by_name`
- * (spec D11); those stay as the board had them. A move response's `moved_by_name` wins (it is resolved).
+ * supplies — `depends_on`, `blocks`, `comment_count` — and `update_task`'s carries no `moved_by_name`:
+ * those stay as the board had them. A move response's `moved_by_name` wins (it is resolved).
  *
  * The name is the one field the server may know less about than we do: a response without
  * `moved_by_name` (an older backend, a no-op move, any field edit) would otherwise blank the name the
@@ -76,7 +76,7 @@ export function confirmMove(
 }
 
 /**
- * A moved task's new status, written into every ref that names it (spec D9): its dependents'
+ * A moved task's new status, written into every ref that names it: its dependents'
  * `depends_on` and its dependencies' `blocks`. A move never refetches the board, so without this a
  * dependent would read its blocker as unfinished until the next load. Stories and tasks with no
  * such ref keep their identity.
@@ -118,7 +118,7 @@ export function applyStoryPatch(
   return stories.map((s) => (s.id === storyId ? { ...s, ...patch } : s));
 }
 
-/** Merge fields into one task (F16: field edits apply locally before the PATCH). */
+/** Merge fields into one task (field edits apply locally before the PATCH). */
 export function applyTaskPatch(
   stories: ApiScrumStory[],
   taskId: string,

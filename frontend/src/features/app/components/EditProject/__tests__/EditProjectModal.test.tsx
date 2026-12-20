@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiProject } from '@/lib/api';
+import type { ApiProject, ApiProjectMember } from '@/lib/api';
 import { cssRules } from '@/test/cssRules';
 
 const updateProject = vi.hoisted(() => vi.fn());
 const deleteProject = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/api', () => ({ api: { updateProject, deleteProject } }));
+const assignProductOwner = vi.hoisted(() => vi.fn());
+const removeProductOwner = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/api', () => ({ api: { updateProject, deleteProject, assignProductOwner, removeProductOwner } }));
 
 import EditProjectModal, { type EditProjectModalProps } from '../EditProjectModal';
 
@@ -53,6 +55,8 @@ const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve
 beforeEach(() => {
   updateProject.mockReset();
   deleteProject.mockReset();
+  assignProductOwner.mockReset();
+  removeProductOwner.mockReset();
 });
 
 describe('EditProjectModal', () => {
@@ -263,5 +267,39 @@ describe('EditProjectModal', () => {
     rerender(<EditProjectModal isOpen={false} onClose={onClose} project={project} projectMembers={[]} />);
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+describe('EditProjectModal — Team roles', () => {
+  const team = (withProductOwner: boolean) =>
+    [
+      { user_id: 'u-ana', email: 'ana@ucsc.edu', project_role: 'owner' },
+      { user_id: 'u-ben', email: 'ben@ucsc.edu', project_role: withProductOwner ? 'product owner' : 'member' },
+    ] as ApiProjectMember[];
+  const productOwnerSelect = () => screen.getByRole('combobox', { name: 'Select Product Owner' });
+
+  it('shows a team with no Product Owner as Unassigned, and assigns the first member when chosen', async () => {
+    const user = userEvent.setup();
+    renderModal({ projectMembers: team(false), initialTab: 'team' });
+
+    expect(productOwnerSelect()).toHaveValue('');
+    expect(within(productOwnerSelect()).getByRole('option', { selected: true })).toHaveTextContent('Unassigned');
+    await user.selectOptions(productOwnerSelect(), 'u-ana');
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(assignProductOwner).toHaveBeenCalledWith('p1', 'u-ana'));
+    expect(removeProductOwner).not.toHaveBeenCalled();
+  });
+
+  it('removes the Product Owner when the role is set back to Unassigned', async () => {
+    const user = userEvent.setup();
+    renderModal({ projectMembers: team(true), initialTab: 'team' });
+
+    expect(productOwnerSelect()).toHaveValue('u-ben');
+    await user.selectOptions(productOwnerSelect(), '');
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(removeProductOwner).toHaveBeenCalledWith('p1', 'u-ben'));
+    expect(assignProductOwner).not.toHaveBeenCalled();
   });
 });

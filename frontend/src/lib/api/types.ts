@@ -13,7 +13,7 @@ export interface ApiInstitutionSummary {
 /** A school with the email domains that count as its school email (GET /api/institutions). */
 export interface ApiInstitution extends ApiInstitutionSummary {
   email_domains: string[];
-  /** The school's IANA time zone, e.g. "Europe/Istanbul". Missing from older backends. */
+  /** The school's IANA time zone, e.g. "Europe/Istanbul". */
   timezone?: string;
 }
 
@@ -39,7 +39,7 @@ export interface ApiClass {
   enrolled_count?: number;
   /** The caller's role in this class (GET /api/classes). Missing from older backends. */
   my_role?: ClassRole;
-  /** The school the class belongs to; null when unassigned or before the institutions migration. */
+  /** The school the class belongs to; null when unassigned. */
   institution?: ApiInstitutionSummary | null;
   institution_id?: string | null;
   /** The class's task board elsewhere, its sidebar's "Tasks - External" item; null hides it. */
@@ -644,8 +644,8 @@ export interface ApiAssignmentTeam {
   id: string;
   name: string;
   submitted: boolean;
-  /** Who answers this TSR's Scrum Master step on this team: its scrum master when the TSR opened; null when it had none. Missing from older backends. */
-  scrum_master_id?: string | null;
+  /** Who answers this TSR's Scrum Master step on this team: its scrum master when the TSR opened; null when it had none. */
+  scrum_master_id: string | null;
 }
 
 /**
@@ -1642,7 +1642,7 @@ export interface ApiDocumentSaved {
   overwrote: { number: number; by: string | null; by_name: string | null } | null;
 }
 
-// ── Analytics (spec §6.3; handoff brief §5 is the contract) ───────────────────────────────────────
+// ── Analytics (GET /api/analytics/scope and /api/analytics/dashboard) ─────────────────────────────
 export type AnalyticsRangePreset = '7d' | '30d' | '90d' | 'class' | 'all' | 'custom';
 export type AnalyticsBoardStatus = 'todo' | 'in_progress' | 'done';
 export type AnalyticsTimelinessBucket = 'early' | 'on_time' | 'late' | 'missing' | 'not_due';

@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 
+from app.limiter import limiter
 from app.scrum import controller
 from tests.conftest import header_for
 from tests.scrum_support import PID, UID, scrum_db
@@ -241,3 +242,36 @@ def test_story_update_still_accepts_a_legacy_time_estimate_key(monkeypatch, clie
     )
     assert res.status_code == 200
     assert "time_estimate" not in db.rows("user_stories")[0]
+
+
+# ── PR refresh and AI drafts are limited per signed-in user, not per address ────────
+
+
+@pytest.fixture
+def fresh_limits():
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
+@pytest.mark.parametrize(
+    ("path", "body", "allowed", "answer"),
+    [
+        ("pr-refresh", None, 10, {"updated": {}}),
+        ("ai-draft", {"kind": "story", "prompt": "x"}, 5, {"draft": {"title": "t"}}),
+    ],
+    ids=["pr-refresh", "ai-draft"],
+)
+def test_scrum_limits_are_per_signed_in_user(
+    monkeypatch, client, fresh_limits, path, body, allowed, answer
+):
+    """Every test request comes from one address, as every request does on Vercel: a second
+    user still has their own allowance once the first has spent theirs."""
+    monkeypatch.setattr(controller, "refresh_pr_states", lambda **_kw: answer)
+    monkeypatch.setattr(controller, "ai_draft", lambda **_kw: answer)
+    url = f"/api/projects/{PID}/scrum/{path}"
+    first = header_for("tony@ucsc.edu", sub=UID)
+    answers = [client.post(url, json=body, headers=first).status_code for _ in range(allowed + 1)]
+    assert answers.count(200) == allowed and answers[-1] == 429
+    other = header_for("sam@ucsc.edu", sub="user-sam")
+    assert client.post(url, json=body, headers=other).status_code == 200

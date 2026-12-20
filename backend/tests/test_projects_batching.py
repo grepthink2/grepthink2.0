@@ -53,12 +53,6 @@ RELATIONS = {
     ),
 }
 
-WRITE_OPS = {"insert", "update", "upsert", "delete"}
-
-
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
 
 def _profile(uid: str) -> dict:
     return {
@@ -197,10 +191,7 @@ def db(monkeypatch):
         notifications=[],
         relations=RELATIONS,
     )
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
-    # notify_join_request / notify_join_request_rejected talk through the
-    # notifications module's own client; keep them on the double too.
-    monkeypatch.setattr("app.notifications.controller.service_client", fake, raising=False)
+    monkeypatch.setattr("app.core.db.service_client", fake)
     return fake
 
 
@@ -213,7 +204,7 @@ def waves(monkeypatch):
         sizes.append(len(jobs))
         return fan_out(jobs)
 
-    monkeypatch.setattr(projects, "fan_out", recording, raising=False)
+    monkeypatch.setattr(projects, "fan_out", recording)
     return sizes
 
 
@@ -266,17 +257,10 @@ def test_only_the_class_instructor_sees_a_projects_sentiment(db, with_ta, viewer
     assert projects.get_project_by_id(P1, viewer)["sentiment"] == sentiment
 
 
-@pytest.mark.parametrize(
-    ("pid", "viewer"),
-    [
-        (P1, OUTSIDER),  # in no class
-        (P1, OTHER_INSTR),  # an instructor account, of another class
-        (P3, S6),  # enrolled in CLASS only, reading a project of OTHER_CLASS
-        (P3, INSTR),  # CLASS's instructor, reading a project of OTHER_CLASS
-    ],
-)
-def test_project_by_id_refuses_someone_outside_its_class(db, pid, viewer):
-    assert _denied(projects.get_project_by_id, pid, viewer) == (403, NOT_CLASS_MEMBER)
+# A caller in no class, another class's instructor and a missing project are pinned in
+# test_authz_status_policy.py; these are callers enrolled in, or teaching, a different class.
+def test_project_by_id_refuses_someone_enrolled_only_in_another_class(db):
+    assert _denied(projects.get_project_by_id, P3, S6) == (403, NOT_CLASS_MEMBER)
 
 
 def test_project_by_id_follows_the_class_not_the_team(db):
@@ -286,20 +270,12 @@ def test_project_by_id_follows_the_class_not_the_team(db):
     assert _denied(projects.get_project_by_id, P1, S1) == (403, NOT_CLASS_MEMBER)
 
 
-def test_project_by_id_answers_a_missing_project_before_access(db):
-    for viewer in (S1, OUTSIDER):
-        assert _denied(projects.get_project_by_id, "no-such-project", viewer) == (
-            404,
-            "Project not found",
-        )
-
-
 def test_project_by_id_budget(db, waves):
     for viewer in (S1, INSTR):
         db.reset_counter()
         waves.clear()
         projects.get_project_by_id(P1, viewer)
-        assert db.executes <= 3 and _one_wave(db, waves), (viewer, waves, _trace(db))
+        assert db.executes <= 3 and _one_wave(db, waves), (viewer, waves, db.trace())
 
 
 def test_the_project_route_refuses_someone_outside_the_class(db, client):
@@ -362,7 +338,7 @@ def test_team_invites_for_user_access_rules(db):
 
 def test_team_invites_for_user_budget(db, waves):
     projects.get_pending_team_invites_for_user(S4, CLASS)
-    assert db.executes <= 3 and _one_wave(db, waves), (waves, _trace(db))
+    assert db.executes <= 3 and _one_wave(db, waves), (waves, db.trace())
 
 
 # --------------------------------------------- get_my_pending_join_requests_for_user
@@ -413,7 +389,7 @@ def test_my_join_requests_access_rules(db):
 
 def test_my_join_requests_budget(db, waves):
     projects.get_my_pending_join_requests_for_user(S4, CLASS)
-    assert db.executes <= 3 and _one_wave(db, waves), (waves, _trace(db))
+    assert db.executes <= 3 and _one_wave(db, waves), (waves, db.trace())
 
 
 # ------------------------------------------------------- get_project_pending_invites
@@ -451,7 +427,7 @@ def test_project_pending_invites_access_rules(db):
 
 def test_project_pending_invites_budget(db, waves):
     projects.get_project_pending_invites(P2, S3)
-    assert db.executes <= 2 and _one_wave(db, waves), (waves, _trace(db))
+    assert db.executes <= 2 and _one_wave(db, waves), (waves, db.trace())
 
 
 # --------------------------------------------------------- get_pending_join_requests
@@ -483,7 +459,7 @@ def test_pending_join_requests_are_student_initiated_with_requester_details(db, 
         waves.clear()
         out = projects.get_pending_join_requests(P1, reviewer)
         assert {r["request_id"]: r for r in out} == expected
-        assert db.executes <= 2 and _one_wave(db, waves), (waves, _trace(db))
+        assert db.executes <= 2 and _one_wave(db, waves), (waves, db.trace())
     # P2 has a pending invite, an approved and a rejected request: none is listed.
     assert projects.get_pending_join_requests(P2, S3) == []
     assert projects.get_pending_join_requests(P3, S5) == []  # admin; only an invite pending
@@ -531,10 +507,10 @@ def test_reject_student_request_marks_it_rejected_and_notifies_the_requester(db)
 def test_reject_budget(db):
     projects.reject_join_request(R_JOIN_S4_P1, S1)
     # the request (project, class owner and members embedded), the update, the notification
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
     db.reset_counter()
     projects.reject_join_request(R_JOIN_S5_P1, INSTR)
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
     assert _request_row(db, R_JOIN_S5_P1)["reviewer_id"] == INSTR
 
 
@@ -543,7 +519,7 @@ def test_invitee_declines_a_team_invite_without_notifying_anyone(db):
     assert out == {"message": "Join request rejected successfully", "user_id": S4}
     assert _request_row(db, R_INV_S4_P2)["request_status"] == "rejected"
     assert db.rows("notifications") == []
-    assert db.executes <= 2, _trace(db)
+    assert db.executes <= 2, db.trace()
 
 
 def test_reject_denials_write_nothing(db):
@@ -559,7 +535,7 @@ def test_reject_denials_write_nothing(db):
     assert _denied(fn, R_APPR_S2_P2, S3) == (400, "Request already approved")
     assert _denied(fn, "no-such-request", S1) == (404, "Join request not found")
     assert _denied(fn, "r-orphan", S1) == (404, "Project not found")
-    assert not any(q["op"] in WRITE_OPS for q in db.queries), _trace(db)
+    assert not db.writes(), db.trace()
     assert db.rows("notifications") == []
 
 
@@ -617,7 +593,7 @@ def test_a_request_nobody_on_the_team_can_review_goes_to_the_class_instructor(db
         }
     ]
     # the usual path plus one read of the project's class for its instructor
-    assert db.executes <= 9, _trace(db)
+    assert db.executes <= 9, db.trace()
 
 
 def test_request_to_join_budget(db, waves):
@@ -625,7 +601,7 @@ def test_request_to_join_budget(db, waves):
     # one wave (project, memberships, pending row, enrollments) + the insert, then
     # notify_join_request: owners, requester profile, one insert per owner
     assert waves == [4], waves
-    assert db.executes <= 8, _trace(db)
+    assert db.executes <= 8, db.trace()
 
 
 def _team_of(db, uid, class_projects=(P1, P2)) -> set[str]:
@@ -642,7 +618,7 @@ def test_request_to_join_keeps_the_student_on_their_team_until_it_is_accepted(db
     assert [(n["user_id"], n["title"]) for n in db.rows("notifications")] == [
         (S3, "S2 X asked to join Beta")  # P2's owner; nobody hears that S2 left, because S2 has not
     ]
-    assert not any(q["op"] == "delete" for q in db.queries), _trace(db)
+    assert not any(q["op"] == "delete" for q in db.queries), db.trace()
 
 
 def test_accepting_the_request_moves_the_student_and_tells_the_old_product_owner(db):
@@ -671,7 +647,7 @@ def test_a_request_that_is_not_accepted_leaves_the_student_on_their_team(db, out
 def test_request_to_join_keeps_teams_in_other_classes(db):
     projects.request_to_join_project(P2, S5)  # S5 is P3's admin in OTHER_CLASS
     assert {m["project_id"] for m in db.rows("project_members") if m["user_id"] == S5} == {P3}
-    assert not any(q["op"] == "delete" for q in db.queries), _trace(db)
+    assert not any(q["op"] == "delete" for q in db.queries), db.trace()
 
 
 def test_rejected_join_requests_write_nothing_and_keep_the_old_team(db):
@@ -687,7 +663,7 @@ def test_rejected_join_requests_write_nothing_and_keep_the_old_team(db):
     assert _denied(fn, P2, S2) == (400, "Join request already pending")
     assert _denied(fn, P1, S1) == (400, "Already a member of this project")
     assert _denied(fn, "no-such-project", S6) == (404, "Project not found")
-    assert not any(q["op"] in WRITE_OPS for q in db.queries), _trace(db)
+    assert not db.writes(), db.trace()
     assert {m["user_id"] for m in db.rows("project_members") if m["project_id"] == P1} == {S1, S2}
     assert db.rows("notifications") == []
 
@@ -715,16 +691,16 @@ def test_create_project_budget(db, waves):
     # insert; S6's member row and the recount (a read and a write); the instructor's notification
     # (S6's profile, the insert).
     assert waves == [2], waves
-    assert db.executes == 10, _trace(db)
-    assert not [q for q in db.queries if q["table"] == "sprints"], _trace(db)
+    assert db.executes == 10, db.trace()
+    assert not [q for q in db.queries if q["table"] == "sprints"], db.trace()
 
     db.reset_counter()
     waves.clear()
     projects.create_project(CLASS, "Delta", "d", INSTR, 4)
     # One wave (the class, an enrollment the instructor turns out not to need); the insert.
     assert waves == [2], waves
-    assert db.executes == 3, _trace(db)
-    assert not [q for q in db.queries if q["table"] == "sprints"], _trace(db)
+    assert db.executes == 3, db.trace()
+    assert not [q for q in db.queries if q["table"] == "sprints"], db.trace()
 
 
 # A team's name is its students' own text: what create_project logs names ids only (AGENTS.md,

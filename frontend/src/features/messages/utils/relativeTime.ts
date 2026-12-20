@@ -1,12 +1,13 @@
 /**
- * Bucketed relative time, matching the spec (§1):
+ * Bucketed relative time for the inbox rows, from `now` (the caller's clock: a component passes
+ * useNow's, so the label moves without a reload):
  *   < 1 min   → "Just now"
  *   < 1 hour  → "{N} Min"
  *   < 24h     → "{N} Hours"
  *   < 7 days  → "{N} Days"
  *   ≥ 7 days  → "Apr 24" (year only if not current year)
  */
-export function formatRelativeTime(iso: string | null | undefined, now: Date = new Date()): string {
+export function formatRelativeTime(iso: string | null | undefined, now: Date): string {
   if (!iso) return '';
   const then = new Date(iso);
   if (Number.isNaN(then.getTime())) return '';

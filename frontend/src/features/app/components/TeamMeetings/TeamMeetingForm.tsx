@@ -4,7 +4,7 @@ import { Button } from '@/components/Button/Button';
 import { Input } from '@/components/Input/Input';
 import { Select } from '@/components/Select/Select';
 import { Textarea } from '@/components/Textarea/Textarea';
-import { parseExternalTasksUrl } from '@/lib/externalTasksUrl';
+import { LINK_ERROR } from '@/lib/links';
 import { useNow } from '@/lib/useNow';
 import { dayKey, viewerZone, zoneDiffers } from '@features/schedule/scheduleModel';
 import {
@@ -24,8 +24,6 @@ import './teamMeetings.scss';
 /** The API's limits that the handoff's rules leave to the form (backend app/team_meetings/models.py). */
 const LOCATION_MAX = 120;
 const ZOOM_URL_MAX = 500;
-/** The handoff's copy for a link that won't work (validateTeamMeeting says the same). */
-const ZOOM_URL_ERROR = 'Enter the full link, like https://ucsc.zoom.us/j/…';
 
 type FieldKey = 'title' | 'date' | 'time' | 'location' | 'zoomUrl' | 'note';
 type FieldErrors = Partial<Record<FieldKey, string>>;
@@ -33,17 +31,13 @@ type FieldErrors = Partial<Record<FieldKey, string>>;
 const ORDER: FieldKey[] = ['title', 'date', 'time', 'location', 'zoomUrl', 'note'];
 
 /**
- * What the API refuses with a 422 that validateTeamMeeting lets through: a room over 120 characters,
- * and a Zoom link over 500 characters or one the API's link rule refuses. lib/externalTasksUrl
- * mirrors that rule; the handoff's isHttpUrl would pass "https://ucsc.zoom.us/j/1 2".
+ * The length caps the API refuses with a 422 that validateTeamMeeting leaves to the form: a room
+ * over 120 characters and a Zoom link over 500. The link's shape is validateTeamMeeting's check.
  */
 function apiRules(draft: TeamMeetingDraft): FieldErrors {
   const errors: FieldErrors = {};
   if (draft.location.trim().length > LOCATION_MAX) errors.location = `Keep the room under ${LOCATION_MAX} characters.`;
-  const zoomUrl = draft.zoomUrl.trim();
-  if (zoomUrl && (zoomUrl.length > ZOOM_URL_MAX || 'error' in parseExternalTasksUrl(zoomUrl))) {
-    errors.zoomUrl = ZOOM_URL_ERROR;
-  }
+  if (draft.zoomUrl.trim().length > ZOOM_URL_MAX) errors.zoomUrl = LINK_ERROR;
   return errors;
 }
 

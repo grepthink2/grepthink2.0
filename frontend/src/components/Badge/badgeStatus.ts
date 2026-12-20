@@ -37,10 +37,9 @@ export type ProjectRole = 'owner' | 'product_owner' | 'scrum_master' | 'admin' |
 /**
  * The status colour rule: green = done or positive · blue = in progress or informational · amber =
  * needs attention soon · red = a problem · grey = not started or inactive. Pull requests keep
- * GitHub's colours (Merged purple is the documented exception). Each key gives its tone and its
- * default label, ported from design/components/display/Badge.jsx (the table is in
- * design/design_handoff_ui_alignment/NOTES.md). A feature names the status, never a colour:
- * `<Badge status="task.blocked" />`.
+ * GitHub's colours (Merged purple is the documented exception). BADGE_STATUS is the table: each key
+ * gives its tone and its default label, and the colour rule lives in the Badge guide (README.md). A
+ * feature names the status, never a colour: `<Badge status="task.blocked" />`.
  */
 export const BADGE_STATUS: Record<BadgeStatus, readonly [tone: BadgeTone, label: string]> = {
   'assignment.active': ['info', 'Active'], 'assignment.draft': ['neutral', 'Draft'], 'assignment.closed': ['neutral', 'Closed'],

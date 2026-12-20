@@ -34,3 +34,9 @@ Inline in a table cell, beside its own number:
 - Do pass `valueText` whenever the unit is not a percentage.
 - Don't use colour alone to carry meaning: say "Over budget" in the label.
 - Don't use a ProgressBar for a wait with no known end: that is a Spinner or a Skeleton.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

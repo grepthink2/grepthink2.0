@@ -83,6 +83,11 @@ window posts it; after the window it is dropped. "School time" is the class's sc
 | Deadlines | `deadline` | `outbox.reminders.remind_from`: 9:00 AM on the last day, or the day before when it closes before 11:00 AM | 9:00 PM that day, or two hours before it closes if sooner |
 | Sprint start and end | `sprint` | 9:00 AM on the sprint's first, and last, day | 9:00 PM that day |
 
+The team page's card repeats the Due column, in short, under each toggle: `TOGGLES` in
+`frontend/src/features/discord/discordModel.ts`. A change to a time here, or to `REMIND_AT` or
+`MIN_NOTICE` behind `remind_from`, changes that copy too (and its two tests,
+`__tests__/discordModel.test.ts` and `__tests__/DiscordCard.test.tsx`).
+
 - A deadline is every published assignment of the class that has opened and has a `due_at`, whatever
   its type, for every connected team, **whoever has submitted**: the job reads no submissions, so no
   post can say who has not. Late windows get no reminder.
@@ -123,7 +128,6 @@ stops one is logged and the other still runs.
      another class: no class waits behind the others.
 
 What one tick plans, the next ticks post: a reminder is queued ten minutes before its window opens.
-Before the tables exist the steps do nothing, quietly (`MISSING_TABLE_CODES`).
 
 ## The claim
 

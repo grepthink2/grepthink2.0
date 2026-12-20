@@ -1,7 +1,7 @@
 import type { ApiScrumStory, ApiScrumTask } from '@/lib/api';
 import type { BoardStatus } from '../config/scrumTags';
 
-/** Story rollup shown under a StoryCard — always derived, never stored (spec Part 1). */
+/** Story rollup shown under a StoryCard — always derived, never stored. */
 export interface StoryRollup {
   tasksDone: number;
   tasksTotal: number;
@@ -22,7 +22,7 @@ export function storyRollup(story: ApiScrumStory): StoryRollup {
   return { tasksDone, tasksTotal, pointsDone, points: story.points ?? 0, percent };
 }
 
-/** A story's hours: the sum of its tasks' estimates; null when no task has one (spec D2). */
+/** A story's hours: the sum of its tasks' estimates; null when no task has one. */
 export function storyHours(story: Pick<ApiScrumStory, 'tasks'>): number | null {
   const hours = story.tasks.reduce((sum, t) => sum + (t.estimate_hours ?? 0), 0);
   return story.tasks.some((t) => t.estimate_hours != null) ? hours : null;
@@ -37,7 +37,7 @@ export function tasksIn(tasks: ApiScrumTask[], status: BoardStatus): ApiScrumTas
   return tasks.filter((t) => t.status === status);
 }
 
-/** Every task across the sprint's stories, optionally narrowed to one story (L1 filter). */
+/** Every task across the sprint's stories, optionally narrowed to one story (the board's story filter). */
 export function collectTasks(stories: ApiScrumStory[], storyId?: string | null): ApiScrumTask[] {
   const scoped = storyId ? stories.filter((s) => s.id === storyId) : stories;
   return scoped.flatMap((s) => s.tasks ?? []);
@@ -54,7 +54,7 @@ export function assignedTaskPoints(story: ApiScrumStory): number {
 
 /**
  * Points on a story not yet carved into tasks — what the task editor suggests
- * next (F14). Floored at 0: once children exceed the parent estimate there is
+ * next. Floored at 0: once children exceed the parent estimate there is
  * nothing left to suggest, and a negative number would read as a penalty.
  * Returns null when the story carries no estimate, so callers can stay quiet
  * rather than claim "0 pts unassigned".

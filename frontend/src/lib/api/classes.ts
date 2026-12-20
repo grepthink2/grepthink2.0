@@ -39,12 +39,10 @@ export const classesApi = {
     /** The first sprint's first day (YYYY-MM-DD); `start_date` when omitted. */
     sprints_start_on?: string;
   }): Promise<ApiClass> => {
-    const res = await apiRequest<ApiClass | { message: string; class: ApiClass }>('/api/classes', {
+    return apiRequest<ApiClass>('/api/classes', {
       method: 'POST',
       body: JSON.stringify(data),
     });
-    // An older backend answers {message, class}.
-    return 'class' in res ? res.class : res;
   },
 
   getClasses: async () => {
@@ -74,12 +72,10 @@ export const classesApi = {
    * says what to do. Answers the updated class.
    */
   updateClassEndDate: async (classId: string, endDate: string): Promise<ApiClass> => {
-    const res = await apiRequest<ApiClass | { message: string; class: ApiClass }>(
-      `/api/classes/${classId}/end-date`,
-      { method: 'PATCH', body: JSON.stringify({ end_date: endDate }) },
-    );
-    // An older backend answers {message, class}.
-    return 'class' in res ? res.class : res;
+    return apiRequest<ApiClass>(`/api/classes/${classId}/end-date`, {
+      method: 'PATCH',
+      body: JSON.stringify({ end_date: endDate }),
+    });
   },
 
   /**

@@ -1,11 +1,36 @@
 @use '@styles/index.scss' as *;
 
-// ── Table-specific helpers for project list ────────────────────
-.projects-table__empty-state {
-  padding: $spacing-lg;
-  text-align: center;
-  color: $text-secondary;
-  font-size: 0.9rem;
+// ── Header and card around the kit Table ──────────────────────
+.project-list {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.project-list__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.project-list__title {
+  font-size: 1.1rem;
+  font-weight: $font-weight-semibold;
+  color: var(--gt-text-primary);
+  margin: 0;
+}
+
+.project-list__card {
+  background: var(--gt-surface);
+  border-radius: $border-radius-md;
+  overflow: hidden;
+  box-shadow: var(--gt-shadow-hairline);
+}
+
+// The actions column's header names it for screen readers only.
+.projects-table__hidden-label {
+  @include gt-visually-hidden;
 }
 
 .projects-table__person-cell {
@@ -15,7 +40,7 @@
 
 .projects-table__person-name {
   font-weight: $font-weight-medium;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .projects-table__person-email {
@@ -36,7 +61,7 @@
   font-weight: $font-weight-medium;
 
   &--positive {
-    color: var(--gt-primary);
+    color: var(--gt-primary-text);
   }
 
   // Same bespoke amber as AssignmentList.scss's $bar-orange — no close
@@ -46,25 +71,26 @@
   }
 
   &--negative {
-    color: var(--gt-error);
+    color: var(--gt-error-text);
   }
 }
 
-.projects-table__row {
-  cursor: pointer;
-}
-
+// The column's header and cells share the class: only the body cells hide until hover, so the
+// header bar stays whole.
 .projects-table__arrow-cell {
   width: 64px;
   white-space: nowrap;
   text-align: right;
-  color: $primary-color;
-  opacity: 0;
-  @include gt-transition(opacity);
+  color: var(--gt-primary-text);
 
   svg {
     vertical-align: middle;
   }
+}
+
+td.projects-table__arrow-cell {
+  opacity: 0;
+  @include gt-transition(opacity);
 }
 
 .projects-table__preview-btn {
@@ -76,7 +102,7 @@
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: $primary-color;
+  color: var(--gt-primary-text);
   cursor: pointer;
   vertical-align: middle;
   @include gt-transition(background);
@@ -84,24 +110,31 @@
   &:hover {
     background: var(--gt-primary-soft);
   }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--gt-focus-ring-tight);
+  }
 }
 
-.projects-table__row:hover .projects-table__arrow-cell {
+// The row's actions show on hover, and while the keyboard is on one of the row's controls.
+.project-list__table tbody tr:hover .projects-table__arrow-cell,
+.project-list__table tbody tr:focus-within .projects-table__arrow-cell {
   opacity: 1;
 }
 
 // Ensure arrow color wins over base table cell color
-.assignment-list__table td.projects-table__arrow-cell {
-  color: $primary-color;
+.project-list__table td.projects-table__arrow-cell {
+  color: var(--gt-primary-text);
 }
 
-// ── Mobile cards — hide desktop table, show divs ─────────────
+// ── Mobile cards — hide desktop table, show the list ─────────
 .projects-table__mobile-cards {
   display: none;
 }
 
 @media (max-width: 768px) {
-  .project-list .assignment-list__table-card {
+  .project-list--has-cards .project-list__card {
     display: none;
   }
 
@@ -109,21 +142,25 @@
     display: flex;
     flex-direction: column;
     gap: $spacing-sm;
+    margin: 0;
     padding: 0 $spacing-xs;
+    list-style: none;
   }
 
+  // The card's name is its button, and the button's ::after stretches over the card, so the whole
+  // card is the tap target; the mail link sits above it.
   .projects-table__mobile-card {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 5px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-md;
     padding: $spacing-md;
-    background: $white;
-    cursor: pointer;
+    background: var(--gt-surface);
     touch-action: manipulation;
 
-    &:active { background-color: var(--gt-gray-50); }
+    &:active { background-color: var(--gt-surface-muted); }
 
     &-top {
       display: flex;
@@ -136,23 +173,51 @@
       align-items: center;
       justify-content: space-between;
     }
+
+    .projects-table__person-email {
+      position: relative;
+      z-index: 1;
+    }
   }
 
   .projects-table__mobile-name {
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
     font-size: 1rem;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: $border-radius-md;
+    }
+
+    // One ring, around the card: the global focus ring on the name itself is turned off.
+    &:focus-visible {
+      outline: none;
+      box-shadow: none;
+    }
+
+    &:focus-visible::after {
+      box-shadow: var(--gt-focus-ring);
+    }
   }
 
   .projects-table__mobile-arrow {
-    color: $primary-color;
+    color: var(--gt-primary-text);
     flex-shrink: 0;
   }
 
   .projects-table__mobile-team {
     font-size: 0.8rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 }
-
-

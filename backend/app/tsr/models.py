@@ -4,7 +4,7 @@ TSR request models
 
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class CreateTSRRequest(BaseModel):
@@ -16,12 +16,13 @@ class CreateTSRRequest(BaseModel):
     assignment_id optionally links this TSR to a specific TSR-type assignment.
     Scrum Master fields are optional, and only the TSR's scrum master may send them
     (``app.tsr.scrum_master``).
+    percent_contribution is a percentage from 0 to 100, the web form's range (else 422).
     """
 
     evaluatee_id: UUID
     project_id: UUID
     week: int
-    percent_contribution: int
+    percent_contribution: int = Field(ge=0, le=100)
     positive_feedback: str
     constructive_feedback: str
     scrum_master_tickets: str | None = None

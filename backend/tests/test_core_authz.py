@@ -10,10 +10,13 @@ is pinned for these helpers and for every controller in ``test_authz_status_poli
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 from fastapi import HTTPException
 
 from app.core import authz
+from app.core.db import fan_out
 from tests.fake_supabase import FakeSupabase
 
 CLASS_ID = "11111111-1111-1111-1111-111111111111"
@@ -80,14 +83,73 @@ def test_get_class_access_shapes():
     assert authz.get_class_access(db, STUDENT, MISSING) is None
 
 
-def test_require_class_access_admits_members_with_the_columns_asked_for_in_two_reads():
-    db = _db()
-    access = authz.require_class_access(db, STUDENT, CLASS_ID, columns="id, created_by, name, term")
+@pytest.fixture
+def reads_at_once(monkeypatch):
+    """The class read and the enrollment read each wait for the other to start, so reads made one
+    after another time out (``BrokenBarrierError``) instead of passing."""
+    barrier = threading.Barrier(2, timeout=5)
+    load_class, get_enrollment_role = authz.load_class, authz.get_enrollment_role
 
-    assert access["enrollment_role"] == "student"
+    def class_read(*args, **kwargs):
+        barrier.wait()
+        return load_class(*args, **kwargs)
+
+    def enrollment_read(*args, **kwargs):
+        barrier.wait()
+        return get_enrollment_role(*args, **kwargs)
+
+    monkeypatch.setattr(authz, "load_class", class_read)
+    monkeypatch.setattr(authz, "get_enrollment_role", enrollment_read)
+
+
+@pytest.mark.parametrize(
+    ("caller", "role", "is_instructor"),
+    [(STUDENT, "student", False), (TA, "ta", False), (INSTRUCTOR, None, True)],
+)
+def test_require_class_access_reads_the_class_and_the_enrollment_at_once(
+    reads_at_once, caller, role, is_instructor
+):
+    db = _db()
+    access = authz.require_class_access(db, caller, CLASS_ID, columns="id, created_by, name, term")
+
+    assert (access["is_instructor"], access["enrollment_role"]) == (is_instructor, role)
     assert (access["class"]["name"], access["class"]["term"]) == ("CSE 115A", "fall")
-    assert db.executes <= 2  # the class, then the enrollment
-    assert authz.require_class_access(_db(), INSTRUCTOR, CLASS_ID)["is_instructor"] is True
+    assert db.executes == 2  # the class and the enrollment, the instructor's included
+
+
+def test_require_class_access_refuses_a_stranger_with_both_reads_at_once(reads_at_once):
+    with pytest.raises(HTTPException) as exc:
+        authz.require_class_access(_db(), STRANGER, CLASS_ID)
+    assert (exc.value.status_code, exc.value.detail) == (403, authz.NOT_CLASS_MEMBER)
+
+
+@pytest.mark.parametrize("caller", [STUDENT, STRANGER])
+def test_require_class_access_answers_404_before_403(reads_at_once, caller):
+    with pytest.raises(HTTPException) as exc:
+        authz.require_class_access(_db(), caller, MISSING)
+    assert (exc.value.status_code, exc.value.detail) == (404, authz.CLASS_NOT_FOUND)
+
+
+@pytest.mark.parametrize(
+    ("caller", "class_id", "reads"),
+    [(INSTRUCTOR, CLASS_ID, 1), (STUDENT, CLASS_ID, 2), (STUDENT, MISSING, 1)],
+)
+def test_inside_a_fan_out_job_the_enrollment_is_read_only_when_needed(caller, class_id, reads):
+    # A fan_out inside a pool worker runs its jobs one after another, the class first, so the
+    # instructor's check, and a missing class's, cost the class read alone.
+    db = _db()
+
+    def check():
+        return authz.get_class_access(db, caller, class_id)
+
+    access = fan_out({"access": check, "other": lambda: None})["access"]
+
+    if class_id == MISSING:
+        assert access is None
+    else:
+        assert access["is_instructor"] is (caller == INSTRUCTOR)
+        assert access["enrollment_role"] == (None if caller == INSTRUCTOR else "student")
+    assert db.executes == reads
 
 
 def test_load_project_returns_the_row_and_embeds_its_class_in_the_same_read():

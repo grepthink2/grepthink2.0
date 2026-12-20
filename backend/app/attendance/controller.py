@@ -13,7 +13,7 @@ the weekly meeting, take attendance, and review the team's TSRs (the tas module
 reads this column for TA Review). The end-of-quarter "additional reviewer"
 (``project_review_tas``, owned by the tas module) is a separate role.
 
-Permission model (RLS is off; everything is enforced here):
+Permission model (the service-role client bypasses RLS, so every check is here):
   * Designate class TAs / assign a project TA  -> class instructor only.
   * Edit meeting/Zoom + mark attendance        -> class instructor OR the
     project's assigned TA.
@@ -34,6 +34,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 
+from app.assignments import deadlines
 from app.classes import terms
 from app.core import authz
 from app.core.db import fan_out, get_client
@@ -95,9 +96,9 @@ def _class_today(zone: ZoneInfo, now: datetime.datetime | None = None) -> dateti
 
     A UTC host used to roll to "tomorrow" at 5 pm Pacific, shifting the current
     term week for the evening; a school's day ends at its own midnight.
-    ``now`` (timezone-aware) is injectable for tests.
+    ``now`` (timezone-aware) defaults to ``deadlines.now_utc()``, the clock tests pin.
     """
-    return (now or datetime.datetime.now(datetime.UTC)).astimezone(zone).date()
+    return (now or deadlines.now_utc()).astimezone(zone).date()
 
 
 def _class_weeks(class_row: dict) -> int:
@@ -557,13 +558,13 @@ def _pick_current_meeting(
     among these slot rows, so the schedule advances M1 -> M2 -> … through the week
     instead of always showing the first slot. Falls back to meeting 1.
 
-    Slot times are wall-clock times at the school, so the current time is read in
-    its ``zone``. A supplied ``now`` is used as given.
+    Slot times are wall-clock times at the school, so the current time
+    (``deadlines.now_utc()``) is read in its ``zone``. A supplied ``now`` is used as given.
     """
     if meetings_per_week <= 1 or not rows:
         return 1
     if now is None:
-        now = datetime.datetime.now(zone)
+        now = deadlines.now_utc().astimezone(zone)
     best_seq, best_delta = None, None
     for r in rows:
         dow = _WEEKDAY_ORDER.get((r.get("day_of_week") or "").lower())

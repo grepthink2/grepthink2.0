@@ -12,7 +12,13 @@ Permission model (the backend uses the service-role key, so every check is here)
 The 404/403 split follows ``app/core/authz.py``. Until 2026-09 non-members got 404 here
 to hide the project's existence; the app-wide policy is not to, and the maintainer
 aligned the board with it (spec D2).
-Spec: docs/superpowers/specs/2026-08-12-scrum-board-design.md (D2, D4).
+
+The decisions cited below by number come from three specs in docs/superpowers/specs/:
+
+* a bare ``Dn`` or ``spec Dn`` (D1 to D15): 2026-08-12-scrum-board-design.md, the board itself;
+* ``sprint-plan spec D20`` to ``D22`` (D20 a class's sprint schedule, D21 the burnup's units, D22
+  sprint status from dates): 2026-10-22-sprint-plan-docs-design.md;
+* ``dependencies spec Dn``: 2026-10-16-scrum-task-dependencies-design.md.
 """
 
 from __future__ import annotations
@@ -26,8 +32,8 @@ from fastapi import HTTPException
 from app.assignments import deadlines
 from app.config import settings
 from app.core import authz, events
-from app.core.db import MISSING_TABLE_CODES, fan_out, get_client
-from app.core.errors import AppError, DatabaseConflictError, DatabaseError
+from app.core.db import fan_out, get_client
+from app.core.errors import AppError, DatabaseConflictError
 from app.institutions.controller import institution_timezone
 from app.notifications.controller import notify_mention
 from app.scrum.burnup import (
@@ -39,7 +45,7 @@ from app.scrum.burnup import (
     replay_completed,
     units_available,
 )
-from app.scrum.models import ESTIMATE_SCALES, TASK_TAGS
+from app.scrum.models import DEFAULT_ESTIMATE_SCALE, ESTIMATE_SCALES, TASK_TAGS
 from app.scrum.pr_links import fetch_pr_state, parse_pr_url, parse_repo_url, pr_repo_prefix
 from app.scrum.schedule import (
     SPRINT_NAME,
@@ -80,20 +86,20 @@ CRITERIA_REQUIRED = "acceptance_criteria cannot be null"
 #: 409: an order names other stories than its list holds now (a teammate added, moved or deleted
 #: one since the board was loaded). Nothing is written.
 STORIES_CHANGED = "Stories changed; reload and try again"
-#: 422: the board's ``?unit=`` is not a unit the selected sprint's burnup can draw (spec D21):
-#: points while one of its tasks has none, or a value that is neither points nor hours.
+#: 422: the board's ``?unit=`` is not a unit the selected sprint's burnup can draw (sprint-plan
+#: spec D21): points while one of its tasks has none, or a value that is neither points nor hours.
 UNIT_UNAVAILABLE = "Burnup unit not available for this sprint"
 #: 409: a story leaves through the backlog, so a sprint's scope never drops by deletion.
 STORY_IN_SPRINT = "Move the story to the backlog before deleting it"
 #: 409: a class's new sprint schedule would delete a team's Sprint ``k`` while a story is in it
-#: (spec D20). ``team`` is the project's name.
+#: (sprint-plan spec D20). ``team`` is the project's name.
 SPRINTS_IN_USE = (
     "{team} already uses Sprint {k}; lower the count after they move their stories or delete "
     "that plan"
 )
 #: 409, code ``task_blocked``: a task in To do waits until every task it depends on is done.
 TASK_BLOCKED = "Finish the tasks this one depends on first"
-#: Task dependencies (spec 2026-10-16): the edges refused (409, 422) and a missing one (404).
+#: Task dependencies (the dependencies spec): the edges refused (409, 422) and a missing one (404).
 DEPENDENCY_CYCLE = "That would make the tasks depend on each other"
 SELF_DEPENDENCY = "A task can't depend on itself"
 ALREADY_DEPENDS = "Already a dependency"
@@ -215,7 +221,8 @@ def _sprint_days(row: dict) -> tuple[date, date]:
 
 
 def _with_status(row: dict, today: date) -> dict:
-    """A copy of sprint ``row`` whose ``status`` follows its dates and ``today`` (spec D22).
+    """A copy of sprint ``row`` whose ``status`` follows its dates and ``today`` (sprint-plan
+    spec D22).
 
     The stored ``sprints.status`` is never read (the queries here leave it out): nothing flips
     it for the sprints a class schedule creates.
@@ -348,32 +355,20 @@ def update_sprint(*, sprint_id: str, user_id: str, fields: dict) -> dict:
 
 # ----------------------------------------------------------- class schedule ----
 
-#: A database without the documents' table (2026-11-17_project_documents.sql not applied yet): PostgREST
-#: knows no relationship from sprints to it (PGRST200), or no table at all.
-_NO_DOCUMENTS_CODES = frozenset({"PGRST200"}) | MISSING_TABLE_CODES
-
-
-def sprints_with_work(read) -> list[dict]:
-    """``read(embeds)``'s sprints, each with what keeps it from being deleted embedded: its stories and
-    its documents (a sprint report goes with its sprint). On a database without the documents' table
-    yet, the stories alone, one more round trip."""
-    try:
-        return read("user_stories(id), project_documents(id)")
-    except DatabaseError as exc:
-        if exc.pg_code not in _NO_DOCUMENTS_CODES:
-            raise
-        return read("user_stories(id)")
+#: What keeps a sprint from being deleted, embedded in a read of sprints: its stories and its
+#: documents (a sprint report goes with its sprint).
+SPRINT_WORK_EMBEDS = "user_stories(id), project_documents(id)"
 
 
 def sprint_in_use(row: dict) -> bool:
-    """Whether a sprint read by :func:`sprints_with_work` holds a story or a document."""
+    """Whether a sprint read with :data:`SPRINT_WORK_EMBEDS` holds a story or a document."""
     return bool(row.get("user_stories") or row.get("project_documents"))
 
 
 def ensure_project_sprints(
     client, *, project_id: str, project_name: str, schedule: Schedule
 ) -> dict[str, int]:
-    """Make a team's sprints follow its class's sprint schedule (spec D20).
+    """Make a team's sprints follow its class's sprint schedule (sprint-plan spec D20).
 
     Sprint k of ``schedule`` is the team's sprint whose ``sequence`` is k, named "Sprint k"
     (:data:`~app.scrum.schedule.SPRINT_NAME`) and dated by the k-th window of
@@ -392,21 +387,15 @@ def ensure_project_sprints(
     or a document is in a sprint beyond the count (deleting the sprint would take a sprint report with
     it); nothing is written then. Round trips: the read and at most one of each write. The schedule's
     own writes leave a team's sequences running from 1 with no gap, so its count either grows (the
-    insert) or shrinks (the delete): three at most, and one more read on a database without the
-    documents' table yet (:func:`sprints_with_work`).
+    insert) or shrinks (the delete): three at most.
     """
-    rows = sprints_with_work(
-        lambda embeds: (
-            (
-                client.table("sprints")
-                .select(f"id, name, starts_at, ends_at, sequence, {embeds}")
-                .eq("project_id", str(project_id))
-                .not_.is_("sequence", "null")
-                .execute()
-            ).data
-            or []
-        )
-    )
+    rows = (
+        client.table("sprints")
+        .select(f"id, name, starts_at, ends_at, sequence, {SPRINT_WORK_EMBEDS}")
+        .eq("project_id", str(project_id))
+        .not_.is_("sequence", "null")
+        .execute()
+    ).data or []
     by_sequence = {row["sequence"]: row for row in rows}
     extras = {k: row for k, row in by_sequence.items() if k > schedule.count}
     in_use = [k for k, row in extras.items() if sprint_in_use(row)]
@@ -514,9 +503,8 @@ def create_story(*, project_id: str, user_id: str, fields: dict) -> dict:
     for k in ("title", "description_md", "points", "assignee_id", "sprint_id"):
         if fields.get(k) is not None:
             row[k] = fields[k]
-    # Named only when there are some: the column's default is the empty list, and a story without
-    # criteria is created on a database that has no such column yet. No rank: a new story comes
-    # last in its list, among the ones nobody has ordered.
+    # Named only when there are some: the column's default is the empty list. No rank: a new story
+    # comes last in its list, among the ones nobody has ordered.
     if fields.get("acceptance_criteria"):
         row["acceptance_criteria"] = fields["acceptance_criteria"]
     res = client.table("user_stories").insert(row).execute()
@@ -537,8 +525,6 @@ def update_story(*, story_id: str, user_id: str, fields: dict) -> dict:
     if "acceptance_criteria" in fields and fields["acceptance_criteria"] is None:
         raise HTTPException(status_code=422, detail=CRITERIA_REQUIRED)
     payload: dict = {}
-    # The criteria only when the request names them, so an edit that leaves them out works on a
-    # database without the column.
     for k in ("title", "description_md", "points", "assignee_id", "acceptance_criteria"):
         if k in fields:
             payload[k] = fields[k]
@@ -549,10 +535,9 @@ def update_story(*, story_id: str, user_id: str, fields: dict) -> dict:
         # a sprint write also clears the legacy archive flag
         payload["archived_at"] = None
         # A story that changes lists comes last in its new one, among the stories nobody has
-        # ordered: its rank was its place in the list it left. Sent whenever the row has the column,
-        # even when it read NULL, since a reorder of the old list may rank it before this write
-        # lands; a database without the column gets no such key (the read is select *).
-        if "rank" in story and _changes_list(story, fields["sprint_id"]):
+        # ordered: its rank was its place in the list it left. Sent even when it read NULL, since a
+        # reorder of the old list may rank it before this write lands.
+        if _changes_list(story, fields["sprint_id"]):
             payload["rank"] = None
     if not payload:
         return story
@@ -561,9 +546,9 @@ def update_story(*, story_id: str, user_id: str, fields: dict) -> dict:
     if not res.data:
         raise HTTPException(status_code=500, detail="Failed to update story")
     # Only a sprint change moves the burnup line: the burnup counts the sprint's tasks, and
-    # story points count nowhere (spec D21). A snapshot costs two more sequential round-trips
-    # (one to recompute totals, one to upsert), so a title, points or description edit would
-    # pay two of its five for nothing.
+    # story points count nowhere (sprint-plan spec D21). A snapshot costs two more sequential
+    # round-trips (one to recompute totals, one to upsert), so a title, points or description
+    # edit would pay two of its five for nothing.
     if "sprint_id" in payload:
         for sid in {story.get("sprint_id"), res.data[0].get("sprint_id")}:
             if sid:
@@ -669,9 +654,10 @@ def update_task(*, task_id: str, user_id: str, fields: dict) -> dict:
     res = client.table("tasks").update(payload).eq("id", str(task_id)).execute()
     if not res.data:
         raise HTTPException(status_code=500, detail="Failed to update task")
-    # A task's points and hours are its sprint's scope (spec D21), and the web client applies an
-    # edit without reloading the board, so a changed estimate snapshots the sprint here. The
-    # client sends every field on each save: an edit that keeps both estimates pays nothing.
+    # A task's points and hours are its sprint's scope (sprint-plan spec D21), and the web client
+    # applies an edit without reloading the board, so a changed estimate snapshots the sprint
+    # here. The client sends every field on each save: an edit that keeps both estimates pays
+    # nothing.
     # Status never changes here (a move takes its own snapshot): one write, one snapshot at most.
     changed = any(k in payload and payload[k] != task.get(k) for k in _UNIT_COLUMN.values())
     if changed and not _in_backlog(story):
@@ -684,7 +670,8 @@ def delete_task(*, task_id: str, user_id: str) -> None:
     task, story = _get_task_and_story_or_404(client, task_id)
     institution_id = _require_writer(client, project_id=task["project_id"], user_id=user_id)
     client.table("tasks").delete().eq("id", str(task_id)).execute()
-    # Its points and hours leave the sprint's scope (spec D21); a task with neither moves nothing.
+    # Its points and hours leave the sprint's scope (sprint-plan spec D21); a task with neither
+    # moves nothing.
     estimated = any(task.get(k) is not None for k in _UNIT_COLUMN.values())
     if estimated and not _in_backlog(story):
         _snapshot_burnup_safe(client, story["sprint_id"], institution_id)
@@ -719,7 +706,7 @@ def _key_order(key: str) -> tuple:
 
 def _story_order(story: dict) -> tuple:
     """Sort key for one list of stories (a sprint's, or the backlog's): by ``rank``, then the
-    stories nobody has ordered (``rank`` NULL, or no such column yet) by key. The web client
+    stories nobody has ordered (``rank`` NULL) by key. The web client
     sorts the same way (``features/scrum/utils/storyOrder.ts``)."""
     rank = story.get("rank")
     return (rank is None, rank or 0, _key_order(story["key"]))
@@ -960,9 +947,9 @@ _UNIT_COLUMN = {"points": "points", "hours": "estimate_hours"}
 
 
 def _totals(stories: list[dict], done_tasks: list[dict]) -> Totals:
-    """The burnup's values for ``stories`` (live, ``tasks`` embedded) in both units (spec D21):
-    scope sums every task's estimate, completed the same over ``done_tasks``; a task without one
-    counts zero, and story points count nowhere."""
+    """The burnup's values for ``stories`` (live, ``tasks`` embedded) in both units (sprint-plan
+    spec D21): scope sums every task's estimate, completed the same over ``done_tasks``; a task
+    without one counts zero, and story points count nowhere."""
     tasks = [t for s in stories for t in s.get("tasks") or []]
     return Totals(
         scope_points=sum(t.get("points") or 0 for t in tasks),
@@ -998,8 +985,7 @@ def _sprint_progress(stories: list[dict]) -> dict:
 def _live_sprint_stories(client, sprint_id: str) -> list[dict]:
     """The sprint's live stories with their tasks embedded, straight from the database, for writes
     that have no board loaded: one read. Every story column, as the board reads them: the snapshot
-    lists the stories in board order, and ``rank`` exists only where
-    2026-11-16_story_rank_and_criteria.sql has been applied."""
+    lists the stories in board order."""
     return (
         client.table("user_stories")
         .select("*, tasks(points, estimate_hours, status)")
@@ -1025,11 +1011,6 @@ def _story_record(stories: list[dict]) -> list[dict]:
     ]
 
 
-#: A column the table does not have, as PostgREST and Postgres say it: the snapshot's ``stories`` on a
-#: database 2026-11-17_project_documents.sql has not reached yet.
-_MISSING_COLUMN_CODES = frozenset({"PGRST204", "42703"})
-
-
 def _snapshot_burnup_safe(
     client,
     sprint_id: str,
@@ -1040,9 +1021,7 @@ def _snapshot_burnup_safe(
     """Best-effort daily snapshot in both units, with the sprint's stories as they stand
     (:func:`_story_record`), filed under the day at the project's school (``institution_id``); never
     fails the triggering write, an unreadable school included. Pass the sprint's live ``stories``
-    (``tasks`` embedded) the caller has loaded, and their ``totals``, to skip the read. Without the
-    ``stories`` column (its migration not applied yet) the day is saved again without it, one more
-    round trip."""
+    (``tasks`` embedded) the caller has loaded, and their ``totals``, to skip the read."""
     try:
         day = _today(institution_timezone(institution_id))
         if stories is None:
@@ -1050,12 +1029,7 @@ def _snapshot_burnup_safe(
         if totals is None:
             totals = _totals(stories, _done_tasks(stories))
         row = {"sprint_id": str(sprint_id), "day": day.isoformat(), **totals.values()}
-        try:
-            _upsert_snapshot(client, {**row, "stories": _story_record(stories)})
-        except DatabaseError as exc:
-            if exc.pg_code not in _MISSING_COLUMN_CODES:
-                raise
-            _upsert_snapshot(client, row)
+        _upsert_snapshot(client, {**row, "stories": _story_record(stories)})
     except Exception:
         logger.exception("scrum: burnup snapshot failed | sprint=%s", sprint_id)
 
@@ -1102,8 +1076,9 @@ def move_task(*, task_id: str, user_id: str, to_status: str) -> dict:
     client = get_client()
     task = _get_task_or_404(client, task_id)
     institution_id = _require_writer(client, project_id=task["project_id"], user_id=user_id)
-    # Only leaving To do waits for the task's dependencies (spec D1): a task already under way
-    # is never pulled back when a dependency reopens, and a move back to To do is always fine.
+    # Only leaving To do waits for the task's dependencies (dependencies spec D1): a task already
+    # under way is never pulled back when a dependency reopens, and a move back to To do is always
+    # fine.
     if (
         task["status"] == "todo"
         and to_status != "todo"
@@ -1190,8 +1165,8 @@ def _select_sprint(sprints: list[dict], sprint_id: str | None, today: date) -> d
     """The sprint the board shows, from ``sprints`` ordered by ``starts_at``.
 
     The sprint named by ``sprint_id`` (404 :data:`SPRINT_NOT_FOUND` when the project has
-    none by that id). Without one, today's sprint by its dates (spec D22): the one whose
-    dates hold ``today`` (the later-starting one where sprints made through the API
+    none by that id). Without one, today's sprint by its dates (sprint-plan spec D22): the one
+    whose dates hold ``today`` (the later-starting one where sprints made through the API
     overlap), else the latest one that has started, else the first; None with no sprints.
     """
     if sprint_id:
@@ -1217,8 +1192,9 @@ def get_board(
     from those rows, not from another query per sprint.
 
     The burnup draws ``unit`` (``points`` or ``hours``), by default points when every task in
-    the selected sprint has them, else hours (spec D21). Raises 422 :data:`UNIT_UNAVAILABLE`
-    for a ``unit`` the sprint cannot draw, before anything is written or recorded.
+    the selected sprint has them, else hours (sprint-plan spec D21). Raises 422
+    :data:`UNIT_UNAVAILABLE` for a ``unit`` the sprint cannot draw, before anything is written or
+    recorded.
     """
     client = get_client()
     access, institution_id = _board_access(client, project_id=project_id, user_id=user_id)
@@ -1393,9 +1369,9 @@ def get_board(
             "completed_hours": p["hours_done"],
         }
 
-    # The selected sprint's tasks decide the unit (spec D21): points when every one has them,
-    # else hours, unless ?unit= picks another the sprint can draw. Checked before the snapshot
-    # and the board_viewed event: a refused load writes and records nothing.
+    # The selected sprint's tasks decide the unit (sprint-plan spec D21): points when every one
+    # has them, else hours, unless ?unit= picks another the sprint can draw. Checked before the
+    # snapshot and the board_viewed event: a refused load writes and records nothing.
     totals = _totals(stories, _done_tasks(stories))
     available = units_available(totals)
     if unit is None:
@@ -1774,7 +1750,7 @@ def ai_draft(
         raise HTTPException(status_code=429, detail="Daily AI draft limit reached (10/day)")
 
     project = authz.load_project(client, project_id, columns="estimate_scale")
-    scale = ESTIMATE_SCALES[project.get("estimate_scale") or "fibonacci"]
+    scale = ESTIMATE_SCALES[project.get("estimate_scale") or DEFAULT_ESTIMATE_SCALE]
 
     story_context = None
     if story_id:
@@ -1824,16 +1800,24 @@ def ai_draft(
     return {"draft": draft}
 
 
-# ------------------------------------------------------- shared with documents ----
-# The project documents (app/documents) read the board by the board's own rules: who may see it,
-# the school's day, which stories a list holds and in what order, and what a burnup counts. These
-# are the names they import.
+# ------------------------------------- shared with documents and the connector ----
+# The project documents (app/documents) and the board's MCP connector (app/mcp) read and add to the
+# board by the board's own rules: who may see it and who may add to it, the school's day, a sprint's
+# days and status, the class's dates, which stories a list holds and in what order, and what a
+# burnup counts. These are the names they import; renaming a helper above means renaming it here.
 board_access = _board_access
+require_writer = _require_writer
 board_place = _board_place
 school_today = _today
 school_day = _school_day
 sprint_days = _sprint_days
+with_status = _with_status
+as_date = _as_date
+check_class_dates = _check_class_dates
 in_backlog = _in_backlog
 story_order = _story_order
+key_order = _key_order
 burnup_totals = _totals
 done_tasks = _done_tasks
+snapshot_burnup_safe = _snapshot_burnup_safe
+UNIT_COLUMN = _UNIT_COLUMN

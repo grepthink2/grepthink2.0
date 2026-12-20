@@ -137,7 +137,7 @@ def _register(info: dict) -> None:
     client.table("mcp_clients").delete().is_("last_used_at", "null").lt(
         "registered_at", (now - UNUSED_CLIENT_TTL).isoformat()
     ).execute()
-    client.table("mcp_authorizations").delete().lt("expires_at", now.isoformat()).execute()
+    _drop_expired_requests(client, now)
     client.table("mcp_clients").insert(
         {"client_id": info["client_id"], "info": info, "registered_at": now.isoformat()}
     ).execute()
@@ -146,15 +146,25 @@ def _register(info: dict) -> None:
 # ------------------------------------------------------------------- authorization ----
 
 
+def _drop_expired_requests(client, now: datetime) -> None:
+    """Delete the authorization requests past their :data:`REQUEST_TTL`, in one statement."""
+    client.table("mcp_authorizations").delete().lt("expires_at", now.isoformat()).execute()
+
+
 def _create_request(client_id: str, params: AuthorizationParams) -> str:
+    """Store an /authorize request, after deleting expired ones: /authorize has no rate limit, so
+    an app calling it in a loop leaves only the requests of the last :data:`REQUEST_TTL` behind."""
+    client = get_client()
+    now = _now()
+    _drop_expired_requests(client, now)
     request_id = secrets.token_urlsafe(24)
-    get_client().table("mcp_authorizations").insert(
+    client.table("mcp_authorizations").insert(
         {
             "id": request_id,
             "client_id": client_id,
             "params": params.model_dump(mode="json"),
-            "expires_at": (_now() + REQUEST_TTL).isoformat(),
-            "created_at": _now().isoformat(),
+            "expires_at": (now + REQUEST_TTL).isoformat(),
+            "created_at": now.isoformat(),
         }
     ).execute()
     return request_id

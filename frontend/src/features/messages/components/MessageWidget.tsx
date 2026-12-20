@@ -1,130 +1,68 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { MessageCircle as MessageCircleIcon, ChevronDown as ChevronDownIcon, ChevronLeft as ChevronLeftIcon } from 'lucide-react';
-import { Avatar } from '@/components/Avatar/Avatar';
-import { useConversations } from '../hooks/useConversations';
+import { MessageCircle as MessageCircleIcon } from 'lucide-react';
 import { useUnreadTotal } from '../hooks/useUnreadTotal';
-import { conversationAvatarName, conversationTitle } from '../conversationTitle';
-import { ConversationList } from './ConversationList';
-import { ConversationThread } from './ConversationThread';
-import { ConversationMenu } from './ConversationMenu';
-// Shared messages styles — needed when widget is mounted outside the
-// Messages page (Vite dedupes the import, so no double-injection).
-import '../pages/Messages.scss';
+import './MessageWidget.scss';
+
+// The open popover (the inbox, the thread, the Markdown renderer and the Messages styles) loads on
+// first open, and on hover or focus of the tab before that, so the shell's first download has none of it.
+const loadPanel = () => import('./MessageWidgetPanel');
+const MessageWidgetPanel = lazy(loadPanel);
+const preloadPanel = () => {
+  // A failed load is reported when the panel itself renders.
+  loadPanel().catch(() => {});
+};
 
 /**
- * Floating chat tab in the bottom-right corner. Collapsed by default;
- * clicking expands to a 360×480 popover that reuses ConversationList
- * and ConversationThread.
+ * Floating chat tab in the bottom-right corner. Collapsed by default; clicking expands to a 360×480
+ * popover (MessageWidgetPanel) with the inbox and the open conversation.
  *
- * Auto-hides on /app/messages* (where the full-page route already lives)
- * and on screens < 768px (handled in CSS).
+ * Auto-hides on /app/messages* (where the full-page route already lives) and on screens < 768px
+ * (handled in CSS).
  *
- * Pulls inbox state from useConversations (provider mounted higher up),
- * so this component adds zero new polling.
+ * The unread count comes from the inbox provider mounted higher up, so this component adds no
+ * request of its own.
  */
 export const MessageWidget: React.FC = () => {
   const location = useLocation();
-  const { conversations, loading } = useConversations();
   const unreadTotal = useUnreadTotal();
   const [isOpen, setIsOpen] = useState(false);
+  // Kept here, not in the panel, so minimizing and reopening returns to the same conversation.
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // Hide on the full Messages page to avoid duplicate UI.
   if (location.pathname.startsWith('/app/messages')) return null;
 
-  const selected = selectedId
-    ? conversations.find(c => c.id === selectedId) ?? null
-    : null;
+  const tab = (
+    <button
+      type="button"
+      className="message-widget message-widget--tab"
+      onClick={() => setIsOpen(true)}
+      onMouseEnter={preloadPanel}
+      onFocus={preloadPanel}
+      aria-label="Open messages"
+      aria-busy={isOpen || undefined}
+    >
+      <MessageCircleIcon size={18} aria-hidden="true" />
+      <span className="message-widget__label">Messages</span>
+      {unreadTotal > 0 && (
+        <span className="message-widget__unread" aria-label={`${unreadTotal} unread`}>
+          {unreadTotal > 99 ? '99+' : unreadTotal}
+        </span>
+      )}
+    </button>
+  );
 
-  // Mirrors ConversationList's F4 treatment: DMs show the peer's name/email,
-  // channels show the team name — never derive from other_user alone, since
-  // it's null for channels (that's what used to render "Unknown" here).
-  const isChannel = selected ? selected.type !== 'dm' : false;
-  const title = selected ? conversationTitle(selected) : '';
+  if (!isOpen) return tab;
 
-  const renderUnreadBadge = () =>
-    unreadTotal > 0 && (
-      <span className="message-widget__unread" aria-label={`${unreadTotal} unread`}>
-        {unreadTotal > 99 ? '99+' : unreadTotal}
-      </span>
-    );
-
-  if (!isOpen) {
-    return (
-      <button
-        type="button"
-        className="message-widget message-widget--tab"
-        onClick={() => setIsOpen(true)}
-        aria-label="Open messages"
-      >
-        <MessageCircleIcon size={18} aria-hidden="true" />
-        <span className="message-widget__label">Messages</span>
-        {renderUnreadBadge()}
-      </button>
-    );
-  }
-
+  // The tab stays in place while the panel's code loads.
   return (
-    <div className="message-widget message-widget--popover" role="dialog" aria-label="Messages">
-      <header className="message-widget__header">
-        {selected ? (
-          <>
-            <button
-              type="button"
-              className="message-widget__back"
-              onClick={() => setSelectedId(null)}
-              aria-label="Back to inbox"
-            >
-              <ChevronLeftIcon size={20} aria-hidden="true" />
-            </button>
-            <Avatar
-              name={conversationAvatarName(selected)}
-              src={isChannel ? undefined : selected.other_user?.image_url ?? undefined}
-              size="md"
-              decorative
-            />
-            <span className="message-widget__title">{title}</span>
-            <ConversationMenu
-              conversationId={selected.id}
-              onDeleted={() => setSelectedId(null)}
-              alwaysVisible
-            />
-          </>
-        ) : (
-          <>
-            <span className="message-widget__title">Messages</span>
-            {renderUnreadBadge()}
-          </>
-        )}
-        <button
-          type="button"
-          className="message-widget__minimize"
-          onClick={() => setIsOpen(false)}
-          aria-label="Minimize"
-        >
-          <ChevronDownIcon size={20} aria-hidden="true" />
-        </button>
-      </header>
-
-      <div className="message-widget__body">
-        {selected ? (
-          <ConversationThread
-            conversation={selected}
-            onDeleted={() => setSelectedId(null)}
-            hideHeader
-          />
-        ) : (
-          <ConversationList
-            conversations={conversations}
-            loading={loading}
-            activeId={null}
-            avatarSize="md"
-            showHeader={false}
-            onSelect={(id) => setSelectedId(id)}
-          />
-        )}
-      </div>
-    </div>
+    <Suspense fallback={tab}>
+      <MessageWidgetPanel
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        onMinimize={() => setIsOpen(false)}
+      />
+    </Suspense>
   );
 };

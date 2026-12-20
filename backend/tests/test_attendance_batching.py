@@ -34,6 +34,8 @@ WRITE_OPS = {"insert", "update", "upsert", "delete"}
 NAMES = {INSTR: "Ina", TA1: "Tara", S1: "Sam", S2: "Sara", S3: "Sid", OUTSIDER: "Oz"}
 #: "Today at the school" for the seeded class: the Monday of its third week.
 TODAY = datetime.date(2026, 10, 5)
+#: The pinned clock (``deadlines.now_utc``): 11:00 on TODAY at the class's school (Pacific).
+NOW = datetime.datetime(2026, 10, 5, 18, 0, tzinfo=datetime.UTC)
 
 
 def _trace(db) -> list[str]:
@@ -94,7 +96,7 @@ def db(monkeypatch):
         },
     )
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
-    monkeypatch.setattr(controller, "_class_today", lambda zone, now=None: TODAY)
+    monkeypatch.setattr("app.assignments.deadlines.now_utc", lambda: NOW)
     return fake
 
 
@@ -213,7 +215,7 @@ def test_schedule_auto_meeting_pick_reads_meetings_once(db):
     _seed_meeting(db, P1, 1, "tuesday", "09:00:00")
     _seed_meeting(db, P1, 2, "friday", "15:00:00")
     sched = controller.get_ta_schedule(CLASS, INSTR, week_number=3, scope="all")
-    assert sched["meeting_in_week"] in (1, 2)
+    assert sched["meeting_in_week"] == 1  # Monday 11:00 at the school: Tuesday's M1 comes next
     assert sum(1 for q in db.queries if q["table"] == "meetings") == 1, _trace(db)
     assert db.executes <= 6, _trace(db)
 
@@ -332,6 +334,20 @@ def test_class_today_is_the_schools_date():
     pacific = controller._class_today(ZoneInfo("Etc/GMT+8"), instant)
     istanbul = controller._class_today(ZoneInfo("Etc/GMT-3"), instant)
     assert (pacific, istanbul) == (datetime.date(2026, 10, 19), datetime.date(2026, 10, 20))
+
+
+def test_class_today_and_the_meeting_pick_read_the_shared_clock(monkeypatch):
+    # Tuesday 17:10Z: 09:10 at UTC-8, ten minutes into Tuesday's 09:00 M1 (30 minutes long); at
+    # UTC that M1 is over, so Friday's M2 comes next.
+    instant = datetime.datetime(2026, 10, 6, 17, 10, tzinfo=datetime.UTC)
+    monkeypatch.setattr("app.assignments.deadlines.now_utc", lambda: instant)
+    rows = [
+        {"sequence": 1, "day_of_week": "tuesday", "start_time": "09:00", "duration_minutes": 30},
+        {"sequence": 2, "day_of_week": "friday", "start_time": "15:00", "duration_minutes": 30},
+    ]
+    assert controller._class_today(ZoneInfo("Etc/GMT+8")) == datetime.date(2026, 10, 6)
+    assert controller._pick_current_meeting(rows, 2, zone=ZoneInfo("Etc/GMT+8")) == 1
+    assert controller._pick_current_meeting(rows, 2, zone=datetime.UTC) == 2
 
 
 # ------------------------------------------------------------ view wiring

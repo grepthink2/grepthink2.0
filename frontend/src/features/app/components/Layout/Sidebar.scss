@@ -7,10 +7,13 @@ $sidebar-rail-width: 64px;
 $sidebar-open-width: 256px;
 $sidebar-gutter: 0.75rem;
 $sidebar-item-pad-x: 0.6875rem;
-$sidebar-divider: rgba(255, 255, 255, 0.18);
+// The sidebar is a --gt-sidebar fill, green in both themes, so its labels, dividers and hovers are
+// --gt-on-fill at some strength. The open sidebar's and the drawer's shadows have no --gt-*
+// equivalent of the same value, so they stay raw rgba.
+$sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
 
 .sidebar {
-  background-color: var(--gt-primary);
+  background-color: var(--gt-sidebar);
   width: $sidebar-rail-width;
   display: flex;
   flex-direction: column;
@@ -103,7 +106,7 @@ $sidebar-divider: rgba(255, 255, 255, 0.18);
   color: var(--gt-text-primary);
 
   &:hover {
-    background-color: var(--gt-gray-200);
+    background-color: var(--gt-border-subtle); // a step off the canvas tile: gray-200 in light
   }
 
   // The title column may shrink (min-width: 0 below); the icons must not.
@@ -113,7 +116,7 @@ $sidebar-divider: rgba(255, 255, 255, 0.18);
 }
 
 .class-selector-icon {
-  color: var(--gt-primary);
+  color: var(--gt-primary-text);
 }
 
 // The selected class's name, with its school under it for accounts at two or more schools.
@@ -159,9 +162,9 @@ $sidebar-divider: rgba(255, 255, 255, 0.18);
   left: 0;
   right: 0;
   margin-top: 0.5rem;
-  background-color: var(--gt-surface);
+  background-color: var(--gt-surface-raised);
   border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--gt-shadow-pop);
   z-index: 1000;
   max-height: 300px;
   overflow-y: auto;
@@ -188,11 +191,11 @@ $sidebar-divider: rgba(255, 255, 255, 0.18);
   @include gt-transition(background-color);
 
   &:hover {
-    background-color: var(--gt-gray-50);
+    background-color: var(--gt-fill-hover);
   }
 
   &.active {
-    background-color: var(--gt-green-50);
+    background-color: var(--gt-primary-soft);
   }
 
   &:first-child {
@@ -269,7 +272,7 @@ $sidebar-divider: rgba(255, 255, 255, 0.18);
   align-items: center;
   margin: 0.25rem 0 0;
   padding: 0 $sidebar-gutter 0 calc(#{$sidebar-gutter} + #{$sidebar-item-pad-x});
-  color: var(--gt-text-inverse);
+  color: var(--gt-on-fill);
   font-size: 0.65rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -305,7 +308,7 @@ $sidebar-divider: rgba(255, 255, 255, 0.18);
 
 .group-title {
   font-size: 0.6rem;
-  color: rgba(255, 255, 255, 0.72);
+  color: color-mix(in srgb, var(--gt-on-fill) 72%, transparent);
 }
 
 // A category heading right under its section's: one divider between them is enough.
@@ -352,7 +355,7 @@ $sidebar-divider: rgba(255, 255, 255, 0.18);
   padding: 0.625rem $sidebar-item-pad-x;
   background: transparent;
   border: none;
-  color: var(--gt-text-inverse);
+  color: var(--gt-on-fill);
   font-size: 0.8125rem;
   cursor: pointer;
   @include gt-transition(background-color, color);
@@ -384,8 +387,8 @@ $sidebar-divider: rgba(255, 255, 255, 0.18);
   // Polled every 15s via the ConversationsProvider.
   &__badge {
     margin-left: auto;
-    background: #ff3b30; // legacy badge red — kept verbatim per design spec
-    color: var(--gt-text-inverse);
+    background: #ff3b30; // legacy badge red — kept verbatim from the design spec
+    color: var(--gt-on-fill);
     font-size: 0.7rem;
     font-weight: 700;
     padding: 1px 6px;
@@ -396,12 +399,12 @@ $sidebar-divider: rgba(255, 255, 255, 0.18);
   }
 
   &:hover {
-    background-color: rgba(255, 255, 255, 0.1);
+    background-color: color-mix(in srgb, var(--gt-on-fill) 10%, transparent);
   }
 
   &:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--gt-on-fill) 80%, transparent);
   }
 
   &.active {

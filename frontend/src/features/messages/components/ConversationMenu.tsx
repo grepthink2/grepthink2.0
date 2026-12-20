@@ -1,7 +1,19 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { EllipsisVertical as EllipsisVerticalIcon } from 'lucide-react';
+import type { ConfirmDialogProps } from '@/components/ConfirmDialog/ConfirmDialog';
+import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
+import { Menu, MenuItem, MenuSeparator } from '@/components/Menu/Menu';
+import { Popover } from '@/components/Popover/Popover';
 import { api } from '@/lib/api';
+import { lazyModal } from '@/lib/lazyModal';
 import { useConversations } from '../hooks/useConversations';
+
+// The app shell mounts the chat widget, so this file is in the entry chunk: the dialog's code loads
+// the first time someone deletes.
+const ConfirmDialog = lazyModal<ConfirmDialogProps>(
+  () => import('@/components/ConfirmDialog/ConfirmDialog').then((m) => ({ default: m.ConfirmDialog })),
+  (p) => Boolean(p.open),
+);
 
 interface Props {
   conversationId: string;
@@ -14,9 +26,14 @@ interface Props {
 }
 
 /**
- * Vertical-dots icon + dropdown with a single "Delete" action.
- * Closes on outside click or Escape. Hover/focus reveal is handled by the
+ * Vertical-dots button opening the kit Menu with "Mark as read" and "Delete". Delete asks first in
+ * a ConfirmDialog, which shows a failed delete in place. Hover/focus reveal is handled by the
  * parent's CSS when `alwaysVisible` is false.
+ *
+ * The menu sits inside a conversation row that opens on a click, Enter or Space. Clicks, and those
+ * two keys, stop at this component (the dialog's too: a portal's events still travel the React
+ * tree), so using the menu never opens the conversation. Esc and Tab pass, for the Popover and
+ * the dialog.
  */
 export const ConversationMenu: React.FC<Props> = ({
   conversationId,
@@ -25,100 +42,98 @@ export const ConversationMenu: React.FC<Props> = ({
   alwaysVisible = false,
 }) => {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [confirming, setConfirming] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const { refetch, optimisticMarkRead } = useConversations();
 
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  const handleMarkRead = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (busy) return;
-    optimisticMarkRead(conversationId);
+  // Esc, a click outside and a chosen row all close the menu here. Focus on a row would go down
+  // with it, so it goes back to the trigger first, which is also what the dialog returns it to.
+  // Stable, so Popover keeps its listeners.
+  const closeMenu = useCallback(() => {
+    if (document.activeElement?.closest('.conversation-menu__menu')) {
+      triggerRef.current?.focus({ preventScroll: true });
+    }
     setOpen(false);
-    setBusy(true);
+  }, []);
+
+  const handleMarkRead = async () => {
+    closeMenu();
+    optimisticMarkRead(conversationId);
     try {
       await api.markConversationRead(conversationId);
-      await refetch();
-    } catch (err) {
-      console.error('[ConversationMenu] mark read failed:', err);
-    } finally {
-      setBusy(false);
+    } catch {
+      // Nothing to show: the refetch below puts the server's unread count back on the row.
     }
+    await refetch();
   };
 
-  const handleDelete = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (busy) return;
-    if (!window.confirm('Delete this conversation? This cannot be undone.')) return;
-    setBusy(true);
-    try {
-      await api.deleteConversation(conversationId);
-      await refetch();
-      setOpen(false);
-      onDeleted?.();
-    } catch (err) {
-      console.error('[ConversationMenu] delete failed:', err);
-      window.alert('Could not delete the conversation. Please try again.');
-    } finally {
-      setBusy(false);
-    }
+  const handleDelete = async () => {
+    await api.deleteConversation(conversationId);
+    await refetch();
+    setConfirming(false);
+    onDeleted?.();
   };
 
   return (
     <div
-      ref={ref}
       className={`conversation-menu ${alwaysVisible ? 'conversation-menu--always-visible' : ''}`}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+      }}
     >
-      <button
-        type="button"
-        className="conversation-menu__trigger"
-        aria-label="Conversation actions"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen(o => !o);
-        }}
-      >
-        <EllipsisVerticalIcon size={18} aria-hidden="true" />
-      </button>
-      {open && (
-        <div className="conversation-menu__dropdown" role="menu">
+      <Popover
+        open={open}
+        onClose={closeMenu}
+        align="end"
+        padded={false}
+        anchor={
           <button
+            ref={triggerRef}
             type="button"
-            role="menuitem"
-            className={`conversation-menu__item${unread_count ? ' conversation-menu__item--unread' : ''}`}
-            onClick={handleMarkRead}
-            disabled={busy}
+            className="conversation-menu__trigger"
+            aria-label="Conversation actions"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <EllipsisVerticalIcon size={18} aria-hidden="true" />
+          </button>
+        }
+      >
+        <Menu ariaLabel="Conversation actions" autoFocus onClose={closeMenu} className="conversation-menu__menu">
+          <MenuItem
+            className={unread_count ? 'conversation-menu__item--unread' : undefined}
+            onSelect={() => void handleMarkRead()}
           >
             Mark as read
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="conversation-menu__item conversation-menu__item--danger"
-            onClick={handleDelete}
-            disabled={busy}
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem
+            destructive
+            onSelect={() => {
+              closeMenu();
+              setConfirming(true);
+            }}
           >
-            {busy ? 'Deleting…' : 'Delete'}
-          </button>
-        </div>
-      )}
+            Delete
+          </MenuItem>
+        </Menu>
+      </Popover>
+      {/* Dialog code that fails to load (a tab left open across a deploy) leaves the inbox as it was. */}
+      <ErrorBoundary fallback={null}>
+        <ConfirmDialog
+          open={confirming}
+          destructive
+          title="Delete this conversation?"
+          message="It leaves your inbox. The other people in it keep it, and it comes back if someone sends a new message."
+          confirmLabel="Delete"
+          busyLabel="Deleting…"
+          errorText="Could not delete the conversation. Try again."
+          onConfirm={handleDelete}
+          onCancel={() => setConfirming(false)}
+        />
+      </ErrorBoundary>
     </div>
   );
 };

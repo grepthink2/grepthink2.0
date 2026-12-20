@@ -1,9 +1,7 @@
 """A burnup snapshot also records the stories the sprint held that day with their numbers
 (``sprint_burnup_days.stories``): one ``{id, done, hours, points}`` per live story, in board order, from the
 rows the snapshot already reads for its totals. ``done`` is a task and every task done, ``hours`` the sum
-of its tasks' estimate hours (0 when none has one). A sprint report reads the sprint as it ended from it.
-On a database without the column (2026-11-17_project_documents.sql not applied yet) the snapshot is written
-without it, and the board write that took it still succeeds."""
+of its tasks' estimate hours (0 when none has one). A sprint report reads the sprint as it ended from it."""
 
 from __future__ import annotations
 
@@ -15,8 +13,8 @@ from postgrest.exceptions import APIError
 
 from app.scrum import controller
 from tests import fake_supabase
+from tests.mcp_support import SPRINT_PLANNED, fill_request, mcp_db, run_fill
 from tests.scrum_support import PID, UID, pin_today, scrum_db
-from tests.test_mcp_controller import SPRINT_PLANNED, _db, _fill, _req
 
 TODAY = date(2026, 9, 10)
 SPRINT = {
@@ -181,14 +179,14 @@ def test_the_connectors_fill_records_the_stories_of_a_sprint_it_does_not_rebuild
         "archived_at": None,
         "created_at": "2026-10-20T00:00:00Z",
     }
-    fake = _db(
+    fake = mcp_db(
         monkeypatch,
         user_stories=[planned],
         tasks=[_task("tp", "planned-1", "done", hours=3)],
     )
     pin_today(monkeypatch, date(2026, 10, 20))  # the sprint starts on the 26th
 
-    _fill(_req(stories=[{"title": "Ahead", "sprint": SPRINT_PLANNED}]))
+    run_fill(fill_request(stories=[{"title": "Ahead", "sprint": SPRINT_PLANNED}]))
 
     [snap] = fake.rows("sprint_burnup_days")
     assert snap["sprint_id"] == SPRINT_PLANNED
@@ -213,31 +211,6 @@ def _refuse_the_record(monkeypatch, code: str, message: str) -> list[dict]:
 
     monkeypatch.setattr(fake_supabase._Query, "execute", execute)
     return refused
-
-
-@pytest.mark.parametrize(
-    ("code", "message"),
-    [
-        ("PGRST204", "Could not find the 'stories' column of 'sprint_burnup_days'"),
-        ("42703", 'column "stories" of relation "sprint_burnup_days" does not exist'),
-    ],
-)
-def test_without_the_column_the_snapshot_keeps_its_totals(db, monkeypatch, code, message):
-    """PostgREST, or Postgres, refuses a column the table doesn't have: the snapshot is written again
-    without the record, one more round trip, and the move stands."""
-    refused = _refuse_the_record(monkeypatch, code, message)
-
-    db.reset_counter()
-    out = controller.move_task(task_id="t2", user_id=UID, to_status="done")
-
-    assert out["task"]["status"] == "done"
-    assert len(refused) == 1
-    [snap] = db.rows("sprint_burnup_days")
-    assert "stories" not in snap
-    assert (snap["scope_hours"], snap["completed_hours"]) == (6, 6)
-    # The task, the writer check, its dependency rows, the move, the sprint's stories, and the
-    # snapshot twice: the refused one (which the double counts only in ``refused``) and the retry.
-    assert db.executes + len(refused) == 7
 
 
 def test_another_refusal_is_not_retried_and_the_write_still_stands(db, monkeypatch, caplog):

@@ -273,7 +273,7 @@ describe('ScheduleItem (compact row)', () => {
     expect(screen.getByText('in 3 days')).toHaveClass('gt-sched-item__countdown');
     expect(screen.getByText('Shared Zoom room')).toHaveClass('gt-sched-item__place');
     expect(row().querySelector('.gt-sched-item__kind')).toBeNull(); // the title says it
-    expect(screen.getByRole('img', { name: 'Ada Home' })).toHaveAttribute('title', 'Ada Home · Home TA');
+    expect(screen.getByRole('img', { name: 'Ada Home' })).toHaveAttribute('title', 'Ada Home · Meeting TA');
     expect(screen.getByRole('img', { name: 'Rex Review' })).toHaveAttribute('title', 'You · Review TA');
     expect(screen.queryByRole('img', { name: 'Not shown' })).not.toBeInTheDocument();
   });

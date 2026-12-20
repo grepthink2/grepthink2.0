@@ -1,9 +1,5 @@
 @use '@styles/index.scss' as *;
 
-// Kept as a raw hex (not var(--gt-success)) — darken() below is a Sass
-// compile-time function and can't operate on a CSS custom property.
-$success-color: #018156;
-
 // ── Page shell ────────────────────────────────────────────────
 .roster {
   padding: $spacing-lg;
@@ -16,7 +12,7 @@ $success-color: #018156;
     align-items: center;
     justify-content: center;
     height: 60vh;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     text-align: center;
 
     h2 {
@@ -27,7 +23,7 @@ $success-color: #018156;
 
     p {
       font-size: $font-size-base;
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
   }
 }
@@ -69,16 +65,16 @@ $success-color: #018156;
 
   &--success {
     background: var(--gt-success-soft);
-    color: darken($success-color, 10%);
-    // .25 border has no clean token match; left as rgba on the scss var.
-    border: 1px solid rgba($success-color, 0.25);
+    color: var(--gt-success-text);
+    // A .25 wash of the solid: no border token has that value.
+    border: 1px solid color-mix(in srgb, var(--gt-success) 25%, transparent);
   }
 
   &--error {
     background: var(--gt-error-soft);
-    color: $error-color;
-    // .2 border has no clean token match; left as rgba on the scss var.
-    border: 1px solid rgba($error-color, 0.2);
+    color: var(--gt-error-text);
+    // A .2 wash of the solid: no border token has that value.
+    border: 1px solid color-mix(in srgb, var(--gt-error) 20%, transparent);
   }
 }
 
@@ -93,7 +89,7 @@ $success-color: #018156;
   font-weight: 500;
   cursor: pointer;
   color: inherit;
-  opacity: 0.85;
+  opacity: 0.9;
   // 0.15s doesn't match either gt-transition mixin's duration (0.2s/0.3s);
   // left as a literal rather than silently speeding/slowing it.
   transition: opacity 0.15s ease;

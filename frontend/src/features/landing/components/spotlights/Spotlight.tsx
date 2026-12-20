@@ -28,6 +28,8 @@ interface SpotlightProps {
   stage?: 'live' | 'preview';
   aside?: { title: string; text: string };
   cta?: { label: string; to: string };
+  /** The band's own class on the stage, for its phone canvas height (see Spotlight.scss). */
+  stageClassName: string;
   /** The stage's floating cards. */
   children: React.ReactNode;
 }
@@ -48,6 +50,7 @@ const Spotlight: React.FC<SpotlightProps> = ({
   stage = 'live',
   aside,
   cta,
+  stageClassName,
   children,
 }) => {
   const [ref, { seen, visible }] = useInView<HTMLElement>();
@@ -97,7 +100,11 @@ const Spotlight: React.FC<SpotlightProps> = ({
           )}
         </div>
         {/* Decorative: hidden from assistive tech, and inert so the cards' buttons take no focus. */}
-        <div className={`spotlight__stage spotlight__stage--${stage}`} aria-hidden="true" inert>
+        <div
+          className={`spotlight__stage spotlight__stage--${stage} ${stageClassName}`}
+          aria-hidden="true"
+          inert
+        >
           {children}
         </div>
       </div>

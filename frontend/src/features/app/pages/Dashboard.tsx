@@ -13,6 +13,7 @@ import { api } from '@/lib/api';
 import type { ApiAssignment, ApiProject, ApiRosterStudent } from '@/lib/api';
 import { useClassTurnInStats } from '@features/app/hooks/useClassTurnInStats';
 import ProjectHealth from '@features/app/components/Stats/ProjectHealth';
+import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { StatCard } from '@/components/StatCard/StatCard';
 import {
@@ -29,18 +30,35 @@ const STATUS_PILL_LABEL: Record<AssignmentStatus, string> = {
   closed: 'Closed',
 };
 
-/** A completed dashboard load, and the class it was made for. */
+type DashboardSource = 'projects' | 'assignments' | 'roster';
+
+/** How the banner names each source that failed to load. */
+const SOURCE_LABEL: Record<DashboardSource, string> = {
+  projects: 'projects',
+  assignments: 'assignments',
+  roster: 'the roster',
+};
+
+/** "projects", "projects and the roster", "projects, assignments and the roster". */
+function joinLabels(labels: string[]): string {
+  if (labels.length < 2) return labels.join('');
+  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+}
+
+/** A completed dashboard load, and the class and attempt it was made for. */
 interface DashboardLoad {
-  classId: string;
+  key: string;
   projects: ApiProject[];
   assignments: ApiAssignment[];
   roster: ApiRosterStudent[];
-  error: string | null;
+  /** The sources whose request failed: their lists are empty and must not be read as zero. */
+  failed: DashboardSource[];
 }
 
 const NO_PROJECTS: ApiProject[] = [];
 const NO_ASSIGNMENTS: ApiAssignment[] = [];
 const NO_ROSTER: ApiRosterStudent[] = [];
+const NO_FAILURES: DashboardSource[] = [];
 
 const Dashboard: React.FC = () => {
   const { selectedClass } = useClass();
@@ -48,57 +66,53 @@ const Dashboard: React.FC = () => {
   const { turnInRate, stats: turnInStats } = useClassTurnInStats(selectedClass?.id);
 
   const classId = selectedClass?.id;
+  // "Try again" bumps the attempt, which loads the class again.
+  const [attempt, setAttempt] = useState(0);
+  const loadKey = classId ? `${classId}#${attempt}` : null;
 
-  // The last completed load. Its lists stay on screen while another class loads.
+  // The last completed load, for the class and attempt in its key.
   const [loaded, setLoaded] = useState<DashboardLoad | null>(null);
-  const loading = Boolean(classId) && loaded?.classId !== classId;
-  const error = loading ? null : (loaded?.error ?? null);
+  const loading = loadKey !== null && loaded?.key !== loadKey;
+  const failed = loading ? NO_FAILURES : (loaded?.failed ?? NO_FAILURES);
   const projects = loaded?.projects ?? NO_PROJECTS;
   const assignments = loaded?.assignments ?? NO_ASSIGNMENTS;
   const roster = loaded?.roster ?? NO_ROSTER;
+  const projectsFailed = failed.includes('projects');
+  const assignmentsFailed = failed.includes('assignments');
+  const rosterFailed = failed.includes('roster');
 
   useEffect(() => {
-    if (!classId) return;
+    if (!classId || !loadKey) return;
 
     let cancelled = false;
 
     const load = async () => {
-      try {
-        const [projectsRes, assignmentsRes, rosterRes] = await Promise.all([
-          api.getProjects(classId).catch(() => ({ projects: [] as ApiProject[] })),
-          api.getAssignments(classId).catch(() => ({ assignments: [] as ApiAssignment[] })),
-          api
-            .getClassRoster(classId)
-            .catch(() => ({ students: [] as ApiRosterStudent[], uploaded_at: null })),
-        ]);
-        if (cancelled) return;
-        setLoaded({
-          classId,
-          projects: projectsRes.projects ?? [],
-          assignments: assignmentsRes.assignments ?? [],
-          roster: rosterRes.students ?? [],
-          error: null,
-        });
-      } catch (err) {
-        if (!cancelled) {
-          const message = err instanceof Error ? err.message : 'Failed to load dashboard';
-          // A failed load keeps the previous lists on screen.
-          setLoaded((prev) => ({
-            classId,
-            projects: prev?.projects ?? [],
-            assignments: prev?.assignments ?? [],
-            roster: prev?.roster ?? [],
-            error: message,
-          }));
-        }
-      }
+      // Each request settles on its own: one failure leaves the other sources on screen.
+      const [projectsRes, assignmentsRes, rosterRes] = await Promise.allSettled([
+        api.getProjects(classId),
+        api.getAssignments(classId),
+        api.getClassRoster(classId),
+      ]);
+      if (cancelled) return;
+      const failedSources: DashboardSource[] = [];
+      if (projectsRes.status === 'rejected') failedSources.push('projects');
+      if (assignmentsRes.status === 'rejected') failedSources.push('assignments');
+      if (rosterRes.status === 'rejected') failedSources.push('roster');
+      setLoaded({
+        key: loadKey,
+        projects: projectsRes.status === 'fulfilled' ? (projectsRes.value.projects ?? []) : [],
+        assignments:
+          assignmentsRes.status === 'fulfilled' ? (assignmentsRes.value.assignments ?? []) : [],
+        roster: rosterRes.status === 'fulfilled' ? (rosterRes.value.students ?? []) : [],
+        failed: failedSources,
+      });
     };
 
     load();
     return () => {
       cancelled = true;
     };
-  }, [classId]);
+  }, [classId, loadKey]);
 
   const rosterSummary = useMemo(() => summarizeRoster(roster), [roster]);
   const projectHealth = useMemo(() => buildProjectHealth(projects), [projects]);
@@ -125,7 +139,13 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className="dashboard">
-      {error && <div className="dashboard__inline-error">{error}</div>}
+      {failed.length > 0 && (
+        <EmptyState
+          variant="error"
+          title={`Couldn't load ${joinLabels(failed.map((source) => SOURCE_LABEL[source]))}.`}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
+      )}
 
       <section className="dashboard__metrics" aria-label="Class metrics">
         <StatCard
@@ -142,6 +162,7 @@ const Dashboard: React.FC = () => {
           value={activeProjects}
           icon={<FolderKanban size={16} aria-hidden="true" />}
           accent="blue"
+          failed={projectsFailed}
           loading={loading}
           onClick={() => navigate('/app/projects')}
         />
@@ -158,10 +179,13 @@ const Dashboard: React.FC = () => {
           icon={<UserX size={16} aria-hidden="true" />}
           accent="amber"
           // The hint comes from the roster that is still loading: a bar holds its line until it arrives.
+          // A failed roster leaves the hint to the card's own "Could not load", never "All matched".
           hint={
             loading ? <Skeleton width="70%" height={11} />
+            : rosterFailed ? undefined
             : rosterSummary.notOnRoster > 0 ? 'Registered but unmatched' : 'All matched'
           }
+          failed={rosterFailed}
           loading={loading}
           onClick={() => navigate('/app/roster')}
         />
@@ -196,6 +220,8 @@ const Dashboard: React.FC = () => {
                 </li>
               ))}
             </ul>
+          ) : assignmentsFailed ? (
+            <p className="dashboard__card-empty">Couldn&apos;t load assignments.</p>
           ) : recentRows.length === 0 ? (
             <p className="dashboard__card-empty">No assignments yet.</p>
           ) : (
@@ -300,7 +326,9 @@ const Dashboard: React.FC = () => {
                 View all <ChevronRight size={16} aria-hidden />
               </button>
             </div>
-            {projectHealth.length === 0 ? (
+            {projectsFailed ? (
+              <p className="dashboard__card-empty">Couldn&apos;t load project health.</p>
+            ) : projectHealth.length === 0 ? (
               <p className="dashboard__card-empty">
                 Sentiment appears once teams submit status reports.
               </p>

@@ -66,6 +66,7 @@ const MessagingSpotlight: React.FC = () => (
     accent="course staff"
     lead="Every project gets three channels: one for the team, one with your TA and one with your instructor. Direct messages cover everything else. Messages and notifications arrive live, with unread counts wherever you are in the app."
     points={POINTS}
+    stageClassName="msg-stage"
     textSide="right"
     tone="tinted"
   >
@@ -108,7 +109,7 @@ const MessagingSpotlight: React.FC = () => (
       <Conversation initials="PS" tone="purple" name="Priya Shah" preview="Can you look at my PR?" time="Mon" />
     </StageCard>
 
-    <StageCard className="msg-thread-card stage-card--mobile" order={1}>
+    <StageCard className="msg-thread-card" order={1}>
       <div className="stage-card__head">
         <span className="stage-card__title">
           ShoeShopper <span className="stage-pill stage-pill--green">Team</span>

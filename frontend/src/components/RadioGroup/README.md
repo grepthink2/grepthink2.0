@@ -51,3 +51,9 @@ Tab enters the group at the chosen option, and the arrow keys move and select. T
 - Don't use one for a long or searchable list: that is a Select.
 - Don't use radios to switch the view of the same content: that is a SegmentedControl.
 - Don't leave a group with nothing chosen when one option is the sensible default.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

@@ -3,8 +3,11 @@ import { Search as SearchIcon, X as XIcon } from 'lucide-react';
 import type { ApiConversationSummary } from '@/lib/api';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { AVATAR_PX, type AvatarSize } from '@/components/Avatar/avatarHelpers';
+import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { useAuth } from '@/lib/auth';
+import { useNow } from '@/lib/useNow';
+import { useConversations } from '../hooks/useConversations';
 import { conversationAvatarName, conversationTitle, conversationBadge } from '../conversationTitle';
 import { formatRelativeTime } from '../utils/relativeTime';
 import { MessagePlainText } from './MessageMarkdown';
@@ -28,7 +31,8 @@ interface Props {
 
 /** Inbox list with header bar, avatar, name+preview, time, unread badge,
  *  and per-row three-dot menu. Used both on the Messages page and inside
- *  the floating widget. */
+ *  the floating widget. The rows come by props; a failed load and its retry
+ *  come from the inbox provider. */
 export const ConversationList: React.FC<Props> = ({
   conversations,
   loading,
@@ -38,6 +42,9 @@ export const ConversationList: React.FC<Props> = ({
   showHeader = true,
 }) => {
   const { user } = useAuth();
+  const { error, refetch } = useConversations();
+  // Ticks, so "Just now" and "5 Min" move on without a reload.
+  const now = useNow();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -116,6 +123,21 @@ export const ConversationList: React.FC<Props> = ({
       </div>
     );
   }
+  if (conversations.length === 0 && error) {
+    return (
+      <div className="messages-list">
+        {renderHeader()}
+        <EmptyState
+          className="messages-list__error"
+          variant="error"
+          title="Couldn't load your conversations"
+          description="Check your connection and try again."
+          titleAs="p"
+          onRetry={() => { void refetch(); }}
+        />
+      </div>
+    );
+  }
   if (conversations.length === 0) {
     return (
       <div className="messages-list">
@@ -146,7 +168,7 @@ export const ConversationList: React.FC<Props> = ({
           // A team's TA and instructor channels show their label where the preview would
           // be, so a long label never squeezes the team name on the first row.
           const chipInPreview = c.type === 'team_ta' || c.type === 'team_instructor';
-          const time = formatRelativeTime(c.last_message_at);
+          const time = formatRelativeTime(c.last_message_at, now);
           const unread = c.unread_count;
           const unreadLabel = unread > 99 ? '99+' : String(unread);
           return (

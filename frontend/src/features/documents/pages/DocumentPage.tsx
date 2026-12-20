@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, FileX } from 'lucide-react';
 import { Alert } from '@components/Alert/Alert';
 import { Button } from '@components/Button/Button';
@@ -12,11 +12,12 @@ import { api } from '@/lib/api';
 import type { ApiTestReportDerived } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth';
+import { usePreview } from '@/lib/previewContext';
 import { ReadOnlyPreviewError } from '@/lib/previewGuard';
-import type { AppOutletContext } from '@features/app/appOutletContext';
 import ChecksPanel from '../components/ChecksPanel';
 import DocumentEditor from '../components/DocumentEditor';
 import DocumentShell from '../components/DocumentShell';
+import DocumentUnavailable from '../components/DocumentUnavailable';
 import RevisionsDrawer from '../components/RevisionsDrawer';
 import { useDocument } from '../hooks/useDocument';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
@@ -59,8 +60,7 @@ export default function DocumentPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
-  // The preview's state comes from AppView (see AppOutletContext); a page rendered alone has none.
-  const isPreviewing = useOutletContext<AppOutletContext | undefined>()?.isPreviewing ?? false;
+  const { isPreviewing } = usePreview();
   const { toasts, push, dismiss } = useToasts();
 
   // A save the API refuses for a story off the board asks the board's stories which ones it lost. Their
@@ -196,22 +196,13 @@ export default function DocumentPage() {
       );
     } else if (failure?.kind === 'not_found') {
       content = (
-        <EmptyState
-          icon={<FileX size={28} />}
-          title="This document is not here"
-          description="It may have been deleted."
+        <DocumentUnavailable
+          reason="not_found"
           action={<Button variant="outline" to={backTo}>Back to the documents</Button>}
-          titleAs="h1"
         />
       );
     } else if (failure?.kind === 'forbidden') {
-      content = (
-        <EmptyState
-          title="You can’t read this document"
-          description="A team’s documents are for the team and its class staff."
-          titleAs="h1"
-        />
-      );
+      content = <DocumentUnavailable reason="forbidden" icon={false} />;
     } else {
       content = <EmptyState variant="error" title="Couldn’t load the document." onRetry={page.reload} titleAs="h1" />;
     }

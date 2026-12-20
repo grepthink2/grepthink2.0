@@ -12,6 +12,7 @@ import ContributionsTab from './ContributionsTab';
 import TeamFeedbackTab from './TeamFeedbackTab';
 import type { TeamFeedbackTabHandle } from './TeamFeedbackTab';
 import { isTeamFeedbackComplete } from './teamFeedbackValidation';
+import { isSubmittedLate } from './tsrLateStatus';
 import ScrumMasterTab from './ScrumMasterTab';
 import type {
   TsrsTab,
@@ -203,19 +204,12 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone }) => {
     if (hasPrior) setIsEditMode(true);
   }
 
-  // The TSR's scrum master answers its Scrum Master step, even after handing the role on. An older
-  // backend does not name them (undefined): then today's holder of the role does, as before.
-  const isScrumMaster =
-    assignment.scrumMasterId === undefined
-      ? members.find((m) => m.isCurrentUser)?.role === 'scrum master'
-      : Boolean(userId) && assignment.scrumMasterId === userId;
+  // The TSR's scrum master answers its Scrum Master step, even after handing the role on.
+  const isScrumMaster = Boolean(userId) && assignment.scrumMasterId === userId;
 
-  // Late = first submitted at or after the deadline: the server closes on-time submissions at
-  // due_at exactly. Editing later does not change submitted_at.
-  const dueAt = assignment.dueAt ? new Date(assignment.dueAt) : null;
-  const submittedLate = priorEntries.some(
-    (e) => e.submitted_at && dueAt && new Date(e.submitted_at) >= dueAt,
-  );
+  // Late = first submitted at or after the deadline (isSubmittedLate, the rule behind the
+  // reviewer's late badge). Editing later does not change submitted_at.
+  const submittedLate = priorEntries.some((e) => isSubmittedLate(e.submitted_at, assignment.dueAt));
   // Outside the window the server refuses the submission (403): say so before anything is typed.
   const windowNotice = submissionWindowNotice(assignment, now, zone);
 

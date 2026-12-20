@@ -13,10 +13,13 @@ vi.mock('@/lib/supabaseClient', () => ({
   supabase: { auth: { signUp, resend, signInWithOAuth: vi.fn() } },
 }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ getToken: vi.fn() }) }));
-vi.mock('@/lib/api', () => ({ api: { checkEmail: vi.fn(), createUser: vi.fn() } }));
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  api: { checkEmail: vi.fn(), createUser: vi.fn() },
+}));
 vi.mock('@/lib/institutions', () => ({ fetchInstitutions }));
 
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import SignUp from '../SignUp';
 
 const onAccountCreated = vi.fn();
@@ -128,6 +131,35 @@ describe('SignUp — email confirmation', () => {
       options: { emailRedirectTo: redirect(), data: { role: 'student' } },
     });
     expect(screen.queryByText('Check your email')).not.toBeInTheDocument();
+  });
+
+  it('treats a profile the sign-up trigger already made as created', async () => {
+    vi.mocked(api.createUser).mockRejectedValue(
+      new ApiError(409, 'Profile already exists for this user', ''),
+    );
+    renderSignUp();
+    await signUpWith('ann@gmail.com');
+
+    await waitFor(() => expect(onAccountCreated).toHaveBeenCalledWith('ann@gmail.com'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a token and body that disagree', new ApiError(403, 'Email mismatch between Token and Body', '')],
+    [
+      'a school email another account holds',
+      new ApiError(409, 'This school email is already linked to another account.', ''),
+    ],
+    ['a server failure', new ApiError(500, 'Failed to create profile', '')],
+  ])('stops and shows why when create-user refuses for %s', async (_case, refusal) => {
+    vi.mocked(api.createUser).mockRejectedValue(refusal);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderSignUp();
+    await signUpWith('ann@gmail.com');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(refusal.message);
+    expect(onAccountCreated).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeEnabled();
   });
 
   it.each([

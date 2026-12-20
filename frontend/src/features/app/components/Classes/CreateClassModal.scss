@@ -82,7 +82,7 @@
   align-items: center;
   justify-content: space-between;
   padding: $spacing-lg $spacing-xl;
-  background-color: $white;
+  background-color: var(--gt-surface-raised);
   position: sticky;
   top: 0;
   z-index: 1;
@@ -92,14 +92,14 @@
   font-size: $font-size-header;
   font-weight: $font-weight-semibold;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin: 0;
 }
 
 .create-class-modal__close-button {
   background: none;
   border: none;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   cursor: pointer;
   padding: 4px;
   display: flex;
@@ -108,7 +108,7 @@
   border-radius: $border-radius-sm;
 
   &:hover {
-    background-color: var(--gt-canvas);
+    background-color: var(--gt-fill-quiet);
   }
 
   &:focus {
@@ -123,7 +123,7 @@
 .create-class-modal__content {
   padding: $spacing-xl;
   padding-top: 0;
-  background-color: $white;
+  background-color: var(--gt-surface-raised);
   display: flex;
   flex-direction: column;
   gap: $spacing-lg;
@@ -139,7 +139,7 @@
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 // Until this modal's other fields move onto the kit, its date fields' labels (FieldShell's) keep the look of the labels beside them.
@@ -147,39 +147,39 @@
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .create-class-modal__description {
   font-size: $font-size-base;
   font-weight: $font-weight-normal;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   margin: 0;
 }
 
 .create-class-modal__input {
   width: 100%;
   padding: 12px 16px;
-  background-color: $white;
-  border: 1px solid $border-color;
+  background-color: var(--gt-surface);
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
   font-weight: $font-weight-normal;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 
   &::placeholder {
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &:focus {
     outline: none;
-    border-color: $accent-color;
+    border-color: var(--gt-accent);
   }
 
   &[aria-invalid='true'] {
-    border-color: var(--gt-error);
+    border-color: var(--gt-error-icon);
   }
 
   &--narrow {
@@ -221,7 +221,7 @@
 // The fields' labels sit under "Sprints", a step quieter than it.
 .create-class-modal__sprints .gt-field__label {
   font-weight: $font-weight-medium;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 }
 
 // In the error colour while the last sprint would end after the last day of classes, which holds
@@ -231,7 +231,7 @@
   font-size: $font-size-base;
   font-weight: $font-weight-normal;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 
   &--past-end {
     color: var(--gt-error-text);
@@ -249,25 +249,25 @@
   flex: 1;
   min-width: 100px;
   padding: 12px 16px;
-  background-color: $white;
-  border: 1px solid $border-color;
+  background-color: var(--gt-surface-raised);
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
   font-weight: $font-weight-medium;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   cursor: pointer;
 
   &:hover {
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
     // Much lighter than --gt-primary-soft (~10%); left as a bespoke wash.
-    background-color: rgba($primary-color, 0.05);
+    background-color: color-mix(in srgb, var(--gt-primary) 5%, transparent);
   }
 
   &.active {
-    background-color: $primary-color;
-    border-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    border-color: var(--gt-primary);
+    color: var(--gt-on-primary);
   }
 
   &:focus {
@@ -283,15 +283,15 @@
   display: block;
   position: relative; // containing block for the sr-only file input below
   padding: $spacing-lg;
-  background-color: $white;
-  border: 2px dashed $border-color;
+  background-color: var(--gt-surface-raised);
+  border: 2px dashed var(--gt-border);
   border-radius: $border-radius-sm;
   cursor: pointer;
 
   &:hover {
-    border-color: $primary-color;
+    border-color: var(--gt-primary);
     // Much lighter than --gt-primary-soft (~10%); left as a bespoke wash.
-    background-color: rgba($primary-color, 0.02);
+    background-color: color-mix(in srgb, var(--gt-primary) 2%, transparent);
   }
 
   &:focus-within {
@@ -331,10 +331,10 @@
   font-size: $font-size-base;
   font-weight: $font-weight-medium;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 
   svg {
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 }
 
@@ -349,17 +349,17 @@
 // Cancel Button
 .create-class-modal__cancel-button {
   padding: 14px 24px;
-  background-color: $white;
-  border: 1px solid $border-color;
+  background-color: var(--gt-surface-raised);
+  border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
   font-weight: $font-weight-normal;
   font-family: $primary-font;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   cursor: pointer;
 
   &:hover {
-    background-color: $background;
+    background-color: var(--gt-fill-quiet);
   }
 
   &:focus {
@@ -373,17 +373,17 @@
 // Submit Button
 .create-class-modal__submit-button {
   padding: 14px 24px;
-  background-color: $primary-color;
+  background-color: var(--gt-primary);
   border: none;
   border-radius: $border-radius-sm;
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
   font-family: $primary-font;
-  color: $white;
+  color: var(--gt-on-primary);
   cursor: pointer;
 
   &:hover {
-    background-color: $primary-hover;
+    background-color: var(--gt-primary-hover);
   }
 
   &:focus {
@@ -394,7 +394,7 @@
   // no resting box-shadow here to layer with.
 
   &:disabled {
-    background-color: $disabled-bg;
+    background-color: var(--gt-border-strong);
     cursor: not-allowed;
   }
 }
@@ -407,7 +407,7 @@
   background-color: var(--gt-error-soft);
   border: 1px solid var(--gt-error);
   border-radius: $border-radius-sm;
-  color: var(--gt-error);
+  color: var(--gt-error-text);
   font-size: $font-size-sm;
   margin-bottom: 16px;
 }

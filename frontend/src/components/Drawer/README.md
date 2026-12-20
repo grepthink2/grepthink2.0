@@ -38,3 +38,9 @@ The header and footer stay put while the body scrolls. It slides 24px in and fad
 - Do use a Drawer when the person needs the page beside the form; otherwise a Modal.
 - Don't open a Drawer over a Modal, or the other way round.
 - Don't put navigation for a wide screen in a Drawer: it is the phone's menu.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

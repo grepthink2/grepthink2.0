@@ -19,11 +19,16 @@ Use Node 24 (what CI runs; `engines` requires >= 22.12). The app reads `VITE_*` 
 npm ci               # install from the lockfile
 npm run dev          # dev server on :5173; proxies /api to the backend on :5001
 npm run lint         # oxlint: any finding fails; the react-hooks and React Compiler rules are errors
-npm run lint:design  # no raw hex colours outside the token files
+npm run lint:design  # no raw hex outside the token files, no copied kit classes, kit names match the design manifest, each kit folder has its guide and preview
 npm run build        # tsc -b && vite build (the type-check gate)
 npx vitest run       # unit and component tests
 npm run test:coverage  # the same with coverage; thresholds in vite.config.ts fail the run when missed
+npm run design:build # the Design System artifact's files from the kit, in .design-system/ (build output)
+npm run design:test  # the kit's tests on React 18, through the ref adapter
+npm run design:check # the built tree against the artifact's format; renders every preview on React 18
 ```
+
+The gates are `lint`, `lint:design`, `build` and `test:coverage`, then the three `design:*` commands ([AGENTS.md](../AGENTS.md), "Before you commit").
 
 ## Editor
 
@@ -47,7 +52,7 @@ src/
 │   ├── auth.tsx         # AuthProvider / useAuth
 │   ├── classContext.tsx # Selected class, and your role in a class (useSelectedClassRole / useClassRole)
 │   └── lazyModal.ts     # Load a modal's code the first time it opens
-├── components/          # Shared UI (Skeleton, ErrorBoundary)
+├── components/          # The shared UI kit, one folder per component with its guide and preview (docs/agents/frontend.md)
 ├── assets/
 └── styles/              # Design tokens
 ```
@@ -67,7 +72,8 @@ src/
 - Heavy modals use `lazyModal(() => import('./SomeModal'), (p) => p.isOpen)`; Settings is one.
 - A stylesheet loads with the code that imports it, so a lazy page's or modal's styles arrive only once it has been opened. A component that uses classes from another component's stylesheet imports that stylesheet itself (`ProjectList` imports `Modules/AssignmentList.scss`); without the import, those classes stay unstyled until the other page or modal has loaded.
 - The header's notifications panel is its own chunk (`features/notifications/loadNotificationsPanel.ts`): the bell loads it the first time it opens and starts loading it on hover or focus. Only the bell, its `bellModel.ts` and `useNotifications` are in the entry; import nothing from `notificationsModel.ts` or the panel into the shell, or the bundler moves the shared module into the entry.
-- The Markdown renderer is its own chunk. The notifications panel's message previews load it on first render (`lazy` + `Suspense` in `NotificationItem.tsx`); nothing in the entry may import `react-markdown` or `MarkdownText` statically.
+- The floating message widget's open popover is its own chunk (`MessageWidgetPanel.tsx`, with the inbox, the thread and `Messages.scss`): the collapsed tab (`MessageWidget.tsx` and its `MessageWidget.scss`) loads it on first open and starts loading it on hover or focus. The command palette's dialog (`PaletteDialog.tsx`) loads the same way: `CommandPalette` keeps only the hotkey and the close timer in the entry, and AppView starts the import when the header's search trigger is hovered or focused. Import neither panel's pieces (`ConversationList`, `ConversationThread`, `searchModel`, `recents`, `ResultRow`) into the shell.
+- The Markdown renderer is its own chunk, and only lazy code loads it: the notifications panel's message previews (`lazy` + `Suspense` in `NotificationItem.tsx`), the Messages page and the message widget's panel; nothing in the entry may import `react-markdown` or `MarkdownText` statically.
 - `vite.config.ts` splits `react` and `@supabase` into long-lived vendor chunks. Check the `npm run build` output when adding a dependency or a route; `docs/agents/frontend.md` ("The entry chunk stays lean") lists the files to check and holds the last measured sizes.
 - Memoise context provider values with `useMemo`, and keep expensive list work out of the render body.
 

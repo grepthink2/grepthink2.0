@@ -1,0 +1,75 @@
+@use '@styles/index.scss' as *;
+
+/* ---------- Floating message widget: the frame and the collapsed tab ----------
+   Loaded with the shell. The open popover's rules (.message-widget--popover and its header and
+   body) are in pages/Messages.scss, which loads with MessageWidgetPanel. */
+
+.message-widget {
+  position: fixed;
+  bottom: 0;
+  right: 24px;
+  z-index: $z-index-dropdown;
+  background: var(--gt-surface);
+  color: var(--gt-text-primary);
+  font-family: inherit;
+
+  /* Collapsed pill-shaped tab. */
+  &--tab {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-sm;
+    height: $message-widget-height;
+    padding: 0 $spacing-md;
+    border: none;
+    border-radius: $border-radius-md $border-radius-md 0 0;
+    // Casts upward — the tab is pinned to the viewport bottom — at roughly
+    // the magnitude of --gt-shadow-hover (0 2px 12px .1) mirrored vertically.
+    // No --gt-shadow-* token has a negative/upward offset, so this is kept
+    // literal rather than force a downward-facing token onto an upward shadow.
+    // On dark that shadow does not show and the page is the tab's own colour:
+    // the edge token rings it.
+    box-shadow: var(--gt-shadow-edge), 0 -2px 12px rgba(0, 0, 0, 0.08);
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--gt-text-primary);
+    @include gt-transition(background-color);
+
+    &:hover {
+      background: var(--gt-surface-muted);
+    }
+
+    &:focus-visible {
+      outline: none;
+      // Same bespoke upward shadow as the resting state above, layered
+      // under the focus ring.
+      box-shadow: var(--gt-focus-ring), 0 -2px 12px rgba(0, 0, 0, 0.08);
+    }
+  }
+
+  &__label {
+    font-weight: 600;
+  }
+
+  /* The unread count on the tab and in the popover's header; the same pill as the inbox
+     list's count (Messages.scss %unread-pill). */
+  &__unread {
+    background: var(--gt-primary);
+    color: var(--gt-on-primary);
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px; /* fully rounded pill — reads as a circle for single digits */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Hide on small screens — full-page route is more usable on phones. */
+  @media (max-width: 767px) {
+    display: none;
+  }
+}

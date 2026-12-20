@@ -37,7 +37,7 @@ const setup = (storyOver = {}, over = {}) => {
   return props;
 };
 
-describe('StoryModal — editing the story (maintainer 2026-09-25)', () => {
+describe('StoryModal — editing the story', () => {
   it('edits the title and description in place', async () => {
     const p = setup();
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
@@ -210,7 +210,7 @@ describe('StoryModal — comments', () => {
   });
 });
 
-describe('StoryModal — task rows (Board 1, Board 6)', () => {
+describe('StoryModal — task rows', () => {
   it("shows each task's status as text, with no way to move it", () => {
     setup({ tasks: [makeTask({ id: 'a', key: 'T-1', status: 'todo' })] });
     expect(screen.queryByRole('combobox', { name: /Status of/ })).toBeNull();
@@ -290,7 +290,7 @@ describe('StoryModal — delete (backlog only)', () => {
   });
 });
 
-describe('StoryModal — sprint select (Backlog 2)', () => {
+describe('StoryModal — sprint select', () => {
   const sprints = [
     { id: 'sp1', name: 'Sprint 1', starts_at: '2026-08-10', ends_at: '2026-08-23', status: 'completed' as const },
     { id: 'sp2', name: 'Sprint 2', starts_at: '2026-08-24', ends_at: '2026-09-06', status: 'active' as const },

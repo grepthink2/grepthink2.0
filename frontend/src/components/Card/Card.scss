@@ -12,7 +12,7 @@
 .gt-card--none     { box-shadow: none; }
 .gt-card--bordered { border: 1px solid var(--gt-border); border-radius: var(--gt-radius-sm); box-shadow: none; }
 .gt-card--interactive { transition: box-shadow var(--gt-transition-fast), border-color var(--gt-transition-fast); }
-.gt-card--interactive:hover { box-shadow: var(--gt-shadow-hover); }
+.gt-card--interactive:hover { box-shadow: var(--gt-shadow-edge), var(--gt-shadow-hover); } /* on dark the edge token keeps the resting card's ring */
 .gt-card--interactive.gt-card--bordered:hover { border-color: var(--gt-border-strong); }
 .gt-card--interactive:has(.gt-card__link:focus-visible) { box-shadow: var(--gt-focus-ring); }
 .gt-card--selected { outline: 2px solid var(--gt-primary); outline-offset: -2px; }

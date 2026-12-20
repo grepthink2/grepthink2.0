@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LINK_ERROR } from '@/lib/links';
 import {
   TEAM_MEETING_DEFAULT_DURATION,
   TEAM_MEETING_DURATIONS,
@@ -10,7 +11,6 @@ import {
   fmtMeetingWhen,
   fmtMinutes,
   instantToZoned,
-  isHttpUrl,
   isLive,
   isPast,
   isoMinutes,
@@ -297,23 +297,29 @@ describe('draftFrom', () => {
   });
 });
 
-describe('isHttpUrl', () => {
-  it('accepts a full http or https address', () => {
-    expect(isHttpUrl('https://ucsc.zoom.us/j/123')).toBe(true);
-    expect(isHttpUrl('http://localhost:3000/room')).toBe(true);
-  });
-
-  it('refuses anything else, javascript: included', () => {
-    expect(isHttpUrl('zoom.us/j/123')).toBe(false);
-    expect(isHttpUrl('ftp://files.example.org')).toBe(false);
-    expect(isHttpUrl('javascript:alert(1)')).toBe(false);
-    expect(isHttpUrl('https://')).toBe(false);
-    expect(isHttpUrl('')).toBe(false);
-  });
-});
-
 describe('validateTeamMeeting', () => {
   const opts = { now: NOW, zone: ZONE };
+  const linkError = (zoomUrl: string) => validateTeamMeeting(draft({ zoomUrl }), opts).errors.zoomUrl;
+
+  it('accepts a full http or https link, with spaces around it', () => {
+    expect(linkError('https://ucsc.zoom.us/j/123')).toBeUndefined();
+    expect(linkError('http://localhost:3000/room')).toBeUndefined();
+    expect(linkError('  https://ucsc.zoom.us/j/123  ')).toBeUndefined();
+  });
+
+  it('refuses every link the API refuses, with the shared link copy', () => {
+    for (const zoomUrl of [
+      'zoom.us/j/123',
+      'ftp://files.example.org',
+      'javascript:alert(1)',
+      'https://',
+      'https:///ucsc.zoom.us/j/1', // no host after the "//"
+      'https://ucsc.zoom.us/j/1 2', // a space inside the link
+      'https://ucsc.zoom.us/j/1\t2', // a control character inside it
+    ]) {
+      expect(linkError(zoomUrl), zoomUrl).toBe(LINK_ERROR);
+    }
+  });
 
   it('uses the handoff copy for every validation error', () => {
     const errorOf = (over: Partial<TeamMeetingDraft>, field: 'title' | 'date' | 'time' | 'zoomUrl' | 'note') =>

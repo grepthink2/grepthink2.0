@@ -130,7 +130,11 @@ def _split(token: object) -> tuple[str, str] | None:
 
 
 def token_user(token: object) -> str | None:
-    """The user id a well-formed token names, unverified: the feed's rate-limit bucket."""
+    """The user id a well-formed token names, unverified.
+
+    ``feed_ics`` reads that user's ``calendar_feeds`` row with it, to find the nonce the signature
+    is checked against. Not the rate-limit key: ``views._feed_rate_key`` hashes the whole token.
+    """
     parts = _split(token)
     return parts[0] if parts else None
 

@@ -17,8 +17,8 @@ from fastapi.testclient import TestClient
 from app.assignments import deadlines
 from app.main import app
 from tests.conftest import make_token
+from tests.mcp_support import mcp_db
 from tests.scrum_support import UID
-from tests.test_mcp_controller import _db
 
 REDIRECT = "https://claude.ai/api/mcp/auth_callback"
 OTHER = "00000000-0000-0000-0000-0000000000ee"
@@ -31,7 +31,7 @@ MCP_HEADERS = {
 
 @pytest.fixture
 def db(monkeypatch):
-    return _db(monkeypatch)
+    return mcp_db(monkeypatch)
 
 
 @pytest.fixture
@@ -348,6 +348,17 @@ def test_registration_drops_apps_never_used_after_a_day(c, db, monkeypatch):
 
     ids = {row["client_id"] for row in db.rows("mcp_clients")}
     assert stale not in ids and used in ids
+
+
+def test_authorize_drops_expired_requests(c, db, monkeypatch):
+    client_id = _register(c)
+    stale = _authorize(c, client_id, _pkce()[1])
+    _shift_clock(monkeypatch, timedelta(minutes=11))
+
+    fresh = _authorize(c, client_id, _pkce()[1])
+
+    assert {row["id"] for row in db.rows("mcp_authorizations")} == {fresh}
+    assert stale != fresh
 
 
 def test_registration_refuses_oversized_metadata(c):

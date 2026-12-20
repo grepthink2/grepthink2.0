@@ -24,7 +24,10 @@ export interface Student {
   previousProjectId?: string;
   takingCS115C: boolean;
   preferences: ProjectPreference[];
-  /** Other student IDs that submitted this student as their group leader. */
+  /**
+   * The students this student asked to work with. buildWorkWithGroups joins
+   * these into undirected clusters led by the alphabetically first member.
+   */
   teammateIds?: string[];
 }
 
@@ -43,6 +46,24 @@ export interface AssignSummary {
   /** Number of projects that still have at least one open seat. */
   projectsRemaining: number;
   projectsTotal: number;
+}
+
+/**
+ * The seat tiles of the summary bar, shared by the Staffing and Assign pages:
+ * the open seats left across all projects (a project staffed past its size
+ * counts as zero, not negative) and how many projects still have one.
+ */
+export function summarizeSeats(
+  projects: readonly Pick<AssignProject, 'seatsTaken' | 'totalSeats'>[],
+): Omit<AssignSummary, 'studentsUnassigned'> {
+  let availableSeats = 0;
+  let projectsRemaining = 0;
+  for (const p of projects) {
+    const open = Math.max(p.totalSeats - p.seatsTaken, 0);
+    availableSeats += open;
+    if (open > 0) projectsRemaining += 1;
+  }
+  return { availableSeats, projectsRemaining, projectsTotal: projects.length };
 }
 
 /** Project augmented with interest metrics used in the Staffing step. */

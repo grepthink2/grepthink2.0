@@ -16,7 +16,8 @@ it uses, a failure to deliver leaves as an ``EmailDeliveryError`` of one of thre
 
 Nothing secret goes into an exception message or a log line (the API key, the SMTP password), and
 neither does any subject, header or body text: a contact-form subject carries a person's name, and
-names cannot be scrubbed.
+names cannot be scrubbed. Log lines name no address either (no recipient, no SMTP user): they say
+how many recipients and which reference id, and leave the provider's own words to the exception.
 """
 
 from __future__ import annotations
@@ -89,7 +90,16 @@ class EmailMessage:
 
 
 class EmailDeliveryError(Exception):
-    """The provider did not take the email."""
+    """The provider did not take the email.
+
+    ``code`` is the provider's answer as a number, when it gave one: the HTTP status, or the SMTP
+    server's reply code. A log line can carry it where it cannot carry the message, which may quote
+    the provider's reply, and that often names the recipient ("550 <address>: ... rejected").
+    """
+
+    def __init__(self, message: str = "", *, code: int | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class TransientEmailError(EmailDeliveryError):
@@ -321,9 +331,7 @@ def _send_http(message: EmailMessage) -> str | None:
         raise _http_error(response)
 
     reference_id = _accepted_reference_id(message, response)
-    logger.info(
-        "send_email: accepted by Maileroo | to=%s reference_id=%s", message.to, reference_id
-    )
+    logger.info("send_email: accepted by Maileroo | reference_id=%s", reference_id)
     return reference_id
 
 
@@ -334,7 +342,7 @@ def _http_error(response: httpx.Response) -> EmailDeliveryError:
     summary = f"HTTP {status}: {detail}" if detail else f"HTTP {status}"
 
     if status in (400, 422):
-        return PermanentEmailError(f"Maileroo rejected the email ({summary})")
+        return PermanentEmailError(f"Maileroo rejected the email ({summary})", code=status)
     if status in (401, 403, 404):
         # A wrong key, an IP the key does not allow, a wrong URL: nothing about this email is
         # wrong, so it waits, and whoever sends in bulk should stop until the settings are fixed.
@@ -343,7 +351,7 @@ def _http_error(response: httpx.Response) -> EmailDeliveryError:
             "allowed IPs and MAILEROO_API_URL."
         )
     # 429, 5xx and anything unexpected (a redirect, say): try again later.
-    return TransientEmailError(f"Maileroo could not take the email ({summary})")
+    return TransientEmailError(f"Maileroo could not take the email ({summary})", code=status)
 
 
 def _accepted_reference_id(message: EmailMessage, response: httpx.Response) -> str | None:
@@ -389,9 +397,8 @@ def _smtp_login_user(host: str, configured_user: str) -> str:
     if host.strip().lower() == _RESEND_SMTP_HOST:
         if configured_user and configured_user != _RESEND_SMTP_USER:
             logger.warning(
-                "Resend SMTP: SMTP_USER must be %r (got %r). Using %r; set the sender in SMTP_FROM.",
+                "Resend SMTP: SMTP_USER must be %r. Using %r; set the sender in SMTP_FROM.",
                 _RESEND_SMTP_USER,
-                configured_user,
                 _RESEND_SMTP_USER,
             )
         return _RESEND_SMTP_USER
@@ -480,6 +487,16 @@ def _refusal_reason(exc: smtplib.SMTPRecipientsRefused) -> str:
     return "no reply codes"
 
 
+def _reply_code(exc: BaseException) -> int | None:
+    """The SMTP reply code ``exc`` carries, if any. For refused recipients, the first one's."""
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):
+        codes = [code for code, _ in exc.recipients.values()]
+        code = codes[0] if codes else None
+    else:
+        code = getattr(exc, "smtp_code", None)
+    return code if isinstance(code, int) else None
+
+
 def _every_refusal_is_final(exc: smtplib.SMTPRecipientsRefused) -> bool:
     """Whether the server answered 5xx for every recipient."""
     codes = [code for code, _ in exc.recipients.values()]
@@ -527,16 +544,21 @@ def _smtp_error(exc: OSError | UnicodeError, stage: str) -> EmailDeliveryError:
                 "Check SMTP_HOST, SMTP_PORT and the account."
             )
         return TransientEmailError(
-            f"The SMTP server would not set up a session ({stage}): {_smtp_reason(exc)}"
+            f"The SMTP server would not set up a session ({stage}): {_smtp_reason(exc)}",
+            code=_reply_code(exc),
         )
 
     if isinstance(exc, smtplib.SMTPRecipientsRefused):
         error = PermanentEmailError if _every_refusal_is_final(exc) else TransientEmailError
-        return error(f"The SMTP server refused the recipients ({_refusal_reason(exc)})")
+        return error(
+            f"The SMTP server refused the recipients ({_refusal_reason(exc)})",
+            code=_reply_code(exc),
+        )
     if isinstance(exc, smtplib.SMTPSenderRefused):
         if exc.smtp_code == 552:  # too big: the message's fault, not ours
             return PermanentEmailError(
-                f"The SMTP server refused the message as too big ({_smtp_reason(exc)})"
+                f"The SMTP server refused the message as too big ({_smtp_reason(exc)})",
+                code=exc.smtp_code,
             )
         if exc.smtp_code >= 500:
             return _misconfigured(
@@ -544,11 +566,13 @@ def _smtp_error(exc: OSError | UnicodeError, stage: str) -> EmailDeliveryError:
                 "(or SMTP_FROM) and that its domain is verified with the provider."
             )
         return TransientEmailError(
-            f"The SMTP server refused the sender for now ({_smtp_reason(exc)})"
+            f"The SMTP server refused the sender for now ({_smtp_reason(exc)})", code=exc.smtp_code
         )
     if isinstance(exc, smtplib.SMTPResponseException):  # SMTPDataError, ...
         error = PermanentEmailError if exc.smtp_code >= 500 else TransientEmailError
-        return error(f"The SMTP server refused the message ({_smtp_reason(exc)})")
+        return error(
+            f"The SMTP server refused the message ({_smtp_reason(exc)})", code=exc.smtp_code
+        )
     # Anything else (a dropped connection, a timeout, a TLS error): nothing is wrong with the email.
     return TransientEmailError(f"SMTP failed ({stage}): {_smtp_reason(exc)}")
 
@@ -560,16 +584,14 @@ def _close(smtp: smtplib.SMTP | None) -> None:
             smtp.close()
 
 
-def _end_session(smtp: smtplib.SMTP, message: EmailMessage) -> None:
+def _end_session(smtp: smtplib.SMTP) -> None:
     """Say goodbye now that the server has the message. A failure here changes nothing: the email
     went out, and raising would have the caller send it a second time."""
     try:
         smtp.quit()
     except (smtplib.SMTPException, OSError) as exc:
         logger.warning(
-            "email_transport: SMTP session failed after the server accepted the message | "
-            "to=%s error=%s",
-            message.to,
+            "email_transport: SMTP session failed after the server accepted the message | error=%s",
             type(exc).__name__,
         )
     finally:
@@ -582,12 +604,10 @@ def _smtp_session(message: EmailMessage, sender: str, raw: str, host: str) -> di
     recipients = [message.to, *message.cc, *message.bcc]
     login_user = _smtp_login_user(host, settings.SMTP_USER)
     logger.info(
-        "send_email: connecting | host=%s port=%s user=%s to=%s cc=%s bcc_count=%d",
+        "send_email: connecting | host=%s port=%s cc_count=%d bcc_count=%d",
         host,
         settings.SMTP_PORT,
-        login_user,
-        message.to,
-        list(message.cc),
+        len(message.cc),
         len(message.bcc),
     )
 
@@ -611,7 +631,7 @@ def _smtp_session(message: EmailMessage, sender: str, raw: str, host: str) -> di
         # A UnicodeEncodeError quotes the text smtplib could not encode: keep it out of the chain.
         raise _smtp_error(exc, stage) from (None if isinstance(exc, UnicodeError) else exc)
 
-    _end_session(smtp, message)
+    _end_session(smtp)
     return refused or {}
 
 
@@ -647,13 +667,16 @@ def _send_smtp(message: EmailMessage) -> str | None:
         # (greylisting, a busy mailbox) costs the main recipient their copy. The message says so
         # instead of calling the refusal final.
         code = refused[message.to][0]
-        if isinstance(code, int) and 400 <= code < 500:
+        code = code if isinstance(code, int) else None
+        if code is not None and 400 <= code < 500:
             raise PermanentEmailError(
                 "The SMTP server temporarily refused the recipient after taking the message for "
-                "the others; it is not retried, or cc and bcc would get it twice"
+                "the others; it is not retried, or cc and bcc would get it twice",
+                code=code,
             )
         raise PermanentEmailError(
-            "The SMTP server refused the recipient after taking the message for the others"
+            "The SMTP server refused the recipient after taking the message for the others",
+            code=code,
         )
     if refused:
         logger.warning(
@@ -661,5 +684,5 @@ def _send_smtp(message: EmailMessage) -> str | None:
             "message for the rest",
             len(refused),
         )
-    logger.info("send_email: delivered | to=%s", message.to)
+    logger.info("send_email: delivered | reference_id=%s", reference_id)
     return reference_id

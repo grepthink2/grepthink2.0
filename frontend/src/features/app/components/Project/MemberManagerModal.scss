@@ -1,8 +1,7 @@
 @use '@styles/index.scss' as *;
 
-// The `&--invited`/`&--unsend` green/red pairs further down predate the
-// --gt-* design-token system; left as-is rather than churned as a side
-// effect of wiring the adherence lint.
+// The active tab's faint black lift is left as raw rgba: no --gt-shadow-*
+// token is that shadow, and it is the same in both themes.
 
 .member-manager-backdrop {
   position: fixed;
@@ -10,7 +9,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: var(--gt-scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -19,7 +18,7 @@
 }
 
 .member-manager {
-  background: $white;
+  background: var(--gt-surface-raised);
   border-radius: $border-radius-md;
   padding: $spacing-lg;
   max-width: 560px;
@@ -28,7 +27,7 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--gt-shadow-modal);
   font-family: $primary-font;
 
   &__close {
@@ -37,7 +36,7 @@
     right: $spacing-md;
     background: transparent;
     border: none;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     cursor: pointer;
     padding: 0.25rem;
     border-radius: 4px;
@@ -47,8 +46,8 @@
     transition: background-color $transition-fast;
 
     &:hover {
-      background-color: $background;
-      color: $text-primary;
+      background-color: var(--gt-fill-quiet);
+      color: var(--gt-text-primary);
     }
   }
 
@@ -60,13 +59,13 @@
   &__title {
     font-size: 1.25rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     margin: 0 0 $spacing-xs 0;
   }
 
   &__summary {
     font-size: 0.875rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     margin: 0;
   }
 
@@ -75,7 +74,7 @@
     gap: 0;
     padding: 4px;
     margin-bottom: $spacing-md;
-    background: $background;
+    background: var(--gt-fill-quiet);
     border-radius: $border-radius-sm;
   }
 
@@ -88,7 +87,7 @@
     padding: 0.75rem 1rem;
     font-size: 0.875rem;
     font-weight: 500;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     background: transparent;
     border: none;
     border-radius: 6px;
@@ -96,12 +95,12 @@
     transition: color $transition-fast, background $transition-fast;
 
     &:hover:not(.member-manager__tab--active) {
-      color: $text-primary;
+      color: var(--gt-text-primary);
     }
 
     &--active {
-      color: $text-primary;
-      background: $white;
+      color: var(--gt-text-primary);
+      background: var(--gt-fill-selected);
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 
       &:focus-visible {
@@ -119,7 +118,7 @@
 
   &__error {
     font-size: $font-size-base;
-    color: $error-color;
+    color: var(--gt-error-text);
     margin: 0 0 $spacing-sm 0;
   }
 
@@ -134,7 +133,7 @@
   &__section-title {
     font-size: 0.875rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     margin: 0 0 $spacing-sm 0;
   }
 
@@ -152,9 +151,9 @@
     align-items: center;
     gap: $spacing-md;
     padding: $spacing-md;
-    background: $white;
+    background: var(--gt-surface-raised);
     border-radius: $border-radius-sm;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
 
     &--request {
       .member-manager__card-actions {
@@ -223,8 +222,8 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background: $primary-color;
-    color: white;
+    background: var(--gt-avatar-1);
+    color: var(--gt-on-fill);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -233,19 +232,19 @@
     flex-shrink: 0;
 
     &--grey {
-      background: $text-tertiary;
+      background: var(--gt-gray-600); /* theme-constant: a neutral avatar fill under white initials, constant like the avatar fills */
     }
   }
 
   &__name {
     font-size: 0.9375rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__email {
     font-size: 0.8125rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__skills {
@@ -260,9 +259,9 @@
     padding: 0.4rem 0.6rem;
     font-size: 0.8125rem;
     font-style: italic;
-    color: $text-secondary;
-    background: $button-secondary;
-    border-left: 3px solid rgba($text-tertiary, 0.4);
+    color: var(--gt-text-secondary);
+    background: var(--gt-border);
+    border-left: 3px solid color-mix(in srgb, var(--gt-text-tertiary) 40%, transparent);
     border-radius: $border-radius-sm;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -271,8 +270,8 @@
   &__skill-tag {
     display: inline-flex;
     padding: 0.2rem 0.5rem;
-    background: $button-secondary;
-    color: $text-secondary;
+    background: var(--gt-border);
+    color: var(--gt-text-secondary);
     border-radius: $border-radius-sm;
     font-size: 0.75rem;
     font-weight: 500;
@@ -281,8 +280,8 @@
   &__role-tag {
     flex-shrink: 0;
     padding: 0.25rem 0.625rem;
-    background: rgba($primary-color, 0.15);
-    color: $primary-hover;
+    background: color-mix(in srgb, var(--gt-primary) 15%, transparent);
+    color: var(--gt-primary-hover);
     border-radius: $border-radius-sm;
     font-size: 0.75rem;
     font-weight: 600;
@@ -302,61 +301,61 @@
     font-family: inherit;
 
     &--accept {
-      background: $primary-color;
-      color: white;
+      background: var(--gt-primary);
+      color: var(--gt-on-primary);
 
       &:hover:not(:disabled) {
-        background: $primary-hover;
+        background: var(--gt-primary-hover);
       }
     }
 
     &--decline {
-      background: $white;
-      color: $text-secondary;
-      border: 1px solid $border-color;
+      background: var(--gt-surface-raised);
+      color: var(--gt-text-secondary);
+      border: 1px solid var(--gt-border);
 
       &:hover:not(:disabled) {
-        background: $background;
-        color: $text-primary;
+        background: var(--gt-fill-quiet);
+        color: var(--gt-text-primary);
       }
     }
 
     &--message {
-      background: $white;
-      color: $primary-color;
-      border: 1px solid $primary-color;
+      background: var(--gt-surface-raised);
+      color: var(--gt-primary-text);
+      border: 1px solid var(--gt-primary);
 
       &:hover:not(:disabled) {
-        background: $primary-color;
-        color: $white;
+        background: var(--gt-primary);
+        color: var(--gt-on-primary);
       }
     }
 
     &--invite {
-      background: $primary-color;
-      color: white;
+      background: var(--gt-primary);
+      color: var(--gt-on-primary);
 
       &:hover:not(:disabled) {
-        background: $primary-hover;
+        background: var(--gt-primary-hover);
       }
     }
 
     &--added {
-      background: rgba($primary-color, 0.15);
-      color: $primary-hover;
+      background: color-mix(in srgb, var(--gt-primary) 15%, transparent);
+      color: var(--gt-primary-hover);
       cursor: default;
       pointer-events: none;
     }
 
     &--invited {
-      background: #e8f5e9;
-      color: #2e7d32;
+      background: var(--gt-success-soft);
+      color: var(--gt-success-text);
       cursor: pointer;
       transition: background-color $transition-fast, color $transition-fast;
 
       &:hover:not(:disabled) {
-        background: #fdecea;
-        color: #c62828;
+        background: var(--gt-error-soft);
+        color: var(--gt-error-text);
       }
 
       &:disabled {
@@ -366,19 +365,19 @@
     }
 
     &--unsend {
-      background: #fdecea;
-      color: #c62828;
+      background: var(--gt-error-soft);
+      color: var(--gt-error-text);
     }
 
     &--remove {
-      background: $white;
-      color: $text-secondary;
-      border: 1px solid $border-color;
+      background: var(--gt-surface-raised);
+      color: var(--gt-text-secondary);
+      border: 1px solid var(--gt-border);
 
       &:hover:not(:disabled) {
-        background: rgba($error-color, 0.08);
-        color: $error-color;
-        border-color: rgba($error-color, 0.3);
+        background: color-mix(in srgb, var(--gt-error) 8%, transparent);
+        color: var(--gt-error-text);
+        border-color: color-mix(in srgb, var(--gt-error) 30%, transparent);
       }
     }
 
@@ -398,35 +397,35 @@
     left: $spacing-md;
     top: 50%;
     transform: translateY(-50%);
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     pointer-events: none;
   }
 
   &__search {
     width: 100%;
     padding: 0.75rem $spacing-md 0.75rem 2.75rem;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: $font-size-base;
     font-family: inherit;
-    color: $text-primary;
-    background: $white;
+    color: var(--gt-text-primary);
+    background: var(--gt-surface-raised);
     transition: border-color $transition-fast;
 
     &::placeholder {
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
 
     &:focus {
       outline: none;
-      border-color: $primary-color;
+      border-color: var(--gt-primary);
     }
   }
 
   &__empty,
   &__muted {
     font-size: 0.875rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     padding: $spacing-md;
     margin: 0;
     text-align: center;
@@ -438,7 +437,7 @@
     justify-content: space-between;
     padding-top: $spacing-md;
     margin-top: $spacing-md;
-    border-top: 1px solid $border-color;
+    border-top: 1px solid var(--gt-border);
     flex-shrink: 0;
   }
 
@@ -447,20 +446,20 @@
     align-items: center;
     gap: 0.5rem;
     font-size: 0.875rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__spots-dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: $primary-color;
+    background: var(--gt-primary);
   }
 
   &__done {
     padding: 0.75rem 1.5rem;
-    background: $text-primary;
-    color: white;
+    background: var(--gt-text-primary);
+    color: var(--gt-text-inverse);
     border: none;
     border-radius: $border-radius-sm;
     font-size: 0.875rem;
@@ -470,7 +469,7 @@
     font-family: inherit;
 
     &:hover {
-      background: $text-secondary;
+      background: var(--gt-text-secondary);
     }
   }
 }

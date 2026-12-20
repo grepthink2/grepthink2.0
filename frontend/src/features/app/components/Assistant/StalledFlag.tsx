@@ -21,8 +21,12 @@ export interface StalledFlagProps {
 }
 
 /**
- * A task that has sat in one column with no repository activity. It states facts (days,
- * commits), never blame, and offers a nudge.
+ * The Project assistant's flag for a task that has sat in one column with no repository
+ * activity. It states facts (days, commits), never blame, and offers a nudge.
+ *
+ * The Project assistant is not built yet, so nothing detects stalled tasks: the flag is an
+ * illustration, shown only on the landing page's AssistantSpotlight (`landing` surface) with a
+ * sample task. No app page renders the `app` surface yet.
  */
 export const StalledFlag: React.FC<StalledFlagProps> = ({
   taskKey,

@@ -1,4 +1,4 @@
-"""Deadline arithmetic for assignments (spec §5, decisions 8 and 10/11).
+"""Deadline arithmetic for assignments.
 
 ``assignments.open_date`` and ``close_date`` are bare dates in the school's own zone. The deadline
 instant, ``due_at``, is the first moment after the due day in that zone; ``accept_until`` is an

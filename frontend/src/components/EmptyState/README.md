@@ -47,3 +47,9 @@ The one empty state for a page that needs a class: a graduation cap, "No class s
 ```
 
 - `onSelectClass`: opens the class selector (the app passes its `openClassSelector`). `variant`, default `page`, or `card`. `titleAs`, default `h2`.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

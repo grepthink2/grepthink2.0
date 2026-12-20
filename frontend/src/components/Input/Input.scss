@@ -18,8 +18,8 @@
 .gt-input--has-icon { padding-left: 38px; }
 .gt-input--compact { min-height: 32px; padding-top: 4px; padding-bottom: 4px; font-size: 12.5px; }
 .gt-textarea { display: block; resize: vertical; min-height: 90px; }
-.gt-field--error .gt-input, .gt-field--error .gt-textarea, .gt-field--over .gt-input, .gt-field--over .gt-textarea { border-color: var(--gt-error); }
-.gt-field--error .gt-input:focus, .gt-field--error .gt-textarea:focus { box-shadow: 0 0 0 2px var(--gt-error); }
+.gt-field--error .gt-input, .gt-field--error .gt-textarea, .gt-field--over .gt-input, .gt-field--over .gt-textarea { border-color: var(--gt-error-icon); }
+.gt-field--error .gt-input:focus, .gt-field--error .gt-textarea:focus { box-shadow: 0 0 0 2px var(--gt-error-icon); }
 
 /* Input group: icon / text prefix / suffix / action sit inside one bordered box */
 .gt-input-group {
@@ -40,7 +40,7 @@
 .gt-input-group__prefix + .gt-input { padding-left: 1px; }
 .gt-input-group__suffix { display: inline-flex; align-items: center; padding-right: 12px; font-size: var(--gt-text-caption); color: var(--gt-text-tertiary); white-space: nowrap; }
 .gt-input-group__action { display: inline-flex; align-items: center; padding-right: 3px; }
-.gt-field--error .gt-input-group, .gt-field--over .gt-input-group { border-color: var(--gt-error); }
+.gt-field--error .gt-input-group, .gt-field--over .gt-input-group { border-color: var(--gt-error-icon); }
 
 /* ── Phones (< 768px): 44px controls ─────────────────────── */
 @media (max-width: 767px) {

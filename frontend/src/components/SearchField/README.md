@@ -29,3 +29,9 @@ The box sits in a `role="search"` landmark, with a search glyph on the left. The
 - Do put it above the list it filters, at the start of the toolbar.
 - Don't use it for a form field that is not a search: that is an Input.
 - Don't make the placeholder the only label of what is searched.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

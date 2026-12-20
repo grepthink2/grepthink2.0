@@ -97,7 +97,7 @@ describe('FilterChip', () => {
     // One rule styles the class and both checked states.
     const [selected] = cssRules('.gt-filter-chip--selected');
     expect(selected.getPropertyValue('background')).toBe('var(--gt-primary)');
-    expect(selected.getPropertyValue('color')).toBe('var(--gt-text-inverse)');
+    expect(selected.getPropertyValue('color')).toBe('var(--gt-on-primary)');
     expect(cssRules('.gt-filter-chip:disabled')[0].getPropertyValue('opacity')).toBe('var(--gt-opacity-disabled)');
     expect(cssRules('.gt-filter-chip:focus-visible')[0].getPropertyValue('box-shadow')).toBe('var(--gt-focus-ring)');
     expect(cssRules('.gt-filter-chip--sm', 'max-width: 767px')[0].getPropertyValue('height')).toBe('44px');

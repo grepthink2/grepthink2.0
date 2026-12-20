@@ -1,5 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { cssRules } from '@/test/cssRules';
 import ProjectList, { type UiProject } from '../ProjectList';
 
 const trailhead: UiProject = {
@@ -54,5 +55,83 @@ describe('ProjectList', () => {
 
     expect(within(row).getByText('Unassigned')).toBeInTheDocument();
     expect(within(row).getByText('—')).toBeInTheDocument();
+  });
+
+  it('opens a project from the button in its first cell, and only from there', () => {
+    const onProjectClick = vi.fn();
+    render(<ProjectList projects={[trailhead, beacon]} loading={false} error={null} onProjectClick={onProjectClick} />);
+    const row = screen.getAllByRole('row').find((r) => within(r).queryByText('Trailhead'))!;
+
+    fireEvent.click(within(row).getByText('3'));
+    expect(onProjectClick).not.toHaveBeenCalled();
+
+    const open = within(row).getByRole('button', { name: 'Trailhead' });
+    expect(row.querySelector('td, th')).toContainElement(open);
+    fireEvent.click(open);
+    expect(onProjectClick).toHaveBeenCalledWith(trailhead);
+  });
+
+  it('previews a project as a member without opening it', () => {
+    const onProjectClick = vi.fn();
+    const onPreviewMember = vi.fn();
+    render(
+      <ProjectList
+        projects={[trailhead]}
+        loading={false}
+        error={null}
+        onProjectClick={onProjectClick}
+        onPreviewMember={onPreviewMember}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Trailhead as a member' }));
+    expect(onPreviewMember).toHaveBeenCalledWith(trailhead);
+    expect(onProjectClick).not.toHaveBeenCalled();
+  });
+
+  // The phone cards are hidden at the test's desktop width, so these queries include hidden elements.
+  it("opens a project from its phone card's button", () => {
+    const onProjectClick = vi.fn();
+    render(<ProjectList projects={[trailhead, beacon]} loading={false} error={null} onProjectClick={onProjectClick} />);
+    const cards = screen.getByRole('list', { hidden: true });
+
+    expect(within(cards).getAllByRole('listitem', { hidden: true })).toHaveLength(2);
+    fireEvent.click(within(cards).getByRole('button', { name: 'Beacon', hidden: true }));
+    expect(onProjectClick).toHaveBeenCalledWith(beacon);
+  });
+
+  it('says so when a class has no projects, and when they fail to load', () => {
+    const { rerender } = render(<ProjectList projects={[]} loading={false} error={null} />);
+    expect(screen.getByText('No projects yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { hidden: true })).not.toBeInTheDocument();
+
+    rerender(<ProjectList projects={[]} loading={false} error="timeout" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Error loading projects: timeout');
+  });
+
+  it('shows the empty list and the error in the card, outside the table, so they wrap at its width', () => {
+    const { rerender } = render(<ProjectList projects={[]} loading={false} error={null} />);
+    expect(screen.getByText('No projects yet.').closest('table')).toBeNull();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+    rerender(<ProjectList projects={[trailhead]} loading={false} error="timeout" />);
+    expect(screen.getByRole('alert').closest('table')).toBeNull();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it("hides the actions column's cells until hover, but never its header", () => {
+    render(<ProjectList projects={[trailhead]} loading={false} error={null} />);
+
+    expect(cssRules('.projects-table__arrow-cell').map((r) => r.getPropertyValue('opacity'))).not.toContain('0');
+    expect(cssRules('td.projects-table__arrow-cell').map((r) => r.getPropertyValue('opacity'))).toContain('0');
+  });
+
+  it("rings a focused phone card once, around the card and not around its name", () => {
+    render(<ProjectList projects={[trailhead]} loading={false} error={null} />);
+
+    const onName = cssRules('.projects-table__mobile-name:focus-visible', 'max-width: 768px');
+    expect(onName.map((r) => r.getPropertyValue('box-shadow'))).toContain('none');
+    const onCard = cssRules('.projects-table__mobile-name:focus-visible::after', 'max-width: 768px');
+    expect(onCard.map((r) => r.getPropertyValue('box-shadow'))).toContain('var(--gt-focus-ring)');
   });
 });

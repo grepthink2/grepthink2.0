@@ -1,7 +1,7 @@
 /**
  * tokens.json, from the token stylesheets (src/styles/tokens/*.css), in the shape the Design
- * System format reads. Each `:root` custom property goes to one family, by its value first, then
- * by its name:
+ * System format reads. Each custom property in the root and theme blocks goes to one family,
+ * by its value first, then by its name:
  *
  *   color          a hex colour (lowercased), rgb()/rgba()/hsl()/hsla()/oklch() with plain
  *                  numbers, or var() of a colour token, written as "{name}"
@@ -27,7 +27,7 @@
  * design import left there.
  */
 
-import { declarationsOf, topLevelBlocks } from './styles.mjs';
+import { declarationsOf, tokenScope, topLevelBlocks } from './styles.mjs';
 
 /** A token name the format accepts. */
 export const TOKEN_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
@@ -54,12 +54,16 @@ const FONT_FAMILIES = { 'gt-font-sans': 'sans', 'gt-font-mono': 'mono' };
 const HEADING_STYLES = new Set(['h1', 'h2', 'h3', 'display']);
 
 /**
+ * Reads the default declarations (shared and light), or just the dark overrides.
  * @param {string} css
+ * @param {'light' | 'dark'} [theme]
  * @returns {{ name: string; value: string; comment: string }[]}
  */
-export function parseTokenCss(css) {
+export function parseTokenCss(css, theme = 'light') {
   const tokens = [];
-  for (const block of topLevelBlocks(css).filter((b) => b.prelude === ':root')) {
+  for (const block of topLevelBlocks(css)) {
+    const scope = tokenScope(block.prelude);
+    if (scope !== theme && !(scope === 'shared' && theme === 'light')) continue;
     const body = css.slice(block.open + 1, block.close);
     for (const { property, value, end } of declarationsOf(body)) {
       if (!property.startsWith('--')) continue;
@@ -85,35 +89,51 @@ function keptReason(name, value) {
   return 'not a colour, length or number tokens.json holds';
 }
 
+function readDeclarations(files, theme) {
+  /** @type {Map<string, { value: string; comment: string; path: string }>} */
+  const declared = new Map();
+  for (const { path, css } of files) {
+    for (const { name, value, comment } of parseTokenCss(css, theme)) {
+      const seen = declared.get(name);
+      if (seen) throw new Error(`--${name} is declared in both ${seen.path} and ${path}`);
+      declared.set(name, { value, comment, path });
+    }
+  }
+  return declared;
+}
+
+// Follow an alias through the declarations that are active in its theme.
+function isColour(name, declared, seen = new Set()) {
+  const token = declared.get(name);
+  if (!token || seen.has(name)) return false;
+  const alias = ALIAS.exec(token.value);
+  return alias ? isColour(alias[1], declared, seen.add(name)) : HEX.test(token.value) || COLOR_FUNCTION.test(token.value);
+}
+
+function classify(name, value, declared) {
+  const alias = ALIAS.exec(value);
+  if (alias) {
+    if (!declared.has(alias[1])) return { reason: 'alias of an unknown token' };
+    if (!isColour(alias[1], declared)) return { reason: 'alias of a token that is not a colour' };
+    return { family: 'color', written: `{${alias[1]}}` };
+  }
+  if (HEX.test(value)) return { family: 'color', written: value.toLowerCase() };
+  if (COLOR_FUNCTION.test(value)) return { family: 'color', written: value };
+  if (name.startsWith('gt-shadow-') && !/\bvar\(/i.test(value)) return { family: 'shadow', written: value };
+  const byName = BY_NAME.find(([, prefix]) => name.startsWith(prefix));
+  const family = byName ? (byName[2].test(value) ? byName[0] : undefined) : LENGTH.test(value) ? 'size' : undefined;
+  return family ? { family, written: value } : { reason: keptReason(name, value) };
+}
+
 /**
  * @param {{ path: string; css: string }[]} files
  * @param {object} meta
  * @returns {{ tokens: object; carried: Set<string>; kept: { name: string; reason: string }[] }}
  */
 export function buildTokens(files, meta) {
-  /** @type {Map<string, { value: string; comment: string; path: string }>} */
-  const declared = new Map();
-  for (const { path, css } of files) {
-    for (const { name, value, comment } of parseTokenCss(css)) {
-      const seen = declared.get(name);
-      if (seen) throw new Error(`--${name} is declared in both ${seen.path} and ${path}`);
-      declared.set(name, { value, comment, path });
-    }
-  }
-
-  // Whether a token is a colour: a colour literal, or an alias of a colour token.
-  const colourCache = new Map();
-  const isColour = (name, seen = new Set()) => {
-    if (colourCache.has(name)) return colourCache.get(name);
-    const token = declared.get(name);
-    let result = false;
-    if (token && !seen.has(name)) {
-      const alias = ALIAS.exec(token.value);
-      result = alias ? isColour(alias[1], seen.add(name)) : HEX.test(token.value) || COLOR_FUNCTION.test(token.value);
-    }
-    colourCache.set(name, result);
-    return result;
-  };
+  const declared = readDeclarations(files, 'light');
+  const dark = readDeclarations(files, 'dark');
+  const darkDeclared = new Map([...declared, ...dark]);
 
   const families = { color: [], spacing: [], radius: [], shadow: [], fontSize: [], fontWeight: [], lineHeight: [], letterSpacing: [], zIndex: [], opacity: [], size: [] };
   const typeFamilies = {};
@@ -132,41 +152,29 @@ export function buildTokens(files, meta) {
       keep(name, `type.families.${FONT_FAMILIES[name]} in tokens.json, and still declared: the kit reads --${name}`);
       continue;
     }
-    let family;
-    let written = value;
-    const alias = ALIAS.exec(value);
-    if (alias) {
-      if (!declared.has(alias[1])) {
-        keep(name, 'alias of an unknown token');
-        continue;
-      }
-      if (!isColour(alias[1])) {
-        keep(name, 'alias of a token that is not a colour');
-        continue;
-      }
-      family = 'color';
-      written = `{${alias[1]}}`;
-    } else if (HEX.test(value)) {
-      family = 'color';
-      written = value.toLowerCase();
-    } else if (COLOR_FUNCTION.test(value)) {
-      family = 'color';
-    } else if (name.startsWith('gt-shadow-') && !/\bvar\(/i.test(value)) {
-      family = 'shadow';
-    } else {
-      family = BY_NAME.find(([, prefix, grammar]) => name.startsWith(prefix) && grammar.test(value))?.[0];
-      if (!family && LENGTH.test(value) && !BY_NAME.some(([, prefix]) => name.startsWith(prefix))) family = 'size';
-    }
+    const { family, written, reason } = classify(name, value, declared);
     if (!family) {
-      keep(name, keptReason(name, value));
+      keep(name, reason);
       continue;
+    }
+    let tokenValue = written;
+    if (dark.has(name)) {
+      const override = classify(name, dark.get(name).value, darkDeclared);
+      if (override.family !== family || !['color', 'shadow'].includes(family)) {
+        keep(name, `dark value: ${override.reason ?? 'the format cannot hold a themed value in this family'}`);
+        continue;
+      }
+      tokenValue = { light: written, dark: override.written };
     }
     if (family !== 'color' && families[family].length >= FAMILY_CAP) {
       keep(name, `the ${family} family already holds ${FAMILY_CAP} tokens`);
       continue;
     }
-    families[family].push({ name, value: written, usage });
+    families[family].push({ name, value: tokenValue, usage });
     carried.add(name);
+  }
+  for (const name of dark.keys()) {
+    if (!declared.has(name)) keep(name, 'declared only in dark');
   }
 
   const leading = (key) => {
@@ -187,7 +195,7 @@ export function buildTokens(files, meta) {
   const tokens = {
     name: 'GrepThink Design System',
     version: 1,
-    color: { themes: [{ id: 'light', name: 'Light' }], tokens: families.color },
+    color: { themes: [{ id: 'light', name: 'Light' }, { id: 'dark', name: 'Dark' }], tokens: families.color },
     type: { fonts: [], families: typeFamilies, groups: styles.length ? [{ name: 'Text', family: 'sans', styles }] : [] },
   };
   for (const [family, list] of Object.entries(families)) {

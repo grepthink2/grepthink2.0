@@ -1,13 +1,13 @@
 /**
- * VerifyResetPassword Page
- * 
- * This page component handles email verification for password reset flow.
- * After the user submits their email in ForgotPassword, they are directed here
- * to verify their email with a 6-digit code before proceeding to reset their password.
+ * The "check your email" screen after ForgotPassword; the reset link in that email lands on
+ * /auth/confirm (ForgotPassword's `redirectTo`, and the checked-in "Reset password" template),
+ * which opens the reset form.
  */
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
+// The page's card: without it a reload, which does not pass through ForgotPassword, draws none.
+import './ForgotPassword.scss';
 import '@features/auth/components/VerifyEmail.scss';
 
 const VerifyResetPassword: React.FC = () => {

@@ -12,60 +12,28 @@
  *   4. Guides and previews: a kit component folder (or Icon's, in design-system/runtime/) without its
  *      README.md or <Folder>.preview.tsx, a preview whose meta breaks the contract, or a guide whose
  *      examples its preview does not hold (design-system/kitDocs.mjs).
+ *   5. The theme rule: in src/features/ (src/features/landing/ aside), a Sass colour variable or
+ *      colour function, a direct ramp step without a `theme-constant:` comment, a raw rgb()/rgba()
+ *      in a file without a ledger comment, or a [data-theme] selector in a stylesheet
+ *      (themeLint.mjs, where the rule is described).
  *
- * SCOPE of the hex scan (read before trusting a clean run): this scanner matches only bare
- * `#hex`/`#rrggbb`/`#rrggbbaa` literals. It does NOT scan `rgba()`/`rgb()`/
- * `hsl()`/`hsla()` literals — as of this writing 51 files under src/ contain
- * at least one. Extending coverage to those is real, separate work: it needs
- * its own ledger sweep (most `rgba($sass-var, alpha)` calls are legitimate
- * soft-fill math on an already-tokenized color and shouldn't be flagged, but
- * plenty of literal `rgba(r, g, b, a)` calls are exactly the same kind of
- * non-token color this script exists to catch) — tracked as a possible
- * follow-up, not attempted here.
+ * `--report` prints the theme rule's findings counted per folder and file instead of failing on
+ * them; the other checks fail as before. `--report --json` prints only
+ * {"files": {<file>: n}, "folders": {<folder>: n}, "total": n}, paths relative to the repository,
+ * and sends every other line to stderr.
  *
- * These three checks are the whole `lint:design` gate. An oxlint half was vendored
- * briefly and removed by the final branch review: the only rules oxlint could
- * actually run (`no-restricted-imports` on DS-component paths, an empty
- * `forbid-elements`) matched zero files in this repo — the globs referenced a
- * component layout (`components/primitives/**` etc.) that doesn't exist here.
- * If/when the DS component package is vendored in, resurrect that half from
- * commit 26083fb with real paths.
- *
- * Origin: the GrepThink Design System export ships `_adherence.oxlintrc.json`,
- * an oxlint config whose real substance — a `no-restricted-syntax` block with
- * ~88 selectors (raw hex/px/font-family literals, plus per-component JSX
- * prop/enum shape checks for the DS's own React components) — turns out not
- * to run at all: oxlint 1.76 doesn't implement `no-restricted-syntax`
- * (confirmed empirically: `oxlint -c` refuses to load a config referencing
- * it, "Rule 'no-restricted-syntax' not found in plugin 'eslint'"). oxlint
- * also can't parse .scss in the first place, which is where nearly every
- * color literal in this codebase actually lives — the DS's own JSX
- * components aren't imported anywhere in this repo yet, so the prop/enum
- * portion of that rule would be pure noise (and would false-positive on
- * this codebase's unrelated local components that happen to share names,
- * e.g. the file-scoped `Avatar` helpers in FinalReviews.tsx/FinalReviewDetail
- * .tsx/TeamMeetingCard.tsx, which take a `name`/`email`/`size` shape with no
- * relation to the DS's `Avatar`).
- *
- * What's genuinely usable from that config (restricted imports of DS
- * component internals, forbidden elements) matched nothing here and was
- * dropped, as above; the repo's own lint config, frontend/.oxlintrc.json, is
- * unrelated to it. This script
- * reimplements the one part of the config's *intent* that actually has bite
- * in this codebase: catching raw hex color literals that bypass the
- * `--gt-*` design-token layer, across the stylesheet layer (.scss/.css) and
- * the handful of TS/TSX call sites that hardcode chart/decorative colors
- * (oxlint's own literal-value check can't run either, per above, so this
- * covers the JS/TS side too, not only CSS).
+ * The hex scan reads the code of every .scss, .css, .ts and .tsx file under src/ (comments
+ * blanked, string literals kept) and matches only `#rgb`, `#rgba`, `#rrggbb` and `#rrggbbaa`
+ * literals. A colour written in numbers inside `rgb()`, `rgba()`, `hsl()` or `hsla()` passes it
+ * unread; a hex inside one, as in `rgba(#616161, 0.12)`, is still read.
  *
  * A hex literal is allowed when:
  *   - it lives in a token-definition file (the source of truth FOR the
  *     `--gt-*` layer must contain literal hex — that's not a violation), or
- *   - the file carries a documenting comment block using this codebase's
- *     existing "E1 ledger" convention (comments containing words like
- *     "bespoke", "legacy palette", "left as raw hex", "pinned", "verbatim",
- *     "predates the design-token"). Presence of the marker anywhere in the
- *     file's comments allowlists every hex literal in that file — matching
+ *   - the file's comments carry a ledger marker: a colour-specific phrase from LEDGER_MARKERS
+ *     (hexLedger.mjs) such as "bespoke", "left as raw hex", "no close --gt-* equivalent" or
+ *     "kept verbatim from the design". One marker anywhere in the file's comments allowlists
+ *     every hex literal in that file — matching
  *     how this codebase actually documents an exception today: one
  *     comment block per file/section explaining the family (e.g. "these
  *     *-bg values are a bespoke shade, left as raw hex"), not a citation of
@@ -89,13 +57,29 @@ import {
   ownedClasses,
   splitCodeAndComments,
 } from './ownership.mjs';
+import { hasLedgerMarker } from './hexLedger.mjs';
 import { checkNames } from './names.mjs';
 import { checkKitDocs } from './design-system/kitDocs.mjs';
+import { checkThemeRule, colourVariables, countThemeFindings, THEME_RULES } from './themeLint.mjs';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const FRONTEND_ROOT = join(__dirname, '..');
 const SRC_DIR = join(FRONTEND_ROOT, 'src');
 const MANIFEST = join(FRONTEND_ROOT, '..', 'design', '_ds_manifest.json');
+const COLORS_SCSS = join(SRC_DIR, 'styles', '_colors.scss');
+// The frontend folder's path in the repository, for the report's paths.
+const REPO_PREFIX = `${relative(join(FRONTEND_ROOT, '..'), FRONTEND_ROOT).split(sep).join('/')}/`;
+
+const args = process.argv.slice(2);
+const unknownArgs = args.filter((arg) => arg !== '--report' && arg !== '--json');
+if (unknownArgs.length > 0) {
+  console.error(`design-adherence: unknown argument ${unknownArgs[0]} (it takes --report and --json)`);
+  process.exit(2);
+}
+const REPORT = args.includes('--report');
+const JSON_OUT = args.includes('--json');
+// With --json, stdout holds only the theme rule's counts; every other line goes to stderr.
+if (JSON_OUT) console.log = console.error;
 
 const SCAN_EXTS = new Set(['.scss', '.css', '.ts', '.tsx']);
 
@@ -109,36 +93,6 @@ const DEFINITION_FILES = new Set([
   'src/styles/tokens/spacing.css',
   'src/styles/tokens/typography.css',
 ]);
-
-// Vocabulary this codebase already uses (see `git log --oneline -30` /
-// the "token sweep" commits) to document a deliberately-kept non-token
-// color inline. Anything matching one of these, anywhere in a file's
-// comments, marks that file as having a reviewed ledger.
-//
-// NOTE on 'pinned': deliberately NOT a bare word. "pinned" shows up in
-// plenty of innocent, color-unrelated prose (position/scheduling language
-// like "pinned to the top" in Header.tsx, "pinned to the viewport bottom"
-// in Messages.scss, "Pinned to America/Los_Angeles" in reviewDates.ts,
-// "pinned to 11:59 PM PST" in StudentHomeDashboard.tsx) — and since
-// allowlisting is file-scoped, a bare 'pinned' match would clear every hex
-// literal in a file for a reason that has nothing to do with color. Only
-// the specific phrases below count.
-const LEDGER_MARKERS = [
-  'bespoke',
-  'legacy palette',
-  'left as', // "left as-is" / "left as raw hex" / "left as the raw hex" / ...
-  'leave as-is',
-  'not tokeniz', // tokenized / tokenised
-  'no --gt-* equivalent',
-  'no close --gt-*',
-  'no gt-* equivalent',
-  'predates the design-token',
-  'pinned literal',
-  'pinned hex',
-  'verbatim', // covers "kept verbatim" too
-  'kept literal',
-  'stay local',
-];
 
 // Known `#NNN`-shaped substrings that are not color literals — tracked
 // explicitly (file + exact snippet) rather than loosened in the regex, so
@@ -186,16 +140,7 @@ for (const abs of files) {
   const { code, comments } = splitCodeAndComments(text, { script: /\.tsx?$/.test(rel) });
   const falsePositives = NON_COLOR_FALSE_POSITIVES.filter((fp) => fp.file === rel);
 
-  // Normalize away line-wrapping before matching markers: a wrapped JSDoc/
-  // block comment like `...distinct — left\n * as-is rather...` must still
-  // read as "left as-is", not have the phrase split across the `\n * `
-  // continuation prefix. Collapse leading `//`/`*` line-continuation noise
-  // and all whitespace runs (including newlines) to a single space.
-  const commentsLower = comments
-    .toLowerCase()
-    .replace(/^[ \t]*[/*]+[ \t]*/gm, ' ')
-    .replace(/\s+/g, ' ');
-  const hasLedger = LEDGER_MARKERS.some((m) => commentsLower.includes(m));
+  const hasLedger = hasLedgerMarker(comments);
   if (hasLedger) ledgerFileCount++;
 
   HEX_RE.lastIndex = 0;
@@ -288,6 +233,24 @@ try {
   kitDocsError = String(error?.message ?? error).split('\n')[0];
 }
 
+// ── The theme rule (rules in themeLint.mjs) ─────────────────────────────────
+// A colours file that cannot be read stops this check, and fails the run.
+let themeFindings = null;
+let themeError = '';
+const themeFiles = [];
+try {
+  const variables = colourVariables(readFileSync(COLORS_SCSS, 'utf8'));
+  themeFindings = [];
+  for (const abs of files) {
+    const rel = toRel(abs);
+    const found = checkThemeRule(rel, readFileSync(abs, 'utf8'), { variables });
+    themeFiles.push(rel);
+    themeFindings.push(...found);
+  }
+} catch (error) {
+  themeError = String(error?.message ?? error).split('\n')[0];
+}
+
 // ── Report ──────────────────────────────────────────────────────────────────
 let failed = false;
 
@@ -305,8 +268,8 @@ if (violations.length === 0) {
   }
   console.error(
     '\nUse a --gt-* design token via var(...) instead. If this is a deliberate, already-reviewed ' +
-      'exception, document it with a comment in the file (see existing "bespoke" / "legacy palette" ' +
-      '/ "left as raw hex" comments for the convention) rather than adding it here.'
+      'exception, document it with a comment in the file that uses one of the colour-specific ' +
+      'phrases in LEDGER_MARKERS (scripts/hexLedger.mjs), such as "bespoke" or "left as raw hex".'
   );
 }
 
@@ -410,6 +373,48 @@ if (kitDocs === null) {
   for (const line of kitDocs) console.error(`  ${line}`);
 } else {
   console.log("design-adherence: OK — every kit component carries a guide and a preview that agree.");
+}
+
+if (themeFindings === null) {
+  failed = true;
+  console.error(`\ndesign-adherence: the theme rule could not run: ${themeError}`);
+} else {
+  const counts = countThemeFindings(themeFindings, themeFiles, REPO_PREFIX);
+  const byRule = Object.keys(THEME_RULES)
+    .map((rule) => `${themeFindings.filter((f) => f.rule === rule).length} ${rule}`)
+    .join(', ');
+  if (JSON_OUT) process.stdout.write(`${JSON.stringify(counts)}\n`);
+  if (themeFindings.length === 0) {
+    console.log(
+      `design-adherence: OK — the theme rule finds nothing in ${Object.keys(counts.folders).length} ` +
+        `feature folders (src/features/landing/ aside).`
+    );
+  } else if (REPORT) {
+    const open = Object.entries(counts.folders).filter(([, n]) => n > 0);
+    console.log(
+      `\ndesign-adherence: the theme rule, report only: ${counts.total} finding(s) in ` +
+        `${Object.keys(counts.files).length} file(s) (${byRule}).` +
+        (JSON_OUT ? '' : ' Each folder counts everything under it; a folder not listed is at zero.\n')
+    );
+    if (!JSON_OUT) {
+      for (const [folder, n] of open) console.log(`  ${String(n).padStart(5)}  ${folder}/`);
+      console.log('');
+      for (const [file, n] of Object.entries(counts.files)) console.log(`  ${String(n).padStart(5)}  ${file}`);
+    }
+  } else {
+    failed = true;
+    console.error(`\ndesign-adherence: ${counts.total} theme rule finding(s) (${byRule}):\n`);
+    for (const f of themeFindings) console.error(`  ${REPO_PREFIX}${f.file}:${f.line}  ${f.rule}  ${f.match}`);
+    console.error(
+      '\nA feature takes its colours from the theme tokens (src/styles/tokens/colors.css): an alias ' +
+        'such as var(--gt-surface) or var(--gt-text-secondary), color-mix(in srgb, var(--x) N%, ' +
+        'transparent) for a tint. A colour kept the same in both themes on purpose keeps its ramp ' +
+        'step with a `/* theme-constant: <why> */` comment on its line; a raw rgb()/rgba() kept on ' +
+        "purpose needs the file's ledger comment (scripts/hexLedger.mjs). Never a [data-theme] " +
+        'selector in a feature stylesheet: a colour that must differ in dark is a token. ' +
+        '`--report` counts these per folder without failing.'
+    );
+  }
 }
 
 process.exit(failed ? 1 : 0);

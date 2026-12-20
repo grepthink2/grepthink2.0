@@ -16,7 +16,7 @@ interface Props {
 }
 
 /**
- * Board settings — estimate scale (D3) and the per-project repo registry (D8).
+ * Board settings — the project's estimate scale and its repo registry.
  *
  * Repo tokens are write-only by design: the API returns `has_token` and never
  * the credential, so this panel can show that a token is set but can never

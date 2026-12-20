@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import type { ApiStaffingProjectRank } from '@/lib/api';
 import AssignSummaryBar from './AssignSummaryBar';
 import StaffingTable from './StaffingTable';
-import type { RankedStaffingProject } from './assignTypes';
+import { summarizeSeats, type RankedStaffingProject } from './assignTypes';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import './Staffing.scss';
 
@@ -114,16 +114,7 @@ const Staffing: React.FC = () => {
     }
   };
 
-  const totalSeats = useMemo(
-    () => rankedProjects.reduce((sum, p) => sum + p.totalSeats, 0),
-    [rankedProjects],
-  );
-
-  const projectsWithSeats = useMemo(
-    () =>
-      rankedProjects.filter((p) => p.totalSeats - p.seatsTaken > 0).length,
-    [rankedProjects],
-  );
+  const seatSummary = useMemo(() => summarizeSeats(rankedProjects), [rankedProjects]);
 
   // The PATCH /api/projects/:id endpoint already supports updating
   // team_size; we use that to drive the seats stepper. team_size only
@@ -194,12 +185,7 @@ const Staffing: React.FC = () => {
       </div>
 
       <AssignSummaryBar
-        summary={{
-          studentsUnassigned: unassignedCount,
-          availableSeats: totalSeats,
-          projectsRemaining: projectsWithSeats,
-          projectsTotal: rankedProjects.length,
-        }}
+        summary={{ studentsUnassigned: unassignedCount, ...seatSummary }}
       />
 
       {actionError && (

@@ -64,9 +64,10 @@ development reads (only the repo-root `.env` is read — see `README.md`).
 |---|---|
 | `SUPABASE_URL` | PROD project URL |
 | `SUPABASE_KEY` | anon key (used for the JWKS `apikey` header and as the RLS-bound fallback client) |
-| `SUPABASE_SERVICE_ROLE_KEY` | service-role key — bypasses RLS; all authorization is enforced in the FastAPI controllers |
+| `SUPABASE_SERVICE_ROLE_KEY` | service-role key — the client every table read and write goes through; it bypasses RLS, so all authorization is enforced in the FastAPI controllers |
 | `SUPABASE_JWT_SECRET` and/or `SUPABASE_JWK_JSON` | access-token verification (HS256 secret, or the project's JWK for ES256/RS256) |
-| `CORS_ORIGINS` | comma-separated frontend origins; `*` is rejected |
+| `CORS_ORIGINS` | comma-separated frontend origins; `*` is rejected. Unset, the API allows only the localhost dev origins and still starts, so every browser call to it fails CORS (`AUTH.md`, "CORS allowlist") |
+| `ENVIRONMENT` | optional; logged at startup, and the environment Sentry tags events with (unset: Vercel's `VERCEL_ENV`) |
 | `FRONTEND_URL` | absolute URL used in transactional emails |
 | `SMTP_HOST` `SMTP_PORT` `SMTP_USER` `SMTP_PASSWORD` `SMTP_FROM` | email over SMTP (invites, verification codes, contact form); used while `MAILEROO_API_KEY` is unset |
 | `MAILEROO_API_KEY` | optional; a Maileroo sending key. Set, every email goes through Maileroo's HTTP API instead of SMTP |
@@ -90,6 +91,9 @@ development reads (only the repo-root `.env` is read — see `README.md`).
 | `ANALYTICS_ADMIN_EMAILS` | optional; comma-separated emails that may view every institution's analytics (`/app/analytics`), matched case-insensitively against the login email in the user's token (not a verified school email). Instructors see the institutions of the classes they created regardless. Blank by default. The allowlist relies on Supabase email confirmation staying ON ("Email confirmation" below): with it off, a signup or an email change can claim a listed address that has no account yet (see `AUTH.md`). List only addresses that already have accounts |
 | `GITHUB_TOKEN` | optional; a fine-grained token from the `grepthink2` account, limited to `grepthink2.0`, with Issues read and write, Pull requests read and Metadata read. The issue form (`POST /api/issues`) files reports with it, and the scrum board reads pull-request state with it (such a token also reads every public repository). Unset: issue reports arrive by email only, and PR reads are anonymous (60 an hour, shared across Vercel's egress). The backend reads it at start, so a new value needs a redeploy |
 | `GITHUB_ISSUES_REPO` | optional; the `owner/name` the issue form files into (default `grepthink2/grepthink2.0`). Reports carry the labels `from-web` and `needs-triage`, which must exist there |
+| `GITLAB_UCSC_TOKEN` | optional; a `git.ucsc.edu` token with `read_api`. The scrum board reads a linked merge request's state with it when the team has not added a token of its own. Unset: those reads are anonymous, so a merge request in a private project shows no state |
+| `AI_BASE_URL` `AI_API_KEY` | optional; an OpenAI-compatible endpoint (e.g. Cloudflare Workers AI's `…/accounts/<id>/ai/v1`) and its key. With both set, the scrum board can draft stories and tasks (`ai_enabled` in the board's payload). With either unset, drafting is off and its route answers 503 |
+| `AI_MODEL` | optional; the model drafting asks for (default `@cf/meta/llama-3.1-8b-instruct`) |
 
 **Frontend project**
 
@@ -116,8 +120,13 @@ scripts/vercel.sh backend rollback               # instant rollback; `frontend` 
 `supabase/auth_glue.sql` §5 lists the dashboard steps a schema dump cannot capture:
 the custom access-token hook, Auth **Site URL / redirect URLs** pointing at the Vercel
 frontend domain, the Google provider, leaked-password protection, and the storage
-buckets from `supabase/storage.sql`. After adding any new public table, re-run
-`supabase/auth_glue.sql` so RLS is force-enabled on it.
+buckets from `supabase/storage.sql`. A new public table needs no extra step: the
+`rls_auto_enable` event trigger (`2026-09/2026-09-20_rls_auto_enable_guard.sql`, on DEV and PROD)
+turns RLS on for each table as it is created. To confirm it for one table, run
+`SELECT relrowsecurity FROM pg_class WHERE oid = 'public.<table>'::regclass;` read-only, as
+**Checking a file, read-only** (below) describes. Do not re-run `supabase/auth_glue.sql` for
+this: §4 alters `public.handle_auth_sync()`, which `2026-09-20_schema_cleanup.sql`
+dropped, so the file now fails partway.
 
 ### Email confirmation
 
@@ -164,17 +173,21 @@ code that depends on a schema change:
    (expand/contract: additive changes first, drops only after the old code is gone).
 3. Verify with a `SELECT` (or the Supabase advisors for index/RLS changes) and
    record the date in the migration's header comment.
-4. Regenerate `supabase/schema.sql` from the repo root so the schema-as-code stays current:
-   `scripts/supabase.sh dev db dump --linked --schema public -f supabase/schema.sql`. Always
-   run the CLI through `scripts/supabase.sh` and never `supabase login`; `docs/agents/release-and-ops.md` explains why.
+4. Add this migration's objects to `supabase/schema.sql`, and nothing else. DEV is shared, so
+   a full dump also carries other branches' DDL that has not merged. Dump DEV's public schema to
+   a file outside the repo, from the repo root:
+   `scripts/supabase.sh dev db dump --linked --schema public -f <absolute path outside the repo>`.
+   From it, copy into `schema.sql` only the statements for what this migration adds or changes
+   (its tables, columns, constraints, indexes, functions, triggers, row security and grants),
+   exactly as pg_dump writes them and where pg_dump puts them, and leave the dump's other
+   differences out. Always run the CLI through `scripts/supabase.sh` and never `supabase login`;
+   `docs/agents/release-and-ops.md` explains why.
 
 **Through the Supabase connector.** An agent with the Supabase MCP connector can do steps 1–3
-on dev and on PROD. `apply_migration` also records the file in the project's migration
-history, which the SQL editor does not, and `execute_sql` runs the verification. The connector
-works on both projects. In Claude Code's auto mode, a permission check judges each call and may
-refuse PROD reads or writes. That is a setting: approve the call, or add an allow rule for the
-connector's tools. A file that wraps several steps in its own `BEGIN … COMMIT` is safest pasted
-whole into the SQL editor.
+on DEV, and on PROD only when the maintainer asks for that call. `apply_migration` also records
+the file in the project's migration history, which the SQL editor does not, and `execute_sql`
+runs the verification. A file that wraps several steps in its own `BEGIN … COMMIT` is safest
+pasted whole into the SQL editor.
 
 **The headers are the record.** Where a file has run is written on the `Applied:` line of its own header
 (`Applied: DEV <date> (…)   PROD <date> (…)`) and nowhere else: whoever applies a file, or finds it already
@@ -184,7 +197,8 @@ applied, updates that line. What may still be due on PROD:
 grep -rlE 'PROD (— pending|____-)' backend/database/migrations
 ```
 
-Newer headers say `PROD — pending`; older ones kept a `PROD ____-__-__` placeholder, and some of those were never
+Write a file that has not run on PROD as `PROD — pending`, never as a bare `PROD —` or with no `Applied:` line:
+the grep finds only those two spellings. Newer headers say `PROD — pending`; older ones kept a `PROD ____-__-__` placeholder, and some of those were never
 updated after the SQL reached PROD (several went in with `prod/2026-09/2026-09-20_align_prod.sql` on 2026-09-23),
 so check a hit before applying it. Two items are recorded as open: `2026-09/2026-09-21_role_chosen_by_its_owner.sql`
 on PROD (not an expand: its header says when it may run, and where it stands), and dropping the old four-argument
@@ -208,7 +222,7 @@ Also for PROD, outside SQL:
   during the connector's work.
 
 After each file: verify with the `SELECT` in its header (or the advisors), record the date in its header,
-regenerate `supabase/schema.sql`, and remove the `needs-prod-sql` label from the PR that added it once all of its
+add its objects to `supabase/schema.sql` (step 4 above), and remove the `needs-prod-sql` label from the PR that added it once all of its
 files are applied.
 
 PROD is on Supabase's free plan: there are **no backups** and an idle project pauses. Take a
@@ -428,6 +442,11 @@ cp .env.example .env   # fill in values
 docker compose up --build
 # frontend on :3000 (nginx proxies /api to the backend), backend on :5001
 ```
+
+The backend container reads the whole `.env`. The frontend image gets only `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_ANON_KEY` from it, as build args that `docker-compose.yml` passes (its build context is
+`frontend/`, and `frontend/.dockerignore` keeps any `.env` out), so rebuild it after changing either. It builds on Node 24, like CI.
+Nothing in CI builds these files: check a change to them with a local `docker compose build`.
 
 ## Smoke test after a deploy
 

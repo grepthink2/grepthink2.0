@@ -1,12 +1,7 @@
-@use 'sass:color';
 @use '@styles/index.scss' as *;
 
-// This file predates the --gt-* design-token system: the table-row grays
-// (#eeeeee/#fafafa/#f3f3f3/#f5f5f5) and the not-started/in-progress/submitted
-// status-badge palette below are raw hex left over from before the token
-// sweep, not a reviewed bespoke choice. Left as-is (not part of this token
-// sweep's touched scope) rather than churned as a side effect of wiring the
-// adherence lint — a real value sweep is follow-up work.
+// The start button's and the tapped card's small shadows are left as raw rgba:
+// no --gt-shadow-* token is the same shadow.
 
 // ── Floating header ───────────────────────────────────────────
 .student-assignments__header {
@@ -18,7 +13,7 @@
 .student-assignments__title {
   font-size: 1.1rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin: 0;
 }
 
@@ -29,8 +24,8 @@
   min-width: 26px;
   height: 26px;
   padding: 0 7px;
-  background-color: $primary-color;
-  color: $white;
+  background-color: var(--gt-primary);
+  color: var(--gt-on-primary);
   border-radius: 13px;
   font-size: 0.8rem;
   font-weight: $font-weight-semibold;
@@ -45,10 +40,10 @@
 
 // ── White card ────────────────────────────────────────────────
 .student-assignments__table-card {
-  background: $white;
+  background: var(--gt-surface);
   border-radius: $border-radius-md;
   overflow: hidden;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--gt-shadow-hairline);
 }
 
 .student-assignments__table-wrapper {
@@ -62,13 +57,13 @@
   font-size: 0.875rem;
 
   thead tr {
-    background-color: #eeeeee;
+    background-color: var(--gt-canvas);
   }
 
   th {
     text-align: left;
     padding: 10px $spacing-md;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
     font-weight: $font-weight-medium;
     font-size: 0.8125rem;
     white-space: nowrap;
@@ -76,10 +71,10 @@
 
   td {
     padding: $spacing-md;
-    color: $text-primary;
-    border-bottom: 1px solid $border-color;
+    color: var(--gt-text-primary);
+    border-bottom: 1px solid var(--gt-border);
     vertical-align: middle;
-    background-color: $white;
+    background-color: var(--gt-surface);
     font-weight: 500;
   }
 
@@ -88,17 +83,17 @@
   }
 
   tbody tr:hover td {
-    background-color: #fafafa;
+    background-color: var(--gt-surface-muted);
   }
 }
 
 .student-assignments__td-name {
   font-weight: $font-weight-medium;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .student-assignments__td-date {
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   white-space: nowrap;
 }
 
@@ -112,39 +107,31 @@
 }
 
 .student-assignments__td-project {
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
-// ── Status badges (student-specific variants) ─────────────────
-$status-not-started-bg: #eeeeee;
-$status-not-started-text: #616161;
-$status-in-progress-bg: #dce8f5;
-$status-in-progress-text: var(--gt-info-text);
-$status-submitted-bg: #d4f5ee;
-$status-submitted-text: #018156;
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 14px;
-  border-radius: 20px;
-  font-size: 0.8rem;
-  font-weight: $font-weight-medium;
-  white-space: nowrap;
+// ── The first cell's button, which opens the row's form ───────
+.student-assignments__open {
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  color: var(--gt-text-primary);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  @include gt-transition(color);
 
-  &--not-started {
-    background-color: $status-not-started-bg;
-    color: $status-not-started-text;
+  &:hover {
+    color: var(--gt-text-link);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
-  &--in-progress {
-    background-color: $status-in-progress-bg;
-    color: $status-in-progress-text;
-  }
-
-  &--submitted {
-    background-color: $status-submitted-bg;
-    color: $status-submitted-text;
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--gt-focus-ring-tight);
   }
 }
 
@@ -166,12 +153,12 @@ $status-submitted-text: #018156;
     box-shadow $transition-fast;
 
   &--start {
-    background-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    color: var(--gt-on-primary);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 
     &:hover {
-      background-color: color.adjust($primary-color, $lightness: -4%);
+      background-color: var(--gt-primary-hover);
     }
 
     // Inset ring: sits inside the overflow-clipped table card/scroller.
@@ -182,18 +169,18 @@ $status-submitted-text: #018156;
   }
 
   &--edit_submission {
-    background-color: rgba($primary-color, 0.08);
-    color: $primary-color;
+    background-color: color-mix(in srgb, var(--gt-primary) 8%, transparent);
+    color: var(--gt-primary-text);
 
     &:hover {
-      background-color: rgba($primary-color, 0.14);
+      background-color: color-mix(in srgb, var(--gt-primary) 14%, transparent);
     }
   }
 
   &--closed,
   &--opens_later {
-    background-color: #f3f3f3;
-    color: $text-tertiary;
+    background-color: var(--gt-fill-quiet);
+    color: var(--gt-text-tertiary);
     cursor: default;
   }
 
@@ -201,10 +188,6 @@ $status-submitted-text: #018156;
     cursor: default;
     box-shadow: none;
   }
-}
-
-.student-assignments__row--clickable {
-  cursor: default;
 }
 
 // ── Mobile card layout ────────────────────────────────────────
@@ -236,10 +219,10 @@ $status-submitted-text: #018156;
       grid-template-rows: auto auto;
       column-gap: $spacing-sm;
       row-gap: 4px;
-      border: 1px solid $border-color;
+      border: 1px solid var(--gt-border);
       border-radius: $border-radius-md;
       padding: $spacing-md;
-      background: $white;
+      background: var(--gt-surface);
       cursor: default;
       transition: background-color $transition-fast, box-shadow $transition-fast;
 
@@ -255,7 +238,7 @@ $status-submitted-text: #018156;
         grid-row: 1;
         font-size: 1rem;
         font-weight: $font-weight-semibold;
-        color: $text-primary;
+        color: var(--gt-text-primary);
       }
 
       // Due date — bottom-left, muted
@@ -263,7 +246,7 @@ $status-submitted-text: #018156;
         grid-column: 1;
         grid-row: 2;
         font-size: 0.8rem;
-        color: $text-secondary;
+        color: var(--gt-text-secondary);
         white-space: nowrap;
       }
 
@@ -272,7 +255,7 @@ $status-submitted-text: #018156;
         grid-column: 2;
         grid-row: 2;
         font-size: 0.8rem;
-        color: $text-tertiary;
+        color: var(--gt-text-tertiary);
         text-align: right;
         white-space: nowrap;
         align-self: center;
@@ -287,7 +270,7 @@ $status-submitted-text: #018156;
         align-items: center;
       }
 
-      // Actions hidden — whole card is the tap target
+      // Actions hidden: the name's button stretches over the card, so the whole card is the tap target
       td:nth-child(5) {
         display: none;
       }
@@ -297,14 +280,36 @@ $status-submitted-text: #018156;
       background: transparent !important;
     }
 
-    tbody tr.student-assignments__row--clickable {
-      cursor: pointer;
+    tbody tr.student-assignments__row--opens {
+      position: relative;
       touch-action: manipulation;
 
       &:active {
-        background-color: #f5f5f5;
+        background-color: var(--gt-fill-quiet);
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
       }
+    }
+  }
+
+  .student-assignments__open {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: $border-radius-md;
+    }
+
+    &:hover {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    &:focus-visible {
+      box-shadow: none;
+    }
+
+    &:focus-visible::after {
+      box-shadow: var(--gt-focus-ring);
     }
   }
 }

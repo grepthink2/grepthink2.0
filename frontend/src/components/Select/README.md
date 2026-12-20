@@ -41,3 +41,9 @@ Options can come in groups:
 - Do use a RadioGroup instead when there are only two or three options that should stay in view.
 - Don't use a Select for a list someone needs to search or pick several from.
 - Don't leave the first option chosen by accident when nothing is chosen yet: give a `placeholder`.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

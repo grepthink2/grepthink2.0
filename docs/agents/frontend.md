@@ -9,15 +9,15 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   no backend act-as, so it does not show a specific student's real data.
 - **Shared UI components.** Basic elements (buttons, fields, dialogs, alerts, badges, avatars, cards,
   tabs) come from `frontend/src/components/`, which the Design System artifact is built from; today
-  the kit holds Button, IconButton (ghost, solid, danger, and raised: the app header's white surface), Spinner, the fields (FieldShell, Input, Textarea, Select,
+  the kit holds Button, IconButton (ghost, solid, danger, and raised: the app header's raised surface), Spinner, the fields (FieldShell, Input, Textarea, Select,
   SearchField, PasswordField, CodeInput, Checkbox, Toggle, RadioGroup, DatePickerField, Slider), the
   dialogs (Modal, with a dark tone for the landing page, Drawer, ConfirmDialog with InlineConfirm), Alert,
   EmptyState with NoClassSelected, InfoPopover, Badge (with a small size), CountBadge, UnreadBadge, NewDot
   (the blue "something new" dot, never the red unread count), Tag, FilterChip with FilterChipGroup, Avatar
-  with AvatarGroup, Card, StatCard, ProgressBar, Tabs with TabPanel, SegmentedControl,
+  with AvatarGroup, Card, StatCard, ProgressBar, Stepper, Tabs with TabPanel, SegmentedControl,
   Pagination with `usePagination`, Table with
   SortableHeader and `useTableSort`, Popover, Menu (with MenuGroup and a `trailing` slot on MenuItem),
-  Tooltip, Toast, Skeleton, Markdown and PersonLink with PersonHoverCard. Tabs switch
+  Tooltip, Toast, Skeleton, Markdown, PersonLink with PersonHoverCard and OrderControls. Tabs switch
   panels of different content, a SegmentedControl the view of the same content, and a FilterChip narrows
   a list. A table row that opens something carries a link or button in its first cell (Table's
   `rowHref` / `onRowClick`), never `<tr onClick>`. A status pill names its status
@@ -60,26 +60,58 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   a tool that loads the compiler API, such as typescript-eslint, cannot be added without
   TypeScript 6 beside it (Microsoft's `@typescript/typescript6` package, under an `npm:` alias).
 - **The header family.** The bell, the search trigger and the profile button sit in `.gt-header-actions`
-  (`Layout/Header.tsx`, `Header.scss`): one height (36px), radius, surface (white, the card shadow, the
-  canvas grey on hover and while open) and 18px icon, and 44 × 44 together at the header's 768px breakpoint.
+  (`Layout/Header.tsx`, `Header.scss`): one height (36px), radius, surface (`--gt-surface-raised` with the
+  card shadow, `--gt-surface-raised-hover` on hover and while open) and 18px icon, and 44 × 44 together at the header's 768px breakpoint.
   A new control there joins the family: the bell is `IconButton variant="raised"`, and the other two carry the
   same values in their own stylesheets. The bell's panel (`features/notifications/`) is a lazy chunk, a
   non-modal dialog in the kit's Popover, and a sheet under the header on phones; its rows' keyboard and
   focus rules are in `NotificationsPanel.tsx`.
 - **Links from emails open from a fresh sign-in.** `ProtectedRoute` sends a signed-out reader through
-  `/login` and back. `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and
+  `/login` and back, its query string and hash included (a password login only: a Google sign-in
+  lands on Home, since `lib/returnTo.ts` remembers only the consent page). `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and
   selects its class (`AssignmentDetail`), so the class route guard lets that path through whatever class
   is selected and the page holds itself to the class's students and TAs. `/app/settings/<section>` (an
   email's "Email settings") is a lazy route that goes Home and calls `openSettings`: lazy, so the shell
-  is already listening when it asks.
+  is already listening when it asks. `/app/settings` alone opens Settings on Profile.
 - **The entry chunk stays lean.** Every `/app` page except Home is a `lazy()` route in
   `frontend/src/App.tsx`, heavy modals (Settings among them) go through `lib/lazyModal.ts`, and the
   shell (`AppView`, `Header`, `Sidebar`) imports no page and no Markdown renderer statically: whatever
   they import lands in the chunk every visitor downloads. After adding a route or a dependency, check
   every JS and CSS file `frontend/dist/index.html` loads (its scripts, stylesheets and modulepreload
   links), not only the `index-*.js` line of `npm run build`: rolldown can split a shared module out of
-  `index-*.js` into a chunk that is still preloaded. Measured 2026-12-07: `index-*.js` 205 kB minified; all the files `index.html` loads, 836 kB of JS
-  (247 kB gzipped, each file on its own) and 129 kB of CSS (23 kB gzipped).
+  `index-*.js` into a chunk that is still preloaded. The floating message widget's popover and the
+  command palette's dialog are lazy too (`frontend/README.md`, Performance). Measured 2026-12-16: `index-*.js` 170 kB minified; all the files `index.html` loads, 693 kB of JS
+  (205 kB gzipped, each file on its own) and 116 kB of CSS (22 kB gzipped).
+
+## Themes
+
+- **Use semantic aliases for colours.** The ramps are primitives with a fixed value across themes.
+  Aliases in `src/styles/tokens/colors.css` give each role its light and dark values. Composite
+  aliases such as focus rings re-resolve in each theme scope. Shadows live in
+  `src/styles/tokens/spacing.css`, which loads after colours. Menus, popovers, dialogs and toasts
+  use `--gt-surface-raised` so they step lighter in dark. Use `--gt-fill-hover` for hovered rows
+  on raised surfaces and `--gt-fill-quiet` for quiet chips, counts and tracks.
+- **Pair labels with fills.** Use `--gt-on-primary` on `--gt-primary` and its hover, and
+  `--gt-on-fill` on other solid fills such as danger buttons, solid badges and avatars. Status
+  solids keep their white labels, while their soft fills and text change with the theme.
+  `--gt-text-inverse` pairs with `--gt-surface-inverse`.
+- **`npm run lint:design` enforces the theme rules.** In feature CSS, SCSS, TS and TSX, outside
+  `features/landing/`, use tokens in place of Sass colour variables and colour functions. A
+  deliberate fixed ramp step needs a comment on the line, for example
+  `/* theme-constant: white initials on an avatar */`. Raw `rgb()`/`rgba()` and hex kept on purpose
+  need the file's colour ledger marker (see `frontend/scripts/hexLedger.mjs`). Feature
+  stylesheets outside landing cannot use `[data-theme]` selectors. Put theme-specific values
+  in the token files.
+- **`src/lib/theme.ts` owns the preference.** Settings → General applies System, Light or Dark
+  immediately with `useThemeMode()`. System is the default and follows the device's colour scheme.
+  The boot script in `index.html` resolves `localStorage['gt-theme']` before styles load and sets
+  `data-theme` on `<html>` and the `theme-color` meta tag. `startThemeSync()` keeps both current
+  when the system setting or another tab changes. The theme blocks set `color-scheme` for native controls.
+- **The landing, contact and showcase pages stay light.** Their roots carry `data-theme="light"` and the
+  pages call `useForceLightTheme()` to hold `<html>` at light while mounted, so portaled dialogs and
+  popovers also stay light. On exit the module restores the resolved theme. Their paths are also in the
+  boot script (`index.html`) and in `lib/theme.ts`, so a new public page that stays light goes in both.
+  All other routes, including login and sign-up, follow the preference.
 
 ## The design system, built from the kit
 
@@ -90,7 +122,7 @@ design copies. In `frontend/`:
   published: `README.md` (the brand book, below), `tokens.json`, `tokens.css` (tokens.json compiled
   as the format lays it out), `components/bundle.js` (the kit, its hooks and helpers, and `Icon`, as one
   classic script assigning `window.GrepThinkDesignSystem_36e7e3` for a page that supplies React 18),
-  `bundle.css`, `index.d.ts`, React and React DOM 18.3.1 under `components/lib/`, and each card's guide
+  `components/bundle.css`, `components/index.d.ts`, React and React DOM 18.3.1 under `components/lib/`, and each card's guide
   and preview, plus `.design-system/report.json` and a summary (the tokens kept in `bundle.css` and why).
   The bundle's `@ds-bundle` header names only the cards, the components with a guide and a preview: the
   page draws a card for every name in it. Companions, hooks and helpers stay on the namespace and in
@@ -102,7 +134,7 @@ design copies. In `frontend/`:
   `design-system/runtime/react.ts` for every `react` import (React 19's `ref` prop and
   `useEffectEvent` on React 18). `react-router-dom` stays the real package there.
 - `npm run design:check` holds the built tree to the artifact's format, and renders every preview in
-  jsdom on React 18 against the built bundle. It also fails when the header names a component without a
+  jsdom on React 18 against the built bundle, in both themes for the kit. It also fails when the header names a component without a
   preview or leaves out one with a preview, when an export without a card is named in no guide, when
   `tokens.css` is not `tokens.json` compiled, when the brand book misses an icon or the fonts link, and
   when a published file holds the build machine's path.
@@ -116,13 +148,13 @@ one other, and the base layer's scope follows whatever the compiled CSS uses.
 
 ### Guides and previews
 
-Every folder of `src/components/` (but `ErrorBoundary`, `hooks`, `icons` and `__tests__`), and Icon in
+Every folder of `src/components/` (but `ErrorBoundary`, `hooks` and `icons`), and Icon in
 `design-system/runtime/`, carries two files beside the component, published as
 `components/<Name>/README.md` and `components/<Name>/preview.html`:
 
 - `README.md`, the guide, for a designer or an agent composing a screen. It opens with a one-sentence
   summary (no `#` title: the page adds the name), then `## Use` with `jsx` examples, `## Props that
-  matter`, `## The consumer supplies` and `## Do and don't`, and a `## <Name>` section for each
+  matter`, `## The consumer supplies`, `## Do and don't` and `## Themes`, and a `## <Name>` section for each
   companion the folder exports (`AvatarGroup`, `TabPanel`). Plain words, second person, the app's
   vocabulary; invented names and `example.edu` emails. Every element in an example is a bundle export
   or a lucide icon the preview imports, and its opening tag, props and all, is in the preview as
@@ -136,7 +168,8 @@ Every folder of `src/components/` (but `ErrorBoundary`, `hooks`, `icons` and `__
   `ds-stack`, `ds-section`, `ds-row` and `ds-grid`), holds state so controls work, renders overlays open
   and in place (`portal={false}`), takes no focus on its own (it would pull focus out of the page
   around the card), and reads no clock. Set `height` to what the card needs at 800px wide, where the
-  kit draws its desktop sizes.
+  kit draws its desktop sizes. The preview document adds the Light/Dark control and includes it in
+  the generated card height.
 
 The design build compiles each preview against the bundle's namespace (`vite.design-preview.config.ts`),
 so a preview proves the published bundle. Previews are left out of the app's build, its coverage, the
@@ -198,8 +231,8 @@ Artifact tool, from a clean checkout of `beta` or `main` unless the maintainer s
 5. Read `_files.json` again and compare each built file's sha256, then open the page: no card says
    "No preview yet". Report what changed, by path, and the commit published.
 
-A sync owns `README.md`, `tokens.json`, `tokens.css`, `components/bundle.js`, `bundle.css`,
-`index.d.ts`, `components/lib/**`, `components/<Name>/**` for the cards (the Email cards too), and those
+A sync owns `README.md`, `tokens.json`, `tokens.css`, `components/bundle.js`, `components/bundle.css`,
+`components/index.d.ts`, `components/lib/**`, `components/<Name>/**` for the cards (the Email cards too), and those
 keys of the index.
 It leaves everything else as it is: `archived/`, `assets/`, `explorations/`, `uploads/`,
 `design_handoff_*/`, `PORTING.md`, and the `api/` cards the page wrote while it was editable.

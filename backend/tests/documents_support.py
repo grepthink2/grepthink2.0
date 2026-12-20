@@ -103,7 +103,8 @@ def _now() -> str:
 
 
 class DocumentsFake(ScrumFake):
-    """ScrumFake plus the four functions of the documents migration (see the module docstring)."""
+    """ScrumFake plus three of the documents migration's four functions, not
+    ``prune_document_revisions`` (see the module docstring)."""
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)

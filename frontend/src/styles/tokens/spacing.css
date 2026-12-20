@@ -18,14 +18,6 @@
   --gt-radius-lg: 20px;
   --gt-radius-pill: 999px;
 
-  /* Elevation — flat & calm; shadows are whisper-soft.
-     The codebase's signature card shadow is the oddly-specific 2.61px blur. */
-  --gt-shadow-card:    0 0 2.61px rgba(0, 0, 0, 0.25);
-  --gt-shadow-hairline: 0 0 4px rgba(0, 0, 0, 0.08);
-  --gt-shadow-hover:   0 2px 12px rgba(0, 0, 0, 0.1);
-  --gt-shadow-pop:     0 4px 12px rgba(0, 0, 0, 0.15);
-  --gt-shadow-modal:   0 20px 60px rgba(0, 0, 0, 0.3);
-
   /* Motion */
   --gt-transition-fast:   0.2s ease; /* @kind other */
   --gt-transition-medium: 0.3s ease; /* @kind other */
@@ -43,4 +35,29 @@
   --gt-container:  543px;
   --gt-sidebar-w:  256px;
   --gt-sidebar-collapsed-w: 64px;
+}
+
+/* Elevation — flat & calm; shadows are whisper-soft.
+   The codebase's signature card shadow is the oddly-specific 2.61px blur.
+   The shadows change with the theme, so they are declared per theme here, not in colors.css: main.tsx
+   loads this file after colors.css, so a :root block here would win on <html> over that file's dark block. */
+:root, [data-theme="light"] {
+  --gt-shadow-card:    0 0 2.61px rgba(0, 0, 0, 0.25);
+  --gt-shadow-hairline: 0 0 4px rgba(0, 0, 0, 0.08);
+  --gt-shadow-hover:   0 2px 12px rgba(0, 0, 0, 0.1);
+  --gt-shadow-pop:     0 4px 12px rgba(0, 0, 0, 0.15);
+  --gt-shadow-modal:   0 20px 60px rgba(0, 0, 0, 0.3);
+  /* An edge the dark canvas would hide (class banners, the auth cards): no layer in light. It composes with other
+     shadows in one box-shadow list. */
+  --gt-shadow-edge:    0 0 0 0 transparent;
+}
+
+/* On dark a shadow barely shows, so a card takes a ring and a raised surface a ring and a deeper shadow. */
+[data-theme="dark"] {
+  --gt-shadow-card:    0 0 0 1px var(--gt-night-700);   /* card and canvas are 1.08:1 apart */
+  --gt-shadow-hairline: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --gt-shadow-hover:   0 2px 12px rgba(0, 0, 0, 0.4);
+  --gt-shadow-pop:     0 0 0 1px var(--gt-night-600), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --gt-shadow-modal:   0 0 0 1px var(--gt-night-600), 0 20px 60px rgba(0, 0, 0, 0.6);
+  --gt-shadow-edge:    0 0 0 1px var(--gt-night-700);
 }

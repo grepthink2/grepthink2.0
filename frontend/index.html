@@ -2,6 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="theme-color" content="#EEEEEE" />
+    <script>
+      (() => {
+        let mode;
+        try { mode = localStorage.getItem('gt-theme'); } catch {}
+        let path = location.pathname;
+        try { path = decodeURI(path); } catch {}
+        path = path.replace(/\/+$/, '').toLowerCase();
+        const theme = /^(\/contact|\/projects(\/[^/]+)?)?$/.test(path) ? 'light'
+          : mode === 'light' || mode === 'dark' ? mode
+          : window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0E1612' : '#EEEEEE';
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -14,7 +29,7 @@
     />
     <link rel="icon" type="image/svg+xml" href="/gt2bulb.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GrepThink 2.0</title>
+    <title>GrepThink</title>
     <meta
       name="description"
       content="grepthink helps instructors and student teams form balanced teams, run sprints on a shared scrum board, talk to course staff in team channels, and track weekly progress."

@@ -13,6 +13,8 @@ Before:
 * ``send_message`` read a conversation's participants again after
   ``_require_participant`` had, and each recipient's notification read the
   sender's profile.
+* ``notify_recipients`` wrote each recipient's notification (a lookup, then an
+  update or an insert) one recipient after another.
 
 ``FakeSupabase`` counts every ``.execute()``; each test pins the answer and an
 upper bound on round trips. Reads fanned out with ``fan_out`` run on the query
@@ -287,6 +289,11 @@ def test_list_contacts_is_empty_without_classes_or_peers(db):
 CONV_DM, CONV_TEAM = "conv-dm", "conv-team"
 
 
+def _mid(i: int) -> str:
+    """Message ``i``'s id: messages.id is a uuid, and so is a cursor's id half."""
+    return f"00000000-0000-4000-8000-{i:012d}"
+
+
 @pytest.fixture
 def conv_db(monkeypatch):
     """A DM between S1 and S2; a TA channel for S1, S3 and TA holding five messages."""
@@ -310,7 +317,7 @@ def conv_db(monkeypatch):
         ],
         messages=[
             {
-                "id": f"m{i}",
+                "id": _mid(i),
                 "conversation_id": CONV_TEAM,
                 "sender_id": S1,
                 "body": f"body {i}",
@@ -409,19 +416,19 @@ def test_list_messages_pages_newest_first_with_the_keyset_cursor(conv_db):
     assert first == {
         "messages": [
             {
-                "id": "m4",
+                "id": _mid(4),
                 "sender_id": S1,
                 "body": "body 4",
                 "created_at": "2026-07-10T00:00:04+00:00",
             },
             {
-                "id": "m3",
+                "id": _mid(3),
                 "sender_id": S1,
                 "body": "body 3",
                 "created_at": "2026-07-10T00:00:03+00:00",
             },
         ],
-        "next_cursor": "2026-07-10T00:00:03+00:00|m3",
+        "next_cursor": f"2026-07-10T00:00:03+00:00|{_mid(3)}",
     }
     assert conv_db.executes <= 3, _trace(conv_db)  # conversation + participants, then the page
 
@@ -429,8 +436,41 @@ def test_list_messages_pages_newest_first_with_the_keyset_cursor(conv_db):
     rest = messages.list_messages(
         conversation_id=CONV_TEAM, caller_id=S3, limit=2, before=first["next_cursor"]
     )
-    assert [m["id"] for m in rest["messages"]] == ["m2", "m1"]
-    assert rest["next_cursor"] == "2026-07-10T00:00:01+00:00|m1"
+    assert [m["id"] for m in rest["messages"]] == [_mid(2), _mid(1)]
+    assert rest["next_cursor"] == f"2026-07-10T00:00:01+00:00|{_mid(1)}"
+    assert conv_db.executes <= 3, _trace(conv_db)
+
+    last = messages.list_messages(
+        conversation_id=CONV_TEAM, caller_id=S3, limit=2, before=rest["next_cursor"]
+    )
+    assert last == {
+        "messages": [
+            {
+                "id": _mid(0),
+                "sender_id": S1,
+                "body": "body 0",
+                "created_at": "2026-07-10T00:00:00+00:00",
+            }
+        ],
+        "next_cursor": None,
+    }
+
+
+@pytest.mark.parametrize(
+    ("before", "expected"),
+    [
+        pytest.param(None, [4, 3, 2, 1, 0], id="the-whole-history"),
+        pytest.param(f"2026-07-10T00:00:02+00:00|{_mid(2)}", [1, 0], id="the-rest-of-it"),
+    ],
+)
+def test_a_page_that_ends_at_the_oldest_message_has_no_cursor(conv_db, before, expected):
+    """A page of exactly ``limit`` rows with nothing older gets no cursor, so a client does
+    not fetch an empty page after it."""
+    page = messages.list_messages(
+        conversation_id=CONV_TEAM, caller_id=S3, limit=len(expected), before=before
+    )
+    assert [m["id"] for m in page["messages"]] == [_mid(i) for i in expected]
+    assert page["next_cursor"] is None
     assert conv_db.executes <= 3, _trace(conv_db)
 
 
@@ -520,6 +560,43 @@ def test_send_to_a_team_channel_costs_two_per_recipient(send_db):
     # The conversation and its participants, the insert and the read mark, then a
     # notification lookup and insert for each of the three recipients.
     assert send_db.executes == 10, _trace(send_db)
+
+
+def test_send_to_a_team_channel_notifies_the_recipients_together(send_db):
+    """The three recipients' notices are in flight together: each lookup, then each insert,
+    waits for the other two. One recipient after another, the first lookup would time out and
+    its notice would be dropped."""
+    _reads_wait_for_each_other(send_db, n=3)
+    messages.notify_recipients(
+        recipient_ids=[S2, S3, TA],
+        sender_name="Sam Stone",
+        conversation_id=CONV_CHANNEL,
+        body="standup at 10",
+        sender_id=S1,
+        project_id=TEAM,
+        class_id=C1,
+    )
+
+    assert _titles(send_db) == dict.fromkeys((S2, S3, TA), "New message from Sam Stone")
+    assert send_db.executes == 6, _trace(send_db)  # a lookup and an insert per recipient
+
+
+def test_one_recipients_failed_notice_does_not_stop_the_others(send_db, monkeypatch, caplog):
+    from app.notifications import controller as notifications
+
+    notify = notifications.notify_new_message
+
+    def failing_for_s3(*, recipient_id, **kwargs):
+        if recipient_id == S3:
+            raise RuntimeError("boom")
+        notify(recipient_id=recipient_id, **kwargs)
+
+    monkeypatch.setattr(notifications, "notify_new_message", failing_for_s3)
+    out = messages.send_message(sender_id=S1, body="standup at 10", conversation_id=CONV_CHANNEL)
+
+    assert out["conversation_id"] == CONV_CHANNEL  # the send itself still succeeds
+    assert set(_titles(send_db)) == {S2, TA}
+    assert f"recipient={S3}" in caplog.text
 
 
 def test_send_to_a_channel_with_no_one_else_writes_no_notification(send_db):
