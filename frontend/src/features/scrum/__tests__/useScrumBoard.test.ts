@@ -627,6 +627,39 @@ describe('useScrumBoard hours rule', () => {
     expect(task('t1').status).toBe('done');
   });
 
+  it('saves the hours, moves, and reloads the board once, after the move', async () => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board('hours'));
+    const { result, task } = await renderBoard();
+    vi.mocked(api.updateScrumTask).mockResolvedValue(makeTask({ id: 't1', key: 'GT-1', status: 'todo', estimate_hours: 3 }));
+    vi.mocked(api.moveScrumTask).mockImplementation(async () => {
+      // A reload sent before the move would read the task in To do and could land after it.
+      expect(api.getScrumBoard).toHaveBeenCalledTimes(1);
+      return makeTask({ id: 't1', key: 'GT-1', status: 'in_progress', estimate_hours: 3 });
+    });
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board('hours', 3));
+
+    let outcome: string | undefined;
+    await act(async () => { outcome = await result.current.saveAndMoveTask('t1', { estimate_hours: 3 }, 'in_progress'); });
+    expect(outcome).toBe('moved');
+    expect(api.updateScrumTask).toHaveBeenCalledWith('t1', { estimate_hours: 3 });
+    expect(api.moveScrumTask).toHaveBeenCalledWith('t1', 'in_progress');
+    await waitFor(() => expect(api.getScrumBoard).toHaveBeenCalledTimes(2));
+    expect(task('t1').estimate_hours).toBe(3);
+  });
+
+  it('a save that fails moves nothing', async () => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board('hours'));
+    const { result, task } = await renderBoard();
+    vi.mocked(api.updateScrumTask).mockRejectedValue(new Error('offline'));
+
+    let outcome: string | undefined;
+    await act(async () => { outcome = await result.current.saveAndMoveTask('t1', { estimate_hours: 3 }, 'in_progress'); });
+    expect(outcome).toBe('failed');
+    expect(api.moveScrumTask).not.toHaveBeenCalled();
+    expect(task('t1').status).toBe('todo');
+    expect(task('t1').estimate_hours).toBeNull();
+  });
+
   it('reports a move to the column the task is in as unchanged', async () => {
     vi.mocked(api.getScrumBoard).mockResolvedValue(board('hours'));
     const { result } = await renderBoard();

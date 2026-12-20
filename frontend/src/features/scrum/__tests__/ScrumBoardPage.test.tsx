@@ -947,9 +947,14 @@ describe('ScrumBoardPage starting a task without hours', () => {
     vi.mocked(api.updateScrumTask).mockResolvedValue(
       makeTask({ id: 'a', key: 'T-1', title: 'Build form', status: 'todo', estimate_hours: 3 }),
     );
-    vi.mocked(api.moveScrumTask).mockResolvedValue(
-      makeTask({ id: 'a', key: 'T-1', title: 'Build form', status: 'in_progress', estimate_hours: 3 }),
-    );
+    const moved = makeTask({ id: 'a', key: 'T-1', title: 'Build form', status: 'in_progress', estimate_hours: 3 });
+    vi.mocked(api.moveScrumTask).mockImplementation(async () => {
+      // The board loads again once the move is in: from then on the server has the task under way.
+      const next = hoursBoard();
+      next.stories[0].tasks[0] = moved;
+      vi.mocked(api.getScrumBoard).mockResolvedValue(next);
+      return moved;
+    });
     renderAt();
     await screen.findByText('Build form');
     drag('Build form', 'In Progress');
