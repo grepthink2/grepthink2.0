@@ -172,6 +172,32 @@ describe('ScrumBoardPage board view', () => {
     expect(screen.getByText('Parse CSV')).toBeInTheDocument();
   });
 
+  it('counts progress in hours on an hours board', async () => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture({
+      project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci', progress_unit: 'hours' },
+      stories: [makeStory({ id: 's1', key: 'US-1', title: 'Login flow', points: 8, tasks: [
+        makeTask({ id: 'a', key: 'T-1', title: 'Build form', status: 'todo', estimate_hours: 3 }),
+        makeTask({ id: 'b', key: 'T-2', title: 'Wire session', status: 'done', estimate_hours: 5, points: 3 }),
+      ] })],
+    }));
+    renderAt();
+    expect(await screen.findByText('1/2 tasks · 5/8h')).toBeInTheDocument();
+    const head = screen.getByRole('region', { name: 'Done column' }).querySelector('.gt-board__pts');
+    expect(head).toHaveTextContent(/^5h$/);
+  });
+
+  it('renders the points labels for a board from an older backend (no progress unit)', async () => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture({
+      stories: [makeStory({ id: 's1', key: 'US-1', title: 'Login flow', points: 8, tasks: [
+        makeTask({ id: 'b', key: 'T-2', title: 'Wire session', status: 'done', estimate_hours: 5, points: 3 }),
+      ] })],
+    }));
+    renderAt();
+    expect(await screen.findByText('1/1 tasks · 3/8 pts')).toBeInTheDocument();
+    const head = screen.getByRole('region', { name: 'Done column' }).querySelector('.gt-board__pts');
+    expect(head).toHaveTextContent(/^3 pts$/);
+  });
+
   it('filters the columns to one story and clears again', async () => {
     renderAt();
     await screen.findByText('Login flow');
@@ -841,6 +867,16 @@ describe('ScrumBoardPage burnup unit', () => {
     await screen.findByText('Cumulative burnup');
     expect(sprintStat(container)).toHaveTextContent(/^3\/8 pts$/);
     expect(screen.queryByRole('radiogroup', { name: 'Burnup unit' })).toBeNull();
+    expect(screen.queryByText(new RegExp(`^${NUDGE}`))).toBeNull();
+  });
+
+  it('shows no points note on an hours board, whose burnup is in hours by default', async () => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture({
+      project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci', progress_unit: 'hours' },
+      burnup: makeBurnup({ tasks_without_points: 3 }),
+    }));
+    renderAt('/app/projects/p1/board?view=burnup');
+    await screen.findByText('Cumulative burnup');
     expect(screen.queryByText(new RegExp(`^${NUDGE}`))).toBeNull();
   });
 

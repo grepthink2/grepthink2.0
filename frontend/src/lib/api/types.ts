@@ -1180,6 +1180,9 @@ export interface ApiBurnupSeries {
 /** What a burnup counts: the points of the sprint's tasks, or their whole-hour estimates. */
 export type ApiScrumBurnupUnit = 'points' | 'hours';
 
+/** What a project's board counts progress in. Projects created before hours tracking count points. */
+export type ApiProgressUnit = 'points' | 'hours';
+
 /**
  * The board's burnups, in `unit`. Scope is the sum of the sprint's task estimates in that unit,
  * completed the same over its done tasks.
@@ -1207,6 +1210,11 @@ export interface ApiScrumBoard {
     estimate_scale: ApiEstimateScale;
     /** The class's sprint count when it has a sprint schedule: the team may hold no more sprints. */
     sprint_limit?: number | null;
+    /**
+     * 'hours': every progress figure counts the estimated hours of done tasks, and a task needs hours
+     * to leave TODO. Missing from a backend older than this client, which means 'points'.
+     */
+    progress_unit?: ApiProgressUnit;
   };
   ai_enabled: boolean;
   sprints: ApiScrumBoardSprint[];
@@ -1243,6 +1251,11 @@ export interface ApiScrumSummary {
   story_count?: number;
   /** An assistant can reach the MCP connector. */
   connector_ready?: boolean;
+  /** The project's progress unit; missing (an older backend) means 'points'. */
+  progress_unit?: ApiProgressUnit;
+  /** Estimated hours of the sprint's done tasks, and of all its tasks. */
+  hours_done?: number;
+  hours_total?: number;
 }
 
 export interface ApiScrumComment {

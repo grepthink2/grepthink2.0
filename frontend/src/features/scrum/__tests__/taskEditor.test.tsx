@@ -233,6 +233,21 @@ describe('TaskEditorModal', () => {
     expect(box).toHaveAttribute('step', '1');
   });
 
+  it('says on an hours board that the hours count and the points are for planning', () => {
+    render(<TaskEditorModal {...props({ points: null })} progressUnit="hours" />);
+    expect(screen.getByRole('radiogroup', { name: 'Points' }))
+      .toHaveAccessibleDescription("Optional: the task's size for planning");
+    expect(screen.queryByText('Used by the burnup')).toBeNull();
+    expect(screen.getByLabelText('Time estimate'))
+      .toHaveAccessibleDescription('Whole hours, up to 15. Required to start the task · counts toward progress');
+  });
+
+  it('keeps the burnup hint and adds nothing to the hours box on a points board', () => {
+    render(<TaskEditorModal {...props({ points: null })} progressUnit="points" />);
+    expect(screen.getByRole('radiogroup', { name: 'Points' })).toHaveAccessibleDescription('Used by the burnup');
+    expect(screen.queryByText('Required to start the task · counts toward progress')).toBeNull();
+  });
+
   it('does not clear the hours when the browser cannot read the box (Firefox and Safari read "4h" as empty)', () => {
     const p = props();
     const onSave = vi.fn();

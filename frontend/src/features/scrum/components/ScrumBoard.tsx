@@ -3,7 +3,7 @@ import type { ApiScrumTask } from '@/lib/api';
 import { useGlobalDragEnd } from '@features/app/components/Project/Assign/useGlobalDragEnd';
 import { BOARD_COLUMNS, statusLabel } from '../config/scrumTags';
 import type { BoardStatus } from '../config/scrumTags';
-import { columnPoints, tasksIn } from '../utils/rollups';
+import { columnHours, columnPoints, tasksIn, type ProgressUnit } from '../utils/rollups';
 import type { MemberMap } from '../scrumTypes';
 import TaskCard from './TaskCard';
 
@@ -16,6 +16,8 @@ interface Props {
   canWrite?: boolean;
   onMove?: (taskId: string, to: BoardStatus) => void;
   onOpenTask?: (task: ApiScrumTask) => void;
+  /** What the column headers total: points ("5 pts") or estimated hours ("8h"). @default 'points' */
+  progressUnit?: ProgressUnit;
 }
 
 /**
@@ -26,7 +28,7 @@ interface Props {
  * select in the task editor, which every card opens with Enter.
  */
 export default function ScrumBoard({
-  tasks, members, storyKeys, canWrite = true, onMove, onOpenTask,
+  tasks, members, storyKeys, canWrite = true, onMove, onOpenTask, progressUnit = 'points',
 }: Props) {
   const [overCol, setOverCol] = useState<BoardStatus | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -68,7 +70,9 @@ export default function ScrumBoard({
               <span className={`gt-board__dot gt-board__dot--${col.id}`} aria-hidden="true" />
               <span className="gt-board__label">{col.label}</span>
               <span className="gt-board__count">{colTasks.length}</span>
-              <span className="gt-board__pts">{columnPoints(tasks, col.id)} pts</span>
+              <span className="gt-board__pts">
+                {progressUnit === 'hours' ? `${columnHours(tasks, col.id)}h` : `${columnPoints(tasks, col.id)} pts`}
+              </span>
             </header>
 
             <div className="gt-board__cards">

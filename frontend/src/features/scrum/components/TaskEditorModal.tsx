@@ -12,7 +12,7 @@ import { buildMemberMap } from '../scrumTypes';
 import { blockedMessage, isBlocked } from '../utils/dependencies';
 import { parseHours } from '../utils/estimateHours';
 import { isPrUrl } from '../utils/prLabel';
-import { assignedTaskPoints } from '../utils/rollups';
+import { assignedTaskPoints, type ProgressUnit } from '../utils/rollups';
 import CommentThread from './CommentThread';
 import { PointPicker } from './ScalePicker';
 import TagBadge from './TagBadge';
@@ -50,6 +50,9 @@ interface Props {
   /** Present only when the viewer can edit dependencies (a team member). */
   onAddDependency?: (dependsOnTaskId: string) => void;
   onRemoveDependency?: (dependsOnTaskId: string) => void;
+  /** What the board counts progress in: on 'hours' the hours are what count, and points are for planning.
+   *  @default 'points' */
+  progressUnit?: ProgressUnit;
 }
 
 /**
@@ -71,7 +74,9 @@ interface Props {
 export default function TaskEditorModal({
   story, task = null, members, scale, saving = false, onClose, onBack, onCreate, onSave, onMove,
   onCommentError, onCommentPosted, sprints, taskIndex, onOpenRef, onAddDependency, onRemoveDependency,
+  progressUnit = 'points',
 }: Props) {
+  const hourly = progressUnit === 'hours';
   const back = onBack ?? onClose;
   const editing = task != null;
   const memberMap = useMemo(() => buildMemberMap(members), [members]);
@@ -324,8 +329,10 @@ export default function TaskEditorModal({
               ? 'task-editor-points-hint task-editor-points-budget'
               : 'task-editor-points-hint'}
           />
-          {/* A task's points, not its story's, are what the burnup counts. */}
-          <span className="task-editor__hint" id="task-editor-points-hint">Used by the burnup</span>
+          {/* A task's points, not its story's, are what the burnup counts; on an hours board, its hours are. */}
+          <span className="task-editor__hint" id="task-editor-points-hint">
+            {hourly ? "Optional: the task's size for planning" : 'Used by the burnup'}
+          </span>
           {ceiling != null && (
             <span className="task-editor__hint" id="task-editor-points-budget">
               {ceiling > 0
@@ -349,7 +356,7 @@ export default function TaskEditorModal({
                 value={hours}
                 placeholder="4"
                 aria-invalid={hoursInvalid || undefined}
-                aria-describedby="task-editor-estimate-hint"
+                aria-describedby={hourly ? 'task-editor-estimate-hint task-editor-estimate-rule' : 'task-editor-estimate-hint'}
                 onChange={(e) => setHours(e.target.value)}
                 // Every keystroke, not only a value change: deleting unreadable text leaves the value
                 // at '' (no onChange), and the box must stop reading as invalid then.
@@ -360,6 +367,11 @@ export default function TaskEditorModal({
             <span className="task-editor__hint" id="task-editor-estimate-hint">
               {hoursInvalid ? 'Enter whole hours, 1 to 15.' : 'Whole hours, up to 15.'}
             </span>
+            {hourly && (
+              <span className="task-editor__hint" id="task-editor-estimate-rule">
+                Required to start the task · counts toward progress
+              </span>
+            )}
           </div>
 
           <div className="task-editor__field">

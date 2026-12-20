@@ -436,7 +436,9 @@ export default function ScrumBoardPage() {
   // A sprint that draws in either unit offers both. One in hours that can't draw points says why
   // instead; one in hours by the viewer's choice needs no note, as the toggle already says it.
   const offersUnits = unitsAvailable.includes('points') && unitsAvailable.includes('hours');
-  const unitNote = burnupUnit === 'hours' && !unitsAvailable.includes('points')
+  // A board that counts hours draws its burnup in hours by default: no note asks for points there.
+  const progressUnit = board.project.progress_unit ?? 'points';
+  const unitNote = progressUnit === 'points' && burnupUnit === 'hours' && !unitsAvailable.includes('points')
     ? hoursNote(board.burnup.tasks_without_points ?? 0)
     : null;
   // Only the class's instructor sets the sprint schedule. Staff access also covers the class's TAs
@@ -469,6 +471,7 @@ export default function ScrumBoardPage() {
               selectedId={board.sprint_id}
               onSelect={pickSprint}
               unit={burnupUnit}
+              progressUnit={progressUnit}
               onNewSprint={canAddSprint ? openSprintEditor : undefined}
             />
           )}
@@ -528,6 +531,7 @@ export default function ScrumBoardPage() {
                       onSelect={() => setStoryFilter(storyFilter === s.id ? null : s.id)}
                       onOpen={() => setStoryParam(s.id)}
                       order={orderOf(board.stories, board.sprint_id, i)}
+                      progressUnit={progressUnit}
                     />
                   ))}
                 </div>
@@ -544,6 +548,7 @@ export default function ScrumBoardPage() {
                 canWrite={canWrite}
                 onMove={moveTask}
                 onOpenTask={openTask}
+                progressUnit={progressUnit}
               />
             </>
           ) : (
@@ -653,6 +658,7 @@ export default function ScrumBoardPage() {
           task={openTaskPair.task}
           members={board.members}
           scale={board.project.estimate_scale}
+          progressUnit={progressUnit}
           saving={savingTask}
           onClose={closeTaskEditor}
           onBack={() => backToStory(openTaskPair.story.id)}
@@ -677,6 +683,7 @@ export default function ScrumBoardPage() {
           story={addTaskStory}
           members={board.members}
           scale={board.project.estimate_scale}
+          progressUnit={progressUnit}
           saving={savingTask}
           onClose={closeTaskEditor}
           onBack={() => backToStory(addTaskStory.id)}
