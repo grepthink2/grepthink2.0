@@ -8,7 +8,7 @@
 .gt-check__box {
   position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
   width: 18px; height: 18px; margin-top: 1px; box-sizing: border-box;
-  border: 1.5px solid var(--gt-border-control); border-radius: 4px; background: var(--gt-surface); color: var(--gt-text-inverse);
+  border: 1.5px solid var(--gt-border-control); border-radius: 4px; background: var(--gt-surface); color: var(--gt-on-primary);
   transition: background-color var(--gt-transition-fast), border-color var(--gt-transition-fast);
 }
 .gt-check:hover:not(.gt-check--disabled) .gt-check__box { border-color: var(--gt-border-control-hover); }

@@ -57,3 +57,9 @@ The row-level delete inside a dialog, never a dialog over a dialog: the row turn
 - `busy`: Delete shows `busyLabel` and keeps focus.
 - `autoFocus`, default `true`: Cancel takes focus when the row turns into the confirm. The preview turns it off so the card does not take focus.
 - Esc cancels without closing the dialog around it.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

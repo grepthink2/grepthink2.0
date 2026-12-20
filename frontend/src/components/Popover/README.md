@@ -32,3 +32,9 @@ The panel is at least 180px wide; give its content the width it needs. It fades 
 - Do use a Popover for a few controls that belong to one button; a Menu inside one for a list of actions.
 - Do use an InfoPopover for an explanation behind an ⓘ.
 - Don't put a long form in a Popover: that is a Modal or a Drawer.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

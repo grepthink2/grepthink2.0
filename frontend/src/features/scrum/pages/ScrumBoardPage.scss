@@ -41,7 +41,7 @@
     display: inline-flex;
     gap: 4px;
     padding: 3px;
-    background: var(--gt-gray-100);
+    background: var(--gt-fill-quiet);
     border-radius: var(--gt-radius-sm);
     align-self: flex-start;
   }
@@ -69,7 +69,7 @@
     @media (max-width: 400px) { padding: 5px 10px; }
 
     &--active {
-      background: var(--gt-gray-0);
+      background: var(--gt-fill-selected);
       color: var(--gt-text-primary);
       box-shadow: var(--gt-shadow-hairline);
     }
@@ -100,7 +100,7 @@
   &__placeholder {
     margin: 0;
     padding: 24px;
-    background: var(--gt-gray-0);
+    background: var(--gt-surface);
     border: 1px solid var(--gt-border);
     border-radius: var(--gt-radius-md);
     box-shadow: var(--gt-shadow-hairline);
@@ -121,7 +121,7 @@
     text-decoration: none;
     @include gt-transition(color);
 
-    &:hover { color: var(--gt-primary); }
+    &:hover { color: var(--gt-primary-text); }
     &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); border-radius: 4px; }
   }
 
@@ -145,11 +145,11 @@
     padding: 4px 10px;
     border: 1px solid var(--gt-primary);
     border-radius: var(--gt-radius-sm);
-    background: var(--gt-green-50);
+    background: var(--gt-primary-soft);
     font-family: $primary-font;
     font-size: 11px;
     font-weight: var(--gt-weight-medium);
-    color: var(--gt-green-700);
+    color: var(--gt-success-text);
     cursor: pointer;
 
     &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
@@ -182,24 +182,24 @@
     // reason.
     padding: 0;
     border: 1px solid var(--gt-border);
-    background: var(--gt-gray-0);
+    background: var(--gt-surface);
     color: var(--gt-text-secondary);
 
-    &:hover:not(:disabled) { border-color: var(--gt-primary); color: var(--gt-primary); }
+    &:hover:not(:disabled) { border-color: var(--gt-primary); color: var(--gt-primary-text); }
   }
 
   &__primary {
     padding: 0 16px;
     border: none;
     background: var(--gt-primary);
-    color: var(--gt-gray-0);
+    color: var(--gt-on-primary);
     font-weight: var(--gt-weight-medium);
 
     &:hover:not(:disabled) { background: var(--gt-primary-hover); }
   }
 
   &__backlog {
-    background: var(--gt-gray-0);
+    background: var(--gt-surface);
     border: 1px solid var(--gt-border);
     border-radius: var(--gt-radius-md);
     box-shadow: var(--gt-shadow-hairline);
@@ -231,7 +231,7 @@
 
   &__chart-panel {
     padding: 14px;
-    background: var(--gt-gray-0);
+    background: var(--gt-surface);
     border: 1px solid var(--gt-border);
     border-radius: var(--gt-radius-md);
     box-shadow: var(--gt-shadow-hairline);
@@ -241,7 +241,7 @@
   &__error {
     padding: 40px 24px;
     text-align: center;
-    background: var(--gt-gray-0);
+    background: var(--gt-surface);
     border: 1px solid var(--gt-border);
     border-radius: var(--gt-radius-md);
 
@@ -300,14 +300,14 @@
   padding: 0;
   border: 1px solid var(--gt-border);
   border-radius: var(--gt-radius-sm);
-  background: var(--gt-gray-0);
+  background: var(--gt-surface);
   color: var(--gt-text-tertiary);
   cursor: pointer;
   // Quiet until the card is hovered, so the card stays clean at rest.
   opacity: 0;
   @include gt-transition(opacity, color, border-color);
 
-  &:hover { color: var(--gt-primary); border-color: var(--gt-primary); }
+  &:hover { color: var(--gt-primary-text); border-color: var(--gt-primary); }
   &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
 }
 

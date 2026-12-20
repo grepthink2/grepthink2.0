@@ -26,8 +26,8 @@
   font-family: $primary-font;
   font-size: $font-size-base;
   background: $assign-surface-bg;
-  color: $text-primary;
-  caret-color: $primary-color;
+  color: var(--gt-text-primary);
+  caret-color: var(--gt-primary-text);
 
   &::placeholder {
     color: $assign-subtle-text;
@@ -35,8 +35,8 @@
 
   &:focus {
     outline: none;
-    border-color: $primary-color;
-    background: $white;
+    border-color: var(--gt-primary);
+    background: var(--gt-surface);
     box-shadow: 0 0 0 3px var(--gt-primary-soft);
   }
 }
@@ -49,11 +49,12 @@
   margin: 0;
   padding: 4px;
   list-style: none;
-  background: $white;
+  background: var(--gt-surface-raised);
   border: 1px solid $assign-muted-border;
   border-radius: $border-radius-sm;
-  // Navy-tinted shadow color (16,24,40, not neutral black); left as-is —
-  // see the identical value in RosterList.scss/ControlBar.scss.
+  // Navy-tinted shadow color (16,24,40, not neutral black); left as raw rgba,
+  // because no --gt-shadow-* token is this shadow — see the identical value
+  // in RosterList.scss/ControlBar.scss.
   box-shadow: 0 8px 24px rgba(16, 24, 40, 0.08);
   max-height: 320px;
   overflow-y: auto;
@@ -63,7 +64,7 @@
 .project-search__empty {
   padding: $spacing-md;
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   text-align: center;
 }
 
@@ -82,7 +83,7 @@
 
   &:hover,
   &--highlighted {
-    background: $assign-surface-bg;
+    background: var(--gt-fill-hover);
   }
 
   &--active {
@@ -94,7 +95,7 @@
     }
 
     .project-search__item-name {
-      color: $primary-color;
+      color: var(--gt-primary-text);
     }
   }
 }
@@ -107,12 +108,12 @@
 .project-search__item-name {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .project-search__item-sponsor {
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
 }
 
 .project-search__item-meta {
@@ -128,7 +129,7 @@
   gap: 4px;
   font-size: $font-size-sm;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .project-search__star {
@@ -138,7 +139,7 @@
 
 .project-search__seats {
   font-size: $font-size-sm;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   min-width: 32px;
   text-align: right;
 }

@@ -54,7 +54,7 @@
     padding: var(--gt-space-xs) var(--gt-space-sm);
     border: 1px solid var(--gt-border);
     border-radius: var(--gt-radius-sm);
-    background: var(--gt-gray-0);
+    background: var(--gt-surface-raised);
     color: var(--gt-text-secondary);
     font: inherit;
     font-size: var(--gt-text-caption);
@@ -64,7 +64,7 @@
     &:hover,
     &--copied {
       border-color: var(--gt-primary);
-      color: var(--gt-primary);
+      color: var(--gt-primary-text);
       background: var(--gt-primary-soft);
     }
 
@@ -147,8 +147,8 @@
     cursor: pointer;
 
     &:hover {
-      color: var(--gt-primary);
-      background: var(--gt-surface-muted);
+      color: var(--gt-primary-text);
+      background: var(--gt-fill-hover);
     }
 
     &:focus-visible {

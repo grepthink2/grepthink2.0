@@ -4,7 +4,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: $background;
+  background: var(--gt-canvas);
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   padding: 10px $spacing-lg;
@@ -15,12 +15,12 @@
   flex: 1;
   max-width: 80px;
   height: 1px;
-  background-color: $border-color;
+  background-color: var(--gt-border);
   margin: 0 $spacing-xs;
   @include gt-transition(background-color);
 
   &--complete {
-    background-color: $primary-color;
+    background-color: var(--gt-primary);
   }
 }
 
@@ -37,7 +37,7 @@
 
   &--active {
     .tsrs-stepper__label {
-      color: $primary-color;
+      color: var(--gt-primary-text);
       font-weight: $font-weight-semibold;
     }
   }
@@ -50,31 +50,31 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background-color: $white;
-  color: $text-tertiary;
+  background-color: var(--gt-surface-raised);
+  color: var(--gt-text-tertiary);
   @include gt-transition(background-color, color);
 
   &--active {
-    background-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    color: var(--gt-on-primary);
   }
 
   &--completed {
-    background-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    color: var(--gt-on-primary);
   }
 }
 
 .tsrs-stepper__label {
   font-size: 0.8125rem;
   font-weight: $font-weight-medium;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   letter-spacing: 0.04em;
   white-space: nowrap;
   @include gt-transition(color);
 }
 
 .tsrs-stepper__step--completed .tsrs-stepper__label {
-  color: $primary-color;
+  color: var(--gt-primary-text);
   font-weight: $font-weight-semibold;
 }

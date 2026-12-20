@@ -2,13 +2,12 @@ import React, { useMemo } from 'react';
 import { PieChart, Pie, Cell, Tooltip } from 'recharts';
 import '@features/app/components/Roster/PieCharts.scss';
 
-// Chart palette (Recharts `Cell` fills) predates the --gt-* design-token
-// system. Some values happen to match a --gt-* token exactly; others don't.
-// Left as raw hex rather than churned as a side effect of wiring the adherence
-// lint.
-const IN_PROJECT_COLOR = '#018156';
-const REGISTERED_NO_PROJECT_COLOR = '#F59E0B';
-const NOT_REGISTERED_COLOR = '#DADADA';
+// Chart palette: token strings, so the slices (Recharts `Cell` fills, an SVG
+// `fill`) and the legend and tooltip dots follow the theme. Nothing here parses
+// the colour in script.
+const IN_PROJECT_COLOR = 'var(--gt-chart-1)';
+const REGISTERED_NO_PROJECT_COLOR = 'var(--gt-chart-4)';
+const NOT_REGISTERED_COLOR = 'var(--gt-chart-context)';
 
 interface ChartEntry {
   name: string;
@@ -87,7 +86,16 @@ const ProjectMembershipChart: React.FC<ProjectMembershipChartProps> = ({
 
       <div className="pie-charts__chart-wrapper">
         <PieChart width={200} height={200}>
-          <Pie data={chartData} cx={100} cy={100} outerRadius={90} dataKey="value" labelLine={false}>
+          {/* The gaps between slices are the card's own colour; Recharts draws them white otherwise. */}
+          <Pie
+            data={chartData}
+            cx={100}
+            cy={100}
+            outerRadius={90}
+            dataKey="value"
+            labelLine={false}
+            stroke="var(--gt-surface)"
+          >
             {chartData.map((entry, idx) => (
               <Cell key={idx} fill={entry.color} />
             ))}

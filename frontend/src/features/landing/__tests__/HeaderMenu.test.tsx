@@ -71,12 +71,12 @@ describe('HeaderMenu', () => {
     expect(button().querySelector('.gt-new-dot')).toBeNull();
   });
 
-  it('opens on the first row, with Features, What\'s new and Contact, and warms the feed', async () => {
+  it('opens on the first row, with Features, Projects, What\'s new and Contact, and warms the feed', async () => {
     renderMenu();
     await userEvent.click(button());
     expect(button()).toHaveAttribute('aria-expanded', 'true');
     const rows = within(menu()!).getAllByRole('menuitem').map((el) => el.textContent);
-    expect(rows).toEqual(['Features', "What's new", 'Contact']);
+    expect(rows).toEqual(['Features', 'Projects', "What's new", 'Contact']);
     expect(row('Features')).toHaveFocus();
     expect(row("What's new")).toHaveAccessibleDescription('New release notes');
     expect(mocks.preload).toHaveBeenCalledTimes(1);
@@ -90,6 +90,8 @@ describe('HeaderMenu', () => {
     expect(button()).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(row('Features')).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(row('Projects')).toHaveFocus();
     await user.keyboard('{ArrowDown}');
     expect(row("What's new")).toHaveFocus();
     await user.keyboard('{End}');
@@ -123,6 +125,14 @@ describe('HeaderMenu', () => {
     await user.tab({ shift: true });
     await user.tab({ shift: true });
     await waitFor(() => expect(menu()).not.toBeInTheDocument());
+  });
+
+  it('Projects goes to the showcase and closes the menu', async () => {
+    renderMenu();
+    await userEvent.click(button());
+    await userEvent.click(row('Projects'));
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/projects$/);
+    expect(menu()).not.toBeInTheDocument();
   });
 
   it('Contact goes to the contact page and closes the menu', async () => {

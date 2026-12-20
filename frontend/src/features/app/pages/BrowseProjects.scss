@@ -12,7 +12,7 @@
   align-items: center;
   justify-content: center;
   min-height: 40vh;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
   font-size: $font-size-base;
 
   p {
@@ -31,7 +31,7 @@
   margin: 0;
   font-size: 1.125rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .browse-projects__empty-text {
@@ -46,8 +46,8 @@
   justify-content: center;
   margin-top: $spacing-sm;
   padding: 10px 20px;
-  background-color: $primary-color;
-  color: $white;
+  background-color: var(--gt-primary);
+  color: var(--gt-on-primary);
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
   text-decoration: none;
@@ -57,7 +57,7 @@
   &:hover,
   &:visited,
   &:active {
-    color: $white;
+    color: var(--gt-on-primary);
   }
 
   &:hover {
@@ -84,7 +84,7 @@
 .browse-projects__title {
   font-size: 1.1rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
   margin: 0;
 }
 
@@ -95,8 +95,8 @@
   min-width: 26px;
   height: 26px;
   padding: 0 7px;
-  background-color: $primary-color;
-  color: $white;
+  background-color: var(--gt-primary);
+  color: var(--gt-on-primary);
   border-radius: 13px;
   font-size: 0.8rem;
   font-weight: $font-weight-semibold;

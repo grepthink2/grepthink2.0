@@ -100,7 +100,7 @@ describe('BreakdownTable', () => {
     // A figure column's header sits right, over its figures.
     expect(rule('.gt-table--breakdown .gt-table thead th.gt-table__num').getPropertyValue('text-align')).toBe('right');
     expect(rule('.gt-table--breakdown .gt-table__sort').getPropertyValue('text-transform')).toBe('inherit');
-    expect(rule('.gt-table--breakdown .gt-table__sort--active .gt-table__sort-icon').getPropertyValue('color')).toBe('var(--gt-primary)');
+    expect(rule('.gt-table--breakdown .gt-table__sort--active .gt-table__sort-icon').getPropertyValue('color')).toBe('var(--gt-primary-text)');
     expect(rule('.gt-table--breakdown .gt-table-wrapper').getPropertyValue('max-height')).toBe('520px');
     // The pieces the look names: a missing figure is tertiary, and View is the design's small link.
     expect(screen.getByText('CSE 115B').closest('tr')!.querySelector('.gt-table__null')).toHaveTextContent('—');

@@ -1,0 +1,217 @@
+@use '@styles/index.scss' as *;
+@use '@features/landing/landing-tokens' as *;
+
+.showcase {
+  min-height: 100vh;
+  background: $white;
+  font-family: $primary-font;
+  color: $text-primary;
+  overflow-x: clip;
+
+  &__intro {
+    // Clear the fixed header, then breathe.
+    padding: clamp(132px, 16vh, 180px) $spacing-lg clamp(48px, 7vw, 72px);
+    background: $mkt-hero-wash, $background;
+    text-align: center;
+  }
+
+  &__eyebrow {
+    display: inline-block;
+    margin-bottom: $spacing-md;
+    padding: 6px 14px;
+    border-radius: var(--gt-radius-pill);
+    background: $mkt-eyebrow-bg;
+    color: $mkt-eyebrow-text;
+    font-size: $font-size-sm;
+    font-weight: $font-weight-semibold;
+    letter-spacing: $mkt-tracking-caps;
+    text-transform: uppercase;
+  }
+
+  &__title {
+    max-width: $mkt-hero-copy-max;
+    margin: 0 auto $spacing-md;
+    font-size: $mkt-h2;
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: $mkt-tracking-display;
+    color: $mkt-ink;
+  }
+
+  &__title-accent {
+    background: $mkt-accent-gradient;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  &__lead {
+    max-width: 680px;
+    margin: 0 auto;
+    font-size: $mkt-band-lead;
+    line-height: 1.6;
+    color: $text-tertiary;
+  }
+
+  &__gallery {
+    max-width: $mkt-content-max;
+    margin: 0 auto;
+    padding: clamp(32px, 5vw, 56px) $spacing-lg clamp(56px, 8vw, 96px);
+  }
+
+  &__controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-md;
+    margin-bottom: $spacing-lg;
+  }
+
+  &__tabs {
+    flex: 0 1 440px;
+    min-width: 0;
+  }
+
+  &__institution {
+    flex: none;
+    width: auto;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: $spacing-lg;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__empty {
+    margin: 0;
+    padding: $spacing-xxl 0;
+    text-align: center;
+    font-size: $font-size-base;
+    color: $text-tertiary;
+  }
+
+  &__note {
+    max-width: $mkt-hero-copy-max;
+    margin: 0 auto;
+    padding: 0 $spacing-lg clamp(48px, 6vw, 72px);
+    text-align: center;
+    font-size: $font-size-sm;
+    line-height: 1.6;
+    color: $text-tertiary;
+  }
+}
+
+.showcase-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--gt-border);
+  border-radius: var(--gt-radius-md);
+  background: var(--gt-surface);
+  box-shadow: var(--gt-shadow-hairline);
+  color: var(--gt-text-primary);
+  text-decoration: none;
+  transition:
+    transform $transition-fast,
+    box-shadow $transition-fast;
+
+  &:hover {
+    transform: translateY($mkt-lift-lg);
+    box-shadow: var(--gt-shadow-hover);
+    color: var(--gt-text-primary);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--gt-focus-ring);
+  }
+
+  &__image {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    border-bottom: 1px solid var(--gt-border);
+    background: var(--gt-surface-sunken);
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-sm;
+    padding: $spacing-md;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: $font-size-large;
+    font-weight: $font-weight-semibold;
+    line-height: 1.35;
+    color: $text-dark;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-sm;
+    margin: 0;
+    font-size: var(--gt-text-caption);
+    color: var(--gt-text-tertiary);
+  }
+
+  &__tagline {
+    margin: 0;
+    font-size: var(--gt-text-body);
+    line-height: 1.55;
+    color: var(--gt-text-secondary);
+  }
+}
+
+@media (max-width: 1023px) {
+  .showcase__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .showcase__gallery {
+    padding-inline: $spacing-md;
+  }
+
+  // The select moves to its own line above the tabs.
+  .showcase__controls {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+
+  .showcase__tabs {
+    flex: none;
+    width: 100%;
+
+    // Both labels and their counts fit a 375px screen.
+    .gt-tabs__tab {
+      padding-inline: 6px;
+      font-size: $font-size-sm;
+    }
+  }
+
+  .showcase__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .showcase-card {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
+  }
+}

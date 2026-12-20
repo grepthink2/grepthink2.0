@@ -62,7 +62,7 @@
     margin: 0;
     font-size: 1.25rem;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     font-family: $primary-font;
   }
 
@@ -73,14 +73,14 @@
     padding: $spacing-xs;
     border: none;
     background: transparent;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     cursor: pointer;
     border-radius: $border-radius-sm;
     @include gt-transition(background-color, color);
 
     &:hover {
-      background-color: var(--gt-gray-200);
-      color: $text-primary;
+      background-color: var(--gt-border-subtle); // a step off the canvas dialog: gray-200 in light
+      color: var(--gt-text-primary);
     }
   }
 
@@ -88,7 +88,7 @@
     margin: 0;
     padding: 0 $spacing-lg $spacing-md;
     font-size: 0.9375rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     font-family: $primary-font;
   }
 
@@ -120,7 +120,7 @@
     margin: 0;
     font-size: 0.875rem;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     font-family: $primary-font;
   }
 
@@ -128,14 +128,14 @@
   .gt-field__label {
     font-size: 0.875rem;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     font-family: $primary-font;
   }
 
   &__hint {
     margin: 0;
     font-size: 0.8125rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     line-height: 1.45;
     font-family: $primary-font;
 
@@ -155,7 +155,7 @@
     // The fields' labels sit under "Sprints", a step quieter than it.
     .gt-field__label {
       font-weight: $font-weight-medium;
-      color: $text-secondary;
+      color: var(--gt-text-secondary);
     }
   }
 
@@ -172,9 +172,9 @@
     display: inline-flex;
     align-self: flex-start;
     padding: 3px;
-    background-color: $white;
+    background-color: var(--gt-surface);
     border-radius: 999px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     gap: 2px;
   }
 
@@ -185,14 +185,14 @@
     font-size: 0.8125rem;
     font-weight: $font-weight-medium;
     font-family: $primary-font;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     background: transparent;
     cursor: pointer;
     @include gt-transition(background-color, color);
 
     &.active {
-      background-color: $primary-color;
-      color: $white;
+      background-color: var(--gt-primary);
+      color: var(--gt-on-primary);
     }
 
   }
@@ -203,10 +203,10 @@
     gap: $spacing-sm;
     align-self: flex-start;
     padding: 10px 16px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
-    background: $white;
-    color: $text-primary;
+    background: var(--gt-surface);
+    color: var(--gt-text-primary);
     font-size: 0.875rem;
     font-weight: $font-weight-medium;
     font-family: $primary-font;
@@ -214,9 +214,9 @@
     @include gt-transition(background-color, border-color);
 
     &:hover:not(:disabled) {
-      background: $background;
-      border-color: $primary-color;
-      color: $primary-color;
+      background: var(--gt-fill-quiet);
+      border-color: var(--gt-primary);
+      color: var(--gt-primary-text);
     }
 
     &:disabled {
@@ -237,24 +237,24 @@
   &__input {
     width: 100%;
     padding: 10px 14px;
-    background-color: $white;
-    border: 1px solid $border-color;
+    background-color: var(--gt-surface);
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: 0.875rem;
     font-family: $primary-font;
-    color: $text-primary;
+    color: var(--gt-text-primary);
 
     &::placeholder {
-      color: $text-secondary;
+      color: var(--gt-text-secondary);
     }
 
     &:focus {
       outline: none;
-      border-color: $accent-color;
+      border-color: var(--gt-accent);
     }
 
     &[aria-invalid='true'] {
-      border-color: var(--gt-error);
+      border-color: var(--gt-error-icon);
     }
   }
 
@@ -272,7 +272,7 @@
 
   &__link-notice {
     font-size: 0.8125rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     font-family: $primary-font;
   }
 
@@ -280,7 +280,7 @@
     padding: 0;
     border: none;
     background: none;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     font-size: 0.875rem;
     font-weight: $font-weight-medium;
     font-family: $primary-font;
@@ -303,13 +303,11 @@
     gap: $spacing-sm;
     align-self: flex-start;
     padding: 10px 16px;
-    // border/bg/hover-bg/hover-border form a deliberate Tailwind-red ramp
-    // (red-200/red-50/red-100/red-300) with a resting->hover progression;
-    // our single --gt-error/--gt-error-soft pair can't represent that
-    // without erasing the hover distinction, so left as raw hex.
-    border: 1px solid #fecaca;
+    // Hovering mixes more red into the same fill and border, so the step from
+    // resting to hover shows in both themes.
+    border: 1px solid color-mix(in srgb, var(--gt-error) 25%, transparent);
     border-radius: $border-radius-sm;
-    background: #fef2f2;
+    background: var(--gt-error-soft);
     color: var(--gt-error-text);
     font-size: 0.875rem;
     font-weight: $font-weight-medium;
@@ -318,8 +316,8 @@
     @include gt-transition(background-color, border-color);
 
     &:hover {
-      background: #fee2e2;
-      border-color: #fca5a5;
+      background: color-mix(in srgb, var(--gt-error) 14%, var(--gt-error-soft));
+      border-color: color-mix(in srgb, var(--gt-error) 45%, transparent);
     }
 
   }

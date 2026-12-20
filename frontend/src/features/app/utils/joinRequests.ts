@@ -34,18 +34,16 @@ export function displayNameFromEmail(email: string | undefined): string {
     .join(' ');
 }
 
-// Predates the --gt-* design-token system: the no-email fallback below
-// happens to match --gt-primary but is a literal left over from before the
-// token sweep (this function otherwise returns a computed `hsl(...)` string,
-// not a token reference). Left as raw hex rather than churned as a side effect
-// of wiring the adherence lint.
+// An avatar fill under white initials, for an inline backgroundColor. With no
+// email it is the first avatar fill, which is the same green in both themes;
+// otherwise a computed `hsl(...)` dark enough for white initials in both.
 export function avatarBgFromEmail(email: string | undefined): string {
-  if (!email) return '#018156';
+  if (!email) return 'var(--gt-avatar-1)';
   let h = 0;
   for (let i = 0; i < email.length; i += 1) {
     h = (h + email.charCodeAt(i) * (i + 1)) % 360;
   }
-  return `hsl(${h} 42% 40%)`;
+  return `hsl(${h} 42% 33%)`;
 }
 
 export function formatRequestedMeta(iso: string | undefined): string | null {

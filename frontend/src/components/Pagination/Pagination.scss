@@ -30,11 +30,11 @@
   transition: background-color var(--gt-transition-fast), color var(--gt-transition-fast);
 }
 .gt-pagination__nav:hover:not(:disabled),
-.gt-pagination__page:hover:not(.gt-pagination__page--active) { background-color: var(--gt-gray-100); color: var(--gt-text-primary); }
+.gt-pagination__page:hover:not(.gt-pagination__page--active) { background-color: var(--gt-fill-quiet); color: var(--gt-text-primary); }
 .gt-pagination__nav:focus-visible,
 .gt-pagination__page:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
 .gt-pagination__nav:disabled { opacity: 0.4; cursor: not-allowed; }
-.gt-pagination__page--active { background-color: var(--gt-primary); color: var(--gt-gray-0); cursor: default; }
+.gt-pagination__page--active { background-color: var(--gt-primary); color: var(--gt-on-primary); cursor: default; }
 .gt-pagination__ellipsis { color: var(--gt-text-tertiary); padding: 0 4px; font-size: 0.8125rem; }
 
 /* ── Phones (< 768px) ───────────────────────────────────── */

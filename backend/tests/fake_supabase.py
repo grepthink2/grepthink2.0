@@ -213,7 +213,7 @@ def _compare(cell: Any, op: str, val: Any) -> bool:
     if op == "not.is":
         return not _compare(cell, "is", val)
     if op == "ilike":
-        pattern = "^" + re.escape(str(val or "")).replace("%", ".*").replace("\\%", ".*") + "$"
+        pattern = "^" + re.escape(str(val or "")).replace("%", ".*") + "$"
         return re.match(pattern, str(cell or ""), re.I) is not None
     if op in {"lt", "lte", "gt", "gte"}:
         if cell is None:
@@ -600,6 +600,16 @@ class FakeSupabase:
 
     def rows(self, name: str) -> list[dict]:
         return self.store.setdefault(name, [])
+
+    def trace(self) -> list[str]:
+        return [f"{query['table']}:{query['op']}" for query in self.queries]
+
+    def writes(self) -> list[dict]:
+        return [
+            query
+            for query in self.queries
+            if query["op"] in {"insert", "update", "upsert", "delete"}
+        ]
 
     def reset_counter(self) -> None:
         self.executes = 0

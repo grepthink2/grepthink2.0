@@ -50,6 +50,9 @@ const TeamTab: React.FC<TeamTabProps> = ({
               onChange={(e) => onProductOwnerChange(e.target.value || null)}
               aria-label="Select Product Owner"
             >
+              {/* A team may have no Product Owner: without this option the browser would show the
+                  first member as holding the role, and choosing them would change nothing. */}
+              <option value="">— Unassigned —</option>
               {memberOptions.map((m) => (
                 <option key={m.userId} value={m.userId} disabled={m.userId === scrumMasterId}>
                   {m.displayName}

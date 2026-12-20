@@ -11,15 +11,15 @@
 }
 .gt-tag--removable { padding-right: 3px; }
 .gt-tag__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gt-tag--neutral { background-color: var(--gt-gray-100); color: var(--gt-text-secondary); }
-.gt-tag--green   { background-color: var(--gt-green-50); color: var(--gt-green-700); }
+.gt-tag--neutral { background-color: var(--gt-fill-quiet); color: var(--gt-text-secondary); }
+.gt-tag--green   { background-color: var(--gt-primary-soft); color: var(--gt-success-text); }
 .gt-tag--blue    { background-color: var(--gt-info-soft); color: var(--gt-info-text); }
 .gt-tag__remove {
   position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
   width: 18px; height: 18px; padding: 0; border: none; border-radius: 4px; background: transparent; font: inherit; color: inherit; cursor: pointer; opacity: 0.7;
   transition: opacity var(--gt-transition-fast), background-color var(--gt-transition-fast);
 }
-.gt-tag__remove:hover { opacity: 1; background: rgba(0, 0, 0, 0.08); }
+.gt-tag__remove:hover { opacity: 1; background: rgba(0, 0, 0, 0.08); } /* theme-constant: a faint black wash on any chip; the × going to full opacity carries the hover where the wash barely shows */
 .gt-tag__remove:focus-visible { outline: none; opacity: 1; box-shadow: var(--gt-focus-ring-tight); }
 
 /* ── Phones (< 768px) ───────────────────────────────────── */

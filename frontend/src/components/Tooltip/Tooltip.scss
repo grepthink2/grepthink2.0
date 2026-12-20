@@ -8,7 +8,7 @@
 .gt-tooltip__trigger:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); }
 .gt-tooltip__bubble {
   position: absolute; z-index: var(--gt-z-tooltip); padding: 5px 10px; border-radius: var(--gt-radius-sm);
-  background: var(--gt-gray-900); color: var(--gt-text-inverse); font-family: var(--gt-font-sans); font-size: var(--gt-text-caption); font-weight: var(--gt-weight-regular);
+  background: var(--gt-surface-inverse); color: var(--gt-text-inverse); font-family: var(--gt-font-sans); font-size: var(--gt-text-caption); font-weight: var(--gt-weight-regular);
   line-height: var(--gt-leading-snug); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--gt-transition-fast);
 }
 .gt-tooltip:hover .gt-tooltip__bubble, .gt-tooltip__trigger:focus-visible + .gt-tooltip__bubble, .gt-tooltip:has(:focus-visible) .gt-tooltip__bubble { opacity: 1; }

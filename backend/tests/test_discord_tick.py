@@ -3,8 +3,6 @@ email producers can stop the other."""
 
 from __future__ import annotations
 
-from datetime import datetime
-
 import httpx
 import pytest
 
@@ -16,22 +14,9 @@ from app.outbox import controller as outbox
 from app.outbox import producing
 from tests.discord_support import CLASS, NOW, P1, SLOT, Discord, connection, post
 from tests.fake_supabase import FakeSupabase
-from tests.outbox_support import claim_function
+from tests.outbox_support import Clock, claim_function
 
 NOW_UTC = NOW
-
-
-class _Clock:
-    """What the outbox reads as the time (``tests.outbox_support.Clock``'s two methods)."""
-
-    def __init__(self):
-        self.mono = 1000.0
-
-    def now(self) -> datetime:
-        return NOW_UTC
-
-    def monotonic(self) -> float:
-        return self.mono
 
 
 @pytest.fixture(autouse=True)
@@ -52,8 +37,9 @@ def _settings(monkeypatch):
 
 
 @pytest.fixture
-def clock(monkeypatch) -> _Clock:
-    clock = _Clock()
+def clock(monkeypatch) -> Clock:
+    clock = Clock()
+    clock.wall = NOW_UTC
     monkeypatch.setattr(outbox, "_now", clock.now)
     monkeypatch.setattr(outbox, "_monotonic", clock.monotonic)
     return clock
@@ -220,16 +206,11 @@ def test_forgetting_runs_lets_the_next_tick_plan(db, clock, discord, monkeypatch
 
 
 def test_over_successive_ticks_every_class_is_planned_and_then_posted(
-    db, clock, discord, monkeypatch
+    db, clock, discord, monkeypatch, fixed_school
 ):
     # Three classes, and a clock that leaves each planning run time for one. No stand-ins.
-    from app.institutions import controller as institutions
-
-    school = "00000000-0000-4000-8000-0000000000e8"
-    row = {"id": school, "name": "Test U", "timezone": "Etc/GMT+8", "email_domains": []}
-    monkeypatch.setattr(institutions, "_cache", (float("inf"), [row]))
     term = {
-        "institution_id": school,
+        "institution_id": fixed_school["id"],
         "created_by": "x",
         "term": "fall",
         "start_date": "2026-09-28",
@@ -346,26 +327,18 @@ def test_tick_does_nothing_with_the_setting_off(db, clock, discord, monkeypatch,
     assert db.rows("discord_posts")[0]["status"] == "pending"
 
 
-def test_a_planning_failure_does_not_stop_delivery(db, clock, discord, monkeypatch, caplog):
-    def broken(*_args, **_kwargs):
-        raise ValueError("a bug in the planner")
-
-    monkeypatch.setattr(reminders, "plan_due", broken)
-    db.rows("discord_posts").append(post())
-
-    assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 1}
-    assert any("planning failed" in r.getMessage() for r in caplog.records)
-
-
 @pytest.mark.parametrize(
     "error",
     [
         DatabaseError(operation="read", target="discord_connections", pg_code="42501"),
         DatabaseError(operation="read", target="classes", pg_code="57014"),
         RuntimeError("anything else"),
+        pytest.param(ValueError("a bug in the planner"), id="value-error"),
     ],
 )
-def test_no_planning_failure_of_any_kind_stops_delivery(db, clock, discord, monkeypatch, error):
+def test_no_planning_failure_of_any_kind_stops_delivery(
+    db, clock, discord, monkeypatch, caplog, error
+):
     def broken(*_args, **_kwargs):
         raise error
 
@@ -374,6 +347,7 @@ def test_no_planning_failure_of_any_kind_stops_delivery(db, clock, discord, monk
 
     assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 1}
     assert db.rows("discord_posts")[0]["status"] == "sent"
+    assert any("planning failed" in record.getMessage() for record in caplog.records)
 
 
 @pytest.mark.parametrize(
@@ -504,15 +478,10 @@ def test_with_discord_off_a_dispatch_run_reads_nothing_of_it(db, clock, monkeypa
     assert all(not q["table"].startswith("discord") for q in db.queries)
 
 
-def test_a_real_plan_and_delivery_post_one_message(db, clock, discord, monkeypatch):
+def test_a_real_plan_and_delivery_post_one_message(db, clock, discord, fixed_school):
     # No stand-ins: the planner reads the schedule, queues the hour-before row, and it is posted.
-    from app.institutions import controller as institutions
-
-    school = "00000000-0000-4000-8000-0000000000e8"
-    row = {"id": school, "name": "Test U", "timezone": "Etc/GMT+8", "email_domains": []}
-    monkeypatch.setattr(institutions, "_cache", (float("inf"), [row]))
     db.rows("classes")[0].update(
-        institution_id=school,
+        institution_id=fixed_school["id"],
         created_by="x",
         term="fall",
         start_date="2026-09-28",

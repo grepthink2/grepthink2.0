@@ -3,7 +3,7 @@
 .ta-review {
   padding: $spacing-lg;
   font-family: $primary-font;
-  color: $text-secondary;
+  color: var(--gt-text-secondary);
 
   &__empty {
     text-align: center;
@@ -12,7 +12,7 @@
     h2 {
       margin-bottom: $spacing-sm;
       font-weight: $font-weight-semibold;
-      color: $text-primary;
+      color: var(--gt-text-primary);
     }
   }
 
@@ -26,19 +26,19 @@
       margin: 0 0 $spacing-xs;
       font-size: $font-size-header;
       font-weight: $font-weight-semibold;
-      color: $text-primary;
+      color: var(--gt-text-primary);
     }
 
     p {
       margin: 0;
       font-size: $font-size-base;
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
   }
 
   &__hint {
     font-size: $font-size-base;
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__controls {
@@ -52,17 +52,17 @@
   &__control-label {
     font-size: $font-size-sm;
     font-weight: $font-weight-medium;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__select {
     padding: 8px $spacing-md;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-family: $primary-font;
     font-size: $font-size-base;
-    color: $text-primary;
-    background: $white;
+    color: var(--gt-text-primary);
+    background: var(--gt-surface);
   }
 
   // The chosen assignment's deadline and late window, with "Accept late submissions…" beside it.
@@ -77,10 +77,10 @@
   &__window {
     margin: 0;
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__campus {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 }

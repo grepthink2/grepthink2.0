@@ -106,7 +106,8 @@ describe('Card', () => {
       .toBe('var(--gt-focus-ring)');
     const linkFocus = cssRules('.gt-card__link:focus-visible');
     expect(linkFocus.map((s) => s.getPropertyValue('box-shadow'))).toContain('none');
-    expect(cssRules('.gt-card--interactive:hover')[0].getPropertyValue('box-shadow')).toBe('var(--gt-shadow-hover)');
+    expect(cssRules('.gt-card--interactive:hover')[0].getPropertyValue('box-shadow'))
+      .toBe('var(--gt-shadow-edge), var(--gt-shadow-hover)');
   });
 
   it('an interactive card is a button, pressed while selected', async () => {

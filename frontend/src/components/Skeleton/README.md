@@ -37,3 +37,9 @@ A feature's list table while it loads: the title, the real column headers and sh
 ```
 
 - `block`: the feature's BEM root. `title`, `headers`, `rows` (default 8) and `cellWidths` (each column's bar, default 70%).
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

@@ -33,3 +33,9 @@ It opens on a click, Enter or Space, as a non-modal panel; Esc or a press outsid
 - Do put one beside a disabled control to say why it is disabled: a disabled control cannot take focus, so a `title` on it is never read.
 - Do use a Tooltip, not this, for a short label naming an icon.
 - Don't put a form or a list of actions in it: that is a Popover or a Menu.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

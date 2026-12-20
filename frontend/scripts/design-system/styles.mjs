@@ -1,7 +1,7 @@
 /**
  * The design-system stylesheet (`components/bundle.css`), in this order:
  *
- * 1. The token stylesheets' `:root` blocks, less the custom properties tokens.json carries (the
+ * 1. The token stylesheets' root and theme blocks, less the custom properties tokens.json carries (the
  *    page declares those from tokens.json), so a token the format cannot hold is still declared.
  * 2. A base layer scoped to the kit's own elements, standing in for what the app's index.css gives
  *    every element: the border-box sizing on kit elements and everything inside them, and the root
@@ -165,15 +165,28 @@ function lineOf(text, start, end) {
 
 const isRootRule = (block) => block.prelude === ':root';
 
+/** The scope of a token block, if its selectors belong to the token layer. */
+export function tokenScope(prelude) {
+  switch (prelude.replace(/\s+/g, '').replaceAll("'", '"')) {
+    case ':root':
+    case ':root,[data-theme]':
+      return 'shared';
+    case ':root,[data-theme="light"]':
+      return 'light';
+    case '[data-theme="dark"]':
+      return 'dark';
+  }
+}
+
 /**
- * Removes the declarations of `names` (custom property names without `--`) from the `:root`
- * rules, with their trailing comments; a `:root` rule left with no declaration goes, with its line.
+ * Removes the declarations of `names` (custom property names without `--`) from token rules,
+ * with their trailing comments. A rule left with no declaration goes, with its line.
  * @param {string} css
  * @param {Set<string>} names
  */
 export function stripTokenDeclarations(css, names) {
   let out = css;
-  for (const block of topLevelBlocks(css).filter(isRootRule).reverse()) {
+  for (const block of topLevelBlocks(css).filter((rule) => tokenScope(rule.prelude)).reverse()) {
     const body = out.slice(block.open + 1, block.close);
     const declarations = declarationsOf(body);
     const removed = declarations.filter((d) => d.property.startsWith('--') && names.has(d.property.slice(2)));

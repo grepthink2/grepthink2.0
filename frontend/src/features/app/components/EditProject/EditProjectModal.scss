@@ -1,8 +1,7 @@
 @use '@styles/index.scss' as *;
 
-// The owner role-icon/role-badge amber (#f59e0b, #b45309) further down
-// predates the --gt-* design-token system; left as raw hex rather than churned as
-// a side effect of wiring the adherence lint.
+// The owner role icon's amber (#f59e0b) further down predates the --gt-*
+// design-token system; it is left as raw hex.
 
 // The sheet, header, ×, body scrolling and footer chrome are the shared Modal's (components/Modal), and
 // the tab strip in its header is the shared Tabs (components/Tabs); `.edit-project` is this feature's
@@ -20,13 +19,13 @@
   &__section-title {
     font-size: 0.875rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     margin: 0 0 $spacing-sm 0;
   }
 
   &__section-hint {
     font-size: 0.8125rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     margin: 0 0 $spacing-md 0;
   }
 
@@ -39,30 +38,30 @@
   &__input {
     width: 100%;
     padding: 0.625rem $spacing-md;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: $font-size-base;
     font-family: inherit;
-    color: $text-primary;
-    background: $white;
+    color: var(--gt-text-primary);
+    background: var(--gt-surface);
     transition: border-color $transition-fast, box-shadow $transition-fast;
     box-sizing: border-box;
 
     &::placeholder {
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
 
     &:focus {
       outline: none;
-      border-color: $primary-color;
-      box-shadow: 0 0 0 3px rgba($primary-color, 0.12);
+      border-color: var(--gt-primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--gt-primary) 12%, transparent);
     }
 
     &--error {
-      border-color: $error-color;
+      border-color: var(--gt-error-icon);
 
       &:focus {
-        box-shadow: 0 0 0 3px rgba($error-color, 0.12);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--gt-error) 12%, transparent);
       }
     }
 
@@ -74,31 +73,31 @@
   &__textarea {
     width: 100%;
     padding: 0.625rem $spacing-md;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: $font-size-base;
     font-family: inherit;
-    color: $text-primary;
-    background: $white;
+    color: var(--gt-text-primary);
+    background: var(--gt-surface);
     resize: vertical;
     transition: border-color $transition-fast, box-shadow $transition-fast;
     box-sizing: border-box;
     line-height: 1.5;
 
     &::placeholder {
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
     }
 
     &:focus {
       outline: none;
-      border-color: $primary-color;
-      box-shadow: 0 0 0 3px rgba($primary-color, 0.12);
+      border-color: var(--gt-primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--gt-primary) 12%, transparent);
     }
   }
 
   &__field-error {
     font-size: 0.8125rem;
-    color: $error-color;
+    color: var(--gt-error-text);
     margin: $spacing-xs 0 0;
   }
 
@@ -115,7 +114,7 @@
     padding: $spacing-sm 0;
 
     & + & {
-      border-top: 1px solid $border-color;
+      border-top: 1px solid var(--gt-border);
     }
   }
 
@@ -135,31 +134,31 @@
     }
 
     &--scrum {
-      color: $primary-color;
+      color: var(--gt-primary-text);
     }
   }
 
   &__role-name {
     font-size: 0.875rem;
     font-weight: 500;
-    color: $text-primary;
+    color: var(--gt-text-primary);
   }
 
   &__select {
     flex: 1;
     padding: 0.5rem $spacing-md;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-size: 0.875rem;
     font-family: inherit;
-    color: $text-primary;
-    background: $white;
+    color: var(--gt-text-primary);
+    background: var(--gt-surface);
     cursor: pointer;
     transition: border-color $transition-fast;
 
     &:focus {
       outline: none;
-      border-color: $primary-color;
+      border-color: var(--gt-primary);
     }
   }
 
@@ -183,8 +182,8 @@
     width: 64px;
     height: 64px;
     border-radius: 50%;
-    background: $background;
-    border: 2px solid $border-color;
+    background: var(--gt-canvas);
+    border: 2px solid var(--gt-border);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -199,7 +198,7 @@
   }
 
   &__logo-icon {
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
   }
 
   &__logo-actions {
@@ -224,18 +223,18 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: $primary-color;
+    color: var(--gt-primary-text);
 
     &:hover {
-      color: $primary-hover;
+      color: var(--gt-primary-text-hover);
     }
   }
 
   &__logo-remove {
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
 
     &:hover {
-      color: $text-primary;
+      color: var(--gt-text-primary);
     }
   }
 
@@ -248,13 +247,13 @@
     align-items: center;
     gap: $spacing-md;
     padding: $spacing-sm $spacing-md;
-    background: $white;
+    background: var(--gt-surface-raised);
     border-radius: $border-radius-sm;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     transition: border-color $transition-fast;
 
     &:hover {
-      border-color: darken($border-color, 8%);
+      border-color: var(--gt-border-strong);
     }
   }
 
@@ -262,8 +261,8 @@
     width: 38px;
     height: 38px;
     border-radius: 50%;
-    background: $primary-color;
-    color: white;
+    background: var(--gt-primary);
+    color: var(--gt-on-primary);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -283,7 +282,7 @@
   &__member-name {
     font-size: 0.9375rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -291,7 +290,7 @@
 
   &__member-email {
     font-size: 0.8125rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -310,13 +309,13 @@
     font-weight: 600;
 
     &--owner {
-      background: rgba(#f59e0b, 0.12);
-      color: #b45309;
+      background: var(--gt-warning-soft);
+      color: var(--gt-warning-text);
     }
 
     &--product-owner {
-      background: rgba($primary-color, 0.12);
-      color: $primary-hover;
+      background: color-mix(in srgb, var(--gt-primary) 12%, transparent);
+      color: var(--gt-primary-hover);
     }
   }
 
@@ -329,26 +328,26 @@
     font-size: 0.8125rem;
     font-weight: 500;
     border-radius: $border-radius-sm;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     cursor: pointer;
-    background: $white;
-    color: $text-secondary;
+    background: var(--gt-surface-raised);
+    color: var(--gt-text-secondary);
     transition: background-color $transition-fast, color $transition-fast, border-color $transition-fast;
     font-family: inherit;
     white-space: nowrap;
 
     &:hover {
-      background: $background;
-      color: $text-primary;
+      background: var(--gt-fill-quiet);
+      color: var(--gt-text-primary);
     }
 
     // "Give Admin" state — plain outline button, no special treatment needed
 
     // "Admin" (on) state
     &--on {
-      background: rgba($primary-color, 0.1);
-      color: $primary-hover;
-      border-color: rgba($primary-color, 0.3);
+      background: color-mix(in srgb, var(--gt-primary) 10%, transparent);
+      color: var(--gt-primary-hover);
+      border-color: color-mix(in srgb, var(--gt-primary) 30%, transparent);
 
       // Default view: show Shield + "Admin", hide "Remove Admin"
       .edit-project__toggle-default {
@@ -365,9 +364,9 @@
 
       // On hover: swap to XCircle + "Remove Admin" with red styling
       &:hover {
-        background: rgba($error-color, 0.08);
-        color: $error-color;
-        border-color: rgba($error-color, 0.3);
+        background: color-mix(in srgb, var(--gt-error) 8%, transparent);
+        color: var(--gt-error-text);
+        border-color: color-mix(in srgb, var(--gt-error) 30%, transparent);
 
         .edit-project__toggle-default {
           display: none;
@@ -383,7 +382,7 @@
   // ── Empty state ────────────────────────────────────
   &__empty {
     font-size: 0.875rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     padding: $spacing-md;
     text-align: center;
     margin: 0;

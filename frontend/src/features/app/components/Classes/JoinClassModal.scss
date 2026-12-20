@@ -15,7 +15,7 @@
 }
 
 .join-class-modal {
-  background: white;
+  background: var(--gt-surface-raised);
   border-radius: 12px;
   padding: 2rem;
   max-width: 500px;
@@ -29,7 +29,7 @@
     right: 1rem;
     background: transparent;
     border: none;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     cursor: pointer;
     padding: 0.25rem;
     border-radius: 4px;
@@ -39,7 +39,7 @@
     @include gt-transition(background-color);
 
     &:hover:not(:disabled) {
-      background-color: $background;
+      background-color: var(--gt-fill-quiet);
     }
 
     &:disabled {
@@ -58,14 +58,14 @@
   &__title {
     font-size: 1.75rem;
     font-weight: 600;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     margin: 0;
     font-family: $primary-font;
   }
 
   &__subtitle {
     font-size: 0.875rem;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     text-align: center;
     margin: 0;
     font-family: $primary-font;
@@ -77,7 +77,7 @@
     background-color: var(--gt-error-soft);
     border: 1px solid var(--gt-error);
     border-radius: 6px;
-    color: var(--gt-error);
+    color: var(--gt-error-text);
     font-size: $font-size-sm;
     text-align: center;
     font-family: $primary-font;
@@ -87,11 +87,9 @@
     width: 100%;
     padding: 0.75rem;
     background-color: var(--gt-success-soft);
-    // border/text are a generic Material green, not our brand green
-    // (--gt-success is #018156); visually distinct enough to be left as raw hex.
-    border: 1px solid #4caf50;
+    border: 1px solid color-mix(in srgb, var(--gt-success) 30%, transparent);
     border-radius: 6px;
-    color: #2e7d32;
+    color: var(--gt-success-text);
     font-size: $font-size-sm;
     text-align: center;
     font-weight: 500;
@@ -108,37 +106,37 @@
   &__code-input {
     width: 48px;
     height: 56px;
-    border: 2px solid $border-color;
+    border: 2px solid var(--gt-border);
     border-radius: 8px;
     text-align: center;
     font-size: 1.5rem;
     font-weight: 600;
     font-family: $primary-font;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     @include gt-transition(border-color, box-shadow);
-    background: white;
+    background: var(--gt-surface);
 
     &:focus {
       outline: none;
-      border-color: $primary-color;
+      border-color: var(--gt-primary);
       box-shadow: 0 0 0 3px var(--gt-primary-soft);
     }
 
     &:disabled {
-      background-color: $background;
+      background-color: var(--gt-canvas);
       cursor: not-allowed;
       opacity: 0.6;
     }
 
     &::placeholder {
-      color: $text-secondary;
+      color: var(--gt-text-secondary);
       opacity: 0.4;
     }
   }
 
   &__status {
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     font-family: $primary-font;
     margin: 0;
   }

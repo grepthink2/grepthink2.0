@@ -6,6 +6,8 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
+// The page's card: without it a reload, which does not pass through ForgotPassword, draws none.
+import './ForgotPassword.scss';
 import '@features/auth/components/VerifyEmail.scss';
 
 const VerifyResetPassword: React.FC = () => {

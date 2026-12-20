@@ -48,3 +48,9 @@ A busy button and a toggle:
 - Don't put a `title` on a disabled button to explain it.
 
 `buttonClassName({ variant, size, fullWidth, loading })` gives the classes a Button renders, for the rare element that cannot be a Button (a `<label>` that opens a file picker). That element sets `aria-pressed` and `disabled` itself.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

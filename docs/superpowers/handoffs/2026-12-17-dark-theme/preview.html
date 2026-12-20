@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="system" data-theme="light" data-tint="moss">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GrepThink dark theme: preview</title>
+<style>
+/* ───────── 1. Primitives: never change with the theme ───────── */
+:root {
+  --gt-green-50:#E6F4EF; --gt-green-100:#C2E5D8; --gt-green-200:#8FD0BB; --gt-green-300:#54B999; --gt-green-400:#1F9E77; --gt-green-500:#018156; --gt-green-600:#017049; --gt-green-700:#016547; --gt-green-800:#014A34; --gt-green-900:#013525;
+  --gt-blue-200:#A3C2FF; --gt-blue-300:#6D9BFF; --gt-blue-500:#2771FF; --gt-blue-600:#1B57D6; --gt-blue-700:#1543A8;
+  --gt-gray-0:#FFFFFF; --gt-gray-50:#FAFAFA; --gt-gray-100:#EEEEEE; --gt-gray-200:#E0E0E0; --gt-gray-300:#DADADA; --gt-gray-400:#BDBDBD; --gt-gray-500:#8A8A8A; --gt-gray-600:#616161; --gt-gray-700:#424242; --gt-gray-800:#303030; --gt-gray-900:#1C1C1C;
+  --gt-amber-700:#8A5200; --gt-gold:#FDC700; --gt-purple-600:#7D3C98; --gt-red-600:#DC2626; --gt-red-700:#B91C1C; --gt-amber-600:#B26A00;
+  /* new primitives */
+  --gt-night-50: #E3EAE6;
+  --gt-night-100: #BEC6C2;
+  --gt-night-200: #9EA7A3;
+  --gt-night-400: #79837E;
+  --gt-night-500: #515B56;
+  --gt-night-600: #3D4642;
+  --gt-night-700: #2F3834;
+  --gt-night-750: #242C28;
+  --gt-night-800: #1D2521;
+  --gt-night-850: #161E1A;
+  --gt-night-900: #0E1612;
+  --gt-night-950: #09100D;
+  --gt-red-300:#F98F87; --gt-amber-300:#F0BA59; --gt-amber-400:#E19B34; --gt-purple-300:#CC9CE1; --gt-purple-400:#B276CD;
+}
+/* The two other greens under comparison only re-colour the night ramp */
+[data-tint="land"]  {
+  --gt-night-50: #F4F7F5;
+  --gt-night-100: #B6C9C0;
+  --gt-night-200: #94ABA0;
+  --gt-night-400: #779084;
+  --gt-night-500: #4F675C;
+  --gt-night-600: #3C5348;
+  --gt-night-700: #2D443A;
+  --gt-night-750: #22382E;
+  --gt-night-800: #1A3127;
+  --gt-night-850: #14291F;
+  --gt-night-900: #0C1F18;
+  --gt-night-950: #031910;
+}
+[data-tint="slate"] {
+  --gt-night-50: #E5E9E7;
+  --gt-night-100: #C1C5C3;
+  --gt-night-200: #A1A6A4;
+  --gt-night-400: #7D827F;
+  --gt-night-500: #555957;
+  --gt-night-600: #404543;
+  --gt-night-700: #323734;
+  --gt-night-750: #272B29;
+  --gt-night-800: #202422;
+  --gt-night-850: #191D1B;
+  --gt-night-900: #111513;
+  --gt-night-950: #0C0F0E;
+}
+
+/* ───────── 2. Aliases, light (today's values; new names marked NEW) ───────── */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --gt-canvas: var(--gt-gray-100); --gt-surface: var(--gt-gray-0); --gt-surface-muted: var(--gt-gray-50); --gt-surface-sunken: var(--gt-gray-100);
+  --gt-surface-raised: var(--gt-gray-0);            /* NEW */
+  --gt-surface-inverse: var(--gt-gray-900);         /* NEW */
+  --gt-text-primary: var(--gt-gray-800); --gt-text-secondary: var(--gt-gray-700); --gt-text-tertiary: var(--gt-gray-600);
+  --gt-text-inverse: var(--gt-gray-0); --gt-text-link: var(--gt-blue-600);
+  --gt-on-fill: var(--gt-gray-0);                   /* NEW */
+  --gt-on-primary: var(--gt-gray-0);                /* NEW */
+  --gt-border: var(--gt-gray-300); --gt-border-strong: var(--gt-gray-400); --gt-border-subtle: var(--gt-gray-200);
+  --gt-border-control: #858585; --gt-border-control-hover: var(--gt-gray-600);
+  --gt-primary: var(--gt-green-500); --gt-primary-hover: var(--gt-green-700); --gt-primary-soft: var(--gt-green-50);
+  --gt-primary-text: var(--gt-green-500);           /* NEW */
+  --gt-accent: var(--gt-blue-500);
+  --gt-focus-ring-gap: var(--gt-gray-0);            /* NEW */
+  --gt-focus-ring-color: var(--gt-blue-500);        /* NEW */
+  --gt-scrim: rgba(0,0,0,.5);
+  --gt-success: var(--gt-green-500); --gt-success-soft: #E6F4EF; --gt-success-text: var(--gt-green-700);
+  --gt-warning: var(--gt-amber-600); --gt-warning-soft: #FEF3C7; --gt-warning-text: var(--gt-amber-700);
+  --gt-error: var(--gt-red-600); --gt-error-soft: #FDECEA; --gt-error-text: var(--gt-red-700);
+  --gt-error-hover: var(--gt-red-700);              /* NEW */
+  --gt-info: var(--gt-blue-500); --gt-info-soft: #EAF1FF; --gt-info-text: var(--gt-blue-700);
+  --gt-purple: var(--gt-purple-600); --gt-purple-soft: rgba(125,60,152,.12);
+  --gt-gold-soft: rgba(253,199,0,.18); --gt-gold-text: #8A6D00;
+  --gt-skeleton-base: var(--gt-gray-100);           /* NEW */
+  --gt-skeleton-shine: #F5F5F5;
+  --gt-chart-1: var(--gt-green-500); --gt-chart-2: var(--gt-blue-500); --gt-chart-3: var(--gt-purple-600); --gt-chart-4: var(--gt-amber-600);
+  --gt-chart-context: var(--gt-gray-400); --gt-chart-grid: var(--gt-gray-200); --gt-chart-axis: var(--gt-gray-400); --gt-chart-wash: rgba(1,129,86,.10);
+  --gt-shadow-card: 0 0 2.61px rgba(0,0,0,.25); --gt-shadow-pop: 0 4px 12px rgba(0,0,0,.15); --gt-shadow-modal: 0 20px 60px rgba(0,0,0,.3);
+}
+/* ───────── 3. Aliases, dark ───────── */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --gt-canvas: var(--gt-night-900); --gt-surface: var(--gt-night-850); --gt-surface-muted: var(--gt-night-800); --gt-surface-sunken: var(--gt-night-900);
+  --gt-surface-raised: var(--gt-night-750);
+  --gt-surface-inverse: var(--gt-night-50);
+  --gt-text-primary: var(--gt-night-50); --gt-text-secondary: var(--gt-night-100); --gt-text-tertiary: var(--gt-night-200);
+  --gt-text-inverse: var(--gt-night-900); --gt-text-link: var(--gt-blue-300);
+  --gt-on-fill: var(--gt-gray-0);
+  --gt-on-primary: var(--gt-night-950);
+  --gt-border: var(--gt-night-600); --gt-border-strong: var(--gt-night-500); --gt-border-subtle: var(--gt-night-700);
+  --gt-border-control: var(--gt-night-400); --gt-border-control-hover: var(--gt-night-200);
+  --gt-primary: var(--gt-green-400); --gt-primary-hover: var(--gt-green-300); --gt-primary-soft: #163527;
+  --gt-primary-text: var(--gt-green-300);
+  --gt-accent: var(--gt-blue-500);
+  --gt-focus-ring-gap: var(--gt-night-850);
+  --gt-focus-ring-color: var(--gt-blue-300);
+  --gt-scrim: rgba(3,8,6,.66);
+  --gt-success: var(--gt-green-500); --gt-success-soft: #163527; --gt-success-text: var(--gt-green-300);
+  --gt-warning: var(--gt-amber-600); --gt-warning-soft: #3E2D10; --gt-warning-text: var(--gt-amber-300);
+  --gt-error: var(--gt-red-600); --gt-error-soft: #47211E; --gt-error-text: var(--gt-red-300);
+  --gt-error-hover: var(--gt-red-700);
+  --gt-info: var(--gt-blue-500); --gt-info-soft: #1D2D4C; --gt-info-text: var(--gt-blue-200);
+  --gt-purple: var(--gt-purple-300); --gt-purple-soft: #382541;
+  --gt-gold-soft: #3B3212; --gt-gold-text: var(--gt-gold);
+  --gt-skeleton-base: var(--gt-night-800);
+  --gt-skeleton-shine: var(--gt-night-700);
+  --gt-chart-1: var(--gt-green-400); --gt-chart-2: var(--gt-blue-300); --gt-chart-3: var(--gt-purple-400); --gt-chart-4: var(--gt-amber-400);
+  --gt-chart-context: var(--gt-night-500); --gt-chart-grid: var(--gt-night-700); --gt-chart-axis: var(--gt-night-500); --gt-chart-wash: rgba(31,158,119,.16);
+  --gt-shadow-card: 0 0 0 1px var(--gt-night-700); --gt-shadow-pop: 0 0 0 1px var(--gt-night-600), 0 8px 24px rgba(0,0,0,.5); --gt-shadow-modal: 0 0 0 1px var(--gt-night-600), 0 20px 60px rgba(0,0,0,.6);
+}
+/* Aliases built from other aliases are declared for every theme scope, so a nested scope resolves them again */
+:root, [data-theme] {
+  --gt-focus-ring: 0 0 0 2px var(--gt-focus-ring-gap), 0 0 0 4px var(--gt-focus-ring-color);
+  --gt-sched-ta-soft: var(--gt-primary-soft); --gt-sched-ta-text: var(--gt-success-text);
+  --gt-sched-review-soft: var(--gt-purple-soft); --gt-sched-review-text: var(--gt-purple);
+  --gt-sched-meeting-soft: var(--gt-info-soft); --gt-sched-meeting-text: var(--gt-info-text);
+  --gt-sched-lecture-soft: var(--gt-surface-sunken); --gt-sched-lecture-text: var(--gt-text-secondary);
+  --gt-sched-now: var(--gt-primary);
+}
+
+/* ───────── The page ───────── */
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.5 Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--gt-canvas);color:var(--gt-text-primary)}
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;padding:10px 20px;background:var(--gt-surface);box-shadow:var(--gt-shadow-card)}
+.bar h1{font-size:15px;font-weight:600;margin-right:auto}
+.seg{display:inline-flex;border:1px solid var(--gt-border);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:12px;font-weight:500;padding:6px 12px;border:0;background:var(--gt-surface);color:var(--gt-text-secondary);cursor:pointer}
+.seg button+button{border-left:1px solid var(--gt-border)}
+.seg button[aria-pressed="true"]{background:var(--gt-primary-soft);color:var(--gt-success-text)}
+.seg button:focus-visible,.btn:focus-visible,.field:focus-visible,a:focus-visible{outline:0;box-shadow:var(--gt-focus-ring);position:relative}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--gt-text-tertiary);margin-right:8px}
+main{max-width:1180px;margin:0 auto;padding:24px 20px 64px;display:grid;gap:24px}
+h2{font-size:16px;font-weight:600}
+.note{color:var(--gt-text-secondary);max-width:74ch}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.card{background:var(--gt-surface);border-radius:10px;box-shadow:var(--gt-shadow-card);padding:16px;display:grid;gap:12px;align-content:start;min-width:0}
+.card h3{font-size:13px;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.muted{color:var(--gt-text-tertiary);font-size:12px}
+a{color:var(--gt-text-link);font-weight:500}
+.btn{font:inherit;font-weight:500;font-size:13px;padding:7px 14px;border-radius:7px;border:1px solid transparent;cursor:pointer}
+.btn--primary{background:var(--gt-primary);color:var(--gt-on-primary)} .btn--primary:hover{background:var(--gt-primary-hover)}
+.btn--secondary{background:var(--gt-surface);color:var(--gt-text-primary);border-color:var(--gt-border-control)} .btn--secondary:hover{background:var(--gt-surface-muted)}
+.btn--ghost{background:transparent;color:var(--gt-primary-text)} .btn--ghost:hover{background:var(--gt-primary-soft)}
+.btn--danger{background:var(--gt-error);color:var(--gt-on-fill)} .btn--danger:hover{background:var(--gt-error-hover)}
+.field{font:inherit;width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--gt-border-control);background:var(--gt-surface);color:var(--gt-text-primary)}
+.field::placeholder{color:var(--gt-text-tertiary)}
+.check{display:flex;gap:8px;align-items:center} .check input{accent-color:var(--gt-primary);width:16px;height:16px}
+.badge{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px}
+.b-success{background:var(--gt-success-soft);color:var(--gt-success-text)} .b-warning{background:var(--gt-warning-soft);color:var(--gt-warning-text)}
+.b-error{background:var(--gt-error-soft);color:var(--gt-error-text)} .b-info{background:var(--gt-info-soft);color:var(--gt-info-text)}
+.b-purple{background:var(--gt-purple-soft);color:var(--gt-purple)} .b-gold{background:var(--gt-gold-soft);color:var(--gt-gold-text)}
+.b-solid{background:var(--gt-error);color:var(--gt-on-fill)}
+.alert{display:flex;gap:10px;padding:10px 12px;border-radius:8px;background:var(--gt-warning-soft);color:var(--gt-text-primary);border-left:3px solid var(--gt-warning)}
+.alert b{color:var(--gt-warning-text)}
+table{width:100%;border-collapse:collapse;font-size:13px} th{text-align:left;font-size:11px;font-weight:600;color:var(--gt-text-tertiary);background:var(--gt-surface-sunken);padding:6px 10px}
+td{padding:8px 10px;border-top:1px solid var(--gt-border-subtle)} tbody tr:hover{background:var(--gt-surface-muted)}
+.av{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;font-weight:600;color:var(--gt-on-fill);vertical-align:middle;margin-right:6px}
+.tile{border-radius:8px;padding:8px 10px;font-size:12px;font-weight:500}
+.t-ta{background:var(--gt-sched-ta-soft);color:var(--gt-sched-ta-text)} .t-rev{background:var(--gt-sched-review-soft);color:var(--gt-sched-review-text)}
+.t-meet{background:var(--gt-sched-meeting-soft);color:var(--gt-sched-meeting-text)} .t-lec{background:var(--gt-sched-lecture-soft);color:var(--gt-sched-lecture-text)}
+.t-oh{background:var(--gt-surface);color:var(--gt-text-secondary);border:1px dashed var(--gt-border-strong)}
+.now{height:2px;background:var(--gt-sched-now);border-radius:2px;position:relative} .now::before{content:"";position:absolute;left:0;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--gt-sched-now)}
+.menu{background:var(--gt-surface-raised);border-radius:8px;box-shadow:var(--gt-shadow-pop);padding:4px;width:200px;font-size:13px}
+.menu div{padding:7px 10px;border-radius:6px} .menu div:nth-child(2){background:var(--gt-surface-muted)} .menu .danger{color:var(--gt-error-text)}
+.menu hr{border:0;border-top:1px solid var(--gt-border-subtle);margin:4px 0}
+.stage{position:relative;border-radius:8px;overflow:hidden;background:var(--gt-canvas);padding:20px;display:grid;place-items:center}
+.stage::before{content:"";position:absolute;inset:0;background:var(--gt-scrim)}
+.dialog{position:relative;background:var(--gt-surface-raised);border-radius:10px;box-shadow:var(--gt-shadow-modal);padding:16px;width:min(100%,280px);display:grid;gap:10px}
+.toast{background:var(--gt-surface-raised);box-shadow:var(--gt-shadow-pop);border-radius:8px;padding:10px 12px;display:flex;gap:8px;align-items:center;font-size:13px;width:fit-content}
+.toast i{width:16px;height:16px;border-radius:50%;background:var(--gt-success);flex:none}
+.tip{background:var(--gt-surface-inverse);color:var(--gt-text-inverse);font-size:12px;padding:4px 8px;border-radius:6px;width:fit-content}
+.sk{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--gt-skeleton-base) 25%,var(--gt-skeleton-shine) 37%,var(--gt-skeleton-base) 63%)}
+code{font:11px "Fira Code",ui-monospace,monospace;background:var(--gt-surface-sunken);padding:1px 5px;border-radius:4px}
+svg text{font:10px Poppins,system-ui,sans-serif;fill:var(--gt-text-tertiary)}
+/* comparison strip */
+.cmp{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.cmp>section{background:var(--gt-canvas);color:var(--gt-text-primary);border-radius:10px;padding:14px;display:grid;gap:10px;border:1px solid var(--gt-border-subtle)}
+.cmp h3{font-size:13px;font-weight:600} .cmp .pick{font-size:11px;font-weight:600;color:var(--gt-primary-text)}
+.sw{display:flex;border-radius:6px;overflow:hidden;height:22px} .sw i{flex:1}
+/* contrast table */
+.ok{color:var(--gt-success-text);font-weight:600} .bad{color:var(--gt-error-text);font-weight:600}
+.chip{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;box-shadow:0 0 0 1px var(--gt-border)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:no-preference){body,.card,.bar{transition:background-color .16s linear,color .16s linear}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>GrepThink dark theme · preview</h1>
+  <span><span class="lbl">Theme</span><span class="seg" id="mode">
+    <button data-v="system" aria-pressed="true">System</button><button data-v="light" aria-pressed="false">Light</button><button data-v="dark" aria-pressed="false">Dark</button></span></span>
+  <span><span class="lbl">Dark green</span><span class="seg" id="tint">
+    <button data-v="land" aria-pressed="false">Landing today</button><button data-v="moss" aria-pressed="true">Proposed</button><button data-v="slate" aria-pressed="false">Quieter</button></span></span>
+</div>
+<main>
+  <p class="note" id="state"></p>
+
+  <section class="grid" aria-label="App pieces">
+    <div class="card"><h3>Buttons and fields</h3>
+      <div class="row"><button class="btn btn--primary">Save changes</button><button class="btn btn--secondary">Cancel</button><button class="btn btn--ghost">Add task</button><button class="btn btn--danger">Remove</button></div>
+      <input class="field" placeholder="Search projects, people, documents" aria-label="Search">
+      <label class="check"><input type="checkbox" checked> Email me when a TSR is due</label>
+      <p>Body text with a <a href="#">link to the sprint plan</a> and <code>inline code</code>.</p>
+      <p class="muted">Tertiary text: updated 3 minutes ago</p>
+    </div>
+    <div class="card"><h3>Status</h3>
+      <div class="row"><span class="badge b-success">On time</span><span class="badge b-warning">Late</span><span class="badge b-error">Missing</span><span class="badge b-info">New</span><span class="badge b-purple">UI/UX</span><span class="badge b-gold">Team set</span><span class="badge b-solid">3</span></div>
+      <div class="alert"><div><b>TSR 4 closes tonight.</b> Two teammates have not submitted yet.</div></div>
+      <div class="sk" style="width:80%"></div><div class="sk" style="width:55%"></div>
+    </div>
+    <div class="card"><h3>Roster</h3>
+      <table><thead><tr><th>Student</th><th>Team</th><th>TSR</th></tr></thead><tbody>
+        <tr><td><span class="av" style="background:var(--gt-green-500)">MC</span>Maya Chen</td><td>Banana Slugs</td><td><span class="badge b-success">On time</span></td></tr>
+        <tr><td><span class="av" style="background:var(--gt-blue-600)">DO</span>Dev Okafor</td><td>Redwoods</td><td><span class="badge b-warning">Late</span></td></tr>
+        <tr><td><span class="av" style="background:var(--gt-purple-600)">SR</span>Sam Rivera</td><td>Tide Pool</td><td><span class="badge b-error">Missing</span></td></tr>
+      </tbody></table>
+    </div>
+    <div class="card"><h3>Schedule</h3>
+      <div class="tile t-lec">Lecture · 9:50</div><div class="tile t-ta">Weekly TA meeting · 11:00</div>
+      <div class="now" role="img" aria-label="Now"></div>
+      <div class="tile t-meet">Team sync · 2:00</div><div class="tile t-rev">Final review · 3:30</div><div class="tile t-oh">Office hours · 4:00</div>
+    </div>
+    <div class="card"><h3>Chart</h3>
+      <svg viewBox="0 0 300 150" role="img" aria-label="Sample chart with four series">
+        <g stroke="var(--gt-chart-grid)"><path d="M30 20H290M30 55H290M30 90H290"/></g><path d="M30 125H290" stroke="var(--gt-chart-axis)"/>
+        <path d="M30 110 L95 84 160 92 225 52 290 38 V125 H30Z" fill="var(--gt-chart-wash)"/>
+        <path d="M30 110 L95 84 160 92 225 52 290 38" fill="none" stroke="var(--gt-chart-1)" stroke-width="2"/>
+        <path d="M30 118 L95 106 160 98 225 88 290 70" fill="none" stroke="var(--gt-chart-2)" stroke-width="2"/>
+        <path d="M30 122 L95 116 160 112 225 104 290 98" fill="none" stroke="var(--gt-chart-context)" stroke-width="2"/>
+        <rect x="60" y="100" width="14" height="25" fill="var(--gt-chart-3)"/><rect x="190" y="88" width="14" height="37" fill="var(--gt-chart-4)"/>
+        <text x="30" y="140">Wk 1</text><text x="150" y="140">Wk 3</text><text x="268" y="140">Wk 5</text>
+      </svg>
+    </div>
+    <div class="card"><h3>Raised surfaces</h3>
+      <div class="row" style="align-items:flex-start">
+        <div class="menu"><div>Edit project</div><div>Duplicate</div><hr><div class="danger">Archive</div></div>
+        <div style="display:grid;gap:10px"><div class="toast"><i></i>Saved to the board</div><div class="tip">Copy invite link</div></div>
+      </div>
+      <div class="stage"><div class="dialog"><b>Remove Sam from Tide Pool?</b><span class="muted">They keep their submitted work.</span><div class="row" style="justify-content:flex-end"><button class="btn btn--secondary">Cancel</button><button class="btn btn--danger">Remove</button></div></div></div>
+    </div>
+  </section>
+
+  <section style="display:grid;gap:12px">
+    <h2>The three greens, side by side</h2>
+    <p class="note">Each panel is its own dark scope on this page, whatever the switch above says. The strip under each title is canvas, card, hover row, menu, border.</p>
+    <div class="cmp" id="cmp"></div>
+  </section>
+
+  <section class="card">
+    <h2>Measured contrast for the theme showing now</h2>
+    <p class="note">Read from this page's computed colours each time you switch. Text needs 4.5:1; control borders, focus rings and chart marks need 3:1.</p>
+    <div class="scroll"><table id="ct"><thead><tr><th>Pair</th><th>Foreground</th><th>Background</th><th>Ratio</th><th>Needs</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+<script>
+(function(){
+  var root=document.documentElement, mq=window.matchMedia('(prefers-color-scheme: dark)');
+  var mode='system';                       // the app would keep this in localStorage; this page keeps it in memory
+  function resolve(){ return mode==='system' ? (mq.matches?'dark':'light') : mode; }
+  function apply(){
+    root.dataset.mode=mode; root.dataset.theme=resolve();
+    press('mode',mode); press('tint',root.dataset.tint);
+    var names={land:'the landing page\u2019s green (#14291F)',moss:'the proposed green',slate:'the quieter green'};
+    document.getElementById('state').textContent='Showing '+root.dataset.theme+(mode==='system'?' because your system is set to '+root.dataset.theme:'')+
+      (root.dataset.theme==='dark'?', on '+names[root.dataset.tint]+'.':'. Switch to Dark to compare the greens.');
+    measure();
+  }
+  function press(id,v){ [].forEach.call(document.querySelectorAll('#'+id+' button'),function(b){b.setAttribute('aria-pressed',String(b.dataset.v===v));}); }
+  document.getElementById('mode').addEventListener('click',function(e){var b=e.target.closest('button'); if(b){mode=b.dataset.v;apply();}});
+  document.getElementById('tint').addEventListener('click',function(e){var b=e.target.closest('button'); if(b){root.dataset.tint=b.dataset.v;apply();}});
+  if(mq.addEventListener) mq.addEventListener('change',apply); else mq.addListener(apply);
+
+  // comparison strip
+  var sample=document.querySelector('.card').innerHTML;
+  [['land','Landing today','#14291F card on #0C1F18'],['moss','Proposed','under half the saturation'],['slate','Quieter','a quarter of the saturation']].forEach(function(t){
+    var s=document.createElement('section'); s.dataset.theme='dark'; s.dataset.tint=t[0];
+    s.innerHTML='<div class="row" style="justify-content:space-between"><h3>'+t[1]+'</h3><span class="muted">'+t[2]+'</span></div>'+
+      '<div class="sw">'+['canvas','surface','surface-muted','surface-raised','border'].map(function(n){return '<i style="background:var(--gt-'+n+')"></i>';}).join('')+'</div>'+
+      '<div class="card">'+sample+'</div>';
+    document.getElementById('cmp').appendChild(s);
+  });
+
+  // contrast
+  var probe=document.createElement('i'); probe.style.display='none'; document.body.appendChild(probe);
+  function rgb(v){ probe.style.color=''; probe.style.color=v; var m=getComputedStyle(probe).color.match(/[\d.]+/g).map(Number); return m; }
+  function tok(n){ return rgb('var(--gt-'+n+')'); }
+  function lum(c){ var a=c.slice(0,3).map(function(x){x/=255;return x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4);}); return .2126*a[0]+.7152*a[1]+.0722*a[2]; }
+  function ratio(a,b){ var x=lum(a),y=lum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); }
+  function hex(c){ return '#'+c.slice(0,3).map(function(x){return ('0'+Math.round(x).toString(16)).slice(-2);}).join('').toUpperCase(); }
+  var PAIRS=[
+    ['Body text on a card','text-primary','surface',4.5],['Body text on the canvas','text-primary','canvas',4.5],
+    ['Secondary text on a card','text-secondary','surface',4.5],['Tertiary text on a card','text-tertiary','surface',4.5],
+    ['Tertiary text on a menu or dialog','text-tertiary','surface-raised',4.5],['Tertiary text on a hover row','text-tertiary','surface-muted',4.5],
+    ['Link on a card','text-link','surface',4.5],['Link on a menu or dialog','text-link','surface-raised',4.5],
+    ['Green text and icons on a card','primary-text','surface',4.5],['Green text on its soft fill','success-text','success-soft',4.5],
+    ['Label on the primary button','on-primary','primary',4.5],['Label on the primary button, hover','on-primary','primary-hover',4.5],
+    ['Label on the danger button','on-fill','error',4.5],
+    ['Error text on a card','error-text','surface',4.5],['Error text on its soft fill','error-text','error-soft',4.5],
+    ['Warning text on its soft fill','warning-text','warning-soft',4.5],['Info text on its soft fill','info-text','info-soft',4.5],
+    ['Purple text on its soft fill','purple','purple-soft',4.5],['Gold text on its soft fill','gold-text','gold-soft',4.5],
+    ['Tooltip text','text-inverse','surface-inverse',4.5],
+    ['Field border on a card','border-control','surface',3],['Field border on a dialog','border-control','surface-raised',3],
+    ['Focus ring on a card','focus-ring-color','surface',3],['Focus ring on a dialog','focus-ring-color','surface-raised',3],
+    ['Primary button against a card','primary','surface',3],['Error mark against a card','error','surface',3],
+    ['Chart series 1 on a card','chart-1','surface',3],['Chart series 2 on a card','chart-2','surface',3],
+    ['Chart series 3 on a card','chart-3','surface',3],['Chart series 4 on a card','chart-4','surface',3]
+  ];
+  function flat(fg,bg){ var a=fg.length>3?fg[3]:1; return fg.slice(0,3).map(function(x,i){return x*a+bg[i]*(1-a);}); }
+  function measure(){
+    var tb=document.querySelector('#ct tbody'), surf=tok('surface'); tb.innerHTML='';
+    PAIRS.forEach(function(p){
+      var bg=flat(tok(p[2]),surf), fg=flat(tok(p[1]),bg), r=ratio(fg,bg), ok=r>=p[3];
+      var tr=document.createElement('tr'); tr.dataset.pair=p[1]+'/'+p[2]; tr.dataset.ratio=r.toFixed(2);
+      tr.innerHTML='<td>'+p[0]+'</td><td><i class="chip" style="background:'+hex(fg)+'"></i><code>'+p[1]+'</code> '+hex(fg)+'</td><td><i class="chip" style="background:'+hex(bg)+'"></i><code>'+p[2]+'</code> '+hex(bg)+'</td><td class="'+(ok?'ok':'bad')+'">'+r.toFixed(2)+':1 '+(ok?'passes':'fails')+'</td><td>'+p[3]+':1</td>';
+      tb.appendChild(tr);
+    });
+  }
+  apply();
+})();
+</script>
+</body>
+</html>

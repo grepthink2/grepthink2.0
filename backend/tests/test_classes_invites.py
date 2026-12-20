@@ -6,7 +6,7 @@ the enrollment and inserted it on its own: 2 + up to 4 round trips per address.
 ``invite_student_to_class`` made 6. Both now plan their addresses the same way
 (``app.classes.invites.plan_invites``) and send through the email outbox: one ``class_invite`` row per
 email, inserted leased to the request, which sends it before answering. The outbox
-runs for real here, against FakeSupabase, with ``_Transport`` standing in for the
+runs for real here, against FakeSupabase, with ``Mailbox`` standing in for the
 mail provider.
 
 Matching is exact on the stripped, lower-cased address, as before: a profile whose
@@ -34,6 +34,7 @@ from app.utils.email_transport import (
 )
 from tests.conftest import make_token
 from tests.fake_supabase import FakeSupabase
+from tests.outbox_support import Mailbox
 
 INSTR = "instr"
 S1, S2, S3, TA1 = "s1", "s2", "s3", "ta-1"
@@ -43,7 +44,6 @@ EDU_OWNER, EMAIL_OWNER = "edu-owner", "email-owner"  # both answer to dup@ucsc.e
 NO_EMAIL = "no-email"  # matched by edu_email, no primary email on file
 CLASS = "class-1"
 
-WRITE_OPS = {"insert", "update", "upsert", "delete"}
 EMAIL_CONTEXT = {
     "class_name": "CSE 115C",
     "course_code": "ABCD1234",
@@ -55,10 +55,6 @@ EMAIL_CONTEXT = {
 PERMANENT = PermanentEmailError("Maileroo rejected the email (HTTP 400: invalid address)")
 TRANSIENT = TransientEmailError("Maileroo could not take the email (HTTP 503)")
 MISCONFIGURED = EmailMisconfiguredError("Maileroo refused the request (HTTP 401)")
-
-
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
 
 
 def _profile(uid, email, *, edu=None, role="student", first="", last=""):
@@ -119,36 +115,16 @@ def _registered(message: EmailMessage) -> bool:
     return False
 
 
-class _Transport:
-    """Stands in for ``email_transport.send``: records each message, or raises the error chosen
-    for its address."""
-
-    def __init__(self):
-        self.attempts: list[EmailMessage] = []
-        self.sent: list[EmailMessage] = []
-        self.failures: dict[str, Exception] = {}
-
-    def fail(self, error: Exception, *addresses: str) -> None:
-        self.failures.update(dict.fromkeys(addresses, error))
-
-    def send(self, message: EmailMessage) -> str:
-        self.attempts.append(message)
-        error = self.failures.get(message.to)
-        if error is not None:
-            raise error
-        self.sent.append(message)
-        return f"ref-{len(self.sent)}"
-
-    def recipients(self) -> Counter:
-        """(address, registered) of every email sent."""
-        return Counter((m.to, _registered(m)) for m in self.sent)
+def recipients(mail: Mailbox) -> Counter:
+    """(address, registered) of every email sent."""
+    return Counter((message.to, _registered(message)) for message in mail.sent)
 
 
 @pytest.fixture
 def mail(monkeypatch):
-    transport = _Transport()
-    monkeypatch.setattr("app.utils.email_transport.send", transport.send)
-    return transport
+    mailbox = Mailbox()
+    monkeypatch.setattr("app.utils.email_transport.send", mailbox.send)
+    return mailbox
 
 
 def _outage(table: str) -> Exception:
@@ -228,11 +204,7 @@ def _enrolled(db) -> Counter:
 
 
 def _non_outbox_writes(db) -> list[str]:
-    return [
-        f"{q['table']}:{q['op']}"
-        for q in db.queries
-        if q["op"] in WRITE_OPS and q["table"] != "email_outbox"
-    ]
+    return [f"{q['table']}:{q['op']}" for q in db.writes() if q["table"] != "email_outbox"]
 
 
 # ------------------------------------------------------------------- bulk
@@ -295,7 +267,7 @@ def test_bulk_invite_statuses_recipients_and_rows(db, mail):
     out = classes.bulk_invite_students(CLASS, BULK, INSTR)
 
     _assert_bulk_statuses(out)
-    assert mail.recipients() == BULK_RECIPIENTS
+    assert recipients(mail) == BULK_RECIPIENTS
 
     rows = db.rows("email_outbox")
     assert len(rows) == 10
@@ -327,9 +299,9 @@ def test_bulk_invite_statuses_recipients_and_rows(db, mail):
     # read and one status write per email sent.
     emails = len(mail.sent)
     assert emails == 10
-    assert db.executes <= 4 + 2 + emails, _trace(db)
-    writes = Counter(q["table"] for q in db.queries if q["op"] in WRITE_OPS)
-    assert writes == Counter({"class_enrollments": 1, "email_outbox": 1 + emails}), _trace(db)
+    assert db.executes <= 4 + 2 + emails, db.trace()
+    writes = Counter(q["table"] for q in db.writes())
+    assert writes == Counter({"class_enrollments": 1, "email_outbox": 1 + emails}), db.trace()
 
 
 def test_bulk_invite_looks_addresses_up_in_batches(db, mail):
@@ -337,7 +309,7 @@ def test_bulk_invite_looks_addresses_up_in_batches(db, mail):
     out = classes.bulk_invite_students(CLASS, emails, INSTR)
     assert {r["status"] for r in out["results"]} == {"invited"}
     assert out["invited_count"] == 150
-    assert sum(1 for q in db.queries if q["table"] == "profiles") <= 2, _trace(db)
+    assert sum(1 for q in db.queries if q["table"] == "profiles") <= 2, db.trace()
     # Nobody is enrolled: the only writes are the outbox's.
     assert not _non_outbox_writes(db)
     assert len(mail.sent) == 150
@@ -374,7 +346,8 @@ def test_bulk_invite_looks_addresses_up_in_batches(db, mail):
     ],
 )
 def test_bulk_invite_email_failures(db, mail, error, statuses, queued):
-    mail.fail(error, "s2@ucsc.edu", "s3@ucsc.edu", "new@ucsc.edu")
+    for address in ("s2@ucsc.edu", "s3@ucsc.edu", "new@ucsc.edu"):
+        mail.fail(address, error)
     out = classes.bulk_invite_students(CLASS, ["s2@ucsc.edu", "s3@ucsc.edu", "new@ucsc.edu"], INSTR)
     assert {r["email"]: r["status"] for r in out["results"]} == statuses
     assert (out["enrolled_count"], out["invited_count"], out["queued_count"]) == (1, 0, queued)
@@ -383,7 +356,7 @@ def test_bulk_invite_email_failures(db, mail, error, statuses, queued):
 
 
 def test_a_rejected_invite_is_reported_to_the_instructor_in_the_app(db, mail):
-    mail.fail(PERMANENT, "new@ucsc.edu")
+    mail.fail("new@ucsc.edu", PERMANENT)
     classes.bulk_invite_students(CLASS, ["new@ucsc.edu", "s2@ucsc.edu"], INSTR)
     [note] = db.rows("notifications")
     assert (note["user_id"], note["type"], note["entity_id"]) == (
@@ -395,7 +368,8 @@ def test_a_rejected_invite_is_reported_to_the_instructor_in_the_app(db, mail):
 
 
 def test_a_misconfigured_transport_is_tried_once_per_request(db, mail):
-    mail.fail(MISCONFIGURED, "s2@ucsc.edu", "s3@ucsc.edu", "new@ucsc.edu")
+    for address in ("s2@ucsc.edu", "s3@ucsc.edu", "new@ucsc.edu"):
+        mail.fail(address, MISCONFIGURED)
     classes.bulk_invite_students(CLASS, ["s2@ucsc.edu", "s3@ucsc.edu", "new@ucsc.edu"], INSTR)
     # Every other email would fail the same way, so they wait (unattempted) for the pause to end.
     assert [m.to for m in mail.attempts] == ["s2@ucsc.edu"]
@@ -435,7 +409,7 @@ def test_a_suppressed_address_is_not_emailed(db, mail):
         "s2@ucsc.edu": "enrolled",
         "s3@ucsc.edu": "already_enrolled",
     }
-    assert mail.recipients() == Counter({("s3@ucsc.edu", True): 1})
+    assert recipients(mail) == Counter({("s3@ucsc.edu", True): 1})
     assert {(n["user_id"], n["type"], n["entity_id"]) for n in db.rows("notifications")} == {
         (INSTR, "email_undeliverable", CLASS)
     }
@@ -473,7 +447,7 @@ def test_bulk_invite_reports_error_when_the_profile_lookup_fails(monkeypatch, ma
     }
     assert (out["enrolled_count"], out["invited_count"], out["queued_count"]) == (0, 0, 0)
     assert mail.sent == []
-    assert not [q for q in fake.queries if q["op"] in WRITE_OPS]
+    assert not fake.writes()
 
 
 def test_bulk_invite_reports_error_for_new_students_when_enrolling_fails(monkeypatch, mail):
@@ -488,7 +462,7 @@ def test_bulk_invite_reports_error_for_new_students_when_enrolling_fails(monkeyp
         "new@ucsc.edu": "invited",
         "prof@ucsc.edu": "error",
     }
-    assert mail.recipients() == Counter({("s3@ucsc.edu", True): 1, ("new@ucsc.edu", False): 1})
+    assert recipients(mail) == Counter({("s3@ucsc.edu", True): 1, ("new@ucsc.edu", False): 1})
 
 
 def _make_the_instructor_a_student_account(db):
@@ -504,7 +478,7 @@ def test_bulk_invite_reports_the_class_instructor_and_leaves_them_out(db, mail):
         "s2@ucsc.edu": "enrolled",
     }
     assert _enrolled(db)[INSTR] == 0
-    assert mail.recipients() == Counter({("s2@ucsc.edu", True): 1})
+    assert recipients(mail) == Counter({("s2@ucsc.edu", True): 1})
 
 
 # ----------------------------------------------------------------- single
@@ -514,7 +488,7 @@ def test_invite_enrolls_a_registered_student(db, mail):
     out = classes.invite_student_to_class(CLASS, " S2@ucsc.edu ", INSTR)
     assert out == {"message": "Student invited successfully", "student_email": "s2@ucsc.edu"}
     assert _enrolled(db)[S2] == 1
-    assert mail.recipients() == Counter({("s2@ucsc.edu", True): 1})
+    assert recipients(mail) == Counter({("s2@ucsc.edu", True): 1})
     [row] = db.rows("email_outbox")
     assert {k: row["payload"][k] for k in EMAIL_CONTEXT} == EMAIL_CONTEXT
     assert (row["status"], row["user_id"], row["class_id"], row["created_by"]) == (
@@ -526,7 +500,7 @@ def test_invite_enrolls_a_registered_student(db, mail):
     # class + instructor profile, profile, enrollment read, enrollment write (the plan a bulk
     # invite makes, which reads the enrollment first), then the outbox: insert, suppression
     # read, status write.
-    assert db.executes <= 7, _trace(db)
+    assert db.executes <= 7, db.trace()
 
 
 def test_invite_resends_to_an_enrolled_ta_without_touching_the_enrollment(db, mail):
@@ -538,30 +512,30 @@ def test_invite_resends_to_an_enrolled_ta_without_touching_the_enrollment(db, ma
     assert _enrolled(db)[TA1] == 1
     ta_row = next(r for r in db.rows("class_enrollments") if r["user_id"] == TA1)
     assert ta_row["enrollment_role"] == "ta"
-    assert mail.recipients() == Counter({("ta1@ucsc.edu", True): 1})
+    assert recipients(mail) == Counter({("ta1@ucsc.edu", True): 1})
     # The plan reads the enrollment first, so nothing is written to it.
-    assert not _non_outbox_writes(db), _trace(db)
+    assert not _non_outbox_writes(db), db.trace()
     # class + instructor profile, profile, enrollment read; outbox insert, suppression read,
     # status write.
-    assert db.executes <= 6, _trace(db)
+    assert db.executes <= 6, db.trace()
 
 
 def test_invite_prefers_the_edu_email_match_and_mails_the_primary_address(db, mail):
     out = classes.invite_student_to_class(CLASS, "dup@ucsc.edu", INSTR)
     assert out["message"] == "Student invited successfully"
     assert _enrolled(db)[EDU_OWNER] == 1 and _enrolled(db)[EMAIL_OWNER] == 0
-    assert mail.recipients() == Counter({("personal@gmail.com", True): 1})
+    assert recipients(mail) == Counter({("personal@gmail.com", True): 1})
 
 
 def test_invite_without_an_account_sends_a_signup_email(db, mail):
     out = classes.invite_student_to_class(CLASS, "New@ucsc.edu", INSTR)
     assert out == {"message": "Invitation email sent", "student_email": "new@ucsc.edu"}
-    assert mail.recipients() == Counter({("new@ucsc.edu", False): 1})
-    assert not _non_outbox_writes(db), _trace(db)
+    assert recipients(mail) == Counter({("new@ucsc.edu", False): 1})
+    assert not _non_outbox_writes(db), db.trace()
     [row] = db.rows("email_outbox")
     assert (row["status"], row["user_id"]) == ("sent", None)
     # class + instructor profile, profile; outbox insert, suppression read, status write.
-    assert db.executes <= 5, _trace(db)
+    assert db.executes <= 5, db.trace()
 
 
 def test_invite_enrolls_an_account_whose_role_is_instructor(db, mail):
@@ -569,7 +543,7 @@ def test_invite_enrolls_an_account_whose_role_is_instructor(db, mail):
     out = classes.invite_student_to_class(CLASS, "prof@ucsc.edu", INSTR)
     assert out == {"message": "Student invited successfully", "student_email": "prof@ucsc.edu"}
     assert _enrolled(db)[PROF] == 1
-    assert mail.recipients() == Counter({("prof@ucsc.edu", True): 1})
+    assert recipients(mail) == Counter({("prof@ucsc.edu", True): 1})
 
 
 def test_invite_refuses_the_class_instructor(db, mail):
@@ -582,7 +556,7 @@ def test_invite_refuses_the_class_instructor(db, mail):
         "You are the instructor of this class",
     )
     assert mail.sent == []
-    assert not [q for q in db.queries if q["op"] in WRITE_OPS]
+    assert not db.writes()
 
 
 @pytest.mark.parametrize("fails", [_address_lookup, _enrollment_write], ids=["lookup", "enroll"])
@@ -712,7 +686,7 @@ def test_invite_enrolls_an_account_that_has_not_picked_a_role(db, mail):
     out = classes.invite_student_to_class(CLASS, "norole@gmail.com", INSTR)
     assert out == {"message": "Student invited successfully", "student_email": "norole@gmail.com"}
     assert _enrolled(db)[NO_ROLE] == 1
-    assert mail.recipients() == Counter({("norole@gmail.com", True): 1})
+    assert recipients(mail) == Counter({("norole@gmail.com", True): 1})
 
 
 def test_bulk_invite_enrolls_an_account_that_has_not_picked_a_role(db, mail):
@@ -720,7 +694,7 @@ def test_bulk_invite_enrolls_an_account_that_has_not_picked_a_role(db, mail):
     out = classes.bulk_invite_students(CLASS, ["norole@gmail.com"], INSTR)
     assert out["results"] == [{"email": "norole@gmail.com", "status": "enrolled"}]
     assert _enrolled(db)[NO_ROLE] == 1
-    assert mail.recipients() == Counter({("norole@gmail.com", True): 1})
+    assert recipients(mail) == Counter({("norole@gmail.com", True): 1})
 
 
 FAILED_TO_SEND = (502, "Failed to send invitation email")
@@ -751,7 +725,8 @@ QUEUED_ANSWERS = {
 )
 def test_invite_email_failure_answers(db, mail, error, answers):
     # s2 is enrolled by this invite, s3 was enrolled before, new has no account.
-    mail.fail(error, *answers)
+    for address in answers:
+        mail.fail(address, error)
     for address, answer in answers.items():
         if answer == FAILED_TO_SEND:
             with pytest.raises(HTTPException) as failed:
@@ -778,14 +753,15 @@ def test_invite_without_time_to_send_says_the_email_is_queued(db, mail, monkeypa
 def test_before_the_outbox_migration_bulk_invites_are_sent_directly(no_outbox, mail):
     out = classes.bulk_invite_students(CLASS, BULK, INSTR)
     _assert_bulk_statuses(out)
-    assert mail.recipients() == BULK_RECIPIENTS
+    assert recipients(mail) == BULK_RECIPIENTS
     assert no_outbox.rows("email_outbox") == []
 
 
 @pytest.mark.parametrize("error", [PERMANENT, TRANSIENT], ids=["permanent", "transient"])
 def test_before_the_outbox_migration_a_failed_email_answers_as_it_did(no_outbox, mail, error):
     # Sent directly there is nobody to retry: every failure is final, as before the outbox.
-    mail.fail(error, "s2@ucsc.edu", "s3@ucsc.edu", "new@ucsc.edu")
+    for address in ("s2@ucsc.edu", "s3@ucsc.edu", "new@ucsc.edu"):
+        mail.fail(address, error)
     out = classes.bulk_invite_students(CLASS, ["s2@ucsc.edu", "s3@ucsc.edu", "new@ucsc.edu"], INSTR)
     assert {r["email"]: r["status"] for r in out["results"]} == {
         "s2@ucsc.edu": "enrolled",
@@ -805,7 +781,8 @@ def test_before_the_outbox_migration_single_invites_answer_as_they_did(no_outbox
         out = classes.invite_student_to_class(CLASS, address, INSTR)
         assert out == {"message": answer, "student_email": address}
 
-    mail.fail(TRANSIENT, "s1@gmail.com", "s3@ucsc.edu", "other@ucsc.edu")
+    for address in ("s1@gmail.com", "s3@ucsc.edu", "other@ucsc.edu"):
+        mail.fail(address, TRANSIENT)
     out = classes.invite_student_to_class(CLASS, "s1@ucsc.edu", INSTR)
     assert out == {
         "message": "Student enrolled, but the notification email could not be sent",
@@ -816,7 +793,7 @@ def test_before_the_outbox_migration_single_invites_answer_as_they_did(no_outbox
             classes.invite_student_to_class(CLASS, address, INSTR)
         assert (failed.value.status_code, failed.value.detail) == FAILED_TO_SEND
 
-    assert mail.recipients() == Counter(
+    assert recipients(mail) == Counter(
         {("s2@ucsc.edu", True): 1, ("ta1@ucsc.edu", True): 1, ("new@ucsc.edu", False): 1}
     )
     assert no_outbox.rows("email_outbox") == []
@@ -850,7 +827,7 @@ def test_manual_roster_add_matches_the_profile_with_one_lookup(db):
         "is_manual": True,
     }
     # class, duplicate check, profile lookup (was 2), insert
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
     with pytest.raises(HTTPException) as duplicate:
         classes.add_manual_roster_student(CLASS, "Sam", "One", "s1@ucsc.edu", INSTR)

@@ -1,23 +1,20 @@
 @use '@styles/index.scss' as *;
 
 // ── Status badge color tokens ─────────────────────────────────
-// *-bg values that are a genuinely distinct bespoke shade (delta beyond the
-// imperceptible band vs. the nearest --gt-*-soft) are left as raw hex;
-// their text pairs are similarly bespoke except where byte-exact.
-$enrolled-bg:         #d4f5ee;
-$enrolled-text:       var(--gt-primary);
+$enrolled-bg:         var(--gt-success-soft);
+$enrolled-text:       var(--gt-success-text);
 $waitlisted-bg:       var(--gt-warning-soft);
-$waitlisted-text:     #d97706;
+$waitlisted-text:     var(--gt-warning-text);
 $dropped-bg:          var(--gt-error-soft);
-$dropped-text:        #ef4444;
-$not-on-roster-bg:    var(--gt-gray-100);
-$not-on-roster-text:  #6b7280;
+$dropped-text:        var(--gt-error-text);
+$not-on-roster-bg:    var(--gt-fill-quiet);
+$not-on-roster-text:  var(--gt-text-tertiary);
 $manual-bg:           var(--gt-warning-soft);
-$manual-text:         #a16207;
-$gt-registered-bg:    #d4f5ee;
-$gt-registered-text:  var(--gt-primary);
-$gt-not-reg-bg:       var(--gt-gray-100);
-$gt-not-reg-text:     #6b7280;
+$manual-text:         var(--gt-warning-text);
+$gt-registered-bg:    var(--gt-success-soft);
+$gt-registered-text:  var(--gt-success-text);
+$gt-not-reg-bg:       var(--gt-fill-quiet);
+$gt-not-reg-text:     var(--gt-text-tertiary);
 
 // ── Wrapper ───────────────────────────────────────────────────
 .roster-list {
@@ -39,8 +36,8 @@ $gt-not-reg-text:     #6b7280;
     padding: 7px 14px;
     border: 1px solid transparent;
     border-radius: $border-radius-sm;
-    background-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    color: var(--gt-on-primary);
     font-family: $primary-font;
     font-size: $font-size-sm;
     font-weight: $font-weight-medium;
@@ -49,14 +46,14 @@ $gt-not-reg-text:     #6b7280;
     @include gt-transition(background-color);
 
     &:hover {
-      background-color: $primary-hover;
+      background-color: var(--gt-primary-hover);
     }
   }
 
   &__title {
     font-size: 1.1rem;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     margin: 0;
   }
 
@@ -67,8 +64,8 @@ $gt-not-reg-text:     #6b7280;
     min-width: 26px;
     height: 26px;
     padding: 0 7px;
-    background-color: $primary-color;
-    color: $white;
+    background-color: var(--gt-primary);
+    color: var(--gt-on-primary);
     border-radius: 13px;
     font-size: 0.8rem;
     font-weight: $font-weight-semibold;
@@ -76,7 +73,7 @@ $gt-not-reg-text:     #6b7280;
 
   // ── Card ────────────────────────────────────────────────────
   &__table-card {
-    background: $white;
+    background: var(--gt-surface);
     border-radius: $border-radius-md;
     overflow: hidden;
     box-shadow: var(--gt-shadow-hairline);
@@ -99,7 +96,7 @@ $gt-not-reg-text:     #6b7280;
   &__pager-range {
     margin: 0;
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     font-variant-numeric: tabular-nums;
   }
 
@@ -112,14 +109,14 @@ $gt-not-reg-text:     #6b7280;
 
   &__pager-size-label {
     font-size: $font-size-sm;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     white-space: nowrap;
   }
 
   &__empty-state {
     padding: 3rem 1rem;
     text-align: center;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     font-size: $font-size-base;
   }
 
@@ -131,13 +128,13 @@ $gt-not-reg-text:     #6b7280;
     font-size: $font-size-sm;
 
     thead tr {
-      background-color: $background;
+      background-color: var(--gt-canvas);
     }
 
     th {
       text-align: left;
       padding: 8px 8px;
-      color: $text-tertiary;
+      color: var(--gt-text-tertiary);
       font-weight: $font-weight-medium;
       font-size: 0.75rem;
       white-space: nowrap;
@@ -145,10 +142,10 @@ $gt-not-reg-text:     #6b7280;
 
     td {
       padding: 10px 8px;
-      color: $text-primary;
-      border-bottom: 1px solid $border-color;
+      color: var(--gt-text-primary);
+      border-bottom: 1px solid var(--gt-border);
       vertical-align: middle;
-      background-color: $white;
+      background-color: var(--gt-surface);
       font-weight: $font-weight-medium;
     }
 
@@ -157,7 +154,7 @@ $gt-not-reg-text:     #6b7280;
     }
 
     tbody tr:hover td {
-      background-color: var(--gt-gray-50);
+      background-color: var(--gt-surface-muted);
     }
 
     // Name + email absorb all remaining horizontal space
@@ -303,7 +300,7 @@ $gt-not-reg-text:     #6b7280;
   }
 
   &__no-projects {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   // ── Action buttons ───────────────────────────────────────────
@@ -312,7 +309,7 @@ $gt-not-reg-text:     #6b7280;
   }
 
   &__no-actions {
-    color: $text-tertiary;
+    color: var(--gt-text-tertiary);
   }
 
   &__action-btn {
@@ -341,10 +338,10 @@ $gt-not-reg-text:     #6b7280;
 
     &--invite {
       background: transparent;
-      color: $enrolled-text;
+      color: var(--gt-primary-text);
 
       &:hover:not(:disabled) {
-        background-color: $enrolled-bg;
+        background-color: var(--gt-primary-soft);
       }
 
       &:disabled {
@@ -366,12 +363,12 @@ $gt-not-reg-text:     #6b7280;
     position: fixed;
     z-index: $z-index-modal;
     min-width: 140px;
-    background: $white;
-    border: 1px solid $border-color;
+    background: var(--gt-surface-raised);
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     // Navy-tinted shadow color (16,24,40, not neutral black) — a
     // deliberately different hue from the --gt-shadow-* ramp, not just a
-    // size/alpha difference; left as-is.
+    // size/alpha difference; left as raw rgba.
     box-shadow: 0 8px 24px rgba(16, 24, 40, 0.15);
     padding: 4px;
   }
@@ -388,13 +385,13 @@ $gt-not-reg-text:     #6b7280;
     font-family: $primary-font;
     font-size: 0.8125rem;
     font-weight: $font-weight-medium;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     cursor: pointer;
     text-align: left;
     @include gt-transition(background-color);
 
     &:hover {
-      background: $background;
+      background: var(--gt-fill-quiet);
     }
 
     &--danger {
@@ -438,10 +435,10 @@ $gt-not-reg-text:     #6b7280;
     display: flex;
     flex-direction: column;
     gap: 5px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--gt-border);
     border-radius: $border-radius-md;
     padding: 10px $spacing-md;
-    background: $white;
+    background: var(--gt-surface);
 
     &-top {
       display: flex;
@@ -459,7 +456,7 @@ $gt-not-reg-text:     #6b7280;
       .roster-list__td-name {
         font-size: 0.95rem;
         font-weight: $font-weight-semibold;
-        color: $text-primary;
+        color: var(--gt-text-primary);
       }
 
       .roster-list__email-link {

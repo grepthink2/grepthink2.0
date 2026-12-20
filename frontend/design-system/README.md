@@ -34,7 +34,7 @@ stylesheet to your page (on a canvas, in its `<helmet>`):
   each described in the guide of the component it belongs to.
 - **Lay out your own markup with the tokens.** `tokens.css` declares the `--gt-*` custom properties
   that `tokens.json` lists with their usage; `components/bundle.css` declares the few it cannot hold
-  (the focus rings, the transitions, the font stacks, one modal shadow). Use them as in
+  (including the focus rings, transitions, font stacks and shadows built from other tokens). Use them as in
   `background: var(--gt-surface)`, `gap: var(--gt-space-md)`, `border-radius: var(--gt-radius-md)`.
   Never write a hex value or a size that a token already names.
 - **Don't restyle the components.** Their classes start with `gt-` (DatePickerField's calendar uses
@@ -42,6 +42,17 @@ stylesheet to your page (on a canvas, in its `<helmet>`):
 - **Links:** Button and Card take `to`, and a Table row `rowTo`, for an in-app route. There is no
   router on a canvas, so each renders a plain `<a href>`.
 - **Icons:** `<Icon name="Trash2" size={16} />` places any icon the app uses (Iconography, below).
+
+## Themes
+
+Use the Theme control in each kit preview to switch between Light and Dark. In your own canvas, set
+`data-theme="light"` or `data-theme="dark"` on the document root. If your example opens a portal,
+its content follows the document root as well.
+
+Primitive colours are fixed across themes. Use semantic aliases such as `--gt-canvas`,
+`--gt-surface` and `--gt-text-primary` so your layout follows the theme. Raised surfaces step
+lighter in dark with `--gt-surface-raised`. Pair `--gt-primary` with `--gt-on-primary` and other
+solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inverse`.
 
 ## CONTENT FUNDAMENTALS
 - **Voice:** plain, task-first, friendly-but-not-cute. Verb-led labels: "Join a Class",
@@ -63,27 +74,25 @@ stylesheet to your page (on a canvas, in its `<helmet>`):
 ## VISUAL FOUNDATIONS
 - **Vibe: flat and calm.** Students stare at this for hours — clarity and density over decoration.
   No gradients. No glassmorphism. Minimal illustration.
-- **Color:** brand green `#018156` for the sidebar, CTAs and success; hover darkens to `#016547`.
-  Accent blue `#2771FF` (`--gt-blue-500`) strictly for selection, focus and info marks: it is too
-  light for text, so link text is `--gt-text-link` (blue-600 `#1B57D6`) and other blue text
-  `--gt-info-text`. App canvas is grey `#EEEEEE`; everything readable sits on white cards. Gold
-  `#FDC700` only for achievements/stars/"team set".
+- **Color:** use `--gt-primary` and `--gt-primary-hover` for main actions, and `--gt-success`
+  for solid success fills. Use `--gt-text-link` for links and `--gt-info-text` for other blue text.
+  Set the page on `--gt-canvas` and its cards on `--gt-surface`. Reserve gold
+  for achievements, stars and "team set".
 - **Type:** Poppins everywhere (400/500/600/700); UI labels default to Medium 500. Scale:
   caption 12 · body 14 · body-lg 16 · h3 20 · h2 24 · h1 32 · display 40; line-heights
   1.2/1.4/1.5/1.7. Fira Code (400/500) for IDs/codes/join codes (`--gt-font-mono`, system mono fallback).
-- **Surfaces & cards:** white, radius **10px** (7px for small controls, 20px for pills/large),
-  the signature shadow `0 0 2.61px rgba(0,0,0,.25)` or 1px `#DADADA` border + `0 0 4px rgba(0,0,0,.08)`.
-  Card headers/footers divide with 1px `#DADADA`.
-- **Borders:** 1px `#DADADA`; inputs sharpen to accent blue on focus.
-- **Shadows:** whisper-soft only (the `--gt-shadow-*` tokens). Modals get `0 20px 60px rgba(0,0,0,.3)`
-  over a `rgba(0,0,0,.5)` scrim with `backdrop-filter: blur(4px)`.
-- **Hover states:** background tint shifts (grey `#FAFAFA` rows, `rgba(255,255,255,.1)` on green,
-  darker green on primary buttons) — never scale/transform except a 0.5px press nudge.
+- **Surfaces & cards:** use `--gt-radius-md` (10px) and `--gt-shadow-card` for the standard
+  card. Divide card headers and footers with a 1px `--gt-border` rule.
+- **Borders:** use `--gt-border` for divisions and `--gt-border-control` for inputs.
+- **Shadows:** use the `--gt-shadow-*` tokens. Dark cards use a subtle ring. Modals use
+  `--gt-shadow-modal` over `--gt-scrim` with `backdrop-filter: blur(4px)`.
+- **Hover states:** shift the background tint with the surface and action tokens. On a raised
+  surface, rows use `--gt-fill-hover`.
 - **Press:** slight translateY(0.5px); no shrink effects.
 - **Motion:** 0.2s ease (fast) / 0.3s ease (medium). Popovers slide 6px + fade in 0.15s.
   Skeleton shimmer 1.4s linear; respects `prefers-reduced-motion`.
 - **Focus:** always-visible 2px accent-blue ring (`--gt-focus-ring`), tight variant for fields.
-- **Layout:** fixed green sidebar 256px (64px collapsed; off-canvas drawer < 768px), grey canvas
+- **Layout:** fixed sidebar 256px (64px collapsed; off-canvas drawer < 768px), canvas
   content column, floating messages tab bottom-right (48px clearance). Tables collapse into
   2-col grid cards on mobile.
 - **Imagery:** essentially none — no photography, no full-bleed images. The mascot logo is the
@@ -93,7 +102,7 @@ stylesheet to your page (on a canvas, in its `<helmet>`):
 - **Corner radii:** 7 / 10 / 20 — note the deliberately odd 7px; never snap it to 8.
 
 ## MARKETING SURFACE (grepthink.com) — deliberate exceptions
-The public landing and contact pages are the one place the flat rules bend. Everything below is
+The public landing and contact pages stay light, including their dialogs. Everything below is
 the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
 - **Where:** `/` and `/contact` only. Header, hero, solutions, three spotlight bands, closing band, footer.
 - **Color:** the accent gradient `#018156 → #02a06b` is for heading words only (clip-text), never fills.

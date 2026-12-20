@@ -26,7 +26,9 @@
     // the magnitude of --gt-shadow-hover (0 2px 12px .1) mirrored vertically.
     // No --gt-shadow-* token has a negative/upward offset, so this is kept
     // literal rather than force a downward-facing token onto an upward shadow.
-    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.08);
+    // On dark that shadow does not show and the page is the tab's own colour:
+    // the edge token rings it.
+    box-shadow: var(--gt-shadow-edge), 0 -2px 12px rgba(0, 0, 0, 0.08);
     cursor: pointer;
     font-size: 0.9rem;
     font-weight: 600;
@@ -53,7 +55,7 @@
      list's count (Messages.scss %unread-pill). */
   &__unread {
     background: var(--gt-primary);
-    color: var(--gt-text-inverse);
+    color: var(--gt-on-primary);
     font-size: 0.7rem;
     font-weight: 700;
     line-height: 1;

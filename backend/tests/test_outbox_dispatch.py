@@ -447,28 +447,14 @@ def test_enqueue_keeps_the_first_of_a_dedupe_key_repeated_in_one_call(db):
 
 def test_enqueue_does_not_send_a_repeated_dedupe_key(db, monkeypatch):
     # Postgres would skip the repeat as well; not sending it keeps the first either way.
-    sent: list[list[dict]] = []
-    table = db.table
-
-    def recording_table(name):
-        query = table(name)
-        upsert = query.upsert
-
-        def recording_upsert(payload, **options):
-            sent.append(payload)
-            return upsert(payload, **options)
-
-        query.upsert = recording_upsert
-        return query
-
-    monkeypatch.setattr(db, "table", recording_table)
+    sent = record_upserts(db, monkeypatch)
 
     outbox.enqueue(
         get_client(),
         [queued("a@ucsc.edu", key="k"), queued("b@ucsc.edu", key="k"), queued("c@ucsc.edu")],
     )
 
-    [payload] = sent
+    [(payload, _options)] = sent
     assert [item["to_email"] for item in payload] == ["a@ucsc.edu", "c@ucsc.edu"]
 
 

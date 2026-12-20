@@ -38,3 +38,9 @@ A Badge is not interactive and sets no ARIA role.
 - Do add a preset when a new status appears, rather than passing `tone`.
 - Don't make a role amber, or a category a status colour.
 - Don't use a Badge for a count: a count is a CountBadge, an unread count an UnreadBadge.
+
+## Themes
+
+Use the preview's Theme control to see this component in Light and Dark. Primitive colours stay
+fixed. Semantic aliases follow the theme, and raised surfaces step lighter in dark. Use
+`--gt-on-primary` on a primary fill and `--gt-on-fill` on other solid fills.

@@ -3,7 +3,7 @@
 /* The inbox list's unread count (the widget's, in components/MessageWidget.scss, matches it). */
 %unread-pill {
   background: var(--gt-primary);
-  color: var(--gt-text-inverse);
+  color: var(--gt-on-primary);
   font-size: 0.7rem;
   font-weight: 700;
   line-height: 1;
@@ -87,7 +87,7 @@
       background: transparent;
       border: none;
       border-bottom: 1px solid var(--gt-border);
-      color: var(--gt-primary);
+      color: var(--gt-primary-text);
       font-size: 0.9rem;
       font-weight: 600;
       padding: $spacing-sm $spacing-md;
@@ -216,9 +216,10 @@
     position: relative;
     outline: none;
 
+    /* The raised panel's hover, kept on the Messages page too; the menu button below matches it. */
     &:hover,
     &:focus-visible {
-      background: var(--gt-surface-muted);
+      background: var(--gt-fill-hover);
     }
 
     /* Reveal the three-dot menu only on hover/focus (keyboard accessible). */
@@ -228,7 +229,7 @@
     }
 
     &--active {
-      background: var(--gt-green-50);
+      background: var(--gt-primary-soft);
       border-left: 3px solid var(--gt-primary);
       padding-left: calc(#{$spacing-lg} - 3px);
     }
@@ -335,7 +336,7 @@
 
     &:hover,
     &:focus-visible {
-      background: var(--gt-surface-muted);
+      background: var(--gt-fill-hover);
       border-color: transparent;
       opacity: 1;
     }
@@ -350,7 +351,7 @@
     top: calc(100% + 4px);
     right: 0;
     min-width: 140px;
-    background: var(--gt-surface);
+    background: var(--gt-surface-raised);
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     box-shadow: var(--gt-shadow-pop);
@@ -374,7 +375,7 @@
 
     &:hover:not(:disabled),
     &:focus-visible:not(:disabled) {
-      background: var(--gt-surface-muted);
+      background: var(--gt-fill-hover);
       border-color: transparent;
     }
 
@@ -383,7 +384,7 @@
     }
 
     &--danger {
-      color: $error-color;
+      color: var(--gt-error-text);
     }
 
     &:disabled {
@@ -483,7 +484,7 @@
   align-self: center;
   font-size: var(--gt-text-caption);
   color: var(--gt-text-tertiary);
-  background: var(--gt-surface-sunken);
+  background: var(--gt-fill-quiet);
   border-radius: var(--gt-radius-lg);
   padding: 2px 10px;
   margin: var(--gt-space-sm) 0;
@@ -506,8 +507,8 @@
   &--mine {
     align-self: flex-end;
     background: var(--gt-primary);
-    color: var(--gt-text-inverse);
-    .messages-bubble__time { color: var(--gt-text-inverse); }
+    color: var(--gt-on-primary);
+    .messages-bubble__time { color: var(--gt-on-primary); }
   }
   &--theirs {
     align-self: flex-start;
@@ -515,7 +516,7 @@
     border: 1px solid var(--gt-border);
     color: var(--gt-text-primary);
   }
-  &--pending { opacity: 0.6; animation: none; }
+  &--pending { opacity: 0.9; animation: none; } // a slight fade: the text stays readable while it sends
 
   &__author {
     font-size: var(--gt-text-caption);
@@ -559,7 +560,7 @@
   }
 }
 
-/* The sender's own bubble is primary with inverse text: links take that text color, and
+/* The sender's own bubble is primary with its on-primary label: links take that text color, and
    code sits in a darker primary well so it stays legible. */
 .messages-bubble--mine .messages-md {
   &__link, &__link:hover { color: inherit; }
@@ -622,19 +623,19 @@
     font-size: 0.8rem;
 
     &--over {
-      color: $error-color;
+      color: var(--gt-error-text);
       font-weight: 600;
     }
   }
 
   &__error {
-    color: $error-color;
+    color: var(--gt-error-text);
     font-size: 0.85rem;
   }
 
   &__send {
     background: var(--gt-primary);
-    color: var(--gt-text-inverse);
+    color: var(--gt-on-primary);
     border: none;
     padding: $spacing-sm $spacing-lg;
     border-radius: $border-radius-sm;
@@ -659,7 +660,7 @@
 
 .message-btn {
   background: var(--gt-surface);
-  color: var(--gt-primary);
+  color: var(--gt-primary-text);
   border: 1px solid var(--gt-primary);
   padding: $spacing-xs $spacing-md;
   border-radius: $border-radius-sm;
@@ -670,7 +671,7 @@
 
   &:hover {
     background: var(--gt-primary);
-    color: var(--gt-text-inverse);
+    color: var(--gt-on-primary);
   }
 }
 
@@ -684,9 +685,14 @@
     height: 480px;
     display: flex;
     flex-direction: column;
+    background: var(--gt-surface-raised);
     border-radius: var(--gt-radius-md) var(--gt-radius-md) 0 0;
     box-shadow: var(--gt-shadow-card);
     overflow: hidden;
+
+    .messages-composer {
+      background: var(--gt-surface-raised);
+    }
 
     /* This file loads after the tab's, so its display: flex would win over the frame's phone rule. */
     @media (max-width: 767px) {
@@ -731,7 +737,7 @@
 
     &:hover,
     &:focus-visible {
-      background: var(--gt-surface-muted);
+      background: var(--gt-fill-hover);
     }
   }
 
@@ -772,7 +778,7 @@
     &:hover,
     &:focus-visible {
       background: var(--gt-surface-muted);
-      color: var(--gt-primary);
+      color: var(--gt-primary-text);
     }
   }
 
@@ -781,14 +787,14 @@
     top: calc(100% + 6px);
     right: 0;
     width: 300px;
-    background: var(--gt-surface);
+    background: var(--gt-surface-raised);
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-lg;
     // Same offset:blur ratio as --gt-shadow-pop (0 4px 12px .15) but scaled
     // 2x for this wider scrollable flyout (300px, search input + result
     // list) — shrinking it to the token would flatten a panel meant to read
-    // as more elevated than the three-dot dropdown menu above; kept literal
-    // rather than force a near-miss.
+    // as more elevated than the three-dot dropdown menu above; kept as a
+    // bespoke shadow rather than force a near-miss.
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
     z-index: 200;
     display: flex;
@@ -838,7 +844,7 @@
     text-align: center;
 
     &--error {
-      color: $error-color;
+      color: var(--gt-error-text);
     }
   }
 
@@ -856,7 +862,7 @@
 
     &:hover,
     &:focus-visible {
-      background: var(--gt-surface-muted);
+      background: var(--gt-fill-hover);
       outline: none;
     }
   }

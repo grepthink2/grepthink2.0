@@ -23,7 +23,7 @@
   flex-direction: column;
   gap: 14px;
   padding: 22px 24px;
-  background: var(--gt-gray-0);
+  background: var(--gt-surface-raised);
   border-radius: var(--gt-radius-md);
   box-shadow: var(--gt-shadow-modal);
   font-family: $primary-font;
@@ -41,7 +41,7 @@
     cursor: pointer;
     @include gt-transition(background-color, color);
 
-    &:hover { background: var(--gt-gray-100); color: var(--gt-text-primary); }
+    &:hover { background: var(--gt-fill-quiet); color: var(--gt-text-primary); }
     &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
   }
 
@@ -50,7 +50,7 @@
     font-family: var(--gt-font-mono);
     font-size: 11px;
     font-weight: 500;
-    color: var(--gt-primary);
+    color: var(--gt-primary-text);
   }
   &__title { margin: 0; font-size: 17px; font-weight: 600; color: var(--gt-text-primary); line-height: 1.3; }
 
@@ -69,7 +69,7 @@
 
   &__description {
     padding: 12px 14px;
-    background: var(--gt-gray-50);
+    background: var(--gt-surface-muted);
     border-radius: var(--gt-radius-sm);
   }
 
@@ -89,11 +89,11 @@
     font-family: $primary-font;
     font-size: 11.5px;
     font-weight: var(--gt-weight-medium);
-    color: var(--gt-primary);
+    color: var(--gt-primary-text);
     cursor: pointer;
     @include gt-transition(background-color);
 
-    &:hover { background-color: rgba(1, 129, 86, 0.08); }
+    &:hover { background-color: color-mix(in srgb, var(--gt-primary) 8%, transparent); }
     &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
   }
 
@@ -103,7 +103,7 @@
     padding: 8px 12px;
     border: 1px solid var(--gt-border);
     border-radius: var(--gt-radius-sm);
-    background: var(--gt-gray-0);
+    background: var(--gt-surface);
     font-family: $primary-font;
     color: var(--gt-text-primary);
     box-sizing: border-box;
@@ -156,7 +156,7 @@
 
   // The design's secondary and primary buttons.
   &__edit-cancel {
-    background-color: var(--gt-gray-100);
+    background-color: var(--gt-fill-quiet);
     color: var(--gt-text-secondary);
 
     &:hover { background-color: var(--gt-border); }
@@ -164,7 +164,7 @@
 
   &__edit-save {
     background-color: var(--gt-primary);
-    color: var(--gt-gray-0);
+    color: var(--gt-on-primary);
 
     &:hover:not(:disabled) { background-color: var(--gt-primary-hover); }
     &:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -180,7 +180,7 @@
     padding: 7px 14px;
     border: 1px dashed var(--gt-border-strong);
     border-radius: var(--gt-radius-sm);
-    background: var(--gt-gray-0);
+    background: var(--gt-surface-raised);
     font-family: $primary-font;
     font-size: 12px;
     font-weight: var(--gt-weight-medium);
@@ -188,7 +188,7 @@
     cursor: pointer;
     @include gt-transition(border-color, color);
 
-    &:hover { border-color: var(--gt-primary); color: var(--gt-primary); }
+    &:hover { border-color: var(--gt-primary); color: var(--gt-primary-text); }
     &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
   }
 
@@ -237,7 +237,7 @@
     cursor: pointer;
     @include gt-transition(color);
 
-    &:hover { color: var(--gt-primary); text-decoration: underline; }
+    &:hover { color: var(--gt-primary-text); text-decoration: underline; }
     &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); border-radius: 3px; }
   }
   &__task-tags { display: inline-flex; gap: 4px; flex-shrink: 0; }
@@ -249,7 +249,7 @@
     padding: 4px 8px;
     border: 1px solid var(--gt-border);
     border-radius: var(--gt-radius-sm);
-    background: var(--gt-gray-0);
+    background: var(--gt-surface);
     font-family: $primary-font;
     font-size: 11.5px;
     color: var(--gt-text-primary);
@@ -283,7 +283,7 @@
     padding: 7px 14px;
     border: 1px dashed var(--gt-border-strong);
     border-radius: var(--gt-radius-sm);
-    background: var(--gt-gray-0);
+    background: var(--gt-surface-raised);
     font-family: $primary-font;
     font-size: 12px;
     font-weight: var(--gt-weight-medium);
@@ -291,7 +291,7 @@
     cursor: pointer;
     @include gt-transition(border-color, color, background-color);
 
-    &:hover:not(:disabled) { border-color: var(--gt-primary); color: var(--gt-primary); background: var(--gt-green-50); }
+    &:hover:not(:disabled) { border-color: var(--gt-primary); color: var(--gt-primary-text); background: var(--gt-primary-soft); }
     &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
     &:disabled { opacity: 0.45; cursor: not-allowed; }
   }
@@ -312,9 +312,9 @@
   // A backlog story's delete: a danger outline, so it never reads as the footer's main action.
   &__delete {
     padding: 6px 14px;
-    border: 1px solid var(--gt-error);
+    border: 1px solid var(--gt-error-icon);
     border-radius: var(--gt-radius-sm);
-    background: var(--gt-gray-0);
+    background: var(--gt-surface-raised);
     font-family: $primary-font;
     font-size: 11.5px;
     font-weight: var(--gt-weight-medium);
@@ -346,7 +346,7 @@
       padding: 5px 12px;
       border: 1px solid var(--gt-border);
       border-radius: var(--gt-radius-sm);
-      background: var(--gt-gray-0);
+      background: var(--gt-surface-raised);
       font-family: $primary-font;
       font-size: 11.5px;
       cursor: pointer;
@@ -364,7 +364,7 @@
     min-width: 108px;
     background: var(--gt-error) !important;
     border-color: var(--gt-error) !important;
-    color: var(--gt-gray-0);
+    color: var(--gt-on-fill);
 
     &[aria-busy='true'] { cursor: progress; }
   }

@@ -23,7 +23,7 @@
   max-height: 80vh;
   display: flex;
   flex-direction: column;
-  background: $white;
+  background: var(--gt-surface-raised);
   border-radius: 14px;
   padding: 22px 24px;
   box-shadow: var(--gt-shadow-modal);
@@ -45,23 +45,23 @@
   margin: 0;
   font-size: 1.125rem;
   font-weight: $font-weight-semibold;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .designate-modal__close {
   border: none;
   background: none;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   cursor: pointer;
   display: inline-flex;
 
-  &:hover { color: $text-primary; }
+  &:hover { color: var(--gt-text-primary); }
 }
 
 .designate-modal__hint {
   margin: $spacing-xs 0 $spacing-md;
   font-size: 0.75rem;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   line-height: 1.5;
 }
 
@@ -74,7 +74,7 @@
 .designate-modal__empty {
   margin: $spacing-md 0;
   font-size: 0.8125rem;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   text-align: center;
 }
 
@@ -84,7 +84,7 @@
   gap: $spacing-sm;
   padding: $spacing-sm 0;
 
-  & + .designate-modal__row { border-top: 1px solid var(--gt-gray-50); }
+  & + .designate-modal__row { border-top: 1px solid var(--gt-fill-hover); } // a faint rule that reads on a raised surface too
 }
 
 .designate-modal__avatar {
@@ -94,8 +94,8 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: $background;
-  color: $text-secondary;
+  background: var(--gt-fill-quiet);
+  color: var(--gt-text-secondary);
   font-size: 0.6875rem;
   font-weight: $font-weight-semibold;
   flex-shrink: 0;
@@ -111,12 +111,12 @@
 .designate-modal__name {
   font-size: 0.8125rem;
   font-weight: $font-weight-medium;
-  color: $text-primary;
+  color: var(--gt-text-primary);
 }
 
 .designate-modal__email {
   font-size: 0.6875rem;
-  color: $text-tertiary;
+  color: var(--gt-text-tertiary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -128,22 +128,25 @@
   gap: 4px;
   padding: 6px 12px;
   border-radius: $border-radius-md;
-  border: 1px solid $border-color;
-  background: $white;
-  color: $text-secondary;
+  border: 1px solid var(--gt-border);
+  background: var(--gt-surface);
+  color: var(--gt-text-secondary);
   font-size: 0.75rem;
   font-weight: $font-weight-medium;
   font-family: $primary-font;
   cursor: pointer;
   flex-shrink: 0;
 
-  &:hover:not(:disabled) { background: $background; }
+  &:hover:not(:disabled) { background: var(--gt-fill-quiet); }
   &:disabled { opacity: 0.6; cursor: default; }
 
   &.is-ta {
-    background: $primary-color;
-    border-color: $primary-color;
-    color: $white;
+    background: var(--gt-primary);
+    border-color: var(--gt-primary);
+    color: var(--gt-on-primary);
+
+    // Keeps the label readable: the neutral hover above would put it on the quiet fill.
+    &:hover:not(:disabled) { background: var(--gt-primary-hover); }
   }
 }
 
@@ -153,7 +156,7 @@
   background: var(--gt-error-soft);
   border: 1px solid var(--gt-error);
   border-radius: $border-radius-sm;
-  color: var(--gt-error);
+  color: var(--gt-error-text);
   font-size: 0.75rem;
 }
 
@@ -166,13 +169,13 @@
 .designate-modal__done {
   padding: 10px 18px;
   border-radius: $border-radius-md;
-  border: 1px solid $primary-color;
-  background: $primary-color;
-  color: $white;
+  border: 1px solid var(--gt-primary);
+  background: var(--gt-primary);
+  color: var(--gt-on-primary);
   font-size: 0.8125rem;
   font-weight: $font-weight-semibold;
   font-family: $primary-font;
   cursor: pointer;
 
-  &:hover { background: $primary-hover; }
+  &:hover { background: var(--gt-primary-hover); }
 }

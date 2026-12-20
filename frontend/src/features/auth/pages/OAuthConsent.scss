@@ -10,7 +10,8 @@
   min-height: 100vh;
 
   &__card {
-    background-color: $background;
+    background-color: var(--gt-canvas);
+    box-shadow: var(--gt-shadow-edge);
     border-radius: $border-radius-lg;
     padding: ($spacing-xl + $spacing-md) $spacing-xxl;
     width: min(480px, calc(100vw - 2rem));
@@ -26,7 +27,7 @@
     font-family: $primary-font;
     font-size: $font-size-header;
     font-weight: $font-weight-semibold;
-    color: $text-primary;
+    color: var(--gt-text-primary);
     margin: 0 0 12px;
   }
 
@@ -34,7 +35,7 @@
   &__account {
     font-family: $primary-font;
     font-size: $font-size-base;
-    color: $text-secondary;
+    color: var(--gt-text-secondary);
     margin: 0 0 $spacing-md;
   }
 
