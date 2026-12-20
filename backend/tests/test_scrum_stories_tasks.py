@@ -5,6 +5,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.core.db import get_client
+from app.core.errors import AppError
 from app.scrum import controller
 from tests.conftest import header_for
 from tests.scrum_support import OTHER_PID, PID, UID, scrum_db
@@ -506,3 +507,54 @@ def test_a_reorder_landing_between_the_read_and_the_move_leaves_no_rank(monkeypa
     controller.update_story(story_id="st1", user_id=UID, fields={"sprint_id": "sp2"})
     [row] = db.rows("user_stories")
     assert (row["sprint_id"], row["rank"]) == ("sp2", None)
+
+
+# ------------------------------------------------- hours on a task under way ----
+
+
+def _hours_task(monkeypatch, *, unit="hours", status="in_progress", hours=4):
+    db = scrum_db(
+        monkeypatch,
+        user_stories=[dict(STORY)],
+        tasks=[dict(TASK, status=status, estimate_hours=hours)],
+    )
+    if unit:
+        next(p for p in db.rows("projects") if p["id"] == PID)["progress_unit"] = unit
+    return db
+
+
+@pytest.mark.parametrize("status", ["in_progress", "done"])
+def test_clearing_the_hours_of_a_task_under_way_is_refused(monkeypatch, status):
+    db = _hours_task(monkeypatch, status=status)
+    with pytest.raises(AppError) as e:
+        controller.update_task(task_id="t1", user_id=UID, fields={"estimate_hours": None})
+    assert (e.value.status_code, e.value.code, e.value.detail) == (
+        409,
+        "task_needs_hours",
+        controller.TASK_NEEDS_HOURS,
+    )
+    assert db.rows("tasks")[0]["estimate_hours"] == 4
+    assert not [q for q in db.queries if q["op"] == "update"]
+
+
+@pytest.mark.parametrize(
+    ("unit", "status", "fields", "hours"),
+    [
+        ("hours", "in_progress", {"estimate_hours": 6}, 6),  # changing the number is fine
+        ("hours", "in_progress", {"title": "Renamed"}, 4),  # so is leaving it out
+        ("hours", "todo", {"estimate_hours": None}, None),  # a task in To do needs none
+        ("points", "in_progress", {"estimate_hours": None}, None),  # nor one on a points board
+        (None, "done", {"estimate_hours": None}, None),
+    ],
+)
+def test_other_hours_edits_go_through(monkeypatch, unit, status, fields, hours):
+    db = _hours_task(monkeypatch, unit=unit, status=status)
+    out = controller.update_task(task_id="t1", user_id=UID, fields=fields)
+    assert db.rows("tasks")[0]["estimate_hours"] == hours
+    assert "projects" not in out
+
+
+def test_an_edit_that_changes_nothing_answers_the_task_without_the_units_embed(monkeypatch):
+    _hours_task(monkeypatch)
+    out = controller.update_task(task_id="t1", user_id=UID, fields={})
+    assert "projects" not in out and "user_stories" not in out

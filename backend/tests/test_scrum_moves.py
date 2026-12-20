@@ -218,3 +218,71 @@ def test_a_story_sprint_change_snapshots_both_sprints(monkeypatch):
         s["sprint_id"]: (s["scope_points"], s["scope_hours"]) for s in db.rows("sprint_burnup_days")
     }
     assert scopes == {"sp1": (0, 0), "sp2": (3, 4)}
+
+
+# ------------------------------------------------------ hours before leaving To do ----
+
+
+def _hours_board(monkeypatch, *, unit="hours", status="todo", hours=None, **tables):
+    """TASK at ``status`` with ``hours``, on a project whose progress_unit is ``unit``."""
+    seed = {
+        "sprints": [dict(SPRINT)],
+        "user_stories": [dict(STORY)],
+        "tasks": [dict(TASK, status=status, estimate_hours=hours)],
+    }
+    db = scrum_db(monkeypatch, **(seed | tables))
+    if unit:
+        next(p for p in db.rows("projects") if p["id"] == PID)["progress_unit"] = unit
+    return db
+
+
+@pytest.mark.parametrize(
+    ("unit", "frm", "to", "hours", "ok"),
+    [
+        ("hours", "todo", "in_progress", None, False),
+        ("hours", "todo", "done", None, False),
+        ("hours", "in_progress", "done", None, False),  # already under way without hours
+        ("hours", "todo", "in_progress", 3, True),
+        ("hours", "in_progress", "todo", None, True),  # back to To do always passes
+        ("hours", "in_progress", "in_progress", None, True),  # no move: nothing written
+        ("points", "todo", "done", None, True),  # a points project has no such rule
+        (None, "todo", "done", None, True),  # nor a row from before the column
+    ],
+)
+def test_a_task_leaves_todo_only_with_hours_on_an_hours_project(
+    monkeypatch, unit, frm, to, hours, ok
+):
+    db = _hours_board(monkeypatch, unit=unit, status=frm, hours=hours)
+    if ok:
+        out = controller.move_task(task_id="t1", user_id=UID, to_status=to)
+        assert db.rows("tasks")[0]["status"] == to
+        assert len(db.rows("task_moves")) == (0 if frm == to else 1)
+        assert "projects" not in out["task"]  # the unit's embed never reaches the answer
+        return
+    with pytest.raises(AppError) as e:
+        controller.move_task(task_id="t1", user_id=UID, to_status=to)
+    assert (e.value.status_code, e.value.code, e.value.detail) == (
+        409,
+        "task_needs_hours",
+        controller.TASK_NEEDS_HOURS,
+    )
+    assert db.rows("task_moves") == []
+    assert db.rows("tasks")[0]["status"] == frm
+
+
+def test_hours_are_checked_before_the_dependencies(monkeypatch):
+    db = _hours_board(
+        monkeypatch,
+        tasks=[dict(TASK, estimate_hours=None), dict(DEPENDENCY, status="in_progress")],
+        task_dependencies=[{"task_id": "t1", "depends_on_task_id": "t2", "project_id": PID}],
+    )
+    with pytest.raises(AppError) as e:
+        controller.move_task(task_id="t1", user_id=UID, to_status="in_progress")
+    assert e.value.code == "task_needs_hours"
+    assert db.rows("task_moves") == []
+
+
+def test_the_hours_rule_costs_a_move_no_round_trip(monkeypatch):
+    db = _hours_board(monkeypatch, hours=3)
+    controller.move_task(task_id="t1", user_id=UID, to_status="done")
+    assert db.executes == 6  # as test_a_move_without_dependencies_costs_one_more_read pins

@@ -99,6 +99,8 @@ SPRINTS_IN_USE = (
 )
 #: 409, code ``task_blocked``: a task in To do waits until every task it depends on is done.
 TASK_BLOCKED = "Finish the tasks this one depends on first"
+#: On a project that counts progress in hours, a task outside To do always has an estimate.
+TASK_NEEDS_HOURS = "Add an estimate in hours before moving this task"
 #: Task dependencies (the dependencies spec): the edges refused (409, 422) and a missing one (404).
 DEPENDENCY_CYCLE = "That would make the tasks depend on each other"
 SELF_DEPENDENCY = "A task can't depend on itself"
@@ -506,6 +508,19 @@ def _get_task_and_story_or_404(client, task_id: str) -> tuple[dict, dict]:
     return task, task.pop("user_stories", None) or {}
 
 
+def _get_task_and_unit_or_404(client, task_id: str, columns: str = "*") -> tuple[dict, str]:
+    """The task row (``columns``), and its project's ``progress_unit`` embedded in the same read
+    and taken off the row, so no answer gains the embed."""
+    task = _get_task_or_404(client, task_id, columns=f"{columns}, projects(progress_unit)")
+    return task, _unit_of(task.pop("projects", None))
+
+
+def _needs_hours(progress_unit: str, status: str, estimate_hours: int | None) -> bool:
+    """Whether a task at ``status`` with ``estimate_hours`` breaks the hours rule: on a project
+    that counts progress in hours, a task outside To do has an estimate."""
+    return progress_unit == "hours" and status != "todo" and estimate_hours is None
+
+
 def create_story(*, project_id: str, user_id: str, fields: dict) -> dict:
     client = get_client()
     institution_id = _require_writer(client, project_id=project_id, user_id=user_id)
@@ -647,8 +662,18 @@ def create_task(*, story_id: str, user_id: str, fields: dict) -> dict:
 
 def update_task(*, task_id: str, user_id: str, fields: dict) -> dict:
     client = get_client()
-    task, story = _get_task_and_story_or_404(client, task_id)
+    task, unit = _get_task_and_unit_or_404(
+        client, task_id, columns="*, user_stories(sprint_id, archived_at)"
+    )
+    story = task.pop("user_stories", None) or {}
     institution_id = _require_writer(client, project_id=task["project_id"], user_id=user_id)
+    # Clearing the estimate of a task under way would leave it outside To do without hours.
+    if (
+        "estimate_hours" in fields
+        and fields["estimate_hours"] is None
+        and _needs_hours(unit, task["status"], None)
+    ):
+        raise AppError(409, "task_needs_hours", TASK_NEEDS_HOURS)
     if "title" in fields and fields["title"] is None:
         raise HTTPException(status_code=422, detail=TITLE_REQUIRED)
     if "tags" in fields and fields["tags"] is None:
@@ -1087,8 +1112,12 @@ def move_task(*, task_id: str, user_id: str, to_status: str) -> dict:
     if to_status not in ("todo", "in_progress", "done"):
         raise HTTPException(status_code=422, detail="Unknown status")
     client = get_client()
-    task = _get_task_or_404(client, task_id)
+    task, unit = _get_task_and_unit_or_404(client, task_id)
     institution_id = _require_writer(client, project_id=task["project_id"], user_id=user_id)
+    # On an hours project a task goes anywhere but To do only with an estimate, wherever it is now:
+    # one under way without hours needs them to reach Done too. Checked before the dependencies.
+    if to_status != task["status"] and _needs_hours(unit, to_status, task.get("estimate_hours")):
+        raise AppError(409, "task_needs_hours", TASK_NEEDS_HOURS)
     # Only leaving To do waits for the task's dependencies (dependencies spec D1): a task already
     # under way is never pulled back when a dependency reopens, and a move back to To do is always
     # fine.
