@@ -34,6 +34,12 @@ describe('showcase config', () => {
     PROJECTS.forEach((p) => expect(Boolean(p.sponsor)).toBe(p.kind === 'sponsored'));
   });
 
+  it('gives every sponsored record its own logo and no student one a logo', () => {
+    PROJECTS.forEach((p) => expect(Boolean(p.sponsorLogo)).toBe(p.kind === 'sponsored'));
+    const logos = PROJECTS.flatMap((p) => (p.sponsorLogo ? [p.sponsorLogo] : []));
+    expect(new Set(logos).size).toBe(logos.length);
+  });
+
   it('ties every record to a configured institution', () => {
     const ids = INSTITUTIONS.map((i) => i.id);
     PROJECTS.forEach((p) => expect(ids).toContain(p.institution));

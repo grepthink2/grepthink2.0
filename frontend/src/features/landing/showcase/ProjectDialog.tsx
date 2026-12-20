@@ -11,7 +11,7 @@ interface ProjectDialogProps {
 
 export default function ProjectDialog({ project, open, onClose }: ProjectDialogProps) {
   const bodyRef = useRef<HTMLDivElement>(null);
-  const { title, sponsor, term, course, summary, outcome, poster, team, links } = project;
+  const { title, sponsor, sponsorLogo, term, course, summary, outcome, poster, team, links } = project;
   const subtitle = [sponsor, term, course].filter(Boolean).join(' · ');
 
   return (
@@ -27,6 +27,12 @@ export default function ProjectDialog({ project, open, onClose }: ProjectDialogP
       initialFocusRef={bodyRef}
     >
       <div className="showcase-dialog">
+        {sponsor && sponsorLogo && (
+          <div className="showcase-dialog__sponsor">
+            <img src={sponsorLogo} alt={sponsor} />
+          </div>
+        )}
+
         {summary.length > 0 && (
           <div className="showcase-dialog__summary">
             {summary.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}

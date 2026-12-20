@@ -1,3 +1,8 @@
+import arsenalBioLogo from '@assets/showcase/logos/arsenal-bio.svg';
+import brinqaLogo from '@assets/showcase/logos/brinqa.webp';
+import dellTechnologiesLogo from '@assets/showcase/logos/dell-technologies.svg';
+import oxfordInstrumentsLogo from '@assets/showcase/logos/oxford-instruments.webp';
+import seeChangeNowLogo from '@assets/showcase/logos/see-change-now.webp';
 import attackOfTheLlmsPoster from '@assets/showcase/attack-of-the-llms-poster.webp';
 import attackOfTheLlmsThumb from '@assets/showcase/attack-of-the-llms-thumb.webp';
 import dawlabThumb from '@assets/showcase/dawlab-thumb.webp';
@@ -13,6 +18,8 @@ import xRayArtifactDetectionThumb from '@assets/showcase/x-ray-artifact-detectio
 /**
  * The public showcase's content. To add a project, add a record here and its images under
  * assets/showcase/: <slug>-thumb.webp (800 x 500) and, with a poster, <slug>-poster.webp (1920 wide).
+ * A sponsor's logo goes under assets/showcase/logos/: its own SVG where it has one, else a PNG or
+ * JPG of at least 900 px wide converted to WebP, from the sponsor's site or its CSSPP page.
  * Its text comes from the source named above it and from its poster, and claims nothing they do not say.
  */
 
@@ -41,6 +48,8 @@ export interface ShowcaseProject {
   summary: string[];
   /** Set on every sponsored project, and on no student one. */
   sponsor?: string;
+  /** The sponsor's logo, on a light background; `sponsor` is its alt text. Set with `sponsor`. */
+  sponsorLogo?: string;
   /** '2024-25' for a sponsored project, 'Fall 2025' for a student one. */
   term: string;
   course: 'CSE 115A' | 'CSE 115B/C';
@@ -72,6 +81,7 @@ export const PROJECTS: ShowcaseProject[] = [
       "The team's large language model converts natural language prompts to BQL queries, so Brinqa customers can manage their data without knowing BQL syntax.",
     ],
     sponsor: 'Brinqa',
+    sponsorLogo: brinqaLogo,
     term: '2024-25',
     course: 'CSE 115B/C',
     outcome: 'From the team\'s poster: the final architecture "is now being adopted by Brinqa as part of their internal text-to-BQL system."',
@@ -101,6 +111,7 @@ export const PROJECTS: ShowcaseProject[] = [
       'It is designed to replace visualizing experiments by hand in Google Sheets or Lucidchart, which is time-consuming and error-prone.',
     ],
     sponsor: 'Arsenal Bio',
+    sponsorLogo: arsenalBioLogo,
     term: '2024-25',
     course: 'CSE 115B/C',
     team: [
@@ -132,6 +143,7 @@ export const PROJECTS: ShowcaseProject[] = [
       "Quality assurance operators get a streamlined way to flag potential artifacts, then replace or categorize samples that do not meet a customer's requirements.",
     ],
     sponsor: 'Oxford Instruments',
+    sponsorLogo: oxfordInstrumentsLogo,
     term: '2023-24',
     course: 'CSE 115B/C',
     outcome: 'Acquisition time can be cut by up to 80%.',
@@ -161,6 +173,7 @@ export const PROJECTS: ShowcaseProject[] = [
       'Dell LCBot aims to cut that downtime with a retrieval-augmented generation (RAG) chatbot, built on open-source large language models, that semi-automates troubleshooting. The team also used techniques such as markdown chunk splitting and prompt engineering to reduce downtime further.',
     ],
     sponsor: 'Dell Technologies',
+    sponsorLogo: dellTechnologiesLogo,
     term: '2023-24',
     course: 'CSE 115B/C',
     outcome: 'From the team\'s poster: the chatbot answers questions about upgrade workflows and bug fixes, "reducing the time it takes to find the right documents from several days to seconds."',
@@ -189,6 +202,7 @@ export const PROJECTS: ShowcaseProject[] = [
       'The goal of this project was to create independent mini-games in Unity that encourage climate activism. The games show players the causes of the climate crisis and the solutions to it.',
     ],
     sponsor: 'See Change Now',
+    sponsorLogo: seeChangeNowLogo,
     term: '2023-24',
     course: 'CSE 115B/C',
     outcome: 'The team made two games, Green City Manager and Turtle Recon, and posted Green City Manager on itch.io.',
