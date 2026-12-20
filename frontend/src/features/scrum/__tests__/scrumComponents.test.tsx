@@ -10,7 +10,7 @@ import TaskCard from '../components/TaskCard';
 import BurnupChart from '../components/BurnupChart';
 import { seriesPoints } from '../utils/burnupGeometry';
 import { PointPicker } from '../components/ScalePicker';
-import { PointsChip, UserPair } from '../components/Chips';
+import { EstimateChip, PointsChip, UserPair } from '../components/Chips';
 import { buildMemberMap, personOf, UNKNOWN_PERSON } from '../scrumTypes';
 import { cssRules } from '@/test/cssRules';
 import { makeMembers, makeRef, makeStory, makeTask } from './fixtures';
@@ -50,6 +50,23 @@ describe('PointsChip', () => {
     const chip = screen.getByText('5');
     expect(chip).not.toHaveAttribute('aria-label');
     expect(chip).not.toHaveClass('gt-points--missing');
+  });
+});
+
+describe('EstimateChip', () => {
+  it('shows a task with no hours as a dashed "– h", named for screen readers', () => {
+    render(<EstimateChip missing />);
+    const chip = screen.getByRole('img', { name: 'No hours estimate' });
+    expect(chip.textContent).toBe(`${String.fromCharCode(0x2013)} h`);
+    expect(chip).not.toHaveAttribute('title');
+    expect(chip).toHaveClass('gt-estimate', 'gt-estimate--missing');
+  });
+
+  it('draws the missing chip as the dashed points chip does, with the tokens only', () => {
+    render(<EstimateChip missing />);
+    const [missing] = cssRules('.gt-estimate--missing');
+    expect(missing.getPropertyValue('border')).toBe('1px dashed var(--gt-border-subtle)');
+    expect(missing.getPropertyValue('color')).toBe('var(--gt-text-tertiary)');
   });
 });
 
@@ -185,6 +202,28 @@ describe('TaskCard', () => {
     const { container } = render(<TaskCard task={legacy} members={members} />);
     expect(screen.getByText('Task')).toBeInTheDocument();
     expect(container.querySelector('.gt-estimate')).toBeNull();
+  });
+
+  it('on an hours board, shows a task without hours the dashed "– h" chip and no dashed points chip', () => {
+    render(<TaskCard task={makeTask({ points: null })} members={members} onOpen={vi.fn()} progressUnit="hours" />);
+    expect(screen.getByRole('img', { name: 'No hours estimate' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'No points yet' })).toBeNull();
+    expect(screen.getByRole('button')).toHaveAccessibleName(/No hours estimate/);
+  });
+
+  it('on an hours board, shows the hours and points of a task that has them', () => {
+    const { container } = render(
+      <TaskCard task={makeTask({ points: 3, estimate_hours: 4 })} members={members} progressUnit="hours" />,
+    );
+    expect(screen.getByText('4h')).toBeInTheDocument();
+    expect(container.querySelector('.gt-points')).toHaveTextContent('3');
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('keeps the dashed points chip and no hours chip on a points board', () => {
+    render(<TaskCard task={makeTask({ points: null })} members={members} progressUnit="points" />);
+    expect(screen.getByRole('img', { name: 'No points yet' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'No hours estimate' })).toBeNull();
   });
 
   it('marks a blocked task, naming its blockers on hover', () => {

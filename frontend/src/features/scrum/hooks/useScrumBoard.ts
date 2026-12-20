@@ -12,6 +12,7 @@ import {
   confirmMove, findStory, findTask, mapTask, mergeTaskResponse, rollbackMove, syncRefStatus,
 } from '../utils/boardReducer';
 import { blockedMessage, isBlocked } from '../utils/dependencies';
+import { needsHours } from '../utils/estimateHours';
 import { sortStories } from '../utils/storyOrder';
 
 /** Transient user-facing message. The board page shows these as toasts. */
@@ -26,6 +27,13 @@ function noticeFor(err: unknown, fallback: string): BoardNotice {
   if (err instanceof ReadOnlyPreviewError) return { kind: 'info', message: err.message };
   return { kind: 'error', message: err instanceof Error ? err.message : fallback };
 }
+
+/**
+ * What became of a move: `needs_hours` (a task without hours leaving To do on a board that counts
+ * hours) and `blocked` are refused before asking the server, and `unchanged` is a drop on the
+ * task's own column; `failed` is a move the server refused or that never arrived.
+ */
+export type MoveOutcome = 'moved' | 'needs_hours' | 'blocked' | 'unchanged' | 'failed';
 
 /** Whether a task edit changes what the burnup counts: its points or its hours, sent and different. */
 function changesEstimate(task: ApiScrumTask, body: ApiUpdateTaskBody): boolean {
@@ -206,20 +214,27 @@ export function useScrumBoard(
   /**
    * Optimistic status change; rolls the card back and explains if the write fails. Every step also
    * writes the task's status into the refs that name it, across the sprint and the backlog, so a
-   * dependent reads its blocker's new column at once.
+   * dependent reads its blocker's new column at once. `saved` is the task as a save just returned it,
+   * newer than the board's copy may be yet: the checks and a rollback read it.
    */
-  const moveTask = useCallback(
-    async (taskId: string, to: ApiBoardStatus) => {
+  const move = useCallback(
+    async (taskId: string, to: ApiBoardStatus, saved?: ApiScrumTask): Promise<MoveOutcome> => {
       const current = boardRef.current;
-      const snapshot = current ? findTask(current.stories, taskId) : null;
-      if (!snapshot || snapshot.status === to) return;
+      const found = current ? findTask(current.stories, taskId) : null;
+      if (!found) return 'failed';
+      const snapshot = saved ? mergeTaskResponse(found, saved) : found;
+      if (snapshot.status === to) return 'unchanged';
       // A blocked task never leaves To do: refused before asking, so the card never moves. The
       // copy may be stale (a teammate finished the blocker), so the board reloads behind the toast.
+      // Checked before the hours: an estimate would not let a blocked task start.
       if (to !== 'todo' && isBlocked(snapshot)) {
         setNotice({ kind: 'error', message: blockedMessage(snapshot) });
         void refresh();
-        return;
+        return 'blocked';
       }
+      // On a board that counts hours, a task without them stays in To do and nothing is sent: the
+      // page asks for the estimate first.
+      if (needsHours(snapshot, to, current?.project.progress_unit ?? 'points')) return 'needs_hours';
 
       // Prefer the board's own member list: it carries the same display name
       // the server will reconcile with, whereas the auth token's metadata is
@@ -239,6 +254,7 @@ export function useScrumBoard(
           stories: syncRefStatus(confirmMove(prev.stories, taskId, task), taskId, task.status),
           backlog: syncRefStatus(prev.backlog, taskId, task.status),
         } : prev));
+        return 'moved';
       } catch (err) {
         setBoard((prev) => (prev ? {
           ...prev,
@@ -246,12 +262,17 @@ export function useScrumBoard(
           backlog: syncRefStatus(prev.backlog, taskId, snapshot.status),
         } : prev));
         setNotice(noticeFor(err, `Couldn't move ${snapshot.key}`));
-        // The server refused a block this copy did not show: reload it so the chip appears.
-        if (err instanceof ApiError && err.code === 'task_blocked') void refresh();
+        // The server refused a block, or a missing estimate, this copy did not show: reload it.
+        if (err instanceof ApiError && (err.code === 'task_blocked' || err.code === 'task_needs_hours')) {
+          void refresh();
+        }
+        return 'failed';
       }
     },
     [viewerName, viewerId, refresh],
   );
+
+  const moveTask = useCallback((taskId: string, to: ApiBoardStatus) => move(taskId, to), [move]);
 
   /**
    * Field edits (points, title, tags…) apply locally first, then PATCH and
@@ -424,6 +445,17 @@ export function useScrumBoard(
     (taskId: string, body: ApiUpdateTaskBody) => patchTask(taskId, body),
     [patchTask],
   );
+  /**
+   * Save a task's fields, then move it: how a task without hours starts on a board that counts them.
+   * A refused move leaves the saved fields in place; a failed save moves nothing.
+   */
+  const saveAndMoveTask = useCallback(
+    async (taskId: string, body: ApiUpdateTaskBody, to: ApiBoardStatus): Promise<MoveOutcome> => {
+      const saved = await patchTask(taskId, body);
+      return saved ? move(taskId, to, saved) : 'failed';
+    },
+    [patchTask, move],
+  );
   const deleteTask = useCallback(
     (taskId: string) => mutate(() => api.deleteScrumTask(taskId), 'Couldn’t delete the task', 'Task deleted'),
     [mutate],
@@ -464,6 +496,7 @@ export function useScrumBoard(
     selectSprint,
     setBurnupUnit,
     moveTask,
+    saveAndMoveTask,
     createStory,
     updateStory,
     reorderStories,

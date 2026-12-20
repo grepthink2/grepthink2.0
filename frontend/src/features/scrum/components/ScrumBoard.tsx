@@ -93,6 +93,7 @@ export default function ScrumBoard({
                     members={members}
                     storyKey={storyKeys[t.story_id]}
                     onOpen={onOpenTask ? () => onOpenTask(t) : undefined}
+                    progressUnit={progressUnit}
                   />
                 </div>
               ))}

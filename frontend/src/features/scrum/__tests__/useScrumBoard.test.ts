@@ -578,6 +578,92 @@ describe('useScrumBoard dependencies', () => {
 });
 
 
+describe('useScrumBoard hours rule', () => {
+  const TASK_NEEDS_HOURS = 'Add an estimate in hours before moving this task';
+  /** One sprint story with t1 in To do: no hours unless given, on a board in `unit`. */
+  const board = (unit: 'points' | 'hours' | undefined, hours: number | null = null) => makeBoard({
+    project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci', ...(unit ? { progress_unit: unit } : {}) },
+    stories: [makeStory({ tasks: [makeTask({ id: 't1', key: 'GT-1', status: 'todo', estimate_hours: hours })] })],
+  });
+  const renderBoard = async () => {
+    const hook = renderHook(() => useScrumBoard('p1', 'Tony Wu'));
+    await waitFor(() => expect(hook.result.current.loading).toBe(false));
+    const task = (id: string) => findTask(hook.result.current.board!.stories, id)!;
+    return { result: hook.result, task };
+  };
+
+  it('does not move an unestimated task out of TODO on an hours board, and sends nothing', async () => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board('hours'));
+    const { result, task } = await renderBoard();
+
+    let outcome: string | undefined;
+    await act(async () => { outcome = await result.current.moveTask('t1', 'in_progress'); });
+    expect(outcome).toBe('needs_hours');
+    expect(api.moveScrumTask).not.toHaveBeenCalled();
+    expect(task('t1').status).toBe('todo');
+    expect(result.current.notice).toBeNull();          // the page opens the editor instead
+  });
+
+  it('moves an estimated task on an hours board', async () => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board('hours', 3));
+    vi.mocked(api.moveScrumTask).mockResolvedValue(makeTask({ id: 't1', status: 'in_progress', estimate_hours: 3 }));
+    const { result } = await renderBoard();
+
+    let outcome: string | undefined;
+    await act(async () => { outcome = await result.current.moveTask('t1', 'in_progress'); });
+    expect(outcome).toBe('moved');
+    expect(api.moveScrumTask).toHaveBeenCalledWith('t1', 'in_progress');
+  });
+
+  it.each(['points', undefined] as const)('moves an unestimated task on a %s board', async (unit) => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board(unit));
+    vi.mocked(api.moveScrumTask).mockResolvedValue(makeTask({ id: 't1', status: 'done' }));
+    const { result, task } = await renderBoard();
+
+    let outcome: string | undefined;
+    await act(async () => { outcome = await result.current.moveTask('t1', 'done'); });
+    expect(outcome).toBe('moved');
+    expect(api.moveScrumTask).toHaveBeenCalledWith('t1', 'done');
+    expect(task('t1').status).toBe('done');
+  });
+
+  it('reports a move to the column the task is in as unchanged', async () => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board('hours'));
+    const { result } = await renderBoard();
+
+    let outcome: string | undefined;
+    await act(async () => { outcome = await result.current.moveTask('t1', 'todo'); });
+    expect(outcome).toBe('unchanged');
+    expect(api.moveScrumTask).not.toHaveBeenCalled();
+  });
+
+  it('rolls back and explains a 409 task_needs_hours', async () => {
+    // This copy has hours; the server's does not (a teammate cleared them in another tab).
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board('hours', 3));
+    vi.mocked(api.moveScrumTask).mockRejectedValue(
+      new ApiError(409, TASK_NEEDS_HOURS, 'Request failed with status 409', 'task_needs_hours'),
+    );
+    const { result, task } = await renderBoard();
+
+    let outcome: string | undefined;
+    await act(async () => { outcome = await result.current.moveTask('t1', 'in_progress'); });
+    expect(outcome).toBe('failed');
+    expect(task('t1').status).toBe('todo');
+    expect(result.current.notice).toEqual({ kind: 'error', message: TASK_NEEDS_HOURS });
+    // The copy was stale: the board reloads so the card shows what the server holds.
+    expect(api.getScrumBoard).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a blocked task as blocked', async () => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(dependencyBoard());
+    const { result } = await renderBoard();
+
+    let outcome: string | undefined;
+    await act(async () => { outcome = await result.current.moveTask('a', 'in_progress'); });
+    expect(outcome).toBe('blocked');
+  });
+});
+
 describe('useScrumBoard story order', () => {
   /** Sprint 1 holds US-1 to US-3, unranked; the backlog holds US-8 (ranked first) and US-9. */
   const orderBoard = () => makeBoard({

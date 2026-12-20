@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Profiler } from 'react';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import type { ApiBurnupSeries, ApiScrumBoard, ApiScrumBurnupUnit } from '@/lib/api';
@@ -27,6 +27,7 @@ vi.mock('@/lib/api', () => ({
   api: {
     getScrumBoard: vi.fn(),
     moveScrumTask: vi.fn(),
+    updateScrumTask: vi.fn(),
     refreshScrumPrStates: vi.fn(),
     updateStory: vi.fn(),
     createStory: vi.fn(),
@@ -894,6 +895,138 @@ describe('ScrumBoardPage burnup unit', () => {
     renderAt('/app/projects/p1/board?view=burnup');
     await screen.findByText('Cumulative burnup');
     expect(screen.queryAllByText('Includes imported work')).toHaveLength(notes);
+  });
+});
+
+describe('ScrumBoardPage starting a task without hours', () => {
+  const ALERT = 'Estimate this task before it starts';
+  const TASK_BLOCKED = 'Finish the tasks this one depends on first';
+  /** An hours board: T-1 (task a) in To do with no hours, T-3 (task c) under way with 2. */
+  const hoursBoard = () => boardFixture({
+    project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci', progress_unit: 'hours' },
+    stories: [makeStory({ id: 's1', key: 'US-1', title: 'Login flow', points: 8, tasks: [
+      makeTask({ id: 'a', key: 'T-1', title: 'Build form', status: 'todo', estimate_hours: null }),
+      makeTask({ id: 'c', key: 'T-3', title: 'Parse CSV', status: 'in_progress', estimate_hours: 2 }),
+    ] })],
+  });
+  const column = (label: string) => screen.getByRole('region', { name: `${label} column` });
+  /** Drag the card titled `title` onto the `label` column, as ScrumBoard's own tests do. */
+  const drag = (title: string, label: string) => {
+    const store: Record<string, string> = {};
+    const dataTransfer = {
+      setData: (k: string, v: string) => { store[k] = v; },
+      getData: (k: string) => store[k] ?? '',
+      effectAllowed: '',
+    };
+    const card = screen.getByText(title).closest('.gt-board__drag')!;
+    fireEvent.dragStart(card, { dataTransfer });
+    fireEvent.dragOver(column(label), { dataTransfer });
+    fireEvent.drop(column(label), { dataTransfer });
+  };
+
+  beforeEach(() => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(hoursBoard());
+  });
+
+  it('opens the editor on the hours field when an unestimated task is dropped outside TODO', async () => {
+    renderAt();
+    await screen.findByText('Build form');
+    drag('Build form', 'In Progress');
+
+    const editor = await screen.findByRole('dialog', { name: /edit t-1/i });
+    expect(within(editor).getByText(ALERT)).toBeInTheDocument();
+    expect(within(editor).getByLabelText('Status')).toHaveValue('in_progress');
+    const box = within(editor).getByLabelText('Time estimate');
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(box).toHaveAttribute('aria-invalid', 'true');
+    expect(api.moveScrumTask).not.toHaveBeenCalled();
+    expect(within(column('TODO')).getByText('Build form')).toBeInTheDocument();
+  });
+
+  it('saves the hours, then moves', async () => {
+    vi.mocked(api.updateScrumTask).mockResolvedValue(
+      makeTask({ id: 'a', key: 'T-1', title: 'Build form', status: 'todo', estimate_hours: 3 }),
+    );
+    vi.mocked(api.moveScrumTask).mockResolvedValue(
+      makeTask({ id: 'a', key: 'T-1', title: 'Build form', status: 'in_progress', estimate_hours: 3 }),
+    );
+    renderAt();
+    await screen.findByText('Build form');
+    drag('Build form', 'In Progress');
+    const editor = await screen.findByRole('dialog', { name: /edit t-1/i });
+
+    await userEvent.type(within(editor).getByLabelText('Time estimate'), '3');
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save task' }));
+
+    await waitFor(() => expect(api.moveScrumTask).toHaveBeenCalledWith('a', 'in_progress'));
+    expect(api.updateScrumTask).toHaveBeenCalledWith('a', expect.objectContaining({ estimate_hours: 3 }));
+    expect(vi.mocked(api.updateScrumTask).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(api.moveScrumTask).mock.invocationCallOrder[0]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(within(column('In Progress')).getByText('Build form')).toBeInTheDocument();
+  });
+
+  it('leaves the task in TODO when the editor is cancelled', async () => {
+    renderAt();
+    await screen.findByText('Build form');
+    drag('Build form', 'Done');
+    const editor = await screen.findByRole('dialog', { name: /edit t-1/i });
+
+    await userEvent.click(within(editor).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.updateScrumTask).not.toHaveBeenCalled();
+    expect(api.moveScrumTask).not.toHaveBeenCalled();
+    expect(within(column('TODO')).getByText('Build form')).toBeInTheDocument();
+  });
+
+  it('opens a fresh editor, with no alert, when the task is opened again after a cancel', async () => {
+    renderAt();
+    await screen.findByText('Build form');
+    drag('Build form', 'Done');
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+    await userEvent.click(screen.getByText('Build form'));
+    const editor = await screen.findByRole('dialog', { name: /edit t-1/i });
+    expect(within(editor).queryByText(ALERT)).toBeNull();
+    expect(within(editor).getByLabelText('Status')).toHaveValue('todo');
+  });
+
+  it('keeps the hours when the move is then refused', async () => {
+    vi.mocked(api.updateScrumTask).mockResolvedValue(
+      makeTask({ id: 'a', key: 'T-1', title: 'Build form', status: 'todo', estimate_hours: 3 }),
+    );
+    vi.mocked(api.moveScrumTask).mockRejectedValue(
+      new ApiError(409, TASK_BLOCKED, 'Request failed with status 409', 'task_blocked'),
+    );
+    renderAt();
+    await screen.findByText('Build form');
+    // The reload behind the refusal: the server's copy, hours saved.
+    vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture({
+      project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci', progress_unit: 'hours' },
+      stories: [makeStory({ id: 's1', key: 'US-1', title: 'Login flow', points: 8, tasks: [
+        makeTask({ id: 'a', key: 'T-1', title: 'Build form', status: 'todo', estimate_hours: 3 }),
+      ] })],
+    }));
+    drag('Build form', 'In Progress');
+    const editor = await screen.findByRole('dialog', { name: /edit t-1/i });
+    await userEvent.type(within(editor).getByLabelText('Time estimate'), '3');
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save task' }));
+
+    expect(await screen.findByText(TASK_BLOCKED)).toBeInTheDocument();
+    const todo = column('TODO');
+    expect(within(todo).getByText('Build form')).toBeInTheDocument();
+    expect(within(todo).getByText('3h', { selector: '.gt-estimate' })).toBeInTheDocument();
+  });
+
+  it('moves an estimated task at once', async () => {
+    vi.mocked(api.moveScrumTask).mockResolvedValue(
+      makeTask({ id: 'c', key: 'T-3', title: 'Parse CSV', status: 'done', estimate_hours: 2 }),
+    );
+    renderAt();
+    await screen.findByText('Parse CSV');
+    drag('Parse CSV', 'Done');
+    await waitFor(() => expect(api.moveScrumTask).toHaveBeenCalledWith('c', 'done'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

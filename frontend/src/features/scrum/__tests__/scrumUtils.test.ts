@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ApiBoardStatus, ApiScrumTask } from '@/lib/api';
 import { isBacklogStory } from '../utils/backlog';
 import { blockedMessage, blockers, isBlocked } from '../utils/dependencies';
-import { parseHours } from '../utils/estimateHours';
+import { needsHours, parseHours } from '../utils/estimateHours';
 import {
   storyRollup, storyHours, storyProgressLabel, columnHours, columnPoints, tasksIn, collectTasks,
 } from '../utils/rollups';
@@ -164,6 +164,18 @@ describe('parseHours', () => {
     ['4', true, { hours: null, invalid: true }],
   ])('reads %j (badInput %s)', (value, badInput, expected) => {
     expect(parseHours(value, badInput)).toEqual(expected);
+  });
+});
+
+describe('needsHours', () => {
+  it.each([
+    [null, 'in_progress', 'hours', true],
+    [null, 'done', 'hours', true],
+    [null, 'todo', 'hours', false],
+    [3, 'in_progress', 'hours', false],
+    [null, 'done', 'points', false],
+  ] as const)('hours %s to %s on a %s board: %s', (hours, to, unit, expected) => {
+    expect(needsHours(makeTask({ estimate_hours: hours }), to, unit)).toBe(expected);
   });
 });
 

@@ -1,6 +1,7 @@
 import { Lock, MessageSquare, Repeat } from 'lucide-react';
 import type { ApiScrumTask } from '@/lib/api';
 import type { MemberMap } from '../scrumTypes';
+import type { ProgressUnit } from '../utils/rollups';
 import { personOf, UNKNOWN_PERSON } from '../scrumTypes';
 import { statusLabel } from '../config/scrumTags';
 import { blockedMessage, isBlocked } from '../utils/dependencies';
@@ -15,13 +16,16 @@ interface Props {
   /** Parent story key ("US-3") — the chip next to the task key. */
   storyKey?: string;
   onOpen?: () => void;
+  /** On 'hours' a task without hours shows the dashed "– h" chip, and no dashed points chip. @default 'points' */
+  progressUnit?: ProgressUnit;
 }
 
 /**
  * The draggable unit on the board: key row (with a Blocked chip, the hours, and the points or a dashed
  * "– pts"), title, tags, people, PR, audit line.
  */
-export default function TaskCard({ task, members, storyKey, onOpen }: Props) {
+export default function TaskCard({ task, members, storyKey, onOpen, progressUnit = 'points' }: Props) {
+  const hourly = progressUnit === 'hours';
   const reporter = personOf(members, task.reporter_id, UNKNOWN_PERSON);
   const assignee = personOf(members, task.assignee_id);
   return (
@@ -43,11 +47,14 @@ export default function TaskCard({ task, members, storyKey, onOpen }: Props) {
           </span>
         )}
         <span className="gt-task__meta">
-          {task.estimate_hours != null && <EstimateChip estimate={`${task.estimate_hours}h`} />}
-          {/* A task without points keeps its sprint's burnup in hours: say so on the card. */}
+          {task.estimate_hours != null
+            ? <EstimateChip estimate={`${task.estimate_hours}h`} />
+            : hourly && <EstimateChip missing />}
+          {/* A task without points keeps its sprint's burnup in hours: say so on the card. On a board
+              that counts hours, points are only for planning: no nudge. */}
           {task.points != null
             ? <PointsChip points={task.points} size="sm" />
-            : <PointsChip missing size="sm" />}
+            : !hourly && <PointsChip missing size="sm" />}
         </span>
       </div>
 
