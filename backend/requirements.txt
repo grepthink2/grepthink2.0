@@ -1,13 +1,13 @@
 # Runtime dependencies — pinned so Vercel/Docker/CI builds are reproducible.
 # Upgrade deliberately: bump here, run `pip install -r requirements-dev.txt`,
 # then `python -m pytest`. Dev/test-only tools live in requirements-dev.txt.
-fastapi==0.168.0
+fastapi==0.168.3
 starlette==1.10.0
 pydantic==2.14.4
-uvicorn==0.56.0
-python-multipart==0.0.34   # UploadFile (roster CSV upload)
+uvicorn==0.58.0
+python-multipart==0.0.36   # UploadFile (roster CSV upload)
 python-dotenv==1.2.4
-supabase==2.34.1
+supabase==2.34.3
 httpx==0.28.1              # scrum PR/MR state fetch (app/scrum/pr_links.py); supabase 2.34 needs httpx<0.29
 PyJWT[crypto]==2.15.1      # [crypto] pulls `cryptography`, needed to verify RS256/ES256 tokens
 slowapi==0.1.10
