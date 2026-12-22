@@ -1,6 +1,8 @@
 export interface TeamMember {
   id: string;
   name: string;
+  /** What the questions about this person call them; missing when their profile has none. */
+  firstName?: string;
   role: string;
   isCurrentUser: boolean;
 }

@@ -545,8 +545,8 @@ const TSRView: React.FC<TSRViewProps> = ({ assignmentId }) => {
                         <th>{viewMode === 'about' ? 'From' : 'About'}</th>
                       )}
                       <th>Contribution</th>
-                      <th>Positive Feedback</th>
-                      <th>Constructive Feedback</th>
+                      <th>Went well</th>
+                      <th>To improve</th>
                       <th>Scrum Master Responses</th>
                     </tr>
                   </thead>

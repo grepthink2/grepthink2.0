@@ -94,3 +94,11 @@ describe('TSRView — the scrum master badge', () => {
     expect(rows.flatMap(badges)).not.toContain(true);
   });
 });
+
+it('names the two written answers as the form does', async () => {
+  renderView(null);
+  const table = await screen.findByRole('table');
+  expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+    'From', 'About', 'Contribution', 'Went well', 'To improve', 'Scrum Master Responses',
+  ]);
+});

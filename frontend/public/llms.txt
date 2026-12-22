@@ -29,7 +29,7 @@ role-gated (instructor / TA / student).
 - **Late window**: a class-wide period after an assignment's deadline when late submissions
   are still accepted, opened by the instructor or by a TA the instructor allows.
 - **TSR (Team Status Report)**: a weekly peer evaluation a student submits about each
-  teammate (contribution %, positive + constructive feedback).
+  teammate (contribution %, what went well, what to improve).
 - **TA**: an enrolled student promoted to a class-level TA. A team's Meeting TA runs its
   weekly meeting, takes attendance, reviews its TSRs and is its first final reviewer; its
   Review TA, a different class TA, is the second final reviewer.
