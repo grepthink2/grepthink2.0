@@ -142,6 +142,15 @@ describe('ScheduleAgenda', () => {
     expect(screen.queryByRole('link', { name: 'Mark attendance' })).not.toBeInTheDocument();
   });
 
+  it('gives a TA on the team their own attendance and no Mark attendance link', () => {
+    renderAgenda({
+      items: [ta({ startsAt: '2026-11-10T17:00:00Z', endsAt: '2026-11-10T17:30:00Z', attendance: 'late' })],
+      lens: 'ta',
+    });
+    expect(screen.getByText('Late')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Mark attendance' })).not.toBeInTheDocument();
+  });
+
   it('shows a student their own attendance on a past TA meeting', () => {
     renderAgenda({ items: [ta({ startsAt: '2026-11-10T17:00:00Z', endsAt: '2026-11-10T17:30:00Z', attendance: 'late' })] });
     expect(screen.getByText('Late')).toBeInTheDocument();

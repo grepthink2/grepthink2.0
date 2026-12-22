@@ -386,6 +386,52 @@ def test_a_review_ta_sees_the_review_and_their_own_teams_meeting(db):
     assert review["reviewers"][1] == person(TA2, you=True, slot="review")
 
 
+def test_a_ta_on_a_team_also_sees_that_teams_meetings_and_review(db):
+    # Tara runs Alpha, and is a member of Beta (run by Theo) and of Gamma (booked for Friday).
+    db.rows("project_members").extend(
+        [{"project_id": P2, "user_id": TA}, {"project_id": P3, "user_id": TA}]
+    )
+    db.rows("meetings").append(
+        _team_meeting("e1000000-0000-0000-0000-000000000003", P2, "2026-11-12T21:30:00+00:00", TA)
+    )
+    out = schedule.get_schedule(TA, CLASS, LO, HI)
+    assert out["lens"] == "ta"
+    assert [(it["kind"], it.get("team_name")) for it in out["items"]] == [
+        ("sprint", None),
+        ("ta_meeting", "Alpha"),
+        ("meeting", "Beta"),
+        ("ta_meeting", "Beta"),
+        ("ta_meeting", "Gamma"),
+        ("meeting", "Beta"),
+        ("final_review", "Alpha"),
+        ("final_review", "Gamma"),
+        ("deadline", None),
+    ]
+    # The team's tally is for the TA who runs its meetings; a member gets their own status.
+    attendance = {
+        it["team_name"]: it["attendance"] for it in out["items"] if it["kind"] == "ta_meeting"
+    }
+    assert attendance == {
+        "Alpha": {"present": 0, "total": 2},
+        "Beta": "unmarked",
+        "Gamma": "unmarked",
+    }
+    assert db.executes == 10
+
+
+def test_an_instructor_on_a_team_also_sees_that_teams_meetings(db):
+    db.rows("project_members").append({"project_id": P2, "user_id": INSTR})
+    items = schedule.get_schedule(INSTR, CLASS, LO, HI)["items"]
+    assert [(it["kind"], it.get("team_name")) for it in items] == [
+        ("sprint", None),
+        ("meeting", "Beta"),
+        ("ta_meeting", "Beta"),
+        ("final_review", "Alpha"),
+        ("final_review", "Gamma"),
+        ("deadline", None),
+    ]
+
+
 def test_an_instructor_sees_every_booked_review_the_deadlines_and_the_class_sprints(db):
     out = schedule.get_schedule(INSTR, CLASS, LO, HI)
     assert out == {

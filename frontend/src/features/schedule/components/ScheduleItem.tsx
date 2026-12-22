@@ -50,7 +50,7 @@ export function ScheduleItem({
   // actions (under the context line)
   const actions: ReactNode[] = [];
   if (row.joinable) actions.push(<ScheduleZoomLink key="join" item={item} primary onJoin={onJoin} />);
-  if (staff && item.kind === 'ta_meeting' && (status === 'live' || status === 'past')) {
+  if (row.marksAttendance) {
     if (markAttendanceHref) {
       actions.push(<Link key="mark" className="gt-sched-item__action" to={markAttendanceHref}>Mark attendance</Link>);
     } else if (onMarkAttendance) {
