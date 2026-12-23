@@ -372,7 +372,7 @@
       "method": "GET", "endpoint": "/api/schedule?class_id={class_id}&from={from}&to={to}",
       "params": {"class_id": "uuid! (query — a class the caller teaches or is enrolled in)", "from": "datetime! (query — ISO instant with an offset)", "to": "datetime! (query — after from, at most 42 days later)"},
       "uiRoute": "/app/home",
-      "note": "Answers {lens, items}: what the caller's role in the class (student, ta, instructor) sees. 422 for a range without an offset, backwards, or over 42 days."
+      "note": "Answers {lens, items}: what the caller's role in the class (student, ta, instructor) sees, plus the meetings and final review of any team they are a member of. 422 for a range without an offset, backwards, or over 42 days."
     },
     {
       "id": "list_office_hours", "title": "List a class's office hours", "role": "any",

@@ -1892,7 +1892,7 @@ export interface ApiScheduleItem {
   /** ta_meeting, when the class meets more than once a week. */
   meeting_index?: number;
   meetings_per_week?: number;
-  /** ta_meeting: the caller's own status (student lens) or the team's tally (staff), as recorded so far. */
+  /** ta_meeting: the caller's own status (a member) or the team's tally (the TA who runs it), as recorded so far. */
   attendance?: 'present' | 'late' | 'absent' | 'unmarked' | { present: number; total: number };
   /** meeting and office_hours */
   note?: string | null;
