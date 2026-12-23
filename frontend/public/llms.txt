@@ -10,7 +10,8 @@ everything below /app requires an authenticated session; write actions are
 role-gated (instructor / TA / student).
 
 ## Public pages
-- [Home](/): product overview and sign-in entry points
+- [Home](/): what course staff can see, how work is accounted for, how students' own AI
+  assistants fill the board, what is planned for building with AI, and sign-in entry points
 - [Projects](/projects): showcase of sponsored and student projects built in the CSE 115 series
 - [Contact](/contact): contact form, and an issue form that files bug reports and feature requests on GitHub
 - [Student sign-up](/studentsignup) and [Instructor sign-up](/instructorsignup)
@@ -52,7 +53,7 @@ role-gated (instructor / TA / student).
 - **Messages**: direct messages between people who share a class, and three channels per
   team: members only, with its Meeting TA, and with the instructor.
 - **Staffing / interest form**: students rank project preferences; instructors assign
-  students to teams (manually or auto-assign).
+  students to teams by hand.
 - **Scrum board connector**: an MCP server at `/mcp`. A student connects an AI assistant,
   which reads their team's board and, once the student approves its plan, adds sprints,
   stories and tasks. Its own OAuth server issues tokens that only `/mcp` accepts.

@@ -3,8 +3,7 @@ export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 /**
  * The one avatar palette: six token slots (green-500, blue-600, amber-700, purple, green-700,
  * blue-700), each 4.5:1 or more behind white initials. Every avatar picks its colour from it through
- * hashColor. The landing page keeps the same six as hex (lib/avatarColors.ts), and a test pins that
- * copy to these tokens.
+ * hashColor.
  */
 export const AVATAR_COLORS = [
   'var(--gt-avatar-1)',
