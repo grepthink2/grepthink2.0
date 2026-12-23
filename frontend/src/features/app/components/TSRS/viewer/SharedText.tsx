@@ -10,7 +10,7 @@ import type { GraphPicture } from './geometry';
 import { HowShared } from './HowShared';
 import { kindOf, type Kind, type Labels, type Question, type TsrEntry, type TsrPart } from './model';
 import { isPerson, litBy, type LinePick, type Pick } from './selection';
-import { entryTitle, groupSentence, isOnly, personNote, relationOf, sectionNote, type SideCount } from './words';
+import { entryTitle, groupSentence, isOnly, matchOf, personNote, relationOf, sectionNote, type SideCount } from './words';
 import './SharedText.scss';
 import './TextMark.scss';
 
@@ -74,14 +74,18 @@ export function SharedText({
     heading.current?.focus();
     act();
   };
-  const summary = (key: string, first: TsrEntry, ids: string[], color: string | undefined, sentence: string) => (
+  /** Its number is here only: with one of them picked, the note above has it. */
+  const summary = (key: string, first: TsrEntry, ids: string[], color: string | undefined, sentence: string, match: string) => (
     <li
       key={key}
       className={className(ids)}
       onPointerEnter={() => onPoint({ line: first.id })}
       onPointerLeave={() => onPoint(null)}
     >
-      <p className="tsr-shared__who"><i style={{ background: color }} /><span>{sentence}</span></p>
+      <div className="tsr-shared__top">
+        <p className="tsr-shared__who"><i style={{ background: color }} /><span>{sentence}</span></p>
+        <span className="tsr-shared__match">{match}</span>
+      </div>
       <p className="tsr-shared__text tsr-shared__text--short">{first[question]}</p>
       <button
         type="button"
@@ -140,10 +144,18 @@ export function SharedText({
                   entries.map((e) => e.id),
                   picture.groupColor.get(group),
                   groupSentence(entries, part.people, shortNames),
+                  matchOf(entries.map(labelOf)),
                 ),
               ),
               ...reworded.map((e) =>
-                summary(e.id, e, [e.id, labelOf(e).match!], picture.personColor.get(e.about), `${entryTitle(e, names)}, reworded`),
+                summary(
+                  e.id,
+                  e,
+                  [e.id, labelOf(e).match!],
+                  picture.personColor.get(e.about),
+                  `${entryTitle(e, names)}, reworded`,
+                  matchOf([labelOf(e)]),
+                ),
               ),
             ]}
       </ul>

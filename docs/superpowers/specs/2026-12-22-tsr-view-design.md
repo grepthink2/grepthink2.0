@@ -148,18 +148,27 @@ with a triangle; otherwise it is neutral.
 
 | Selected | It shows |
 |---|---|
-| nothing | "10 answers use mostly the same words, and 1 is reworded. Select a line or a person to read the full text." Then each group, largest first: who shares text about whom, three lines of it, and "Compare the 4 texts" |
+| nothing | "10 answers use mostly the same words, and 1 is reworded. Select a line or a person to read the full text." Then each group, largest first: who shares text about whom, three lines of it, how closely it matches, and "Compare the 4 texts" |
 | nothing, and nothing is shared | "No shared text for this question." |
 | a line | every text of its group in full, the selected one first |
 | a person | "Feedback about Dee Marsh", "5 answers, 3 with shared text", and each answer in full, marked "Shared text" or "Reworded" where it is. Without answers: "Didn't submit this TSR.", "This TSR wasn't due from them." or "Nobody wrote about them in this TSR." |
 
+**One number for each entry**, at its right edge, and never the same one twice:
+- "88–100% match" is a group's lowest and highest; "90% match" is a reworded answer's. Shared counts what is the same of
+  both texts, reworded what is held of the shorter one.
+- "93% sure" takes its place where Clef 2 decided, and it never says 100%.
+- With an entry picked the list drops it, because the line under the heading says it: "Shares its text with 3 other
+  answers, closest match 100%", "90% of the shorter text matches Ana Ruiz's answer", or "Clef 2 is 93% sure this says the
+  same as Ana Ruiz's answer". The percentage beside a name there is that answer's contribution, as in the graph.
+
 An ⓘ explains the labels, in the section and beside the filters in Raw responses:
 
 > Shared text means two answers use mostly the same words. Reworded means one says the same thing in other words.
-> Neither shows who wrote it first, or why.
+> Neither shows who wrote it first, or why. A match is how much is the same: of both texts when shared, of the shorter
+> one when reworded.
 >
 > GrepThink compares the words. *(with the check on:)* Clef 2, an AI model on Cloudflare, reads the close calls with
-> names removed. When it isn't available, the words alone decide.
+> names removed. When it isn't available, the words alone decide. Where it decided, the percentage is how sure it is.
 
 With the check on, "Powered by Cloudflare Clef 2" stands beside the ⓘ and opens the
 [model's specs](https://developers.cloudflare.com/workers-ai/models/clef-2/) in a new tab. With it off the line isn't
@@ -213,8 +222,9 @@ a pair "shared" and never removes that label, so shared counts don't depend on a
 {"checks": [{"a": "<tsr id>", "b": "<tsr id>", "same_text": 0.93}]}
 ```
 
-- **Off until switched on.** It runs only with `TSR_TEXT_CHECKS=1`, a key, and Cloudflare's address in
-  `AI_BASE_URL`: the account and key the scrum board's drafts use. Off, it answers `{"checks": []}`.
+- **Off, and it stays off: it failed its measurement (§13).** It runs only with `TSR_TEXT_CHECKS=1`, a key, and
+  Cloudflare's address in `AI_BASE_URL`: the account and key the scrum board's drafts use. Off, it answers
+  `{"checks": []}`.
 - **Who:** exactly who may read those answers in the overview (§9).
 - **Which pairs:** both answers belong to this assignment and to one team the caller may read, and are about the same
   person. If any pair fails that, the whole request is a 404 "These answers can't be compared", and nothing is sent.
@@ -352,11 +362,23 @@ Made while designing:
 
 ## 13. Before the check is switched on
 
-Merging and deploying this sends no student text anywhere. Two things come before `TSR_TEXT_CHECKS=1`:
+Merging and deploying this sends no student text anywhere. Two things come before `TSR_TEXT_CHECKS=1`, and **the first
+one failed on 2026-12-23, so it stays off**:
 
-1. **A measurement.** No published test covers reworded text, so its accuracy here is unknown. Clef 2 reads the 204 close
-   calls that were read by hand, with names removed. It goes on only if it gets more than 183 right with at most 2
-   wrongly marked reworded. This sends text to Cloudflare, so it needs the maintainer's own yes.
+1. **A measurement.** Clef 2 reads the 204 close calls that were read by hand, with names removed. It goes on only if it
+   gets more than 183 right with at most 2 wrongly marked reworded. That bar was set before it was run, once, with the
+   maintainer's yes:
+
+   | Who decides | Right of 204 | Wrongly marked reworded | Missed |
+   |---|---|---|---|
+   | The words alone (§7) | 183 (90%) | 1 | 20 |
+   | Clef 2 alone, from 50% | 174 (85%) | 26 | 4 |
+   | As built: Clef 2 on the close calls, from 50% (§8) | 186 (91%) | 14 | 4 |
+   | Not built: the words, and Clef 2 only adds, from 90% | 186 (91%) | 1 | 17 |
+
+   It finds more, and marks too many people's own words as reworded. From 90% up it was never wrong (39 of 39); between
+   50% and 70% it was right on 17 of 31. The last row passes, but its 90% was read off these same pairs, so it needs new
+   ones to prove it. "Right" means agreeing with one reader.
 2. **The university's position** on sending student feedback, without names, to Cloudflare. That is the maintainer's to
    settle before PROD.
 

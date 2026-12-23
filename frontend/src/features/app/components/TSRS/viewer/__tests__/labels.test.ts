@@ -59,7 +59,7 @@ describe('the check’s answers', () => {
     expect(labelsWith(TEAM_B, new Map()).get('b-ana-ben')).toMatchObject(own);
     expect(labelsWith(TEAM_B, new Map([[pair, 0.49]])).get('b-ana-ben')).toMatchObject(own);
     expect(labelsWith(TEAM_B, new Map([[pair, 0.5]])).get('b-ana-ben')).toEqual({
-      id: 'b-ana-ben', label: 'reworded', percent: 71, group: null, match: 'b-cai-ben',
+      id: 'b-ana-ben', label: 'reworded', percent: 71, sure: 0.5, group: null, match: 'b-cai-ben',
     });
   });
 
@@ -74,5 +74,13 @@ describe('the check’s answers', () => {
     const a = prepareText('Wrote the whole login page and its tests', names);
     const b = prepareText('Planned a survey for the second user study', names);
     expect(comparePair(a, b, 1)).toEqual({ label: 'own', percent: 0 });
+  });
+
+  it('say how sure the check is only of what it decided', () => {
+    const { entries } = TEAM_A;
+    const everyPair = new Map(entries.flatMap((a) => entries.map((b) => [pairKey(a.id, b.id), 0.93] as const)));
+    const sureOf = (id: string, checks: Map<string, number>) => labelsWith(TEAM_A, checks).get(id)!.sure;
+    expect([sureOf('a-ana-ana', everyPair), sureOf('a-dee-cai', everyPair)]).toEqual([undefined, 0.93]);
+    expect(sureOf('a-dee-cai', new Map())).toBeUndefined();
   });
 });

@@ -57,6 +57,22 @@
     &--lit { background: var(--gt-fill-hover); }
   }
 
+  &__top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+
+    .tsr-shared__who { min-width: 0; }
+  }
+
+  &__match {
+    flex: none;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--gt-text-secondary);
+  }
+
   &__who {
     display: flex;
     flex-wrap: wrap;

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { labelsOf, type Question, type TsrPart, type TsrPerson } from '../model';
 import {
-  dayOf, entryTitle, fullNames, groupSentence, lineName, matchNote, missingNames, nothingFor, personName, personNote, relationOf,
+  dayOf, entryTitle, fullNames, groupSentence, lineName, matchNote, matchOf, missingNames, nothingFor, personName, personNote, relationOf,
   sectionNote, sharedPart, shortNames, underName,
 } from '../words';
 import { partFrom, partOf, TEAM_A } from './support';
@@ -57,12 +57,27 @@ it('a line says who, about whom, how much and its label', () => {
 
 it('an answer’s relation to the others', () => {
   const relation = (id: string) => relationOf(entryOf(id), part, labelsFor(), names);
-  expect(relation('a-ana-ana')).toBe('Shares its text with 3 other answers');
+  expect(relation('a-ana-ana')).toBe('Shares its text with 3 other answers, closest match 100%');
   expect(relation('a-dee-cai')).toBe("90% of the shorter text matches Ana Ruiz's answer");
   expect(relation('a-ben-ben')).toBe('No similar text from anyone else');
   expect(relation('a-ana-eli')).toBe('Too short to compare');
   const two = partFrom(part.people, [['ana', 'cai', TEXT], ['ben', 'cai', TEXT]]);
-  expect(relationOf(two.entries[0], two, labelsOf(two, 'went_well'), names)).toBe('Shares its text with 1 other answer');
+  expect(relationOf(two.entries[0], two, labelsOf(two, 'went_well'), names)).toBe('Shares its text with 1 other answer, 100% match');
+
+  // Where the check decided, its own number stands in place of the words'.
+  const dee = entryOf('a-dee-cai');
+  const sure = new Map(labelsFor()).set(dee.id, { ...labelsFor().get(dee.id)!, sure: 0.936 });
+  expect(relationOf(dee, part, sure, names)).toBe("Clef 2 is 94% sure this says the same as Ana Ruiz's answer");
+});
+
+it('the number beside a text: its match, a group’s lowest to highest, or how sure the check is', () => {
+  const label = (percent: number, sure?: number) =>
+    ({ id: 'x', label: 'reworded', percent, sure, group: null, match: 'y' }) as const;
+  expect(matchOf([label(73)])).toBe('73% match');
+  expect(matchOf([label(100), label(88), label(94)])).toBe('88–100% match');
+  expect(matchOf([label(100), label(100)])).toBe('100% match');
+  expect(matchOf([label(35, 0.936)])).toBe('94% sure');
+  expect(matchOf([label(35, 0.999)])).toBe('99% sure');
 });
 
 const TEXT = 'Drew the map screen and joined it to the places table';

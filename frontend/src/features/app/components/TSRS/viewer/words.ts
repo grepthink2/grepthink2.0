@@ -86,17 +86,34 @@ export function personName(name: string, side: Side, count: SideCount): string {
   return `${name}, ${side === 'from' ? 'gives' : 'receives'}, ${note}`;
 }
 
+/** Never "100% sure": the check only estimates. */
+const sureOf = (sure: number) => `${Math.min(99, Math.round(sure * 100))}%`;
+
+/** The number beside a text in the section: "73% match", a group's "88–100% match", or the check's "94% sure". */
+export function matchOf(labels: readonly AnswerLabel[]): string {
+  const [{ sure }] = labels;
+  if (sure !== undefined) return `${sureOf(sure)} sure`;
+  const percents = labels.map(({ percent }) => percent!);
+  const [least, most] = [Math.min(...percents), Math.max(...percents)];
+  return least === most ? `${most}% match` : `${least}–${most}% match`;
+}
+
 /** How an answer relates to the others, for its tooltip and the section's heading. */
 export function relationOf(entry: TsrEntry, part: TsrPart, labels: Labels, names: ReadonlyMap<string, string>): string {
-  const { label, percent, group, match } = labels.get(entry.id)!;
+  const { label, percent, sure, group, match } = labels.get(entry.id)!;
   if (label === 'short') return 'Too short to compare';
   if (label === 'own') return 'No similar text from anyone else';
   if (label === 'shared') {
     const others = part.entries.filter((e) => e !== entry && labels.get(e.id)!.group === group).length;
-    return `Shares its text with ${others} other ${others === 1 ? 'answer' : 'answers'}`;
+    return others === 1
+      ? `Shares its text with 1 other answer, ${percent}% match`
+      : `Shares its text with ${others} other answers, closest match ${percent}%`;
   }
   const closest = part.entries.find((e) => e.id === match)!;
-  return `${percent}% of the shorter text matches ${names.get(closest.from)}'s answer`;
+  const whose = `${names.get(closest.from)}'s answer`;
+  return sure !== undefined
+    ? `Clef 2 is ${sureOf(sure)} sure this says the same as ${whose}`
+    : `${percent}% of the shorter text matches ${whose}`;
 }
 
 /** Under a matching raw answer: "Shared with Ben and Dee", "Reworded, close to Ana's answer". */
@@ -161,7 +178,9 @@ export function nothingFor(show: readonly Kind[]): string {
 
 export const MEANING =
   'Shared text means two answers use mostly the same words. Reworded means one says the same thing in other words. ' +
-  'Neither shows who wrote it first, or why.';
+  'Neither shows who wrote it first, or why. ' +
+  'A match is how much is the same: of both texts when shared, of the shorter one when reworded.';
 export const HOW = 'GrepThink compares the words.';
 export const HOW_CHECKED =
-  "Clef 2, an AI model on Cloudflare, reads the close calls with names removed. When it isn't available, the words alone decide.";
+  "Clef 2, an AI model on Cloudflare, reads the close calls with names removed. When it isn't available, the words alone decide. " +
+  'Where it decided, the percentage is how sure it is.';

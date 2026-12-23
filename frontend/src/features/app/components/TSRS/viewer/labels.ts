@@ -22,6 +22,8 @@ export interface AnswerLabel {
   label: TextLabel;
   /** Shared: how much of the two texts is the same. Reworded: how much of the shorter one is. Else null. */
   percent: number | null;
+  /** The check's probability, 0 to 1, that the two are one text. Only where it decided the label. */
+  sure?: number;
   /** The answers joined by shared pairs carry one number; null for an answer that isn't shared. */
   group: number | null;
   /** The answer it is closest to; null for own words and short answers. */
@@ -166,6 +168,8 @@ function heldOf(a: PreparedText, b: PreparedText, limits: Limits): { words: numb
 export interface PairLabel {
   label: 'shared' | 'reworded' | 'own';
   percent: number;
+  /** `sameText`, where it decided. */
+  sure?: number;
 }
 
 const percentOf = (share: number) => Math.round(share * 100);
@@ -178,9 +182,9 @@ export function comparePair(a: PreparedText, b: PreparedText, sameText?: number)
   const overlap = overlapOf(a, b);
   if (overlap >= SHARED_OVERLAP) return { label: 'shared', percent: percentOf(overlap) };
   const { words, held } = heldOf(a, b, sameText === undefined ? REWORDED : CLOSE_CALL);
-  const reworded =
-    sameText !== undefined && passes(words, held, CLOSE_CALL) ? sameText >= SAME_TEXT : passes(words, held, REWORDED);
-  return { label: reworded ? 'reworded' : 'own', percent: percentOf(held) };
+  const sure = sameText !== undefined && passes(words, held, CLOSE_CALL) ? sameText : undefined;
+  const reworded = sure !== undefined ? sure >= SAME_TEXT : passes(words, held, REWORDED);
+  return { label: reworded ? 'reworded' : 'own', percent: percentOf(held), sure };
 }
 
 const RANK = { own: 0, reworded: 1, shared: 2 } as const;
@@ -231,9 +235,9 @@ export function labelTeam(
 
   return answers.map(({ id }, i): AnswerLabel => {
     if (texts[i].short) return { id, label: 'short', percent: null, group: null, match: null };
-    const { label, percent, match } = best[i];
+    const { label, percent, sure, match } = best[i];
     if (label === 'own' || match === null) return { id, label: 'own', percent: null, group: null, match: null };
-    return { id, label, percent, group: label === 'shared' ? groups.get(find(i))! : null, match: answers[match].id };
+    return { id, label, percent, sure, group: label === 'shared' ? groups.get(find(i))! : null, match: answers[match].id };
   });
 }
 

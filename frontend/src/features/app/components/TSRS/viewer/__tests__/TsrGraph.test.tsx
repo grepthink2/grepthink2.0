@@ -169,6 +169,19 @@ describe('the Shared text section', () => {
     ]);
   });
 
+  it('gives each entry one number, and none once the note has it', async () => {
+    const user = userEvent.setup();
+    render(<Graph />);
+    const numbers = () => shownTexts().map((item) => item.querySelector('.tsr-shared__match')?.textContent ?? null);
+    expect(numbers()).toEqual([
+      expect.stringMatching(/^(\d+–)?\d+% match$/), expect.stringMatching(/^(\d+–)?\d+% match$/),
+      expect.stringMatching(/^(\d+–)?\d+% match$/), '90% match',
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Compare the 2 texts' }));
+    expect(screen.getByText("90% of the shorter text matches Ana Ruiz's answer")).toBeInTheDocument();
+    expect(new Set(numbers())).toEqual(new Set([null]));
+  });
+
   it('is a warning only when it reports something', async () => {
     const user = userEvent.setup();
     render(<Graph />);
@@ -191,7 +204,7 @@ describe('the Shared text section', () => {
     await user.click(screen.getByRole('button', { name: 'Compare the 4 texts' }));
     expect(title()).toHaveTextContent("Ana Ruiz's self-review");
     expect(title()).toHaveFocus();
-    expect(screen.getByText('Shares its text with 3 other answers')).toBeInTheDocument();
+    expect(screen.getByText(/^Shares its text with 3 other answers, closest match \d+%$/)).toBeInTheDocument();
     expect(shownTexts()).toHaveLength(4);
     expect(shownTexts()[0]).toHaveTextContent("Ana Ruiz's self-review 25%");
 
@@ -510,7 +523,7 @@ describe('the contact card', () => {
 
 describe('the ⓘ', () => {
   const about = () => screen.getByRole('button', { name: 'How shared text is found' });
-  const MEANING = 'Shared text means two answers use mostly the same words. Reworded means one says the same thing in other words. Neither shows who wrote it first, or why.';
+  const MEANING = 'Shared text means two answers use mostly the same words. Reworded means one says the same thing in other words. Neither shows who wrote it first, or why. A match is how much is the same: of both texts when shared, of the shorter one when reworded.';
 
   it('says that GrepThink compares the words, and names no model, with the check off', async () => {
     const user = userEvent.setup();
@@ -531,7 +544,7 @@ describe('the ⓘ', () => {
     await user.click(about());
     expect(
       within(screen.getByRole('dialog', { name: 'How shared text is found' })).getByText(
-        "GrepThink compares the words. Clef 2, an AI model on Cloudflare, reads the close calls with names removed. When it isn't available, the words alone decide.",
+        "GrepThink compares the words. Clef 2, an AI model on Cloudflare, reads the close calls with names removed. When it isn't available, the words alone decide. Where it decided, the percentage is how sure it is.",
       ),
     ).toBeInTheDocument();
   });
