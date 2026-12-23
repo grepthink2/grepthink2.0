@@ -12,7 +12,7 @@ export interface SpotlightPoint {
 
 interface SpotlightProps {
   id: string;
-  /** Eyebrow text after the badge, e.g. "Scrum board". */
+  /** Eyebrow text after the badge, e.g. "Observe". */
   label: string;
   badge: BandBadge;
   /** Heading up to the accented phrase. */
@@ -30,13 +30,13 @@ interface SpotlightProps {
   cta?: { label: string; to: string };
   /** The band's own class on the stage, for its phone canvas height (see Spotlight.scss). */
   stageClassName: string;
-  /** The stage's floating cards. */
+  /** The stage's cards. */
   children: React.ReactNode;
 }
 
 const BADGE_TEXT = { new: 'New', soon: 'Soon' } as const;
 
-/** One feature band: copy on one side, a decorative stage of floating cards on the other. */
+/** One feature band: copy on one side, a decorative stage of cards on the other. */
 const Spotlight: React.FC<SpotlightProps> = ({
   id,
   label,
@@ -53,14 +53,13 @@ const Spotlight: React.FC<SpotlightProps> = ({
   stageClassName,
   children,
 }) => {
-  const [ref, { seen, visible }] = useInView<HTMLElement>();
+  const [ref, { seen }] = useInView<HTMLElement>();
   const headingId = `${id}-title`;
   const className = [
     'spotlight',
     `spotlight--text-${textSide}`,
     `spotlight--${tone}`,
     seen ? 'is-seen' : '',
-    visible ? '' : 'is-offscreen',
   ]
     .filter(Boolean)
     .join(' ');

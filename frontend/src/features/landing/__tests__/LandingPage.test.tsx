@@ -25,45 +25,58 @@ const renderAt = (path = '/') =>
   );
 
 describe('LandingPage', () => {
-  it('shows the three feature bands after the overview, in order', () => {
+  it('renders the seven sections in order', () => {
     const { container } = renderAt();
-    const ids = Array.from(container.querySelectorAll('section[id]')).map((section) => section.id);
-    expect(ids).toEqual(['solutions', 'scrum-board', 'messaging', 'project-assistant']);
-    expect(screen.getByRole('heading', { level: 2, name: 'Run every sprint from one board' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'One inbox for your team and course staff' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'A board that keeps up with your code' })).toBeInTheDocument();
+    expect(Array.from(container.querySelectorAll('section[id]')).map((section) => section.id)).toEqual([
+      'top',
+      'observe',
+      'account',
+      'build',
+      'building-with-ai',
+      'run-the-course',
+      'projects',
+    ]);
   });
 
-  it('badges scrum and messaging as new and the assistant as coming soon', () => {
+  it('names every section by its heading', () => {
     renderAt();
-    expect(within(screen.getByRole('region', { name: 'Run every sprint from one board' })).getByText('New')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'One inbox for your team and course staff' })).getByText('New')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'A board that keeps up with your code' })).getByText('Soon')).toBeInTheDocument();
+    for (const name of [
+      "See every team's work",
+      'Know where every team stands',
+      'Who did what, on the record',
+      'Their own assistant fills the board',
+      'Prompting and praying is not a process',
+      'Everything else a project course needs',
+      'What teams built for their sponsors',
+    ]) {
+      expect(screen.getByRole('region', { name })).toBeInTheDocument();
+    }
   });
 
-  it('keeps every stage out of the accessibility tree', () => {
+  it('marks exactly one section as coming soon', () => {
     const { container } = renderAt();
-    const stages = container.querySelectorAll('.spotlight__stage');
-    expect(stages).toHaveLength(3);
-    stages.forEach((stage) => expect(stage).toHaveAttribute('aria-hidden', 'true'));
+    expect(screen.getAllByText('Soon')).toHaveLength(1);
+    expect(container.querySelectorAll('.spotlight__stage--preview')).toHaveLength(1);
   });
 
-  it('ends with the closing band', () => {
-    renderAt();
-    const band = screen.getByRole('region', { name: 'Ready to run your class on grepthink?' });
-    expect(within(band).getByText('Create a class and import your roster. Every team gets a scrum board and its own channels from day one.')).toBeInTheDocument();
-    expect(within(band).getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/select');
-    expect(within(band).getByRole('link', { name: 'Talk to us' })).toHaveAttribute('href', '/contact');
+  it('keeps every stage out of the accessibility tree and out of the tab order', () => {
+    const { container } = renderAt();
+    const stages = container.querySelectorAll('.spotlight__stage, .hero__board');
+    expect(stages).toHaveLength(5);
+    stages.forEach((stage) => {
+      expect(stage).toHaveAttribute('aria-hidden', 'true');
+      expect(stage).toHaveAttribute('inert');
+    });
   });
 
-  it('links the header and footer to the bands', () => {
-    renderAt();
-    expect(screen.getByRole('link', { name: 'Features' })).toHaveAttribute('href', '/#scrum-board');
-    const footer = screen.getByRole('navigation', { name: 'Footer' });
-    expect(within(footer).getByRole('link', { name: 'Solutions' })).toHaveAttribute('href', '/#solutions');
-    expect(within(footer).getByRole('link', { name: 'Scrum board' })).toHaveAttribute('href', '/#scrum-board');
-    expect(within(footer).getByRole('link', { name: 'Messaging' })).toHaveAttribute('href', '/#messaging');
-    expect(within(footer).getByRole('link', { name: 'Project assistant' })).toHaveAttribute('href', '/#project-assistant');
+  it('links the header and the footer to sections that exist', () => {
+    const { container } = renderAt();
+    const hashes = Array.from(
+      container.querySelectorAll('header a[href^="/#"], footer a[href^="/#"]'),
+      (link) => link.getAttribute('href')!.slice(2),
+    );
+    expect(hashes.length).toBeGreaterThanOrEqual(6);
+    for (const id of hashes) expect(container.querySelector(`section[id="${id}"]`)).not.toBeNull();
   });
 
   it('links the header and footer to the project showcase', () => {
@@ -74,8 +87,18 @@ describe('LandingPage', () => {
     expect(within(footer).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
   });
 
-  it('scrolls to the section named in the URL hash', () => {
+  it('scrolls to the section named in the address', () => {
+    renderAt('/#account');
+    expect(scrolledTo).toEqual([document.getElementById('account')]);
+  });
+
+  it('opens at the top for an address the page no longer has', () => {
     renderAt('/#messaging');
-    expect(scrolledTo).toEqual([document.getElementById('messaging')]);
+    expect(scrolledTo).toEqual([]);
+  });
+
+  it('says none of what the app cannot do', () => {
+    const { container } = renderAt();
+    expect(container.textContent).not.toMatch(/auto-assign|by skills|history of every move|Milestones|Discord/i);
   });
 });

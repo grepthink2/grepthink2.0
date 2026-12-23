@@ -130,11 +130,11 @@ describe('the landing header', () => {
       </MemoryRouter>,
     );
 
-  it('puts the tab between Features and Contact, and the menu button last', () => {
+  it('puts the tab between Projects and Contact, and the menu button last', () => {
     renderHeader();
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     const items = Array.from(nav.querySelectorAll('a, button')).map((el) => el.getAttribute('aria-label') ?? el.textContent);
-    expect(items).toEqual(['Features', 'Projects', "What's new", 'Contact', 'Sign in', 'Get started', 'Menu']);
+    expect(items).toEqual(['Product', 'Projects', "What's new", 'Contact', 'Sign in', 'Get started', 'Menu']);
   });
 
   it('sits below the modal: the chrome layer, under --gt-z-modal', () => {
@@ -155,7 +155,7 @@ describe('the landing header', () => {
     expect(menu.getPropertyValue('display')).toBe('inline-flex');
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     const hidden = Array.from(nav.querySelectorAll('.landing-header__link')).map((el) => el.getAttribute('aria-label') ?? el.textContent);
-    expect(hidden).toEqual(['Features', 'Projects', "What's new", 'Contact']);
+    expect(hidden).toEqual(['Product', 'Projects', "What's new", 'Contact']);
     expect(cssRules('.landing-header__btn', 'max-width: 700px').every((rule) => rule.getPropertyValue('display') === '')).toBe(true);
   });
 });

@@ -1,33 +1,47 @@
 /**
- * Launch settings for the landing page's feature bands. Change a band's badge when its
- * feature's status changes, and set ANNOUNCEMENT to null to retire the hero pill (the plain
- * eyebrow and the original subtitle come back).
+ * The landing page's settings: its section ids, the badge on each feature band, the hero's announcement
+ * and note, and the projects it ends on. Change a band's badge when its feature's status changes. Set
+ * ANNOUNCEMENT to show a pill in place of the hero's eyebrow, and to null to retire it.
+ *
+ * Imports nothing from showcase/: this file is in the first download, and the showcase's records are not.
  */
 export type BandBadge = 'new' | 'soon' | null;
+
+/** The page's sections, top to bottom. An id is a public address (`/#observe`). */
+export const SECTION_IDS = {
+  top: 'top',
+  observe: 'observe',
+  account: 'account',
+  build: 'build',
+  ai: 'building-with-ai',
+  course: 'run-the-course',
+  projects: 'projects',
+} as const;
+
+export type SectionKey = keyof typeof SECTION_IDS;
+export type SectionId = (typeof SECTION_IDS)[SectionKey];
+
+export const BAND_BADGES: Record<'observe' | 'account' | 'build' | 'ai', BandBadge> = {
+  observe: null,
+  account: null,
+  build: null,
+  ai: 'soon',
+};
 
 export interface Announcement {
   /** Visible text of the hero pill, after its NEW badge. */
   label: string;
-  /** Id of the section the pill scrolls to. */
-  targetId: string;
+  /** The section the pill scrolls to. */
+  targetId: SectionId;
 }
 
-export const SECTION_IDS = {
-  scrum: 'scrum-board',
-  messaging: 'messaging',
-  assistant: 'project-assistant',
-} as const;
+export const ANNOUNCEMENT: Announcement | null = null;
 
-export const BAND_BADGES: Record<keyof typeof SECTION_IDS, BandBadge> = {
-  scrum: 'new',
-  messaging: 'new',
-  assistant: 'soon',
-};
+/** The line under the hero's actions. */
+export const HERO_NOTE = 'Free to use';
 
-export const ANNOUNCEMENT: Announcement | null = {
-  label: 'Scrum boards and team channels',
-  targetId: SECTION_IDS.scrum,
-};
+/** Slugs of the showcase projects the page ends on, in order. Each is a sponsored record with a `highlight`. */
+export const FEATURED_PROJECT_SLUGS = ['attack-of-the-llms', 'experiment-visualization-tool', 'dell-lcbot'] as const;
 
 /** Router target for a landing section; works from any page that renders the header or footer. */
 export const sectionLink = (id: string) => ({ pathname: '/', hash: `#${id}` });

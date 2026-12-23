@@ -22,8 +22,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   a list. A table row that opens something carries a link or button in its first cell (Table's
   `rowHref` / `onRowClick`), never `<tr onClick>`. A status pill names its status
   (`<Badge status="attendance.late" />`), never a colour: `components/Badge/badgeStatus.ts` maps it. Avatars
-  take their colour from the one palette and hash in `components/Avatar/avatarHelpers.ts`
-  (`lib/avatarColors.ts` is the landing page's hex copy). A person's name that leads to their page
+  take their colour from the one palette and hash in `components/Avatar/avatarHelpers.ts`.
+  A person's name that leads to their page
   (`/app/people/<id>`) is a PersonLink; its hover card shows only what the row already holds, and never
   fetches. A field's `maxLength` is a soft
   limit: the text past it is kept and flagged, so the form's own validation must refuse it. The dialogs

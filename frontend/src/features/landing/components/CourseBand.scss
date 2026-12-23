@@ -1,0 +1,72 @@
+@use '@styles/index.scss' as *;
+@use '@features/landing/landing-tokens' as *;
+@use './dark-band' as *;
+
+.course-band {
+  @include dark-band-surface;
+
+  padding: $mkt-band-pad-y $spacing-lg;
+  font-family: $primary-font;
+
+  &__inner {
+    position: relative;
+    max-width: $mkt-band-max;
+    margin: 0 auto;
+  }
+
+  &__title {
+    margin: 0 0 clamp(32px, 5vw, 56px);
+    font-size: $mkt-band-heading;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: $mkt-tracking-display;
+    text-align: center;
+  }
+
+  &__items {
+    display: grid;
+    gap: 28px 40px;
+    margin: 0 0 clamp(36px, 5vw, 56px);
+    padding: 0;
+    list-style: none;
+
+    @media (min-width: 640px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @media (min-width: 1080px) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      row-gap: 40px;
+    }
+  }
+
+  &__item-title {
+    margin: 0 0 6px;
+    font-size: $font-size-large;
+    font-weight: $font-weight-semibold;
+  }
+
+  &__item-text {
+    margin: 0;
+    font-size: $mkt-band-bullet;
+    line-height: 1.6;
+    color: $mkt-closing-text;
+  }
+
+  &__actions {
+    @include dark-band-actions;
+  }
+
+  &__primary,
+  &__secondary {
+    @include dark-band-action;
+  }
+
+  &__primary {
+    @include dark-band-primary;
+  }
+
+  &__secondary {
+    @include dark-band-secondary;
+  }
+}

@@ -1,7 +1,7 @@
 @use '@styles/index.scss' as *;
 
 // Landing-only marketing surface, same self-contained-palette treatment as
-// Solutions.scss/Header.scss/Footer.scss: the mask-image `#000` stops only
+// Header.scss/Footer.scss: the mask-image `#000` stops only
 // need full opacity (mask alpha, not hue — any color reads identically
 // there, black is just the convention), the `&__title-accent` gradient needs
 // two distinct greens for a visible clip-text gradient (one is --gt-primary,
@@ -11,6 +11,10 @@
 
 .hero {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 48px;
   overflow: hidden;
   // Clear the fixed header, then breathe.
   padding: clamp(140px, 18vh, 220px) $spacing-lg clamp(80px, 12vh, 140px);
@@ -20,7 +24,7 @@
     $background;
 
   // Halftone dot grid, masked to fade out behind the headline so it only
-  // reads around the edges and the floating cards.
+  // reads around the edges and the board.
   &::before {
     content: '';
     position: absolute;
@@ -47,7 +51,6 @@
     position: relative;
     z-index: 2;
     max-width: 760px;
-    margin: 0 auto;
   }
 
   &__eyebrow {
@@ -185,7 +188,7 @@
     }
   }
 
-  &__signin {
+  &__secondary {
     font-family: $primary-font;
     font-size: $font-size-large;
     font-weight: $font-weight-medium;
@@ -213,413 +216,45 @@
     }
   }
 
-  // --- Floating signature cards ---------------------------------------------
-  &__cards {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-  }
-}
-
-.float-card {
-  position: absolute;
-  background: $white;
-  border-radius: 22px;
-  // Soft, diffuse shadow — the clean, low-contrast lift from the reference.
-  box-shadow:
-    0 2px 6px rgba(33, 43, 54, 0.04),
-    0 24px 48px -12px rgba(33, 43, 54, 0.14);
-  padding: 20px;
-  text-align: left;
-
-  &__head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: $spacing-sm;
-    margin-bottom: 16px;
-  }
-
-  &__title {
+  &__note {
+    margin: $spacing-md 0 0;
     font-family: $primary-font;
-    font-size: 14px;
-    font-weight: $font-weight-semibold;
-    color: $text-dark;
-    letter-spacing: -0.01em;
-  }
-
-  &__meta {
-    font-family: $primary-font;
-    font-size: 11px;
-    font-weight: $font-weight-medium;
-    color: #9aa0a6;
-  }
-
-  // --- Team card (upper-left) ---
-  &--team {
-    top: 22%;
-    left: 3%;
-    width: 248px;
-    transform: rotate(-3deg); // fallback (reduced motion)
-    animation: float-team 7s ease-in-out infinite;
-  }
-
-  &__avatars {
-    display: flex;
-    margin-bottom: 14px;
-  }
-
-  &__avatar {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: $white;
-    font-size: 12px;
-    font-weight: $font-weight-semibold;
-    box-shadow: 0 0 0 3px $white;
-    margin-left: -10px;
-
-    &:first-child {
-      margin-left: 0;
-    }
-  }
-
-  &__chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-  }
-
-  &__chip {
-    font-size: 11px;
-    font-weight: $font-weight-medium;
-    color: $text-secondary;
-    background: #f3f4f6;
-    padding: 4px 11px;
-    border-radius: 999px;
-  }
-
-  // --- Milestones card (lower-left) ---
-  &--tasks {
-    bottom: 18%;
-    left: 5%;
-    width: 252px;
-    transform: rotate(3deg); // fallback (reduced motion)
-    animation: float-tasks 9s ease-in-out infinite;
-  }
-
-  &__bars {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-
-  &__bar-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 8px;
-    font-family: $primary-font;
-
-    span {
-      font-size: 12.5px;
-      font-weight: $font-weight-medium;
-      color: $text-dark;
-    }
-
-    strong {
-      font-size: 12px;
-      font-weight: $font-weight-semibold;
-      color: $primary-color;
-    }
-  }
-
-  &__bar-track {
-    height: 7px;
-    border-radius: 999px;
-    background: #eef0f2;
-    overflow: hidden;
-  }
-
-  &__bar-fill {
-    height: 100%;
-    border-radius: 999px;
-    background: $primary-color;
-  }
-
-  // --- TSR card (upper-right) ---
-  &--tsr {
-    top: 30%;
-    right: 4%;
-    width: 184px;
-    text-align: center;
-    transform: rotate(4deg); // fallback (reduced motion)
-    animation: float-tsr 8s ease-in-out infinite;
-
-    .float-card__title {
-      display: block;
-      text-align: left;
-      margin-bottom: 8px;
-    }
-  }
-
-  &__ring {
-    position: relative;
-    width: 84px;
-    height: 84px;
-    margin: 4px auto 10px;
-  }
-
-  &__ring-track {
-    fill: none;
-    stroke: #eef0f2;
-    stroke-width: 9;
-  }
-
-  &__ring-value {
-    fill: none;
-    stroke: $primary-color;
-    stroke-width: 9;
-    stroke-linecap: round;
-  }
-
-  &__ring-center {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    font-family: $primary-font;
-    color: $text-dark;
-
-    strong {
-      font-size: 17px;
-      font-weight: 700;
-    }
-
-    span {
-      font-size: 10px;
-      color: $text-tertiary;
-    }
-  }
-
-  &__caption {
-    font-size: 11.5px;
+    font-size: $font-size-base;
     color: $text-tertiary;
   }
-
-  // --- Roster card (lower-right) ---
-  &--roster {
-    bottom: 7%;
-    right: 6%;
-    width: 256px;
-    transform: rotate(-3deg); // fallback (reduced motion)
-    animation: float-roster 9.5s ease-in-out infinite;
-  }
-
-  &__rows {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 13px;
-  }
-
-  &__row {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-  }
-
-  &__row-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-
-  &__row-text {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.35;
-    flex: 1;
-
-    strong {
-      font-size: 13px;
-      font-weight: $font-weight-medium;
-      color: $text-dark;
-    }
-
-    em {
-      font-size: 11px;
-      font-style: normal;
-      color: $text-tertiary;
-    }
-  }
-
-  &__row-badge {
-    flex-shrink: 0;
-    font-family: $primary-font;
-    font-size: 10px;
-    font-weight: $font-weight-semibold;
-    color: $primary-color;
-    background: rgba(1, 129, 86, 0.1);
-    padding: 3px 8px;
-    border-radius: 999px;
-    letter-spacing: 0.01em;
-  }
 }
 
-// Per-card keyframes bake in the static tilt so rotation persists while floating.
-@keyframes float-team {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-3deg);
-  }
-  50% {
-    transform: translateY(-12px) rotate(-3deg);
-  }
-}
-
-@keyframes float-tasks {
-  0%,
-  100% {
-    transform: translateY(0) rotate(3deg);
-  }
-  50% {
-    transform: translateY(-9px) rotate(3deg);
-  }
-}
-
-@keyframes float-tsr {
-  0%,
-  100% {
-    transform: translateY(0) rotate(4deg);
-  }
-  50% {
-    transform: translateY(10px) rotate(4deg);
-  }
-}
-
-@keyframes float-roster {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-3deg);
-  }
-  50% {
-    transform: translateY(-10px) rotate(-3deg);
-  }
-}
-
-// On medium screens drop the two lower cards (they'd crowd the CTA) and keep
-// the balanced top-left / top-right pair. Phones bring them back below.
-@media (max-width: 1080px) {
-  .float-card--tasks,
-  .float-card--roster {
-    display: none;
-  }
-  .float-card--team {
-    top: 22%;
-    left: 3%;
-  }
-  .float-card--tsr {
-    top: 30%;
-    right: 3%;
-  }
-}
-
-// Phones and narrow tablets: no room beside the headline, so the four cards gather into a 2 x 2
-// cluster in the flow under the buttons. The cluster is laid out on a fixed 420px canvas and zoomed
-// down in steps, so the page never scrolls sideways (320px included). Milestones and Roster are
-// narrower here so the lower pair fits side by side.
-@media (max-width: 768px) {
+// Wide enough for the copy and the board side by side.
+@media (min-width: 1080px) {
   .hero {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding-bottom: 64px;
+    justify-content: center;
+    flex-direction: row;
+    gap: clamp(32px, 5vw, 72px);
+    text-align: left;
   }
 
   .hero__content {
-    width: 100%;
+    flex: 0 1 560px;
   }
 
-  .hero__cards {
-    position: relative;
-    inset: auto;
-    order: 2;
-    flex: none;
-    width: 420px;
-    height: 400px;
-    margin-top: 48px;
+  .hero__subtitle {
+    margin-inline: 0;
   }
 
-  .float-card--team {
-    top: 0;
-    left: 0;
-  }
-
-  .float-card--tsr {
-    top: 30px;
-    right: 0;
-  }
-
-  .float-card--tasks {
-    display: block;
-    top: 206px;
-    bottom: auto;
-    left: 4px;
-    width: 206px;
-  }
-
-  .float-card--roster {
-    display: block;
-    top: 228px;
-    right: 2px;
-    bottom: auto;
-    width: 214px;
-    padding-inline: 14px;
-
-    // Tighter than beside the headline, so the longest team name and its badge fit the card.
-    .float-card__row {
-      gap: 7px;
-    }
+  .hero__actions {
+    justify-content: flex-start;
   }
 }
 
-@media (max-width: 480px) {
-  .hero__cards {
-    zoom: 0.9;
-  }
-}
-
-@media (max-width: 400px) {
-  .hero__cards {
-    zoom: 0.8;
-  }
-}
-
-@media (max-width: 359px) {
-  .hero__cards {
-    zoom: 0.7;
+@media (max-width: 768px) {
+  .hero {
+    padding-bottom: 64px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .float-card {
-    animation: none;
-  }
   .hero__cta,
-  .hero__signin span,
+  .hero__secondary span,
   .hero__announce,
   .hero__announce-arrow {
     transition: none;

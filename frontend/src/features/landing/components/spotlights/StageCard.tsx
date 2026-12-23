@@ -1,4 +1,6 @@
 import React from 'react';
+// Here as well as in Spotlight, so the shared rules always load before a scene's own, which override them.
+import './Spotlight.scss';
 
 interface StageCardProps {
   /** Classes that place, size and tilt the card; each stage's stylesheet defines them. */
@@ -8,7 +10,7 @@ interface StageCardProps {
   children: React.ReactNode;
 }
 
-/** One floating card on a spotlight stage, in the hero's card shell. */
+/** One card on a spotlight stage. */
 const StageCard: React.FC<StageCardProps> = ({ className, order, children }) => (
   <div
     className={`stage-card ${className}`}

@@ -275,11 +275,8 @@ export const NAMES_ALLOWLIST = [
   },
   {
     design: 'TypingIndicator',
-    status: 'different name',
-    keeps: 'MessagingSpotlight',
-    reason:
-      "Only the landing page's messaging spotlight draws typing dots, in place " +
-      '(.msg-live__typing); the app\'s messages show none.',
+    status: 'not ported',
+    reason: "The app's messages show no typing dots, and the landing page no longer draws a conversation.",
   },
 
   // ── marketing ─────────────────────────────────────────────────────────────────────────────────
@@ -303,15 +300,16 @@ export const NAMES_ALLOWLIST = [
   },
   {
     design: ['FeatureColumn', 'PreviewWindow'],
-    status: 'different name',
-    keeps: 'Solutions',
-    reason: 'Solutions renders its feature columns (.feature-col) and the app preview (.preview-window) itself.',
+    status: 'not ported',
+    reason: 'The landing page has no feature columns and no app screenshot: its bands and drawn scenes took their place.',
   },
   {
-    design: 'FloatCard',
+    design: ['FloatCard', 'FloatingCards'],
     status: 'different name',
-    keeps: 'FloatingCards',
-    reason: 'FloatingCards renders each card (.float-card) itself.',
+    keeps: 'StageCard',
+    reason:
+      'StageCard is the shell of every card on a stage (.stage-card). The hero shows one board (HeroBoard) ' +
+      'where the design had a cluster of cards.',
   },
   {
     design: 'Stage',

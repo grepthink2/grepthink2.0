@@ -71,13 +71,13 @@ describe('HeaderMenu', () => {
     expect(button().querySelector('.gt-new-dot')).toBeNull();
   });
 
-  it('opens on the first row, with Features, Projects, What\'s new and Contact, and warms the feed', async () => {
+  it('opens on the first row, with Product, Projects, What\'s new and Contact, and warms the feed', async () => {
     renderMenu();
     await userEvent.click(button());
     expect(button()).toHaveAttribute('aria-expanded', 'true');
     const rows = within(menu()!).getAllByRole('menuitem').map((el) => el.textContent);
-    expect(rows).toEqual(['Features', 'Projects', "What's new", 'Contact']);
-    expect(row('Features')).toHaveFocus();
+    expect(rows).toEqual(['Product', 'Projects', "What's new", 'Contact']);
+    expect(row('Product')).toHaveFocus();
     expect(row("What's new")).toHaveAccessibleDescription('New release notes');
     expect(mocks.preload).toHaveBeenCalledTimes(1);
   });
@@ -89,7 +89,7 @@ describe('HeaderMenu', () => {
     await user.tab();
     expect(button()).toHaveFocus();
     await user.keyboard('{Enter}');
-    expect(row('Features')).toHaveFocus();
+    expect(row('Product')).toHaveFocus();
     await user.keyboard('{ArrowDown}');
     expect(row('Projects')).toHaveFocus();
     await user.keyboard('{ArrowDown}');
@@ -97,7 +97,7 @@ describe('HeaderMenu', () => {
     await user.keyboard('{End}');
     expect(row('Contact')).toHaveFocus();
     await user.keyboard('{ArrowDown}');
-    expect(row('Features')).toHaveFocus();
+    expect(row('Product')).toHaveFocus();
     await user.keyboard('{Escape}');
     expect(menu()).not.toBeInTheDocument();
     expect(button()).toHaveFocus();
@@ -143,20 +143,20 @@ describe('HeaderMenu', () => {
     expect(menu()).not.toBeInTheDocument();
   });
 
-  it('Features goes to the scrum board band, from another page too', async () => {
+  it('Product goes to the Observe band, from another page too', async () => {
     renderMenu('/contact');
     await userEvent.click(button());
-    await userEvent.click(row('Features'));
-    expect(screen.getByTestId('where')).toHaveTextContent('/#scrum-board');
+    await userEvent.click(row('Product'));
+    expect(screen.getByTestId('where')).toHaveTextContent('/#observe');
     expect(mocks.scroll).not.toHaveBeenCalled();
   });
 
-  it('Features scrolls itself when the page is already at the band', async () => {
-    renderMenu('/#scrum-board');
+  it('Product scrolls itself when the page is already at the band', async () => {
+    renderMenu('/#observe');
     await userEvent.click(button());
-    await userEvent.click(row('Features'));
-    expect(mocks.scroll).toHaveBeenCalledWith('scrum-board');
-    expect(screen.getByTestId('where')).toHaveTextContent('/#scrum-board');
+    await userEvent.click(row('Product'));
+    expect(mocks.scroll).toHaveBeenCalledWith('observe');
+    expect(screen.getByTestId('where')).toHaveTextContent('/#observe');
   });
 
   it("What's new closes the menu, opens the dark modal and clears the dot", async () => {

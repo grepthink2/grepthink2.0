@@ -1,0 +1,80 @@
+@use '@styles/index.scss' as *;
+@use '@features/landing/landing-tokens' as *;
+
+// The dark green surface and its two actions, shared by the landing page's course band and the closing
+// band. Its deep green, glow and dot grid are marketing tokens ($mkt-closing-*): it sits between the
+// header's dark green and the brand green.
+
+@mixin dark-band-surface {
+  position: relative;
+  background: $mkt-closing-tint, $mkt-closing-bg;
+  color: $white;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(circle, $mkt-closing-dot 1px, transparent 1.3px);
+    background-size: $mkt-closing-dot-size $mkt-closing-dot-size;
+    -webkit-mask-image: $mkt-closing-dot-mask;
+    mask-image: $mkt-closing-dot-mask;
+  }
+}
+
+@mixin dark-band-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+}
+
+@mixin dark-band-action {
+  display: inline-flex;
+  align-items: center;
+  padding: 12px 26px;
+  border-radius: 10px;
+  font-family: $primary-font;
+  font-size: $font-size-large;
+  font-weight: $font-weight-semibold;
+  text-decoration: none;
+  transition:
+    transform $transition-fast,
+    background $transition-fast,
+    box-shadow $transition-fast;
+
+  &:active {
+    transform: translateY(0.5px);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--gt-focus-ring);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@mixin dark-band-primary {
+  background: $primary-color;
+  box-shadow: $mkt-shadow-closing-cta;
+  color: $white;
+
+  &:hover {
+    background: $primary-hover;
+    color: $white;
+  }
+}
+
+@mixin dark-band-secondary {
+  box-shadow: inset 0 0 0 1.5px $mkt-closing-outline;
+  color: $white;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: $white;
+  }
+}

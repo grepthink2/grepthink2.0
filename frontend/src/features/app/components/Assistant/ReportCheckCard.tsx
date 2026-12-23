@@ -35,7 +35,7 @@ const Bang: React.FC = () => (
  * check; the rest get an amber mark and "Review". It starts a conversation, it doesn't grade.
  *
  * The Project assistant is not built yet, so nothing computes these rows and no access check
- * guards them: the card is an illustration, shown only on the landing page's AssistantSpotlight
+ * guards them: the card is an illustration, shown only on the landing page's AiScene
  * (`landing` surface) with sample rows. No app page renders the `app` surface yet.
  */
 export const ReportCheckCard: React.FC<ReportCheckCardProps> = ({
