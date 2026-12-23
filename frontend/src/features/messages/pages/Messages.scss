@@ -808,6 +808,9 @@
     gap: $spacing-sm;
     padding: $spacing-sm $spacing-md;
     border-bottom: 1px solid var(--gt-border);
+    @include gt-transition(border-color);
+
+    &:focus-within { border-bottom-color: var(--gt-accent); }
   }
 
   &__icon {
@@ -823,6 +826,8 @@
     font-size: 0.9rem;
     color: var(--gt-text-primary);
     background: transparent;
+
+    &:focus { box-shadow: none; } // the row shows the focus
 
     &::placeholder {
       color: var(--gt-text-tertiary);
