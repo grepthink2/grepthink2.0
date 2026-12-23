@@ -320,17 +320,6 @@ $avatar-purple: #7d3c98;
   font-size: 8.5px;
   font-weight: $font-weight-semibold;
 
-  &--lg {
-    width: 30px;
-    height: 30px;
-    font-size: 10px;
-  }
-
-  &--square {
-    border-radius: 9px;
-    box-shadow: none;
-  }
-
   &--green {
     background: $primary-color;
   }
@@ -360,15 +349,52 @@ $avatar-purple: #7d3c98;
     color: var(--gt-success-text);
   }
 
-  &--blue {
-    background: var(--gt-info-soft);
-    color: var(--gt-info-text);
-  }
-
   &--amber {
     background: var(--gt-warning-soft);
     color: var(--gt-warning-text);
   }
+
+  &--red {
+    background: var(--gt-error-soft);
+    color: var(--gt-error-text);
+  }
+}
+
+.stage-key {
+  font-family: var(--gt-font-mono);
+  font-size: 10.5px;
+  font-weight: $font-weight-medium;
+  color: $text-tertiary;
+}
+
+.stage-pr {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--gt-success-soft);
+  color: var(--gt-success-text);
+  font-size: 10px;
+  font-weight: $font-weight-semibold;
+  white-space: nowrap;
+
+  &--merged {
+    background: $mkt-pr-merged-bg;
+    color: $mkt-pr-merged;
+  }
+}
+
+// The line a board card shows for its last move.
+.stage-last-move {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--gt-gray-200);
+  font-size: 10.5px;
+  color: $text-tertiary;
 }
 
 // --- Narrower screens -------------------------------------------------------------------------

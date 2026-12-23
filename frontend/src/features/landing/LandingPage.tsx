@@ -3,6 +3,9 @@ import { useLocation } from 'react-router-dom';
 import { useForceLightTheme } from '@/lib/theme';
 import Header from './components/Header';
 import Hero from './components/Hero';
+import ObserveSpotlight from './components/spotlights/ObserveSpotlight';
+import AccountSpotlight from './components/spotlights/AccountSpotlight';
+import BuildSpotlight from './components/spotlights/BuildSpotlight';
 import ClosingBand from './components/ClosingBand';
 import Footer from './components/Footer';
 import { scrollToSection } from './sectionScroll';
@@ -24,6 +27,9 @@ const LandingPage: React.FC = () => {
       <Header />
       <main>
         <Hero />
+        <ObserveSpotlight />
+        <AccountSpotlight />
+        <BuildSpotlight />
         <ClosingBand />
       </main>
       <Footer />

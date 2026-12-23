@@ -4,6 +4,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import { cssRules } from '@/test/cssRules';
+import AccountSpotlight from '../components/spotlights/AccountSpotlight';
+import BuildSpotlight from '../components/spotlights/BuildSpotlight';
+import ObserveSpotlight from '../components/spotlights/ObserveSpotlight';
 import Spotlight from '../components/spotlights/Spotlight';
 
 type Props = ComponentProps<typeof Spotlight>;
@@ -92,6 +95,9 @@ function rulesUnder(query: string): CSSStyleRule[] {
 }
 
 const BANDS: Array<{ name: string; Band: ComponentType; stage: string; cards: number }> = [
+  { name: 'observe', Band: ObserveSpotlight, stage: '.observe-stage', cards: 3 },
+  { name: 'account', Band: AccountSpotlight, stage: '.account-stage', cards: 3 },
+  { name: 'build', Band: BuildSpotlight, stage: '.build-stage', cards: 3 },
 ];
 
 // The canvas's zoom steps: each one's narrowest screen, which the zoomed canvas must fit with 8px
