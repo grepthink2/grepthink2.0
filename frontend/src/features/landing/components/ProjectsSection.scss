@@ -51,11 +51,15 @@
 
   // The cards' height once they load, so nothing below jumps. One column below 768px, three from there.
   &__cards {
-    min-height: 1420px;
+    min-height: 1360px;
     text-align: left;
 
+    @media (min-width: 480px) {
+      min-height: 1454px;
+    }
+
     @media (min-width: 768px) {
-      min-height: 480px;
+      min-height: 452px;
     }
   }
 
