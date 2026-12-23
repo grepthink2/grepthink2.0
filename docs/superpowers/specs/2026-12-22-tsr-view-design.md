@@ -362,8 +362,8 @@ Made while designing:
 
 ## 13. Before the check is switched on
 
-Merging and deploying this sends no student text anywhere. Two things come before `TSR_TEXT_CHECKS=1`, and **the first
-one failed on 2026-12-23, so it stays off**:
+Merging and deploying this sends no student text anywhere. Two things come before `TSR_TEXT_CHECKS=1`. **The
+first failed on 2026-12-23, so it stays off**:
 
 1. **A measurement.** Clef 2 reads the 204 close calls that were read by hand, with names removed. It goes on only if it
    gets more than 183 right with at most 2 wrongly marked reworded. That bar was set before it was run, once, with the
@@ -379,8 +379,8 @@ one failed on 2026-12-23, so it stays off**:
    It finds more, and marks too many people's own words as reworded. From 90% up it was never wrong (39 of 39); between
    50% and 70% it was right on 17 of 31. The last row passes, but its 90% was read off these same pairs, so it needs new
    ones to prove it. "Right" means agreeing with one reader.
-2. **The university's position** on sending student feedback, without names, to Cloudflare. That is the maintainer's to
-   settle before PROD.
+2. **The university's position** on sending student feedback, without names, to Cloudflare. Settled: the maintainer said
+   yes on 2026-12-23.
 
 ## 14. Risks
 
