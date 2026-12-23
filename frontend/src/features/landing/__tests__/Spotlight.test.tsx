@@ -5,6 +5,7 @@ import { Bell } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import { cssRules } from '@/test/cssRules';
 import AccountSpotlight from '../components/spotlights/AccountSpotlight';
+import AiSpotlight from '../components/spotlights/AiSpotlight';
 import BuildSpotlight from '../components/spotlights/BuildSpotlight';
 import ObserveSpotlight from '../components/spotlights/ObserveSpotlight';
 import Spotlight from '../components/spotlights/Spotlight';
@@ -98,6 +99,7 @@ const BANDS: Array<{ name: string; Band: ComponentType; stage: string; cards: nu
   { name: 'observe', Band: ObserveSpotlight, stage: '.observe-stage', cards: 3 },
   { name: 'account', Band: AccountSpotlight, stage: '.account-stage', cards: 3 },
   { name: 'build', Band: BuildSpotlight, stage: '.build-stage', cards: 3 },
+  { name: 'ai', Band: AiSpotlight, stage: '.ai-stage', cards: 3 },
 ];
 
 // The canvas's zoom steps: each one's narrowest screen, which the zoomed canvas must fit with 8px

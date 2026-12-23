@@ -6,6 +6,7 @@ import Hero from './components/Hero';
 import ObserveSpotlight from './components/spotlights/ObserveSpotlight';
 import AccountSpotlight from './components/spotlights/AccountSpotlight';
 import BuildSpotlight from './components/spotlights/BuildSpotlight';
+import AiSpotlight from './components/spotlights/AiSpotlight';
 import ClosingBand from './components/ClosingBand';
 import Footer from './components/Footer';
 import { scrollToSection } from './sectionScroll';
@@ -30,6 +31,7 @@ const LandingPage: React.FC = () => {
         <ObserveSpotlight />
         <AccountSpotlight />
         <BuildSpotlight />
+        <AiSpotlight />
         <ClosingBand />
       </main>
       <Footer />

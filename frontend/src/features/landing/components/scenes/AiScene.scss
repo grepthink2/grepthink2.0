@@ -1,0 +1,145 @@
+@use '@styles/index.scss' as *;
+@use '@features/landing/landing-tokens' as *;
+
+// The preview stage's cards, on the shell and stage of Spotlight.scss. The first card sits below the
+// stage's Preview tag.
+
+.ai-plan-card {
+  top: 11%;
+  left: 4%;
+  z-index: 1;
+  width: 344px;
+  --tilt: -1.5deg;
+}
+
+.ai-policy-card {
+  top: 50%;
+  right: 3%;
+  z-index: 2;
+  width: 246px;
+  --tilt: 2deg;
+}
+
+.ai-report-card {
+  bottom: 4%;
+  left: 3%;
+  z-index: 3;
+  width: 258px;
+  --tilt: -2deg;
+}
+
+@media (max-width: 1079px) {
+  .ai-policy-card {
+    top: 44%;
+  }
+}
+
+@media (max-width: 767px) {
+  .ai-stage {
+    height: 620px;
+  }
+
+  .ai-plan-card {
+    top: 48px;
+    left: 10px;
+  }
+
+  .ai-policy-card {
+    top: 262px;
+    right: 8px;
+  }
+
+  .ai-report-card {
+    bottom: 16px;
+    left: 10px;
+  }
+}
+
+.ai-plan {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 14px;
+
+  &__label {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 10px;
+    font-weight: $font-weight-medium;
+    color: $text-tertiary;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 5px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: $mkt-well;
+    font-size: 11px;
+    font-weight: $font-weight-medium;
+    white-space: nowrap;
+
+    &--gap {
+      background: none;
+      box-shadow: inset 0 0 0 1px var(--gt-gray-200);
+    }
+  }
+
+  &__foot {
+    display: grid;
+    gap: 3px;
+    margin-top: 8px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--gt-gray-200);
+    font-size: 11px;
+    color: $text-tertiary;
+
+    b {
+      font-weight: $font-weight-semibold;
+      color: $text-dark;
+    }
+  }
+}
+
+.ai-policy {
+  &__by {
+    display: block;
+    margin: 2px 0 10px;
+    font-size: 10.5px;
+    color: $text-tertiary;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    font-size: 11.5px;
+    font-weight: $font-weight-medium;
+  }
+
+  // A picture of a switch: the knob is a dot at one end of the track.
+  &__switch {
+    flex: 0 0 28px;
+    height: 16px;
+    border-radius: 999px;
+    background: radial-gradient(circle at 8px 50%, $white 5.5px, transparent 6px), var(--gt-gray-400);
+
+    &--on {
+      background: radial-gradient(circle at 20px 50%, $white 5.5px, transparent 6px), $primary-color;
+    }
+  }
+}
+
+// The report card brings its own shell; on a stage the StageCard is already one.
+.ai-report-card {
+  padding: 0;
+}
+
+.gt-asst--landing {
+  padding: $mkt-card-pad;
+  border-radius: $mkt-card-radius;
+}

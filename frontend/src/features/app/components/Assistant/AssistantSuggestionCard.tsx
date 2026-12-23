@@ -36,10 +36,8 @@ export interface AssistantSuggestionCardProps {
  * Nothing changes until a person approves: pending (Approve / Dismiss) collapses to a
  * confirmation line, or to a muted "dismissed" line with Undo.
  *
- * The Project assistant is not built yet. This card, like the rest of this folder, is an
- * illustration: its only page is the landing page's AssistantSpotlight, on the `landing`
- * surface, with fixed sample content and no handlers. No app page renders the `app` surface;
- * it waits for the feature.
+ * The Project assistant is not built yet. No page renders this card on any
+ * surface; it waits for the feature.
  */
 export const AssistantSuggestionCard: React.FC<AssistantSuggestionCardProps> = ({
   state = 'pending',
