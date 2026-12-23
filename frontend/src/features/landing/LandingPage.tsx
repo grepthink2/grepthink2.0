@@ -8,6 +8,7 @@ import AccountSpotlight from './components/spotlights/AccountSpotlight';
 import BuildSpotlight from './components/spotlights/BuildSpotlight';
 import AiSpotlight from './components/spotlights/AiSpotlight';
 import CourseBand from './components/CourseBand';
+import ProjectsSection from './components/ProjectsSection';
 import Footer from './components/Footer';
 import { scrollToSection } from './sectionScroll';
 import './LandingPage.scss';
@@ -33,6 +34,7 @@ const LandingPage: React.FC = () => {
         <BuildSpotlight />
         <AiSpotlight />
         <CourseBand />
+        <ProjectsSection />
       </main>
       <Footer />
     </div>
