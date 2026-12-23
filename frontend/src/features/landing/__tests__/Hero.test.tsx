@@ -12,10 +12,10 @@ const renderHero = (props: Parameters<typeof Hero>[0] = {}) =>
   );
 
 describe('Hero', () => {
-  it('announces the launch with a pill that jumps to the scrum board band', () => {
-    renderHero();
-    const pill = screen.getByRole('link', { name: /New: Scrum boards and team channels/ });
-    expect(pill).toHaveAttribute('href', '/#scrum-board');
+  it('announces the launch with a pill that jumps to a section', () => {
+    renderHero({ announcement: { label: 'Connect your own assistant', targetId: 'observe' } });
+    const pill = screen.getByRole('link', { name: /New: Connect your own assistant/ });
+    expect(pill).toHaveAttribute('href', '/#observe');
     expect(screen.queryByText('For instructors and student teams')).not.toBeInTheDocument();
     expect(screen.getByText(/helps instructors and student teams form balanced teams/)).toBeInTheDocument();
   });

@@ -1,10 +1,9 @@
 @use '@styles/index.scss' as *;
 @use '@features/landing/landing-tokens' as *;
 
-// Spotlight bands: a landing-only marketing surface, like Hero.scss and Solutions.scss. Band,
-// stage and card values come from the marketing tokens ($mkt-*, mirrored from the design
-// system). The two avatar colors are bespoke: the design system's AVATAR_COLORS, all 4.5:1 with
-// white initials. Spec: docs/superpowers/specs/2026-09-24-landing-new-features-design.md.
+// Spotlight bands: a landing-only marketing surface, like Hero.scss. Band, stage and card values come
+// from the marketing tokens ($mkt-*, mirrored from the design system). The two avatar colors are bespoke:
+// the design system's palette, 4.5:1 with white initials.
 
 $avatar-blue: #1b57d6;
 $avatar-purple: #7d3c98;
@@ -254,9 +253,9 @@ $avatar-purple: #7d3c98;
   }
 }
 
-// --- Floating cards ---------------------------------------------------------------------------
-// The hero's card shell. Each stage's stylesheet places a card and sets --tilt, --float-y and
-// --float-duration on it.
+// --- Cards ------------------------------------------------------------------------------------
+// The shell of every card on a stage. Each scene's stylesheet places a card and sets its --tilt. A card
+// arrives once, from its own side of the band, and then holds still.
 .stage-card {
   position: absolute;
   padding: $mkt-card-pad;
@@ -305,25 +304,6 @@ $avatar-purple: #7d3c98;
 .is-seen .stage-card {
   opacity: 1;
   transform: none;
-  animation: stage-float var(--float-duration, 9s) ease-in-out infinite;
-}
-
-// Floats and moments hold still while their band is off screen. `!important` because each band's
-// `animation` shorthand, declared later, would otherwise reset the play state to running.
-.is-offscreen .spotlight__stage *,
-.is-offscreen .spotlight__stage *::before,
-.is-offscreen .spotlight__stage *::after {
-  animation-play-state: paused !important;
-}
-
-@keyframes stage-float {
-  0%,
-  100% {
-    translate: 0 0;
-  }
-  50% {
-    translate: 0 var(--float-y, -10px);
-  }
 }
 
 // --- Shared widget parts ----------------------------------------------------------------------
@@ -391,53 +371,6 @@ $avatar-purple: #7d3c98;
   }
 }
 
-// Stacked values that trade places halfway through each moment's cycle and trade back as it
-// resets. `after` is the resting state (reduced motion). A band sets --swap-duration to
-// its cycle so the swap lines up with the rest of its moment.
-.stage-swap {
-  display: inline-grid;
-
-  > * {
-    grid-area: 1 / 1;
-  }
-
-  &__before {
-    opacity: 0;
-  }
-}
-
-.is-seen .stage-swap__before {
-  animation: stage-swap-out var(--swap-duration, 7s) linear infinite both;
-}
-
-.is-seen .stage-swap__after {
-  animation: stage-swap-in var(--swap-duration, 7s) linear infinite both;
-}
-
-@keyframes stage-swap-out {
-  0%,
-  50%,
-  100% {
-    opacity: 1;
-  }
-  54%,
-  94% {
-    opacity: 0;
-  }
-}
-
-@keyframes stage-swap-in {
-  0%,
-  50%,
-  100% {
-    opacity: 0;
-  }
-  54%,
-  94% {
-    opacity: 1;
-  }
-}
-
 // --- Narrower screens -------------------------------------------------------------------------
 // Tablets stack the text over a stage up to 680px wide, wider than the desktop's, so every card
 // keeps its desktop place.
@@ -458,8 +391,7 @@ $avatar-purple: #7d3c98;
 }
 
 // Phones: each band lays its cards out on a fixed canvas, $stage-phone-width wide and as tall as
-// the band's stylesheet sets, and zooms it down in steps, as the hero does with its cluster. With
-// a fixed size the moments can run: a card that grows or shrinks moves nothing outside the stage.
+// the scene's stylesheet sets, and zooms it down in steps, as the hero does with its board.
 // The canvas may run into the band's side padding; every step leaves at least 8px each side on the
 // narrowest screen it covers.
 $stage-phone-width: 380px;
@@ -489,12 +421,5 @@ $stage-phone-width: 380px;
     opacity: 1;
     transform: none;
     transition: none;
-  }
-
-  // Every float and moment stops; the base styles are each band's final frame.
-  .spotlight *,
-  .spotlight *::before,
-  .spotlight *::after {
-    animation: none !important;
   }
 }

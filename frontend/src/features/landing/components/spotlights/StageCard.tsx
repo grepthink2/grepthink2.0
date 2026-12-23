@@ -8,7 +8,7 @@ interface StageCardProps {
   children: React.ReactNode;
 }
 
-/** One floating card on a spotlight stage, in the hero's card shell. */
+/** One card on a spotlight stage. */
 const StageCard: React.FC<StageCardProps> = ({ className, order, children }) => (
   <div
     className={`stage-card ${className}`}

@@ -22,26 +22,26 @@ afterEach(() => {
 const renderAt = (path: string) =>
   render(
     <MemoryRouter initialEntries={[path]}>
-      <section id="messaging">Messaging band</section>
-      <SectionLink sectionId="messaging">Messaging</SectionLink>
+      <section id="account">Account band</section>
+      <SectionLink sectionId="account">Accountability</SectionLink>
     </MemoryRouter>,
   );
 
 describe('SectionLink', () => {
   it('points at the section on the landing page from any page', () => {
     renderAt('/contact');
-    expect(screen.getByRole('link', { name: 'Messaging' })).toHaveAttribute('href', '/#messaging');
+    expect(screen.getByRole('link', { name: 'Accountability' })).toHaveAttribute('href', '/#account');
   });
 
   it('scrolls to the section when the page is already at that link', async () => {
-    renderAt('/#messaging');
-    await userEvent.click(screen.getByRole('link', { name: 'Messaging' }));
-    expect(scrolledTo).toEqual([document.getElementById('messaging')]);
+    renderAt('/#account');
+    await userEvent.click(screen.getByRole('link', { name: 'Accountability' }));
+    expect(scrolledTo).toEqual([document.getElementById('account')]);
   });
 
   it('leaves every other navigation to the router', async () => {
-    renderAt('/#scrum-board');
-    await userEvent.click(screen.getByRole('link', { name: 'Messaging' }));
+    renderAt('/#observe');
+    await userEvent.click(screen.getByRole('link', { name: 'Accountability' }));
     expect(scrolledTo).toEqual([]);
   });
 });

@@ -1,12 +1,9 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ComponentType } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import { cssRules } from '@/test/cssRules';
-import AssistantSpotlight from '../components/spotlights/AssistantSpotlight';
-import MessagingSpotlight from '../components/spotlights/MessagingSpotlight';
-import ScrumSpotlight from '../components/spotlights/ScrumSpotlight';
 import Spotlight from '../components/spotlights/Spotlight';
 
 type Props = ComponentProps<typeof Spotlight>;
@@ -94,10 +91,7 @@ function rulesUnder(query: string): CSSStyleRule[] {
   return found;
 }
 
-const BANDS = [
-  { name: 'scrum', Band: ScrumSpotlight, stage: '.scrum-stage', cards: 3 },
-  { name: 'messaging', Band: MessagingSpotlight, stage: '.msg-stage', cards: 2 },
-  { name: 'assistant', Band: AssistantSpotlight, stage: '.assist-stage', cards: 4 },
+const BANDS: Array<{ name: string; Band: ComponentType; stage: string; cards: number }> = [
 ];
 
 // The canvas's zoom steps: each one's narrowest screen, which the zoomed canvas must fit with 8px
@@ -120,13 +114,12 @@ describe('Spotlight stages on tablets and phones', () => {
     expect(container.querySelector('.stage-card--mobile, .stage-card--wide-only')).toBeNull();
   });
 
-  it.each(['max-width: 1079px', 'max-width: 767px'])('neither hides a card nor stops one at %s', (query) => {
-    const stageRules = rulesUnder(query).filter((rule) => /stage|scrum-|msg-|assist-/.test(rule.selectorText));
+  it.each(['max-width: 1079px', 'max-width: 767px'])('hides no card and animates none at %s', (query) => {
+    const stageRules = rulesUnder(query).filter((rule) => /stage|-card$/.test(rule.selectorText));
     expect(stageRules.length).toBeGreaterThan(0);
     for (const rule of stageRules) {
       expect(rule.style.getPropertyValue('display'), rule.selectorText).not.toBe('none');
-      expect(rule.style.getPropertyValue('animation'), rule.selectorText).not.toBe('none');
-      expect(rule.style.getPropertyValue('animation-name'), rule.selectorText).not.toBe('none');
+      expect(rule.style.getPropertyValue('animation'), rule.selectorText).toBe('');
     }
   });
 
@@ -146,12 +139,17 @@ describe('Spotlight stages on tablets and phones', () => {
     }
   });
 
-  it('turns every animation off with reduced motion and shows the cards at once', () => {
-    const [everything] = cssRules('.spotlight *', 'prefers-reduced-motion');
-    expect(everything.getPropertyValue('animation')).toBe('none');
-    expect(everything.getPropertyPriority('animation')).toBe('important');
-    const [card] = cssRules('.stage-card', 'prefers-reduced-motion');
-    expect(card.getPropertyValue('opacity')).toBe('1');
-    expect(card.getPropertyValue('transition')).toBe('none');
+  it('gives a card no animation of its own', () => {
+    expect(cssRules('.is-seen .stage-card')[0].getPropertyValue('animation')).toBe('');
+    expect(cssRules('.stage-swap__before')).toHaveLength(0);
+  });
+
+  it('shows the text and the cards at once with reduced motion', () => {
+    for (const selector of ['.spotlight__text > *', '.stage-card']) {
+      const [rule] = cssRules(selector, 'prefers-reduced-motion');
+      expect(rule.getPropertyValue('opacity')).toBe('1');
+      expect(rule.getPropertyValue('transform')).toBe('none');
+      expect(rule.getPropertyValue('transition')).toBe('none');
+    }
   });
 });
