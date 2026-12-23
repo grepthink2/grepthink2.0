@@ -66,6 +66,10 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   same values in their own stylesheets. The bell's panel (`features/notifications/`) is a lazy chunk, a
   non-modal dialog in the kit's Popover, and a sheet under the header on phones; its rows' keyboard and
   focus rules are in `NotificationsPanel.tsx`.
+- **A borderless field drops the global focus ring.** `index.css` draws the ring as a `box-shadow`, and a
+  text field matches `:focus-visible` on a click too, so a field with no border of its own gets a blue
+  square around it. Set `box-shadow: none` on the field's `:focus` (`outline: none` does nothing here), and
+  show the focus on the box around it with `:focus-within`, as `components/Input/Input.scss` does.
 - **Links from emails open from a fresh sign-in.** `ProtectedRoute` sends a signed-out reader through
   `/login` and back, its query string and hash included (a password login only: a Google sign-in
   lands on Home, since `lib/returnTo.ts` remembers only the consent page). `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and
