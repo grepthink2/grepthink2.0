@@ -107,6 +107,7 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone }) => {
         const teamMembers: TeamMember[] = apiMembers.map((m) => ({
           id: m.user_id,
           name: m.email ?? m.user_id,
+          firstName: m.first_name?.trim() || undefined,
           role: m.project_role,
           isCurrentUser: m.user_id === userId,
         }));

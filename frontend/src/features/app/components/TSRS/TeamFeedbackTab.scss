@@ -99,6 +99,14 @@
   color: var(--gt-text-primary);
 }
 
+.team-feedback-tab__prompt {
+  display: block;
+  margin-top: 2px;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-normal;
+  color: var(--gt-text-secondary);
+}
+
 .team-feedback-tab__textarea {
   width: 100%;
   padding: $spacing-sm $spacing-md;

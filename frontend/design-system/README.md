@@ -1,6 +1,6 @@
 **GrepThink 2.0** is a team & project management web app built for UCSC's software-engineering
 capstone sequence (CSE 115A/B/C). Students form teams around projects, submit **TSRs**
-(Team Status Reports — peer evals with percent contribution + positive/constructive feedback),
+(Team Status Reports — peer evals with a contribution %, what went well and what to improve),
 fill **interest/staffing forms** (ranked project preferences), message teammates, and track
 assignments. Instructors run classes, rosters, staffing and grading; TAs manage team meetings
 and attendance. **One app, three permission lenses** — Student, TA, and Instructor share a single

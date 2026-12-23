@@ -257,6 +257,8 @@ Use these words in code, copy, comments and the agent catalog:
 - **TA meeting** (weekly, `kind = 'ta_meeting'`) and **team meeting** (one-off,
   `kind = 'team_meeting'`, scheduled by the team's Product Owner).
 - **Product Owner** in prose and copy; `product owner` is the stored `project_members.role` value.
+- **Went well** and **To improve**: a TSR's two written answers. The API and the `TSRs` columns call
+  them `positive_feedback` and `constructive_feedback`. **Contribution** is the percentage only.
 - **Late window**: the class-wide `accept_until` after a deadline, opened by the instructor or a TA
   with `class_enrollments.can_extend_deadlines` (`PUT /api/assignments/{id}/late-window`). Never
   "extension": that word is kept for a per-student grant, which does not exist.
