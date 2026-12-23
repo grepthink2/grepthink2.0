@@ -1,8 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import FloatingCards from './FloatingCards';
+import HeroBoard from './HeroBoard';
 import SectionLink from './SectionLink';
-import { ANNOUNCEMENT, type Announcement } from '../landing.config';
+import { ANNOUNCEMENT, HERO_NOTE, SECTION_IDS, type Announcement } from '../landing.config';
 import './Hero.scss';
 
 interface HeroProps {
@@ -12,9 +12,7 @@ interface HeroProps {
 
 const Hero: React.FC<HeroProps> = ({ announcement = ANNOUNCEMENT }) => {
   return (
-    <section className="hero">
-      <FloatingCards />
-
+    <section id={SECTION_IDS.top} className="hero" aria-labelledby="hero-title">
       <div className="hero__content">
         {announcement ? (
           <SectionLink
@@ -32,27 +30,27 @@ const Hero: React.FC<HeroProps> = ({ announcement = ANNOUNCEMENT }) => {
           <span className="hero__eyebrow">For instructors and student teams</span>
         )}
 
-        <h1 className="hero__title">
-          Build better project teams,
-          <br />
-          <span className="hero__title-accent">all in one place</span>
+        <h1 id="hero-title" className="hero__title">
+          See <span className="hero__title-accent">every team&apos;s work</span>
         </h1>
 
         <p className="hero__subtitle">
-          {announcement
-            ? 'grepthink helps instructors and student teams form balanced teams, track weekly progress, and keep everyone accountable without the spreadsheet chaos.'
-            : 'grepthink helps classes form balanced teams, track weekly progress, and keep everyone accountable without the spreadsheet chaos.'}
+          GrepThink puts each team&apos;s board, self-reviews, attendance and pull requests in one place, so course
+          staff can see how every project is going.
         </p>
 
         <div className="hero__actions">
-          <Link to="/select" className="hero__cta">
-            Get started
+          <Link to="/instructorsignup" className="hero__cta">
+            Start a class
           </Link>
-          <Link to="/login" className="hero__signin">
-            Sign in <span aria-hidden="true">→</span>
+          <Link to="/projects" className="hero__secondary">
+            See the projects <span aria-hidden="true">→</span>
           </Link>
         </div>
+        <p className="hero__note">{HERO_NOTE}</p>
       </div>
+
+      <HeroBoard />
     </section>
   );
 };

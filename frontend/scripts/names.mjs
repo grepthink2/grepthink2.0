@@ -304,10 +304,12 @@ export const NAMES_ALLOWLIST = [
     reason: 'The landing page has no feature columns and no app screenshot: its bands and drawn scenes took their place.',
   },
   {
-    design: 'FloatCard',
+    design: ['FloatCard', 'FloatingCards'],
     status: 'different name',
-    keeps: 'FloatingCards',
-    reason: 'FloatingCards renders each card (.float-card) itself.',
+    keeps: 'StageCard',
+    reason:
+      'StageCard is the shell of every card on a stage (.stage-card). The hero shows one board (HeroBoard) ' +
+      'where the design had a cluster of cards.',
   },
   {
     design: 'Stage',
