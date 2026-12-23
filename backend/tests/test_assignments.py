@@ -26,6 +26,7 @@ from app.tsr.scrum_master import NOT_TSR_SCRUM_MASTER
 from tests.assignments_support import (
     A_DRAFT,
     A_FB,
+    A_FORM,
     A_TSR,
     CLASS,
     INSTR,
@@ -33,21 +34,15 @@ from tests.assignments_support import (
     OTHER_INSTR,
     OUTSIDER,
     P1,
+    P2,
+    P3,
     S1,
     S2,
     S3,
     TA1,
-    profile,
-    published_tsr,
-    tsr_response,
+    assignments_db,
 )
 from tests.conftest import ISTINYE_INSTITUTION, header_for
-from tests.fake_supabase import FakeSupabase
-
-P2 = "00000000-0000-4000-8000-0000000000d2"
-P3 = "00000000-0000-4000-8000-0000000000d3"
-A_FORM = "00000000-0000-4000-8000-0000000000e4"
-
 
 #: What ``tsr_submission_stats`` answers for each TSR; A_DRAFT has no row.
 TSR_STATS = {
@@ -81,142 +76,11 @@ def _tsr_submission_stats(params: dict) -> list[dict]:
 
 @pytest.fixture
 def db(monkeypatch, fixed_school):
-    """P1 (TA1) = {S1, S2}; P2 = {S3}; P3 has no members. S1 submitted TSRs about
-    S2 (twice: an old and a newer row) and a feedback response; S2 reviewed S1.
-    S2 has been P1's scrum master since before TSR 1 opened.
+    """The made-up class of ``assignments_db``: P1 (TA1) = {S1, S2}; P2 = {S3}; P3 is empty.
 
     The class's school is on UTC-8 all year (``fixed_school``), so every day ends at
     08:00 UTC whatever the date's daylight-saving status in a real zone."""
-    fake = FakeSupabase(
-        profiles=[
-            profile(INSTR, "Ina", "instructor"),
-            profile(OTHER_INSTR, "Ivo", "instructor"),
-            profile(TA1, "Tara"),
-            profile(S1, "Sam"),
-            profile(S2, "Sara"),
-            profile(S3, "Sid"),
-            profile(OUTSIDER, "Oz"),
-        ],
-        classes=[{"id": CLASS, "created_by": INSTR, "institution_id": fixed_school["id"]}],
-        class_enrollments=[
-            {
-                "id": f"e-{u}",
-                "class_id": CLASS,
-                "user_id": u,
-                "enrollment_role": "ta" if u == TA1 else "student",
-            }
-            for u in (TA1, S1, S2, S3)
-        ],
-        projects=[
-            {"id": P1, "class_id": CLASS, "name": "Alpha", "assigned_ta_id": TA1},
-            {"id": P2, "class_id": CLASS, "name": "Beta", "assigned_ta_id": None},
-            {"id": P3, "class_id": CLASS, "name": "Gamma", "assigned_ta_id": None},
-        ],
-        project_members=[
-            {"project_id": P1, "user_id": S1, "role": "member"},
-            {"project_id": P1, "user_id": S2, "role": "scrum master"},
-            {"project_id": P2, "user_id": S3, "role": "member"},
-        ],
-        scrum_master_terms=[
-            {
-                "id": "term-s2",
-                "project_id": P1,
-                "user_id": S2,
-                "started_at": "2025-12-01T00:00:00+00:00",
-                "ended_at": None,
-            },
-        ],
-        assignments=[
-            published_tsr(),
-            {
-                "id": A_DRAFT,
-                "class_id": CLASS,
-                "Title": "TSR 2",
-                "assignment_type": "tsr",
-                "status": "draft",
-                "open_date": "2026-02-01",
-                "close_date": "2026-02-08",
-                "due_at": "2026-02-09T08:00:00+00:00",
-                "created_at": "2026-01-02T00:00:00+00:00",
-            },
-            {
-                "id": A_FB,
-                "class_id": CLASS,
-                "Title": "Feedback",
-                "assignment_type": "feedback",
-                "status": "publish",
-                "open_date": "2026-03-01",
-                "close_date": "2026-03-08",
-                "due_at": "2026-03-09T08:00:00+00:00",
-                "created_at": "2026-01-03T00:00:00+00:00",
-            },
-            {
-                "id": A_FORM,
-                "class_id": CLASS,
-                "Title": "Interest",
-                "assignment_type": "interest_form",
-                "status": "publish",
-                "open_date": "2026-01-01",
-                "close_date": "2026-01-02",
-                "due_at": "2026-01-03T08:00:00+00:00",
-                "created_at": "2026-01-04T00:00:00+00:00",
-            },
-        ],
-        TSRs=[
-            tsr_response(
-                "t-old",
-                "2026-01-02T00:00:00+00:00",
-                percent_contribution=40,
-                positive_feedback="old",
-            ),
-            tsr_response(
-                "t-new",
-                "2026-01-03T00:00:00+00:00",
-                positive_feedback="new",
-                constructive_feedback="c",
-            ),
-            {
-                "id": "t-s2",
-                "assignment_id": A_TSR,
-                "project_id": P1,
-                "evaluator_id": S2,
-                "evaluatee_id": S1,
-                "percent_contribution": 50,
-                "positive_feedback": "p",
-                "constructive_feedback": None,
-                "scrum_master_tickets": "T-1",
-                "scrum_master_assessment": None,
-                "scrum_master_notes": None,
-                "created_at": "2026-01-03T00:00:00+00:00",
-            },
-        ],
-        feedback_submissions=[
-            {
-                "id": "f1",
-                "assignment_id": A_FB,
-                "student_id": S1,
-                "q1_liked": "a",
-                "q2_frustrating": "b",
-                "q3_missing_feature": "c",
-                "q4_bugs": "d",
-                "q5_suggestions": "e",
-                "created_at": "2026-03-02T00:00:00+00:00",
-                "updated_at": "2026-03-02T00:00:00+00:00",
-            },
-        ],
-        events=[],
-        rpc={"tsr_submission_stats": _tsr_submission_stats},
-        relations={
-            ("projects", "classes"): ("class_id", "id", False),
-            ("projects", "project_members"): ("id", "project_id", True),
-            ("projects", "scrum_master_terms"): ("id", "project_id", True),
-            ("TSRs", "projects"): ("project_id", "id", False),
-            ("TSRs", "assignments"): ("assignment_id", "id", False),
-            ("TSRs", "profiles!TSRs_evaluator_id_fkey"): ("evaluator_id", "id", False),
-            ("TSRs", "profiles!TSRs_evaluatee_id_fkey"): ("evaluatee_id", "id", False),
-            ("assignments", "classes"): ("class_id", "id", False),
-        },
-    )
+    fake = assignments_db(fixed_school["id"], rpc={"tsr_submission_stats": _tsr_submission_stats})
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
     return fake
 
@@ -420,6 +284,14 @@ def test_tsr_edit_validation(db):
 
 def test_instructor_overview_shape_and_budget(db):
     out = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
+    assert set(out) == {
+        "assignment",
+        "projects",
+        "entries",
+        "non_submitters_by_project",
+        "text_checks",
+    }
+    assert out["text_checks"] is False
     assert out["assignment"]["id"] == A_TSR and set(out["assignment"]) == {
         "id",
         "Title",

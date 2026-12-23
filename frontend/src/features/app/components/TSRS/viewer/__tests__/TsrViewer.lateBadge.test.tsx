@@ -1,13 +1,16 @@
 /** Reviewers see which TSRs came in late: a mark on the cell that stands for each submission. */
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAssignment, ApiAssignmentTsrEntry } from '@/lib/api';
 
-const api = vi.hoisted(() => ({ getAssignmentTsrOverview: vi.fn(), getProjectMembers: vi.fn() }));
+const api = vi.hoisted(() => ({ getAssignmentTsrOverview: vi.fn(), getProjectMembers: vi.fn(), getTeamTsrs: vi.fn() }));
 vi.mock('@/lib/api', () => ({ api }));
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'prof' } }) }));
 
-import TSRView from '../TSRView';
+import { TsrViewer } from '../TsrViewer';
+import { stubScrolling } from './support';
 
 const DUE_AT = '2026-11-15T08:00:00Z';
 
@@ -50,14 +53,24 @@ const ENTRIES = [
   entry(CAM, ADA, '2026-11-14T21:00:00Z'), // on time
 ];
 
-function renderView(assignment: ApiAssignment = ASSIGNMENT) {
+/** The TSR alone, as its address opens it, in Raw responses. */
+async function show() {
+  api.getTeamTsrs.mockReturnValue(new Promise(() => {}));
+  render(
+    <TsrViewer classId="c1" teams={[{ id: 'p1', name: 'Trailhead' }]} tsrId="a1" teamId="p1" onTeam={() => {}} onTsr={() => {}} />,
+    { wrapper: MemoryRouter },
+  );
+  await userEvent.click(screen.getByRole('radio', { name: 'Raw responses' }));
+}
+
+async function renderView(assignment: ApiAssignment = ASSIGNMENT) {
   api.getAssignmentTsrOverview.mockResolvedValue({
     assignment,
     projects: [{ id: 'p1', name: 'Trailhead' }],
     entries: ENTRIES,
     non_submitters_by_project: {},
   });
-  render(<TSRView assignmentId="a1" />);
+  await show();
 }
 
 /** The table's rows below its header, in order. */
@@ -68,17 +81,9 @@ async function bodyRows(): Promise<HTMLElement[]> {
 
 const nameCell = (row: HTMLElement, index = 0) => within(row).getAllByRole('cell')[index];
 
-// jsdom has no layout: the member list scrolls its highlighted row into view.
-const originalScrollIntoView = Element.prototype.scrollIntoView;
-beforeAll(() => {
-  Element.prototype.scrollIntoView = function scrollIntoView() {};
-});
-afterAll(() => {
-  Element.prototype.scrollIntoView = originalScrollIntoView;
-});
-
 beforeEach(() => {
   vi.resetAllMocks();
+  stubScrolling();
   api.getProjectMembers.mockResolvedValue({
     members: [ADA, BEN, CAM].map(([user_id, first_name, last_name]) => ({
       user_id,
@@ -90,9 +95,9 @@ beforeEach(() => {
   });
 });
 
-describe('TSRView — late marks', () => {
+describe('The raw responses — late marks', () => {
   it('marks each response from its evaluator: late, edited late, or nothing', async () => {
-    renderView();
+    await renderView();
     const [ada, ben, cam] = await bodyRows();
 
     expect(nameCell(ada)).toHaveTextContent('Ada Lovelace');
@@ -106,7 +111,7 @@ describe('TSRView — late marks', () => {
   });
 
   it('marks nothing when the assignment has no deadline', async () => {
-    renderView({ ...ASSIGNMENT, due_at: null });
+    await renderView({ ...ASSIGNMENT, due_at: null });
     const rows = await bodyRows();
     expect(rows).toHaveLength(3);
     for (const row of rows) expect(within(row).queryByText(/late/i)).not.toBeInTheDocument();
@@ -114,9 +119,9 @@ describe('TSRView — late marks', () => {
 
   it('marks the one name cell of a member view, in either direction', async () => {
     const user = userEvent.setup();
-    renderView();
+    await renderView();
     await bodyRows();
-    const member = screen.getByRole('button', { name: 'All members' });
+    const member = screen.getByRole('button', { name: 'Member: All members' });
     await waitFor(() => expect(member).toBeEnabled());
     await user.click(member);
     await user.click(screen.getByRole('option', { name: 'Ada Lovelace' }));
@@ -129,7 +134,7 @@ describe('TSRView — late marks', () => {
     expect(within(cam).queryByText(/late/i)).not.toBeInTheDocument();
 
     // From Ada: her one response, under the teammate it is about; it is still her late submission.
-    await user.click(screen.getByRole('button', { name: 'From Ada Lovelace' }));
+    await user.click(screen.getByRole('radio', { name: 'From Ada' }));
     screen.getByRole('heading', { name: 'What Ada Lovelace said about teammates' });
     const [about] = await bodyRows();
     expect(nameCell(about)).toHaveTextContent('Ben Okafor');

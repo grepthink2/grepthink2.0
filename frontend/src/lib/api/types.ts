@@ -602,6 +602,53 @@ export interface ApiAssignmentTsrEntry {
   updated_at?: string | null;
 }
 
+/** Someone a TSR expected a submission from who sent none. `name` is empty without a profile. */
+export interface ApiTsrNonSubmitter {
+  id: string;
+  name: string;
+}
+
+/** GET /api/assignments/:id/tsr-overview: one TSR, every team the caller may read. */
+export interface ApiTsrOverview {
+  assignment: ApiAssignment;
+  projects: ApiTsrOverviewProject[];
+  entries: ApiAssignmentTsrEntry[];
+  /** By project id; a team the TSR expected nothing from has no key. */
+  non_submitters_by_project: Record<string, ApiTsrNonSubmitter[]>;
+  /** Whether `checkTsrTexts` is switched on. Missing from older backends: off. */
+  text_checks?: boolean;
+}
+
+/** One team's part of one TSR, as the overview of that TSR gives it. */
+export interface ApiTeamTsr {
+  assignment: ApiAssignment;
+  /** The team's scrum master when the TSR opened; null when it had none. */
+  scrum_master_id: string | null;
+  entries: ApiAssignmentTsrEntry[];
+  non_submitters: ApiTsrNonSubmitter[];
+}
+
+/** GET /api/projects/:id/tsrs: one team, every TSR, newest due date first. */
+export interface ApiTeamTsrs {
+  tsrs: ApiTeamTsr[];
+  /** Whether `checkTsrTexts` is switched on. */
+  text_checks: boolean;
+}
+
+/** A TSR's two written answers: `positive_feedback` and `constructive_feedback`. */
+export type TsrQuestion = 'went_well' | 'to_improve';
+
+/** Two answers to compare, by `tsr_id`: of one team, about one person. */
+export interface TsrTextPair {
+  a: string;
+  b: string;
+}
+
+/** A pair with the model's probability, 0 to 1, that both texts come from one piece of writing. */
+export interface ApiTsrTextCheck extends TsrTextPair {
+  same_text: number;
+}
+
 export interface UpdateAssignmentTsrPayload {
   percent_contribution?: number;
   positive_feedback?: string;

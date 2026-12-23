@@ -1,0 +1,127 @@
+@use '@styles/index.scss' as *;
+
+.tsr-shared {
+  min-width: 0;
+  border: 1px solid var(--gt-border-subtle);
+  border-radius: $border-radius-md;
+  font-size: $font-size-sm;
+
+  &--warning { border-color: color-mix(in srgb, var(--gt-warning) 45%, transparent); }
+
+  &__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px $spacing-md;
+    border-radius: calc(#{$border-radius-md} - 1px) calc(#{$border-radius-md} - 1px) 0 0;
+
+    .tsr-shared--warning & { background: var(--gt-warning-soft); }
+  }
+
+  &__icon {
+    flex: none;
+    margin-top: 2px;
+    color: var(--gt-warning-icon);
+  }
+
+  &__say {
+    flex: 1;
+    min-width: 0;
+
+    .how-shared { margin: 4px 0 0 -5px; }
+    .tsr-shared--warning & :is(.how-shared__model, .gt-infopop__trigger) { color: var(--gt-warning-text); }
+  }
+
+  &__title {
+    font-size: $font-size-base;
+    font-weight: $font-weight-semibold;
+    color: var(--gt-text-primary);
+
+    .tsr-shared--warning & { color: var(--gt-warning-text); }
+  }
+
+  &__note {
+    margin-top: 2px;
+
+    .tsr-shared--warning & { color: var(--gt-warning-text); }
+  }
+
+  &__list { list-style: none; }
+
+  &__item {
+    padding: 10px $spacing-md;
+    border-top: 1px solid var(--gt-border-subtle);
+    @include gt-transition(background-color);
+
+    &:last-child { border-radius: 0 0 $border-radius-md $border-radius-md; }
+    &--lit { background: var(--gt-fill-hover); }
+  }
+
+  &__top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+
+    .tsr-shared__who { min-width: 0; }
+  }
+
+  &__match {
+    flex: none;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--gt-text-secondary);
+  }
+
+  &__who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    font-weight: $font-weight-semibold;
+    color: var(--gt-text-primary);
+
+    i {
+      flex: none;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    > span { max-width: calc(100% - 18px); } // beside its dot, however long it is
+
+    small {
+      font-size: inherit;
+      font-weight: 400;
+      color: var(--gt-text-tertiary);
+    }
+  }
+
+  &__text {
+    margin-top: 4px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+
+    &--short {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  }
+
+  &__compare {
+    margin-top: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--gt-primary-hover);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tsr-shared__item { transition: none; }
+}

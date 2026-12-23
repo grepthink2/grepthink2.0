@@ -42,3 +42,27 @@ describe('getAssignment (one assignment by its id, for the page a link opens)', 
     expect((failure as ApiError).status).toBe(404);
   });
 });
+
+describe("the staff's reads of TSR responses", () => {
+  it("getTeamTsrs reads one team's TSRs", async () => {
+    const answer = { tsrs: [], text_checks: false };
+    fetchMock.mockResolvedValue(jsonResponse(200, answer));
+
+    await expect(assignmentsApi.getTeamTsrs('p1')).resolves.toEqual(answer);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/projects/p1/tsrs');
+    expect(init.method ?? 'GET').toBe('GET');
+  });
+
+  it('checkTsrTexts posts the question and the pairs', async () => {
+    const answer = { checks: [{ a: 't1', b: 't2', same_text: 0.93 }] };
+    fetchMock.mockResolvedValue(jsonResponse(200, answer));
+
+    await expect(assignmentsApi.checkTsrTexts('a1', 'to_improve', [{ a: 't1', b: 't2' }])).resolves.toEqual(answer);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect([init.method, url]).toEqual(['POST', '/api/assignments/a1/tsr-text-checks']);
+    expect(JSON.parse(init.body)).toEqual({ question: 'to_improve', pairs: [{ a: 't1', b: 't2' }] });
+  });
+});

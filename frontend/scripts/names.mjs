@@ -262,8 +262,8 @@ export const NAMES_ALLOWLIST = [
   {
     design: 'TSRSummaryCard',
     status: 'different name',
-    keeps: 'TSRView',
-    reason: "Staff read the submissions in TSRView's tables.",
+    keeps: 'TsrViewer',
+    reason: 'Staff read the submissions in TsrViewer, team by team: as graphs or as the raw responses.',
   },
   {
     design: 'TeamMemberCard',

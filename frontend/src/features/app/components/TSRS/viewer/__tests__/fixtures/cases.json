@@ -1,0 +1,1241 @@
+{
+ "teams": [
+  {
+   "name": "Team A",
+   "people": [
+    {
+     "id": "ana",
+     "name": "Ana Ruiz"
+    },
+    {
+     "id": "ben",
+     "name": "Ben Okafor"
+    },
+    {
+     "id": "cai",
+     "name": "Cai Lindqvist"
+    },
+    {
+     "id": "dee",
+     "name": "Dee Marsh"
+    },
+    {
+     "id": "eli",
+     "name": "Eli Tanaka"
+    }
+   ],
+   "entries": [
+    {
+     "id": "a-ana-ana",
+     "from": "ana",
+     "about": "ana",
+     "percent": 25,
+     "went_well": "Set up the login page and wrote the tests for it. Fixed the redirect after sign-in (US-12) and reviewed two pull requests.",
+     "to_improve": "I should ask for help sooner when I get stuck on the backend."
+    },
+    {
+     "id": "a-ana-ben",
+     "from": "ana",
+     "about": "ben",
+     "percent": 25,
+     "went_well": "Ben wrote the API for saved places and kept the board up to date.",
+     "to_improve": "Start tasks earlier in the sprint so there is time for review before the demo."
+    },
+    {
+     "id": "a-ana-cai",
+     "from": "ana",
+     "about": "cai",
+     "percent": 20,
+     "went_well": "Built the map screen and connected it to the places table. Added search and filters for buildings (US-7).",
+     "to_improve": "Start tasks earlier in the sprint so there is time for review before the demo."
+    },
+    {
+     "id": "a-ana-dee",
+     "from": "ana",
+     "about": "dee",
+     "percent": 15,
+     "went_well": "Dee drew the first screens in Figma and turned them into components.",
+     "to_improve": "Start tasks earlier in the sprint so there is time for review before the demo."
+    },
+    {
+     "id": "a-ana-eli",
+     "from": "ana",
+     "about": "eli",
+     "percent": 15,
+     "went_well": "Good job!",
+     "to_improve": "Nothing."
+    },
+    {
+     "id": "a-ben-ana",
+     "from": "ben",
+     "about": "ana",
+     "percent": 30,
+     "went_well": "Set up the login page and wrote the tests for it. Fixed the redirect after sign-in (US-12) and reviewed two pull requests.",
+     "to_improve": "Could share more about what is planned for the week."
+    },
+    {
+     "id": "a-ben-ben",
+     "from": "ben",
+     "about": "ben",
+     "percent": 25,
+     "went_well": "I wrote the endpoints for saved places, with tests, and fixed the deploy.",
+     "to_improve": "I took on too much this week and finished late."
+    },
+    {
+     "id": "a-ben-cai",
+     "from": "ben",
+     "about": "cai",
+     "percent": 20,
+     "went_well": "Built the map screen and connected it to the places table. Added search and filters for buildings (US-7).",
+     "to_improve": "Test on a phone before opening the pull request."
+    },
+    {
+     "id": "a-ben-dee",
+     "from": "ben",
+     "about": "dee",
+     "percent": 15,
+     "went_well": "Made the icons and colors match across every page.",
+     "to_improve": "Break big tasks into smaller ones."
+    },
+    {
+     "id": "a-ben-eli",
+     "from": "ben",
+     "about": "eli",
+     "percent": 10,
+     "went_well": "Took notes in each meeting and posted them the same day.",
+     "to_improve": "Join the coding part of the sprint more."
+    },
+    {
+     "id": "a-cai-ana",
+     "from": "cai",
+     "about": "ana",
+     "percent": 25,
+     "went_well": "Set up the login page and wrote the tests for it. Fixed the redirect after sign-in (US-12) and reviewed two pull requests. Also helped with the demo.",
+     "to_improve": "Could write longer pull request descriptions."
+    },
+    {
+     "id": "a-cai-ben",
+     "from": "cai",
+     "about": "ben",
+     "percent": 25,
+     "went_well": "Always had an answer when the server was down, and showed me how the database is set up.",
+     "to_improve": "Write down the setup steps for everyone."
+    },
+    {
+     "id": "a-cai-cai",
+     "from": "cai",
+     "about": "cai",
+     "percent": 25,
+     "went_well": "Built the map screen and connected it to the places table. Added search and filters for buildings (US-7).",
+     "to_improve": "I want to write tests before the code next time."
+    },
+    {
+     "id": "a-cai-dee",
+     "from": "cai",
+     "about": "dee",
+     "percent": 15,
+     "went_well": "Quick to change a design after feedback.",
+     "to_improve": "Post screenshots earlier."
+    },
+    {
+     "id": "a-cai-eli",
+     "from": "cai",
+     "about": "eli",
+     "percent": 10,
+     "went_well": "Ran the user interviews and wrote up what people asked for.",
+     "to_improve": "Finish the write-up before the meeting."
+    },
+    {
+     "id": "a-dee-ana",
+     "from": "dee",
+     "about": "ana",
+     "percent": 25,
+     "went_well": "Ana set up our login page, wrote tests for it, fixed the sign-in redirect for US-12 and reviewed pull requests.",
+     "to_improve": "Join design reviews."
+    },
+    {
+     "id": "a-dee-ben",
+     "from": "dee",
+     "about": "ben",
+     "percent": 35,
+     "went_well": "He kept the whole backend running this week and unblocked three of us.",
+     "to_improve": "Ask others to take some of the work."
+    },
+    {
+     "id": "a-dee-cai",
+     "from": "dee",
+     "about": "cai",
+     "percent": 20,
+     "went_well": "Cai built a map screen, connected the places table and added building search with filters.",
+     "to_improve": "Keep the map code in smaller files."
+    },
+    {
+     "id": "a-dee-dee",
+     "from": "dee",
+     "about": "dee",
+     "percent": 10,
+     "went_well": "I finished the components for the profile page.",
+     "to_improve": "I need to learn how our tests work."
+    },
+    {
+     "id": "a-dee-eli",
+     "from": "dee",
+     "about": "eli",
+     "percent": 10,
+     "went_well": "Helpful.",
+     "to_improve": "More updates in the chat."
+    },
+    {
+     "id": "a-eli-ana",
+     "from": "eli",
+     "about": "ana",
+     "percent": 40,
+     "went_well": "Ana explained the login code to me line by line, which helped a lot.",
+     "to_improve": "Take a break now and then."
+    },
+    {
+     "id": "a-eli-ben",
+     "from": "eli",
+     "about": "ben",
+     "percent": 20,
+     "went_well": "Great teammate who communicates well in our meetings and always finishes the assigned work on time.",
+     "to_improve": "Start tasks earlier in the sprint so there is time for review before the demo."
+    },
+    {
+     "id": "a-eli-cai",
+     "from": "eli",
+     "about": "cai",
+     "percent": 20,
+     "went_well": "Great teammate who communicates well in our meetings and always finishes the assigned work on time.",
+     "to_improve": "Start tasks earlier in the sprint so there is time for review before the demo."
+    },
+    {
+     "id": "a-eli-dee",
+     "from": "eli",
+     "about": "dee",
+     "percent": 10,
+     "went_well": "Great teammate who communicates well in our meetings and always finishes the assigned work on time.",
+     "to_improve": "Start tasks earlier in the sprint so there is time for review before the demo."
+    },
+    {
+     "id": "a-eli-eli",
+     "from": "eli",
+     "about": "eli",
+     "percent": 10,
+     "went_well": "I ran two user interviews and summarized them for the team.",
+     "to_improve": "I should write more code."
+    }
+   ],
+   "expected": {
+    "went_well": [
+     {
+      "id": "a-ana-ana",
+      "label": "shared",
+      "percent": 100,
+      "group": 0,
+      "match": "a-ben-ana"
+     },
+     {
+      "id": "a-ana-ben",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-ana-cai",
+      "label": "shared",
+      "percent": 100,
+      "group": 1,
+      "match": "a-ben-cai"
+     },
+     {
+      "id": "a-ana-dee",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-ana-eli",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-ben-ana",
+      "label": "shared",
+      "percent": 100,
+      "group": 0,
+      "match": "a-ana-ana"
+     },
+     {
+      "id": "a-ben-ben",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-ben-cai",
+      "label": "shared",
+      "percent": 100,
+      "group": 1,
+      "match": "a-ana-cai"
+     },
+     {
+      "id": "a-ben-dee",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-ben-eli",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-cai-ana",
+      "label": "shared",
+      "percent": 90,
+      "group": 0,
+      "match": "a-ana-ana"
+     },
+     {
+      "id": "a-cai-ben",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-cai-cai",
+      "label": "shared",
+      "percent": 100,
+      "group": 1,
+      "match": "a-ana-cai"
+     },
+     {
+      "id": "a-cai-dee",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-cai-eli",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-dee-ana",
+      "label": "shared",
+      "percent": 79,
+      "group": 0,
+      "match": "a-ana-ana"
+     },
+     {
+      "id": "a-dee-ben",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-dee-cai",
+      "label": "reworded",
+      "percent": 90,
+      "group": null,
+      "match": "a-ana-cai"
+     },
+     {
+      "id": "a-dee-dee",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-dee-eli",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-eli-ana",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-eli-ben",
+      "label": "shared",
+      "percent": 100,
+      "group": 2,
+      "match": "a-eli-cai"
+     },
+     {
+      "id": "a-eli-cai",
+      "label": "shared",
+      "percent": 100,
+      "group": 2,
+      "match": "a-eli-ben"
+     },
+     {
+      "id": "a-eli-dee",
+      "label": "shared",
+      "percent": 100,
+      "group": 2,
+      "match": "a-eli-ben"
+     },
+     {
+      "id": "a-eli-eli",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     }
+    ],
+    "to_improve": [
+     {
+      "id": "a-ana-ana",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-ana-ben",
+      "label": "shared",
+      "percent": 100,
+      "group": 0,
+      "match": "a-ana-cai"
+     },
+     {
+      "id": "a-ana-cai",
+      "label": "shared",
+      "percent": 100,
+      "group": 0,
+      "match": "a-ana-ben"
+     },
+     {
+      "id": "a-ana-dee",
+      "label": "shared",
+      "percent": 100,
+      "group": 0,
+      "match": "a-ana-ben"
+     },
+     {
+      "id": "a-ana-eli",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-ben-ana",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-ben-ben",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-ben-cai",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-ben-dee",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-ben-eli",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-cai-ana",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-cai-ben",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-cai-cai",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-cai-dee",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-cai-eli",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-dee-ana",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-dee-ben",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-dee-cai",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-dee-dee",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-dee-eli",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-eli-ana",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "a-eli-ben",
+      "label": "shared",
+      "percent": 100,
+      "group": 0,
+      "match": "a-ana-ben"
+     },
+     {
+      "id": "a-eli-cai",
+      "label": "shared",
+      "percent": 100,
+      "group": 0,
+      "match": "a-ana-cai"
+     },
+     {
+      "id": "a-eli-dee",
+      "label": "shared",
+      "percent": 100,
+      "group": 0,
+      "match": "a-ana-dee"
+     },
+     {
+      "id": "a-eli-eli",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "Team B",
+   "people": [
+    {
+     "id": "ana",
+     "name": "Ana Ruiz"
+    },
+    {
+     "id": "ben",
+     "name": "Ben Okafor"
+    },
+    {
+     "id": "cai",
+     "name": "Cai Lindqvist"
+    },
+    {
+     "id": "dee",
+     "name": "Dee Marsh"
+    },
+    {
+     "id": "eli",
+     "name": "Eli Tanaka"
+    }
+   ],
+   "entries": [
+    {
+     "id": "b-ana-ana",
+     "from": "ana",
+     "about": "ana",
+     "percent": 30,
+     "went_well": "Finished password reset and fixed the flaky login test.",
+     "to_improve": "Plan the week with the team."
+    },
+    {
+     "id": "b-ana-ben",
+     "from": "ana",
+     "about": "ben",
+     "percent": 30,
+     "went_well": "Moved the server to the new host without any downtime.",
+     "to_improve": "Share the runbook."
+    },
+    {
+     "id": "b-ana-cai",
+     "from": "ana",
+     "about": "cai",
+     "percent": 20,
+     "went_well": "Made the map load in under a second.",
+     "to_improve": "Write tests for the map."
+    },
+    {
+     "id": "b-ana-dee",
+     "from": "ana",
+     "about": "dee",
+     "percent": 10,
+     "went_well": "New empty states for every page.",
+     "to_improve": "Speak up in planning."
+    },
+    {
+     "id": "b-ana-eli",
+     "from": "ana",
+     "about": "eli",
+     "percent": 10,
+     "went_well": "Booked the room and ran the demo.",
+     "to_improve": "Pick up one coding task."
+    },
+    {
+     "id": "b-ben-ana",
+     "from": "ben",
+     "about": "ana",
+     "percent": 25,
+     "went_well": "Password reset works and is well tested.",
+     "to_improve": "Keep going."
+    },
+    {
+     "id": "b-ben-ben",
+     "from": "ben",
+     "about": "ben",
+     "percent": 25,
+     "went_well": "I moved hosting and set up alerts.",
+     "to_improve": "I should document more."
+    },
+    {
+     "id": "b-ben-cai",
+     "from": "ben",
+     "about": "cai",
+     "percent": 25,
+     "went_well": "The map is so much faster now.",
+     "to_improve": "Fix the zoom bug."
+    },
+    {
+     "id": "b-ben-dee",
+     "from": "ben",
+     "about": "dee",
+     "percent": 15,
+     "went_well": "Empty states look great on phones.",
+     "to_improve": "Ask for reviews earlier."
+    },
+    {
+     "id": "b-ben-eli",
+     "from": "ben",
+     "about": "eli",
+     "percent": 10,
+     "went_well": "Clear demo, and good answers to hard questions.",
+     "to_improve": "Join standup on time."
+    },
+    {
+     "id": "b-cai-ana",
+     "from": "cai",
+     "about": "ana",
+     "percent": 25,
+     "went_well": "Helped me find a slow query.",
+     "to_improve": "None from me."
+    },
+    {
+     "id": "b-cai-ben",
+     "from": "cai",
+     "about": "ben",
+     "percent": 30,
+     "went_well": "Moved the server to the new host with no downtime at all.",
+     "to_improve": "Share the runbook."
+    },
+    {
+     "id": "b-cai-cai",
+     "from": "cai",
+     "about": "cai",
+     "percent": 20,
+     "went_well": "I cached the map tiles.",
+     "to_improve": "I left cleanup for later."
+    },
+    {
+     "id": "b-cai-dee",
+     "from": "cai",
+     "about": "dee",
+     "percent": 15,
+     "went_well": "Good eye for spacing.",
+     "to_improve": "Name layers in Figma."
+    },
+    {
+     "id": "b-cai-eli",
+     "from": "cai",
+     "about": "eli",
+     "percent": 10,
+     "went_well": "Kept the demo to ten minutes.",
+     "to_improve": "Help test the build."
+    },
+    {
+     "id": "b-dee-ana",
+     "from": "dee",
+     "about": "ana",
+     "percent": 25,
+     "went_well": "Showed me how to write my first test.",
+     "to_improve": "Slow down when explaining."
+    },
+    {
+     "id": "b-dee-ben",
+     "from": "dee",
+     "about": "ben",
+     "percent": 25,
+     "went_well": "Hosting is stable now.",
+     "to_improve": "Less jargon in chat."
+    },
+    {
+     "id": "b-dee-cai",
+     "from": "dee",
+     "about": "cai",
+     "percent": 20,
+     "went_well": "Fast map!",
+     "to_improve": "Check contrast."
+    },
+    {
+     "id": "b-dee-dee",
+     "from": "dee",
+     "about": "dee",
+     "percent": 20,
+     "went_well": "I drew and built the empty states.",
+     "to_improve": "I want to try the backend."
+    },
+    {
+     "id": "b-dee-eli",
+     "from": "dee",
+     "about": "eli",
+     "percent": 10,
+     "went_well": "Great questions in interviews.",
+     "to_improve": "Post the notes sooner."
+    }
+   ],
+   "expected": {
+    "went_well": [
+     {
+      "id": "b-ana-ana",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ana-ben",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ana-cai",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ana-dee",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ana-eli",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ben-ana",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ben-ben",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ben-cai",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ben-dee",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ben-eli",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-cai-ana",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-cai-ben",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-cai-cai",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-cai-dee",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-cai-eli",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-dee-ana",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-dee-ben",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-dee-cai",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-dee-dee",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-dee-eli",
+      "label": "own",
+      "percent": null,
+      "group": null,
+      "match": null
+     }
+    ],
+    "to_improve": [
+     {
+      "id": "b-ana-ana",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ana-ben",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ana-cai",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ana-dee",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ana-eli",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ben-ana",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ben-ben",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ben-cai",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ben-dee",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-ben-eli",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-cai-ana",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-cai-ben",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-cai-cai",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-cai-dee",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-cai-eli",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-dee-ana",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-dee-ben",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-dee-cai",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-dee-dee",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     },
+     {
+      "id": "b-dee-eli",
+      "label": "short",
+      "percent": null,
+      "group": null,
+      "match": null
+     }
+    ]
+   }
+  }
+ ],
+ "pairs": [
+  {
+   "what": "the same text",
+   "a": "Set up the login page and wrote the tests for it. Fixed the redirect after sign-in (US-12) and reviewed two pull requests.",
+   "b": "Set up the login page and wrote the tests for it. Fixed the redirect after sign-in (US-12) and reviewed two pull requests.",
+   "names": [],
+   "expected": {
+    "label": "shared",
+    "percent": 100
+   }
+  },
+  {
+   "what": "one text with other lines pasted under it",
+   "a": "Built the map screen and connected it to the places table.",
+   "b": "Built the map screen and connected it to the places table. banok bapok bakok bavok batok barok bazok bamok bagok badok canok capok cakok cavok catok carok cazok camok cagok cadok danok dapok dakok davok",
+   "names": [],
+   "expected": {
+    "label": "reworded",
+    "percent": 100
+   }
+  },
+  {
+   "what": "overlap of exactly 75%",
+   "a": "banok bapok bakok bavok batok barok bazok bamok bagok danok dapok dakok",
+   "b": "banok bapok bakok bavok batok barok bazok bamok bagok fanok fapok fakok",
+   "names": [],
+   "expected": {
+    "label": "shared",
+    "percent": 75
+   }
+  },
+  {
+   "what": "overlap just under 75%",
+   "a": "banok bapok bakok bavok batok barok bazok bamok danok dapok dakok",
+   "b": "banok bapok bakok bavok batok barok bazok bamok fanok fapok fakok",
+   "names": [],
+   "expected": {
+    "label": "reworded",
+    "percent": 73
+   }
+  },
+  {
+   "what": "six meaningful words in order, held 60%",
+   "a": "banok bapok bakok bavok batok barok danok dapok dakok davok",
+   "b": "banok bapok bakok bavok batok barok fanok fapok fakok favok fatok farok fazok famok fagok fadok ganok gapok gakok gavok",
+   "names": [],
+   "expected": {
+    "label": "reworded",
+    "percent": 60
+   }
+  },
+  {
+   "what": "five meaningful words in order, held 71%",
+   "a": "banok bapok bakok bavok batok danok dapok",
+   "b": "banok bapok bakok bavok batok fanok fapok fakok favok fatok farok fazok famok fagok fadok ganok gapok gakok gavok",
+   "names": [],
+   "expected": {
+    "label": "own",
+    "percent": null
+   }
+  },
+  {
+   "what": "held exactly 55%",
+   "a": "banok bapok bakok bavok batok barok bazok bamok bagok badok canok danok dapok dakok davok datok darok dazok damok dagok",
+   "b": "banok bapok bakok bavok batok barok bazok bamok bagok badok canok fanok fapok fakok favok fatok farok fazok famok fagok fadok ganok gapok gakok gavok gatok garok gazok gamok gagok gadok",
+   "names": [],
+   "expected": {
+    "label": "reworded",
+    "percent": 55
+   }
+  },
+  {
+   "what": "held just under 55%",
+   "a": "banok bapok bakok bavok batok barok danok dapok dakok davok datok",
+   "b": "banok bapok bakok bavok batok barok fanok fapok fakok favok fatok farok fazok famok fagok fadok ganok gapok gakok gavok",
+   "names": [],
+   "expected": {
+    "label": "own",
+    "percent": null
+   }
+  },
+  {
+   "what": "24 letters and digits are too short",
+   "a": "abcd efgh ijkl mnop qrst uvwx",
+   "b": "abcd efgh ijkl mnop qrst uvwx",
+   "names": [],
+   "expected": {
+    "label": "short",
+    "percent": null
+   }
+  },
+  {
+   "what": "25 letters and digits are compared",
+   "a": "abcd efgh ijkl mnop qrst uvwxy",
+   "b": "abcd efgh ijkl mnop qrst uvwxy",
+   "names": [],
+   "expected": {
+    "label": "shared",
+    "percent": 100
+   }
+  },
+  {
+   "what": "only the names differ",
+   "a": "Ana kept the board up to date and wrote the release notes.",
+   "b": "Ben kept the board up to date and wrote the release notes.",
+   "names": [
+    "ana",
+    "ruiz",
+    "ben",
+    "okafor"
+   ],
+   "expected": {
+    "label": "shared",
+    "percent": 100
+   }
+  },
+  {
+   "what": "a two-part name counts as its parts",
+   "a": "Mary-Jo planned the sprint and wrote every acceptance test.",
+   "b": "She planned the sprint and wrote every acceptance test.",
+   "names": [
+    "mary",
+    "jo",
+    "diaz"
+   ],
+   "expected": {
+    "label": "shared",
+    "percent": 94
+   }
+  },
+  {
+   "what": "ids are whole words",
+   "a": "Finished us-12 us-13 us-14 us-15 us-16 us-17 this week",
+   "b": "Finished us-22 us-23 us-24 us-25 us-26 us-27 this week",
+   "names": [],
+   "expected": {
+    "label": "own",
+    "percent": null
+   }
+  },
+  {
+   "what": "links, emails and commit hashes do not count",
+   "a": "See https://example.com/a/very/long/path?x=1 ana@example.com 0123456789abcdef0123456789abcdef01234567",
+   "b": "See https://example.org/b ben@example.org fedcba9876543210fedcba9876543210fedcba98",
+   "names": [],
+   "expected": {
+    "label": "short",
+    "percent": null
+   }
+  },
+  {
+   "what": "the same words in reverse order",
+   "a": "banok bapok bakok bavok batok barok bazok bamok bagok badok canok capok",
+   "b": "capok canok badok bagok bamok bazok barok batok bavok bakok bapok banok",
+   "names": [],
+   "expected": {
+    "label": "own",
+    "percent": null
+   }
+  },
+  {
+   "what": "other endings of the same words",
+   "a": "Fixing deployment scripts, testing uploads, reviewing requests, planning sprints and closing stories daily",
+   "b": "She fixed the deployment script, tested upload, reviewed a request, planned the sprint and closed story",
+   "names": [],
+   "expected": {
+    "label": "reworded",
+    "percent": 100
+   }
+  },
+  {
+   "what": "an empty answer",
+   "a": "",
+   "b": "Set up the login page and wrote the tests for it. Fixed the redirect after sign-in (US-12) and reviewed two pull requests.",
+   "names": [],
+   "expected": {
+    "label": "short",
+    "percent": null
+   }
+  }
+ ]
+}

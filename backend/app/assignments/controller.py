@@ -5,10 +5,11 @@ Assignment business logic
 import datetime
 import logging
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 
-from app.assignments import deadlines
+from app.assignments import deadlines, text_checks
 from app.core import authz, events
 from app.core.db import fan_out, get_client, paged
 from app.database.client import (
@@ -17,7 +18,7 @@ from app.database.client import (
 from app.institutions.controller import institution_timezone
 from app.notifications import controller as notifications
 from app.tsr.scrum_master import NOT_TSR_SCRUM_MASTER, TERMS_EMBED, tsr_bounds, tsr_scrum_master
-from app.utils.profiles import PROFILE_SELECT, profile_display_name
+from app.utils.profiles import PROFILE_SELECT, profile_display_name, profile_name
 
 logger = logging.getLogger(__name__)
 ALLOWED_ASSIGNMENT_TYPES = {"tsr", "interest_form", "feedback"}
@@ -70,14 +71,21 @@ def _require_class_instructor(user_id: str, class_id: str) -> dict:
 
 
 def _tsr_overview_scope(
-    user_id: str, class_row: dict | None, enrollment_role: str | None, projects: list[dict]
+    user_id: str,
+    class_row: dict | None,
+    enrollment_role: str | None,
+    projects: list[dict],
+    *,
+    detail: str = "You do not have access to this assignment's TSR responses",
 ) -> set[str] | None:
-    """Which of the class's projects the caller may see in a TSR overview.
+    """Which of these projects of the class have TSR responses the caller may read: the one rule
+    for the overview, a team's own route and the check of answers.
 
     ``None`` means every project (the class instructor). A TA
     (``class_enrollments.enrollment_role == 'ta'``) sees the teams they are the
     assigned TA of (``projects.assigned_ta_id`` — the one operational TA who runs
-    meetings, takes attendance and reviews TSRs). Anyone else gets a 403, and a
+    meetings, takes attendance and reviews TSRs): a set, empty when they have none here, which
+    refuses nobody by itself. Anyone else gets a 403 with ``detail``, and a
     missing class a 404. Pure: callers load the rows (concurrently).
     """
     if not class_row:
@@ -85,10 +93,7 @@ def _tsr_overview_scope(
     if str(class_row.get("created_by")) == str(user_id):
         return None
     if enrollment_role != authz.ROLE_TA:
-        raise HTTPException(
-            status_code=403,
-            detail="You do not have access to this assignment's TSR responses",
-        )
+        raise HTTPException(status_code=403, detail=detail)
     return {str(p["id"]) for p in projects if str(p.get("assigned_ta_id")) == str(user_id)}
 
 
@@ -1200,6 +1205,117 @@ def get_tsr_responses_about_user(
         raise HTTPException(status_code=500, detail="Failed to fetch TSR responses")
 
 
+# Staff read TSR responses through three routes: an assignment's overview, one team's TSRs and the
+# check of answers. The helpers below keep them alike: ``_tsr_overview_scope`` decides who may read
+# what for all three, and a team's part of a TSR is put together the same way in the first two.
+
+_OVERVIEW_COLUMNS = (
+    "id, Title, open_date, close_date, due_at, accept_until, status, class_id, assignment_type"
+)
+_TEAM_COLUMNS = f"id, name, assigned_ta_id, project_members(user_id, created_at), {TERMS_EMBED}"
+
+#: 403: neither the class instructor nor a class TA who is the team's assigned TA.
+TEAM_TSRS_DENIED = "You do not have access to this team's TSRs"
+#: 404: a pair names an answer the caller may not read here, or two that are not about one person.
+TEXTS_NOT_COMPARABLE = "These answers can't be compared"
+
+#: The answer each question of the check is about, as the API and the ``TSRs`` columns call it.
+_QUESTION_COLUMNS = {"went_well": "positive_feedback", "to_improve": "constructive_feedback"}
+
+
+def _read_tsr_responses(client, user_id: str, assignment_id: str) -> dict:
+    """What the caller may read of a TSR: ``assignment``, ``class`` (id, created_by,
+    institution_id), ``projects`` (``_TEAM_COLUMNS``, by name) and ``rows`` (the latest per
+    evaluator, evaluatee and project), the last two only of the teams ``_tsr_overview_scope``
+    allows; it raises for a caller who may read none.
+
+    404 when the assignment does not exist, 400 when it is not a TSR. Round trips: the
+    assignment, then four reads side by side, plus one per further 1,000 TSR rows.
+    """
+    found = (
+        client.table("assignments")
+        .select(_OVERVIEW_COLUMNS)
+        .eq("id", assignment_id)
+        .limit(1)
+        .execute()
+    ).data
+    if not found:
+        raise HTTPException(status_code=404, detail=ASSIGNMENT_NOT_FOUND)
+    assignment = found[0]
+    if assignment.get("assignment_type") != "tsr":
+        raise HTTPException(status_code=400, detail="Assignment is not a TSR-type assignment")
+
+    cid = str(assignment["class_id"])
+    reads = fan_out(
+        {
+            "class": lambda: authz.load_class(client, cid, "id, created_by, institution_id"),
+            "role": lambda: authz.get_enrollment_role(client, cid, user_id),
+            "projects": lambda: (
+                (
+                    client.table("projects")
+                    .select(_TEAM_COLUMNS)
+                    .eq("class_id", cid)
+                    .order("name")
+                    .execute()
+                ).data
+                or []
+            ),
+            "tsrs": lambda: _tsr_rows_for_assignment(client, assignment_id),
+        }
+    )
+    # Instructor -> every project (None); TA -> only the teams they oversee.
+    allowed = _tsr_overview_scope(user_id, reads["class"], reads["role"], reads["projects"])
+    projects, rows = reads["projects"], reads["tsrs"]
+    if allowed is not None:
+        projects = [p for p in projects if str(p["id"]) in allowed]
+        rows = [r for r in rows if str(r.get("project_id")) in allowed]
+    return {"assignment": assignment, "class": reads["class"], "projects": projects, "rows": rows}
+
+
+def _grouped(rows: list, column: str) -> dict[str, list]:
+    """The rows under each value of ``column``, in their order; rows without one are left out."""
+    groups: dict[str, list] = {}
+    for row in rows:
+        if row.get(column):
+            groups.setdefault(row[column], []).append(row)
+    return groups
+
+
+def _published_and_opened(assignment: dict, tz: ZoneInfo) -> bool:
+    opens, _closes = tsr_bounds(assignment, tz)
+    opened = opens is None or opens <= deadlines.now_utc()
+    return opened and assignment.get("status") == "publish"
+
+
+def _by_due_date(assignment: dict) -> tuple:
+    """Sorts assignments by when they are due, one without a due date before the rest."""
+    due_at = deadlines.parse_ts(assignment.get("due_at"))
+    never = datetime.datetime.min.replace(tzinfo=datetime.UTC)
+    return due_at or never, assignment.get("open_date") or "", str(assignment["id"])
+
+
+def _due_and_missing(project: dict, assignment: dict, rows: list) -> tuple[list[str], list[str]]:
+    """The members a TSR expects a submission from (``_members_due``), and those of them who did
+    not submit it. ``rows`` are the team's own for that TSR."""
+    submitted = {r["evaluator_id"] for r in rows}
+    due_at = deadlines.parse_ts(assignment.get("due_at"))
+    due = _members_due(project.get("project_members") or [], due_at, submitted)
+    return due, [uid for uid in due if uid not in submitted]
+
+
+def _named_by_name(user_ids: list[str], profile_map: dict) -> list[dict]:
+    """``{id, name}`` for each user, sorted by name."""
+    people = [
+        {"id": uid, "name": profile_display_name(profile_map.get(uid, {}))} for uid in user_ids
+    ]
+    return sorted(people, key=lambda person: person["name"])
+
+
+def _team_scrum_master(project: dict, assignment: dict, tz: ZoneInfo) -> str | None:
+    """The team's scrum master for this TSR: who held the role when it opened."""
+    return tsr_scrum_master(project.get("scrum_master_terms") or [], *tsr_bounds(assignment, tz))
+
+
 def get_instructor_tsr_overview(user_id: str, assignment_id: UUID) -> dict:
     """
     TSR responses for an assignment, grouped by project.
@@ -1210,7 +1326,8 @@ def get_instructor_tsr_overview(user_id: str, assignment_id: UUID) -> dict:
     TSR entry (latest row per evaluator/evaluatee/project) and, per project with
     members, who has not submitted yet. That list holds only members who joined the team by
     the TSR's ``due_at`` (every member without one); a member who submitted counts whenever
-    they joined, as ``tsr_submission_stats`` counts them.
+    they joined, as ``tsr_submission_stats`` counts them. ``text_checks`` says whether the
+    check of close calls (``check_tsr_texts``) is on.
 
     Round trips: the assignment; then the class, the caller's enrollment, the
     projects (with member ids and join times embedded) and the TSR rows concurrently;
@@ -1219,101 +1336,35 @@ def get_instructor_tsr_overview(user_id: str, assignment_id: UUID) -> dict:
     """
     try:
         client = get_client()
-        aid = str(assignment_id)
+        read = _read_tsr_responses(client, user_id, str(assignment_id))
+        assignment, projects, rows = read["assignment"], read["projects"], read["rows"]
 
-        assignment_result = (
-            client.table("assignments")
-            .select(
-                "id, Title, open_date, close_date, due_at, accept_until, status, class_id, "
-                "assignment_type"
-            )
-            .eq("id", aid)
-            .limit(1)
-            .execute()
-        )
-        if not assignment_result.data:
-            raise HTTPException(status_code=404, detail="Assignment not found")
+        rows_by_project = _grouped(rows, "project_id")
+        missing_by_project: dict[str, list[str]] = {}
+        for p in projects:
+            due, missing = _due_and_missing(p, assignment, rows_by_project.get(p["id"], []))
+            if due:  # a team the TSR expects nothing from has no list, rather than an empty one
+                missing_by_project[p["id"]] = missing
+        people = _people_in(rows).union(*missing_by_project.values())
+        profile_map = _profiles_by_id(client, people)
 
-        assignment = assignment_result.data[0]
-        if assignment.get("assignment_type") != "tsr":
-            raise HTTPException(status_code=400, detail="Assignment is not a TSR-type assignment")
-
-        cid = str(assignment["class_id"])
-        reads = fan_out(
-            {
-                "class": lambda: authz.load_class(client, cid, "id, created_by, institution_id"),
-                "role": lambda: authz.get_enrollment_role(client, cid, user_id),
-                "projects": lambda: (
-                    (
-                        client.table("projects")
-                        .select(
-                            "id, name, assigned_ta_id, project_members(user_id, created_at), "
-                            f"{TERMS_EMBED}"
-                        )
-                        .eq("class_id", cid)
-                        .order("name")
-                        .execute()
-                    ).data
-                    or []
-                ),
-                "tsrs": lambda: _tsr_rows_for_assignment(client, aid),
-            }
-        )
-        # Instructor -> every project (None); TA -> only the teams they oversee.
-        allowed = _tsr_overview_scope(user_id, reads["class"], reads["role"], reads["projects"])
-        projects = reads["projects"]
-        rows = reads["tsrs"]
-        if allowed is not None:
-            projects = [p for p in projects if str(p["id"]) in allowed]
-            rows = [r for r in rows if str(r.get("project_id")) in allowed]
-
-        evaluators_by_project: dict[str, set[str]] = {}
-        for r in rows:
-            if r.get("project_id") and r.get("evaluator_id"):
-                evaluators_by_project.setdefault(r["project_id"], set()).add(r["evaluator_id"])
-
-        # Only the members on the team by the due date, or who submitted anyway.
-        due_at = deadlines.parse_ts(assignment.get("due_at"))
-        members_by_project = {
-            p["id"]: _members_due(
-                p.get("project_members") or [], due_at, evaluators_by_project.get(p["id"], set())
-            )
-            for p in projects
-        }
-        members_by_project = {pid: ids for pid, ids in members_by_project.items() if ids}
-        non_submitter_ids = {
-            uid
-            for pid, ids in members_by_project.items()
-            for uid in ids
-            if uid not in evaluators_by_project.get(pid, set())
-        }
-        profile_map = _profiles_by_id(client, _people_in(rows) | non_submitter_ids)
-
-        non_submitters_by_project: dict[str, list[dict]] = {}
-        for pid, member_ids in members_by_project.items():
-            submitted = evaluators_by_project.get(pid, set())
-            ns_list = [
-                {"id": uid, "name": profile_display_name(profile_map.get(uid, {}))}
-                for uid in member_ids
-                if uid not in submitted
-            ]
-            ns_list.sort(key=lambda x: x["name"])
-            non_submitters_by_project[pid] = ns_list
-
-        # Each team's scrum master for this TSR: who held the role when it opened.
-        bounds = tsr_bounds(assignment, institution_timezone(reads["class"].get("institution_id")))
+        tz = institution_timezone(read["class"].get("institution_id"))
         return {
             "assignment": assignment,
             "projects": [
                 {
                     "id": p["id"],
                     "name": p.get("name"),
-                    "scrum_master_id": tsr_scrum_master(p.get("scrum_master_terms") or [], *bounds),
+                    "scrum_master_id": _team_scrum_master(p, assignment, tz),
                 }
                 for p in projects
             ],
             "entries": [_serialize_tsr_entry(r, profile_map) for r in rows],
-            "non_submitters_by_project": non_submitters_by_project,
+            "non_submitters_by_project": {
+                pid: _named_by_name(missing, profile_map)
+                for pid, missing in missing_by_project.items()
+            },
+            "text_checks": text_checks.enabled(),
         }
     except HTTPException:
         raise
@@ -1324,6 +1375,157 @@ def get_instructor_tsr_overview(user_id: str, assignment_id: UUID) -> dict:
             user_id,
         )
         raise HTTPException(status_code=500, detail="Failed to fetch TSR overview")
+
+
+def get_team_tsrs(user_id: str, project_id: UUID) -> dict:
+    """
+    One team's TSRs, newest due date first: ``{"tsrs": [...], "text_checks": bool}``. Each TSR
+    has its ``assignment`` row, the team's ``scrum_master_id`` for it, the team's ``entries`` and
+    its ``non_submitters``, all as the overview of that assignment gives them for the team.
+
+    Who can call: the class instructor, and a TA of the class who is the team's assigned TA. A
+    403 for anyone else, the team's members included; 404 when the project does not exist.
+
+    Which TSRs: the class's published ones that have opened, by the school's calendar, and any
+    other of the class that the team has answers for.
+
+    Round trips: the project (its members, terms and class embedded); then the caller's
+    enrollment, the class's TSRs and the team's TSR rows concurrently; then one profile read. 5 in
+    3 waves, plus one per further 1,000 TSR rows.
+    """
+    client = get_client()
+    project = authz.load_project(
+        client,
+        project_id,
+        columns=_TEAM_COLUMNS,
+        class_columns="id, created_by, institution_id",
+    )
+    cls = project.get("classes")
+    if not cls:
+        raise HTTPException(status_code=404, detail=authz.CLASS_NOT_FOUND)
+    pid = str(project["id"])
+    reads = fan_out(
+        {
+            "role": lambda: authz.get_enrollment_role(client, cls["id"], user_id),
+            "assignments": lambda: (
+                (
+                    client.table("assignments")
+                    .select(_OVERVIEW_COLUMNS)
+                    .eq("class_id", cls["id"])
+                    .eq("assignment_type", "tsr")
+                    .execute()
+                ).data
+                or []
+            ),
+            "tsrs": lambda: paged(
+                lambda count: (
+                    client.table("TSRs")
+                    .select(f"assignment_id, {_TSR_COLUMNS}", count=count)
+                    .eq("project_id", pid)
+                    .order("id")
+                )
+            ),
+        }
+    )
+    allowed = _tsr_overview_scope(user_id, cls, reads["role"], [project], detail=TEAM_TSRS_DENIED)
+    if allowed is not None and pid not in allowed:
+        raise HTTPException(status_code=403, detail=TEAM_TSRS_DENIED)
+
+    # The latest rows of each TSR on its own: one person writes about another in every one of them.
+    all_rows = _grouped(reads["tsrs"], "assignment_id")
+    rows_by_tsr = {aid: _latest_tsr_rows(rows) for aid, rows in all_rows.items()}
+    tz = institution_timezone(cls.get("institution_id"))
+    shown = [
+        a for a in reads["assignments"] if rows_by_tsr.get(a["id"]) or _published_and_opened(a, tz)
+    ]
+    shown.sort(key=_by_due_date, reverse=True)
+
+    missing_by_tsr = {
+        a["id"]: _due_and_missing(project, a, rows_by_tsr.get(a["id"], []))[1] for a in shown
+    }
+    writers_and_receivers = [_people_in(rows_by_tsr.get(a["id"], [])) for a in shown]
+    profile_map = _profiles_by_id(
+        client, set().union(*writers_and_receivers, *missing_by_tsr.values())
+    )
+    return {
+        "tsrs": [
+            {
+                "assignment": a,
+                "scrum_master_id": _team_scrum_master(project, a, tz),
+                "entries": [
+                    _serialize_tsr_entry(r, profile_map) for r in rows_by_tsr.get(a["id"], [])
+                ],
+                "non_submitters": _named_by_name(missing_by_tsr[a["id"]], profile_map),
+            }
+            for a in shown
+        ],
+        "text_checks": text_checks.enabled(),
+    }
+
+
+def check_tsr_texts(
+    user_id: str, assignment_id: UUID, question: str, pairs: list[tuple[str, str]]
+) -> list[dict]:
+    """
+    How likely it is that the two answers of each pair come from one text, by a model outside this
+    server: ``[{"a", "b", "same_text"}]``, without the pairs that got no answer. ``[]`` while the
+    check is switched off (``text_checks.enabled``).
+
+    Who can call: exactly who may read these answers in the overview, with its refusals. Each pair
+    must be two of the answers it shows them, of one team and about one person; one that is not
+    refuses the whole request with a 404. All of that comes first, also while the check is off,
+    and only then does anything leave the server.
+
+    What leaves it: the two texts and the question, without the names of anyone on the team or in
+    the team's answers to this TSR (``text_checks.masked``). A pair with a blank answer is left out.
+
+    Round trips: the overview's, 6 in 3 waves, or 5 while the check is off.
+    """
+    client = get_client()
+    read = _read_tsr_responses(client, user_id, str(assignment_id))
+    teams = {p["id"]: p for p in read["projects"]}
+    answers = {r["id"]: r for r in read["rows"] if r.get("project_id") in teams}
+    for a, b in pairs:
+        one, other = answers.get(a), answers.get(b)
+        if (
+            one is None
+            or other is None
+            or one["project_id"] != other["project_id"]
+            or one["evaluatee_id"] != other["evaluatee_id"]
+        ):
+            raise HTTPException(status_code=404, detail=TEXTS_NOT_COMPARABLE)
+    if not text_checks.enabled():
+        return []
+
+    def text_of(answer_id: str) -> str:
+        return (answers[answer_id].get(_QUESTION_COLUMNS[question]) or "").strip()
+
+    asked = [(a, b) for a, b in pairs if text_of(a) and text_of(b)]
+    rows_by_project = _grouped(read["rows"], "project_id")
+    people_by_project = {
+        pid: sorted(
+            _people_in(rows_by_project[pid])
+            | {m["user_id"] for m in teams[pid].get("project_members") or [] if m.get("user_id")}
+        )
+        for pid in {answers[a]["project_id"] for a, _ in asked}
+    }
+    profile_map = _profiles_by_id(client, set().union(*people_by_project.values()))
+    names_by_project = {
+        pid: [profile_name(profile_map.get(uid)) for uid in people]
+        for pid, people in people_by_project.items()
+    }
+    found = text_checks.ask(
+        question,
+        [
+            text_checks.Pair(text_of(a), text_of(b), names_by_project[answers[a]["project_id"]])
+            for a, b in asked
+        ],
+    )
+    return [
+        {"a": a, "b": b, "same_text": same_text}
+        for (a, b), same_text in zip(asked, found, strict=True)
+        if same_text is not None
+    ]
 
 
 def submit_feedback(

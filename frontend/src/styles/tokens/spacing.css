@@ -21,6 +21,9 @@
   /* Motion */
   --gt-transition-fast:   0.2s ease; /* @kind other */
   --gt-transition-medium: 0.3s ease; /* @kind other */
+  --gt-dur-slow:     400ms;                      /* @kind other */ /* something drawing itself in: a chart's line */
+  --gt-ease-glide:   cubic-bezier(.4, 0, .2, 1); /* @kind other */ /* its easing: a gentle start and a softer stop */
+  --gt-stagger-base: 60ms;                       /* @kind other */ /* the wait before the next of several that move in turn */
 
   /* Z-index layers */
   --gt-z-base:     1;    /* @kind other */

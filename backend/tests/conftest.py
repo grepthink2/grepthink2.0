@@ -38,6 +38,8 @@ os.environ["SENTRY_TRACES_SAMPLE_RATE"] = ""
 # configured set it on `settings` themselves (tests/test_scrum_ai_draft.py).
 os.environ["AI_API_KEY"] = ""
 os.environ["AI_BASE_URL"] = ""
+# The check of TSR answers stays off, as it ships (tests/test_tsr_text_checks.py turns it on).
+os.environ["TSR_TEXT_CHECKS"] = ""
 # The reminder and digest producers stay off, as they ship, whatever the .env says: a tick in any
 # test would otherwise read their tables. Their own tests turn them on (tests/test_outbox_*).
 os.environ["EMAIL_DEADLINE_REMINDERS"] = ""
