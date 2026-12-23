@@ -263,6 +263,9 @@
     gap: $spacing-xs;
     padding: 8px 10px;
     border-bottom: 1px solid var(--gt-fill-quiet); // a faint rule that reads on a raised surface too
+    @include gt-transition(border-color);
+
+    &:focus-within { border-bottom-color: var(--gt-accent); }
   }
 
   &__search-icon { color: #9ca3af; flex-shrink: 0; }
@@ -276,6 +279,7 @@
     background: transparent;
     color: var(--gt-text-primary);
 
+    &:focus { box-shadow: none; } // the row shows the focus
     &::placeholder { color: #9ca3af; }
   }
 
