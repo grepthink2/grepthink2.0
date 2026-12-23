@@ -1,5 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cssRules } from '@/test/cssRules';
 import ProjectsCards from '../components/ProjectsCards';
@@ -20,11 +20,27 @@ describe('ProjectsSection', () => {
     expect(cards.map((c) => c.getAttribute('href'))).toEqual([
       '/projects/attack-of-the-llms', '/projects/experiment-visualization-tool', '/projects/dell-lcbot',
     ]);
-    expect(within(section).getByText('Designed to replace visualizing experiments by hand')).toBeInTheDocument();
+    for (const line of [
+      "Being adopted as part of Brinqa's internal text-to-BQL system",
+      'Designed to replace visualizing experiments by hand',
+      'Finding the right documents, from several days to seconds',
+    ]) {
+      expect(within(section).getByText(line)).toBeInTheDocument();
+    }
     expect(within(section).getAllByRole('heading', { level: 3 })).toHaveLength(3);
     expect(within(section).getByRole('link', { name: 'See all projects' })).toHaveAttribute('href', '/projects');
     expect(within(section).getByRole('link', { name: 'Sponsor a project' })).toHaveAttribute('href', '/contact');
     expect(within(section).getByText('Company names belong to their owners.')).toBeInTheDocument();
+  });
+
+  it('opens a project as an address of its own, so closing it goes to the list', () => {
+    function Where() {
+      const { pathname, state } = useLocation();
+      return <output>{JSON.stringify({ pathname, state })}</output>;
+    }
+    render(<MemoryRouter><ProjectsCards /><Where /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('link', { name: /Dell LCBot/ }));
+    expect(screen.getByRole('status')).toHaveTextContent('{"pathname":"/projects/dell-lcbot","state":null}');
   });
 
   it('skips a slug that matches no project', () => {

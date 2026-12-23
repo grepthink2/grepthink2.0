@@ -422,6 +422,14 @@ $avatar-purple: #7d3c98;
 // narrowest screen it covers.
 $stage-phone-width: 380px;
 
+// The stage is at its narrowest just after the bands go side by side: smaller cards keep clear of
+// each other's text.
+@media (min-width: 1080px) and (max-width: 1159px) {
+  .stage-card {
+    zoom: 0.88;
+  }
+}
+
 @media (max-width: 767px) {
   .spotlight__stage {
     justify-self: center;

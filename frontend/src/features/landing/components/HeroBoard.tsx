@@ -35,7 +35,7 @@ export default function HeroBoard() {
     <div className="hero__board" aria-hidden="true" inert>
       <div className="hero-board__head">
         <span className="hero-board__sprint">Sprint 3</span>
-        <span className="hero-board__left">4 days left</span>
+        <span className="hero-board__status">Active</span>
       </div>
       <div className="hero-board__cols">
         {COLUMNS.map(({ name, tone, tasks }) => (

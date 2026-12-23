@@ -46,7 +46,7 @@ export default function BuildScene() {
         <div className="build-doc__line">
           Sprint burnup <span>from the board</span>
         </div>
-        <span className="build-doc__action">Hand in</span>
+        <span className="build-doc__action">Finalize</span>
       </StageCard>
     </>
   );
