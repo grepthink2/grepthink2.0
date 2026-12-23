@@ -25,14 +25,6 @@ const renderAt = (path = '/') =>
   );
 
 describe('LandingPage', () => {
-  it('ends with the closing band', () => {
-    renderAt();
-    const band = screen.getByRole('region', { name: 'Ready to run your class on grepthink?' });
-    expect(within(band).getByText('Create a class and import your roster. Every team gets a scrum board and its own channels from day one.')).toBeInTheDocument();
-    expect(within(band).getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/select');
-    expect(within(band).getByRole('link', { name: 'Talk to us' })).toHaveAttribute('href', '/contact');
-  });
-
   it('links the header and footer to the project showcase', () => {
     renderAt();
     const primary = screen.getByRole('navigation', { name: 'Primary' });
