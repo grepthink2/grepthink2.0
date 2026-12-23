@@ -432,11 +432,12 @@ describe('with the check on', () => {
     api.checkTsrTexts.mockImplementation((tsr: string) =>
       Promise.resolve({ checks: tsr === 't3' ? [{ ...PAIR, same_text: 0.9 }] : [] }));
     const { user } = await show();
-    expect(asked()).toEqual(['t4 went_well']);
+    // The words settle every pair of TSR 4 themselves.
+    expect(asked()).toEqual([]);
     expect(chip(/^Reworded/)).toHaveTextContent('Reworded 1');
     await user.click(header('TSR 3'));
     await settle();
-    expect(asked()).toEqual(['t3 went_well', 't4 went_well']);
+    expect(asked()).toEqual(['t3 went_well']);
     expect(screen.getByRole('button', { name: /^Ana Ruiz about Ben Okafor, \d+%, reworded$/ })).toBeInTheDocument();
     expect(chip(/^Reworded/)).toHaveTextContent('Reworded 3');
     // Shared counts never move.
@@ -455,8 +456,11 @@ describe('with the check on', () => {
 
   it('a failure leaves the words’ labels and shows no error', async () => {
     api.checkTsrTexts.mockRejectedValue(new Error('500'));
-    await show();
+    const { user } = await show();
     await waitFor(() => expect(graphs()).toHaveLength(1));
+    await user.click(header('TSR 3'));
+    await settle();
+    expect(asked()).toEqual(['t3 went_well']);
     expect(chip(/^Reworded/)).toHaveTextContent('Reworded 1');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

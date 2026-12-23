@@ -262,8 +262,8 @@ team" and TA Review both render `TsrViewer`, and `useTsrAddress` keeps the team 
   team stays. The overviews of all TSRs are read only once the Team menu needs its
   counts, three at a time.
 - **The check on close calls** (`useTextChecks`) is off until the server says `text_checks: true`. It is
-  asked only about what is on screen, decides between "reworded" and own words for a close call, and
-  never touches a shared answer. When it doesn't answer, the words decide and the page says nothing.
+  asked only about what is on screen, and only about close calls the words leave as own words. It can
+  add "reworded" from 70% sure, and never changes a label the words gave. When it doesn't answer, the words decide and the page says nothing.
 
 ## Tests
 

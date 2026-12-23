@@ -182,5 +182,5 @@ export const MEANING =
   'A match is how much is the same: of both texts when shared, of the shorter one when reworded.';
 export const HOW = 'GrepThink compares the words.';
 export const HOW_CHECKED =
-  "Clef 2, an AI model on Cloudflare, reads the close calls with names removed. When it isn't available, the words alone decide. " +
-  'Where it decided, the percentage is how sure it is.';
+  "Clef 2, an AI model on Cloudflare, reads the close calls with names removed. It can only add \"reworded\", and then the percentage is how sure it is. " +
+  "When it isn't available, the words alone decide.";

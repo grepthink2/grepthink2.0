@@ -3,36 +3,7 @@
  "teams": [
   {
    "name": "Team A",
-   "went_well": [
-    {
-     "a": "a-cai-ana",
-     "b": "a-dee-ana",
-     "words": 12,
-     "held": 92,
-     "label": "reworded"
-    },
-    {
-     "a": "a-ana-cai",
-     "b": "a-dee-cai",
-     "words": 9,
-     "held": 90,
-     "label": "reworded"
-    },
-    {
-     "a": "a-ben-cai",
-     "b": "a-dee-cai",
-     "words": 9,
-     "held": 90,
-     "label": "reworded"
-    },
-    {
-     "a": "a-cai-cai",
-     "b": "a-dee-cai",
-     "words": 9,
-     "held": 90,
-     "label": "reworded"
-    }
-   ],
+   "went_well": [],
    "to_improve": []
   },
   {
@@ -42,8 +13,7 @@
      "a": "b-ana-ben",
      "b": "b-cai-ben",
      "words": 5,
-     "held": 71,
-     "label": "own"
+     "held": 71
     }
    ],
    "to_improve": []

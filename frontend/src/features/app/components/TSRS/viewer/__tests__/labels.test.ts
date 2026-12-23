@@ -53,20 +53,23 @@ describe('the check’s answers', () => {
     }
   });
 
-  it('make a close call reworded from 50% up, and own words below', () => {
+  it('add "reworded" to a close call from 70% up, and nothing below', () => {
     const pair = pairKey('b-ana-ben', 'b-cai-ben');
     const own = { label: 'own', percent: null, match: null };
     expect(labelsWith(TEAM_B, new Map()).get('b-ana-ben')).toMatchObject(own);
-    expect(labelsWith(TEAM_B, new Map([[pair, 0.49]])).get('b-ana-ben')).toMatchObject(own);
-    expect(labelsWith(TEAM_B, new Map([[pair, 0.5]])).get('b-ana-ben')).toEqual({
-      id: 'b-ana-ben', label: 'reworded', percent: 71, sure: 0.5, group: null, match: 'b-cai-ben',
+    expect(labelsWith(TEAM_B, new Map([[pair, 0.69]])).get('b-ana-ben')).toMatchObject(own);
+    expect(labelsWith(TEAM_B, new Map([[pair, 0.7]])).get('b-ana-ben')).toEqual({
+      id: 'b-ana-ben', label: 'reworded', percent: 71, sure: 0.7, group: null, match: 'b-cai-ben',
     });
   });
 
-  it('take "reworded" away only when no other pair of the answer holds it', () => {
-    const no = (...ids: string[]) => new Map(ids.map((id) => [pairKey(id, 'a-dee-cai'), 0.1]));
-    expect(labelsWith(TEAM_A, no('a-ana-cai')).get('a-dee-cai')).toMatchObject({ label: 'reworded', match: 'a-ben-cai' });
-    expect(labelsWith(TEAM_A, no('a-ana-cai', 'a-ben-cai', 'a-cai-cai')).get('a-dee-cai')).toMatchObject({ label: 'own', match: null });
+  it.each([0, 0.69, 0.7, 1])('leave every label the words gave, with its match and percentage (%s)', (sameText) => {
+    for (const { team, question } of both) {
+      const answers = answersOf(team, question);
+      const everyPair = new Map(answers.flatMap((a) => answers.map((b) => [pairKey(a.id, b.id), sameText] as const)));
+      const now = new Map(labelTeam(answers, namesOf(team), everyPair).map((l) => [l.id, l]));
+      for (const label of labelTeam(answers, namesOf(team))) if (label.label !== 'own') expect(now.get(label.id)).toEqual(label);
+    }
   });
 
   it('say nothing about a pair that is no close call', () => {
@@ -76,11 +79,11 @@ describe('the check’s answers', () => {
     expect(comparePair(a, b, 1)).toEqual({ label: 'own', percent: 0 });
   });
 
-  it('say how sure the check is only of what it decided', () => {
-    const { entries } = TEAM_A;
-    const everyPair = new Map(entries.flatMap((a) => entries.map((b) => [pairKey(a.id, b.id), 0.93] as const)));
-    const sureOf = (id: string, checks: Map<string, number>) => labelsWith(TEAM_A, checks).get(id)!.sure;
-    expect([sureOf('a-ana-ana', everyPair), sureOf('a-dee-cai', everyPair)]).toEqual([undefined, 0.93]);
-    expect(sureOf('a-dee-cai', new Map())).toBeUndefined();
+  it('say how sure the check is only of what it added', () => {
+    const everyPair = (team: CaseTeam) =>
+      new Map(team.entries.flatMap((a) => team.entries.map((b) => [pairKey(a.id, b.id), 0.93] as const)));
+    const sureOf = (team: CaseTeam, id: string) => labelsWith(team, everyPair(team)).get(id)!.sure;
+    expect([sureOf(TEAM_A, 'a-ana-ana'), sureOf(TEAM_A, 'a-dee-cai')]).toEqual([undefined, undefined]);
+    expect(sureOf(TEAM_B, 'b-ana-ben')).toBe(0.93);
   });
 });

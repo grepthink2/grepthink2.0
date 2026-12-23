@@ -156,7 +156,7 @@ with a triangle; otherwise it is neutral.
 **One number for each entry**, at its right edge, and never the same one twice:
 - "88–100% match" is a group's lowest and highest; "90% match" is a reworded answer's. Shared counts what is the same of
   both texts, reworded what is held of the shorter one.
-- "93% sure" takes its place where Clef 2 decided, and it never says 100%.
+- "93% sure" takes its place where Clef 2 added the label, and it never says 100%.
 - With an entry picked the list drops it, because the line under the heading says it: "Shares its text with 3 other
   answers, closest match 100%", "90% of the shorter text matches Ana Ruiz's answer", or "Clef 2 is 93% sure this says the
   same as Ana Ruiz's answer". The percentage beside a name there is that answer's contribution, as in the graph.
@@ -168,7 +168,8 @@ An ⓘ explains the labels, in the section and beside the filters in Raw respons
 > one when reworded.
 >
 > GrepThink compares the words. *(with the check on:)* Clef 2, an AI model on Cloudflare, reads the close calls with
-> names removed. When it isn't available, the words alone decide. Where it decided, the percentage is how sure it is.
+> names removed. It can only add "reworded", and then the percentage is how sure it is. When it isn't available, the
+> words alone decide.
 
 With the check on, "Powered by Cloudflare Clef 2" stands beside the ⓘ and opens the
 [model's specs](https://developers.cloudflare.com/workers-ai/models/clef-2/) in a new tab. With it off the line isn't
@@ -203,15 +204,19 @@ For each pair, with "in the same order" meaning the longest common subsequence:
 An answer takes the strongest label among its pairs, and the highest percentage within it. Answers joined by shared
 pairs are one group, through any chain of them. A reworded answer lights with its best match's group but isn't in it.
 
-These rules were measured. On 204 close calls read by hand they are right on 183 (90%): 1 wrongly marked reworded,
-20 missed. The 55% was chosen on those same pairs, so expect a little less on new ones. Among 40,000 pairs from
+*Reworded* means one answer says the same thing as the other in different words, whoever wrote it first (the
+maintainer's reading, 2026-12-23).
+
+These rules were measured on 204 close calls read by hand (§13). They almost never mark own words as reworded, and miss
+some to most of what is, depending on how strictly the pairs are read. The 55% was chosen on those same pairs. Among 40,000 pairs from
 different teams none reached "shared". Change them only with a new measurement.
 
 ## 8. The check on close calls
 
-A close call is a pair about the same teammate that isn't shared, with matched 4 or more and held 30% or more. With
-the check on, Clef 2's answer decides between "reworded" and "own words" for it, in place of the 55%. It never makes
-a pair "shared" and never removes that label, so shared counts don't depend on a model.
+A close call is a pair about the same teammate that the words leave as own words, with matched 4 or more and held 30%
+or more. With the check on, Clef 2 can add "reworded" to it, when it is at least 70% sure. It only adds: every label,
+match and percentage the words gave stays, and it never makes a pair "shared". So a pair the words already settle is
+never sent. An answer it adds takes the pair it is surest of.
 
 `POST /api/assignments/{assignment_id}/tsr-text-checks`
 
@@ -222,7 +227,7 @@ a pair "shared" and never removes that label, so shared counts don't depend on a
 {"checks": [{"a": "<tsr id>", "b": "<tsr id>", "same_text": 0.93}]}
 ```
 
-- **Off, and it stays off: it failed its measurement (§13).** It runs only with `TSR_TEXT_CHECKS=1`, a key, and
+- **Off until its 70% is confirmed on new pairs (§13).** It runs only with `TSR_TEXT_CHECKS=1`, a key, and
   Cloudflare's address in `AI_BASE_URL`: the account and key the scrum board's drafts use. Off, it answers
   `{"checks": []}`.
 - **Who:** exactly who may read those answers in the overview (§9).
@@ -250,7 +255,9 @@ POST https://api.cloudflare.com/client/v4/accounts/<account>/ai/run/@cf/cloudfla
 > reworded, or if both follow the same source, such as one list of tasks turned into sentences. Answer no if two
 > people describe the same work, or give the same common advice, each in their own words.
 
-`same_text` is the model's probability of yes: 50% or more is "reworded".
+`same_text` is the model's probability of yes: 70% or more adds "reworded". The question is narrower than §7's meaning of
+reworded: it says no to two people describing the same work. It is the one that was measured, so it stays until a new
+measurement.
 
 **When the page asks.** Only when the reads in §9 say `text_checks: true`, only for what is on screen, and only when
 there is a close call: in Graph each open TSR's chosen question; in Raw responses each open TSR's two questions once a
@@ -362,23 +369,25 @@ Made while designing:
 
 ## 13. Before the check is switched on
 
-Merging and deploying this sends no student text anywhere. Two things come before `TSR_TEXT_CHECKS=1`. **The
-first failed on 2026-12-23, so it stays off**:
+Merging and deploying this sends no student text anywhere. Two things come before `TSR_TEXT_CHECKS=1`. **The first is
+still open, so it stays off**:
 
-1. **A measurement.** Clef 2 reads the 204 close calls that were read by hand, with names removed. It goes on only if it
-   gets more than 183 right with at most 2 wrongly marked reworded. That bar was set before it was run, once, with the
-   maintainer's yes:
+1. **A measurement on new pairs.** Clef 2 read 204 close calls once, on 2026-12-23, with names removed and the
+   maintainer's yes. The bar, set before: more right than the words alone, and at most 2 wrongly marked reworded. It
+   failed in its first role, where it decided every close call from 50%: 186 right against 183, and 14 wrongly marked.
+   The maintainer then judged six of those 14 to be reworded, which gave §7 its meaning, and all 204 were read again
+   by it. Right, wrongly marked and missed, by how the pairs are read:
 
-   | Who decides | Right of 204 | Wrongly marked reworded | Missed |
+   | Who decides | First reading | First reading, those six changed | Second reading of all |
    |---|---|---|---|
-   | The words alone (§7) | 183 (90%) | 1 | 20 |
-   | Clef 2 alone, from 50% | 174 (85%) | 26 | 4 |
-   | As built: Clef 2 on the close calls, from 50% (§8) | 186 (91%) | 14 | 4 |
-   | Not built: the words, and Clef 2 only adds, from 90% | 186 (91%) | 1 | 17 |
+   | The words alone (§7) | 183, 1, 20 | 179, 0, 25 | 113, 0, 91 |
+   | Clef 2 on every close call, from 50% | 186, 14, 4 | 192, 8, 4 | 138, 2, 64 |
+   | **Built:** Clef 2 only adds, from 70% (§8) | 194, 6, 4 | 196, 2, 6 | 134, 0, 70 |
 
-   It finds more, and marks too many people's own words as reworded. From 90% up it was never wrong (39 of 39); between
-   50% and 70% it was right on 17 of 31. The last row passes, but its 90% was read off these same pairs, so it needs new
-   ones to prove it. "Right" means agreeing with one reader.
+   The built role meets the bar in the last two columns and not in the first. That isn't proof. The 70% was picked on
+   these same pairs, one reader read them, 14 of the texts were read cut short the second time, and the second reading
+   leaves only 21 pairs of own words to be wrong about. So the maintainer labels about 30 new pairs without seeing a
+   score, and it goes on only if it meets the same bar there, with the 70% unchanged.
 2. **The university's position** on sending student feedback, without names, to Cloudflare. Settled: the maintainer said
    yes on 2026-12-23.
 

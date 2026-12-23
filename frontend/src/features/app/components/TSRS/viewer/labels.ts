@@ -22,7 +22,7 @@ export interface AnswerLabel {
   label: TextLabel;
   /** Shared: how much of the two texts is the same. Reworded: how much of the shorter one is. Else null. */
   percent: number | null;
-  /** The check's probability, 0 to 1, that the two are one text. Only where it decided the label. */
+  /** The check's probability, 0 to 1, that the two are one text. Only where it added the label. */
   sure?: number;
   /** The answers joined by shared pairs carry one number; null for an answer that isn't shared. */
   group: number | null;
@@ -30,7 +30,7 @@ export interface AnswerLabel {
   match: string | null;
 }
 
-/** A pair about one teammate that the word counts nearly call reworded, or only just do. */
+/** A pair about one teammate that the word counts nearly call reworded. */
 export interface CloseCall {
   a: string;
   b: string;
@@ -38,8 +38,6 @@ export interface CloseCall {
   words: number;
   /** `words` out of the shorter answer's meaningful words, 0 to 1. */
   held: number;
-  /** What the words alone say. */
-  label: 'reworded' | 'own';
 }
 
 /** The probability, 0 to 1, that a close call's two texts are one text, by `pairKey`. */
@@ -61,8 +59,8 @@ interface Limits {
 }
 const REWORDED: Limits = { words: 6, held: 0.55 };
 const CLOSE_CALL: Limits = { words: 4, held: 0.3 };
-/** A checked close call is reworded from this probability up. */
-const SAME_TEXT = 0.5;
+/** A close call the words leave as own words is reworded from this probability up. */
+const SAME_TEXT = 0.7;
 
 /** The same key for a pair whichever way round it is given. */
 export const pairKey = (a: string, b: string): string => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -168,7 +166,7 @@ function heldOf(a: PreparedText, b: PreparedText, limits: Limits): { words: numb
 export interface PairLabel {
   label: 'shared' | 'reworded' | 'own';
   percent: number;
-  /** `sameText`, where it decided. */
+  /** `sameText`, where it made the pair reworded. */
   sure?: number;
 }
 
@@ -176,22 +174,28 @@ const percentOf = (share: number) => Math.round(share * 100);
 
 /**
  * One pair's label and the percentage shown with it. `sameText` is the check's answer for the pair:
- * it decides between reworded and own words for a close call, and nothing else.
+ * it can make a close call reworded, and never takes away what the words say.
  */
 export function comparePair(a: PreparedText, b: PreparedText, sameText?: number): PairLabel {
   const overlap = overlapOf(a, b);
   if (overlap >= SHARED_OVERLAP) return { label: 'shared', percent: percentOf(overlap) };
   const { words, held } = heldOf(a, b, sameText === undefined ? REWORDED : CLOSE_CALL);
-  const sure = sameText !== undefined && passes(words, held, CLOSE_CALL) ? sameText : undefined;
-  const reworded = sure !== undefined ? sure >= SAME_TEXT : passes(words, held, REWORDED);
-  return { label: reworded ? 'reworded' : 'own', percent: percentOf(held), sure };
+  const percent = percentOf(held);
+  if (passes(words, held, REWORDED)) return { label: 'reworded', percent };
+  const added = sameText !== undefined && sameText >= SAME_TEXT && passes(words, held, CLOSE_CALL);
+  return added ? { label: 'reworded', percent, sure: sameText } : { label: 'own', percent };
 }
 
-const RANK = { own: 0, reworded: 1, shared: 2 } as const;
+const RANK = { own: 0, reworded: 2, shared: 3 } as const;
+/** What the check added ranks under what the words found, so it never replaces an answer's match. */
+const rankOf = ({ label, sure }: PairLabel) => (sure === undefined ? RANK[label] : 1);
+const isCloser = (a: PairLabel, b: PairLabel) =>
+  rankOf(a) > rankOf(b) || (rankOf(a) === rankOf(b) && (a.sure ?? a.percent) > (b.sure ?? b.percent));
 
 /**
  * Each answer's label, in the answers' order. An answer takes the strongest label among its pairs, and
- * the highest percentage within it; answers joined by shared pairs, through any chain, are one group.
+ * the highest percentage within it, the words' before the check's. Answers joined by shared pairs,
+ * through any chain, are one group.
  */
 export function labelTeam(
   answers: readonly LabelledAnswer[],
@@ -217,10 +221,7 @@ export function labelTeam(
       if (!sameReceiver && pair.label !== 'shared') continue;
       if (pair.label === 'shared') root[find(j)] = find(i);
       for (const [one, other] of [[i, j], [j, i]]) {
-        const had = best[one];
-        if (RANK[pair.label] > RANK[had.label] || (pair.label === had.label && pair.percent > had.percent)) {
-          best[one] = { ...pair, match: other };
-        }
+        if (isCloser(pair, best[one])) best[one] = { ...pair, match: other };
       }
     }
   }
@@ -241,7 +242,7 @@ export function labelTeam(
   });
 }
 
-/** The pairs the check on close calls may be asked about, in the answers' order. */
+/** The pairs the check may be asked about, in the answers' order: never one the words already settle. */
 export function closeCalls(answers: readonly LabelledAnswer[], names: ReadonlySet<string>): CloseCall[] {
   const texts = answers.map((answer) => prepareText(answer.text, names));
   const found: CloseCall[] = [];
@@ -249,9 +250,8 @@ export function closeCalls(answers: readonly LabelledAnswer[], names: ReadonlySe
     for (let j = i + 1; j < answers.length; j++) {
       if (answers[i].about !== answers[j].about || texts[i].short || texts[j].short) continue;
       const { words, held } = heldOf(texts[i], texts[j], CLOSE_CALL);
-      if (!passes(words, held, CLOSE_CALL) || overlapOf(texts[i], texts[j]) >= SHARED_OVERLAP) continue;
-      const label = passes(words, held, REWORDED) ? 'reworded' : 'own';
-      found.push({ a: answers[i].id, b: answers[j].id, words, held, label });
+      if (!passes(words, held, CLOSE_CALL) || passes(words, held, REWORDED)) continue;
+      if (overlapOf(texts[i], texts[j]) < SHARED_OVERLAP) found.push({ a: answers[i].id, b: answers[j].id, words, held });
     }
   }
   return found;

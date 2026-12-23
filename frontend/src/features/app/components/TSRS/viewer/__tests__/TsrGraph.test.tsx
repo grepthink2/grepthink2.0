@@ -10,7 +10,7 @@ import { toProjectMember } from '@features/app/components/Project/projectMembers
 import { labelsOf, type Kind, type PartChecks, type Question, type TsrPart } from '../model';
 import { drawGraph } from '../geometry';
 import { TsrGraph } from '../TsrGraph';
-import { MEMBERS, partFrom, partOf, TEAM_A } from './support';
+import { MEMBERS, partFrom, partOf, TEAM_A, TEAM_B } from './support';
 
 vi.mock('@features/messages/components/MessageButton', () => ({
   MessageButton: ({ toUserName }: { toUserName?: string | null }) => <button type="button">{`Message ${toUserName}`}</button>,
@@ -299,15 +299,16 @@ describe('picking', () => {
 
   it('stays when the check’s answers change the labels', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<Graph />);
-    line(/^Dee Marsh about Cai/).focus();
+    const part = partOf(TEAM_B);
+    const { rerender } = render(<Graph part={part} />);
+    line(/^Ana Ruiz about Ben Okafor/).focus();
     await user.keyboard('{Enter}');
-    expect(shownTexts()).toHaveLength(4);
-    const no = new Map(['ana', 'ben', 'cai'].map((id) => [`t4/a-${id}-cai|t4/a-dee-cai`, 0.1]));
-    rerender(<Graph checks={{ went_well: no }} />);
-    expect(title()).toHaveTextContent('Dee Marsh about Cai Lindqvist');
     expect(title().nextElementSibling).toHaveTextContent('No similar text from anyone else');
     expect(shownTexts()).toHaveLength(1);
+    rerender(<Graph part={part} checks={{ went_well: new Map([['t4/b-ana-ben|t4/b-cai-ben', 0.93]]) }} />);
+    expect(title()).toHaveTextContent('Ana Ruiz about Ben Okafor');
+    expect(title().nextElementSibling).toHaveTextContent(/^Clef 2 is 93% sure this says the same as Cai Lindqvist's answer$/);
+    expect(shownTexts()).toHaveLength(2);
   });
 });
 
@@ -544,7 +545,7 @@ describe('the ⓘ', () => {
     await user.click(about());
     expect(
       within(screen.getByRole('dialog', { name: 'How shared text is found' })).getByText(
-        "GrepThink compares the words. Clef 2, an AI model on Cloudflare, reads the close calls with names removed. When it isn't available, the words alone decide. Where it decided, the percentage is how sure it is.",
+        "GrepThink compares the words. Clef 2, an AI model on Cloudflare, reads the close calls with names removed. It can only add \"reworded\", and then the percentage is how sure it is. When it isn't available, the words alone decide.",
       ),
     ).toBeInTheDocument();
   });

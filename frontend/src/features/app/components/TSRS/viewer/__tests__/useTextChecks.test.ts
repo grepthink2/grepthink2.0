@@ -45,6 +45,13 @@ it('asks once for a question on screen, about its close calls only', async () =>
   expect(api.checkTsrTexts).toHaveBeenCalledTimes(1);
 });
 
+it('sends no pair that the words already settle', () => {
+  const part = partOf(TEAM_A);
+  expect(labelsOf(part, 'went_well').get('t4/a-dee-cai')!.label).toBe('reworded');
+  hook(true, [{ part, question: 'went_well' }]);
+  expect(api.checkTsrTexts).not.toHaveBeenCalled();
+});
+
 it('asks nothing, and waits for nothing, where there is no close call', () => {
   const { result } = hook(true, [{ part: PART, question: 'to_improve' }]);
   expect(closeCallsOf(PART, 'to_improve')).toEqual([]);
@@ -98,7 +105,7 @@ it('asks about the 40 pairs that hold most, when there are more', () => {
   // Eleven people's answers about one: the same seven words, then more or fewer words of their own.
   const people = Array.from({ length: 11 }, (_, i) => ({ id: `p${i}`, name: `P${i}` }));
   const own = (i: number, n: number) => Array.from({ length: n }, (_, k) => `zq${'abcdefghijk'[i]}${'mnprtvwx'[k]}o`).join(' ');
-  const part = partFrom(people, people.map(({ id }, i) => [id, 'p0', `login page tests map screen places table ${own(i, 4 + (i % 4))}`] as const));
+  const part = partFrom(people, people.map(({ id }, i) => [id, 'p0', `login page tests map screen places table ${own(i, 6 + (i % 3))}`] as const));
   const calls = closeCallsOf(part, 'went_well');
   expect(calls.length).toBe(55);
 
