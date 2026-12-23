@@ -48,6 +48,11 @@ interface TsrViewerProps {
   onTsr: (tsrId: string, teamId: string, title: string | undefined) => void;
   /** What is shown, once it is known: the team, and the title of the one TSR. */
   onShown?: (teamId: string | undefined, title: string | undefined) => void;
+  /**
+   * The class's published TSRs, for a reader who may change one before it opens: the TSR menu then lists
+   * those that haven't opened too, after the team's own.
+   */
+  classTsrs?: readonly ApiAssignment[];
   /** The top of each open TSR. `replaceTsr` takes the TSR's row after a change to it was saved. */
   sectionTop?: (tsr: ApiAssignment, replaceTsr: (tsr: ApiAssignment) => void) => ReactNode;
 }
@@ -84,7 +89,7 @@ function comparedTsrs(data: TsrData): string[] | null {
 type Comparison = 'loading' | 'failed' | 'done';
 
 export function TsrViewer({
-  classId, teams, teamsError, onRetryTeams, tsrId, teamId, active = true, onTeam, onTsr, onShown, sectionTop,
+  classId, teams, teamsError, onRetryTeams, tsrId, teamId, active = true, onTeam, onTsr, onShown, classTsrs, sectionTop,
 }: TsrViewerProps) {
   const { user } = useAuth();
   const { data, readTeam, readOverview, readOverviews, readMembers, replaceTsr } = useTsrStore(classId);
@@ -230,8 +235,15 @@ export function TsrViewer({
 
   // ── The TSR menu ────────────────────────────────────────────
   const ownDone = ownRead?.status === 'done';
-  const menuTsrs = theTsr && !tsrs.includes(theTsr) ? [...tsrs, theTsr].sort(byNewestDeadline) : tsrs;
+  // A team's own list has every published TSR that has opened, so the ones it leaves out haven't.
+  const unopened = ownDone ? (classTsrs ?? []).filter(({ id }) => !tsrs.some((own) => own.id === id)) : [];
+  const isUnopened = (id: string) => unopened.some((tsr) => tsr.id === id);
+  const menuTsrs = [
+    ...(theTsr && !tsrs.includes(theTsr) && !isUnopened(tsrId) ? [...tsrs, theTsr].sort(byNewestDeadline) : tsrs),
+    ...unopened,
+  ];
   const tsrLine = (tsr: ApiAssignment) => {
+    if (isUnopened(tsr.id)) return `Opens ${dayOf(tsr.open_date)}`;
     const part = shownTeam ? data.parts[shownTeam]?.[tsr.id] : undefined;
     return `Due ${dayOf(tsr.close_date)}${ownDone && part ? sharedPart(sharedCount(part)) : ''}`;
   };
@@ -361,7 +373,7 @@ export function TsrViewer({
             valueName={tsrId ? title : undefined}
             placeholder={overview?.status === 'failed' ? 'Not loaded' : 'Loading…'}
             disabled={!teams}
-            onChange={(id) => onTsr(id, shownTeam ?? teamId, tsrOf(data, id)?.Title)}
+            onChange={(id) => onTsr(id, shownTeam ?? teamId, menuTsrs.find((tsr) => tsr.id === id)?.Title)}
             message={
               ownRead?.status === 'failed' && (
                 <>
@@ -469,7 +481,14 @@ export function TsrViewer({
         const { tsr, part } = shown;
         const open = isOpen(tsr.id);
         return (
-          <TsrSection key={tsr.id} tsr={tsr} part={part} open={open} onToggle={tsrId ? undefined : () => toggle(tsr.id)}>
+          <TsrSection
+            key={tsr.id}
+            tsr={tsr}
+            part={part}
+            unopened={isUnopened(tsr.id)}
+            open={open}
+            onToggle={tsrId ? undefined : () => toggle(tsr.id)}
+          >
             {open && sectionTop?.(tsr, replaceTsr)}
             {open && body(shown)}
           </TsrSection>

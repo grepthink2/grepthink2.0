@@ -4,7 +4,8 @@ The only place where a student's answer leaves this server for a model: ``ask`` 
 a pair itself, so nothing is sent with a name, link, email, handle or commit hash that ``masked``
 knows. Off unless ``enabled``. Knows nothing about users, routes or the database; callers authorize
 first. Nothing is stored, and the log gets counts, timings and status codes only: a text cannot be
-scrubbed out of a log, and httpx puts the address, which holds the account id, in its messages.
+scrubbed out of a log, and httpx puts the address, which holds the account id, in its messages. So an
+exception is logged as its type, and httpx's own line about each request is dropped.
 """
 
 from __future__ import annotations
@@ -40,6 +41,8 @@ _CLOUDFLARE = re.compile(
     r"(https://api\.cloudflare\.com/client/v4/accounts/[0-9a-fA-F]{32}/ai)/v1/?"
 )
 _MODEL_PATH = "/run/@cf/cloudflare/clef-2"
+
+logging.getLogger("httpx").addFilter(lambda record: _MODEL_PATH not in record.getMessage())
 
 _ASKED_ABOUT = {
     "went_well": "what the teammate did well",

@@ -10,6 +10,8 @@ import './TsrSection.scss';
 interface TsrSectionProps {
   tsr: ApiAssignment;
   part: TsrPart;
+  /** It hasn't opened: the header says when it does, in place of who submitted. */
+  unopened?: boolean;
   open: boolean;
   /** Opens or closes it from its header; without it the section is always open. */
   onToggle?: () => void;
@@ -17,7 +19,7 @@ interface TsrSectionProps {
 }
 
 /** One TSR of a team: a header that sums it up, which sticks to the top while the TSR is open. */
-export function TsrSection({ tsr, part, open, onToggle, children }: TsrSectionProps) {
+export function TsrSection({ tsr, part, unopened = false, open, onToggle, children }: TsrSectionProps) {
   const root = useRef<HTMLElement>(null);
   const due = part.submitted + part.missing.length;
   const late = lateCount(part, tsr.due_at);
@@ -26,8 +28,9 @@ export function TsrSection({ tsr, part, open, onToggle, children }: TsrSectionPr
     <>
       {onToggle && <ChevronRight size={16} className="tsr-section__chevron" aria-hidden="true" />}
       <span className="tsr-section__name">{tsr.Title}</span>
+      {unopened && <>{' '}<span>Opens {dayOf(tsr.open_date)}</span></>}
       {' '}<span>Due {dayOf(tsr.close_date)}</span>
-      {due > 0 && <>{' '}<span>{part.submitted} of {due} submitted</span></>}
+      {due > 0 && !unopened && <>{' '}<span>{part.submitted} of {due} submitted</span></>}
       {late > 0 && <>{' '}<Badge status="tsr.late" size="sm">{late} late</Badge></>}
       {part.submitted > 0 && part.missing.length > 0 && <>{' '}<span>Missing: {missingNames(part.missing)}</span></>}
       {shared > 0 && (

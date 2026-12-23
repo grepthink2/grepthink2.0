@@ -87,9 +87,10 @@ interface LateWindow {
 }
 
 /** The TA's teams in the TSR viewer, each open TSR starting with `sectionTop`. */
-function TaTsrs({ classId, projects, sectionTop }: {
+function TaTsrs({ classId, projects, classTsrs, sectionTop }: {
   classId: string;
   projects: ReviewTargets['projects'];
+  classTsrs: ApiAssignment[] | undefined;
   sectionTop: (assignment: ApiAssignment, onSaved: LateWindow['onSaved']) => ReactNode;
 }) {
   /** Members by team: only the team menu's lines show them, so without them nothing is said. */
@@ -122,6 +123,7 @@ function TaTsrs({ classId, projects, sectionTop }: {
       teamId={teamId}
       onTeam={showTeam}
       onTsr={showTsr}
+      classTsrs={classTsrs}
       sectionTop={sectionTop}
     />
   );
@@ -267,7 +269,14 @@ const TAReview: React.FC = () => {
       </header>
 
       {hasProjects ? (
-        <TaTsrs key={selectedClass.id} classId={selectedClass.id} projects={projects} sectionTop={windowRow} />
+        <TaTsrs
+          key={selectedClass.id}
+          classId={selectedClass.id}
+          projects={projects}
+          // Its late window is all a TSR has before it opens, and the server takes none on a draft.
+          classTsrs={canExtend ? assignments.filter((a) => a.status === 'publish') : undefined}
+          sectionTop={windowRow}
+        />
       ) : !showAssignments ? (
         canExtend ? (
           <p className="ta-review__hint">No TSR assignments exist for this class yet.</p>

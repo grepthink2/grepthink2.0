@@ -554,4 +554,4 @@ def test_the_log_has_counts_and_no_text(client, db, model, caplog):
         assert part not in caplog.text
     assert "Person" not in caplog.text
     assert "no answer from" not in caplog.text
-    assert ACCOUNT not in line
+    assert ACCOUNT not in caplog.text

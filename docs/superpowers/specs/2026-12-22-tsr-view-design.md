@@ -52,8 +52,10 @@ with shared text marked, or as the raw responses.
 - Both Modules addresses are one page. Going from all TSRs to one and back keeps the team, the view, the filters,
   the chosen questions, what is open and what was loaded.
 - The TA page has no tabs. Each open TSR starts with today's deadline line and, for a TA who may use it, the
-  "Accept late submissions…" button. A TA who may accept late submissions but has no teams keeps the page as it
-  is today: the TSR select, the deadline line, the button and the hint.
+  "Accept late submissions…" button. For that TA the TSR menu also lists, after the others, the published TSRs
+  that haven't opened ("Opens Dec 27"), so a late window can still be set before a TSR opens. A TA who may accept
+  late submissions but has no teams keeps the page as it is today: the TSR select, the deadline line, the button
+  and the hint.
 
 ## 4. The page
 
