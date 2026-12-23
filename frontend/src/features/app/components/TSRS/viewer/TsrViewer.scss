@@ -1,0 +1,112 @@
+@use '@styles/index.scss' as *;
+
+.tsr-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  font-family: $primary-font;
+  color: var(--gt-text-secondary);
+
+  &__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: $spacing-md;
+    padding: $spacing-md $spacing-lg;
+    background: var(--gt-surface-muted);
+    border: 1px solid var(--gt-border-subtle);
+    border-radius: $border-radius-md;
+  }
+
+  &__control {
+    display: flex;
+    flex: 1 1 180px;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+
+    &--team { flex: 2 1 300px; }
+    &--fit { flex: 0 0 auto; }
+  }
+
+  &__label {
+    font-size: 0.6875rem;
+    font-weight: $font-weight-semibold;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--gt-text-tertiary);
+  }
+
+  &__step {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+
+    .tsrv-dd { flex: 1; min-width: 0; }
+  }
+
+  &__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-sm $spacing-md;
+    min-height: 32px;
+    margin-top: $spacing-sm;
+
+    h2 {
+      min-width: 0;
+      font-size: $font-size-header;
+      font-weight: $font-weight-semibold;
+      color: var(--gt-text-primary);
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__all { margin-left: auto; }
+
+  // The chips double as the key to the lines.
+  &__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-sm $spacing-md;
+
+    svg { flex: none; }
+  }
+
+  &__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px $spacing-md;
+    font-size: 0.8125rem;
+
+    span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+  }
+
+  &__loading {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-md;
+
+    > * { display: block; }
+  }
+
+  &__empty {
+    font-size: $font-size-sm;
+    color: var(--gt-text-secondary);
+  }
+}
+
+// Where the View switch, too, takes the whole width.
+@media (max-width: 767px) {
+  .tsr-viewer__controls { padding: $spacing-md; }
+
+  .tsr-viewer__control,
+  .tsr-viewer__control--team,
+  .tsr-viewer__control--fit { flex: 1 1 100%; }
+}

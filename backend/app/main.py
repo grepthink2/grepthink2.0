@@ -20,6 +20,7 @@ from starlette.routing import Route
 
 from app.analytics.url import router as analytics_router
 from app.assignments.url import router as assignments_router
+from app.assignments.url import team_router as team_tsrs_router
 from app.attendance.url import router as attendance_router
 from app.auth.url import router as auth_router
 from app.calendar_feed.url import router as calendar_feed_router
@@ -131,6 +132,7 @@ for router in (
     projects_router,
     team_meetings_router,
     assignments_router,
+    team_tsrs_router,
     tsr_router,
     staffing_router,
     messages_router,

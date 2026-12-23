@@ -59,8 +59,9 @@ Read this before changing attendance, TA assignment, team meetings, final review
   `PUT /api/assignments/{id}/late-window`: the instructor from TA Management's switch, the TA from
   TA Review, whose window line ("Deadline … · Late submissions until …" or "No late window") and
   "Accept late submissions…" dialog (`components/TAReview/LateWindowModal.tsx`, the campus time under
-  its picker when the zones differ) show for every TSR
-  assignment of the class once the TA has the permission, teams or not. Reviewers see a `tsr.late`
+  its picker when the zones differ; the dialog only with the permission) start each open TSR of the TA's
+  teams. A TSR that hasn't opened isn't listed there: the instructor sets its late window in Modules. A TA
+  with the permission and no teams picks from the class's TSR assignments instead. Reviewers see a `tsr.late`
   badge on a TSR submitted at or after `due_at` and `tsr.edited_late` on one saved again after it
   (any save after the deadline counts, a reviewer's correction too) (`TSRS/tsrLateStatus.ts`). The
   TSR and feedback forms show the student "Submitted after the deadline" by the same rule

@@ -1,0 +1,277 @@
+@use '@styles/index.scss' as *;
+
+// The graph, with the Shared text section beside it; under it where there is no room.
+.tsr-graph {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: $spacing-lg;
+  align-items: start;
+
+  &--stacked { grid-template-columns: minmax(0, 1fr); }
+
+  &__columns {
+    display: grid;
+    grid-template-columns: fit-content(36%) minmax(0, 1fr) fit-content(36%);
+  }
+
+  &__lines {
+    position: relative;
+    box-sizing: content-box;
+    padding-top: 28px; // the column headings' height
+  }
+
+  &__drawing {
+    display: block;
+    &--near { cursor: pointer; }
+  }
+
+  &__question {
+    display: flex;
+    justify-content: center;
+    margin-top: $spacing-md;
+
+    small {
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: var(--gt-segment-count);
+    }
+  }
+
+  &__names {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    --tint-lit: 9%;
+    --tint-picked: 20%;
+
+    // These pills are near black, so their tint needs less.
+    &--from {
+      --tint-lit: 5%;
+      --tint-picked: 11%;
+    }
+  }
+
+  &__side {
+    height: 28px;
+    font-size: 0.75rem;
+    color: var(--gt-text-tertiary);
+    white-space: nowrap;
+
+    .tsr-graph__names--from & { padding-right: 24px; text-align: right; }
+    .tsr-graph__names--about & { padding-left: 24px; }
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+
+    .tsr-graph__names--from & { justify-content: flex-end; }
+  }
+
+  // As wide and as tall as the name and its pill, so a mouse beside them isn't on them.
+  &__who {
+    display: flex;
+    max-width: 100%;
+    min-width: 0;
+
+    > * { min-width: 0; }
+  }
+
+  // A name and its pill are one button; the soft highlight takes the pill's colour and lies behind both.
+  &__name {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    max-width: 100%;
+    min-width: 0;
+    padding: 4px 4px 4px 10px;
+    border: 0;
+    border-radius: $border-radius-md;
+    background: color-mix(in srgb, var(--pill) var(--tint, 0%), transparent);
+    font: inherit;
+    color: var(--gt-text-primary);
+    text-align: right;
+    cursor: pointer;
+    @include gt-transition(background-color);
+
+    .tsr-graph__names--about & {
+      flex-direction: row-reverse;
+      padding: 4px 10px 4px 4px;
+      text-align: left;
+    }
+
+    &--lit { --tint: var(--tint-lit); }
+    &--picked { --tint: var(--tint-picked); }
+    &:focus-visible { box-shadow: var(--gt-focus-ring-tight); }
+  }
+
+  &__label {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+
+    b {
+      overflow: hidden;
+      font-size: $font-size-base;
+      font-weight: $font-weight-semibold;
+      text-overflow: ellipsis;
+    }
+
+    small {
+      font-size: 0.75rem;
+      color: var(--gt-text-tertiary);
+      white-space: nowrap;
+    }
+
+    .tsr-graph__name--none & b,
+    .tsr-graph__name--lit & small,
+    .tsr-graph__name--picked & small { color: var(--gt-text-secondary); }
+  }
+
+  &__pill {
+    flex: none;
+    box-sizing: border-box;
+    width: 12px;
+    height: var(--bar);
+    border-radius: 6px;
+    background: var(--pill);
+
+    .tsr-graph__name--none & {
+      border: 1px dashed var(--gt-border-control);
+      background: none;
+    }
+  }
+}
+
+// Two classes, to outrank the surface's own size and padding whichever stylesheet comes last.
+.tsr-graph .tsr-graph__card {
+  z-index: 4; // over the lines and the tooltip
+  width: 300px;
+  max-width: calc(100vw - 48px);
+  padding: 4px 12px;
+  text-align: left;
+}
+
+.tsr-line {
+  @include gt-transition(opacity);
+
+  path { @include gt-transition(stroke-width); }
+
+  &--dim { opacity: 0.1; }
+  &--off { opacity: 0; }
+
+  // Over each line: what the keyboard holds. The pointer takes the nearest line instead.
+  &__button {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 12;
+    pointer-events: none;
+
+    // A box around a curve would say little: the curve itself shows the focus.
+    &:focus { outline: none; }
+
+    &:focus-visible {
+      box-shadow: none;
+      stroke: var(--gt-accent);
+      stroke-opacity: 0.35;
+    }
+  }
+}
+
+@keyframes tsr-line-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes tsr-line-appear {
+  from { opacity: 0; }
+}
+
+// Each line waits a little longer than the one before it, and the waits get shorter.
+.tsr-graph__columns--drawing {
+  .tsr-line__ink,
+  .tsr-line__ring {
+    animation: tsr-line-appear var(--gt-dur-slow) linear both;
+    animation-delay: calc(2 * var(--gt-stagger-base) * (1 - pow(0.5, var(--turn))));
+  }
+
+  .tsr-line__ink {
+    stroke-dasharray: 1;
+    animation-name: tsr-line-draw;
+    animation-timing-function: var(--gt-ease-glide);
+  }
+}
+
+// Beside the pointer, with the look of the app's chart tooltips.
+.tsr-tip {
+  position: absolute;
+  z-index: 3; // over a TSR's header stuck to the top, under the app's
+  padding: 10px 12px;
+  border: 1px solid var(--gt-border);
+  border-radius: $border-radius-sm;
+  background: var(--gt-surface-raised);
+  box-shadow: var(--gt-shadow-hover);
+  font-size: 0.78125rem;
+  line-height: 1.45;
+  color: var(--gt-text-secondary);
+  pointer-events: none;
+
+  &__who {
+    font-weight: $font-weight-semibold;
+    color: var(--gt-text-primary);
+  }
+
+  &__share b {
+    font-size: $font-size-base;
+    font-weight: $font-weight-semibold;
+    color: var(--gt-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__question {
+    margin-top: 6px;
+    font-weight: $font-weight-medium;
+    color: var(--gt-text-primary);
+  }
+
+  &__text {
+    display: -webkit-box;
+    -webkit-line-clamp: 6;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  &__relation {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    margin-top: $spacing-sm;
+    padding-top: 7px;
+    border-top: 1px solid var(--gt-border-subtle);
+
+    svg { flex: none; }
+  }
+}
+
+@media (max-width: 768px) {
+  .tsr-graph__columns { grid-template-columns: fit-content(32%) minmax(0, 1fr) fit-content(32%); }
+  .tsr-graph__label b { font-size: $font-size-sm; }
+  .tsr-graph__question small { font-size: 0.6875rem; letter-spacing: -0.01em; }
+  .tsr-graph__names .tsr-graph__name { padding-inline: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tsr-line,
+  .tsr-line path,
+  .tsr-graph__name { transition: none; }
+
+  .tsr-graph__columns--drawing .tsr-line__ink,
+  .tsr-graph__columns--drawing .tsr-line__ring {
+    animation: none;
+  }
+
+  .tsr-graph__columns--drawing .tsr-line__ink { stroke-dasharray: none; }
+}

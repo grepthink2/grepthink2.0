@@ -5,7 +5,7 @@ import type { ApiProject, ApiProjectMember, ApiProjectTA } from '@/lib/api';
 import { useClass, useClassRole } from '@/lib/classContext';
 import { useAuth } from '@/lib/auth';
 import { usePreview } from '@/lib/previewContext';
-import { projectRoleLabel } from '@/features/app/utils/memberUtils';
+import { toProjectMember } from '@features/app/components/Project/projectMembers';
 import ProjectView, {
   ProjectViewSkeleton,
   type ProjectLoadFailures,
@@ -162,16 +162,6 @@ const ProjectDetails: React.FC = () => {
   const skills = project.skills ?? [];
   const selectedRoles = project.looking_for_roles ?? [];
 
-  const teamMembers = members.map((m) => ({
-    id: m.user_id,
-    displayName: [m.first_name, m.last_name].filter(Boolean).join(' ') || m.email || 'Unknown',
-    roleLabel: projectRoleLabel(m.project_role),
-    email: m.email,
-    githubUrl: m.github ? `https://github.com/${m.github}` : undefined,
-    linkedInUrl: m.linkedin ? `https://linkedin.com/in/${m.linkedin}` : undefined,
-    imageUrl: m.image_url ?? undefined,
-  }));
-
   return (
     <div className="project-details">
       <ProjectView
@@ -182,7 +172,7 @@ const ProjectDetails: React.FC = () => {
         descriptionMarkdown={descriptionMarkdown}
         skills={skills}
         selectedRoles={selectedRoles}
-        members={teamMembers}
+        members={members.map(toProjectMember)}
         tas={tas}
         userRoleOnProject={project.user_role}
         classId={project.class_id}

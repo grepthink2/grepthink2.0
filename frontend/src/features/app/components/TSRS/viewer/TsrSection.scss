@@ -1,0 +1,67 @@
+@use '@styles/index.scss' as *;
+
+.tsr-section {
+  --stuck-at: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 64px)); // under the app's own header
+  border: 1px solid var(--gt-border-subtle);
+  border-radius: $border-radius-md;
+  background: var(--gt-surface);
+  scroll-margin-top: var(--stuck-at);
+
+  &__head {
+    font-size: $font-size-sm;
+    font-weight: 400;
+
+    .tsr-section--open & {
+      position: sticky;
+      top: var(--stuck-at);
+      z-index: 2; // over the graph's lines
+      border-radius: $border-radius-md;
+      background: var(--gt-surface);
+    }
+  }
+
+  &__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px $spacing-md;
+    width: 100%;
+    min-height: 48px;
+    padding: $spacing-sm $spacing-md;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    font: inherit;
+    color: var(--gt-text-secondary);
+    text-align: left;
+  }
+
+  button.tsr-section__line:hover { background: var(--gt-fill-hover); }
+
+  &__chevron {
+    flex: none;
+    margin-right: -8px;
+    color: var(--gt-text-tertiary);
+    @include gt-transition(transform);
+
+    .tsr-section--open & { transform: rotate(90deg); }
+  }
+
+  &__name {
+    font-size: $font-size-base;
+    font-weight: $font-weight-semibold;
+    color: var(--gt-text-primary);
+  }
+
+  &__shared { margin-left: auto; }
+
+  &__body { padding: 0 $spacing-md $spacing-md; }
+}
+
+@media (max-width: 768px) {
+  .tsr-section__shared { margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tsr-section__chevron { transition: none; }
+}

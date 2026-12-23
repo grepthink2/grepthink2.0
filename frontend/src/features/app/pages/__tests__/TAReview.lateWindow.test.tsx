@@ -1,13 +1,13 @@
 /**
- * TA Review shows the chosen assignment's deadline and late window, and a TA the instructor lets
+ * TA Review shows an open TSR's deadline and late window, and a TA the instructor lets
  * set it opens, moves or removes the window from there.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { format } from 'date-fns';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiAssignment } from '@/lib/api';
+import type { ApiAssignment, ApiAssignmentTsrEntry } from '@/lib/api';
 import { formatDeadline, formatInstant, formatInstantIn } from '@/lib/dateUtils';
 import { zoneLabel } from '@features/schedule/scheduleModel';
 import LateWindowModal, { type LateWindowModalProps } from '@features/app/components/TAReview/LateWindowModal';
@@ -27,8 +27,19 @@ const zones = vi.hoisted(() => ({ viewer: 'Etc/GMT+8', school: 'Etc/GMT+8' }));
 vi.mock('@/lib/classContext', () => ({ useClass: () => ({ selectedClass: CLASS }) }));
 vi.mock('@/lib/api', async () => {
   const { ApiError } = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
-  return { ApiError, api: { getTAReviewTargets: vi.fn(), setAssignmentLateWindow: vi.fn() } };
+  return {
+    ApiError,
+    api: {
+      getTAReviewTargets: vi.fn(),
+      setAssignmentLateWindow: vi.fn(),
+      getClassProjects: vi.fn(),
+      getProjectMembers: vi.fn(),
+      getTeamTsrs: vi.fn(),
+      getAssignmentTsrOverview: vi.fn(),
+    },
+  };
 });
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'ta' } }) }));
 vi.mock('@/lib/institutions', () => ({ useSchoolTimezone: () => zones.school }));
 vi.mock('@features/schedule/scheduleModel', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@features/schedule/scheduleModel')>()),
@@ -42,11 +53,9 @@ vi.mock('@/lib/lazyModal', () => ({
       return isOpen(props) ? <LateWindowModal {...props} /> : null;
     },
 }));
-vi.mock('@features/app/components/TSRS/TSRView', () => ({
-  default: ({ assignmentId }: { assignmentId: string }) => <div data-testid="tsr-view">{assignmentId}</div>,
-}));
 
 import { api, ApiError } from '@/lib/api';
+import { stubScrolling } from '@features/app/components/TSRS/viewer/__tests__/support';
 import TAReview from '../TAReview';
 
 // Local times, so the date picker's days are the same wherever the tests run. The clock is pinned
@@ -77,6 +86,18 @@ const TSR4: ApiAssignment = {
   due_at: new Date(2026, 10, 23, 0, 0).toISOString(),
 };
 const TRAILHEAD = { id: 'p1', name: 'Trailhead' };
+/** The team answered TSR 3 alone, so that is the one that starts open. */
+const ANSWER: ApiAssignmentTsrEntry = {
+  tsr_id: 'x1',
+  evaluator_id: 'u1',
+  evaluator_name: 'Ada Lovelace',
+  evaluatee_id: 'u2',
+  evaluatee_name: 'Ben Okafor',
+  project_id: 'p1',
+  percent_contribution: 50,
+  positive_feedback: 'Kept the board current',
+};
+const answersTo = (a: ApiAssignment) => (a.id === 'a3' ? [ANSWER] : []);
 const NO_PROJECTS_HINT = /You have not been assigned to any projects yet/;
 const OPEN_FORM = 'Accept late submissions…';
 
@@ -86,6 +107,16 @@ function serve({
   canExtend = true,
 }: { assignments?: ApiAssignment[]; projects?: { id: string; name: string }[]; canExtend?: boolean } = {}) {
   vi.mocked(api.getTAReviewTargets).mockResolvedValue({ assignments, projects, can_extend_deadlines: canExtend });
+  vi.mocked(api.getClassProjects).mockResolvedValue({ projects: [] });
+  vi.mocked(api.getProjectMembers).mockResolvedValue({ members: [] });
+  vi.mocked(api.getTeamTsrs).mockResolvedValue({
+    tsrs: assignments.map((assignment) => ({ assignment, scrum_master_id: null, entries: answersTo(assignment), non_submitters: [] })),
+    text_checks: false,
+  });
+  vi.mocked(api.getAssignmentTsrOverview).mockImplementation((id) => {
+    const assignment = assignments.find((a) => a.id === id)!;
+    return Promise.resolve({ assignment, projects, entries: answersTo(assignment), non_submitters_by_project: {} });
+  });
 }
 
 async function renderPage() {
@@ -98,9 +129,11 @@ async function renderPage() {
     </MemoryRouter>,
   );
   await screen.findByRole('heading', { name: 'TA Review' });
+  // The TSRs of the TA's first team come in after the page.
+  await act(async () => {});
 }
 
-/** The window line under the assignment picker. */
+/** The window line of the open TSR, or under the assignment picker. */
 const windowLine = () => screen.getByText(/^Deadline/).closest('p') as HTMLElement;
 /** The deadline as the page shows it, one minute before `due_at`. */
 const shownDue = (a: ApiAssignment) => new Date(new Date(a.due_at!).getTime() - 60_000);
@@ -123,6 +156,7 @@ async function pickTime(user: ReturnType<typeof userEvent.setup>, day: Date, tim
 
 beforeEach(() => {
   vi.resetAllMocks();
+  stubScrolling();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   zones.viewer = 'Etc/GMT+8';
@@ -148,7 +182,8 @@ describe('TA Review — the window line', () => {
     await renderPage();
     expect(windowLine().textContent).toBe(`Deadline ${formatDeadline(TSR3)} · No late window`);
 
-    await user.selectOptions(screen.getByLabelText('TSR Assignment'), 'a4');
+    await user.click(screen.getByRole('button', { name: 'TSR: All TSRs' }));
+    await user.click(screen.getByRole('option', { name: /^TSR 4/ }));
     await waitFor(() => expect(windowLine().textContent).toBe(`Deadline ${formatDeadline(TSR4)} · No late window`));
   });
 
@@ -176,7 +211,7 @@ describe('TA Review — who sees what', () => {
     serve({ canExtend: false });
     await renderPage();
     expect(windowLine()).toBeInTheDocument();
-    expect(screen.getByTestId('tsr-view')).toHaveTextContent('a3');
+    expect(screen.getByRole('button', { name: /^TSR 3 Due/ })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryByRole('button', { name: OPEN_FORM })).not.toBeInTheDocument();
   });
 
@@ -196,7 +231,8 @@ describe('TA Review — who sees what', () => {
     expect(windowLine().textContent).toBe(`Deadline ${formatDeadline(TSR3)} · No late window`);
     expect(screen.getByRole('button', { name: OPEN_FORM })).toBeInTheDocument();
     expect(screen.getByText(NO_PROJECTS_HINT)).toBeInTheDocument();
-    expect(screen.queryByTestId('tsr-view')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Team:/ })).not.toBeInTheDocument();
+    expect(api.getTeamTsrs).not.toHaveBeenCalled();
   });
 
   it('says there are no TSR assignments to a TA with the permission when there are none', async () => {

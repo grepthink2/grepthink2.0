@@ -42,6 +42,23 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   and `GET /api/profiles/me` re-mirrors the token's email afterwards. See `AUTH.md`.
 - **Match identifiers with `eq`, not `ilike`.** `%` and `_` are wildcards: an `ilike` on a join
   code once let `%` join any class. Validate the shape first, then match exactly.
+- **Who reads TSR responses is one rule.** `_tsr_overview_scope` in `app/assignments/controller.py`
+  decides it for an assignment's overview (`GET /api/assignments/{id}/tsr-overview`), one team's TSRs
+  (`GET /api/projects/{id}/tsrs`) and the check of answers (`POST /api/assignments/{id}/tsr-text-checks`):
+  the class instructor for every team, a class TA for the teams whose `assigned_ta_id` they are. It
+  answers `None` for "every team" and a set for a TA, and an empty set refuses nobody: a route about one
+  team refuses when the team is not in it. The overview and the check authorize on the same rows
+  (`_read_tsr_responses`), and the overview and the team's route build a team's part of a TSR with the
+  same helpers (`_due_and_missing`, `_named_by_name`, `_team_scrum_master`, `_serialize_tsr_entry`), so
+  both give the same part. `_latest_tsr_rows` does not look at the assignment: group rows of several
+  TSRs by `assignment_id` first.
+- **A student's answer leaves the server for a model in one place only,** `app/assignments/text_checks.py`,
+  and only with `TSR_TEXT_CHECKS` on, a key, and Cloudflare's address in `AI_BASE_URL`. What may leave:
+  the two texts of a pair and the question, after `masked` has replaced links, emails, @handles, commit
+  hashes and every name on the team (and of whoever wrote or got one of its answers). What may not: an
+  id, a percentage, a team or class name, or a text that has not been through `masked`, which is why
+  `ask` takes the names and masks the texts itself. Nothing is stored, and the log gets counts, timings
+  and status codes. It answers for every failure with "no answer", never an error.
 - **Secrets stay server-side.** `.env` lives at the repo root (see `.env.example`), and Vite
   exposes only `VITE_*` (`envPrefix`). Never widen that prefix: the same file holds
   `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_JWT_SECRET`.
@@ -101,9 +118,11 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   sits on the auth routes, contact, the issue form, `GET /api/institutions`, message sending, the
   `/api/email` dispatch, webhook and unsubscribe routes, the scrum board's PR refresh and AI drafts,
   stats, analytics, the search index, a document's save and finalize, a person's profile, the
-  calendar feed, and starting or finishing a Discord install and its test message. The scrum board's,
-  the search index's, the documents', the profile's and Discord's limits are per signed-in user
+  calendar feed, the check of TSR answers, and starting or finishing a Discord install and its test
+  message. The scrum board's, the search index's, the documents', the profile's, the TSR check's and
+  Discord's limits are per signed-in user
   (`key_func=_scrum_rate_key` in `app/scrum/views.py`, `_search_rate_key` in `app/search/views.py`,
+  `_assignments_rate_key` in `app/assignments/views.py`,
   `_documents_rate_key` in `app/documents/views.py`, `_profiles_rate_key` in `app/profiles/views.py`,
   `_discord_rate_key` in `app/discord/views.py`), and the calendar feed's
   per link, by a hash of its token under one shared scope (`_feed_rate_key` in

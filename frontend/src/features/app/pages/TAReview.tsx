@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ClipboardList } from 'lucide-react';
 import { useClass } from '@/lib/classContext';
@@ -8,7 +8,9 @@ import { formatDeadline, formatInstant, formatInstantIn } from '@/lib/dateUtils'
 import { useSchoolTimezone } from '@/lib/institutions';
 import { lazyModal } from '@/lib/lazyModal';
 import { viewerZone, zoneDiffers, zoneLabel } from '@features/schedule/scheduleModel';
-import TSRView from '@features/app/components/TSRS/TSRView';
+import { TsrViewer } from '@features/app/components/TSRS/viewer/TsrViewer';
+import { useTsrAddress } from '@features/app/components/TSRS/viewer/useTsrAddress';
+import { byTeamName, type ViewerTeam } from '@features/app/components/TSRS/viewer/viewerTeams';
 import { Button } from '@/components/Button/Button';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import './TAReview.scss';
@@ -75,6 +77,56 @@ const WindowLine: React.FC<{ assignment: ApiAssignment; schoolZone: string }> = 
   );
 };
 
+/** Every TSR of a team, and one of them. */
+const TSR_PATHS = { all: '/app/ta-review', one: '/app/ta-review/' };
+
+/** The TSR whose late window the form sets, and who takes the row it saves. */
+interface LateWindow {
+  assignment: ApiAssignment;
+  onSaved: (updated: ApiAssignment) => void;
+}
+
+/** The TA's teams in the TSR viewer, each open TSR starting with `sectionTop`. */
+function TaTsrs({ classId, projects, sectionTop }: {
+  classId: string;
+  projects: ReviewTargets['projects'];
+  sectionTop: (assignment: ApiAssignment, onSaved: LateWindow['onSaved']) => ReactNode;
+}) {
+  /** Members by team: only the team menu's lines show them, so without them nothing is said. */
+  const [sizes, setSizes] = useState<ReadonlyMap<string, number | undefined>>(new Map());
+  useEffect(() => {
+    let ignore = false;
+    api.getClassProjects(classId).then(
+      (res) => {
+        if (!ignore) setSizes(new Map(res.projects.map((p) => [p.id, p.member_count])));
+      },
+      () => {},
+    );
+    return () => {
+      ignore = true;
+    };
+  }, [classId]);
+  const teams = useMemo(
+    () =>
+      projects
+        .map(({ id, name }): ViewerTeam => ({ id, name: name ?? 'Untitled team', members: sizes.get(id) }))
+        .sort(byTeamName),
+    [projects, sizes],
+  );
+  const { tsrId, teamId, showTeam, showTsr } = useTsrAddress(TSR_PATHS, teams);
+  return (
+    <TsrViewer
+      classId={classId}
+      teams={teams}
+      tsrId={tsrId}
+      teamId={teamId}
+      onTeam={showTeam}
+      onTsr={showTsr}
+      sectionTop={sectionTop}
+    />
+  );
+}
+
 const TAReview: React.FC = () => {
   const { selectedClass } = useClass();
   const { assignmentId } = useParams<{ assignmentId: string }>();
@@ -84,6 +136,7 @@ const TAReview: React.FC = () => {
   const classId = selectedClass?.id ?? null;
   /** The last review targets loaded, tagged with the class they belong to. */
   const [targets, setTargets] = useState<ReviewTargets | null>(null);
+  const [lateWindow, setLateWindow] = useState<LateWindow | null>(null);
   const [lateWindowOpen, setLateWindowOpen] = useState(false);
   const current = classId !== null && targets?.classId === classId ? targets : null;
   const loading = classId !== null && current === null;
@@ -175,12 +228,30 @@ const TAReview: React.FC = () => {
 
   const hasProjects = projects.length > 0;
   // The late window is class-wide, so a TA who may set it sees the assignments without teams of their own.
-  const showAssignments = assignments.length > 0 && (hasProjects || canExtend);
+  const showAssignments = assignments.length > 0 && canExtend;
   const noProjectsHint = (
     <p className="ta-review__hint">
       You have not been assigned to any projects yet. Your instructor assigns the
       projects you oversee.
     </p>
+  );
+
+  const windowRow = (assignment: ApiAssignment, onSaved: LateWindow['onSaved']) => (
+    <div className="ta-review__window-row">
+      <WindowLine assignment={assignment} schoolZone={schoolZone} />
+      {canExtend && (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setLateWindow({ assignment, onSaved });
+            setLateWindowOpen(true);
+          }}
+        >
+          Accept late submissions…
+        </Button>
+      )}
+    </div>
   );
 
   return (
@@ -195,8 +266,10 @@ const TAReview: React.FC = () => {
         </p>
       </header>
 
-      {!showAssignments ? (
-        hasProjects || canExtend ? (
+      {hasProjects ? (
+        <TaTsrs key={selectedClass.id} classId={selectedClass.id} projects={projects} sectionTop={windowRow} />
+      ) : !showAssignments ? (
+        canExtend ? (
           <p className="ta-review__hint">No TSR assignments exist for this class yet.</p>
         ) : (
           noProjectsHint
@@ -221,30 +294,18 @@ const TAReview: React.FC = () => {
             </select>
           </div>
 
-          {selectedAssignment && (
-            <div className="ta-review__window-row">
-              <WindowLine assignment={selectedAssignment} schoolZone={schoolZone} />
-              {canExtend && (
-                <Button size="sm" variant="outline" onClick={() => setLateWindowOpen(true)}>
-                  Accept late submissions…
-                </Button>
-              )}
-            </div>
-          )}
-
-          {!hasProjects
-            ? noProjectsHint
-            : selectedAssignmentId && <TSRView assignmentId={selectedAssignmentId} />}
+          {selectedAssignment && windowRow(selectedAssignment, replaceAssignment)}
+          {noProjectsHint}
         </>
       )}
 
-      {canExtend && selectedAssignment && (
+      {canExtend && lateWindow && (
         <LateWindowModal
           open={lateWindowOpen}
-          assignment={selectedAssignment}
+          assignment={lateWindow.assignment}
           schoolZone={schoolZone}
           onClose={() => setLateWindowOpen(false)}
-          onSaved={replaceAssignment}
+          onSaved={lateWindow.onSaved}
         />
       )}
     </div>
