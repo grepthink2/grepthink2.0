@@ -3,19 +3,25 @@ import { useLocation } from 'react-router-dom';
 import { useForceLightTheme } from '@/lib/theme';
 import Header from './components/Header';
 import Hero from './components/Hero';
-import ObserveSpotlight from './components/spotlights/ObserveSpotlight';
-import AccountSpotlight from './components/spotlights/AccountSpotlight';
-import BuildSpotlight from './components/spotlights/BuildSpotlight';
+import Trio from './components/spotlights/Trio';
 import AiSpotlight from './components/spotlights/AiSpotlight';
 import CourseBand from './components/CourseBand';
 import ProjectsSection from './components/ProjectsSection';
 import Footer from './components/Footer';
+import { SECTION_IDS } from './landing.config';
+import { useMediaQuery } from './scroll/useMediaQuery';
+import { useSectionScroll } from './scroll/useSectionScroll';
 import { scrollToSection } from './sectionScroll';
 import './LandingPage.scss';
+
+const IDS = Object.values(SECTION_IDS);
 
 const LandingPage: React.FC = () => {
   useForceLightTheme();
   const { hash, key } = useLocation();
+  // Phones have no pinned stage and no rail, so nothing there asks where the reader is and nothing listens.
+  const tracked = useMediaQuery('(min-width: 768px)');
+  const { current } = useSectionScroll(IDS, { enabled: tracked });
 
   // React Router doesn't scroll to hashes. This covers arriving with one (a reload, or a
   // SectionLink followed from another page or to another band); a click on the link the page
@@ -29,9 +35,8 @@ const LandingPage: React.FC = () => {
       <Header />
       <main>
         <Hero />
-        <ObserveSpotlight />
-        <AccountSpotlight />
-        <BuildSpotlight />
+        {/* Observe, Account and Build are the page's second, third and fourth sections. */}
+        <Trio current={Math.min(Math.max(current - 1, 0), 2) as 0 | 1 | 2} />
         <AiSpotlight />
         <CourseBand />
         <ProjectsSection />

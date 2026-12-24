@@ -37,6 +37,25 @@ $avatar-purple: #7d3c98;
     order: 2;
   }
 
+  // --- The text alone, beside the stage that Trio pins ------------------------------------------
+  &--caption {
+    display: grid;
+    align-items: center;
+    min-height: 70vh;
+  }
+
+  &#{&}--caption {
+    padding: 48px 0;
+    border: 0;
+    background: none;
+  }
+
+  &#{&}--caption &__inner {
+    display: block;
+    width: 100%;
+    margin: 0;
+  }
+
   // --- Text column: arrives once, as a list does ------------------------------------------
   &__text > * {
     @include arriving;
