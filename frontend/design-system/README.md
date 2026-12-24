@@ -78,7 +78,7 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Color:** use `--gt-primary` and `--gt-primary-hover` for main actions, and `--gt-success`
   for solid success fills. Use `--gt-text-link` for links and `--gt-info-text` for other blue text.
   Set the page on `--gt-canvas` and its cards on `--gt-surface`. Reserve gold
-  for achievements, stars and "team set".
+  for achievements, stars and "team set", and for the slug, whose own colour it is.
 - **Type:** Poppins everywhere (400/500/600/700); UI labels default to Medium 500. Scale:
   caption 12 · body 14 · body-lg 16 · h3 20 · h2 24 · h1 32 · display 40; line-heights
   1.2/1.4/1.5/1.7. Fira Code (400/500) for IDs/codes/join codes (`--gt-font-mono`, system mono fallback).
@@ -174,7 +174,8 @@ every distance and every size-change duration by it.
   Spinner turns. Under reduced motion each keeps at most a fade, and the spinner turns more slowly.
 - **Still to come in the kit:** the four card moves at the values above, a leave for Popover, the stagger,
   charts, reorder, real time, confirm and the slug's crossing. No kit component reads the `--gt-dur-*`,
-  `--gt-ease-*` or `--gt-travel` tokens yet, and nothing reads `--gt-motion`.
+  `--gt-ease-*` or `--gt-travel` tokens yet; the landing page is the first to (Marketing surface, below).
+  Nothing reads `--gt-motion`.
 
 ## MARKETING SURFACE (grepthink.com) — deliberate exceptions
 The public landing, showcase and contact pages stay light, including their dialogs. Everything below is
@@ -192,14 +193,44 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
 - **Floating card shell:** white, 20px radius (hero cards keep 22px), shadow `0 2px 6px rgba(33,43,54,.04),
   0 24px 48px -12px rgba(33,43,54,.18)`, tilt −3…+3° via `rotate`.
 - **Band layout:** 1100px max, `1fr 1.08fr` (stage wider), 48px gap, `clamp(72px, 9vw, 112px)` vertical,
-  `scroll-margin-top` 88px under the fixed header; stages alternate sides; heading `clamp(2rem, 4vw, 2.5rem)`
-  700 −0.02em; lead 16.5px `#637381`; bullets 14.5px with 34px green-50 tiles; band link `#016547`;
-  stage-card meta `#8A8A8A`.
-- **Motion:** reveal once: text up 16px, cards in 24px from their side, 80ms stagger. Nothing floats and
-  nothing loops. Reduced motion renders the final frame.
-- **Hover:** lift −1px (header/contact buttons) or −2px (hero CTA) — the only place transforms are allowed.
+  `scroll-margin-top` 88px under the fixed header; stages alternate sides, except beside the pinned one, where
+  every text is on the left; heading `clamp(2rem, 4vw, 2.5rem)` 700 −0.02em; lead 16.5px `#637381`; bullets
+  14.5px with 34px green-50 tiles; band link `#016547`; stage-card meta `#8A8A8A`.
+- **Motion:** the page keeps its own looks and moves at the grammar's values (Motion, above). A section arrives
+  once, the first time it comes into view: its text as a list does, each part fading in and rising
+  `--gt-travel-sm` on the halving stagger, then its stage's cards, rising `--gt-travel`; each takes
+  `--gt-dur-base` on `--gt-ease-settle`. The hero's board plays one move, once, from 768px: a task goes from In
+  progress to Done as the grammar's Reorder, the two counts crossfade, and the task's last-move line comes last.
+  Nothing floats and nothing loops. Reduced motion renders every section and scene as its final frame from the
+  first render, which is stricter than the grammar: no text on a public page waits to be shown.
+- **Scrolling,** on `/`:
+  - **The reader's scrolling is the clock, never the driver.** No snap, no smoothing, no hijack, and the page
+    never scrolls by itself: a link to a section goes there at once. When a change of layout moves the section
+    being read, the page goes with it, so the words stay where they were.
+  - **A section arrives once.** Scrolling back plays nothing in reverse, and coming back plays nothing again.
+  - **A stage that stays on screen changes in whole steps.** From 1080px wide and 640px tall, Observe, Account and
+    Build are three texts, each at least 70% of the window tall, beside one stage pinned under the header. It
+    shows the scene of the text being read, and changes by opacity alone, `--gt-dur-fast`, linear, both ways. A
+    fast scroll ends on the right scene and shows none it skipped. The first time Observe's scene is shown its
+    chart draws once, `--gt-dur-slow` on `--gt-ease-glide`. Three small names under the stage (Progress, Reviews,
+    Connector) mark the scene; they are decoration, as the stage is.
+  - **Only the rail is tied to the scroll position,** frame by frame, by `transform` alone, with no animation of
+    its own.
+  - **Nothing comes from off screen.**
+  - **In a narrower or shorter window, and under reduced motion, nothing is pinned:** the three are ordinary bands,
+    each with its own scene.
+- **The rail,** on `/` from 1280px, where it stays at least 24px clear of the content: a line down the right, 28px
+  in and 24px wide, 64% of the window tall and at most 420px. The line is `--gt-border-strong`, the trail behind the
+  reader `--gt-primary`, and a mark `--gt-border-control`, then `--gt-primary` once its section is reached. A
+  section is reached when its top passes a line 45% down the window, and its mark sits where the trail ends at
+  that moment. The marks are links, in a `nav` named "On this page" after the page's content: a 24px target, the
+  accent focus ring, the section's name beside it on hover and focus (on `--gt-surface`, so it reads over the dark
+  band), and `aria-current="location"` on the one being read. The slug at the end of the trail is decoration:
+  `--gt-gold`, its lines `--gt-ucsc-blue-text`, drawn head down, hidden from assistive technology and to the
+  pointer. Under reduced motion there is no slug, and the trail steps from mark to mark.
+- **Hover:** lift −1px (header/contact buttons) or −2px (hero CTA), the only transform a control makes.
 - **Mobile (<768px):** text first, then the band's scene on a fixed 380px canvas, zoomed in steps. The hero's
-  board sits under its buttons.
+  board sits under its buttons. No rail, no pinned stage, no hero move.
 - **Assistant surfaces:** the Project assistant is told apart from people without a new hue — spark mark
   in a green-50 tile, "Project assistant" label in green-700, dashed green hairline in-app.
 

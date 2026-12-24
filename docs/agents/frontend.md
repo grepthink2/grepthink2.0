@@ -123,6 +123,12 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   (`--gt-motion`, which nothing reads yet). The rules for using them are the brand book's Motion section
   (`design-system/README.md`), which also says which moves the kit already makes. Switch a drawing or a
   travel off under `prefers-reduced-motion: reduce`.
+- **The landing page has one scroll listener** besides the header's: `useSectionScroll`
+  (`features/landing/scroll/`). It says which section the reader is in, writes the rail's two properties, and
+  keeps the reader's place when a change of layout moves that section. Take the current section from it, and add
+  no second listener. The rules it serves are the brand book's "Marketing surface" section.
+- **jsdom applies media queries, at its own 1024px by 768px.** What a stylesheet hides there (the landing rail) has
+  no role or name for Testing Library: query it with `{ hidden: true }`, or by selector.
 
 ## The design system, built from the kit
 
