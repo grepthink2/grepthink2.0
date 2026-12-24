@@ -1,0 +1,42 @@
+/** How far down the viewport a section's top is when the section becomes the current one. */
+export const CURRENT_LINE = 0.45;
+
+export interface SectionMeasure {
+  /** How far the page has scrolled, in px, when each section becomes current. */
+  starts: number[];
+  /** The same as a share of all the page can scroll, 0 to 1: where each section's mark sits on the rail. */
+  marks: number[];
+  /** All the page can scroll, in px. */
+  scrollMax: number;
+}
+
+/**
+ * One measure for both questions, "which section is the reader in" and "where does its mark sit", so
+ * the two cannot disagree: the trail reaches a mark at the moment its section becomes current. A section
+ * that starts past the end of scrolling becomes current at the end.
+ *
+ * `tops` is each section's distance from the top of the document, in page order.
+ */
+export function measureSections(tops: readonly number[], viewportHeight: number, scrollHeight: number): SectionMeasure {
+  const scrollMax = Math.max(0, scrollHeight - viewportHeight);
+  const starts: number[] = [];
+  tops.forEach((top, index) => {
+    const start = index === 0 ? 0 : Math.min(scrollMax, top - CURRENT_LINE * viewportHeight);
+    starts.push(Math.max(start, starts[index - 1] ?? 0));
+  });
+  return { starts, marks: starts.map((start) => (scrollMax ? start / scrollMax : 0)), scrollMax };
+}
+
+/**
+ * The index of the section the reader is in: the last one that has started. Less than a pixel short still
+ * counts, since a browser can stop scrolling at a fraction of a pixel before the end.
+ */
+export function currentSection({ starts, scrollMax }: SectionMeasure, scrollY: number): number {
+  if (!scrollMax) return 0;
+  return starts.reduce((last, start, index) => (start < scrollY + 1 ? index : last), 0);
+}
+
+/** How far the page has scrolled, 0 to 1. */
+export function progressAt({ scrollMax }: SectionMeasure, scrollY: number): number {
+  return scrollMax ? Math.min(1, Math.max(0, scrollY / scrollMax)) : 0;
+}
