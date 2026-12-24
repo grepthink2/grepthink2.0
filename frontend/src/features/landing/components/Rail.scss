@@ -1,10 +1,16 @@
 @use '@styles/index.scss' as *;
+@use '@features/landing/landing-tokens' as *;
 
 // The landing page's rail. Only the reader's scrolling moves it, by transform alone: useSectionScroll writes
 // --gt-rail-progress (0 to 1) and --gt-rail-y (the same, in px along the line) on it at each frame, so neither
 // the trail nor the slug has a transition. It crosses the dark band and the footer, and its colours hold on both.
 
 $rail-width: 24px;
+$slug-length: 48px;
+// The header is a bar across the window at the top of the page, where the slug hangs above the line's start: the
+// line starts low enough for both, and is shorter where that leaves too little room under it.
+$rail-highest: $mkt-anchor-offset + $slug-length;
+$rail-height: min(64vh, 420px, 100vh - #{$rail-highest + 16px});
 
 @mixin rail-line($color) {
   position: absolute;
@@ -22,11 +28,10 @@ $rail-width: 24px;
 
   position: fixed;
   z-index: var(--gt-z-dropdown);
-  top: 50%;
+  top: max(#{$rail-highest}, calc(50% - #{$rail-height} / 2));
   right: 28px;
   width: $rail-width;
-  height: min(64vh, 420px);
-  translate: 0 -50%;
+  height: $rail-height;
 
   &__line {
     @include rail-line(var(--gt-border-strong));
@@ -101,10 +106,10 @@ $rail-width: 24px;
   // The slug's own size, on end and astride the line. Its head is at the end of the trail.
   &__slug {
     position: absolute;
-    top: -48px;
+    top: -$slug-length;
     left: 3px;
     width: $rail-width;
-    height: 48px;
+    height: $slug-length;
     pointer-events: none;
     transform: translateY(var(--gt-rail-y));
 

@@ -221,7 +221,8 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
   - **In a narrower or shorter window, and under reduced motion, nothing is pinned:** the three are ordinary bands,
     each with its own scene.
 - **The rail,** on `/` from 1280px, where it stays at least 24px clear of the content: a line down the right, 28px
-  in and 24px wide, 64% of the window tall and at most 420px. The line is `--gt-border-strong`, the trail behind the
+  in and 24px wide, 64% of the window tall and at most 420px, centred, or lower in a short window so that the slug
+  starts clear of the header. The line is `--gt-border-strong`, the trail behind the
   reader `--gt-primary`, and a mark `--gt-border-control`, then `--gt-primary` once its section is reached. A
   section is reached when its top passes a line 45% down the window, and its mark sits where the trail ends at
   that moment. The marks are links, in a `nav` named "On this page" after the page's content: a 24px target, the

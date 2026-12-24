@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { cssRules } from '@/test/cssRules';
+import '../components/Header.scss';
 import Rail from '../components/Rail';
 import { SECTIONS } from '../landing.config';
 
@@ -66,6 +67,17 @@ describe('Rail', () => {
     renderRail({ marks: [], current: 0 });
     expect(cssRules('.landing-rail', 'max-width: 1279px')[0].getPropertyValue('display')).toBe('none');
     expect(cssRules('.landing-rail__slug', 'prefers-reduced-motion')[0].getPropertyValue('display')).toBe('none');
+  });
+
+  it('leaves the slug clear of the header at the top of the page, however short the window', () => {
+    renderRail({ marks: [], current: 0 });
+    const px = (selector: string, property: string) => parseFloat(cssRules(selector)[0].getPropertyValue(property));
+    const header = 2 * px('.landing-header__inner', 'padding-top') + px('.landing-header__logo img', 'height');
+    const highest = /^max\((\d+)px,/.exec(cssRules('.landing-rail')[0].getPropertyValue('top'))?.[1];
+    expect(header).toBe(76);
+    // The slug hangs above the start of the line.
+    expect(px('.landing-rail__slug', 'top')).toBe(-48);
+    expect(Number(highest) + px('.landing-rail__slug', 'top')).toBeGreaterThan(header);
   });
 
   it('moves by transform alone', () => {
