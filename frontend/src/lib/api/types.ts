@@ -602,6 +602,53 @@ export interface ApiAssignmentTsrEntry {
   updated_at?: string | null;
 }
 
+/** Someone a TSR expected a submission from who sent none. `name` is empty without a profile. */
+export interface ApiTsrNonSubmitter {
+  id: string;
+  name: string;
+}
+
+/** GET /api/assignments/:id/tsr-overview: one TSR, every team the caller may read. */
+export interface ApiTsrOverview {
+  assignment: ApiAssignment;
+  projects: ApiTsrOverviewProject[];
+  entries: ApiAssignmentTsrEntry[];
+  /** By project id; a team the TSR expected nothing from has no key. */
+  non_submitters_by_project: Record<string, ApiTsrNonSubmitter[]>;
+  /** Whether `checkTsrTexts` is switched on. Missing from older backends: off. */
+  text_checks?: boolean;
+}
+
+/** One team's part of one TSR, as the overview of that TSR gives it. */
+export interface ApiTeamTsr {
+  assignment: ApiAssignment;
+  /** The team's scrum master when the TSR opened; null when it had none. */
+  scrum_master_id: string | null;
+  entries: ApiAssignmentTsrEntry[];
+  non_submitters: ApiTsrNonSubmitter[];
+}
+
+/** GET /api/projects/:id/tsrs: one team, every TSR, newest due date first. */
+export interface ApiTeamTsrs {
+  tsrs: ApiTeamTsr[];
+  /** Whether `checkTsrTexts` is switched on. */
+  text_checks: boolean;
+}
+
+/** A TSR's two written answers: `positive_feedback` and `constructive_feedback`. */
+export type TsrQuestion = 'went_well' | 'to_improve';
+
+/** Two answers to compare, by `tsr_id`: of one team, about one person. */
+export interface TsrTextPair {
+  a: string;
+  b: string;
+}
+
+/** A pair with the model's probability, 0 to 1, that both texts come from one piece of writing. */
+export interface ApiTsrTextCheck extends TsrTextPair {
+  same_text: number;
+}
+
 export interface UpdateAssignmentTsrPayload {
   percent_contribution?: number;
   positive_feedback?: string;
@@ -1180,6 +1227,9 @@ export interface ApiBurnupSeries {
 /** What a burnup counts: the points of the sprint's tasks, or their whole-hour estimates. */
 export type ApiScrumBurnupUnit = 'points' | 'hours';
 
+/** What a project's board counts progress in. Projects created before hours tracking count points. */
+export type ApiProgressUnit = 'points' | 'hours';
+
 /**
  * The board's burnups, in `unit`. Scope is the sum of the sprint's task estimates in that unit,
  * completed the same over its done tasks.
@@ -1207,6 +1257,11 @@ export interface ApiScrumBoard {
     estimate_scale: ApiEstimateScale;
     /** The class's sprint count when it has a sprint schedule: the team may hold no more sprints. */
     sprint_limit?: number | null;
+    /**
+     * 'hours': every progress figure counts the estimated hours of done tasks, and a task needs hours
+     * to leave TODO. Missing from a backend older than this client, which means 'points'.
+     */
+    progress_unit?: ApiProgressUnit;
   };
   ai_enabled: boolean;
   sprints: ApiScrumBoardSprint[];
@@ -1243,6 +1298,11 @@ export interface ApiScrumSummary {
   story_count?: number;
   /** An assistant can reach the MCP connector. */
   connector_ready?: boolean;
+  /** The project's progress unit; missing (an older backend) means 'points'. */
+  progress_unit?: ApiProgressUnit;
+  /** Estimated hours of the sprint's done tasks, and of all its tasks. */
+  hours_done?: number;
+  hours_total?: number;
 }
 
 export interface ApiScrumComment {
@@ -1879,7 +1939,7 @@ export interface ApiScheduleItem {
   /** ta_meeting, when the class meets more than once a week. */
   meeting_index?: number;
   meetings_per_week?: number;
-  /** ta_meeting: the caller's own status (student lens) or the team's tally (staff), as recorded so far. */
+  /** ta_meeting: the caller's own status (a member) or the team's tally (the TA who runs it), as recorded so far. */
   attendance?: 'present' | 'late' | 'absent' | 'unmarked' | { present: number; total: number };
   /** meeting and office_hours */
   note?: string | null;

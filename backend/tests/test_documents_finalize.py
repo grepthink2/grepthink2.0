@@ -511,3 +511,20 @@ def test_a_snapshot_the_database_finds_too_long_is_409(db):
         controller.DOCUMENT_TOO_LONG,
     )
     assert db.rows("notifications") == []
+
+
+@pytest.mark.parametrize(("unit", "drawn"), [("hours", "hours"), (None, "points")])
+def test_a_handed_in_burnup_is_frozen_in_the_projects_unit(db, unit, drawn):
+    """Every Sprint 2 task has points, so a points project's report draws points and an hours
+    project's hours, as each board opens it."""
+    for t in db.rows("tasks"):
+        if t["story_id"] == ST3:
+            t["points"] = 3
+    if unit:
+        next(p for p in db.rows("projects") if p["id"] == PID)["progress_unit"] = unit
+    doc = add_document(db, "sprint_report", sprint_id=S2, body=REPORT)
+
+    controller.finalize_document(doc, SM, 1)
+
+    [revision] = revisions(db, doc)
+    assert revision["snapshot"]["burnup"]["unit"] == drawn

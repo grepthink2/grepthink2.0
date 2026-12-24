@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, Loader2, Plus, X } from 'lucide-react';
+import { Alert } from '@components/Alert/Alert';
 import { Menu, MenuItem } from '@components/Menu/Menu';
 import { Popover } from '@components/Popover/Popover';
 import type {
-  ApiCreateTaskBody, ApiScrumMember, ApiScrumSprint, ApiScrumStory, ApiScrumTask, ApiTaskRef,
+  ApiBoardStatus, ApiCreateTaskBody, ApiScrumMember, ApiScrumSprint, ApiScrumStory, ApiScrumTask, ApiTaskRef,
   ApiUpdateTaskBody,
 } from '@/lib/api';
 import { BOARD_COLUMNS, statusLabel, TASK_TAGS } from '../config/scrumTags';
 import type { BoardStatus, EstimateScale } from '../config/scrumTags';
 import { buildMemberMap } from '../scrumTypes';
 import { blockedMessage, isBlocked } from '../utils/dependencies';
-import { parseHours } from '../utils/estimateHours';
+import { needsHours, parseHours } from '../utils/estimateHours';
 import { isPrUrl } from '../utils/prLabel';
-import { assignedTaskPoints } from '../utils/rollups';
+import { assignedTaskPoints, type ProgressUnit } from '../utils/rollups';
 import CommentThread from './CommentThread';
 import { PointPicker } from './ScalePicker';
 import TagBadge from './TagBadge';
@@ -50,6 +51,16 @@ interface Props {
   /** Present only when the viewer can edit dependencies (a team member). */
   onAddDependency?: (dependsOnTaskId: string) => void;
   onRemoveDependency?: (dependsOnTaskId: string) => void;
+  /** What the board counts progress in: on 'hours' the hours are what count, and points are for planning.
+   *  @default 'points' */
+  progressUnit?: ProgressUnit;
+  /**
+   * The column the user chose for a task that needs hours to go there (a drag out of To do on a board
+   * that counts hours): pre-selected, with the hours box focused and an alert asking for the estimate.
+   */
+  startIn?: ApiBoardStatus;
+  /** Save the fields, then move the task to `to`: Save's action while a chosen column waits for hours. */
+  onSaveAndMove?: (body: ApiUpdateTaskBody, to: BoardStatus) => void;
 }
 
 /**
@@ -71,7 +82,14 @@ interface Props {
 export default function TaskEditorModal({
   story, task = null, members, scale, saving = false, onClose, onBack, onCreate, onSave, onMove,
   onCommentError, onCommentPosted, sprints, taskIndex, onOpenRef, onAddDependency, onRemoveDependency,
+  progressUnit = 'points', startIn, onSaveAndMove,
 }: Props) {
+  const hourly = progressUnit === 'hours';
+  /** A column chosen for a task that needs hours first: it applies with Save, after the estimate. */
+  const [heldStatus, setHeldStatus] = useState<BoardStatus | null>(startIn ?? null);
+  /** Whether the editor opened on a held column, so the hours box takes focus rather than the title. */
+  const [opensOnHours] = useState(startIn != null);
+  const hoursRef = useRef<HTMLInputElement>(null);
   const back = onBack ?? onClose;
   const editing = task != null;
   const memberMap = useMemo(() => buildMemberMap(members), [members]);
@@ -91,7 +109,9 @@ export default function TaskEditorModal({
   const titleRef = useRef<HTMLInputElement>(null);
   const labelsButtonRef = useRef<HTMLButtonElement>(null);
   const prInvalid = prUrl.trim() !== '' && !isPrUrl(prUrl.trim());
-  const { invalid: hoursInvalid } = parseHours(hours, hoursBad);
+  const { hours: hoursValue, invalid: hoursInvalid } = parseHours(hours, hoursBad);
+  // A held column needs an estimate in the box: Save waits for one.
+  const hoursMissing = heldStatus != null && hoursValue == null;
 
   // Missing from a backend older than this client: no dependency UI at all then.
   const dependsOn = task?.depends_on;
@@ -147,7 +167,28 @@ export default function TaskEditorModal({
 
   // The title takes focus when the editor opens, and only then: the page passes a new onClose
   // on every render, and a board refetch after a comment must not pull focus out of the thread.
-  useEffect(() => { titleRef.current?.focus(); }, []);
+  // An editor opened to estimate a task before it starts focuses the hours instead.
+  useEffect(() => { (opensOnHours ? hoursRef : titleRef).current?.focus(); }, [opensOnHours]);
+
+  /**
+   * The Status select. A task the saved copy says needs hours for that column holds the choice for
+   * Save, with the hours box focused; going back to its own column lets the choice go. Anything else
+   * moves at once.
+   */
+  const chooseStatus = (to: BoardStatus) => {
+    if (!task) return;
+    if (to === task.status) {
+      setHeldStatus(null);
+      return;
+    }
+    if (onSaveAndMove && needsHours(task, to, progressUnit)) {
+      setHeldStatus(to);
+      hoursRef.current?.focus();
+      return;
+    }
+    setHeldStatus(null);
+    onMove?.(to);
+  };
 
   const toggleTag = (tag: string) =>
     setTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
@@ -161,12 +202,12 @@ export default function TaskEditorModal({
 
   const submit = () => {
     const trimmed = title.trim();
-    if (!trimmed || saving || prInvalid || hoursInvalid) return;
+    if (!trimmed || saving || prInvalid || hoursInvalid || hoursMissing) return;
     if (editing) {
       // Edits send the full field set with explicit nulls: clearing a description,
       // unassigning or unlinking a PR must persist. `undefined` would be dropped
       // from the JSON body, and the server would keep the old value.
-      onSave?.({
+      const body: ApiUpdateTaskBody = {
         title: trimmed,
         description_md: description.trim() || null,
         tags,
@@ -174,7 +215,9 @@ export default function TaskEditorModal({
         estimate_hours: hours.trim() === '' ? null : Number(hours),
         assignee_id: assignee || null,
         pr_url: prUrl.trim() || null,
-      });
+      };
+      if (heldStatus != null && onSaveAndMove) onSaveAndMove(body, heldStatus);
+      else onSave?.(body);
       return;
     }
     onCreate?.({
@@ -219,15 +262,19 @@ export default function TaskEditorModal({
           {editing ? `Edit ${task.key}` : `New task in ${story.key}`}
         </h2>
 
+        {heldStatus != null && (
+          <Alert tone="info" className="task-editor__needs-hours">Estimate this task before it starts</Alert>
+        )}
+
         {/* The board's keyboard/assistive path: HTML5 drag and drop is mouse-only. */}
         {editing && onMove && (
           <div className="task-editor__field task-editor__status">
             <label className="task-editor__label" htmlFor="task-editor-status">Status</label>
             <select
               id="task-editor-status"
-              value={task.status}
+              value={heldStatus ?? task.status}
               aria-describedby="task-editor-status-hint"
-              onChange={(e) => onMove(e.target.value as BoardStatus)}
+              onChange={(e) => chooseStatus(e.target.value as BoardStatus)}
             >
               {/* A blocked task cannot leave To do: the same rule as the card and the board. */}
               {BOARD_COLUMNS.map((c) => (
@@ -235,7 +282,7 @@ export default function TaskEditorModal({
               ))}
             </select>
             <span className="task-editor__hint" id="task-editor-status-hint">
-              {blocked ? blockedMessage(task) : 'Applies right away.'}
+              {blocked ? blockedMessage(task) : heldStatus != null ? 'Applies when you save.' : 'Applies right away.'}
             </span>
           </div>
         )}
@@ -324,8 +371,10 @@ export default function TaskEditorModal({
               ? 'task-editor-points-hint task-editor-points-budget'
               : 'task-editor-points-hint'}
           />
-          {/* A task's points, not its story's, are what the burnup counts. */}
-          <span className="task-editor__hint" id="task-editor-points-hint">Used by the burnup</span>
+          {/* A task's points, not its story's, are what the burnup counts; on an hours board, its hours are. */}
+          <span className="task-editor__hint" id="task-editor-points-hint">
+            {hourly ? "Optional: the task's size for planning" : 'Used by the burnup'}
+          </span>
           {ceiling != null && (
             <span className="task-editor__hint" id="task-editor-points-budget">
               {ceiling > 0
@@ -340,6 +389,7 @@ export default function TaskEditorModal({
             <label className="task-editor__label" htmlFor="task-editor-estimate">Time estimate</label>
             <div className="task-editor__hours">
               <input
+                ref={hoursRef}
                 id="task-editor-estimate"
                 type="number"
                 inputMode="numeric"
@@ -348,8 +398,8 @@ export default function TaskEditorModal({
                 step={1}
                 value={hours}
                 placeholder="4"
-                aria-invalid={hoursInvalid || undefined}
-                aria-describedby="task-editor-estimate-hint"
+                aria-invalid={hoursInvalid || hoursMissing || undefined}
+                aria-describedby={hourly ? 'task-editor-estimate-hint task-editor-estimate-rule' : 'task-editor-estimate-hint'}
                 onChange={(e) => setHours(e.target.value)}
                 // Every keystroke, not only a value change: deleting unreadable text leaves the value
                 // at '' (no onChange), and the box must stop reading as invalid then.
@@ -360,6 +410,11 @@ export default function TaskEditorModal({
             <span className="task-editor__hint" id="task-editor-estimate-hint">
               {hoursInvalid ? 'Enter whole hours, 1 to 15.' : 'Whole hours, up to 15.'}
             </span>
+            {hourly && (
+              <span className="task-editor__hint" id="task-editor-estimate-rule">
+                Required to start the task · counts toward progress
+              </span>
+            )}
           </div>
 
           <div className="task-editor__field">
@@ -444,7 +499,7 @@ export default function TaskEditorModal({
             type="button"
             className="task-editor__submit"
             onClick={submit}
-            disabled={!title.trim() || prInvalid || hoursInvalid}
+            disabled={!title.trim() || prInvalid || hoursInvalid || hoursMissing}
             aria-busy={saving}
           >
             {saving && <Loader2 className="task-editor__spinner" size={14} aria-hidden="true" />}

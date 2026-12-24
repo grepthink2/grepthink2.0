@@ -52,7 +52,8 @@ another tool across, finished work included. Map stories to the class's existing
 finished ones too. Put each done story in the sprint whose dates contain its done day, and ask the
 student when the source doesn't say when work was finished. Ask for task estimates too: the burnup
 counts only points and hours, and estimating a task after the import doesn't change the days already
-charted. A large board can take several batches.
+charted. On a board whose progress_unit is hours, every task that is in progress or done needs its
+estimate_hours. A large board can take several batches.
 
 The connector only adds items. It never edits, moves or deletes what is on the board. An import
 rebuilds the burnup of each started sprint it adds to, and the chart says it includes imported work."""
@@ -119,9 +120,12 @@ yet, so for now give a new story its acceptance criteria in its description, aft
 Tasks are the concrete work to deliver it, each small enough for one person in at most
 {controller.HOURS_MAX} hours.
 - points: only values in allowed_points (the project's estimate_scale). A story's points should
-  equal the sum of its tasks' points. The burnup chart counts its tasks' points or hours, never a
-  story's, so give every story at least one task: a single card from another tool becomes a story
-  with one task carrying its points, hours and status.
+  equal the sum of its tasks' points. Progress and the burnup chart count tasks, never a story, so
+  give every story at least one task: a single card from another tool becomes a story with one task
+  carrying its points, hours and status.
+- progress_unit: what the board counts progress in. On hours, progress and the burnup count the
+  estimated hours of done tasks, and a task that is in progress or done needs estimate_hours. On
+  points, the burnup counts its tasks' points when every task has them, else hours.
 - estimate_hours: tasks only, a whole number in hours_range.
 - tags: tasks only, from tags.
 - assignee_id: a user_id from members. Where the plan doesn't say, spread the work across the team
@@ -159,7 +163,7 @@ approval of it; set confirmed=true only then. Calling it twice adds the items tw
 - stories[].sprint: a new sprint's ref, an existing sprint's id, or omitted for the backlog.
   A finished sprint takes stories only while import_window_open is true.
 - stories[].tasks[].status: todo (the default), in_progress or done. Anything but todo needs
-  import_window_open. Put each done story in the sprint whose dates contain its done day; a done
+  import_window_open, and estimate_hours on a board whose progress_unit is hours. Put each done story in the sprint whose dates contain its done day; a done
   task must sit in a sprint that has started.
 - stories[].tasks[].done_on: the day a done task was finished. Ask the student when the source
   doesn't say. Without one it takes its sprint's last day, or today if the sprint is still running.

@@ -124,6 +124,16 @@ def test_the_descriptions_give_the_numbers_the_controller_enforces(mcp_client):
     assert "course_code" not in tools["list_my_projects"]["description"]
 
 
+def test_the_descriptions_say_an_hours_board_needs_hours_on_work_under_way(mcp_client):
+    r = _rpc(mcp_client, "tools/list", token=_app_token())
+
+    tools = {t["name"]: t for t in r.json()["result"]["tools"]}
+    board = " ".join(tools["get_board_context"]["description"].split())
+    fill = " ".join(tools["fill_board"]["description"].split())
+    assert "a task that is in progress or done needs estimate_hours" in board
+    assert "and estimate_hours on a board whose progress_unit is hours" in fill
+
+
 def test_a_get_for_a_message_stream_is_refused(mcp_client):
     # The MCP app would answer a GET with a stream that never ends.
     r = mcp_client.get(

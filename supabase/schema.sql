@@ -2377,7 +2377,9 @@ CREATE TABLE IF NOT EXISTS "public"."projects" (
     "assigned_ta_id" "uuid",
     "final_review_at" timestamp with time zone,
     "estimate_scale" "text" DEFAULT 'fibonacci'::"text" NOT NULL,
-    CONSTRAINT "projects_estimate_scale_valid" CHECK (("estimate_scale" = ANY (ARRAY['linear'::"text", 'exponential'::"text", 'fibonacci'::"text"])))
+    "progress_unit" "text" DEFAULT 'points'::"text" NOT NULL,
+    CONSTRAINT "projects_estimate_scale_valid" CHECK (("estimate_scale" = ANY (ARRAY['linear'::"text", 'exponential'::"text", 'fibonacci'::"text"]))),
+    CONSTRAINT "projects_progress_unit_valid" CHECK (("progress_unit" = ANY (ARRAY['points'::"text", 'hours'::"text"])))
 );
 
 

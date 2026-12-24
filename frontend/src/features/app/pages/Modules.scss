@@ -28,6 +28,18 @@
   }
 }
 
+.modules .modules__tabs {
+  max-width: 360px;
+  margin-bottom: $spacing-lg;
+}
+
+@media (max-width: 768px) {
+  .modules .modules__tabs {
+    max-width: none;
+    margin-bottom: $spacing-md;
+  }
+}
+
 // ── Two-column layout ──────────────────────────────────────────
 // Stats width aligned with header right section (bell + 250px search + profile).
 $modules-stats-width: 345px;

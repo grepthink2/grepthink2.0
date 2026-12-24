@@ -107,6 +107,32 @@ describe('SprintPicker', () => {
     expect(meta('Sprint 2')).toHaveTextContent(/^Aug 24 – Sep 6 · 0\/2 tasks$/);
   });
 
+  it('counts hours on an hours board whatever unit the burnup is in, the bar filled by hours', async () => {
+    const sprints = [
+      makeSprint({
+        id: 'sp1', name: 'Sprint 1',
+        progress: { tasks_done: 1, tasks_total: 5, points_done: 3, points_total: 8, hours_done: 12, hours_total: 20 },
+      }),
+      makeSprint({
+        id: 'sp2', name: 'Sprint 2', starts_at: '2026-08-24', ends_at: '2026-09-06',
+        progress: { tasks_done: 1, tasks_total: 2, points_done: 0, points_total: 5, hours_done: 0, hours_total: 0 },
+      }),
+    ];
+    render(
+      <SprintPicker sprints={sprints} selectedId="sp1" onSelect={vi.fn()} unit="points" progressUnit="hours" />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Sprint: Sprint 1' }));
+
+    const first = row('Sprint 1');
+    expect(first.querySelector('.sprint-picker__meta')).toHaveTextContent(/^Aug 10 – Aug 23 · 1\/5 tasks · 12\/20 h$/);
+    expect(within(first).getByText('60%')).toBeInTheDocument();
+    expect(first.querySelector('.sprint-picker__bar-fill')).toHaveStyle({ width: '60%' });
+    // Nothing estimated: an empty bar, never the task count's.
+    const second = row('Sprint 2');
+    expect(second.querySelector('.sprint-picker__meta')).toHaveTextContent(/^Aug 24 – Sep 6 · 1\/2 tasks$/);
+    expect(second.querySelector('.sprint-picker__bar-fill')).toHaveStyle({ width: '0%' });
+  });
+
   it('lists a sprint by its dates alone when the board has no progress for it (an older backend)', async () => {
     render(<SprintPicker sprints={[makeSprint({ progress: undefined })]} selectedId="sp1" onSelect={vi.fn()} unit="points" />);
     await userEvent.click(screen.getByRole('button', { name: 'Sprint: Sprint 1' }));

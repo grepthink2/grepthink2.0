@@ -34,6 +34,7 @@ RELATIONS = {
     ("sprints", "project_documents"): ("id", "sprint_id", True),  # and the documents of each
     ("project_members", "projects"): ("project_id", "id", False),  # the access check's school
     ("tasks", "user_stories"): ("story_id", "id", False),  # a dependency's story key and sprint
+    ("tasks", "projects"): ("project_id", "id", False),  # the project's progress_unit
     ("user_stories", "tasks"): ("id", "story_id", True),  # the live burnup totals
     # Embedded on a move's insert: the mover's name and the task's story (for its sprint).
     ("task_moves", "profiles!task_moves_moved_by_fkey"): ("moved_by", "id", False),

@@ -284,8 +284,10 @@ $settings-close-size: 30px;
       border: none;
       padding: 10px $spacing-md;
 
+      // The group around it shows the focus.
       &:focus {
         outline: none;
+        box-shadow: none;
       }
     }
   }

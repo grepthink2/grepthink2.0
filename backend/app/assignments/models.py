@@ -3,10 +3,10 @@ Assignment request/response models
 """
 
 import datetime
-from typing import Literal
+from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class CreateAssignmentRequest(BaseModel):
@@ -61,6 +61,27 @@ class UpdateTSREntryRequest(BaseModel):
     scrum_master_tickets: str | None = None
     scrum_master_assessment: str | None = None
     scrum_master_notes: str | None = None
+
+
+class TextPair(BaseModel):
+    """Two different TSR answers, by their TSR ids. The ids are only looked up among the rows the
+    caller may read, never put in a query."""
+
+    a: str = Field(max_length=64)
+    b: str = Field(max_length=64)
+
+    @model_validator(mode="after")
+    def _two_answers(self) -> Self:
+        if self.a == self.b:
+            raise ValueError("a and b must be two different answers")
+        return self
+
+
+class CheckTextsRequest(BaseModel):
+    """Request model for the check of TSR answers that may come from one text."""
+
+    question: Literal["went_well", "to_improve"]
+    pairs: list[TextPair] = Field(min_length=1, max_length=40)
 
 
 class SubmitFeedbackRequest(BaseModel):

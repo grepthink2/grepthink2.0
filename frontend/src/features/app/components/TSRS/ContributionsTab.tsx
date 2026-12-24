@@ -1,23 +1,9 @@
 import React from 'react';
 import { PieChart, Pie, Cell } from 'recharts';
 import { AlertCircle } from 'lucide-react';
+import { CHART_COLORS } from './chartColors';
 import type { TeamMember, ContributionMap } from './tsrsTypes';
 import './ContributionsTab.scss';
-
-// Chart palette, one colour per member in turn: each is a token string, so the
-// slices (Recharts `Cell` fills, an SVG `fill`), the legend dots and the slider
-// thumbs (through --thumb-color) follow the theme. Nothing here parses the
-// colour in script. The sixth member, beside the first in the pie, takes the
-// context grey, which stands apart from green where a lighter green would not;
-// it is the line's grey, the one that keeps 3:1 on a dark card.
-const CHART_COLORS = [
-  'var(--gt-chart-1)',
-  'var(--gt-chart-2)',
-  'var(--gt-chart-4)',
-  'var(--gt-status-missing)',
-  'var(--gt-chart-3)',
-  'var(--gt-chart-context-line)',
-];
 
 interface ContributionsTabProps {
   members: TeamMember[];

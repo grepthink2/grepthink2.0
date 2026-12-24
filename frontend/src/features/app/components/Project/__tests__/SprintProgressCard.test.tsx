@@ -83,6 +83,36 @@ describe('SprintProgressCard', () => {
     expect(screen.getByRole('progressbar', { name: 'Tasks done' })).toHaveAttribute('aria-valuenow', '0');
   });
 
+  it('fills the bar by hours on an hours project', async () => {
+    getScrumSummary.mockResolvedValue({ ...activeSummary(), progress_unit: 'hours', hours_done: 4, hours_total: 10 });
+    render(card());
+
+    expect(await screen.findByText('Sprint 2')).toBeInTheDocument();
+    expect(countFor('Done')).toHaveTextContent(/^3$/);
+    const bar = screen.getByRole('progressbar', { name: 'Hours done' });
+    expect(bar).toHaveAttribute('aria-valuenow', '40');
+    expect(bar).toHaveAttribute('aria-valuetext', '4 of 10 hours');
+    expect(screen.queryByText('No estimates yet')).not.toBeInTheDocument();
+  });
+
+  it('shows an empty bar and says so when nothing in an hours sprint is estimated', async () => {
+    getScrumSummary.mockResolvedValue(makeSummary({
+      counts: { todo: 2, in_progress: 0, done: 0 }, progress_unit: 'hours', hours_done: 0, hours_total: 0,
+    }));
+    render(card());
+
+    expect(await screen.findByText('No estimates yet')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Hours done' })).toHaveAttribute('aria-valuenow', '0');
+  });
+
+  it('counts tasks for a summary without a progress unit (an older backend)', async () => {
+    getScrumSummary.mockResolvedValue({ ...activeSummary(), hours_done: 4, hours_total: 10 });
+    render(card());
+
+    expect(await screen.findByText('Sprint 2')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Tasks done' })).toHaveAttribute('aria-valuenow', '50');
+  });
+
   it('says when the project has no sprints yet, and still links to the board', async () => {
     getScrumSummary.mockResolvedValue(makeSummary({ sprint: null, counts: { todo: 0, in_progress: 0, done: 0 } }));
     render(card());

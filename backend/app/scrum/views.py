@@ -98,6 +98,9 @@ def get_summary(project_id: str, user_id: str = Depends(require_user)) -> BoardS
         backlog_stories=summary["backlog_stories"],
         story_count=summary["story_count"],
         connector_ready=mcp_endpoint.ready,
+        progress_unit=summary["progress_unit"],
+        hours_done=summary["hours_done"],
+        hours_total=summary["hours_total"],
     )
 
 

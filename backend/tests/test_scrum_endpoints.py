@@ -197,6 +197,33 @@ def test_a_blocked_move_answers_409_with_its_code(monkeypatch, client):
     assert db.rows("task_moves") == []
 
 
+@pytest.mark.parametrize(
+    ("method", "url", "body", "status"),
+    [
+        ("post", "/api/scrum/tasks/t1/move", {"to_status": "in_progress"}, "todo"),
+        ("patch", "/api/scrum/tasks/t1", {"estimate_hours": None}, "in_progress"),
+    ],
+)
+def test_a_task_without_hours_outside_todo_answers_409_with_its_code(
+    monkeypatch, client, method, url, body, status
+):
+    """On a project that counts progress in hours, a move out of To do without an estimate, and
+    clearing the estimate of a task under way, are refused the same way."""
+    hours = None if method == "post" else 4
+    task = {"story_id": "st1", "project_id": PID, "title": "t", "reporter_id": UID, "tags": []}
+    db = scrum_db(
+        monkeypatch,
+        user_stories=[{"id": "st1", "project_id": PID, "key": "US-1", "sprint_id": None}],
+        tasks=[{**task, "id": "t1", "key": "GT-1", "status": status, "estimate_hours": hours}],
+    )
+    next(p for p in db.rows("projects") if p["id"] == PID)["progress_unit"] = "hours"
+    res = getattr(client, method)(url, headers=header_for("tony@ucsc.edu", sub=UID), json=body)
+    assert res.status_code == 409
+    assert res.json() == {"detail": controller.TASK_NEEDS_HOURS, "code": "task_needs_hours"}
+    assert db.rows("tasks")[0]["status"] == status
+    assert db.rows("tasks")[0]["estimate_hours"] == hours
+
+
 def test_delete_story_route_answers_204(monkeypatch, client):
     db = scrum_db(
         monkeypatch,

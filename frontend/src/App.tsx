@@ -32,14 +32,11 @@ const Assignments = lazy(() => import('@features/app/pages/Assignments'));
 const Messages = lazy(() => import('@features/messages/pages/Messages'));
 const Projects = lazy(() => import('@features/app/pages/Projects'));
 const Roster = lazy(() => import('@features/app/pages/Roster'));
-// TAReview shares the same heavy TSRS/TSRView subtree as TSRViewPage below
-// (both statically import '@features/app/components/TSRS/TSRView'); lazily
-// loading only one of them would leave that subtree in the main chunk via
-// the other, so both move together.
+// TAReview and Modules share the TSR viewer (components/TSRS/viewer, which both import statically):
+// loading only one of them lazily would leave it in the main chunk via the other.
 const TAReview = lazy(() => import('@features/app/pages/TAReview'));
 const FinalReviews = lazy(() => import('@features/app/pages/FinalReviews'));
 const FinalReviewDetail = lazy(() => import('@features/app/pages/FinalReviewDetail'));
-const TSRViewPage = lazy(() => import('@features/app/pages/TSRViewPage'));
 const FeedbackViewPage = lazy(() => import('@features/app/pages/FeedbackViewPage'));
 const ProjectDetails = lazy(() => import('@features/app/pages/ProjectDetails'));
 const ScrumBoardPage = lazy(() => import('@features/scrum/pages/ScrumBoardPage'));
@@ -139,8 +136,9 @@ function App() {
               <Route path="analytics" element={<AnalyticsPage />} />
               <Route path="people/:userId" element={<PersonPage />} />
               <Route path="roster" element={<Roster />} />
+              {/* One page, so going from all TSRs to one and back keeps what it holds. */}
               <Route path="modules" element={<Modules />} />
-              <Route path="modules/tsr/:assignmentId" element={<TSRViewPage />} />
+              <Route path="modules/tsr/:assignmentId" element={<Modules />} />
               <Route path="modules/feedback/:assignmentId" element={<FeedbackViewPage />} />
               <Route path="ta-management" element={<TAManagement />} />
               <Route path="ta-meetings" element={<TAMeetings />} />

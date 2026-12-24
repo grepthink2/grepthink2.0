@@ -233,6 +233,21 @@ describe('TaskEditorModal', () => {
     expect(box).toHaveAttribute('step', '1');
   });
 
+  it('says on an hours board that the hours count and the points are for planning', () => {
+    render(<TaskEditorModal {...props({ points: null })} progressUnit="hours" />);
+    expect(screen.getByRole('radiogroup', { name: 'Points' }))
+      .toHaveAccessibleDescription("Optional: the task's size for planning");
+    expect(screen.queryByText('Used by the burnup')).toBeNull();
+    expect(screen.getByLabelText('Time estimate'))
+      .toHaveAccessibleDescription('Whole hours, up to 15. Required to start the task · counts toward progress');
+  });
+
+  it('keeps the burnup hint and adds nothing to the hours box on a points board', () => {
+    render(<TaskEditorModal {...props({ points: null })} progressUnit="points" />);
+    expect(screen.getByRole('radiogroup', { name: 'Points' })).toHaveAccessibleDescription('Used by the burnup');
+    expect(screen.queryByText('Required to start the task · counts toward progress')).toBeNull();
+  });
+
   it('does not clear the hours when the browser cannot read the box (Firefox and Safari read "4h" as empty)', () => {
     const p = props();
     const onSave = vi.fn();
@@ -371,6 +386,86 @@ describe('TaskEditorModal', () => {
     await userEvent.selectOptions(status, 'done');
     expect(onMove).toHaveBeenCalledWith('done');
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  describe('on an hours board, a task without hours', () => {
+    const ALERT = 'Estimate this task before it starts';
+    const unestimated = () => makeTask({ id: 'a', key: 'T-1', status: 'todo', estimate_hours: null });
+
+    it('does not apply a status at once: it holds it, marks the hours and focuses them', async () => {
+      const onMove = vi.fn();
+      render(
+        <TaskEditorModal
+          {...props()} task={unestimated()} onSave={vi.fn()} onMove={onMove} onSaveAndMove={vi.fn()}
+          progressUnit="hours"
+        />,
+      );
+      expect(screen.queryByText(ALERT)).toBeNull();
+      await userEvent.selectOptions(screen.getByLabelText('Status'), 'in_progress');
+
+      expect(onMove).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Status')).toHaveValue('in_progress');
+      expect(screen.getByRole('status')).toHaveTextContent(ALERT);
+      const box = screen.getByLabelText('Time estimate');
+      expect(box).toHaveAttribute('aria-invalid', 'true');
+      expect(box).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Save task' })).toBeDisabled();
+    });
+
+    it('opens on the status chosen with the hours focused, and saves the hours with the move', async () => {
+      const onSave = vi.fn();
+      const onSaveAndMove = vi.fn();
+      render(
+        <TaskEditorModal
+          {...props()} task={unestimated()} onSave={onSave} onMove={vi.fn()} onSaveAndMove={onSaveAndMove}
+          progressUnit="hours" startIn="done"
+        />,
+      );
+      expect(screen.getByLabelText('Status')).toHaveValue('done');
+      expect(screen.getByText(ALERT)).toBeInTheDocument();
+      const box = screen.getByLabelText('Time estimate');
+      expect(box).toHaveFocus();
+
+      await userEvent.type(box, '3');
+      expect(box).not.toHaveAttribute('aria-invalid');
+      await userEvent.click(screen.getByRole('button', { name: 'Save task' }));
+      expect(onSave).not.toHaveBeenCalled();
+      expect(onSaveAndMove).toHaveBeenCalledWith(expect.objectContaining({ estimate_hours: 3 }), 'done');
+    });
+
+    it('lets the choice go back to its column, which saves as an ordinary edit', async () => {
+      const onSave = vi.fn();
+      render(
+        <TaskEditorModal
+          {...props()} task={unestimated()} onSave={onSave} onMove={vi.fn()} onSaveAndMove={vi.fn()}
+          progressUnit="hours" startIn="in_progress"
+        />,
+      );
+      await userEvent.selectOptions(screen.getByLabelText('Status'), 'todo');
+      expect(screen.queryByText(ALERT)).toBeNull();
+      expect(screen.getByLabelText('Time estimate')).not.toHaveAttribute('aria-invalid');
+      await userEvent.click(screen.getByRole('button', { name: 'Save task' }));
+      expect(onSave).toHaveBeenCalledOnce();
+    });
+
+    it('applies a status at once on a points board', async () => {
+      const onMove = vi.fn();
+      render(<TaskEditorModal {...props()} task={unestimated()} onSave={vi.fn()} onMove={onMove} progressUnit="points" />);
+      await userEvent.selectOptions(screen.getByLabelText('Status'), 'in_progress');
+      expect(onMove).toHaveBeenCalledWith('in_progress');
+    });
+
+    it('applies a status at once for an estimated task', async () => {
+      const onMove = vi.fn();
+      render(
+        <TaskEditorModal
+          {...props()} task={makeTask({ id: 'a', key: 'T-1', estimate_hours: 2 })} onSave={vi.fn()} onMove={onMove}
+          progressUnit="hours"
+        />,
+      );
+      await userEvent.selectOptions(screen.getByLabelText('Status'), 'done');
+      expect(onMove).toHaveBeenCalledWith('done');
+    });
   });
 
   it('has no status select when the page cannot move the task', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findProject, INSTITUTIONS, PROJECTS, projectsFor, TAGLINE_MAX } from '../showcase.config';
+import { findProject, HIGHLIGHT_MAX, INSTITUTIONS, PROJECTS, projectsFor, TAGLINE_MAX } from '../showcase.config';
 
 describe('showcase config', () => {
   it('has unique, URL-safe slugs', () => {
@@ -34,6 +34,12 @@ describe('showcase config', () => {
     PROJECTS.forEach((p) => expect(Boolean(p.sponsor)).toBe(p.kind === 'sponsored'));
   });
 
+  it('gives every sponsored record its own logo and no student one a logo', () => {
+    PROJECTS.forEach((p) => expect(Boolean(p.sponsorLogo)).toBe(p.kind === 'sponsored'));
+    const logos = PROJECTS.flatMap((p) => (p.sponsorLogo ? [p.sponsorLogo] : []));
+    expect(new Set(logos).size).toBe(logos.length);
+  });
+
   it('ties every record to a configured institution', () => {
     const ids = INSTITUTIONS.map((i) => i.id);
     PROJECTS.forEach((p) => expect(ids).toContain(p.institution));
@@ -49,6 +55,16 @@ describe('showcase config', () => {
     ]);
     expect(projectsFor('ucsc', 'student').map((p) => p.slug)).toEqual(['dawlab']);
     expect(projectsFor('nowhere', 'sponsored')).toEqual([]);
+  });
+
+  it('keeps every highlight short, and on sponsored records only', () => {
+    const withLine = PROJECTS.filter((p) => p.highlight !== undefined);
+    expect(withLine.map((p) => p.slug)).toEqual(['attack-of-the-llms', 'experiment-visualization-tool', 'dell-lcbot']);
+    for (const p of withLine) {
+      expect(p.kind).toBe('sponsored');
+      expect(p.highlight!.trim().length).toBeGreaterThan(0);
+      expect(p.highlight!.length).toBeLessThanOrEqual(HIGHLIGHT_MAX);
+    }
   });
 
   it('finds a project by slug', () => {

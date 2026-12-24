@@ -2,7 +2,7 @@ import { Maximize2 } from 'lucide-react';
 import type { ApiScrumStory } from '@/lib/api';
 import type { MemberMap, StoryOrderControl } from '../scrumTypes';
 import { personOf, UNKNOWN_PERSON } from '../scrumTypes';
-import { storyHours, storyRollup } from '../utils/rollups';
+import { storyHours, storyProgressLabel, storyRollup, type ProgressUnit } from '../utils/rollups';
 import { EstimateChip, PointsChip, UserPair } from './Chips';
 import StoryOrderButtons from './StoryOrderButtons';
 
@@ -17,6 +17,8 @@ interface Props {
   onOpen?: () => void;
   /** Move up and Move down beside the card, for a team member: siblings too, for the same reason. */
   order?: StoryOrderControl;
+  /** What the board counts progress in: the label and the bar follow it. @default 'points' */
+  progressUnit?: ProgressUnit;
 }
 
 /**
@@ -28,9 +30,9 @@ interface Props {
  * what now opens the task itself instead.
  */
 export default function StoryCard({
-  story, members, active = false, onSelect, onOpen, order,
+  story, members, active = false, onSelect, onOpen, order, progressUnit = 'points',
 }: Props) {
-  const { tasksDone, tasksTotal, pointsDone, points, percent } = storyRollup(story);
+  const rollup = storyRollup(story, progressUnit);
   const hours = storyHours(story);
   const reporter = personOf(members, story.reporter_id, UNKNOWN_PERSON);
   const assignee = personOf(members, story.assignee_id);
@@ -52,12 +54,12 @@ export default function StoryCard({
       <span className="gt-story__foot">
         <UserPair reporter={reporter} assignee={assignee} />
         <span className="gt-story__rollup">
-          {tasksDone}/{tasksTotal} tasks{points ? ` · ${pointsDone}/${points} pts` : ''}
+          {storyProgressLabel(rollup, progressUnit)}
         </span>
       </span>
 
       <span className="gt-story__bar" aria-hidden="true">
-        <span className="gt-story__bar-fill" style={{ width: `${percent}%` }} />
+        <span className="gt-story__bar-fill" style={{ width: `${rollup.percent}%` }} />
       </span>
     </button>
   );

@@ -34,6 +34,8 @@ export interface ScheduleRow {
   isTbd: boolean;
   isAllDay: boolean;
   staff: boolean;
+  /** Offer "Mark attendance": a live or past TA meeting, for staff who aren't just a member of the team. */
+  marksAttendance: boolean;
   title: string;
   /** The title already names the kind, so the context line has no kind eyebrow. */
   kindInTitle: boolean;
@@ -49,7 +51,7 @@ export interface ScheduleRow {
   parts: MetaPart[];
   /** Host (with a role) and reviewers (Meeting TA / Review TA). */
   people: SchedulePerson[];
-  /** A student's own status on a past TA meeting. */
+  /** A member's own status on a past TA meeting. */
   attendanceBadge: BadgeStatus | null;
 }
 
@@ -68,6 +70,7 @@ export function scheduleRow(item: ScheduleItemData, { lens, now, zone, schoolZon
   const isTbd = status === 'tbd';
   const isAllDay = !!item.allDay && !isTbd;
   const staff = lens !== 'student';
+  const hasBegun = status === 'live' || status === 'past';
   const title = item.title || meta.label;
 
   const startFull = fmtTime(item.startsAt, zone);
@@ -105,6 +108,8 @@ export function scheduleRow(item: ScheduleItemData, { lens, now, zone, schoolZon
     isTbd,
     isAllDay,
     staff,
+    // A TA who is only a member of the team gets their own status (a string), and doesn't run the meeting.
+    marksAttendance: staff && item.kind === 'ta_meeting' && hasBegun && typeof item.attendance !== 'string',
     title,
     kindInTitle: title.toLowerCase().includes(meta.label.toLowerCase()),
     countdown: item.kind === 'final_review' && status === 'upcoming' ? countdown(item, now, zone) : null,

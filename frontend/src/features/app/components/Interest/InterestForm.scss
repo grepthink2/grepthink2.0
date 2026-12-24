@@ -196,7 +196,7 @@
   cursor: text;
   @include gt-transition(border-color, box-shadow);
 
-  &:hover:not(.if-slot__trigger--disabled) { border-color: var(--gt-border-strong); }
+  &:hover:not(.if-slot__trigger--disabled, :focus-within) { border-color: var(--gt-border-strong); }
 
   &--open {
     border-color: var(--gt-border);
@@ -204,6 +204,8 @@
     border-bottom-right-radius: 0;
     box-shadow: none;
   }
+
+  &:focus-within { border-color: var(--gt-primary); }
 
   &--disabled {
     background: var(--gt-canvas);
@@ -220,6 +222,7 @@
   color: var(--gt-text-primary);
   outline: none;
 
+  &:focus { box-shadow: none; } // focus opens the list, and the box around the field turns green
   &::placeholder { color: var(--gt-text-tertiary); }
   &:disabled { cursor: not-allowed; color: var(--gt-text-tertiary); }
 }
@@ -376,7 +379,8 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   overflow: visible;
   min-width: 0;
 
-  .if-slot--filled & {
+  .if-slot--filled &,
+  &:has(.if-slot__search:focus) {
     border-color: var(--gt-primary);
   }
 }

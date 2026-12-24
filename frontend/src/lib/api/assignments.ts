@@ -7,9 +7,13 @@ import type {
   ApiFeedbackOverview,
   ApiFeedbackSubmission,
   ApiMySubmissions,
-  ApiTsrOverviewProject,
+  ApiTeamTsrs,
+  ApiTsrOverview,
+  ApiTsrTextCheck,
   CreateAssignmentPayload,
   SubmitFeedbackPayload,
+  TsrQuestion,
+  TsrTextPair,
   UpdateAssignmentPayload,
   UpdateAssignmentTsrPayload,
 } from './types';
@@ -75,14 +79,33 @@ export const assignmentsApi = {
     return apiRequest<{ tsrs: ApiAssignmentTsrEntry[] }>(`/api/assignments/${assignmentId}/tsrs`);
   },
 
-  /** Instructor: all TSR responses for an assignment (GET /api/assignments/:id/tsr-overview) */
+  /**
+   * One TSR's responses, every team the caller may read (GET /api/assignments/:id/tsr-overview):
+   * all of them for the class instructor, a TA's own teams for a TA.
+   */
   getAssignmentTsrOverview: async (assignmentId: string) => {
-    return apiRequest<{
-      assignment: ApiAssignment;
-      projects: ApiTsrOverviewProject[];
-      entries: ApiAssignmentTsrEntry[];
-      non_submitters_by_project: Record<string, { id: string; name: string }[]>;
-    }>(`/api/assignments/${assignmentId}/tsr-overview`);
+    return apiRequest<ApiTsrOverview>(`/api/assignments/${assignmentId}/tsr-overview`);
+  },
+
+  /**
+   * One team's TSRs, newest due date first (GET /api/projects/:id/tsrs): the class instructor, or
+   * the team's meeting TA. The TSRs that have opened, and any other the team has answers for.
+   */
+  getTeamTsrs: async (projectId: string) => {
+    return apiRequest<ApiTeamTsrs>(`/api/projects/${projectId}/tsrs`);
+  },
+
+  /**
+   * How likely each pair of answers to a question comes from one text
+   * (POST /api/assignments/:id/tsr-text-checks), 1 to 40 pairs of TSR ids, each of one team and
+   * about one person. For whoever may read the answers. A pair without an answer is left out, and
+   * `checks` is empty while the check is switched off (`text_checks: false` in the two reads above).
+   */
+  checkTsrTexts: async (assignmentId: string, question: TsrQuestion, pairs: TsrTextPair[]) => {
+    return apiRequest<{ checks: ApiTsrTextCheck[] }>(`/api/assignments/${assignmentId}/tsr-text-checks`, {
+      method: 'POST',
+      body: JSON.stringify({ question, pairs }),
+    });
   },
 
   /** Update one TSR row linked to an assignment (PATCH /api/assignments/:id/tsrs/:tsrId) */

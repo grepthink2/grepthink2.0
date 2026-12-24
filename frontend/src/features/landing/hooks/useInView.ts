@@ -3,8 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 export interface InViewState {
   /** Latches true the first time the element enters the watched area. */
   seen: boolean;
-  /** Whether the element is in the watched area right now. */
-  visible: boolean;
 }
 
 /** The upper 80% of the viewport: a band counts as seen once it rises past the bottom fifth. */
@@ -19,37 +17,27 @@ function startsSeen(): boolean {
 }
 
 /**
- * Watches one element for the landing page's scroll effects. `seen` drives the one-time reveal
- * and each band's moment; `visible` pauses the floating cards while they are off screen. With
- * reduced motion, or without IntersectionObserver, `seen` is true from the first render, so the
- * final frame shows straight away. A root margin, not a visibility ratio, decides "seen", so a
- * band taller than the viewport still triggers.
+ * Watches one element for the landing page's one-time reveal, and stops watching once it has been seen.
+ * With reduced motion, or without IntersectionObserver, `seen` is true from the first render, so the
+ * final frame shows straight away. A root margin, not a visibility ratio, decides "seen", so a band
+ * taller than the viewport still triggers.
  */
 export function useInView<T extends Element>() {
   const ref = useRef<T>(null);
-  const [state, setState] = useState<InViewState>(() => {
-    const seen = startsSeen();
-    return { seen, visible: seen };
-  });
+  const [seen, setSeen] = useState(startsSeen);
 
   useEffect(() => {
     const element = ref.current;
-    if (!element || typeof globalThis.IntersectionObserver === 'undefined') return;
+    if (seen || !element) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        const entry = entries[entries.length - 1];
-        if (!entry) return;
-        const visible = entry.isIntersecting;
-        setState((prev) => {
-          const seen = prev.seen || visible;
-          return seen === prev.seen && visible === prev.visible ? prev : { seen, visible };
-        });
+        if (entries.some((entry) => entry.isIntersecting)) setSeen(true);
       },
       { rootMargin: WATCHED_AREA },
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [seen]);
 
-  return [ref, state] as const;
+  return [ref, { seen } satisfies InViewState] as const;
 }

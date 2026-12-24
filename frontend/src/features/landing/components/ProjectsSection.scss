@@ -1,0 +1,137 @@
+@use '@styles/index.scss' as *;
+@use '@features/landing/landing-tokens' as *;
+
+.projects-section {
+  padding: $mkt-band-pad-y $spacing-lg;
+  background: $white;
+  font-family: $primary-font;
+  text-align: center;
+
+  &__inner {
+    max-width: $mkt-band-max;
+    margin: 0 auto;
+  }
+
+  &__eyebrow {
+    display: inline-block;
+    margin: 0 0 18px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    background: $mkt-eyebrow-bg;
+    color: $mkt-eyebrow-text;
+    font-size: $font-size-sm;
+    font-weight: $font-weight-semibold;
+    letter-spacing: $mkt-tracking-caps;
+    text-transform: uppercase;
+  }
+
+  &__title {
+    margin: 0 0 16px;
+    font-size: $mkt-band-heading;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: $mkt-tracking-display;
+    color: $mkt-ink;
+  }
+
+  &__accent {
+    background: $mkt-accent-gradient;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  &__lead {
+    max-width: 560px;
+    margin: 0 auto 40px;
+    font-size: $mkt-band-lead;
+    line-height: 1.65;
+    color: $mkt-slate;
+  }
+
+  // The cards' height once they load, so nothing below jumps. One column below 768px, three from there.
+  &__cards {
+    min-height: 1360px;
+    text-align: left;
+
+    @media (min-width: 480px) {
+      min-height: 1454px;
+    }
+
+    @media (min-width: 768px) {
+      min-height: 452px;
+    }
+  }
+
+  &__grid {
+    display: grid;
+    gap: $spacing-lg;
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 0;
+    list-style: none;
+
+    @media (min-width: 768px) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      max-width: none;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: $spacing-md $spacing-lg;
+    margin-top: 40px;
+  }
+
+  &__primary,
+  &__secondary {
+    font-size: $font-size-large;
+    font-weight: $font-weight-semibold;
+    text-decoration: none;
+
+    &:focus-visible {
+      border-radius: 10px;
+    }
+  }
+
+  &__primary {
+    padding: 12px 26px;
+    border-radius: 10px;
+    background: $primary-color;
+    color: $white;
+    transition: background $transition-fast;
+
+    &:hover {
+      background: $primary-hover;
+      color: $white;
+    }
+  }
+
+  &__secondary {
+    color: $mkt-band-link;
+
+    span {
+      display: inline-block;
+      transition: transform $transition-fast;
+    }
+
+    &:hover span {
+      transform: translateX(4px);
+    }
+  }
+
+  &__note {
+    margin: 28px 0 0;
+    font-size: $font-size-sm;
+    color: $text-tertiary;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .projects-section__secondary span {
+    transition: none;
+  }
+}

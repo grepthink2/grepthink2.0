@@ -30,8 +30,19 @@ export function PointsChip({ points, size = 'md', missing = false }: {
   );
 }
 
-/** Time-estimate chip — clock glyph + hours ("6h"; a story's is the sum of its tasks'). */
-export function EstimateChip({ estimate }: { estimate: string }) {
+/**
+ * Time-estimate chip — clock glyph + hours ("6h"; a story's is the sum of its tasks'). `missing` draws a
+ * task without hours on a board that counts them as a faint dashed "– h", named as the dashed points
+ * chip is (an img role, no `title`).
+ */
+export function EstimateChip({ estimate, missing = false }: { estimate?: string; missing?: boolean }) {
+  if (missing) {
+    return (
+      <span className="gt-estimate gt-estimate--missing" role="img" aria-label="No hours estimate">
+        – h
+      </span>
+    );
+  }
   return (
     <span className="gt-estimate" title="Time estimate">
       <Clock size={11} aria-hidden="true" />

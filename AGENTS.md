@@ -257,6 +257,8 @@ Use these words in code, copy, comments and the agent catalog:
 - **TA meeting** (weekly, `kind = 'ta_meeting'`) and **team meeting** (one-off,
   `kind = 'team_meeting'`, scheduled by the team's Product Owner).
 - **Product Owner** in prose and copy; `product owner` is the stored `project_members.role` value.
+- **Went well** and **To improve**: a TSR's two written answers. The API and the `TSRs` columns call
+  them `positive_feedback` and `constructive_feedback`. **Contribution** is the percentage only.
 - **Late window**: the class-wide `accept_until` after a deadline, opened by the instructor or a TA
   with `class_enrollments.can_extend_deadlines` (`PUT /api/assignments/{id}/late-window`). Never
   "extension": that word is kept for a per-student grant, which does not exist.
@@ -293,7 +295,7 @@ Routers are registered in `app/main.py` under these prefixes: `/api` (auth: `log
 `/api/issues` (public issue form → GitHub issue), `/api/notifications`, `/api/tas`, `/api/stats`, `/api/analytics` (scope, dashboard), `/api/email`
 (outbox dispatch, Maileroo webhook, unsubscribe, email preferences), `/api/scrum` +
 `/api/projects/{id}/scrum` (scrum board), `/api/projects/{project_id}/meetings` (a team's one-off
-meetings), `/api/search` (`index`), `/api/schedule` (a caller's items in one class for a range), `/api/classes/{class_id}/office-hours` and `/api/office-hours/{id}` (office hours and their cancelled dates), `/api/calendar/feed` (the caller's calendar subscription link: show, create or reset, turn off), `/api/projects/{project_id}/documents`,
+meetings), `/api/projects/{project_id}/tsrs` (one team's TSRs, for staff; `app/assignments`), `/api/search` (`index`), `/api/schedule` (a caller's items in one class for a range), `/api/classes/{class_id}/office-hours` and `/api/office-hours/{id}` (office hours and their cancelled dates), `/api/calendar/feed` (the caller's calendar subscription link: show, create or reset, turn off), `/api/projects/{project_id}/documents`,
 `/api/documents` and `/api/classes/{class_id}/documents` (a team's project documents), `/api/projects/{project_id}/discord`
 and `/api/discord/connections` (a team's Discord channel), `/api/mcp` (the MCP connector's consent
 page answers and the caller's connected apps, Settings → Connected apps), plus attendance routes

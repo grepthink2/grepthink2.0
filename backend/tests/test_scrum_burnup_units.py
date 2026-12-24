@@ -254,6 +254,43 @@ def test_choosing_a_unit_costs_no_round_trip(monkeypatch, client):
     assert default <= 13
 
 
+def _track_in(db, unit: str) -> None:
+    next(p for p in db.rows("projects") if p["id"] == PID)["progress_unit"] = unit
+
+
+def test_a_board_that_tracks_hours_opens_the_burnup_in_hours(monkeypatch, client):
+    db = _seed(monkeypatch, t2_points=5)  # every task has points: a points board opens in points
+    _track_in(db, "hours")
+    body = _board(client).json()
+    assert body["project"]["progress_unit"] == "hours"
+    chart = body["burnup"]
+    assert (chart["unit"], chart["units_available"]) == ("hours", ["points", "hours"])
+    assert _last(chart["sprint"]) == (10, 4)
+    points = _board(client, "?unit=points").json()["burnup"]  # points stay the toggle
+    assert (points["unit"], _last(points["sprint"])) == ("points", (8, 3))
+
+
+@pytest.mark.parametrize("stored", ["points", None])  # None: a row from before the column
+def test_a_board_that_tracks_points_is_unchanged(monkeypatch, client, stored):
+    db = _seed(monkeypatch, t2_points=5)
+    if stored:
+        _track_in(db, stored)
+    body = _board(client).json()
+    assert body["project"]["progress_unit"] == "points"
+    assert body["burnup"]["unit"] == "points"
+
+
+def test_the_progress_unit_costs_no_round_trip(monkeypatch, client):
+    db = _seed(monkeypatch, t2_points=5)
+    db.reset_counter()
+    _board(client)
+    points = db.executes
+    _track_in(db, "hours")
+    db.reset_counter()
+    _board(client)
+    assert db.executes == points
+
+
 # -------------------------------------------------------------------- helpers ----
 
 
@@ -305,6 +342,8 @@ def test_points_are_available_only_when_every_task_has_them(points, available):
     totals = controller._totals([{"tasks": tasks}], [])
     assert burnup.units_available(totals) == available
     assert burnup.default_unit(totals) == available[0]  # points when available, else hours
+    assert burnup.default_unit(totals, "points") == available[0]
+    assert burnup.default_unit(totals, "hours") == "hours"  # an hours board opens in hours
 
 
 def test_sprint_progress_reports_both_units():

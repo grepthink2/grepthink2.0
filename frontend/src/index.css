@@ -71,6 +71,9 @@ button {
    zero-specificity :where()) can't paint a second ring on top of the
    box-shadow one. Components opt out by setting their own box-shadow
    (e.g. `inset var(--gt-focus-ring-tight)` in overflow-clipped contexts).
+   A borderless field inside a box of its own opts out too, or this ring draws a
+   blue square around it on every click: `box-shadow: none` on the field's
+   `:focus` (`outline: none` does not do it), and `:focus-within` on the box.
    The 2px transparent outline renders identically to none normally, but under
    forced-colors/WHCM (which strips box-shadows) it repaints in a system color,
    keeping every control's focus indicated there. */

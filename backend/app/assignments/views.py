@@ -1,13 +1,18 @@
 """
 Assignment views — parameter handling and HTTP responses
+
+The check of TSR answers is limited per signed-in user (``_assignments_rate_key``): once switched
+on, each request can make up to 40 calls to Cloudflare.
 """
 
 from uuid import UUID
 
-from fastapi import Depends, Query
+from fastapi import Depends, Query, Request
+from slowapi.util import get_remote_address
 
 from app.assignments import controller
 from app.assignments.models import (
+    CheckTextsRequest,
     CreateAssignmentRequest,
     SetLateWindowRequest,
     SubmitFeedbackRequest,
@@ -15,6 +20,20 @@ from app.assignments.models import (
     UpdateTSREntryRequest,
 )
 from app.dependencies import require_user
+from app.limiter import limiter
+
+
+def _caller(request: Request, user_id: str = Depends(require_user)) -> str:
+    """The signed-in user, also kept on the request as its rate-limit key."""
+    request.state.assignments_rate_key = user_id
+    return user_id
+
+
+def _assignments_rate_key(request: Request) -> str:
+    """A limited request's bucket: the signed-in user's own. On Vercel every request arrives from the
+    proxy's address, so a limit keyed by address would be one bucket for everybody; the address is only
+    a fallback (the limit is checked after ``_caller`` has run)."""
+    return getattr(request.state, "assignments_rate_key", None) or get_remote_address(request)
 
 
 def create_assignment(
@@ -115,6 +134,31 @@ def get_tsr_overview(
         assignment_id=assignment_id,
     )
     return overview
+
+
+def get_team_tsrs(
+    project_id: UUID,
+    user_id: str = Depends(require_user),
+):
+    """One team's TSRs, newest first (class instructor, or a TA for their teams)."""
+    return controller.get_team_tsrs(user_id=user_id, project_id=project_id)
+
+
+@limiter.limit("30/minute", key_func=_assignments_rate_key)
+def check_tsr_texts(
+    request: Request,
+    assignment_id: UUID,
+    data: CheckTextsRequest,
+    user_id: str = Depends(_caller),
+):
+    """How likely each pair of answers comes from one text; no checks while that is switched off."""
+    checks = controller.check_tsr_texts(
+        user_id=user_id,
+        assignment_id=assignment_id,
+        question=data.question,
+        pairs=[(pair.a, pair.b) for pair in data.pairs],
+    )
+    return {"checks": checks}
 
 
 def get_tsrs_about_user(

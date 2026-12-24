@@ -22,8 +22,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   a list. A table row that opens something carries a link or button in its first cell (Table's
   `rowHref` / `onRowClick`), never `<tr onClick>`. A status pill names its status
   (`<Badge status="attendance.late" />`), never a colour: `components/Badge/badgeStatus.ts` maps it. Avatars
-  take their colour from the one palette and hash in `components/Avatar/avatarHelpers.ts`
-  (`lib/avatarColors.ts` is the landing page's hex copy). A person's name that leads to their page
+  take their colour from the one palette and hash in `components/Avatar/avatarHelpers.ts`.
+  A person's name that leads to their page
   (`/app/people/<id>`) is a PersonLink; its hover card shows only what the row already holds, and never
   fetches. A field's `maxLength` is a soft
   limit: the text past it is kept and flagged, so the form's own validation must refuse it. The dialogs
@@ -66,6 +66,10 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   same values in their own stylesheets. The bell's panel (`features/notifications/`) is a lazy chunk, a
   non-modal dialog in the kit's Popover, and a sheet under the header on phones; its rows' keyboard and
   focus rules are in `NotificationsPanel.tsx`.
+- **A borderless field drops the global focus ring.** `index.css` draws the ring as a `box-shadow`, and a
+  text field matches `:focus-visible` on a click too, so a field with no border of its own gets a blue
+  square around it. Set `box-shadow: none` on the field's `:focus` (`outline: none` does nothing here), and
+  show the focus on the box around it with `:focus-within`, as `components/Input/Input.scss` does.
 - **Links from emails open from a fresh sign-in.** `ProtectedRoute` sends a signed-out reader through
   `/login` and back, its query string and hash included (a password login only: a Google sign-in
   lands on Home, since `lib/returnTo.ts` remembers only the consent page). `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and
@@ -112,6 +116,10 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   popovers also stay light. On exit the module restores the resolved theme. Their paths are also in the
   boot script (`index.html`) and in `lib/theme.ts`, so a new public page that stays light goes in both.
   All other routes, including login and sign-up, follow the preference.
+- **Motion has tokens too,** in `src/styles/tokens/spacing.css`: `--gt-transition-fast` and
+  `--gt-transition-medium` for a control's change of state, and `--gt-dur-slow`, `--gt-ease-glide` and
+  `--gt-stagger-base` for something that draws itself in, one part after another. Switch such a drawing
+  off under `prefers-reduced-motion: reduce`.
 
 ## The design system, built from the kit
 
@@ -236,6 +244,30 @@ A sync owns `README.md`, `tokens.json`, `tokens.css`, `components/bundle.js`, `c
 keys of the index.
 It leaves everything else as it is: `archived/`, `assets/`, `explorations/`, `uploads/`,
 `design_handoff_*/`, `PORTING.md`, and the `api/` cards the page wrote while it was editable.
+
+## The staff TSR viewer
+
+`features/app/components/TSRS/viewer/` is the one view of TSR responses for staff: Modules' "TSRs by
+team" and TA Review both render `TsrViewer`, and `useTsrAddress` keeps the team and the TSR in the address.
+
+- **The browser compares the answers,** in `viewer/labels.ts`: one team, one TSR and one question at a
+  time. Its rules and limits were measured on answers read by hand
+  ([the spec](../superpowers/specs/2026-12-22-tsr-view-design.md), "Labels"). Change one only with a new
+  measurement, never to make a graph look better. `viewer/__tests__/fixtures/` holds made-up teams with
+  every label they should get.
+- **No text calls an answer copied,** a duplicate, plagiarized or cheating, in the code either: "shared
+  text" and "reworded" say what two answers have in common, not who wrote first or why. The sentences
+  live in `viewer/words.ts`, and a test searches the viewer's source for those words.
+- **`useTsrStore` has two ways in.** A team's own route (`GET /api/projects/{id}/tsrs`) fills that team's
+  part of every TSR; a TSR's overview (`GET /api/assignments/{id}/tsr-overview`) fills every team's part
+  of that TSR. The page reads parts from the store, whichever read brought them, and nothing is read
+  twice except by "Try again". So whatever changes an assignment outside the viewer must start it
+  afresh: Modules does when its Assignments tab creates, saves or deletes one (`onChanged`), and the
+  team stays. The overviews of all TSRs are read only once the Team menu needs its
+  counts, three at a time.
+- **The check on close calls** (`useTextChecks`) is off until the server says `text_checks: true`. It is
+  asked only about what is on screen, and only about close calls the words leave as own words. It can
+  add "reworded" from 70% sure, and never changes a label the words gave. When it doesn't answer, the words decide and the page says nothing.
 
 ## Tests
 

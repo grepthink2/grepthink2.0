@@ -64,7 +64,7 @@ export interface ScheduleItemData {
   /** "Meeting 2 of 2 this week" when `meetingsPerWeek` > 1. */
   meetingIndex?: number;
   meetingsPerWeek?: number;
-  /** Student lens: the viewer's own status for a past TA meeting. Staff lens: the team tally. */
+  /** A member's own status for a past TA meeting, or the team tally for the TA who runs it. */
   attendance?: AttendanceStatus | { present: number; total: number };
   /** Attendee names for the expanded MeetingCard. */
   attendees?: string[];

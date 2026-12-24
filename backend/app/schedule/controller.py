@@ -24,13 +24,16 @@ What each lens gets:
 ============  ===============  ===========================  ===================
 kind          student          ta                           instructor
 ============  ===============  ===========================  ===================
-ta_meeting    their teams'     the teams they are assigned  none
-meeting       their teams'     none                         none
-final_review  their teams'     where Home TA or Review TA   every booked team
+ta_meeting    their teams'     teams they run, their own    their own teams'
+meeting       their teams'     their own teams'             their own teams'
+final_review  their teams'     Home or Review TA, their own every booked team
 deadline      published        published                    published
 sprint        their teams'     the class schedule           the class schedule
 office_hours  every host's     every host's                 every host's
 ============  ===============  ===========================  ===================
+
+"Their own teams" are the ones the caller is a member of, whatever their role in the class: a TA or
+the instructor can be on a team too, and gets its meetings as its other members do.
 
 Access: the class instructor or anyone enrolled; 404 for no such class, 403 otherwise. The lens is
 the caller's role in the class.
@@ -365,18 +368,19 @@ def build_items(
     }
     if by_team:
         mine = {str(pid) for pid in teams} & set(projects)
-        meeting_teams, team_meeting_teams, review_teams = mine, mine, mine
-    elif lens == LENS_STUDENT:
+    else:
         mine = {pid for pid, p in projects.items() if uid in _member_ids(p)}
-        meeting_teams, team_meeting_teams, review_teams = mine, mine, mine
-    elif lens == LENS_TA:
-        meeting_teams = {
+    # A member gets their team's items in every lens; staff get those of the teams they run too.
+    run_teams: set[str] = set()
+    meeting_teams, review_teams = mine, mine
+    if not by_team and lens == LENS_TA:
+        run_teams = {
             pid for pid, p in projects.items() if str(p.get("assigned_ta_id") or "") == uid
         }
-        team_meeting_teams = set()
+        meeting_teams = mine | run_teams
         review_teams = meeting_teams | {pid for pid, ta in review_ta_of.items() if ta == uid}
-    else:
-        meeting_teams, team_meeting_teams, review_teams = set(), set(), set(projects)
+    elif not by_team and lens == LENS_INSTRUCTOR:
+        review_teams = set(projects)
     if "final_review" not in kinds:
         review_teams = set()
 
@@ -406,7 +410,7 @@ def build_items(
 
     team_meetings = []
     for m in reads.get("team_meetings", []):
-        if str(m.get("project_id")) not in team_meeting_teams:
+        if str(m.get("project_id")) not in mine:
             continue
         s = deadlines.parse_ts(m.get("scheduled_at"))
         if s is None:
@@ -477,8 +481,8 @@ def build_items(
 
     items: list[dict] = []
 
-    # TA meetings, with the attendance recorded so far: the caller's own status for a student,
-    # the team's present count for staff. The client shows it once the meeting is over.
+    # TA meetings, with the attendance recorded so far: the team's present count for the TA who
+    # runs them, the caller's own status for a member. The client shows it once the meeting is over.
     own_status: dict[tuple[str, int], str] = {}
     present: dict[tuple[str, int], int] = {}
     for a in second.get("attendance", []):
@@ -505,11 +509,11 @@ def build_items(
             "recurrence_label": f"Weekly · {WEEKDAY_SHORT[day.weekday()]}",
         }
         if attendance:
-            if lens == LENS_STUDENT:
-                item["attendance"] = own_status.get((sid, week)) or "unmarked"
-            else:
+            if str(project["id"]) in run_teams:
                 total = len(_member_ids(project))
                 item["attendance"] = {"present": present.get((sid, week), 0), "total": total}
+            else:
+                item["attendance"] = own_status.get((sid, week)) or "unmarked"
         if meetings_per_week > 1:
             item["meeting_index"] = int(slot.get("sequence") or 1)
             item["meetings_per_week"] = meetings_per_week

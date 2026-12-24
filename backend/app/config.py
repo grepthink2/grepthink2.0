@@ -227,6 +227,10 @@ class Settings:
     AI_BASE_URL: str = os.environ.get("AI_BASE_URL", "")
     AI_API_KEY: str = os.environ.get("AI_API_KEY", "")
     AI_MODEL: str = os.environ.get("AI_MODEL", "@cf/meta/llama-3.1-8b-instruct")
+    # Close calls between two TSR answers read by Clef 2 on Cloudflare Workers AI
+    # (app/assignments/text_checks.py), with names removed. On, it also needs AI_API_KEY and
+    # Cloudflare's address in AI_BASE_URL; without either, or off (the default), nothing is sent.
+    TSR_TEXT_CHECKS: bool = _on_or_off("TSR_TEXT_CHECKS", default=False)
 
     @classmethod
     def validate(cls):

@@ -1,0 +1,22 @@
+{
+ "about": "The close calls of the teams in cases.json: the pairs the page would ask Clef 2 about. held is in percent.",
+ "teams": [
+  {
+   "name": "Team A",
+   "went_well": [],
+   "to_improve": []
+  },
+  {
+   "name": "Team B",
+   "went_well": [
+    {
+     "a": "b-ana-ben",
+     "b": "b-cai-ben",
+     "words": 5,
+     "held": 71
+    }
+   ],
+   "to_improve": []
+  }
+ ]
+}
