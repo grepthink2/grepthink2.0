@@ -92,7 +92,8 @@ describe('spacing.css', () => {
   const [layout, lightShadows, darkShadows] = spacing;
 
   it('has its own dark block, after the light shadows', () => {
-    expect(spacing.map((block) => block.prelude)).toEqual([':root', ':root, [data-theme="light"]', '[data-theme="dark"]']);
+    // The last :root is the one inside the reduced-motion query.
+    expect(spacing.map((block) => block.prelude)).toEqual([':root', ':root, [data-theme="light"]', '[data-theme="dark"]', ':root']);
     expect(names(layout).filter((name) => name.startsWith('--gt-shadow-'))).toEqual([]);
   });
 
@@ -112,6 +113,41 @@ describe('spacing.css', () => {
       '--gt-shadow-modal': '0 0 0 1px var(--gt-night-600), 0 20px 60px rgba(0, 0, 0, 0.6)',
       '--gt-shadow-edge': '0 0 0 1px var(--gt-night-700)',
     });
+  });
+});
+
+describe('the motion tokens', () => {
+  const css = read('styles/tokens/spacing.css');
+
+  it('holds the twelve of the grammar, value for value, and the two transitions as they were', () => {
+    const motion = [...spacing[0].declarations].filter(([name]) => /^--gt-(dur|ease|travel|stagger|motion|transition)/.test(name));
+    expect(Object.fromEntries(motion)).toEqual({
+      '--gt-transition-fast': '0.2s ease',
+      '--gt-transition-medium': '0.3s ease',
+      '--gt-dur-instant': '80ms',
+      '--gt-dur-fast': '160ms',
+      '--gt-dur-base': '240ms',
+      '--gt-dur-steady': '320ms',
+      '--gt-dur-slow': '400ms',
+      '--gt-ease-settle': 'cubic-bezier(.2, .8, .2, 1)',
+      '--gt-ease-leave': 'cubic-bezier(.4, 0, 1, 1)',
+      '--gt-ease-glide': 'cubic-bezier(.4, 0, .2, 1)',
+      '--gt-travel': '8px',
+      '--gt-travel-sm': '6px',
+      '--gt-stagger-base': '60ms',
+      '--gt-motion': '1',
+    });
+  });
+
+  it('says on each line what the token is for', () => {
+    const lines = css.split('\n').filter((line) => /^\s+--gt-(dur|ease|travel|stagger|motion)[\w-]*:/.test(line));
+    expect(lines).toHaveLength(12);
+    for (const line of lines) expect(line).toMatch(/; +\/\* @kind other \*\/ \/\* .+ \*\/$/);
+  });
+
+  it('turns the switch off under reduced motion, in one block', () => {
+    expect(css.match(/@media/g)).toHaveLength(1);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:root \{ --gt-motion: 0; \}\s*\}/);
   });
 });
 

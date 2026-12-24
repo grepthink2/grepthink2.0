@@ -34,7 +34,8 @@ stylesheet to your page (on a canvas, in its `<helmet>`):
   each described in the guide of the component it belongs to.
 - **Lay out your own markup with the tokens.** `tokens.css` declares the `--gt-*` custom properties
   that `tokens.json` lists with their usage; `components/bundle.css` declares the few it cannot hold
-  (including the focus rings, transitions, font stacks and shadows built from other tokens). Use them as in
+  (including the focus rings, transitions, motion's times and curves, font stacks and shadows built from
+  other tokens). Use them as in
   `background: var(--gt-surface)`, `gap: var(--gt-space-md)`, `border-radius: var(--gt-radius-md)`.
   Never write a hex value or a size that a token already names.
 - **Don't restyle the components.** Their classes start with `gt-` (DatePickerField's calendar uses
@@ -89,8 +90,7 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Hover states:** shift the background tint with the surface and action tokens. On a raised
   surface, rows use `--gt-fill-hover`.
 - **Press:** slight translateY(0.5px); no shrink effects.
-- **Motion:** 0.2s ease (fast) / 0.3s ease (medium). Popovers slide 6px + fade in 0.15s.
-  Skeleton shimmer 1.4s linear; respects `prefers-reduced-motion`.
+- **Motion:** has a section of its own, below.
 - **Focus:** always-visible 2px accent-blue ring (`--gt-focus-ring`), tight variant for fields.
 - **Layout:** fixed sidebar 256px (64px collapsed; off-canvas drawer < 768px), canvas
   content column, floating messages tab bottom-right (48px clearance). Tables collapse into
@@ -100,6 +100,81 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
   the codebase but is unused in the current UI).
 - **Transparency/blur:** only the modal scrim (blur 4px) and white-alpha hovers on green.
 - **Corner radii:** 7 / 10 / 20 — note the deliberately odd 7px; never snap it to 8.
+
+## MOTION
+**Slow but steady,** like the banana slug. Motion has one job: show where a thing came from and where it went,
+the same way every time. A card comes to rest on a long, decelerating tail, leaves a step quicker, never
+travels far, never bounces, and never makes anyone wait for it.
+
+These are the rules to design to. The kit does not make every move yet: "Today and still to come", at the end,
+says which.
+
+**Times, curves and distances are tokens.** `--gt-dur-instant`, `--gt-dur-fast`, `--gt-dur-base`,
+`--gt-dur-steady` and `--gt-dur-slow`; `--gt-ease-settle` for arriving, `--gt-ease-leave` for leaving and
+`--gt-ease-glide` for changing size or place on screen; `--gt-travel` and `--gt-travel-sm`; `--gt-stagger-base`.
+Never write a duration of your own. `--gt-transition-fast` and `--gt-transition-medium` are for a control
+changing state (hover, focus, press), which the rest of this section leaves alone, as it does loading (the
+spinner, the skeleton), the cross-fade between routes and the sign-up pages.
+
+**Four moves for a card that opens and closes**
+- **Settle,** for a card over the page (popover, menu, calendar, hover card, listbox, dialog, side sheet,
+  palette, toast): it fades in and travels `--gt-travel` to its place in `--gt-dur-base` on `--gt-ease-settle`,
+  and leaves by fading and travelling `--gt-travel-sm` back in `--gt-dur-fast` on `--gt-ease-leave`. It comes
+  from what it is attached to and goes back the same way: its trigger's side, its edge, from above for the
+  palette, the screen edge for a toast, and from below for a centred dialog.
+- **Fade,** for a label (tooltip, chart tip): opacity alone, linear, `--gt-dur-fast` in and `--gt-dur-instant` out.
+- **Fold,** for content that opens in the flow (a row, a section, a card's body): the row grows to its height
+  while the content fades in and drops `--gt-travel-sm` from the crease, `--gt-dur-base` on `--gt-ease-settle`;
+  the reverse takes `--gt-dur-fast` on `--gt-ease-leave`.
+- **Glide,** for a panel that changes size on screen (the sidebar): `--gt-dur-base` on `--gt-ease-glide`, both ways.
+
+A scrim only fades, `--gt-dur-fast` each way, and its sheet settles inside it. Tabs and segmented controls
+switching a panel do not move, nor do a card's own contents.
+
+**Six more moves**
+- **Stagger,** a list arriving: each item fades in and travels `--gt-travel-sm`, `--gt-dur-base` on
+  `--gt-ease-settle`, in reading order. The first gap is `--gt-stagger-base` and each later gap is half the one
+  before, so thirty items take no longer than three. Once per arrival: never on a sort, a filter, a new page, a
+  refetch or a live update.
+- **Charts:** marks draw in once, on first data, `--gt-dur-slow` on `--gt-ease-glide`: a line along its axis,
+  bars from the baseline in the stagger's order, a pie from its start. Axes, gridlines and legends are there
+  first. Numbers never count up, and nothing draws again on a new range or a resize.
+- **Reorder,** one item a person moves between two places on screen: its neighbours glide, `--gt-dur-steady` on
+  `--gt-ease-glide`, and it settles last, `--gt-dur-slow` on `--gt-ease-settle` after `--gt-stagger-base`, ringed
+  in the accent until it rests. A sort or a filter swaps the list at once.
+- **Real time:** nothing the clock changes jumps. A label it flips crossfades in `--gt-dur-fast`, a place in a
+  list glides as a neighbour does, and a count changes its text with no motion. The clock never takes focus,
+  scrolls the page or raises a toast.
+- **Confirm,** one beat for a finished action: a success toast draws its check once, `--gt-dur-base` on
+  `--gt-ease-settle`, and a label that changes crossfades in place, its button keeping its width.
+- **Whimsy, once:** the slug crosses the foot of a not-found page, an "is not here" state or Home's empty
+  schedule, once per visit. Never beside data, an error, a refusal or a deadline, never in a dialog, and hidden
+  from assistive technology.
+
+**Rules for every move**
+- **Never in the way.** Focus moves in at once. Esc, the × and the scrim work from the first frame. A card that
+  is leaving takes no pointer and no key, and one reopened as it leaves arrives again.
+- **One layer at a time.** A menu inside a dialog takes its own move, and the dialog stays still.
+- **The same by mouse and by keyboard.** An open or close delay is hover intent, not motion: the move starts
+  when it ends.
+- **Only `opacity` and `transform` move,** plus a fold's rows and the sidebar's width. Never further than
+  `--gt-travel`, never from off screen, and no spring, overshoot or scale.
+
+**Reduced motion,** in three tiers. What is essential (a live dot, progress, the spinner) stays, and is said in
+text too. Cards and lists lose their travel and their size changes over time but keep their fades: a list fades
+in together, a chart is there at once, a reorder takes its places at once with its ring. Ambient motion (a pulse,
+the slug) is off. `--gt-motion` is the one switch, `1`, or `0` under `prefers-reduced-motion: reduce`: multiply
+every distance and every size-change duration by it.
+
+**Today and still to come.** The kit's own moves predate these tokens and keep times of their own:
+- **Today:** a Popover (with Menu, InfoPopover, PersonHoverCard and the DatePickerField calendar) fades in over a
+  short slide from its trigger and closes at once. Modal and ConfirmDialog fade with their scrim, both ways, and
+  do not travel. Drawer slides and fades both ways, further than `--gt-travel`. Toast rises in and fades out.
+  Tooltip fades. Controls change state on the two transitions, ProgressBar's fill too. Skeleton shimmers and
+  Spinner turns. Under reduced motion each keeps at most a fade, and the spinner turns more slowly.
+- **Still to come in the kit:** the four card moves at the values above, a leave for Popover, the stagger,
+  charts, reorder, real time, confirm and the slug's crossing. No kit component reads the `--gt-dur-*`,
+  `--gt-ease-*` or `--gt-travel` tokens yet, and nothing reads `--gt-motion`.
 
 ## MARKETING SURFACE (grepthink.com) — deliberate exceptions
 The public landing, showcase and contact pages stay light, including their dialogs. Everything below is
