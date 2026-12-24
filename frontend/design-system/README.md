@@ -196,13 +196,13 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
   `scroll-margin-top` 88px under the fixed header; stages alternate sides, except beside the pinned one, where
   every text is on the left; heading `clamp(2rem, 4vw, 2.5rem)` 700 −0.02em; lead 16.5px `#637381`; bullets
   14.5px with 34px green-50 tiles; band link `#016547`; stage-card meta `#8A8A8A`.
-- **Motion:** the page keeps its own looks and moves at the grammar's values (Motion, above). A section arrives
-  once, the first time it comes into view: its text as a list does, each part fading in and rising
-  `--gt-travel-sm` on the halving stagger, then its stage's cards, rising `--gt-travel`; each takes
-  `--gt-dur-base` on `--gt-ease-settle`. The hero's board plays one move, once, from 768px: a task goes from In
-  progress to Done as the grammar's Reorder, the two counts crossfade, and the task's last-move line comes last.
-  Nothing floats and nothing loops. Reduced motion renders every section and scene as its final frame from the
-  first render, which is stricter than the grammar: no text on a public page waits to be shown.
+- **Motion:** the page keeps its own looks and moves at the grammar's values (Motion, above). A section arrives once,
+  the first time it comes into view: its text as a list does, each part fading in and rising `--gt-travel-sm` on the
+  halving stagger, then its stage's cards, rising `--gt-travel` (the pinned stage, below, rises as one, its cards in
+  place); each takes `--gt-dur-base` on `--gt-ease-settle`. The hero's board plays one move, once, from 768px: a task
+  goes from In progress to Done as the grammar's Reorder, the two counts crossfade, and the task's last-move line
+  comes last. Nothing floats and nothing loops. Reduced motion renders every section and scene as its final frame from
+  the first render, which is stricter than the grammar: no text on a public page waits to be shown.
 - **Scrolling,** on `/`:
   - **The reader's scrolling is the clock, never the driver.** No snap, no smoothing, no hijack, and the page
     never scrolls by itself: a link to a section goes there at once. When a change of layout moves the section
