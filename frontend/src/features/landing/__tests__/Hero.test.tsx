@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cssRules } from '@/test/cssRules';
 import Hero from '../components/Hero';
+import { stubMedia } from './stubMedia';
 
 const renderHero = (props: Parameters<typeof Hero>[0] = {}) =>
   render(
@@ -10,6 +11,8 @@ const renderHero = (props: Parameters<typeof Hero>[0] = {}) =>
       <Hero {...props} />
     </MemoryRouter>,
   );
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('Hero', () => {
   it('says what GrepThink is and offers one main action', () => {
@@ -70,5 +73,81 @@ describe('Hero', () => {
     for (const selector of ['.hero__board', '.hero-board__task', '.hero-board__task--moved']) {
       expect(cssRules(selector).every((rule) => rule.getPropertyValue('animation') === '')).toBe(true);
     }
+  });
+
+  it('plays its move once, on wide screens with motion allowed', () => {
+    renderHero();
+    const [move] = cssRules('.is-seen .hero-board__mover', 'min-width: 768px');
+    expect(move.getPropertyValue('animation')).toContain('var(--gt-dur-slow)');
+    expect(move.getPropertyValue('animation')).not.toContain('infinite');
+    expect(cssRules('.is-seen .hero-board__mover')).toHaveLength(0); // nothing outside the media query
+    expect(cssRules('.is-seen .hero-board__mover', 'min-width: 768px')).toEqual(
+      cssRules('.is-seen .hero-board__mover', 'prefers-reduced-motion: no-preference'),
+    );
+  });
+
+  it("moves the task as the grammar's Reorder does, every part of it on the tokens", () => {
+    renderHero();
+    const wide = 'min-width: 768px';
+    const animation = (selector: string) => cssRules(selector, wide)[0].getPropertyValue('animation');
+    const mover = animation('.is-seen .hero-board__mover');
+    expect(mover).toContain('var(--gt-dur-slow) var(--gt-ease-settle) calc(var(--gt-dur-slow) + var(--gt-stagger-base))');
+    const neighbours = animation('.is-seen .hero-board__mover ~ .hero-board__task');
+    expect(neighbours).toContain('var(--gt-dur-steady) var(--gt-ease-glide) var(--gt-dur-slow)');
+    for (const crossfade of ['.is-seen .hero-board__count[data-was]::before', '.is-seen .hero-board__count[data-was] > span']) {
+      expect(animation(crossfade), crossfade).toContain('var(--gt-dur-fast)');
+    }
+    // Last, once the task has settled: the line arrives as the accent ring leaves.
+    const settled = 'var(--gt-dur-fast) linear calc(2 * var(--gt-dur-slow) + var(--gt-stagger-base))';
+    expect(animation('.is-seen .hero-board__mover .hero-board__move')).toContain(settled);
+    expect(animation('.is-seen .hero-board__mover::after')).toContain(settled);
+    expect(cssRules('.is-seen .hero-board__mover::after', wide)[0].getPropertyValue('box-shadow')).toContain('var(--gt-accent)');
+  });
+
+  it('rests on the moved task for everyone else', () => {
+    const { container } = renderHero();
+    const board = container.querySelector('.hero__board');
+    expect(board?.textContent).toContain('Done · Jordan · just now');
+    // The counts it starts from are for the crossfade alone: text for nobody.
+    expect(Array.from(board!.querySelectorAll('[data-was]'), (count) => [count.getAttribute('data-was'), count.textContent])).toEqual([
+      ['2', '1'],
+      ['3', '4'],
+    ]);
+  });
+
+  it('has nothing left to play once it has played', () => {
+    const { container } = renderHero();
+    expect(container.querySelectorAll('.hero-board__mover')).toHaveLength(1);
+    // jsdom has no AnimationEvent, so React listens for the prefixed name.
+    fireEvent(container.querySelector('.hero-board__move')!, new Event('webkitAnimationEnd', { bubbles: true }));
+    expect(container.querySelector('.hero-board__mover, [data-was]')).toBeNull();
+    expect(container.querySelector('.hero__board')?.textContent).toContain('In progress1');
+    expect(container.querySelector('.hero__board')?.textContent).toContain('Done · Jordan · just now');
+  });
+
+  it('holds no move for later where it does not play', () => {
+    const MOVES = '(min-width: 768px) and (prefers-reduced-motion: no-preference)';
+    const media = stubMedia({ [MOVES]: false });
+    const { container } = renderHero();
+    expect(container.querySelector('.hero-board__mover, [data-was]')).toBeNull();
+    media.set(MOVES, true); // the phone is turned, or the setting is switched off
+    expect(container.querySelector('.hero-board__mover, [data-was]')).toBeNull();
+  });
+
+  it('plays its move where the stylesheet does', () => {
+    stubMedia({ '(min-width: 768px) and (prefers-reduced-motion: no-preference)': true });
+    const { container } = renderHero();
+    expect(container.querySelectorAll('.hero-board__mover')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-was]')).toHaveLength(2);
+  });
+
+  it('is the full-size board wherever the move plays', () => {
+    renderHero();
+    // 768px matches both queries, and the later rule wins.
+    const board = (query: string) => cssRules('.hero__board', query).at(-1)?.getPropertyValue('width');
+    expect(board('min-width: 768px')).toBe(cssRules('.hero__board')[0].getPropertyValue('width'));
+    const columns = (query?: string) => cssRules('.hero-board__cols', query).at(-1)?.getPropertyValue('grid-template-columns');
+    expect(columns('min-width: 768px')).toBe(columns());
+    expect(columns()).toBe('1fr 1.4fr 1.4fr'); // the two columns the task moves between are as wide as each other
   });
 });
