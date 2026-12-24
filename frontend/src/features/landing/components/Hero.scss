@@ -263,6 +263,13 @@
   }
 }
 
+// From here the rail stands at the right (Rail.scss): the copy gives way until the two are 24px clear of it.
+@media (min-width: 1280px) {
+  .hero__content {
+    flex-basis: min(560px, calc(50vw - 112px));
+  }
+}
+
 @media (max-width: 768px) {
   .hero {
     padding-bottom: 64px;

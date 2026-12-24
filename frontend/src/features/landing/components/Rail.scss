@@ -1,0 +1,128 @@
+@use '@styles/index.scss' as *;
+
+// The landing page's rail. Only the reader's scrolling moves it, by transform alone: useSectionScroll writes
+// --gt-rail-progress (0 to 1) and --gt-rail-y (the same, in px along the line) on it at each frame, so neither
+// the trail nor the slug has a transition. It crosses the dark band and the footer, and its colours hold on both.
+
+$rail-width: 24px;
+
+@mixin rail-line($color) {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 11px;
+  width: 2px;
+  border-radius: 1px;
+  background: $color;
+}
+
+.landing-rail {
+  --gt-rail-progress: 0;
+  --gt-rail-y: 0px;
+
+  position: fixed;
+  z-index: var(--gt-z-dropdown);
+  top: 50%;
+  right: 28px;
+  width: $rail-width;
+  height: min(64vh, 420px);
+  translate: 0 -50%;
+
+  &__line {
+    @include rail-line(var(--gt-border-strong));
+  }
+
+  &__fill {
+    @include rail-line(var(--gt-primary));
+    transform: scaleY(var(--gt-rail-progress));
+    transform-origin: top;
+  }
+
+  // The target; the mark itself is the bar in its middle.
+  &__mark {
+    position: absolute;
+    top: calc(var(--at) * 100%);
+    left: 0;
+    width: 24px;
+    height: 24px;
+    margin-top: -12px;
+    border-radius: 6px;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 11px;
+      left: 6px;
+      width: 12px;
+      height: 2px;
+      border-radius: 1px;
+      background: var(--gt-border-control);
+    }
+
+    &[data-passed]::before {
+      background: var(--gt-primary);
+    }
+
+    // In a very tall window the second mark comes close enough to lie over half of the first one's target,
+    // which has the room above it to make up for that.
+    &:first-of-type::after {
+      content: '';
+      position: absolute;
+      inset: -12px 0 0;
+    }
+  }
+
+  &__label {
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 8px);
+    padding: 4px 10px;
+    border-radius: 7px;
+    background: var(--gt-surface);
+    box-shadow: var(--gt-shadow-card);
+    font-family: $primary-font;
+    font-size: 12px;
+    font-weight: $font-weight-medium;
+    line-height: 1.4;
+    color: $text-dark;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    translate: 0 -50%;
+    transition: opacity var(--gt-dur-instant) linear;
+  }
+
+  &__mark:hover &__label,
+  &__mark:focus-visible &__label {
+    opacity: 1;
+    transition-duration: var(--gt-dur-fast);
+  }
+
+  // The slug's own size, on end and astride the line. Its head is at the end of the trail.
+  &__slug {
+    position: absolute;
+    top: -48px;
+    left: 3px;
+    width: $rail-width;
+    height: 48px;
+    pointer-events: none;
+    transform: translateY(var(--gt-rail-y));
+
+    svg {
+      display: block;
+    }
+  }
+}
+
+// Narrower than this it would sit over the page's content. Its links leave the tab order with it.
+@media (max-width: 1279px) {
+  .landing-rail {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-rail__slug {
+    display: none;
+  }
+}

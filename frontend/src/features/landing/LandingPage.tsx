@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useForceLightTheme } from '@/lib/theme';
 import Header from './components/Header';
@@ -7,21 +7,24 @@ import Trio from './components/spotlights/Trio';
 import AiSpotlight from './components/spotlights/AiSpotlight';
 import CourseBand from './components/CourseBand';
 import ProjectsSection from './components/ProjectsSection';
+import Rail from './components/Rail';
 import Footer from './components/Footer';
-import { SECTION_IDS } from './landing.config';
+import { SECTIONS } from './landing.config';
 import { useMediaQuery } from './scroll/useMediaQuery';
 import { useSectionScroll } from './scroll/useSectionScroll';
 import { scrollToSection } from './sectionScroll';
 import './LandingPage.scss';
 
-const IDS = Object.values(SECTION_IDS);
+const IDS = SECTIONS.map(({ id }) => id);
 
 const LandingPage: React.FC = () => {
   useForceLightTheme();
   const { hash, key } = useLocation();
   // Phones have no pinned stage and no rail, so nothing there asks where the reader is and nothing listens.
   const tracked = useMediaQuery('(min-width: 768px)');
-  const { current } = useSectionScroll(IDS, { enabled: tracked });
+  const stepped = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const railRef = useRef<HTMLElement>(null);
+  const { current, marks } = useSectionScroll(IDS, { enabled: tracked, railRef, stepped });
 
   // React Router doesn't scroll to hashes. This covers arriving with one (a reload, or a
   // SectionLink followed from another page or to another band); a click on the link the page
@@ -41,6 +44,8 @@ const LandingPage: React.FC = () => {
         <CourseBand />
         <ProjectsSection />
       </main>
+      {/* After the page's content, so a keyboard reader meets that before a second list of its sections. */}
+      <Rail ref={railRef} sections={SECTIONS} marks={marks} current={current} />
       <Footer />
     </div>
   );
