@@ -40,3 +40,16 @@ export function currentSection({ starts, scrollMax }: SectionMeasure, scrollY: n
 export function progressAt({ scrollMax }: SectionMeasure, scrollY: number): number {
   return scrollMax ? Math.min(1, Math.max(0, scrollY / scrollMax)) : 0;
 }
+
+/**
+ * Where to scroll so that a section stays where the reader has it after the page has changed shape around it.
+ * `before` and `after` are the sections' tops, closed by the end of the document. A section whose top is on
+ * screen keeps it at the same height; one the reader is part-way through keeps them as far through it. Null
+ * when the section has not moved.
+ */
+export function placeKept(before: readonly number[], after: readonly number[], index: number, scrollY: number): number | null {
+  if (Math.abs(after[index] - before[index]) < 1) return null;
+  const past = scrollY - before[index];
+  const growth = (after[index + 1] - after[index]) / (before[index + 1] - before[index] || 1);
+  return after[index] + (past > 0 ? past * growth : past);
+}

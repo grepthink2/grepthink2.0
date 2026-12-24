@@ -9,6 +9,7 @@ const RAIL_HEIGHT = 400;
 // The page the hook reads: three sections, a window 800px tall and 2000px of scrolling.
 const layout = { tops: {} as Record<string, number>, scrollHeight: 0, scrollY: 0 };
 let resized: Array<() => void> = [];
+const scrolledTo = vi.fn();
 
 function scrollTo(y: number) {
   layout.scrollY = y;
@@ -45,6 +46,10 @@ beforeEach(() => {
   layout.scrollHeight = 2800;
   layout.scrollY = 0;
   resized = [];
+  scrolledTo.mockReset().mockImplementation((_x: number, y: number) => {
+    layout.scrollY = y;
+  });
+  vi.stubGlobal('scrollTo', scrolledTo);
   vi.stubGlobal('innerHeight', 800);
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     callback(0);
@@ -124,11 +129,49 @@ describe('useSectionScroll', () => {
     scrollTo(1300);
     expect(current()).toBe(2);
     layout.scrollHeight = 4800;
-    layout.tops.three = 2600;
     act(() => resized.forEach((callback) => callback()));
-    expect(marks()).toBe('0.000 0.110 0.560');
-    expect(current()).toBe(1);
+    expect(marks()).toBe('0.000 0.110 0.310');
+    expect(current()).toBe(2);
     expect(rail('--gt-rail-progress')).toBe('0.3250');
+    expect(scrolledTo).not.toHaveBeenCalled(); // it grew below the reader, who stays where they are
+  });
+
+  it('names another section when that one comes up to a reader who stays put', () => {
+    render(<Page />);
+    scrollTo(1000);
+    expect(current()).toBe(1);
+    layout.tops.three = 1200;
+    act(() => resized.forEach((callback) => callback()));
+    expect(current()).toBe(2);
+    expect(scrolledTo).not.toHaveBeenCalled();
+  });
+
+  it('keeps the section the reader is in where it was when the layout changes around it', () => {
+    render(<Page />);
+    scrollTo(1500); // the third section is 100px down the window
+    layout.tops = { one: 0, two: 1200, three: 2400 };
+    layout.scrollHeight = 4400;
+    act(() => void window.dispatchEvent(new Event('resize')));
+    expect(scrolledTo).toHaveBeenCalledExactlyOnceWith(0, 2300);
+    expect(current()).toBe(2);
+    expect(rail('--gt-rail-progress')).toBe('0.6389');
+  });
+
+  it('leaves the page alone when the browser has already kept the place', () => {
+    render(<Page />);
+    scrollTo(1500);
+    layout.tops = { one: 0, two: 1200, three: 2400 };
+    layout.scrollHeight = 4400;
+    layout.scrollY = 2300; // moved by the browser, before the hook hears of it
+    act(() => void window.dispatchEvent(new Event('resize')));
+    expect(scrolledTo).not.toHaveBeenCalled();
+    expect(current()).toBe(2);
+  });
+
+  it('never moves the page as the reader scrolls', () => {
+    render(<Page />);
+    for (const y of [200, 900, 2000, 40]) scrollTo(y);
+    expect(scrolledTo).not.toHaveBeenCalled();
   });
 
   it('measures again when the window changes size', () => {

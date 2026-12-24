@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentSection, measureSections, progressAt } from '../measure';
+import { currentSection, measureSections, placeKept, progressAt } from '../measure';
 import { staggerStep } from '../stagger';
 
 const page = measureSections([0, 800, 1600, 2400], 800, 3600); // scrolls 2800
@@ -51,6 +51,28 @@ describe('the measure', () => {
     const empty = measureSections([], 800, 3600);
     expect(empty).toEqual({ starts: [], marks: [], scrollMax: 2800 });
     expect(currentSection(empty, 500)).toBe(0);
+  });
+});
+
+describe('placeKept', () => {
+  // Three sections and the end of the page: every section a screen tall, then the second twice as tall.
+  const before = [0, 800, 1600, 2400];
+  const after = [0, 1000, 2600, 3600];
+
+  it('keeps a section whose top is on screen at the same height', () => {
+    expect(placeKept(before, after, 1, 700)).toBe(900); // 100px down the window, before and after
+    expect(placeKept(before, after, 2, 1600)).toBe(2600);
+  });
+
+  it('keeps a reader who is part-way through a section as far through it', () => {
+    expect(placeKept(before, after, 1, 1000)).toBe(1400); // a quarter of 800, then of 1600
+    expect(placeKept(after, before, 1, 1400)).toBe(1000);
+  });
+
+  it('has nothing to do when the section has not moved', () => {
+    expect(placeKept(before, [0, 800, 2400, 3200], 1, 1000)).toBeNull(); // it grew, below its top
+    expect(placeKept(before, after, 0, 300)).toBeNull();
+    expect(placeKept(before, before.map((edge) => edge + 0.4), 1, 1000)).toBeNull();
   });
 });
 
