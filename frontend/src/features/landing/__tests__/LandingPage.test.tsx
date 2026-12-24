@@ -127,7 +127,7 @@ describe('LandingPage', () => {
     expect(Array.from(rail.querySelectorAll('a'), (mark) => mark.getAttribute('href'))).toEqual(ids.map((id) => `/#${id}`));
   });
 
-  it('leaves the rail out of a window too narrow for it, and never fetches it there', async () => {
+  it('leaves the rail out of a window too narrow for it', async () => {
     const { container } = renderAt(); // jsdom's window is 1024px wide
     await screen.findByRole('link', { name: /Dell LCBot/ }); // the page's other chunk has arrived
     expect(container.querySelector('.landing-rail')).toBeNull();
