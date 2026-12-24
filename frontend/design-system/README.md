@@ -206,7 +206,8 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
 - **Scrolling,** on `/`:
   - **The reader's scrolling is the clock, never the driver.** No snap, no smoothing, no hijack, and the page
     never scrolls by itself: a link to a section goes there at once. When a change of layout moves the section
-    being read, the page goes with it, so the words stay where they were.
+    being read, the page goes with it, so the words stay where they were. The one exception is a window growing
+    from a phone's width: below `768px` nothing follows the reader, so there is no place to keep.
   - **A section arrives once.** Scrolling back plays nothing in reverse, and coming back plays nothing again.
   - **A stage that stays on screen changes in whole steps.** From 1080px wide and 640px tall, Observe, Account and
     Build are three texts, each at least 70% of the window tall, beside one stage pinned under the header. It

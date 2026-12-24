@@ -19,12 +19,13 @@ export interface SectionMeasure {
  */
 export function measureSections(tops: readonly number[], viewportHeight: number, scrollHeight: number): SectionMeasure {
   const scrollMax = Math.max(0, scrollHeight - viewportHeight);
-  const starts: number[] = [];
-  tops.forEach((top, index) => {
-    const start = index === 0 ? 0 : Math.min(scrollMax, top - CURRENT_LINE * viewportHeight);
-    starts.push(Math.max(start, starts[index - 1] ?? 0));
+  let start = 0;
+  const starts = tops.map((top, index) => {
+    // The first section starts with the page, and none starts before the one above it.
+    if (index) start = Math.max(start, Math.min(scrollMax, top - CURRENT_LINE * viewportHeight));
+    return start;
   });
-  return { starts, marks: starts.map((start) => (scrollMax ? start / scrollMax : 0)), scrollMax };
+  return { starts, marks: starts.map((at) => (scrollMax ? at / scrollMax : 0)), scrollMax };
 }
 
 /**

@@ -167,6 +167,46 @@ describe('useSectionScroll', () => {
     expect(rail('--gt-rail-progress')).toBe('0.6389');
   });
 
+  // One resize can change the layout and take the rail away, and one setting can change it and step the trail.
+  it.each<[string, PageProps, PageProps]>([
+    ['the rail goes', {}, { hasRail: false }],
+    ['the rail comes', { hasRail: false }, { hasRail: true }],
+    ['the trail starts to step', {}, { stepped: true }],
+    ['the rail goes and the trail starts to step', {}, { hasRail: false, stepped: true }],
+    ['the window becomes a phone\'s', {}, { hasRail: false, enabled: false }],
+  ])('keeps that place when %s in the same step', (_change, before, after) => {
+    const { rerender } = render(<Page {...before} />);
+    scrollTo(1500);
+    vi.stubGlobal('requestAnimationFrame', () => 7); // the resize's frame has not come yet
+    layout.tops = { one: 0, two: 1200, three: 2400 };
+    layout.scrollHeight = 4400;
+    act(() => void window.dispatchEvent(new Event('resize')));
+    expect(scrolledTo).not.toHaveBeenCalled();
+    rerender(<Page {...before} {...after} />);
+    expect(scrolledTo).toHaveBeenCalledExactlyOnceWith(0, 2300);
+    if (after.enabled !== false) expect(current()).toBe(2);
+  });
+
+  it('does not go back to a place from before it was disabled', () => {
+    const { rerender } = render(<Page />);
+    scrollTo(1500);
+    rerender(<Page enabled={false} />);
+    layout.tops = { one: 0, two: 1200, three: 2400 };
+    layout.scrollHeight = 4400;
+    layout.scrollY = 300; // scrolled while nothing listened
+    rerender(<Page />);
+    expect(scrolledTo).not.toHaveBeenCalled();
+    expect(current()).toBe(0);
+  });
+
+  it('leaves the page alone when the rail comes or goes and nothing else moves', () => {
+    const { rerender } = render(<Page hasRail={false} />);
+    scrollTo(1500);
+    rerender(<Page />);
+    rerender(<Page hasRail={false} />);
+    expect(scrolledTo).not.toHaveBeenCalled();
+  });
+
   it('leaves the page alone when the browser has already kept the place', () => {
     render(<Page />);
     scrollTo(1500);

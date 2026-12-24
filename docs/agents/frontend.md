@@ -127,7 +127,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   (`features/landing/scroll/`). It says which section the reader is in, writes the rail's two properties, and
   keeps the reader's place when a change of layout moves that section. Take the current section from it, and add
   no second listener. The rail is a chunk of its own, fetched from 1280px, so the hook takes its element when it
-  arrives. The rules they serve are the brand book's "Marketing surface" section.
+  arrives. One resize can change the layout and take the rail away: test the two together. The rules they serve are
+  the brand book's "Marketing surface" section.
 - **jsdom applies media queries, at its own 1024px by 768px.** What a stylesheet hides there (the landing rail) has
   no role or name for Testing Library: query it with `{ hidden: true }`, or by selector.
 
