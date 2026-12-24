@@ -1,5 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
+/** Whether a media query matches now. Undefined where `matchMedia` is missing. */
+export const mediaMatches = (query: string): boolean | undefined => globalThis.matchMedia?.(query).matches;
+
 /** Whether a media query matches, from the first render, following its changes. False where `matchMedia` is missing. */
 export function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(
@@ -10,5 +13,5 @@ export function useMediaQuery(query: string): boolean {
     },
     [query],
   );
-  return useSyncExternalStore(subscribe, () => globalThis.matchMedia?.(query).matches ?? false);
+  return useSyncExternalStore(subscribe, () => mediaMatches(query) ?? false);
 }

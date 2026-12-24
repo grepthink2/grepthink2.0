@@ -1,6 +1,5 @@
 @use '@styles/index.scss' as *;
 @use '@features/landing/landing-tokens' as *;
-@use '../arrival' as *;
 
 // Spotlight bands: a landing-only marketing surface, like Hero.scss. Band, stage and card values come
 // from the marketing tokens ($mkt-*, mirrored from the design system). The two avatar colors are bespoke:
@@ -56,21 +55,7 @@ $avatar-purple: #7d3c98;
     margin: 0;
   }
 
-  // --- Text column: arrives once, as a list does ------------------------------------------
-  &__text > * {
-    @include arriving;
-  }
-
-  @for $i from 2 through 6 {
-    &__text > :nth-child(#{$i}) {
-      transition-delay: arrival-turn($i - 1);
-    }
-  }
-
-  &.is-seen &__text > * {
-    @include arrived;
-  }
-
+  // --- Text column -------------------------------------------------------------------------
   &__eyebrow {
     display: inline-flex;
     align-items: center;
@@ -270,7 +255,7 @@ $avatar-purple: #7d3c98;
 
 // --- Cards ------------------------------------------------------------------------------------
 // The shell of every card on a stage. Each scene's stylesheet places a card and sets its --tilt. A card
-// arrives once, after the section's text, and then holds still.
+// arrives once, after the section's text (arrival.scss), and then holds still.
 .stage-card {
   position: absolute;
   padding: $mkt-card-pad;
@@ -281,7 +266,6 @@ $avatar-purple: #7d3c98;
   color: $text-dark;
   text-align: left;
   rotate: var(--tilt, 0deg);
-  @include arriving(var(--gt-travel), calc(var(--gt-stagger-base) * (2 + var(--reveal-step, 0))));
 
   &__head {
     display: flex;
@@ -305,10 +289,6 @@ $avatar-purple: #7d3c98;
     font-weight: $font-weight-medium;
     color: $mkt-card-meta;
   }
-}
-
-.is-seen .stage-card {
-  @include arrived;
 }
 
 // --- Shared widget parts ----------------------------------------------------------------------

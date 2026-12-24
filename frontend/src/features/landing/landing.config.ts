@@ -21,16 +21,20 @@ export const SECTION_IDS = {
 export type SectionKey = keyof typeof SECTION_IDS;
 export type SectionId = (typeof SECTION_IDS)[SectionKey];
 
+const RAIL_LABELS: Record<SectionKey, string> = {
+  top: 'Top',
+  observe: 'Observe',
+  account: 'Account',
+  build: 'Build',
+  ai: 'Building with AI',
+  course: 'Run the course',
+  projects: 'Projects',
+};
+
 /** The same sections in order, with the name each has on the rail. */
-export const SECTIONS: readonly { key: SectionKey; id: SectionId; label: string }[] = [
-  { key: 'top', id: SECTION_IDS.top, label: 'Top' },
-  { key: 'observe', id: SECTION_IDS.observe, label: 'Observe' },
-  { key: 'account', id: SECTION_IDS.account, label: 'Account' },
-  { key: 'build', id: SECTION_IDS.build, label: 'Build' },
-  { key: 'ai', id: SECTION_IDS.ai, label: 'Building with AI' },
-  { key: 'course', id: SECTION_IDS.course, label: 'Run the course' },
-  { key: 'projects', id: SECTION_IDS.projects, label: 'Projects' },
-];
+export const SECTIONS: readonly { key: SectionKey; id: SectionId; label: string }[] = (
+  Object.keys(SECTION_IDS) as SectionKey[]
+).map((key) => ({ key, id: SECTION_IDS[key], label: RAIL_LABELS[key] }));
 
 export const BAND_BADGES: Record<'observe' | 'account' | 'build' | 'ai', BandBadge> = {
   observe: null,

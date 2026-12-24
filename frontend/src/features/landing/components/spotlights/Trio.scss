@@ -1,6 +1,5 @@
 @use '@styles/index.scss' as *;
 @use '@features/landing/landing-tokens' as *;
-@use '../arrival' as *;
 
 // Observe, Account and Build pinned (PINNED_QUERY in Trio.tsx): their texts in the left column, one stage that
 // stays in the right. The columns, the gap and the width are a band's own. What has to beat a band's, a card's
@@ -40,11 +39,6 @@ $steps-height: 44px;
 .trio__stage {
   position: sticky;
   top: max(#{$mkt-anchor-offset}, calc((100vh - #{$mkt-stage-height}) / 2));
-  @include arriving(var(--gt-travel), calc(var(--gt-stagger-base) * 2));
-
-  &.is-seen {
-    @include arrived;
-  }
 }
 
 .trio__scene {

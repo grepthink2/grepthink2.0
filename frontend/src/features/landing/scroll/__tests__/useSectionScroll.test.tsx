@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useState } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSectionScroll } from '../useSectionScroll';
@@ -20,17 +20,18 @@ interface PageProps {
   enabled?: boolean;
   stepped?: boolean;
   ids?: string[];
+  hasRail?: boolean;
 }
 
-function Page({ enabled = true, stepped = false, ids = IDS }: PageProps) {
-  const railRef = useRef<HTMLElement>(null);
-  const { current, marks } = useSectionScroll(ids, { enabled, railRef, stepped });
+function Page({ enabled = true, stepped = false, ids = IDS, hasRail = true }: PageProps) {
+  const [rail, setRail] = useState<HTMLElement | null>(null);
+  const { current, marks } = useSectionScroll(ids, { enabled, rail, stepped });
   return (
     <>
       {IDS.map((id) => (
         <section key={id} id={id} />
       ))}
-      <nav ref={railRef} />
+      {hasRail && <nav ref={setRail} />}
       <output data-testid="current">{current}</output>
       <output data-testid="marks">{marks.map((mark) => mark.toFixed(3)).join(' ')}</output>
     </>
@@ -102,6 +103,15 @@ describe('useSectionScroll', () => {
   it('writes the trail and the slug on the rail', () => {
     render(<Page />);
     scrollTo(1000);
+    expect(rail('--gt-rail-progress')).toBe('0.5000');
+    expect(rail('--gt-rail-y')).toBe('200.0px');
+  });
+
+  it('writes on a rail that arrives after the page, without waiting for a scroll', () => {
+    layout.scrollY = 1000;
+    const { rerender } = render(<Page hasRail={false} />);
+    expect(current()).toBe(1);
+    rerender(<Page />);
     expect(rail('--gt-rail-progress')).toBe('0.5000');
     expect(rail('--gt-rail-y')).toBe('200.0px');
   });
@@ -212,7 +222,7 @@ describe('useSectionScroll', () => {
   it('listens to scrolling once, passively, and asks for one frame per turn', () => {
     const listen = vi.spyOn(window, 'addEventListener');
     const frames = vi.fn(() => 7);
-    render(<Page />);
+    render(<Page hasRail={false} />);
     const scrolling = listen.mock.calls.filter(([type]) => type === 'scroll');
     expect(scrolling).toHaveLength(1);
     expect(scrolling[0][2]).toEqual({ passive: true });

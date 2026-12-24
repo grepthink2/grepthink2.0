@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type RefObject } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { currentSection, measureSections, placeKept, progressAt } from './measure';
 
 export interface SectionScroll {
@@ -11,8 +11,8 @@ export interface SectionScroll {
 interface SectionScrollOptions {
   /** While false, nothing is measured and nothing listens. */
   enabled: boolean;
-  /** The rail: `--gt-rail-progress` (0 to 1) and `--gt-rail-y` (the same, in px along it) are written on it. */
-  railRef?: RefObject<HTMLElement | null>;
+  /** The rail, once there is one: `--gt-rail-progress` (0 to 1) and `--gt-rail-y` (the same, in px along it) are written on it. */
+  rail?: HTMLElement | null;
   /** The trail steps from mark to mark instead of following the scroll. @default false */
   stepped?: boolean;
 }
@@ -26,74 +26,63 @@ const AT_REST: SectionScroll = { current: 0, marks: [] };
  * down is right at once, and again when the window or the page changes size. When that moves the section
  * the reader is in, as a change of layout does, the page goes with it, so what is on screen stays there.
  */
-export function useSectionScroll(
-  ids: readonly string[],
-  { enabled, railRef, stepped = false }: SectionScrollOptions,
-): SectionScroll {
+export function useSectionScroll(ids: readonly string[], { enabled, rail, stepped }: SectionScrollOptions): SectionScroll {
   const [state, setState] = useState(AT_REST);
   const order = ids.join(' ');
 
   useLayoutEffect(() => {
     if (!enabled) return;
 
-    // The sections' tops, closed by the end of the document.
-    const readEdges = () => {
+    const measure = () => {
       let above = 0;
       const tops = order.split(' ').map((id) => {
         const section = document.getElementById(id);
         if (section) above = section.getBoundingClientRect().top + window.scrollY;
         return above;
       });
-      return [...tops, document.documentElement.scrollHeight];
+      const end = document.documentElement.scrollHeight;
+      return { ...measureSections(tops, window.innerHeight, end), edges: [...tops, end] };
     };
-    const measure = () => measureSections(edges.slice(0, -1), window.innerHeight, edges[edges.length - 1]);
 
-    let edges = readEdges();
     let page = measure();
     // Where the reader was at the last frame: a browser may move the page itself while its shape changes.
-    let place = { section: 0, scrollY: 0 };
+    let current = 0;
+    let scrollY = 0;
 
     const update = () => {
       const { marks } = page;
-      const current = currentSection(page, window.scrollY);
-      place = { section: current, scrollY: window.scrollY };
-      const rail = railRef?.current;
+      scrollY = window.scrollY;
+      current = currentSection(page, scrollY);
       if (rail) {
-        const progress = stepped ? marks[current] : progressAt(page, window.scrollY);
-        const y = progress * rail.clientHeight;
+        const progress = stepped ? marks[current] : progressAt(page, scrollY);
         rail.style.setProperty('--gt-rail-progress', progress.toFixed(4));
-        rail.style.setProperty('--gt-rail-y', `${y.toFixed(1)}px`);
+        rail.style.setProperty('--gt-rail-y', `${(progress * rail.clientHeight).toFixed(1)}px`);
       }
-      setState((last) =>
-        last.current === current && last.marks.join() === marks.join() ? last : { current, marks },
-      );
+      const next = { current, marks };
+      setState((last) => (last.current === next.current && String(last.marks) === String(marks) ? last : next));
     };
-
     const measureAgain = () => {
-      const before = edges;
-      edges = readEdges();
+      const { edges } = page;
       page = measure();
-      const kept = placeKept(before, edges, place.section, place.scrollY);
+      const kept = placeKept(edges, page.edges, current, scrollY);
       if (kept !== null && Math.abs(kept - window.scrollY) >= 1) window.scrollTo(0, kept);
       update();
     };
 
     let queued = false;
-    let resized = false;
     let frame = 0;
-    const onFrame = () => {
-      queued = false;
-      if (resized) measureAgain();
-      else update();
-      resized = false;
-    };
+    let turn = update;
     const onScroll = () => {
       if (queued) return;
       queued = true;
-      frame = requestAnimationFrame(onFrame);
+      frame = requestAnimationFrame(() => {
+        queued = false;
+        turn();
+        turn = update;
+      });
     };
     const onResize = () => {
-      resized = true;
+      turn = measureAgain;
       onScroll();
     };
 
@@ -109,7 +98,7 @@ export function useSectionScroll(
       observer?.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [order, enabled, railRef, stepped]);
+  }, [order, enabled, rail, stepped]);
 
   return enabled ? state : AT_REST;
 }

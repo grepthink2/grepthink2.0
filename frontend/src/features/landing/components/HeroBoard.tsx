@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Repeat2 } from 'lucide-react';
+import { mediaMatches } from '../scroll/useMediaQuery';
+import './arrival.scss';
 import './HeroBoard.scss';
 
 interface BoardTask {
@@ -51,9 +53,9 @@ const MOVES = '(min-width: 768px) and (prefers-reduced-motion: no-preference)';
  * move does not play, they are never there, so a phone that is turned has nothing to play late.
  */
 export default function HeroBoard() {
-  const [played, setPlayed] = useState(() => globalThis.matchMedia?.(MOVES).matches === false);
+  const [played, setPlayed] = useState(() => mediaMatches(MOVES) === false);
   return (
-    <div className="hero__board" aria-hidden="true" inert>
+    <div className="hero__board arrives-last" aria-hidden="true" inert>
       <div className="hero-board__head">
         <span className="hero-board__sprint">Sprint 3</span>
         <span className="hero-board__status">Active</span>
@@ -70,13 +72,7 @@ export default function HeroBoard() {
             {tasks.map(({ id, title, lastMove }) => (
               <div
                 key={id}
-                className={[
-                  'hero-board__task',
-                  lastMove && 'hero-board__task--moved',
-                  lastMove && !played && 'hero-board__mover',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
+                className={`hero-board__task${lastMove ? ` hero-board__task--moved${played ? '' : ' hero-board__mover'}` : ''}`}
               >
                 <span className="hero-board__key">{id}</span>
                 <span className="hero-board__title">{title}</span>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import { useInView } from '../../hooks/useInView';
 import type { BandBadge } from '../../landing.config';
+import '../arrival.scss';
 import './Spotlight.scss';
 
 export interface SpotlightPoint {
@@ -73,7 +74,7 @@ const Spotlight: React.FC<SpotlightProps> = ({
   return (
     <section id={id} ref={ref} className={className} aria-labelledby={headingId}>
       <div className="spotlight__inner">
-        <div className="spotlight__text">
+        <div className="spotlight__text arrives">
           <p className={`spotlight__eyebrow${badge === 'soon' ? ' spotlight__eyebrow--soon' : ''}`}>
             {badge && <span className="spotlight__badge">{BADGE_TEXT[badge]}</span>}
             {label}

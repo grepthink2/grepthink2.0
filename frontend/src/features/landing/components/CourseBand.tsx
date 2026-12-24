@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useInView } from '../hooks/useInView';
 import { SECTION_IDS } from '../landing.config';
+import './arrival.scss';
 import './CourseBand.scss';
 
 const ITEMS = [
@@ -25,7 +26,7 @@ export default function CourseBand() {
       className={`course-band${seen ? ' is-seen' : ''}`}
       aria-labelledby="course-band-title"
     >
-      <div className="course-band__inner">
+      <div className="course-band__inner arrives">
         <h2 id="course-band-title" className="course-band__title">
           Everything else a project course needs
         </h2>

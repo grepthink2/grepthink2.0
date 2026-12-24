@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ErrorBoundary } from '@components/ErrorBoundary/ErrorBoundary';
 import { useInView } from '../hooks/useInView';
 import { SECTION_IDS } from '../landing.config';
+import './arrival.scss';
 import './ProjectsSection.scss';
 
 const ProjectsCards = lazy(() => import('./ProjectsCards'));
@@ -20,7 +21,7 @@ export default function ProjectsSection() {
       className={`projects-section${seen ? ' is-seen' : ''}`}
       aria-labelledby="projects-section-title"
     >
-      <div className="projects-section__inner">
+      <div className="projects-section__inner arrives">
         <p className="projects-section__eyebrow">Project showcase</p>
         <h2 id="projects-section-title" className="projects-section__title">
           What teams built <span className="projects-section__accent">for their sponsors</span>

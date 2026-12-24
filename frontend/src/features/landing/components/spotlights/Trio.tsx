@@ -60,16 +60,13 @@ function TrioStage({ current, still }: TrioStageProps) {
   const [shown, setShown] = useState<readonly number[]>([]);
   if (arrived && !shown.includes(current)) setShown([...shown, current]);
 
-  const className = [
-    'trio__stage spotlight__stage spotlight__stage--live',
-    arrived && 'is-seen',
-    still && 'trio__stage--still',
-  ]
-    .filter(Boolean)
-    .join(' ');
-
   return (
-    <div ref={ref} className={className} aria-hidden="true" inert>
+    <div
+      ref={ref}
+      className={`trio__stage arrives-last spotlight__stage spotlight__stage--live${arrived ? ' is-seen' : ''}${still ? ' trio__stage--still' : ''}`}
+      aria-hidden="true"
+      inert
+    >
       {SCENES.map(({ stageClassName, Scene }, index) => (
         <div
           key={stageClassName}

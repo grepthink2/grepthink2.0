@@ -1,0 +1,72 @@
+// How a part of the landing page arrives: once, when its section is first seen (`is-seen`, from useInView).
+// Until then it waits a step below its place, unseen. The times, the curve and the distances are the motion
+// grammar's (styles/tokens/spacing.css). Under reduced motion it is in its place from the first render.
+//
+// The children of an `arrives` element are the parts of a section, in reading order. The ones that hold a list
+// of their own stay put, and its items arrive. Then come the cards: a stage's, and what is marked `arrives-last`,
+// which is the hero's board and the pinned stage.
+
+.arrives > *,
+.spotlight__text > *,
+.course-band__items > li,
+.projects-section__grid > li {
+  opacity: 0;
+  transform: translateY(var(--gt-travel-sm));
+  transition:
+    opacity var(--gt-dur-base) var(--gt-ease-settle) calc(var(--gt-stagger-base) * var(--turn, 0)),
+    transform var(--gt-dur-base) var(--gt-ease-settle) calc(var(--gt-stagger-base) * var(--turn, 0));
+}
+
+.stage-card,
+.arrives-last {
+  opacity: 0;
+  transform: translateY(var(--gt-travel));
+  transition:
+    opacity var(--gt-dur-base) var(--gt-ease-settle) calc(var(--gt-stagger-base) * (2 + var(--reveal-step, 0))),
+    transform var(--gt-dur-base) var(--gt-ease-settle) calc(var(--gt-stagger-base) * (2 + var(--reveal-step, 0)));
+}
+
+.is-seen .arrives > *,
+.is-seen .course-band__items > li,
+.is-seen .projects-section__grid > li,
+.is-seen .stage-card,
+.is-seen .arrives-last,
+.arrives-last.is-seen,
+.arrives > .course-band__items,
+.arrives > .projects-section__cards {
+  opacity: 1;
+  transform: none;
+}
+
+// A part's turn, as a multiple of --gt-stagger-base: each gap is half the one before. A list's items take their
+// own turns or, as the project cards do, the one of the part that holds them.
+$turn: 0;
+$gap: 1;
+
+@for $i from 1 through 6 {
+  $turn: $turn + $gap;
+  $gap: $gap * 0.5;
+
+  .arrives > :nth-child(#{$i + 1}),
+  .course-band__items > :nth-child(#{$i}) {
+    --turn: #{$turn};
+  }
+}
+
+// After the six items above it.
+.arrives > .course-band__actions {
+  --turn: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrives > *,
+  .spotlight__text > *,
+  .course-band__items > li,
+  .projects-section__grid > li,
+  .stage-card,
+  .arrives-last {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

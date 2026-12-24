@@ -4,6 +4,7 @@ import HeroBoard from './HeroBoard';
 import SectionLink from './SectionLink';
 import { useInView } from '../hooks/useInView';
 import { ANNOUNCEMENT, HERO_NOTE, SECTION_IDS, type Announcement } from '../landing.config';
+import './arrival.scss';
 import './Hero.scss';
 
 interface HeroProps {
@@ -20,7 +21,7 @@ const Hero: React.FC<HeroProps> = ({ announcement = ANNOUNCEMENT }) => {
       className={`hero${seen ? ' is-seen' : ''}`}
       aria-labelledby="hero-title"
     >
-      <div className="hero__content">
+      <div className="hero__content arrives">
         {announcement ? (
           <SectionLink
             sectionId={announcement.targetId}

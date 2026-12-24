@@ -110,10 +110,11 @@ describe('Trio, pinned', () => {
     expect(cards.getPropertyValue('opacity')).toBe('1');
     expect(cards.getPropertyValue('transform')).toBe('none');
     expect(cards.getPropertyValue('transition')).toBe('none');
-    const [stage] = cssRules('.trio__stage');
+    expect(document.querySelector('.trio__stage')).toHaveClass('arrives-last');
+    const [stage] = cssRules('.arrives-last');
     expect(stage.getPropertyValue('transform')).toContain('var(--gt-travel)');
     expect(stage.getPropertyValue('transition')).toContain('var(--gt-dur-base) var(--gt-ease-settle)');
-    expect(cssRules('.trio__stage.is-seen')[0].getPropertyValue('opacity')).toBe('1');
+    expect(cssRules('.arrives-last.is-seen')[0].getPropertyValue('opacity')).toBe('1');
   });
 
   it('gives each text most of a screen, and holds the stage under the header', () => {

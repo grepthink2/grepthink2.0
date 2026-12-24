@@ -23,11 +23,12 @@ const ATTENDANCE = [
 export default function AccountScene() {
   return (
     <>
-      <StageCard className="account-review-card" order={0}>
-        <div className="stage-card__head">
-          <span className="stage-card__title">Team self-review</span>
-          <span className="stage-pill stage-pill--amber">Late</span>
-        </div>
+      <StageCard
+        className="account-review-card"
+        order={0}
+        title="Team self-review"
+        note={<span className="stage-pill stage-pill--amber">Late</span>}
+      >
         <div className="account-review">
           {SHARES.map(({ name, share }) => (
             <div key={name} className="account-review__row">
@@ -40,10 +41,7 @@ export default function AccountScene() {
         <p className="account-review__missing">1 not submitted</p>
       </StageCard>
 
-      <StageCard className="account-attendance-card" order={1}>
-        <div className="stage-card__head">
-          <span className="stage-card__title">TA meeting · Week 6</span>
-        </div>
+      <StageCard className="account-attendance-card" order={1} title="TA meeting · Week 6">
         <div className="account-attendance">
           {ATTENDANCE.map(({ initials, tone, name, mark, pill }) => (
             <div key={name} className="account-attendance__row">
