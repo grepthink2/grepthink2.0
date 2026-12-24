@@ -111,20 +111,10 @@ $mkt-shadow-cta: 0 8px 24px rgba(1, 129, 86, 0.28);
 $mkt-shadow-cta-hover: 0 12px 30px rgba(1, 129, 86, 0.34);
 $mkt-shadow-announce: 0 0 0 1px rgba(1, 129, 86, 0.25), 0 6px 16px -8px rgba(1, 129, 86, 0.45);
 
-// ── Motion
+// ── Motion (a control's hover, and the header; everything else moves on the grammar's --gt-* tokens)
 $mkt-morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1); // header bar → pill
 $mkt-lift: -1px; // header / contact button hover
 $mkt-lift-lg: -2px; // hero CTA hover
-$mkt-reveal-text: 16px; // text fades up
-$mkt-reveal-card: 24px; // cards drift in from their side
-$mkt-reveal-dur: 0.6s;
-$mkt-reveal-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-$mkt-reveal-stagger: 80ms;
-$mkt-float-min: 8px; // ±8–10px
-$mkt-float-max: 10px;
-$mkt-float-dur-min: 8s;
-$mkt-float-dur-max: 10s;
-$mkt-moment-delay: 0.4s; // after the reveal settles; plays once
 
 // ── Type (fluid display sizes)
 $mkt-display: clamp(2.75rem, 6vw, 4.75rem);

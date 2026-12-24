@@ -1,5 +1,6 @@
 @use '@styles/index.scss' as *;
 @use '@features/landing/landing-tokens' as *;
+@use '../arrival' as *;
 
 // Spotlight bands: a landing-only marketing surface, like Hero.scss. Band, stage and card values come
 // from the marketing tokens ($mkt-*, mirrored from the design system). The two avatar colors are bespoke:
@@ -36,24 +37,19 @@ $avatar-purple: #7d3c98;
     order: 2;
   }
 
-  // --- Text column: fades up once, children 60ms apart ------------------------------
+  // --- Text column: arrives once, as a list does ------------------------------------------
   &__text > * {
-    opacity: 0;
-    transform: translateY(16px);
-    transition:
-      opacity 0.5s ease,
-      transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+    @include arriving;
   }
 
   @for $i from 2 through 6 {
     &__text > :nth-child(#{$i}) {
-      transition-delay: ($i - 1) * 60ms;
+      transition-delay: arrival-turn($i - 1);
     }
   }
 
   &.is-seen &__text > * {
-    opacity: 1;
-    transform: none;
+    @include arrived;
   }
 
   &__eyebrow {
@@ -255,7 +251,7 @@ $avatar-purple: #7d3c98;
 
 // --- Cards ------------------------------------------------------------------------------------
 // The shell of every card on a stage. Each scene's stylesheet places a card and sets its --tilt. A card
-// arrives once, from its own side of the band, and then holds still.
+// arrives once, after the section's text, and then holds still.
 .stage-card {
   position: absolute;
   padding: $mkt-card-pad;
@@ -266,12 +262,7 @@ $avatar-purple: #7d3c98;
   color: $text-dark;
   text-align: left;
   rotate: var(--tilt, 0deg);
-  opacity: 0;
-  transform: translateX(var(--enter-x, $mkt-reveal-card));
-  transition:
-    opacity 0.6s ease,
-    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
-  transition-delay: calc(var(--reveal-order, 0) * 80ms + 120ms);
+  @include arriving(var(--gt-travel), calc(var(--gt-stagger-base) * (2 + var(--reveal-step, 0))));
 
   &__head {
     display: flex;
@@ -297,13 +288,8 @@ $avatar-purple: #7d3c98;
   }
 }
 
-.spotlight--text-right .stage-card {
-  --enter-x: -#{$mkt-reveal-card};
-}
-
 .is-seen .stage-card {
-  opacity: 1;
-  transform: none;
+  @include arrived;
 }
 
 // --- Shared widget parts ----------------------------------------------------------------------
@@ -446,14 +432,5 @@ $stage-phone-width: 380px;
 @media (max-width: 359px) {
   .spotlight__stage {
     zoom: 0.8;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spotlight__text > *,
-  .stage-card {
-    opacity: 1;
-    transform: none;
-    transition: none;
   }
 }

@@ -1,5 +1,6 @@
 @use '@styles/index.scss' as *;
 @use '@features/landing/landing-tokens' as *;
+@use './arrival' as *;
 
 .projects-section {
   padding: $mkt-band-pad-y $spacing-lg;
@@ -128,6 +129,42 @@
     font-size: $font-size-sm;
     color: $text-tertiary;
   }
+}
+
+// The section's parts in reading order, the cards one by one.
+.projects-section__eyebrow,
+.projects-section__title,
+.projects-section__lead,
+.projects-section__grid > li,
+.projects-section__actions,
+.projects-section__note {
+  @include arriving;
+
+  .projects-section.is-seen & {
+    @include arrived;
+  }
+}
+
+.projects-section__title {
+  transition-delay: arrival-turn(1);
+}
+
+.projects-section__lead {
+  transition-delay: arrival-turn(2);
+}
+
+@for $i from 1 through 3 {
+  .projects-section__grid > :nth-child(#{$i}) {
+    transition-delay: arrival-turn($i + 2);
+  }
+}
+
+.projects-section__actions {
+  transition-delay: arrival-turn(6);
+}
+
+.projects-section__note {
+  transition-delay: arrival-turn(7);
 }
 
 @media (prefers-reduced-motion: reduce) {

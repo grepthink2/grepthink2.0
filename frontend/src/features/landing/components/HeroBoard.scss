@@ -1,5 +1,6 @@
 @use '@styles/index.scss' as *;
 @use '@features/landing/landing-tokens' as *;
+@use './arrival' as *;
 
 // The hero's board: beside the copy from 1080px, and under the actions below that. Phones get a fixed
 // 420px canvas, zoomed down in steps so the page never scrolls sideways (320px included).
@@ -18,6 +19,11 @@
   text-align: left;
   pointer-events: none;
   rotate: 1.5deg;
+  @include arriving(var(--gt-travel), calc(var(--gt-stagger-base) * 2));
+}
+
+.is-seen .hero__board {
+  @include arrived;
 }
 
 .hero-board {

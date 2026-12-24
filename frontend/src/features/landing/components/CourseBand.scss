@@ -1,5 +1,6 @@
 @use '@styles/index.scss' as *;
 @use '@features/landing/landing-tokens' as *;
+@use './arrival' as *;
 @use './dark-band' as *;
 
 .course-band {
@@ -21,6 +22,7 @@
     line-height: 1.1;
     letter-spacing: $mkt-tracking-display;
     text-align: center;
+    @include arriving;
   }
 
   &__items {
@@ -37,6 +39,16 @@
     @media (min-width: 1080px) {
       grid-template-columns: repeat(3, minmax(0, 1fr));
       row-gap: 40px;
+    }
+
+    > li {
+      @include arriving;
+    }
+
+    @for $i from 1 through 6 {
+      > :nth-child(#{$i}) {
+        transition-delay: arrival-turn($i);
+      }
     }
   }
 
@@ -55,6 +67,15 @@
 
   &__actions {
     @include dark-band-actions;
+    @include arriving($wait: arrival-turn(7));
+  }
+
+  &.is-seen {
+    .course-band__title,
+    .course-band__items > li,
+    .course-band__actions {
+      @include arrived;
+    }
   }
 
   &__primary,

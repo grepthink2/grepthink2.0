@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useInView } from '../hooks/useInView';
 import { SECTION_IDS } from '../landing.config';
 import './CourseBand.scss';
 
@@ -16,8 +17,14 @@ const ITEMS = [
 
 /** The dark band: what else a course needs, and the page's main call to action. */
 export default function CourseBand() {
+  const [ref, { seen }] = useInView<HTMLElement>();
   return (
-    <section id={SECTION_IDS.course} className="course-band" aria-labelledby="course-band-title">
+    <section
+      id={SECTION_IDS.course}
+      ref={ref}
+      className={`course-band${seen ? ' is-seen' : ''}`}
+      aria-labelledby="course-band-title"
+    >
       <div className="course-band__inner">
         <h2 id="course-band-title" className="course-band__title">
           Everything else a project course needs

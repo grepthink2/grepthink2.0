@@ -1,4 +1,5 @@
 @use '@styles/index.scss' as *;
+@use './arrival' as *;
 
 // Landing-only marketing surface, same self-contained-palette treatment as
 // Header.scss/Footer.scss: the mask-image `#000` stops only
@@ -51,6 +52,20 @@
     position: relative;
     z-index: 2;
     max-width: 760px;
+
+    > * {
+      @include arriving;
+    }
+
+    @for $i from 2 through 5 {
+      > :nth-child(#{$i}) {
+        transition-delay: arrival-turn($i - 1);
+      }
+    }
+  }
+
+  &.is-seen &__content > * {
+    @include arrived;
   }
 
   &__eyebrow {
@@ -85,7 +100,9 @@
     font-weight: $font-weight-medium;
     color: $text-secondary;
     text-decoration: none;
-    transition: box-shadow $transition-fast;
+    transition:
+      arrival-transition(),
+      box-shadow $transition-fast;
 
     &:hover {
       box-shadow:
