@@ -550,3 +550,153 @@ moves; teams booking a review slot, or TAs signing themselves up to review; AI d
 itself from commits or merges; a custom points scale. Discord reminders are left out too: they run only where
 production sets `DISCORD_REMINDERS`, which the code cannot show. The roster import reads UC Santa Cruz's CSV
 format, so the page says "import the class list" and promises no other school's format.
+
+## Amendment, 2026-12-25 — the page moves again
+
+**State:** asked for by the maintainer on 2026-12-25, after the true page and the scrolling page were both on
+`beta`. The maintainer found the result weaker than the page it replaced in polish and motion, and the slug rail
+broken. This amendment changes §2, §3, §6.2, §6.3, §6.5, §6.7 and §6.8 where it says so, and adds to both
+appendices. Everything it does not name stands.
+
+### A1. What changes, and what it overrides
+
+1. **Loops and floats come back.** §6.3's "No card floats and no moment loops anywhere on the page" is withdrawn.
+   The hero's board, the burnup chart and the Building with AI band each have a moment that repeats, and the
+   hero's cards and the header's pill float a few pixels. Arrivals still happen once.
+2. **The rail and the slug go.** §6.3 "The rail" and the rail's parts of §6.7 and §6.10 are withdrawn, with
+   `Rail`, `SlugMark` and the rail's custom properties. In their place the page at `/` draws its own scrollbar
+   (A2). The slug's head on that bar waits for Claude Design
+   (`handoffs/2026-12-25-slug-scrollbar-claude-design/`).
+3. **The hero's board shows a workflow the app does not have.** The maintainer chose this knowing it: the board is
+   drawn with a fourth column, In review, and with a pull request's failed check, and the app has neither
+   (Appendix B's new rows). It overrides §1's "says only what the app does" for this one picture. No sentence on
+   the page claims either: they are drawn, not written, and the picture stays hidden from assistive technology.
+4. **The hero has a second card,** a team's TSR as the app's Graph view draws it, and holds in place while the
+   reader's scrolling swaps the two (A4). This is a second pinned stretch beside §6.3's one.
+5. **The hero's dots** fill the whole first screen evenly and, when the header becomes its pill, gather into it
+   (A5).
+
+### A2. The scrollbar
+
+- **Where:** the page at `/` only, where `(min-width: 768px) and (hover: hover) and (pointer: fine)` holds and
+  forced colours are off. Everywhere else, and in print, the browser draws its own.
+- **What:** one fixed element at the right edge, in a chunk of its own. While it is mounted the page's own bar is
+  invisible but keeps its room, so nothing shifts sideways when ours arrives or leaves.
+- **Its place** follows the scroll position at every frame with no easing. **Its shape** follows speed: `6px` thick
+  and its natural length (the viewport's share of the document, at least `48px`) at rest; up to `10px` thick and
+  `1.6×` as long at `3,000px` a second. The extra length grows away from the direction of travel. The shape goes
+  back to rest on a critically damped spring of about `--gt-dur-slow`.
+- **It exposes** `--gt-bar-speed` (0 to 1), `data-direction` (`down` or `up`, kept at rest) and `data-held`, and an
+  empty `.landing-scrollbar__head` at its leading end, for the head to come.
+- **It works as a scrollbar:** the thumb drags, a click on the track pages the document. It takes no focus and is
+  hidden from assistive technology; wheel, touch and keyboard scrolling are the browser's.
+- **Colour:** `--gt-primary`; over the dark band and the footer it must keep 3:1 against its ground.
+- **Reduced motion:** the same bar at its resting shape. Nothing stretches.
+- **Nothing runs while nothing moves:** one frame loop from a scroll until the shape is at rest again.
+
+### A3. The hero's board
+
+Sample data throughout. One loop of about twelve seconds, then it starts again:
+
+1. At rest: four columns, To do · In progress · In review · Done. GT-12 is in In progress with pull request `#41`
+   open. GT-9 is in In review with `#38` open.
+2. GT-12 moves to In review.
+3. A check fails on GT-9's pull request: its chip turns red with a cross, and the line under it reads
+   "Conflicts with main".
+4. GT-9 moves back to In progress.
+5. GT-12's pull request is merged: its chip reads "#41 merged", and it moves to Done with its last-move line.
+6. A hold, then the board crossfades to its first state.
+
+- The head carries the sprint's name, its dates as the app writes them (`sprintDates`'s form), and "Active".
+- A move is the grammar's Reorder, as today: the mover lifts with the accent ring, neighbours glide to make room,
+  counts crossfade.
+- The loop plays wherever motion is allowed, at every width, and only while the hero is in view. With reduced
+  motion the board is drawn at step 5's end and nothing plays.
+
+### A4. The hero's second card, and the hold
+
+- **The card:** "TSR 4 · Anylog", drawn as the app's Graph view: the team's four members down the left as writers
+  and down the right as the people written about, and a line for each review. It is built from the landing's own
+  classes with sample data; the app's component is not imported.
+- **It answers the pointer.** A line under the pointer, or tapped, is drawn in the accent and the rest dim; a small
+  panel names the pair, the contribution, and the two written answers under the app's words, Went well and To
+  improve. With no pointer on it, a line is picked at random every few seconds. A line that was tapped stays
+  until another is tapped or the card is left.
+- **The stack:** the two cards share the hero's right side, one in front and the other showing behind it. They
+  float slowly, a few pixels, as the old page's cards did.
+- **The hold:** where `(min-width: 1080px) and (min-height: 640px)` holds and motion is allowed, the hero stays in
+  place for about one more screen of scrolling. The board is in front for the first half and the graph for the
+  second; the swap is one move of the cards, played in the grammar's time when the reader crosses the half, and
+  it plays back when they return. The page never moves the scroll.
+- **Everywhere else** nothing is held. The card behind is a button: a tap or a click brings it to the front. Two
+  small marks under the stack show which is in front.
+- The graph card is in a chunk of its own, fetched once the hero has been drawn.
+- Both cards stay decoration: hidden from assistive technology. The button that swaps them is real, and named
+  "Show the TSR graph" or "Show the board".
+
+### A5. The dots and the pill
+
+- The dots are one field as large as the window, fixed behind the hero: the same `24px` grid everywhere, with no
+  hole behind the headline and no edge where the hero ends.
+- When the reader scrolls past the header's threshold, the dots leave their places, gather into the pill's shape
+  and become it; scrolling back to the top gives them back. The motion and its numbers are the prototype's in
+  `handoffs/2026-12-25-dots-to-pill/` (made with Codex, model `gpt-6.3-astra`, high effort, at the maintainer's
+  request), adapted to the page.
+- The pill then floats: a slow rise and fall of a few pixels, in CSS alone.
+- The field is a canvas in a chunk of its own. It runs no frame loop while nothing moves, when the tab is hidden,
+  or once the hero is off screen. Until the chunk arrives the hero shows the same grid as a CSS background, so
+  the first paint is unchanged.
+- Reduced motion: no travel. The dots fade and the pill appears as it does today.
+- Below `768px` the field does what the prototype's notes say for phones.
+
+### A6. The burnup chart and the Building with AI band
+
+- **The burnup** (Observe's scene, on the shared stage and in its own band): its Completed line draws itself, its
+  area follows, it holds, and it starts over, on a seven-second cycle as the old page's did.
+- **Building with AI** stays marked Soon and in the future tense. Its three cards each have one small moment on
+  the same seven-second cycle, a beat apart: on the plan card the two gaps are marked one after the other; on the
+  policy card a switch turns on; on the report card the rows arrive and the row that needs a look is ringed.
+- A scene on the shared stage plays only while it is the one shown, and every loop stops when its section is out
+  of view.
+- Reduced motion: every card at its last frame.
+
+### A7. Weight and tests
+
+- The files `index.html` loads must not grow past what `origin/beta` at `8e4b1a7d` loads: `694,133` bytes of JS
+  (`index-*.js` `164,804`) and `122,825` bytes of CSS (`index-*.css` `115,987`). The scrollbar, the graph card and
+  the dot field are lazy chunks. If the board's loop cannot fit, the pull request says by how many bytes.
+- Tests: the bar's shape from speed, as a pure function, and its place from the scroll; the board's states in
+  order; the graph's lines, its panel's words and what a tap does; the hold's swap at the half and back; that a
+  narrow window and a reduced-motion reader fetch neither the bar nor the field; every loop's last frame under
+  reduced motion.
+- The rail's tests go with it.
+
+### A8. New strings (Appendix A)
+
+**Hero, the board**
+- Head: Sprint 3 · Jan 12 – Jan 25 · Active
+- Columns: To do · In progress · In review · Done
+- Tasks: GT-15 Invite flow copy · GT-16 Export grades CSV · GT-12 Roster API · GT-9 Attendance tab · GT-7 Login
+  page · GT-8 Team channels · GT-10 Search bar
+- Pull requests: #41 open · #41 merged · #38 open · #38 checks failed
+- Under GT-9: Conflicts with main
+- Last move: Done · Jordan · just now
+
+**Hero, the graph**
+- Title: TSR 4 · Anylog
+- Sides: Wrote · About
+- People: Jordan Lee · Alex Kim · Sam Rivera · Priya Shah
+- Panel: *writer* about *teammate* · Contribution *n*% · Went well · To improve
+- Sample answers, each at most 90 characters, written for the build: specific to a software task, kind, and never
+  a judgment of character. For example: Went well: "Had the roster API merged by Tuesday, with tests." To
+  improve: "Ask for review sooner: #38 sat for three days."
+- The swap's button: Show the TSR graph · Show the board
+
+### A9. New rows (Appendix B)
+
+| Drawn on the page | What `beta` does | Where |
+| --- | --- | --- |
+| A fourth board column, In review | Not built. The board has To do, In progress and Done | `frontend/src/features/scrum/config/scrumTags.ts`, `backend/app/scrum/models.py:15` |
+| A failed check on a pull request, and "Conflicts with main" | Not built. A task's pull request is open, draft, merged or closed | `backend/app/scrum/pr_links.py` |
+| A team's TSR as a graph, with a line's contribution and written answers | Built, for course staff | `frontend/src/features/app/components/TSRS/viewer/TsrGraph.tsx` |
+| A sprint's dates on the board | Built | `frontend/src/features/scrum/utils/sprints.ts` (`sprintDates`) |
