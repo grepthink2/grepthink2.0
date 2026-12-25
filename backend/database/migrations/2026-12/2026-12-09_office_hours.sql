@@ -24,7 +24,7 @@
 -- once it is applied.
 --
 -- Applied: DEV — 2026-12-09
---          PROD — pending
+--          PROD — applied, verified 2026-12-24 (catalog check)
 --
 -- PREFLIGHT (expect no rows; on a re-run, exactly the two tables):
 --

@@ -1,6 +1,6 @@
 -- 2026-09-30 — call the email dispatcher every minute (pg_cron + pg_net), and prune old rows
 --
--- STAGED, NOT APPLIED. Nothing runs the files in this directory. Target: PROD (DEV only if it
+-- Applied (below). Nothing runs the files in this directory. Target: PROD (DEV only if it
 -- has a backend reachable from the internet; a local backend is not).
 --
 -- ⚠️  ORDER (supabase/README.md, "Email outbox and dispatch schedule"):
@@ -21,7 +21,7 @@
 -- in Vault, not in cron.job. pg_cron never prunes cron.job_run_details itself, and this job adds
 -- ~1 400 rows a day, so the last job below keeps a week of them.
 --
--- Applied: PROD ____-__-__
+-- Applied: PROD — applied, verified 2026-12-24 (all three jobs active)
 
 CREATE EXTENSION IF NOT EXISTS pg_cron;
 CREATE EXTENSION IF NOT EXISTS pg_net;

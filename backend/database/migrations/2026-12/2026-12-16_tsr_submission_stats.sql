@@ -18,7 +18,7 @@
 --
 -- EXPAND, idempotent, one transaction.
 --
--- Applied: DEV 2026-12-16 (by Claude, via the Supabase connector, after an Opus review)   PROD — pending
+-- Applied: DEV 2026-12-16 (by Claude, via the Supabase connector, after an Opus review)   PROD — applied, verified 2026-12-24 (catalog check)
 
 BEGIN;
 

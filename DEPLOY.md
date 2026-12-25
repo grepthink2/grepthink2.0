@@ -199,11 +199,10 @@ grep -rlE 'PROD (— pending|____-)' backend/database/migrations
 ```
 
 Write a file that has not run on PROD as `PROD — pending`, never as a bare `PROD —` or with no `Applied:` line:
-the grep finds only those two spellings. Newer headers say `PROD — pending`; older ones kept a `PROD ____-__-__` placeholder, and some of those were never
-updated after the SQL reached PROD (several went in with `prod/2026-09/2026-09-20_align_prod.sql` on 2026-09-23),
-so check a hit before applying it. Two items are recorded as open: `2026-09/2026-09-21_role_chosen_by_its_owner.sql`
-on PROD (not an expand: its header says when it may run, and where it stands), and dropping the old four-argument
-`scrum_fill_board` (the statement is in `2026-11/2026-11-05_scrum_import.sql`'s header).
+the grep finds only those two spellings. Every hit was checked against PROD on 2026-12-24 and its header
+corrected. One item is open, on DEV and PROD: dropping the old four-argument `scrum_fill_board`, which no code
+calls (the statement is in `2026-11/2026-11-05_scrum_import.sql`'s header). DEV also still has the two
+`time_estimate` columns that `2026-10/2026-10-16_task_estimate_hours_contract.sql` drops.
 
 **Checking a file, read-only.** Never run a migration to see whether it is there, and never write to check one.
 Write one `SELECT` for what the file adds and run it on that environment, through
