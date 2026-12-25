@@ -667,8 +667,8 @@ Sample data throughout. One loop of about twelve seconds, then it starts again:
   the dot field are lazy chunks. If the board's loop cannot fit, the pull request says by how many bytes.
 - Tests: the bar's shape from speed, as a pure function, and its place from the scroll; the board's states in
   order; the graph's lines, its panel's words and what a tap does; the hold's swap at the half and back; that a
-  narrow window and a reduced-motion reader fetch neither the bar nor the field; every loop's last frame under
-  reduced motion.
+  narrow window or a touch device fetches neither the bar nor the field, and a reduced-motion reader fetches the
+  bar (at its resting shape) and no field; every loop's last frame under reduced motion.
 - The rail's tests go with it.
 
 ### A8. New strings (Appendix A)

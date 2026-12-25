@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GrepThink · See every team's work</title>
+<style>
+*{box-sizing:border-box}
+:root{--green:#018156;--dark:#0c1f18;--ink:#212b36;--slate:#637381;--hair:#e5e7eb;--wash:rgba(1,129,86,.1);--ease:cubic-bezier(.2,.8,.2,1);scroll-padding-top:94px}
+body{margin:0;background:#fbfbfc;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a,button{font:inherit;color:inherit;text-decoration:none}
+button{border:none;background:none;cursor:pointer;padding:0}
+:focus-visible{outline:3px solid #2dc995;outline-offset:4px}
+svg{display:block;flex-shrink:0}
+.icon{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#field{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+body:before{content:"";position:fixed;inset:0;background:radial-gradient(60% 50% at 50% 0%,rgba(1,129,86,.08),transparent 70%);pointer-events:none}
+/* The header's boxes never resize during a flight. */
+.landing-header{position:fixed;inset:0 0 auto;z-index:10;color:#fff;pointer-events:none;height:0;--bar:76px;--pill:60px;--top:12px;--mx:16px;--logo:48px;--small:38px;--pad:48px;--left:28px;--right:22px}
+.landing-header__inner,.core,.glass{position:absolute;top:var(--top);left:0;right:0;margin:auto;width:min(960px,100% - var(--mx)*2);height:var(--pill)}
+.core,.glass{border-radius:999px}
+.core{background:var(--dark);transform:scale(3,1.4)}
+.glass{background:rgba(12,31,24,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 10px 30px rgba(0,0,0,.28);opacity:0}
+.landing-header__inner,.brand,nav,.navlink,.btn,.menu-toggle{display:flex;align-items:center}
+.landing-header__inner{justify-content:space-between;padding:0 var(--right) 0 var(--left)}
+.brand,nav{pointer-events:auto}
+.brand{font-size:calc(var(--logo)*.61);letter-spacing:-.055em;font-weight:735;gap:.24em;transform-origin:left center;height:var(--logo)}
+.brand svg{height:100%;width:auto}
+nav{gap:16px;font-size:16px;font-weight:500;line-height:1.5;white-space:nowrap}
+.navlink{color:rgba(255,255,255,.82);gap:6px;padding:8px 4px}
+.navlink:hover{color:white}
+.news-icon{position:relative}
+.news-icon:after{content:"";position:absolute;right:-2px;top:-2px;width:6px;height:6px;border-radius:50%;background:#40e2a4;box-shadow:0 0 0 2px var(--dark)}
+.btn{padding:9px 18px;line-height:20px;border:1px solid transparent;border-radius:8px}
+.btn.primary,.cta{background:var(--green);color:white;transition:background .16s,transform .16s}
+.btn.primary:hover,.cta:hover{background:#006e4a;transform:translateY(-1px)}
+.menu-toggle{display:none;justify-content:center;width:36px;height:36px}
+.menu{position:absolute;right:0;top:calc(100% + 16px);min-width:196px;border-radius:20px;background:rgba(12,31,24,.95);color:white;box-shadow:0 10px 30px #0004;pointer-events:auto;padding:8px}
+.menu a,.menu button{display:flex;align-items:center;width:100%;height:44px;padding:0 14px;border-radius:14px}
+.menu :is(a,button):hover{background:#fff2}
+@keyframes hover-pill{0%,6%,94%,100%{transform:translateY(0)}44%,56%{transform:translateY(3px)}}
+@media(prefers-reduced-motion:no-preference){
+  .floating{animation:hover-pill 5.6s ease-in-out infinite}
+  .floating:hover,.floating:focus-within{animation-play-state:paused}
+}
+.hero{position:relative;display:flex;justify-content:center;gap:clamp(32px,5vw,72px);align-items:center;min-height:100svh;padding:clamp(140px,18vh,220px) 36px clamp(80px,12vh,140px)}
+.copy{flex:0 1 560px;min-width:0}
+.announce{display:inline-flex;align-items:center;gap:9px;margin-bottom:24px;padding:5px 14px 5px 5px;border-radius:999px;background:white;box-shadow:0 0 0 1px rgba(1,129,86,.25),0 8px 20px -10px rgba(1,129,86,.45);font-size:14px;font-weight:500;color:#435461}
+.announce b{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:white;border-radius:999px;background:var(--green);padding:4px 9px}
+.announce svg{color:var(--green)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(2.75rem,6vw,4.75rem);font-weight:700;line-height:1.04;letter-spacing:-.02em;margin-bottom:24px}
+h1 span{background:linear-gradient(135deg,#018156,#02a06b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{font-size:clamp(18px,2.2vw,20px);line-height:1.6;color:var(--slate);max-width:545px;margin-bottom:32px}
+.actions{display:flex;align-items:center;gap:24px;flex-wrap:wrap;font-size:18px}
+.cta{display:inline-flex;align-items:center;justify-content:center;font-weight:600;padding:14px 34px;line-height:1.45;border-radius:10px;box-shadow:0 8px 24px rgba(1,129,86,.28)}
+.secondary,.explore{display:inline-flex;align-items:center;gap:8px;font-weight:500}
+.secondary svg,.announce svg{transition:transform .24s var(--ease)}
+.secondary:hover{color:var(--green)}
+.secondary:hover svg,.announce:hover svg{transform:translateX(4px)}
+.explore{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);color:#526773;font-size:14px;background:#fbfbfc;padding:5px 9px;border-radius:20px}
+.explore svg{color:var(--green)}
+/* Sample class board */
+.board{flex:0 1 568px;min-width:0;background:#fff;border:1px solid #e2e7e6;box-shadow:0 2px 6px rgba(33,43,54,.04),0 24px 48px -12px rgba(33,43,54,.18);border-radius:22px;font-size:14px;transform:rotate(1.6deg);text-align:left}
+.board-head,.tabs,.row,.people,.meta,.lane h3,.tag,.counts{display:flex;align-items:center}
+.board-head{padding:23px 23px 18px;gap:12px}
+.board-head h2{font-size:21px;letter-spacing:-.035em;line-height:1.3}
+.board-head p{font-size:13px;color:var(--slate);margin-top:2px}
+.project{width:46px;height:46px;border-radius:13px;background:#dff6ec}
+.people{margin-left:auto;padding-left:8px}
+.face{width:25px;height:25px;border-radius:50%}
+.people .face,.more{width:34px;height:34px;margin-left:-7px;box-shadow:0 0 0 2px white}
+.more{background:#eef1f4;display:grid;place-items:center;font-size:12px;color:#526273;font-weight:600;border-radius:50%}
+.tabs{border-bottom:1px solid var(--hair);gap:22px;padding:0 24px}
+.tabs button{font-size:13px;font-weight:550;display:flex;align-items:center;gap:6px;padding:8px 0 13px;color:var(--slate);position:relative}
+.tabs button[aria-pressed=true]{color:var(--green)}
+.tabs button[aria-pressed=true]:after{content:"";position:absolute;inset:auto 0 -1px;background:var(--green);height:2px}
+.tabs .counts{margin-left:auto;font-size:12px;color:var(--slate);gap:6px;padding-bottom:6px}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:16px}
+.lane{background:#f5f7f8;border-radius:12px;padding:10px 8px;display:flex;flex-direction:column;gap:9px}
+.lane h3{gap:6px;font-size:13px;margin:3px 3px 4px;font-weight:600;letter-spacing:-.015em}
+.lane h3:before{content:"";width:8px;height:8px;border-radius:50%;background:#95a4b5}
+.lane:nth-child(2) h3:before{background:#f6af32}
+.lane:nth-child(3) h3:before{background:#13af7b}
+.lane h3 small{color:#627384;font-size:11px;background:#e8edf0;border-radius:6px;min-width:18px;text-align:center;line-height:18px;font-weight:500}
+.task{padding:11px;background:white;box-shadow:0 1px 3px #212b3610,0 0 0 1px #212b360a;border-radius:9px;line-height:1.4;font-size:13px;font-weight:550}
+.tag{font-size:10.5px;font-weight:600;color:#6e45b1;background:#f0e9ff;display:inline-flex;padding:2px 7px;border-radius:5px;margin-bottom:7px}
+.blue{background:#e7f1ff;color:#275fa9}
+.mint{background:#dcf6ed;color:#016547}
+.rose{background:#fce7ef;color:#a63968}
+.meta{margin-top:13px;color:var(--slate);font-size:11px;gap:4px;font-weight:500}
+.meta .face{margin-left:auto}
+.meta .icon{width:15px;height:15px}
+.meta .done{color:#018156}
+.map{width:100%;height:auto;border-radius:6px;margin-bottom:9px}
+.list{padding:8px 22px;height:330px}
+.row{padding:16px 0;border-bottom:1px solid var(--hair);gap:12px}
+.row:last-child{border:0}
+.row .icon{color:#7d3c98}
+.row small{margin-left:auto;color:var(--slate)}
+.below,footer{position:relative}
+.below{padding:clamp(72px,9vw,112px) 6vw;min-height:78vh}
+.below>div,footer>div{max-width:1100px;margin:auto}
+.below small{text-transform:uppercase;letter-spacing:.08em;color:#016547;font-weight:600}
+.below h2,dialog h2{letter-spacing:-.025em;font-size:clamp(32px,4vw,48px);margin:15px 0 38px}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.features article{background:#f5f8f7;border-radius:24px;padding:32px}
+.features svg{color:var(--green);width:32px;height:32px}
+.features h3{font-size:21px;letter-spacing:-.02em;margin:28px 0 12px}
+.features p,dialog p{font-size:17px;line-height:1.6;color:var(--slate)}
+footer{background:var(--dark);color:white;padding:64px 6vw}
+footer>div{display:flex;justify-content:space-between;align-items:center}
+dialog{width:min(420px,90%);color:var(--ink);padding:32px;border:none;border-radius:22px;box-shadow:0 16px 54px #0c1f1830}
+dialog::backdrop{background:#0c1f1866}
+dialog h2{font-size:28px;margin-top:0;margin-bottom:16px}
+dialog .cta{margin-top:24px;padding:10px 20px}
+[hidden]{display:none!important}
+@media(min-width:1280px){.copy{flex-basis:min(560px,50vw - 112px)}}
+@media(min-width:1080px) and (max-width:1210px){
+  .hero{padding-inline:28px;gap:32px}.board{flex-shrink:.5}.lanes{gap:6px;padding:12px}.task{padding:9px}
+}
+@media(max-width:1079px){
+  .hero{flex-direction:column;text-align:center;gap:48px}.copy,.board{flex:none;width:100%;max-width:568px}
+  .lede{margin-inline:auto}.actions{justify-content:center}.features{gap:12px}.features article{padding:24px}
+}
+@media(max-width:900px){
+  .landing-header{--bar:68px;--pill:56px;--pad:16px;--left:20px;--right:16px;--logo:34px;--small:30px}
+  nav{gap:4px;font-size:14px}.navlink{padding:6px 8px}.btn{padding:7px 12px}.btn.primary{padding-right:16px}
+}
+@media(width < 768px){
+  #field{background:radial-gradient(circle,rgba(33,43,54,.18) 1.4px,transparent 1.6px) 0 0/24px 24px;transition:opacity .16s cubic-bezier(.4,0,.2,1)}
+  .landing-header--scrolled + #field{opacity:0}
+  .hero{padding:124px 20px 72px}.features{grid-template-columns:1fr}.explore{bottom:18px}
+}
+@media(min-width:701px) and (max-width:745px){.navlink{padding-inline:5px}}
+@media(max-width:700px){
+  .landing-header{--top:10px;--mx:10px;--pill:50px;--left:16px;--right:10px}
+  .menu-toggle{display:flex}.navlink{display:none}.btn.primary{padding-right:12px}
+}
+@media(max-width:570px){
+  .hero{padding:112px 16px 72px;gap:40px}
+  .actions{gap:16px;font-size:16px}.cta{padding:13px 20px}.lede{font-size:17px;margin-bottom:24px}
+  .board{transform:none}.board-head{padding:15px 12px;gap:8px}.board-head h2{font-size:16px}.board-head p{font-size:11px}
+  .project{width:34px;height:34px}.tabs{padding:0 12px;gap:12px}.tabs button{font-size:11px}
+  .tabs .counts{display:none}.people .face,.more{width:25px;height:25px;font-size:10px}
+  .lanes{padding:9px;gap:5px}.lane{padding:6px 4px;gap:6px}.lane h3{font-size:10px;gap:3px;margin:3px 1px}
+  .lane h3 small{display:none}.task{font-size:10px;padding:6px;overflow-wrap:anywhere}.tag{font-size:9px;padding:2px 4px}
+  .meta{font-size:9px;gap:2px}.face{width:19px;height:19px}.meta .icon{width:11px;height:11px}.row{font-size:12px}
+}
+@media(max-width:400px){
+  .landing-header{--bar:64px;--pill:48px;--mx:8px;--pad:12px;--left:14px;--right:8px;--logo:28px;--small:28px}
+  nav{gap:2px}.btn,.btn.primary{padding:7px 10px;font-size:13px}
+}
+@media(max-width:360px){
+  .landing-header{--bar:60px;--mx:6px;--pad:10px;--left:12px;--logo:24px;--small:24px}
+  .btn{padding:7px}.btn.primary{padding-inline:9px}.announce{font-size:12px}.actions{font-size:14px;gap:10px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.cta:hover,.btn.primary:hover,.secondary:hover svg,.announce:hover svg{transform:none}}
+</style>
+</head>
+<body id="top">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="megaphone" viewBox="0 0 24 24"><path d="m5 9 14-6v16L5 14H3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h2v5m1 1 2 6h3l-2-5m12-7q2 2 0 4"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m6-16v16"/></symbol>
+<symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+<symbol id="pr" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M6 8v8m12 0V9q0-4-4-4h-2m3-3-3 3 3 3"/></symbol>
+<symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></symbol>
+<symbol id="comment" viewBox="0 0 24 24"><path d="M21 11.5c0 4.5-4 8.5-9 8.5q-2 0-4-1l-5 2 1.5-5Q3 14 3 11.5C3 7 7 3 12 3s9 4 9 8.5Z"/></symbol>
+<symbol id="done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+<symbol id="person" viewBox="0 0 40 40">
+ <circle cx="20" cy="20" r="20" fill="var(--bg)"/>
+ <path fill="var(--haircolor)" d="M8 24C7-2 33-1 32 23L30 29H10Z"/>
+ <path fill="var(--shirt)" d="M4 40Q5 29 18 28H22Q35 29 36 40"/>
+ <path fill="currentColor" d="M16 24v5q4 5 8 0v-5M11 16c-5-3-3 6 0 6 1 9 17 9 18 0 3 0 5-9 0-6v-5H11Z"/>
+ <path fill="var(--haircolor)" d="M10 20Q5 6 20 5q13 0 10 14l-3-4-3-5q-3 5-12 5Z"/>
+ <path fill="none" stroke="#342126" stroke-linecap="round" stroke-width="1.6" d="M16 18v1m8-1v1m-6 4q2 2 4 0"/>
+</symbol>
+<symbol id="a" viewBox="0 0 40 40"><use href="#person" style="--bg:#f4c776;--shirt:#37538a;--haircolor:#402420;color:#ffbb88"/><path fill="#402420" d="M7 17Q2 13 7 11Q5 5 12 6Q15 1 19 5Q26 0 28 6Q35 6 32 13Q34 18 28 17L25 13L19 15 15 13 12 17Z"/></symbol>
+<symbol id="b" viewBox="0 0 40 40"><use href="#person" style="--bg:#c2b5f3;--shirt:#71328e;--haircolor:#281c29;color:#e99a69"/><path fill="#281c29" d="M7 13Q2 21 8 34L14 30Q8 26 12 12M30 11Q37 22 32 34L26 30Q31 23 27 14"/></symbol>
+<symbol id="c" viewBox="0 0 40 40"><use href="#person" style="--bg:#abd9eb;--shirt:#fba44e;--haircolor:#301e27;color:#ba7052"/><path stroke="#301e27" stroke-width="4" d="M9 23Q7 13 13 10L25 8 30 13 31 23" fill="none"/><g fill="none" stroke="#402420"><circle cx="16" cy="19" r="3"/><circle cx="24" cy="19" r="3"/><path d="M19 19h2"/></g></symbol>
+<symbol id="d" viewBox="0 0 40 40"><use href="#person" style="--bg:#f6bccb;--shirt:#137860;--haircolor:#a24828;color:#fbc69d"/><circle cx="25" cy="7" r="6" fill="#a24828"/></symbol>
+</defs>
+</svg>
+<header class="landing-header">
+ <div class="core"></div><div class="glass"></div>
+ <div class="landing-header__inner">
+  <a class="brand" href="#top" aria-label="GrepThink home">
+   <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="5" d="M39 16 24 7 7 17v15l17 10 16-10v-8H24m0 0v9"/><circle cx="24" cy="24" r="5" fill="#43dda3"/></svg>grepthink
+  </a>
+  <nav aria-label="Primary">
+   <a class="navlink" href="#product">Product</a>
+   <a class="navlink" href="#projects">Projects</a>
+   <button class="navlink" data-info="news"><span class="news-icon"><svg class="icon"><use href="#megaphone"/></svg></span>What's new</button>
+   <a class="navlink" href="#contact">Contact</a>
+   <button class="btn" data-info="signin">Sign in</button>
+   <button class="btn primary" data-info="start">Get started</button>
+   <button class="menu-toggle" aria-expanded="false" aria-controls="links" aria-label="Menu"><svg class="icon"><use href="#menu"/></svg></button>
+   <div class="menu" id="links" hidden><a href="#product">Product</a><a href="#projects">Projects</a><button data-info="news">What's new</button><a href="#contact">Contact</a></div>
+  </nav>
+ </div>
+</header>
+<canvas id="field" aria-hidden="true"></canvas>
+<main>
+<section class="hero" aria-labelledby="hero-title">
+ <div class="copy">
+  <a class="announce" href="#reviews"><b>New</b> Introducing sprint reviews <svg class="icon"><use href="#arrow"/></svg></a>
+  <h1 id="hero-title">See <span>every <br>team’s work</span></h1>
+  <p class="lede">GrepThink puts each team’s board, self-reviews, attendance and pull requests in one place, so course staff can see how every project is going.</p>
+  <div class="actions"><button class="cta" data-info="start">Start a class</button><a class="secondary" href="#projects">See the projects <svg class="icon"><use href="#arrow"/></svg></a></div>
+ </div>
+ <article class="board" aria-label="Example project">
+  <div class="board-head">
+   <svg class="project" viewBox="0 0 48 48" aria-hidden="true"><path fill="#02a06b" d="M7 34 21 10 35 34Z"/><path fill="#016547" d="M18 34 31 15 42 34Z"/><path fill="#fff" d="m16 19 5-9 6 10-6-3Z"/></svg>
+   <div><h2>Project Atlas</h2><p>Team 04 · Sprint 3</p></div>
+   <div class="people" aria-label="6 members"><svg class="face"><use href="#a"/></svg><svg class="face"><use href="#b"/></svg><svg class="face"><use href="#c"/></svg><svg class="face"><use href="#d"/></svg><span class="more">+2</span></div>
+  </div>
+  <div class="tabs">
+   <button aria-pressed="true" aria-controls="board"><svg class="icon"><use href="#grid"/></svg>Board</button>
+   <button aria-pressed="false" aria-controls="activity"><svg class="icon"><use href="#pulse"/></svg>Activity</button>
+   <button aria-pressed="false" aria-controls="pulls"><svg class="icon"><use href="#pr"/></svg>Pull requests</button>
+   <span class="counts"><svg class="icon"><use href="#calendar"/></svg>Oct 7 – 18</span>
+  </div>
+  <div class="lanes" id="board">
+   <div class="lane">
+    <h3>To do <small>2</small></h3>
+    <div class="task"><div><span class="tag">Design</span></div>Map out the onboarding flow
+     <div class="meta"><svg class="icon"><use href="#comment"/></svg>3<svg class="face"><use href="#b"/></svg></div>
+    </div>
+    <div class="task"><div><span class="tag blue">Frontend</span></div>Build search filters
+     <div class="meta"><svg class="icon"><use href="#calendar"/></svg>Oct 16<svg class="face"><use href="#a"/></svg></div>
+    </div>
+   </div>
+   <div class="lane">
+    <h3>In progress <small>2</small></h3>
+    <div class="task">
+     <svg class="map" viewBox="0 0 132 74" aria-label="Map with route">
+      <rect width="132" height="74" fill="#ebefdf"/>
+      <path fill="#bce2bb" d="m0 0 31 0-13 30-18 5Zm93 74 5-35 34-7v42ZM58 0h32l-3 23-25-6Z"/>
+      <path fill="none" stroke="#fff" stroke-width="4" d="M-2 41 144 7M0 65 149 26M10 -9 41 78M35-8l27 97M82-10 56 84M100-5 83 80M-2 4 132 63"/>
+      <path stroke="#8ccfe6" stroke-width="9" fill="none" d="M52-10Q43 28 73 34T100 87"/>
+      <path stroke="#fff" stroke-width="5" fill="none" d="M6 85 51 46 128 22"/>
+      <path stroke="#018156" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M23 55 34 47 30 34 58 27 70 41 102 31"/>
+      <circle cx="23" cy="55" r="5" fill="#018156" stroke="white" stroke-width="2"/>
+      <path fill="#ec5f53" d="M102 33Q85 16 95 10a10 10 0 0 1 14 0q10 6-7 23"/><circle cx="102" cy="16" r="4" fill="white"/>
+     </svg>
+     Route preview
+     <div class="meta"><svg class="icon"><use href="#comment"/></svg>5<svg class="face"><use href="#d"/></svg></div>
+    </div>
+    <div class="task"><div><span class="tag mint">Backend</span></div>Connect maps API
+     <div class="meta"><svg class="icon"><use href="#pr"/></svg>#42<svg class="face"><use href="#c"/></svg></div>
+    </div>
+   </div>
+   <div class="lane">
+    <h3>Done <small>2</small></h3>
+    <div class="task"><div><span class="tag rose">Research</span></div>Interview campus commuters
+     <div class="meta"><svg class="icon done"><use href="#done"/></svg>Oct 10<svg class="face"><use href="#a"/></svg></div>
+    </div>
+    <div class="task"><div><span class="tag">Design</span></div>Create wireframes
+     <div class="meta"><svg class="icon done"><use href="#done"/></svg>Oct 9<svg class="face"><use href="#b"/></svg></div>
+    </div>
+   </div>
+  </div>
+  <div class="list" id="activity" hidden></div><div class="list" id="pulls" hidden></div>
+ </article>
+ <a href="#product" class="explore">Scroll to explore <svg class="icon" style="transform:rotate(90deg)"><use href="#arrow"/></svg></a>
+</section>
+<section class="below" id="product"><div>
+ <small>For instructors and student teams</small>
+ <h2>A closer look at each sprint</h2>
+ <div class="features">
+  <article id="projects"><svg class="icon"><use href="#grid"/></svg><h3>Team projects</h3><p>Open a board like Project Atlas to see who owns each task and where the team needs help.</p></article>
+  <article id="reviews"><svg class="icon"><use href="#pulse"/></svg><h3>Sprint reviews</h3><p>Read each student’s reflection alongside their team’s progress before the next check-in.</p></article>
+  <article><svg class="icon"><use href="#pr"/></svg><h3>Pull requests</h3><p>Follow a change from its first review to the moment the team merges it.</p></article>
+ </div>
+</div></section>
+</main>
+<footer id="contact"><div><button class="cta" data-info="contact">Contact GrepThink</button><a href="#top">Back to top ↑</a></div></footer>
+<dialog><h2></h2><p></p><form method="dialog"><button class="cta">Close</button></form></dialog>
+<script>
+'use strict';
+// BEGIN dotField
+const duration = 720;
+const clamp = (t) => Math.min(1, Math.max(0, t));
+const smooth = (t) => t * t * (3 - 2 * t);
+// Invert the x coordinate of cubic-bezier(.4, 0, .2, 1).
+function glide(time) {
+    if (time <= 0 || time >= 1)
+        return clamp(time);
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 14; i++) {
+        const t = (lo + hi) / 2;
+        if (t * (1.2 + t * (1.6 * t - 1.8)) < time)
+            lo = t;
+        else
+            hi = t;
+    }
+    return smooth((lo + hi) / 2);
+}
+/** Owns the bitmap and clock, never the scroll listener or header.
+ * Call resize with the new *settled* capsule after layout or DPR changes;
+ * call setVisible(false) if the hero itself has scrolled past the viewport.
+ * On phones, supply the grid as a CSS background on the canvas instead. */
+function createDotField(canvas, options = {}) {
+    const doc = canvas.ownerDocument;
+    const win = doc.defaultView;
+    const reduced = win.matchMedia('(prefers-reduced-motion: reduce)');
+    const phone = win.matchMedia('(width < 768px)');
+    const ctx = canvas.getContext('2d');
+    let box = options.initial;
+    let goal = box ? duration : 0;
+    let time = goal, last = 0, frame = 0;
+    let visible = true, intersecting = true, dead = false;
+    let dots = new Float32Array(0);
+    let radius = 0, width = 0, height = 0;
+    const levels = 20;
+    const paths = Array.from({ length: levels + 1 }, (_, i) => {
+        const mix = i / levels;
+        return { color: `rgba(${33 - 21 * mix},${43 - 12 * mix},${54 - 30 * mix},${0.18 + 0.82 * mix})`, path: new Path2D() };
+    });
+    // Subdivide each source column into lanes. Consecutive rows fan out
+    // sideways to create an approximately square lattice at the destination.
+    function layout() {
+        if (phone.matches || !ctx) {
+            dots = new Float32Array(0);
+            return;
+        }
+        const cols = Math.max(1, Math.floor((width + 12) / 24));
+        const rows = Math.max(1, Math.floor((height + 12) / 24));
+        const w = box?.width ?? 1, h = box?.height ?? 1;
+        const lanes = Math.max(1, Math.round(Math.sqrt(rows * w / (cols * h))));
+        const bands = Math.ceil(rows / lanes);
+        // Put any short band in the middle, keeping both outer edges dense.
+        const middle = Math.floor(bands / 2);
+        const empty = bands * lanes - rows;
+        const dy = h / bands;
+        radius = Math.max(1.4, Math.hypot(dy, w / (cols * lanes)) * .53);
+        dots = new Float32Array(cols * rows * 6);
+        let k = 0;
+        for (let j = 0; j < rows; j++) {
+            const y = j * 24 + 12;
+            const slot = j < (middle + 1) * lanes - empty ? j : j + empty;
+            const band = Math.floor(slot / lanes);
+            const v = (band + .5) * dy - h / 2;
+            const inset = h / 2 - Math.sqrt(Math.max(0, (h / 2) ** 2 - v * v));
+            const n = band === middle ? lanes - empty : lanes;
+            for (let i = 0; i < cols; i++) {
+                const x = i * 24 + 12;
+                const u = (i + .5) / cols;
+                dots[k++] = x;
+                dots[k++] = y;
+                dots[k++] = (box?.x ?? 0) + inset + u * (w - 2 * inset) - x;
+                dots[k++] = (box?.y ?? 0) + h / 2 + v - y;
+                dots[k++] = ((slot % lanes + .5) / n - .5) * (w - 2 * inset) / cols;
+                dots[k++] = 120 * (((i + .5) * 2 / cols - 1) ** 2 + j / rows);
+            }
+        }
+    }
+    function draw() {
+        const fill = glide((time - 560) / 160);
+        options.onFrame?.(glide(time / 380), fill, time === duration);
+        if (!ctx || phone.matches)
+            return;
+        ctx.clearRect(0, 0, width, height);
+        if (time === duration)
+            return;
+        for (const bucket of paths)
+            bucket.path = new Path2D();
+        for (let k = 0; k < dots.length; k += 6) {
+            const p = smooth(clamp((time - dots[k + 5]) / 400));
+            // Lift first, then bend inward. Open the lanes only on approach.
+            const dy = dots[k + 3];
+            const near = smooth(clamp(1 - Math.abs(dy * (1 - p)) / 68));
+            const pack = near * smooth(clamp((p - .6) / .4));
+            const x = dots[k] + dots[k + 2] * p * (.55 + .45 * p) + dots[k + 4] * pack;
+            const y = dots[k + 1] + dy * p;
+            const ink = .23 * smooth(clamp((p - .36) / .64)) + .77 * pack;
+            const r = 1.4 + (radius - 1.4) * ink;
+            const path = paths[Math.round(ink * levels)].path;
+            path.moveTo(x + r, y);
+            path.arc(x, y, r, 0, Math.PI * 2);
+        }
+        ctx.globalAlpha = 1 - fill;
+        for (const bucket of paths) {
+            ctx.fillStyle = bucket.color;
+            ctx.fill(bucket.path);
+        }
+    }
+    function tick(now) {
+        frame = 0;
+        const dt = Math.max(0, now - last);
+        last = now;
+        time += Math.sign(goal - time) * Math.min(dt, Math.abs(goal - time));
+        draw();
+        if (!dead && time !== goal && !frame)
+            frame = win.requestAnimationFrame(tick);
+    }
+    function sync(snap = false) {
+        if (dead)
+            return;
+        if (doc.hidden || !visible || !intersecting || reduced.matches || phone.matches || !ctx || snap || time === goal) {
+            win.cancelAnimationFrame(frame);
+            frame = 0;
+            time = goal;
+            draw();
+        }
+        else if (!frame) {
+            last = win.performance.now();
+            frame = win.requestAnimationFrame(tick);
+        }
+    }
+    function resize(target) {
+        if (dead)
+            return;
+        if (target)
+            box = target;
+        width = canvas.clientWidth;
+        height = canvas.clientHeight;
+        const ratio = win.devicePixelRatio || 1;
+        canvas.width = phone.matches ? 0 : Math.round(width * ratio);
+        canvas.height = phone.matches ? 0 : Math.round(height * ratio);
+        ctx?.setTransform(ratio, 0, 0, ratio, 0, 0);
+        layout();
+        if (phone.matches || reduced.matches)
+            sync(true);
+        else
+            draw();
+    }
+    const visibility = () => sync();
+    const media = () => resize();
+    const observer = new win.IntersectionObserver(entries => {
+        const next = entries[entries.length - 1].isIntersecting;
+        if (intersecting === next)
+            return;
+        intersecting = next;
+        visibility();
+    });
+    observer.observe(canvas);
+    canvas.addEventListener('contextrestored', media);
+    doc.addEventListener('visibilitychange', visibility);
+    reduced.addEventListener('change', media);
+    phone.addEventListener('change', media);
+    resize();
+    return {
+        /** Pass null to return to the grid, retaining the last packing coordinates. */
+        setTarget(target, immediate = false) {
+            if (dead)
+                return;
+            if (target && (!box || target.x !== box.x || target.y !== box.y ||
+                target.width !== box.width || target.height !== box.height)) {
+                box = target;
+                layout();
+            }
+            goal = target ? duration : 0;
+            sync(immediate);
+        },
+        resize,
+        setVisible(value) {
+            if (visible === value)
+                return;
+            visible = value;
+            visibility();
+        },
+        destroy() {
+            dead = true;
+            win.cancelAnimationFrame(frame);
+            observer.disconnect();
+            canvas.removeEventListener('contextrestored', media);
+            doc.removeEventListener('visibilitychange', visibility);
+            reduced.removeEventListener('change', media);
+            phone.removeEventListener('change', media);
+            ctx?.clearRect(0, 0, width, height);
+            dots = new Float32Array(0);
+        }
+    };
+}
+// END dotField
+
+const $ = selector => document.querySelector(selector);
+const header = $('.landing-header'), brand = $('.brand'), nav = $('nav');
+const core = $('.core'), glass = $('.glass'), canvas = $('#field');
+let scrolled = scrollY > 64, geometry, field;
+header.classList.toggle('landing-header--scrolled', scrolled);
+
+function measure() {
+  const css = getComputedStyle(header);
+  const px = name => parseFloat(css.getPropertyValue('--' + name));
+  const viewport = canvas.clientWidth;
+  const target = {x:glass.offsetLeft, y:glass.offsetTop, width:glass.offsetWidth, height:glass.offsetHeight};
+  const half = (viewport - target.width) / 2;
+  const inset = Math.max(0,(viewport - 1800)/2) + Math.min(px('pad'), Math.max(20,viewport*.05));
+  geometry = {
+    target, bar:px('bar'), mid:target.y + target.height/2,
+    left:inset - half - px('left'), right:half + px('right') - inset,
+    scale:px('small')/px('logo'), wide:viewport/(target.width-target.height)
+  };
+  field?.resize(target);
+}
+function renderHeader(morph, fill, settled) {
+  const {target,bar,mid,left,right,scale,wide} = geometry;
+  const rest = 1-morph;
+  const y = (bar/2 - mid)*rest;
+  const spine = target.height - 12;
+  core.style.transform = `translateY(${y}px) scale(${wide*rest+morph},${(bar*rest+spine*morph)/target.height})`;
+  core.style.opacity = (1-.14*morph)*(1-fill*fill);
+  glass.style.opacity = fill;
+  brand.style.transform = `translate(${left*rest}px,${y}px) scale(${rest+scale*morph})`;
+  nav.style.transform = `translate(${right*rest}px,${y}px)`;
+  header.classList.toggle('floating', settled);
+}
+measure();
+field = createDotField(canvas, {initial:scrolled ? geometry.target : null, onFrame:renderHeader});
+function scrollState() {
+  const next = scrollY > 64;
+  if (next === scrolled) return;
+  scrolled = next;
+  header.classList.toggle('landing-header--scrolled', scrolled);
+  if (!next && header.classList.contains('floating')) {
+    // Retain the CSS bob's current displacement and ease it out on return.
+    const offset = getComputedStyle(header).transform;
+    if (offset !== 'none') header.animate([{transform:offset},{transform:'none'}],{duration:160,easing:'ease-out'});
+    header.classList.remove('floating');
+  }
+  // A Home key jump can precede the hero observer's next notification.
+  if (!next) field.setVisible(true);
+  field.setTarget(next ? geometry.target : null);
+}
+addEventListener('scroll',scrollState,{passive:true});
+addEventListener('resize',measure);
+addEventListener('pageshow',scrollState);
+new IntersectionObserver(entries=>field.setVisible(entries.at(-1).isIntersecting)).observe($('.hero'));
+function watchDensity() {
+  matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change',()=>{
+    measure(); watchDensity();
+  },{once:true});
+}
+watchDensity();
+
+// Local stand-ins for app destinations. No sign-in or network is required.
+const menu = $('.menu'), toggle = $('.menu-toggle');
+function openMenu(open) { menu.hidden=!open; toggle.setAttribute('aria-expanded',String(open)); }
+document.addEventListener('click',event=>{
+  openMenu(toggle.contains(event.target) && menu.hidden);
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && !menu.hidden){openMenu(false);toggle.focus()}
+});
+const messages={
+  news:['What’s new','Sprint reviews now bring self-reviews and the team’s board together at the end of each sprint.'],
+  start:['Start a class','In GrepThink, instructors create a class and invite students to join their teams. Account creation is unavailable in this offline demo.'],
+  signin:['Sign in','This is an offline preview. You can explore Project Atlas without an account.'],
+  contact:['Contact GrepThink','The live site opens the contact form here. This offline preview does not send messages.']
+};
+document.querySelectorAll('[data-info]').forEach(button=>button.onclick=()=>{
+  const [title,body]=messages[button.dataset.info];
+  $('dialog h2').textContent=title;
+  $('dialog p').textContent=body;
+  $('dialog').showModal();
+});
+for(const [id,items] of Object.entries({
+  activity:[['d','Added a route preview','Oct 14'],['c','Opened pull request #42','Oct 13'],['a','Completed commuter interviews','Oct 10'],['b','Shared the first wireframes','Oct 9']],
+  pulls:[['c','#42  Connect maps API','Open'],['a','#41  Add search input','Merged'],['d','#40  Load campus map','Merged']]
+})){
+  $('#'+id).innerHTML=items.map(([face,label,date])=>`<div class="row"><svg class="face"><use href="#${face}"/></svg>${label}<small>${date}</small></div>`).join('');
+}
+document.querySelectorAll('.tabs button').forEach(button=>button.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(tab=>{
+    tab.setAttribute('aria-pressed',String(tab===button));
+    $('#'+tab.getAttribute('aria-controls')).hidden=tab!==button;
+  });
+});
+</script>
+</body>
+</html>
