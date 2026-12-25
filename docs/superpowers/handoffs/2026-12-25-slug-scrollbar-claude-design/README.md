@@ -108,8 +108,18 @@ drawing needs it.
 5. **Your answers to §3,** and anything in §2 you changed and why.
 6. **What you are unsure of.**
 
-## 6. What was not checked
+## 6. What was checked, and what was not
 
-The body in §2 was checked in Chromium on macOS with a trackpad. It has not been tried on Windows or with a mouse
-wheel, where scroll speed arrives in steps rather than smoothly; if the head needs a floor under the speed to look
-right there, say so.
+The body in §2 was run in Chromium on macOS, driven by script: with bars drawn over the content, and with classic
+15px bars (the browser's own bar goes invisible, nothing shifts sideways, and it comes back when the window
+narrows). Stretch, turning round, dragging, a click on the track, print and forced colours were all tried there.
+
+Not tried: Safari, Firefox, Windows or Linux, a hand on a real trackpad, and a real mouse wheel, where scroll speed
+arrives in steps and not smoothly. If the head needs a floor under the speed to look right on a wheel, say so.
+
+Two facts about the body that bear on the drawing:
+
+- The green is one colour on every ground. Its contrast is 4.9:1 on the page, 3.5:1 on the header and footer
+  (`#0c1f18`) and 3.1:1 on the dark band, which passes with little to spare.
+- Where the system draws classic bars, the page cannot paint inside the strip the browser's bar kept. Our bar
+  stands just left of that strip, which stays the page's colour.
