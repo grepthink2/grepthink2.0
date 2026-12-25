@@ -268,7 +268,10 @@ it exists.
     bold lead-in. A line that concerns one role names it ("Instructors can now …"). Links are
     allowed but rare.
 - Dependabot opens grouped dependency updates against `beta`: weekly for npm and pip, monthly for
-  GitHub Actions ([`.github/dependabot.yml`](.github/dependabot.yml)).
+  GitHub Actions ([`.github/dependabot.yml`](.github/dependabot.yml)). Minor and patch updates of npm
+  and pip packages merge themselves once Tests pass, unless somebody had to push a fix to the branch.
+  So does a pull request that only changes documents and carries the label `automerge`
+  ([`.github/workflows/auto-merge.yml`](.github/workflows/auto-merge.yml)). A person merges the rest.
 - Merging never changes a database. Add a migration as
   `backend/database/migrations/<YYYY-MM>/<YYYY-MM-DD>_<name>.sql`, apply it by hand to DEV, and
   apply it to PROD before the release whose code needs it ([DEPLOY.md](DEPLOY.md), "Database
