@@ -185,7 +185,7 @@ describe('LandingPage, wide', () => {
     const { container } = renderAt();
     scrollTo(6 * TALL);
     expect(scene(container)).toContain('build-stage');
-    expect(container.querySelector('.trio__scene.account-stage')).not.toHaveAttribute('data-shown');
+    expect(container.querySelector('.trio__scene.account-stage')).not.toHaveAttribute('data-active');
   });
 
   it('is right at once when it opens part-way down', () => {

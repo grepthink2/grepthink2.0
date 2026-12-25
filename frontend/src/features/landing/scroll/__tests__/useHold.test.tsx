@@ -99,3 +99,24 @@ it('listens to nothing while the hold is off, and keeps its last answer', () => 
   window.dispatchEvent(new Event('scroll'));
   expect(frames).toHaveLength(0);
 });
+
+it('goes to the top of the section when the hold ends with the reader inside it', () => {
+  const moved = vi.fn();
+  vi.stubGlobal('scrollTo', moved);
+  vi.stubGlobal('scrollY', 600);
+  const { rerender } = render(<Held />);
+  scrollTo(600);
+  rerender(<Held held={false} />);
+  expect(moved).toHaveBeenCalledExactlyOnceWith(0, 0);
+});
+
+it('leaves the page where it is when the hold ends with the reader above or below it', () => {
+  const moved = vi.fn();
+  vi.stubGlobal('scrollTo', moved);
+  const { rerender } = render(<Held />);
+  rerender(<Held held={false} />);
+  rerender(<Held />);
+  scrollTo(5000);
+  rerender(<Held held={false} />);
+  expect(moved).not.toHaveBeenCalled();
+});

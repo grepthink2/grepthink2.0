@@ -156,6 +156,8 @@ export default function HeroStack({ held, past }: HeroStackProps) {
           aria-hidden="true"
           tabIndex={-1}
           disabled={!ready}
+          // A press never leaves the focus on what assistive technology cannot see.
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => setWanted(front === 'board' ? 'graph' : 'board')}
         >
           <i className={front === 'board' ? 'is-front' : undefined} />

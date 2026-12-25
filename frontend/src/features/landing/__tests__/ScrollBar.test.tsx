@@ -268,7 +268,9 @@ describe("the browser's own bar", () => {
     expect(bar.getPropertyValue('width')).toBe('var(--gt-bar-room)');
     const css = Array.from(document.querySelectorAll('style'), (el) => el.textContent).join('\n');
     expect(css).toMatch(/@supports not selector\(::-webkit-scrollbar\)\s*{\s*html\.landing-own-scrollbar\s*{\s*scrollbar-color: transparent transparent/);
-    expect(css.match(/scrollbar-color/g)).toHaveLength(1);
+    // The property is inherited, so the body hands every other scroller, a dialog's among them, its own bar back.
+    expect(css).toMatch(/html\.landing-own-scrollbar body\s*{\s*scrollbar-color: auto/);
+    expect(css.match(/scrollbar-color/g)).toHaveLength(2);
   });
 
   it('comes back in print and in forced colours, where this one is not drawn', () => {
