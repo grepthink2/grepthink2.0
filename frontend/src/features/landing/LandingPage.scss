@@ -7,6 +7,8 @@
   font-family: $primary-font;
   color: $text-primary;
   overflow-x: clip;
+  // Keeps __ground, which is below everything on the page, above the page's own background.
+  isolation: isolate;
 
   main {
     display: block;
@@ -15,5 +17,54 @@
   // Anchored sections land below the fixed header (its floating pill is ~64px plus margin).
   section[id] {
     scroll-margin-top: $mkt-anchor-offset;
+  }
+
+  // The hero's green wash and its dots: one layer as large as the window, which stays while the hero scrolls over it.
+  &__ground {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: $mkt-hero-wash;
+
+    // The dots until DotField.tsx draws them, and wherever it does not. They fade as the header becomes its pill.
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(circle, $mkt-dot 1.4px, transparent 1.6px);
+      background-size: $mkt-dot-size $mkt-dot-size;
+      transition: opacity var(--gt-dur-fast) var(--gt-ease-glide);
+    }
+  }
+
+  .landing-header--scrolled + &__ground::before {
+    opacity: 0;
+  }
+}
+
+// The pill floats: down 3px and back, with a rest at each end. It holds still under the pointer and the focus.
+@media (prefers-reduced-motion: no-preference) {
+  .landing > .landing-header--scrolled {
+    animation: landing-float 5.6s var(--gt-dur-slow) ease-in-out infinite;
+
+    &:hover,
+    &:focus-within {
+      animation-play-state: paused;
+    }
+  }
+}
+
+@keyframes landing-float {
+  44%,
+  56% {
+    transform: translateY(3px);
+  }
+
+  0%,
+  6%,
+  94%,
+  100% {
+    transform: none;
   }
 }

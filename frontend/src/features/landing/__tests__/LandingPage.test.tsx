@@ -1,10 +1,14 @@
 import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cssRules } from '@/test/cssRules';
 import LandingPage from '../LandingPage';
 import { PINNED_QUERY } from '../components/spotlights/Trio';
 import { SECTIONS } from '../landing.config';
 import { stubMedia } from './stubMedia';
+
+// The dots draw on a canvas, which jsdom has none of. DotField.test.tsx has them.
+vi.mock('../components/DotField', () => ({ default: () => null }));
 
 const originalScrollIntoView = Element.prototype.scrollIntoView;
 let scrolledTo: Element[] = [];
@@ -105,6 +109,19 @@ describe('LandingPage', () => {
   it('says none of what the app cannot do', () => {
     const { container } = renderAt();
     expect(container.textContent).not.toMatch(/auto-assign|by skills|history of every move|Milestones|Discord/i);
+  });
+
+  it("puts the hero's ground behind everything, right after the header, whose pill clears its dots", () => {
+    const { container } = renderAt();
+    const ground = container.querySelector('.landing__ground')!;
+    expect(ground.previousElementSibling).toBe(screen.getByRole('banner'));
+    expect(ground.nextElementSibling).toBe(screen.getByRole('main'));
+    expect(ground).toHaveAttribute('aria-hidden', 'true');
+    expect(cssRules('.landing__ground')[0].getPropertyValue('z-index')).toBe('-1');
+    expect(cssRules('.landing')[0].getPropertyValue('isolation')).toBe('isolate');
+    expect(cssRules('.landing__ground::before')[0].getPropertyValue('background-size')).toBe('24px 24px');
+    const [cleared] = cssRules('.landing-header--scrolled + .landing__ground::before');
+    expect(cleared.getPropertyValue('opacity')).toBe('0');
   });
 
   it('knows its sections in the order it shows them', () => {

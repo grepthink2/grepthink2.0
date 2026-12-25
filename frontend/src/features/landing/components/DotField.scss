@@ -1,0 +1,133 @@
+@use 'sass:math';
+@use '@styles/index.scss' as *;
+@use '@features/landing/landing-tokens' as *;
+@use './header-shape' as *;
+
+// The hero's dots on a canvas, and the header while they become its pill.
+//
+// DotField.tsx marks the header with data-drawn. From then on the header is laid out as the pill, at the top of the
+// page too, and transforms and opacities alone make it look like the bar: at --gt-pill-rest 1 each part stands where
+// the bar has it, and at 0 where the pill does. --gt-pill-fill goes from 0 to 1 as the dots turn into the pill's own
+// surface. Those two change at each frame, and the other --gt-pill-* only with the window. The header's own morph
+// (Header.scss) is switched off throughout.
+
+.landing-dots {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media screen {
+  .landing-header[data-drawn] {
+    padding: $pill-margin;
+    background: none;
+    transition: none;
+    // The page beside the pill can be clicked. The pill, or the bar, takes its own clicks.
+    pointer-events: none;
+
+    // The canvas has the dots now.
+    + .landing__ground::before {
+      content: none;
+    }
+
+    // The float (LandingPage.scss) starts once the pill is done.
+    &:not([data-floating]) {
+      animation: none;
+    }
+
+    .landing-header__inner {
+      position: relative;
+      max-width: $pill-width;
+      padding: $pill-padding;
+      background: none;
+      backdrop-filter: none;
+      box-shadow: none;
+      transition: none;
+      pointer-events: auto;
+
+      &::before,
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: 999px;
+      }
+
+      // The bar, drawing in to a strip thin enough for the dots to show around it. Its size and padding are the bar's,
+      // for DotField.tsx to read: the pill is larger than both, so they change nothing here.
+      &::before {
+        max-width: $bar-width;
+        min-height: $bar-logo;
+        padding: $bar-padding;
+        background: $mkt-dark;
+        opacity: calc((0.86 + 0.14 * var(--gt-pill-rest)) * (1 - var(--gt-pill-fill) * var(--gt-pill-fill)));
+        transform: translateY(calc(var(--gt-pill-y) * var(--gt-pill-rest)))
+          scale(
+            calc(1 + (var(--gt-pill-wide) - 1) * var(--gt-pill-rest)),
+            calc(var(--gt-pill-thin) + (var(--gt-pill-tall) - var(--gt-pill-thin)) * var(--gt-pill-rest))
+          );
+      }
+
+      // The pill's own surface.
+      &::after {
+        background: $mkt-dark-translucent;
+        backdrop-filter: blur(12px);
+        box-shadow: $mkt-shadow-pill;
+        opacity: var(--gt-pill-fill);
+      }
+    }
+
+    .landing-header__logo {
+      --grow: #{math.div($bar-logo, $pill-logo) - 1};
+
+      transform-origin: left;
+      transform: translate(
+          calc(var(--gt-pill-logo-x) * var(--gt-pill-rest)),
+          calc(var(--gt-pill-y) * var(--gt-pill-rest))
+        )
+        scale(calc(1 + var(--grow) * var(--gt-pill-rest)));
+
+      img {
+        height: $pill-logo;
+        transition: none;
+      }
+    }
+
+    .landing-header__nav {
+      transform: translate(
+        calc(var(--gt-pill-nav-x) * var(--gt-pill-rest)),
+        calc(var(--gt-pill-y) * var(--gt-pill-rest))
+      );
+    }
+  }
+}
+
+@media screen and (max-width: 900px) {
+  .landing-header[data-drawn] {
+    .landing-header__inner {
+      padding: $narrow-pill-padding;
+
+      &::before {
+        min-height: $narrow-bar-logo;
+        padding: $narrow-bar-padding;
+      }
+    }
+
+    .landing-header__logo {
+      --grow: #{math.div($narrow-bar-logo, $narrow-pill-logo) - 1};
+
+      img {
+        height: $narrow-pill-logo;
+      }
+    }
+  }
+}
+
+// On paper the header and the dots are the page's own again: the transforms above are for the window's width.
+@media print {
+  .landing-dots {
+    display: none;
+  }
+}
