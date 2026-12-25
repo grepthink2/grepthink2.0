@@ -59,24 +59,9 @@ $steps-height: 44px;
   }
 }
 
-// The first time Observe's scene is shown, its burnup draws along its axis, once. The grid and the scope are
-// there first.
-.trio__stage:not(.trio__stage--still) .trio__scene[data-shown] {
-  .observe-burnup__done,
-  .observe-burnup__area {
-    animation: trio-draw var(--gt-dur-slow) var(--gt-ease-glide) var(--gt-dur-base) backwards;
-  }
-}
-
-// Past every edge by a tenth, so the line's round ends are never cut.
-@keyframes trio-draw {
-  from {
-    clip-path: inset(-10% 110% -10% -10%);
-  }
-
-  to {
-    clip-path: inset(-10%);
-  }
+// A scene plays its moments only while it is the one shown.
+.trio__scene:not([data-active]) .stage-loop {
+  --loop-state: paused;
 }
 
 .trio__steps {

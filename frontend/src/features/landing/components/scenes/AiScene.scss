@@ -125,15 +125,31 @@
     font-weight: $font-weight-medium;
   }
 
-  // A picture of a switch: the knob is a dot at one end of the track.
+  // A picture of a switch: a track, and a knob at one end of it.
   &__switch {
+    position: relative;
     flex: 0 0 28px;
     height: 16px;
     border-radius: 999px;
-    background: radial-gradient(circle at 8px 50%, $white 5.5px, transparent 6px), var(--gt-gray-400);
+    background: var(--gt-gray-400);
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 2.5px;
+      left: 2.5px;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: $white;
+    }
 
     &--on {
-      background: radial-gradient(circle at 20px 50%, $white 5.5px, transparent 6px), $primary-color;
+      background: $primary-color;
+
+      &::after {
+        transform: translateX(12px);
+      }
     }
   }
 }
@@ -146,4 +162,98 @@
 .gt-asst--landing {
   padding: $mkt-card-pad;
   border-radius: $mkt-card-radius;
+}
+
+// The row that needs a look is ringed.
+.ai-report-card .gt-asst-report__row--review {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 2px -8px 0;
+    border-radius: 9px;
+    box-shadow: inset 0 0 0 1.5px var(--gt-warning-text);
+  }
+}
+
+// One moment a card, a beat after the card before: the plan's two gaps are marked, a switch turns on, and the
+// report's rows arrive and one is ringed. The rules above are the last frame, which is all that reduced motion
+// shows.
+$cycle: 7s;
+$beat: 0.6s;
+
+@mixin moment($name, $beats) {
+  animation: $name $cycle var(--gt-ease-settle) ($beat * $beats) infinite both var(--loop-state);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage-loop .ai-plan__item--gap .stage-pill {
+    --from: scale(0.8);
+    @include moment(ai-arrive, 0);
+  }
+
+  .stage-loop .ai-plan__item--gap ~ .ai-plan__item--gap .stage-pill {
+    animation-delay: $beat;
+  }
+
+  // The track is drawn off, and its on colour arrives over it.
+  .stage-loop .ai-policy__switch--turns {
+    background: var(--gt-gray-400);
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: $primary-color;
+      @include moment(ai-arrive, 2);
+    }
+
+    &::after {
+      @include moment(ai-switch, 2);
+    }
+  }
+
+  .stage-loop .gt-asst-report__row {
+    --from: translateY(var(--gt-travel-sm));
+    @include moment(ai-arrive, 3);
+  }
+
+  .stage-loop .gt-asst-report__row--review {
+    animation-delay: $beat * 3.5;
+
+    &::after {
+      --from: none;
+      @include moment(ai-arrive, 4.5);
+    }
+  }
+}
+
+@keyframes ai-arrive {
+  0%,
+  8%,
+  100% {
+    opacity: 0;
+    transform: var(--from, none);
+  }
+
+  14%,
+  92% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ai-switch {
+  0%,
+  8%,
+  100% {
+    transform: none;
+  }
+
+  14%,
+  92% {
+    transform: translateX(12px);
+  }
 }
