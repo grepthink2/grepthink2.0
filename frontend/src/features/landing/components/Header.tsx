@@ -4,7 +4,7 @@ import logo from '@assets/grepthink l logo.svg?url';
 import SectionLink from './SectionLink';
 import HeaderMenu from './HeaderMenu';
 import WhatsNewTab from './WhatsNewTab';
-import { SECTION_IDS } from '../landing.config';
+import { SCROLL_THRESHOLD, SECTION_IDS } from '../landing.config';
 import './Header.scss';
 
 /**
@@ -19,8 +19,6 @@ import './Header.scss';
  * and Contact, in both states. At 700px and below, Product, Projects,
  * What's new and Contact move into HeaderMenu.
  */
-export const SCROLL_THRESHOLD = 64;
-
 const Header: React.FC<{ ref?: React.Ref<HTMLElement> }> = ({ ref }) => {
   const [scrolled, setScrolled] = useState(false);
 

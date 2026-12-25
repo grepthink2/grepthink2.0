@@ -148,11 +148,19 @@ export default function HeroStack({ held, past }: HeroStackProps) {
           onClick={() => setWanted(front === 'board' ? 'graph' : 'board')}
         />
       )}
+      {/* For a finger, which finds the marks sooner than the edge of the card behind. The button above is the control. */}
       {!held && (
-        <span className="hero-stack__marks" aria-hidden="true">
+        <button
+          type="button"
+          className="hero-stack__marks"
+          aria-hidden="true"
+          tabIndex={-1}
+          disabled={!ready}
+          onClick={() => setWanted(front === 'board' ? 'graph' : 'board')}
+        >
           <i className={front === 'board' ? 'is-front' : undefined} />
           <i className={front === 'graph' ? 'is-front' : undefined} />
-        </span>
+        </button>
       )}
     </div>
   );

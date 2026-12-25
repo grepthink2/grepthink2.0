@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { SECTION_IDS } from '../landing.config';
+import { SCROLL_THRESHOLD, SECTION_IDS } from '../landing.config';
 import { createDotField, type PillBox } from '../scroll/dotField';
-import { SCROLL_THRESHOLD } from './Header';
 import './DotField.scss';
 
 const isScrolled = () => window.scrollY > SCROLL_THRESHOLD;

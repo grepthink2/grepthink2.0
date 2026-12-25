@@ -199,10 +199,20 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
 - **Motion:** the page keeps its own looks and moves at the grammar's values (Motion, above). A section arrives once,
   the first time it comes into view: its text as a list does, each part fading in and rising `--gt-travel-sm` on the
   halving stagger, then its stage's cards, rising `--gt-travel` (the pinned stage, below, rises as one, its cards in
-  place); each takes `--gt-dur-base` on `--gt-ease-settle`. The hero's board plays one move, once, from 768px: a task
-  goes from In progress to Done as the grammar's Reorder, the two counts crossfade, and the task's last-move line
-  comes last. Nothing floats and nothing loops. Reduced motion renders every section and scene as its final frame from
-  the first render, which is stricter than the grammar: no text on a public page waits to be shown.
+  place); each takes `--gt-dur-base` on `--gt-ease-settle`. Reduced motion renders every section and scene as its
+  final frame from the first render, which is stricter than the grammar: no text on a public page waits to be shown.
+- **Loops and floats,** on `/` only, and never under reduced motion. A loop plays while its card is on screen and in
+  front, and stops otherwise:
+  - **The hero's board** plays a sprint in twelve seconds, at every width: a task goes to In review, a check fails on
+    another's pull request and sends it back to In progress, the first is merged and goes to Done, and the board
+    crossfades to its start. A move is the grammar's Reorder at twice `--gt-dur-slow`, so its lift and lean can be
+    seen; neighbours glide on `--gt-dur-steady` and counts crossfade.
+  - **The burnup** draws its Completed line, fills under it, holds and starts over, every seven seconds. The
+    Building with AI band's three cards each have one small moment on the same cycle, a beat apart.
+  - **The hero's two cards float** 8px and 10px, over seven and nine seconds. **The header's pill floats** 3px.
+- **The hero's dots** are one field as large as the window, fixed behind the hero. From 768px with motion allowed,
+  past the header's threshold they leave their places, pack into the pill's shape and become it in about 720ms;
+  back at the top they return. Elsewhere the grid fades and the header morphs in CSS.
 - **Scrolling,** on `/`:
   - **The reader's scrolling is the clock, never the driver.** No snap, no smoothing, no hijack, and the page
     never scrolls by itself: a link to a section goes there at once. When a change of layout moves the section
@@ -212,9 +222,11 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
   - **A stage that stays on screen changes in whole steps.** From 1080px wide and 640px tall, Observe, Account and
     Build are three texts, each at least 70% of the window tall, beside one stage pinned under the header. It
     shows the scene of the text being read, and changes by opacity alone, `--gt-dur-fast`, linear, both ways. A
-    fast scroll ends on the right scene and shows none it skipped. The first time Observe's scene is shown its
-    chart draws once, `--gt-dur-slow` on `--gt-ease-glide`. Three small names under the stage (Progress, Reviews,
-    Connector) mark the scene; they are decoration, as the stage is.
+    fast scroll ends on the right scene and shows none it skipped. Only the scene shown plays its loop. Three small
+    names under the stage (Progress, Reviews, Connector) mark the scene; they are decoration, as the stage is.
+  - **The hero holds for one more screen,** in the same windows: its board is in front for the first half and a
+    team's TSR graph for the second, and crossing the half swaps the two cards in one move of 800ms that plays
+    back on the way up. Elsewhere nothing is held, and a button under the cards swaps them.
   - **Only the scrollbar is tied to the scroll position,** frame by frame, by `transform` alone.
   - **Nothing comes from off screen.**
   - **In a narrower or shorter window, and under reduced motion, nothing is pinned:** the three are ordinary bands,
@@ -228,7 +240,7 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
   motion it keeps its resting shape. On phones and tablets, in forced colours and in print the browser draws its own.
 - **Hover:** lift −1px (header/contact buttons) or −2px (hero CTA), the only transform a control makes.
 - **Mobile (<768px):** text first, then the band's scene on a fixed 380px canvas, zoomed in steps. The hero's
-  board sits under its buttons. The browser's own scrollbar, no pinned stage, no hero move.
+  cards sit under its buttons. The browser's own scrollbar, no pinned stage and no hold.
 - **Assistant surfaces:** the Project assistant is told apart from people without a new hue — spark mark
   in a green-50 tile, "Project assistant" label in green-700, dashed green hairline in-app.
 

@@ -62,7 +62,17 @@ describe('HeroStack', () => {
     for (const card of ['.hero__board', '.hero-graph', '.hero-stack__marks']) {
       expect(container.querySelector(card), card).toHaveAttribute('aria-hidden', 'true');
     }
-    expect(container.querySelectorAll('a, button, input, [tabindex]')).toHaveLength(1);
+    expect(container.querySelectorAll('a, button:not([tabindex="-1"]), input')).toHaveLength(1);
+  });
+
+  it('swaps on a press of the marks too, which no keyboard reaches', async () => {
+    const { container } = await show();
+    const tap = container.querySelector('.hero-stack__marks')!;
+    expect(tap).toHaveAttribute('tabindex', '-1');
+    fireEvent.click(tap);
+    expect(front()).toBe('graph');
+    fireEvent.click(tap);
+    expect(front()).toBe('board');
   });
 
   it('brings the card behind to the front, and says which one that is', async () => {

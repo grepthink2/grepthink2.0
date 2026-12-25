@@ -125,8 +125,12 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   travel off under `prefers-reduced-motion: reduce`.
 - **The landing page asks where the reader is once,** in `useSectionScroll` (`features/landing/scroll/`). It
   says which section the reader is in, and keeps the reader's place when a change of layout moves that section.
-  Take the current section from it, and add no second listener for it. The header and the page's scrollbar each
-  have a listener of their own. The rules they serve are the brand book's "Marketing surface" section.
+  Take the current section from it, and add no second listener for it. The header, the page's scrollbar, the
+  hero's hold (`scroll/useHold.ts`) and the dots (`components/DotField.tsx`) each have a listener of their own.
+  The rules they serve are the brand book's "Marketing surface" section.
+- **`DotField` (a lazy chunk) draws the landing header** while `data-drawn` is on it: the attribute turns the
+  header's CSS morph and the CSS dot grid off, so the two never drive it at once. Change the bar's or the pill's
+  size in `components/_header-shape.scss`, never in one stylesheet alone.
 - **The page at `/` draws its own scrollbar** (`components/ScrollBar.tsx`, its shape in `scroll/barShape.ts`), a
   chunk fetched only where `LandingPage`'s media query holds. While it is mounted, a class on `<html>` makes the
   browser's bar invisible and keeps the width measured just before, so nothing shifts. Chromium and Safari take

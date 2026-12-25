@@ -2,7 +2,8 @@ import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cssRules } from '@/test/cssRules';
-import Header, { SCROLL_THRESHOLD } from '../components/Header';
+import Header from '../components/Header';
+import { SCROLL_THRESHOLD } from '../landing.config';
 import '../LandingPage.scss';
 
 let y = 0;
