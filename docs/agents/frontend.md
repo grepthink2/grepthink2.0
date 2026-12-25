@@ -123,14 +123,17 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   (`--gt-motion`, which nothing reads yet). The rules for using them are the brand book's Motion section
   (`design-system/README.md`), which also says which moves the kit already makes. Switch a drawing or a
   travel off under `prefers-reduced-motion: reduce`.
-- **The landing page has one scroll listener** besides the header's: `useSectionScroll`
-  (`features/landing/scroll/`). It says which section the reader is in, writes the rail's two properties, and
-  keeps the reader's place when a change of layout moves that section. Take the current section from it, and add
-  no second listener. The rail is a chunk of its own, fetched from 1280px, so the hook takes its element when it
-  arrives. One resize can change the layout and take the rail away: test the two together. The rules they serve are
-  the brand book's "Marketing surface" section.
-- **jsdom applies media queries, at its own 1024px by 768px.** What a stylesheet hides there (the landing rail) has
-  no role or name for Testing Library: query it with `{ hidden: true }`, or by selector.
+- **The landing page asks where the reader is once,** in `useSectionScroll` (`features/landing/scroll/`). It
+  says which section the reader is in, and keeps the reader's place when a change of layout moves that section.
+  Take the current section from it, and add no second listener for it. The header and the page's scrollbar each
+  have a listener of their own. The rules they serve are the brand book's "Marketing surface" section.
+- **The page at `/` draws its own scrollbar** (`components/ScrollBar.tsx`, its shape in `scroll/barShape.ts`), a
+  chunk fetched only where `LandingPage`'s media query holds. While it is mounted, a class on `<html>` makes the
+  browser's bar invisible and keeps the width measured just before, so nothing shifts. Chromium and Safari take
+  `::-webkit-scrollbar` and Firefox `scrollbar-color`. Never set both for one browser: Chromium ignores the first
+  beside the second. What is drawn on the bar reads `--gt-bar-speed`, `data-direction` and `data-held` from its root.
+- **jsdom applies media queries, at its own 1024px by 768px.** What a stylesheet hides there has no role or name
+  for Testing Library: query it with `{ hidden: true }`, or by selector.
 
 ## The design system, built from the kit
 

@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ErrorBoundary } from '@components/ErrorBoundary/ErrorBoundary';
 import { useForceLightTheme } from '@/lib/theme';
@@ -15,20 +15,21 @@ import { useSectionScroll } from './scroll/useSectionScroll';
 import { scrollToSection } from './sectionScroll';
 import './LandingPage.scss';
 
-// A chunk of its own: only wide windows show it, and the page is whole without it.
-const Rail = lazy(() => import('./components/Rail'));
+// A chunk of its own: only some windows show it, and until it is there the browser draws its own bar.
+const ScrollBar = lazy(() => import('./components/ScrollBar'));
+
+/** Where the page draws its own scrollbar: a window past a phone's width, with a mouse or trackpad, in the page's colours. */
+const OWN_BAR = '(min-width: 768px) and (hover: hover) and (pointer: fine) and (forced-colors: none)';
 
 const IDS = SECTIONS.map(({ id }) => id);
 
 const LandingPage: React.FC = () => {
   useForceLightTheme();
   const { hash, key } = useLocation();
-  // Phones have no pinned stage and no rail, so nothing there asks where the reader is and nothing listens.
+  // Phones have no pinned stage, so nothing there asks where the reader is and nothing listens.
   const tracked = useMediaQuery('(min-width: 768px)');
-  const stepped = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const narrow = useMediaQuery('(max-width: 1279px)');
-  const [rail, setRail] = useState<HTMLElement | null>(null);
-  const { current, marks } = useSectionScroll(IDS, { enabled: tracked, rail, stepped });
+  const ownBar = useMediaQuery(OWN_BAR);
+  const { current } = useSectionScroll(IDS, { enabled: tracked });
 
   // React Router doesn't scroll to hashes. This covers arriving with one (a reload, or a
   // SectionLink followed from another page or to another band); a click on the link the page
@@ -48,15 +49,14 @@ const LandingPage: React.FC = () => {
         <CourseBand />
         <ProjectsSection />
       </main>
-      {/* After the page's content, so a keyboard reader meets that before a second list of its sections. */}
-      {!narrow && (
+      <Footer />
+      {ownBar && (
         <ErrorBoundary fallback={null}>
           <Suspense fallback={null}>
-            <Rail ref={setRail} sections={SECTIONS} marks={marks} current={current} />
+            <ScrollBar />
           </Suspense>
         </ErrorBoundary>
       )}
-      <Footer />
     </div>
   );
 };

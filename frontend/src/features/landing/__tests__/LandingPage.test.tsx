@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LandingPage from '../LandingPage';
@@ -28,14 +28,6 @@ const renderAt = (path = '/') =>
       <LandingPage />
     </MemoryRouter>,
   );
-
-/** The rail comes in a chunk of its own, once the page is there. */
-const railOf = (container: HTMLElement) =>
-  waitFor(() => {
-    const rail = container.querySelector<HTMLElement>('.landing-rail');
-    if (!rail) throw new Error('no rail yet');
-    return rail;
-  });
 
 describe('LandingPage', () => {
   it('renders the seven sections in order', () => {
@@ -115,31 +107,19 @@ describe('LandingPage', () => {
     expect(container.textContent).not.toMatch(/auto-assign|by skills|history of every move|Milestones|Discord/i);
   });
 
-  it('puts the rail after the page and before the footer, with a mark for each section in order', async () => {
-    stubMedia({ '(min-width: 768px)': true });
+  it('knows its sections in the order it shows them', () => {
     const { container } = renderAt();
-    const rail = await railOf(container);
-    expect(rail).toHaveAttribute('aria-label', 'On this page');
-    expect(rail.previousElementSibling).toBe(container.querySelector('main'));
-    expect(rail.nextElementSibling).toBe(container.querySelector('footer'));
-    const ids = Array.from(container.querySelectorAll('section[id]'), (section) => section.id);
-    expect(SECTIONS.map(({ id }) => id)).toEqual(ids);
-    expect(Array.from(rail.querySelectorAll('a'), (mark) => mark.getAttribute('href'))).toEqual(ids.map((id) => `/#${id}`));
+    expect(SECTIONS.map(({ id }) => id)).toEqual(Array.from(container.querySelectorAll('section[id]'), (section) => section.id));
   });
 
-  it('leaves the rail out of a window too narrow for it', async () => {
-    const { container } = renderAt(); // jsdom's window is 1024px wide
-    await screen.findByRole('link', { name: /Dell LCBot/ }); // the page's other chunk has arrived
-    expect(container.querySelector('.landing-rail')).toBeNull();
-  });
-
-  it('is three bands and a still rail without matchMedia or ResizeObserver', async () => {
+  it("is three bands under the browser's own scrollbar without matchMedia or ResizeObserver", async () => {
     vi.stubGlobal('matchMedia', undefined);
     vi.stubGlobal('ResizeObserver', undefined);
     const listen = vi.spyOn(window, 'addEventListener');
     const { container, unmount } = renderAt();
     expect(container.querySelectorAll('.spotlight__stage')).toHaveLength(4);
-    expect((await railOf(container)).querySelectorAll('a')).toHaveLength(7);
+    await screen.findByRole('link', { name: /Dell LCBot/ }); // the page's other chunk has arrived
+    expect(container.querySelector('.landing-scrollbar')).toBeNull();
     // The header's own scroll listener, and no other.
     expect(listen.mock.calls.filter(([type]) => type === 'scroll')).toHaveLength(1);
     expect(unmount).not.toThrow();
@@ -147,7 +127,6 @@ describe('LandingPage', () => {
 });
 
 describe('LandingPage, wide', () => {
-  const MOTION = '(prefers-reduced-motion: reduce)';
   const VIEWPORT = 1000;
   const TALL = 1000;
   let y = 0;
@@ -173,62 +152,38 @@ describe('LandingPage, wide', () => {
     act(() => void window.dispatchEvent(new Event('scroll')));
   };
   const scene = (container: HTMLElement) => container.querySelector('.trio__scene[data-active]')?.className;
-  const here = (container: HTMLElement) => container.querySelector('.landing-rail [aria-current="location"]')?.textContent;
-
-  it('shows the scene and lights the mark of the section the reader is in', async () => {
+  it('shows the scene of the section the reader is in', () => {
     stubMedia({ [PINNED_QUERY]: true, '(min-width: 768px)': true });
     const { container } = renderAt();
-    await railOf(container);
     const seen = [0, 1, 2, 3, 4, 5, 6].map((index) => {
       scrollTo(index * TALL);
-      return [here(container), /(\w+)-stage/.exec(scene(container) ?? '')?.[1]];
+      return /(\w+)-stage/.exec(scene(container) ?? '')?.[1];
     });
     // Before the three and after them, the stage rests on the nearest.
-    expect(seen).toEqual([
-      ['Top', 'observe'],
-      ['Observe', 'observe'],
-      ['Account', 'account'],
-      ['Build', 'build'],
-      ['Building with AI', 'build'],
-      ['Run the course', 'build'],
-      ['Projects', 'build'],
-    ]);
+    expect(seen).toEqual(['observe', 'observe', 'account', 'build', 'build', 'build', 'build']);
   });
 
-  it('goes from the hero to the projects without showing the scenes it passes', async () => {
+  it('goes from the hero to the projects without showing the scenes it passes', () => {
     stubMedia({ [PINNED_QUERY]: true, '(min-width: 768px)': true });
     const { container } = renderAt();
-    await railOf(container);
     scrollTo(6 * TALL);
-    expect(here(container)).toBe('Projects');
     expect(scene(container)).toContain('build-stage');
     expect(container.querySelector('.trio__scene.account-stage')).not.toHaveAttribute('data-shown');
   });
 
-  it('is right at once when it opens part-way down', async () => {
+  it('is right at once when it opens part-way down', () => {
     stubMedia({ [PINNED_QUERY]: true, '(min-width: 768px)': true });
     y = 3 * TALL;
     const { container } = renderAt();
-    await railOf(container);
-    expect(here(container)).toBe('Build');
     expect(scene(container)).toContain('build-stage');
-    expect(container.querySelector<HTMLElement>('.landing-rail')?.style.getPropertyValue('--gt-rail-progress')).toBe('0.5000');
   });
 
-  it('unpins and steps the trail when reduced motion is switched on mid-visit', async () => {
-    const media = stubMedia({ [PINNED_QUERY]: true, '(min-width: 768px)': true, [MOTION]: false });
+  it('unpins when reduced motion is switched on mid-visit', () => {
+    const media = stubMedia({ [PINNED_QUERY]: true, '(min-width: 768px)': true });
     const { container } = renderAt();
-    await railOf(container);
-    const progress = () => container.querySelector<HTMLElement>('.landing-rail')?.style.getPropertyValue('--gt-rail-progress');
     scrollTo(2 * TALL);
-    expect(progress()).toBe('0.3333');
-    act(() => {
-      media.set(MOTION, true);
-      media.set(PINNED_QUERY, false);
-    });
+    act(() => media.set(PINNED_QUERY, false));
     expect(container.querySelector('.trio--pinned')).toBeNull();
     expect(container.querySelectorAll('.spotlight__stage')).toHaveLength(4);
-    expect(here(container)).toBe('Account');
-    expect(progress()).toBe('0.2583'); // Account's own mark: 45% of a window before its top
   });
 });

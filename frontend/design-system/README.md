@@ -215,24 +215,20 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
     fast scroll ends on the right scene and shows none it skipped. The first time Observe's scene is shown its
     chart draws once, `--gt-dur-slow` on `--gt-ease-glide`. Three small names under the stage (Progress, Reviews,
     Connector) mark the scene; they are decoration, as the stage is.
-  - **Only the rail is tied to the scroll position,** frame by frame, by `transform` alone, with no animation of
-    its own.
+  - **Only the scrollbar is tied to the scroll position,** frame by frame, by `transform` alone.
   - **Nothing comes from off screen.**
   - **In a narrower or shorter window, and under reduced motion, nothing is pinned:** the three are ordinary bands,
     each with its own scene.
-- **The rail,** on `/` from 1280px, where it stays at least 24px clear of the content: a line down the right, 28px
-  in and 24px wide, 64% of the window tall and at most 420px, centred, or lower in a short window so that the slug
-  starts clear of the header. The line is `--gt-border-strong`, the trail behind the
-  reader `--gt-primary`, and a mark `--gt-border-control`, then `--gt-primary` once its section is reached. A
-  section is reached when its top passes a line 45% down the window, and its mark sits where the trail ends at
-  that moment. The marks are links, in a `nav` named "On this page" after the page's content: a 24px target, the
-  accent focus ring, the section's name beside it on hover and focus (on `--gt-surface`, so it reads over the dark
-  band), and `aria-current="location"` on the one being read. The slug at the end of the trail is decoration:
-  `--gt-gold`, its lines `--gt-ucsc-blue-text`, drawn head down, hidden from assistive technology and to the
-  pointer. Under reduced motion there is no slug, and the trail steps from mark to mark.
+- **The scrollbar,** on `/` from 768px with a mouse or trackpad: the page draws its own at the right edge, one
+  green, `--gt-primary`, on every ground (3.1:1 on the dark band, 3.5:1 on the header and the footer), with round
+  ends and no track. Its place follows the scroll with no easing. Its shape follows the speed: 6px thick and the
+  window's share of the page long (at least 48px) at rest, up to 10px thick and 1.6 times as long at 3,000px a
+  second. The extra length trails behind the end that leads, and goes back on a critically damped spring in about
+  `--gt-dur-slow`. It drags, and its track pages. Hidden from assistive technology, with no tab stop. Under reduced
+  motion it keeps its resting shape. On phones and tablets, in forced colours and in print the browser draws its own.
 - **Hover:** lift −1px (header/contact buttons) or −2px (hero CTA), the only transform a control makes.
 - **Mobile (<768px):** text first, then the band's scene on a fixed 380px canvas, zoomed in steps. The hero's
-  board sits under its buttons. No rail, no pinned stage, no hero move.
+  board sits under its buttons. The browser's own scrollbar, no pinned stage, no hero move.
 - **Assistant surfaces:** the Project assistant is told apart from people without a new hue — spark mark
   in a green-50 tile, "Project assistant" label in green-700, dashed green hairline in-app.
 

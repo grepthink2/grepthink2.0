@@ -1,0 +1,111 @@
+// The landing page's own scrollbar. ScrollBar.tsx writes its place and shape on the root at each frame, as plain
+// numbers of px, and everything here follows them by transform alone, so nothing has a transition.
+//
+// It is one green on every ground it crosses: --gt-primary is 4.9:1 on white, 3.5:1 on the header and the footer
+// (#0c1f18) and 3.1:1 on the course band (#0f2a20).
+
+$track: 14px;
+$full: 10px; // the bar at its thickest, the size its parts are drawn at
+
+.landing-scrollbar {
+  --gt-bar-y: 0;
+  --gt-bar-length: 48;
+  --gt-bar-thick: 6;
+  --gt-bar-speed: 0;
+
+  position: fixed;
+  // Over the header, which comes before it in the page, and under a dialog's scrim.
+  z-index: var(--gt-z-sidebar);
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: $track;
+  user-select: none;
+  touch-action: none;
+
+  // Two round ends and what is between them, so that a stretched bar keeps its ends round.
+  &__thumb {
+    --gt-bar-scale: calc(var(--gt-bar-thick) / 10);
+
+    position: absolute;
+    top: 0;
+    left: calc(50% - #{$full * 0.5});
+    width: $full;
+    transform: translateY(calc(var(--gt-bar-y) * 1px));
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      top: -$full * 0.5;
+      left: 0;
+      width: $full;
+      height: $full;
+      border-radius: 50%;
+      background: var(--gt-primary);
+    }
+
+    &::before {
+      transform: translateY(calc(var(--gt-bar-thick) * 0.5px)) scale(var(--gt-bar-scale));
+    }
+
+    &::after {
+      transform: translateY(calc(var(--gt-bar-length) * 1px - var(--gt-bar-thick) * 0.5px)) scale(var(--gt-bar-scale));
+    }
+  }
+
+  &__body {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: $full;
+    height: $full;
+    background: var(--gt-primary);
+    transform: translateY(calc(var(--gt-bar-thick) * 0.5px))
+      scale(var(--gt-bar-scale), calc((var(--gt-bar-length) - var(--gt-bar-thick)) / 10));
+    transform-origin: top;
+  }
+
+  // Empty: a point in the middle of the end that leads.
+  &__head {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateY(calc(var(--gt-bar-length) * 1px));
+  }
+
+  &[data-direction='up'] &__head {
+    transform: none;
+  }
+}
+
+// The browser's own bar, while this one is there: invisible, and as wide as it was, so the page keeps its width.
+// Where it overlays the page that is no width at all. Chromium and Safari take the first way and Firefox the
+// second: Chromium would ignore the first beside a scrollbar-color.
+@media screen and (forced-colors: none) {
+  html.landing-own-scrollbar::-webkit-scrollbar {
+    width: var(--gt-bar-room);
+    background: transparent;
+  }
+
+  html.landing-own-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  html.landing-own-scrollbar::-webkit-scrollbar-thumb {
+    background: transparent;
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    html.landing-own-scrollbar {
+      scrollbar-color: transparent transparent;
+    }
+  }
+}
+
+// The browser draws its own in both.
+@media print, (forced-colors: active) {
+  .landing-scrollbar {
+    display: none;
+  }
+}
