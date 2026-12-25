@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ApiMessage } from '@/lib/api';
@@ -31,5 +32,33 @@ describe('useConversationMessages', () => {
     expect(result.current.loading).toBe(false);
     expect(getMessages).toHaveBeenCalledTimes(2);
     expect(getMessages).toHaveBeenLastCalledWith('c1');
+  });
+
+  it('empties the thread before the next one is painted, and drops the old one\'s late answer', async () => {
+    const seen: { id: string | null; bodies: string[]; loading: boolean }[] = [];
+    getMessages.mockResolvedValueOnce({ messages: [hello], next_cursor: 'older' });
+    const { result, rerender } = renderHook(({ id }: { id: string | null }) => {
+      const thread = useConversationMessages(id);
+      // A layout effect runs once per painted render, before the hook's own effects.
+      useLayoutEffect(() => {
+        seen.push({ id, bodies: thread.messages.map((m) => m.body), loading: thread.loading });
+      });
+      return thread;
+    }, { initialProps: { id: 'c1' as string | null } });
+    await waitFor(() => expect(result.current.messages).toEqual([hello]));
+
+    let answerLate: (page: unknown) => void = () => {};
+    getMessages.mockReturnValueOnce(new Promise((resolve) => { answerLate = resolve; }));
+    act(() => { void result.current.loadOlder(); });
+    const other: ApiMessage = { ...hello, id: 'm2', body: 'Another thread' };
+    getMessages.mockResolvedValueOnce({ messages: [other], next_cursor: null });
+    seen.length = 0;
+    rerender({ id: 'c2' });
+    expect(seen[0]).toEqual({ id: 'c2', bodies: [], loading: true });
+    await act(async () => answerLate({ messages: [{ ...hello, id: 'm0' }], next_cursor: null }));
+    await waitFor(() => expect(result.current.messages).toEqual([other]));
+
+    rerender({ id: null });
+    expect(result.current).toMatchObject({ messages: [], loading: false, hasMore: false, error: null });
   });
 });
