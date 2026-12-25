@@ -476,7 +476,7 @@ $$;
 
 -- 2026-09-08 — indexes, duplicate-index cleanup, RLS initplan fix, function search_path
 --
--- STAGED, NOT APPLIED. Files in this directory are not run by anything;
+-- Applied with this file. Files in this directory are not run by anything;
 -- apply by hand (Supabase SQL editor or the MCP apply_migration tool):
 --   1. DEV  jfbagjjvryqcwxsyeyeg  → run the whole file, then re-run the
 --      Performance/Security advisors
@@ -499,7 +499,7 @@ $$;
 -- cheaper and clears advisor findings. The parts below are independent and may be
 -- applied separately, in any order, whenever their migration reaches an environment.
 --
--- Applied: DEV 2026-09-20 (recorded as `perf_indexes_and_lints`)   PROD ____-__-__
+-- Applied: DEV 2026-09-20 (recorded as `perf_indexes_and_lints`)   PROD 2026-09-23 (with this file)
 --
 -- Everything is idempotent (IF NOT EXISTS / IF EXISTS / CREATE OR REPLACE-style
 -- policy recreation), so re-running is harmless. Tables added by the scrum-board
@@ -733,7 +733,7 @@ ALTER FUNCTION public.handle_auth_sync()                         SET search_path
 -- return a PostgREST "column does not exist" 400 and breaks attendance/meeting
 -- editing. They were a dead select (never read), so the code change is behavior-
 -- preserving; this drop is purely mechanical once it is deployed.
--- Applied: DEV 2026-09-20   PROD ____-__-__ (queued in prod/2026-09/2026-09-20_align_prod.sql).
+-- Applied: DEV 2026-09-20   PROD 2026-09-23 (with this file).
 -- Re-verified 2026-09-20: 0 non-null values in all three columns on both databases, and
 -- neither `main` nor `beta` selects them from `projects`.
 ALTER TABLE public.projects
@@ -755,7 +755,7 @@ ALTER TABLE public.projects
 --
 -- Applied: DEV 2026-09-20 (recorded as `schema_cleanup` and
 -- `drop_legacy_project_meeting_columns` in the project's migration history)
---          PROD ____-__-__  (queued in prod/2026-09/2026-09-20_align_prod.sql)
+--          PROD 2026-09-23 (with this file)
 --
 -- Companion: 2026-06-30_drop_legacy_project_meeting_columns.sql was staged since June and
 -- applied alongside this file. projects.zoom_url / meeting_day / meeting_time were NULL in
@@ -808,7 +808,7 @@ REVOKE EXECUTE ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authentic
 -- EXPAND: apply BEFORE deploying the code that uses it (the verify-edu-email flow answers 500
 -- without this table); harmless to older code, which never looks at it. Idempotent.
 --
--- Applied: DEV ____-__-__   PROD ____-__-__ (queued in prod/2026-09/2026-09-20_align_prod.sql)
+-- Applied: DEV ____-__-__   PROD 2026-09-23 (with this file)
 -- Rehearsed on dev 2026-09-21 inside a rolled-back transaction: the upsert keeps one row per
 -- user, and the conditional attempt claim updates one row the first time and none the second.
 --

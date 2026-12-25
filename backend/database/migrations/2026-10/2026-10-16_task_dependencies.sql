@@ -2,7 +2,7 @@
 -- project_id: the controller checks it; the column makes the board's read one filter.
 --
 -- Applied: DEV — not recorded (supabase/schema.sql, dumped from DEV, has the table)
---          PROD — pending (not recorded: check read-only before applying, DEPLOY.md "Checking a file, read-only")
+--          PROD — applied, verified 2026-12-24 (catalog check)
 CREATE TABLE IF NOT EXISTS public.task_dependencies (
   task_id            uuid NOT NULL REFERENCES public.tasks(id) ON DELETE CASCADE,
   depends_on_task_id uuid NOT NULL REFERENCES public.tasks(id) ON DELETE CASCADE,

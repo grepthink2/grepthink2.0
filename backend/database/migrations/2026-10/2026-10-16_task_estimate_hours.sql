@@ -2,7 +2,7 @@
 -- 2026-10-16_task_estimate_hours_contract.sql runs, after this code is live.
 --
 -- Applied: DEV — not recorded (supabase/schema.sql, dumped from DEV, has tasks.estimate_hours)
---          PROD — pending (not recorded: check read-only before applying, DEPLOY.md "Checking a file, read-only")
+--          PROD — applied, verified 2026-12-24 (catalog check)
 ALTER TABLE public.tasks ADD COLUMN IF NOT EXISTS estimate_hours smallint;
 ALTER TABLE public.tasks DROP CONSTRAINT IF EXISTS tasks_estimate_hours_valid;
 ALTER TABLE public.tasks ADD CONSTRAINT tasks_estimate_hours_valid

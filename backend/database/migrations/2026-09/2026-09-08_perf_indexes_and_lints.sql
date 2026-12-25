@@ -1,6 +1,6 @@
 -- 2026-09-08 — indexes, duplicate-index cleanup, RLS initplan fix, function search_path
 --
--- STAGED, NOT APPLIED. Files in this directory are not run by anything;
+-- Applied (below). Files in this directory are not run by anything;
 -- apply by hand (Supabase SQL editor or the MCP apply_migration tool):
 --   1. DEV  jfbagjjvryqcwxsyeyeg  → run the whole file, then re-run the
 --      Performance/Security advisors
@@ -23,7 +23,7 @@
 -- cheaper and clears advisor findings. The parts below are independent and may be
 -- applied separately, in any order, whenever their migration reaches an environment.
 --
--- Applied: DEV 2026-09-20 (recorded as `perf_indexes_and_lints`)   PROD ____-__-__
+-- Applied: DEV 2026-09-20 (recorded as `perf_indexes_and_lints`)   PROD 2026-09-23 (with prod/2026-09/2026-09-20_align_prod.sql; verified 2026-12-24, catalog check)
 --
 -- Everything is idempotent (IF NOT EXISTS / IF EXISTS / CREATE OR REPLACE-style
 -- policy recreation), so re-running is harmless. Tables added by the scrum-board
