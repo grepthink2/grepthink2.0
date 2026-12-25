@@ -368,6 +368,11 @@ $avatar-purple: #7d3c98;
     background: $mkt-pr-merged-bg;
     color: $mkt-pr-merged;
   }
+
+  &--failed {
+    background: var(--gt-error-soft);
+    color: var(--gt-error-text);
+  }
 }
 
 // The line a board card shows for its last move.
