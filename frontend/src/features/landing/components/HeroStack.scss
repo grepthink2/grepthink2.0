@@ -1,0 +1,170 @@
+@use '@styles/index.scss' as *;
+@use '@features/landing/landing-tokens' as *;
+
+// The hero's two cards in one place, the board's (HeroBoard.scss has its size). The one behind stands a little up,
+// to the right and turned, so its title shows over the one in front. A card's place is on `.hero-stack__card`; its
+// tilt, its float and its arrival are the card's own, inside.
+
+.hero-stack {
+  // Where the card behind stands, how far out the one that leaves goes, and what the other passes through.
+  --behind: translate(24px, -36px) rotate(2.5deg) scale(1);
+  --aside: translate(62%, 2%) rotate(9deg) scale(1);
+  --between: translate(-7%, -16px) rotate(-1.5deg) scale(1);
+
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: none;
+  padding: 40px 28px 0 0;
+
+  &__card {
+    position: relative;
+    z-index: 2;
+    grid-area: 1 / 1;
+    display: grid;
+    align-items: start;
+
+    &--board {
+      z-index: 4;
+    }
+
+    &.is-behind {
+      transform: var(--behind);
+      pointer-events: none;
+    }
+
+    &--board.is-behind {
+      z-index: 0;
+    }
+  }
+
+  // Over the card behind and under the one in front, so what shows of the first is what can be pressed.
+  &__swap {
+    z-index: 1;
+    grid-area: 1 / 1;
+    padding: 0;
+    border: 0;
+    border-radius: $mkt-radius-hero-card;
+    background: none;
+    transform: var(--behind) rotate(1.5deg);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .hero-stack__card--graph.is-behind ~ &__swap {
+    z-index: 3;
+  }
+
+  &__marks {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding-top: 26px;
+
+    i {
+      position: relative;
+      width: 18px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--gt-gray-400);
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: $primary-color;
+        opacity: 0;
+        transition: opacity var(--gt-dur-base) linear;
+      }
+
+      &.is-front::after {
+        opacity: 1;
+      }
+    }
+  }
+}
+
+// The second card: the board's shell, as large as the board. What is on it is HeroGraph's.
+.hero-graph {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  box-sizing: border-box;
+  // The board alone says how wide the stack is.
+  width: 0;
+  min-width: 100%;
+  padding: 18px;
+  border-radius: $mkt-radius-hero-card;
+  background: $white;
+  box-shadow: $mkt-shadow-float;
+  font-family: $primary-font;
+  color: $text-dark;
+  text-align: left;
+  rotate: 1.5deg;
+
+  &__title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: $font-weight-semibold;
+    line-height: 24px;
+    letter-spacing: -0.01em;
+  }
+}
+
+// Beside the copy, which needs the room: the card behind reaches into the page's edge.
+@media (min-width: 1080px) {
+  .hero-stack {
+    margin-right: -20px;
+  }
+}
+
+@media (max-width: 767px) {
+  .hero-stack {
+    --behind: translate(0, -40px) rotate(1.5deg) scale(0.95);
+    --aside: translate(70%, 2%) rotate(9deg) scale(1);
+    --between: translate(-4%, -16px) rotate(-1.5deg) scale(0.98);
+
+    padding-right: 0;
+
+    &__swap {
+      transform: var(--behind);
+    }
+  }
+
+  .hero-graph {
+    padding: 14px;
+    rotate: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-stack__card > * {
+    animation: hero-stack-float 7s ease-in-out infinite;
+    animation-play-state: paused;
+  }
+
+  .hero-stack__card--graph > * {
+    --rise: -10px;
+
+    animation-duration: 9s;
+  }
+
+  .hero-stack.is-on-screen .hero-stack__card > * {
+    animation-play-state: running;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-stack__marks i::after {
+    transition: none;
+  }
+}
+
+// By `translate`, since a card arrives by `transform` and is tilted by `rotate`.
+@keyframes hero-stack-float {
+  50% {
+    translate: 0 var(--rise, -8px);
+  }
+}

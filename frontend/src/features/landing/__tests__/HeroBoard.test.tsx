@@ -198,6 +198,17 @@ describe('HeroBoard', () => {
     expect(moving()).toEqual(['GT-12']);
   });
 
+  it('waits while it is told not to play, as when its card is behind another', () => {
+    const view = render(<HeroBoard playing={false} />);
+    act(() => arrive('.hero__board', true));
+    expect(vi.getTimerCount()).toBe(0);
+    pass(60_000);
+    expectStart();
+    view.rerender(<HeroBoard playing />);
+    pass(1800);
+    expect(moving()).toEqual(['GT-12']);
+  });
+
   it('is drawn as the loop ends up under reduced motion, and never plays', () => {
     const media = stubMedia({ [REDUCED]: true });
     render(<HeroBoard />);

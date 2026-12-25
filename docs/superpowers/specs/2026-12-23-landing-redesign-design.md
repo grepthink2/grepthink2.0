@@ -687,6 +687,7 @@ Sample data throughout. One loop of about twelve seconds, then it starts again:
 - Sides: Wrote · About
 - People: Jordan Lee · Alex Kim · Sam Rivera · Priya Shah
 - Panel: *writer* about *teammate* · Contribution *n*% · Went well · To improve
+- A line from a person to themselves: *name*'s self-review (the app's wording)
 - Sample answers, each at most 90 characters, written for the build: specific to a software task, kind, and never
   a judgment of character. For example: Went well: "Had the roster API merged by Tuesday, with tests." To
   improve: "Ask for review sooner: #38 sat for three days."

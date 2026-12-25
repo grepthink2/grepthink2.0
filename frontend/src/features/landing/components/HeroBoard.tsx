@@ -69,14 +69,14 @@ const STEPS: Step[] = [
   { ...START, lasts: 500 },
 ];
 
-/** How many steps have gone by while the board was on screen in a visible tab. Null where nothing plays. */
-function useTurn(ref: RefObject<HTMLElement | null>): number | null {
+/** How many steps have gone by while the board was playing, on screen, in a visible tab. Null where nothing plays. */
+function useTurn(ref: RefObject<HTMLElement | null>, playing: boolean): number | null {
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const still = reduced || !globalThis.IntersectionObserver;
   const [onScreen, setOnScreen] = useState(false);
   const [tabShown, setTabShown] = useState(() => !document.hidden);
   const [turn, setTurn] = useState(0);
-  const plays = !still && onScreen && tabShown;
+  const plays = !still && playing && onScreen && tabShown;
 
   useEffect(() => {
     if (still || !ref.current) return;
@@ -157,6 +157,11 @@ function Tasks({ step, before, leaving }: { step: Step; before?: Step; leaving?:
   );
 }
 
+interface HeroBoardProps {
+  /** The loop runs. False holds it at the step it is on: the card is behind another. @default true */
+  playing?: boolean;
+}
+
 /**
  * The hero's picture of a team's scrum board, with sample data. Decoration: hidden from assistive tech, and inert.
  *
@@ -164,9 +169,9 @@ function Tasks({ step, before, leaving }: { step: Step; before?: Step; leaving?:
  * it back, and the first is merged and done. The steps are above; how each one moves is in HeroBoard.scss. Under
  * reduced motion it is drawn as the loop ends up, and nothing moves.
  */
-export default function HeroBoard() {
+export default function HeroBoard({ playing = true }: HeroBoardProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const turn = useTurn(ref);
+  const turn = useTurn(ref, playing);
   const step = turn === null ? END : STEPS[turn % STEPS.length];
   const before = turn ? STEPS[(turn - 1) % STEPS.length] : undefined;
   const restarting = step === STEPS[STEPS.length - 1];
