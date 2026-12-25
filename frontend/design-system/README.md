@@ -1,6 +1,6 @@
 **GrepThink 2.0** is a team & project management web app built for UCSC's software-engineering
 capstone sequence (CSE 115A/B/C). Students form teams around projects, submit **TSRs**
-(Team Status Reports — peer evals with percent contribution + positive/constructive feedback),
+(Team Status Reports — peer evals with a contribution %, what went well and what to improve),
 fill **interest/staffing forms** (ranked project preferences), message teammates, and track
 assignments. Instructors run classes, rosters, staffing and grading; TAs manage team meetings
 and attendance. **One app, three permission lenses** — Student, TA, and Instructor share a single
@@ -102,31 +102,29 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Corner radii:** 7 / 10 / 20 — note the deliberately odd 7px; never snap it to 8.
 
 ## MARKETING SURFACE (grepthink.com) — deliberate exceptions
-The public landing and contact pages stay light, including their dialogs. Everything below is
+The public landing, showcase and contact pages stay light, including their dialogs. Everything below is
 the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
-- **Where:** `/` and `/contact` only. Header, hero, solutions, three spotlight bands, closing band, footer.
+- **Where:** `/`, `/projects` and `/contact`. On `/`: header, hero, the Observe, Account and Build bands, the
+  Soon band, the dark course band, the projects section, footer.
 - **Color:** the accent gradient `#018156 → #02a06b` is for heading words only (clip-text), never fills.
   Hero: radial green wash + masked halftone dots. Bands alternate white / `#f8faf9`. Live stages are
   `#f5f8f7`/`#eef5f2` with a green tint + 22px dot grid; coming-soon stages are flat `#fbfbfc` with a
   1.5px `#d3d8dd` outline and a dashed PREVIEW tag. Dark chrome `#0c1f18` (header, footer);
-  closing band `#0f2a20` with a green radial and white dots.
+  the dark band `#0f2a20`, with a green radial and white dots, carries the course section and its call to
+  action on `/`, and is the closing band on `/projects`.
 - **Eyebrows & badges:** eyebrow text `#016547` on the green tint (6.3:1 — the old `#018156` was ~4.3:1);
   NEW = white on `#018156`; SOON = white on `#8A5200` (never `#B26A00`); amber eyebrow `#8A5200` on `#FEF3C7`.
 - **Floating card shell:** white, 20px radius (hero cards keep 22px), shadow `0 2px 6px rgba(33,43,54,.04),
-  0 24px 48px -12px rgba(33,43,54,.18)`, tilt −3…+3° via `rotate`, float ±8–10px over 8–10s via `translate`.
+  0 24px 48px -12px rgba(33,43,54,.18)`, tilt −3…+3° via `rotate`.
 - **Band layout:** 1100px max, `1fr 1.08fr` (stage wider), 48px gap, `clamp(72px, 9vw, 112px)` vertical,
   `scroll-margin-top` 88px under the fixed header; stages alternate sides; heading `clamp(2rem, 4vw, 2.5rem)`
   700 −0.02em; lead 16.5px `#637381`; bullets 14.5px with 34px green-50 tiles; band link `#016547`;
-  stage-card meta `#8A8A8A`. Band 3 desktop: suggestion card 288px wide at 25% from the top, stalled flag
-  and report card 3% from the right edge.
-- **Motion:** reveal once (text up 16px, cards in 24px from their side, 80ms stagger); float loops pause
-  off-screen; one "moment" per band plays once at 50% visible, 0.4s after the reveal settles — on
-  ≥768px only. Reduced motion renders the final frame. Only transform/translate/opacity (+ max-height,
-  stroke-dashoffset).
+  stage-card meta `#8A8A8A`.
+- **Motion:** reveal once: text up 16px, cards in 24px from their side, 80ms stagger. Nothing floats and
+  nothing loops. Reduced motion renders the final frame.
 - **Hover:** lift −1px (header/contact buttons) or −2px (hero CTA) — the only place transforms are allowed.
-- **Mobile (<768px):** text first, then one untilted, still card per band and no moment — the stage has no
-  fixed height there, so a card that changes size would push the page around; Band 3 shows the pending
-  suggestion (evidence + Approve/Dismiss), never the approved line. Hero cards hide below 768px.
+- **Mobile (<768px):** text first, then the band's scene on a fixed 380px canvas, zoomed in steps. The hero's
+  board sits under its buttons.
 - **Assistant surfaces:** the Project assistant is told apart from people without a new hue — spark mark
   in a green-50 tile, "Project assistant" label in green-700, dashed green hairline in-app.
 

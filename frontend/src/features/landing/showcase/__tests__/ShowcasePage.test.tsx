@@ -43,7 +43,8 @@ const at = (path: string) => expect(screen.getByTestId('location').textContent).
 
 describe('ShowcasePage', () => {
   it('opens on the sponsored tab with five cards', () => {
-    renderAt('/projects');
+    const { container } = renderAt('/projects');
+    expect(container.querySelector('.showcase-card__highlight')).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: /Built by UC Santa Cruz students/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Sponsored projects/ })).toHaveAttribute('aria-selected', 'true');
     expect(

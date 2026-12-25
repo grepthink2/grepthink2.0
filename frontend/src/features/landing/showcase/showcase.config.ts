@@ -55,6 +55,11 @@ export interface ShowcaseProject {
   course: 'CSE 115A' | 'CSE 115B/C';
   /** One line, only where the source states a result. */
   outcome?: string;
+  /**
+   * The landing page's one line about the project, of at most HIGHLIGHT_MAX characters: its result where
+   * the source states one, otherwise what it was built to do. Sponsored records only.
+   */
+  highlight?: string;
   /** Students only, never the sponsor's staff. */
   team: string[];
   thumbnail: ShowcaseImage;
@@ -63,6 +68,7 @@ export interface ShowcaseProject {
 }
 
 export const TAGLINE_MAX = 110;
+export const HIGHLIGHT_MAX = 64;
 
 export const DEFAULT_INSTITUTION = 'ucsc';
 
@@ -85,6 +91,7 @@ export const PROJECTS: ShowcaseProject[] = [
     term: '2024-25',
     course: 'CSE 115B/C',
     outcome: 'From the team\'s poster: the final architecture "is now being adopted by Brinqa as part of their internal text-to-BQL system."',
+    highlight: "Being adopted as part of Brinqa's internal text-to-BQL system",
     team: ['Advik Kunta', 'Anusha Pai', 'Anurag Umale', 'Nathan Nguyen', 'Sai Bhujangari', 'Tyler Pragides'],
     thumbnail: {
       src: attackOfTheLlmsThumb,
@@ -114,6 +121,7 @@ export const PROJECTS: ShowcaseProject[] = [
     sponsorLogo: arsenalBioLogo,
     term: '2024-25',
     course: 'CSE 115B/C',
+    highlight: 'Designed to replace visualizing experiments by hand',
     team: [
       'Arnav Nepal', 'Diego Yanez', 'Eric Phuong', 'Jia Cheng Liu', 'Katherine Kosolapova',
       'Margaret Heathcote', 'Navaneeth Srinivasan', 'Simon Zhao', 'Sakshi Konnur', 'Violet Solorio Gaitan',
@@ -177,6 +185,7 @@ export const PROJECTS: ShowcaseProject[] = [
     term: '2023-24',
     course: 'CSE 115B/C',
     outcome: 'From the team\'s poster: the chatbot answers questions about upgrade workflows and bug fixes, "reducing the time it takes to find the right documents from several days to seconds."',
+    highlight: 'Finding the right documents, from several days to seconds',
     team: ['Avneesh Muralitharan', 'Brandon Llanes', 'Eunice Hong', 'Jodh Khubbar', 'Josue Martinez', 'Justin Lu'],
     thumbnail: {
       src: dellLcbotThumb,

@@ -247,7 +247,18 @@
     {
       "id": "view_tsr_overview", "title": "View TSR responses for an assignment", "role": "instructor|meeting-ta",
       "method": "GET", "endpoint": "/api/assignments/{assignment_id}/tsr-overview", "uiRoute": "/app/modules/tsr/{id}",
-      "note": "The class instructor sees every team; a TA of the class only the teams they are the meeting TA of (none when they have none); everyone else 403 'You do not have access to this assignment's TSR responses'. Each project carries scrum_master_id: the team's scrum master when the TSR opened (who answered its Scrum Master step), or null."
+      "note": "The class instructor sees every team; a TA of the class only the teams they are the meeting TA of (none when they have none); everyone else 403 'You do not have access to this assignment's TSR responses'. Each project carries scrum_master_id: the team's scrum master when the TSR opened (who answered its Scrum Master step), or null. text_checks says whether check_tsr_texts is switched on."
+    },
+    {
+      "id": "view_team_tsrs", "title": "View all of one team's TSR responses", "role": "instructor|meeting-ta",
+      "method": "GET", "endpoint": "/api/projects/{project_id}/tsrs", "params": {},
+      "note": "Newest due date first: the class's published TSRs that have opened, and any other of the class the team has answers for. Each has its assignment, scrum_master_id, entries and non_submitters as view_tsr_overview gives them for the team; text_checks says whether check_tsr_texts is switched on. The class instructor for every team, a TA of the class for the teams they are the meeting TA of; everyone else, the team's members included, 403 'You do not have access to this team's TSRs'; 404 'Project not found'."
+    },
+    {
+      "id": "check_tsr_texts", "title": "Check whether pairs of TSR answers come from one text", "role": "instructor|meeting-ta",
+      "method": "POST", "endpoint": "/api/assignments/{assignment_id}/tsr-text-checks", "rateLimit": "30/min per user",
+      "params": {"question": "enum(went_well|to_improve)!", "pairs": "array! of {a: tsr_id!, b: tsr_id!} (1 to 40, two different answers each)"},
+      "note": "Answers {checks: [{a, b, same_text}]}: same_text is a model's probability, 0 to 1, that both texts come from one piece of writing. A pair without an answer is left out, and checks is [] while the check is switched off. For whoever may read the answers in view_tsr_overview, with its refusals; both answers of a pair must be the latest ones of one team about one person, or the whole request is a 404 'These answers can't be compared'. The texts go to Cloudflare Workers AI with names, links, emails, handles and commit hashes replaced; nothing is stored."
     },
 
     {
@@ -372,7 +383,7 @@
       "method": "GET", "endpoint": "/api/schedule?class_id={class_id}&from={from}&to={to}",
       "params": {"class_id": "uuid! (query — a class the caller teaches or is enrolled in)", "from": "datetime! (query — ISO instant with an offset)", "to": "datetime! (query — after from, at most 42 days later)"},
       "uiRoute": "/app/home",
-      "note": "Answers {lens, items}: what the caller's role in the class (student, ta, instructor) sees. 422 for a range without an offset, backwards, or over 42 days."
+      "note": "Answers {lens, items}: what the caller's role in the class (student, ta, instructor) sees, plus the meetings and final review of any team they are a member of. 422 for a range without an offset, backwards, or over 42 days."
     },
     {
       "id": "list_office_hours", "title": "List a class's office hours", "role": "any",

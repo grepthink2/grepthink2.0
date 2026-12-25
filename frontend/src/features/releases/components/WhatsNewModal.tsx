@@ -27,7 +27,7 @@ export interface WhatsNewModalProps {
  * body and no footer. The frame ships with the page and the feed is a chunk of its own, so a chunk that
  * fails to load (a tab left open across a deploy) shows the failed state with "Reload" here, never the
  * app's top-level error screen. The body is a focusable scroll region named "Release notes", and focus
- * starts there, so the arrow keys and Page Up/Down scroll a long feed; Tab moves between it and the ×.
+ * starts there, so the arrow keys and Page Up/Down scroll a long feed; Tab goes on to the feed's tabs.
  * The rest of the dialog behaviour is the kit's: focus trapped, and back to the opener on close.
  */
 export function WhatsNewModal({ open, onClose, tone, lastSeen }: WhatsNewModalProps) {

@@ -19,8 +19,8 @@ class FakeObserver {
 }
 
 function Probe() {
-  const [ref, { seen, visible }] = useInView<HTMLDivElement>();
-  return <div ref={ref} data-testid="probe" data-seen={String(seen)} data-visible={String(visible)} />;
+  const [ref, { seen }] = useInView<HTMLDivElement>();
+  return <div ref={ref} data-testid="probe" data-seen={String(seen)} />;
 }
 
 afterEach(() => {
@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 describe('useInView', () => {
-  it('latches seen on the first intersection and tracks visibility live', () => {
+  it('latches seen on the first intersection and stops watching', () => {
     vi.stubGlobal('IntersectionObserver', FakeObserver);
     render(<Probe />);
     const probe = screen.getByTestId('probe');
@@ -40,11 +40,10 @@ describe('useInView', () => {
 
     act(() => observer.callback([{ isIntersecting: true }]));
     expect(probe).toHaveAttribute('data-seen', 'true');
-    expect(probe).toHaveAttribute('data-visible', 'true');
+    expect(observer.disconnect).toHaveBeenCalled();
 
     act(() => observer.callback([{ isIntersecting: false }]));
     expect(probe).toHaveAttribute('data-seen', 'true');
-    expect(probe).toHaveAttribute('data-visible', 'false');
   });
 
   it('disconnects when the element unmounts', () => {

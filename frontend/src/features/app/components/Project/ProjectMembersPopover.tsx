@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Copy, Mail, MessageCircleMore, User, Users } from 'lucide-react';
+import { Check, Copy, Users } from 'lucide-react';
 import { Popover } from '@/components/Popover/Popover';
-import { GithubIcon, LinkedinIcon } from '@/components/icons/BrandIcons';
-import { PersonLink } from '@/components/PersonLink/PersonLink';
-import { MessageButton } from '@features/messages/components/MessageButton';
 import type { ApiProjectTA } from '@/lib/api';
+import { MemberRow } from './MemberRow';
 import type { ProjectMember } from './projectMembers';
 import './ProjectMembersPopover.scss';
 
@@ -27,59 +25,6 @@ interface ProjectMembersPopoverProps {
   copyEmails: string[];
   /** Hides the Message button on your own row. */
   currentUserId?: string;
-}
-
-/** One person: avatar, name and role, then whichever ways to reach them exist. */
-function MemberRow({ member, currentUserId }: { member: ProjectMember; currentUserId?: string }) {
-  const { id, displayName, roleLabel, email, githubUrl, linkedInUrl, imageUrl } = member;
-  return (
-    <li className="project-members__row">
-      <span className="project-members__avatar">
-        {imageUrl ? <img src={imageUrl} alt="" /> : <User size={18} aria-hidden="true" />}
-      </span>
-      <span className="project-members__info">
-        {/* No hover card here: this panel is itself opened by hover. */}
-        <span className="project-members__name">
-          {id ? <PersonLink person={{ id, name: displayName }} /> : displayName}
-        </span>
-        <span className="project-members__role">{roleLabel}</span>
-      </span>
-      <span className="project-members__links">
-        {email && (
-          <a className="project-members__link" href={`mailto:${email}`} title={email} aria-label={`Email ${displayName}`}>
-            <Mail size={16} aria-hidden="true" />
-          </a>
-        )}
-        {githubUrl && (
-          <a
-            className="project-members__link"
-            href={githubUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`${displayName} on GitHub`}
-          >
-            <GithubIcon width={16} height={16} aria-hidden="true" />
-          </a>
-        )}
-        {linkedInUrl && (
-          <a
-            className="project-members__link"
-            href={linkedInUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`${displayName} on LinkedIn`}
-          >
-            <LinkedinIcon width={16} height={16} aria-hidden="true" />
-          </a>
-        )}
-        {id && id !== currentUserId && (
-          <MessageButton toUserId={id} toUserName={displayName} className="project-members__link">
-            <MessageCircleMore size={16} aria-hidden="true" />
-          </MessageButton>
-        )}
-      </span>
-    </li>
-  );
 }
 
 /**

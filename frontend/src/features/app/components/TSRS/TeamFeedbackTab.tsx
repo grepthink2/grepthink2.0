@@ -7,6 +7,11 @@ import './TeamFeedbackTab.scss';
 
 type FieldKey = FeedbackFieldKey;
 
+/** Who a question is about, in its own words: "you" on a self-review, else their first name. */
+function subjectOf(member: TeamMember): string {
+  return member.isCurrentUser ? 'you' : (member.firstName ?? 'this person');
+}
+
 export interface TeamFeedbackTabHandle {
   /** Returns true if all fields are valid (caller may navigate). If invalid, shows errors, scrolls to first, returns false. */
   validateForNavigation: () => boolean;
@@ -93,7 +98,7 @@ const TeamFeedbackTab = forwardRef<TeamFeedbackTabHandle, TeamFeedbackTabProps>(
         <div className="team-feedback-tab__card-header">
           <h3 className="team-feedback-tab__title">Provide Team Feedback</h3>
           <p className="team-feedback-tab__subtitle">
-            Share constructive feedback for each team member (including yourself).
+            Say what went well and what to improve, for each teammate and for yourself.
           </p>
         </div>
 
@@ -101,6 +106,7 @@ const TeamFeedbackTab = forwardRef<TeamFeedbackTabHandle, TeamFeedbackTabProps>(
           {members.map((member, idx, arr) => {
             const contributionKey: FieldKey = `${member.id}-contribution`;
             const improvementKey: FieldKey = `${member.id}-improvement`;
+            const subject = subjectOf(member);
             return (
               <div
                 key={member.id}
@@ -123,30 +129,36 @@ const TeamFeedbackTab = forwardRef<TeamFeedbackTabHandle, TeamFeedbackTabProps>(
 
                 <div className="team-feedback-tab__questions">
                   <div className="team-feedback-tab__question">
-                    <label className="team-feedback-tab__label">
-                      How has this person contributed to the team this week?
+                    <label className="team-feedback-tab__label" htmlFor={contributionKey}>
+                      Went well{' '}
+                      <span className="team-feedback-tab__prompt">What did {subject} do well this week?</span>
                     </label>
                     <textarea
+                      id={contributionKey}
                       ref={(el) => {
                         fieldRefs.current[contributionKey] = el;
                       }}
                       className={`team-feedback-tab__textarea${invalidFields.has(contributionKey) ? ' team-feedback-tab__textarea--error' : ''}`}
-                      placeholder="Describe their contributions, completed tasks, and impact on the team..."
+                      placeholder="Something specific, and how it helped the team"
                       rows={3}
                       value={feedback[member.id]?.contribution ?? ''}
                       onChange={(e) => updateField(member.id, 'contribution', e.target.value)}
                     />
                   </div>
                   <div className="team-feedback-tab__question">
-                    <label className="team-feedback-tab__label">
-                      What is one thing this person can improve for next week?
+                    <label className="team-feedback-tab__label" htmlFor={improvementKey}>
+                      To improve{' '}
+                      <span className="team-feedback-tab__prompt">
+                        What is one thing {subject} can improve for next week?
+                      </span>
                     </label>
                     <textarea
+                      id={improvementKey}
                       ref={(el) => {
                         fieldRefs.current[improvementKey] = el;
                       }}
                       className={`team-feedback-tab__textarea${invalidFields.has(improvementKey) ? ' team-feedback-tab__textarea--error' : ''}`}
-                      placeholder="Provide constructive feedback on areas for growth or improvement..."
+                      placeholder="Something specific to try next week"
                       rows={3}
                       value={feedback[member.id]?.improvement ?? ''}
                       onChange={(e) => updateField(member.id, 'improvement', e.target.value)}
