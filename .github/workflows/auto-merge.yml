@@ -1,0 +1,84 @@
+name: Auto-merge
+
+# Merges the two kinds of pull request into beta that nobody needs to read, once the Tests workflow
+# has passed for exactly the commit being merged:
+#   - Dependabot's minor and patch updates of npm and pip packages. A branch somebody else has
+#     pushed to waits for a person: the update needed a fix.
+#   - documents, when somebody adds the label "automerge": Markdown in docs/ or at the top of the
+#     repo or backend/. Never AGENTS.md, CLAUDE.md or docs/agents/, which tell agents what to do.
+# Everything else, and everything into main, is merged by a person.
+#
+# The merge is made with the workflow's own token, so it starts no push run of Tests on beta; the
+# pull request's run already tested the merged result. GitHub's own auto-merge isn't used: it needs
+# an admin to turn it on, and beta to require checks, which it doesn't.
+on:
+  pull_request:
+    branches: [beta]
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
+
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  merge:
+    name: Merge a small pull request
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && !github.event.pull_request.draft
+      && ((github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]')
+      || contains(github.event.pull_request.labels.*.name, 'automerge'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # merges
+      pull-requests: write
+      actions: read # waits for the Tests run
+    steps:
+      # Fails unless every commit is Dependabot's own, and says how big the biggest bump is.
+      - id: update
+        if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+        uses: dependabot/fetch-metadata@v3
+      - name: Merge when it qualifies and Tests pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          UPDATE: ${{ steps.update.outputs.update-type }}
+          LABELED: ${{ contains(github.event.pull_request.labels.*.name, 'automerge') }}
+        run: |
+          set -euo pipefail
+          leave() { echo "::notice title=Left for a person::$1"; exit 0; }
+
+          files=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          [ -n "$files" ] || leave "No files found."
+          packages='^(frontend/package(-lock)?\.json|backend/requirements(-dev)?\.txt)$'
+          documents='^(docs/.+|backend/[^/]+|[^/]+)\.md$'
+          instructions='^(docs/agents/.*|(.*/)?(AGENTS|CLAUDE)\.md)$'
+
+          case "$UPDATE" in
+            version-update:semver-minor | version-update:semver-patch)
+              other=$(grep -vE "$packages" <<<"$files" || true)
+              [ -z "$other" ] || leave "Dependabot changed more than the package files." ;;
+            ?*) leave "A major update needs a person." ;;
+            *)
+              [ "$LABELED" = true ] || leave "Not labelled automerge."
+              other=$(grep -vE "$documents" <<<"$files" || true)
+              [ -z "$other" ] || leave "The label automerge is for documents only; this also changes $(head -1 <<<"$other")."
+              if grep -qE "$instructions" <<<"$files"; then leave "It changes instructions for agents."; fi ;;
+          esac
+
+          # The Tests run starts at the same moment as this one, so give it a minute to appear.
+          run=""
+          for _ in $(seq 12); do
+            run=$(gh run list --workflow test.yml --event pull_request --commit "$SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$run" ] && break
+            sleep 5
+          done
+          [ -n "$run" ] || leave "No Tests run for $SHA."
+          gh run watch "$run" --interval 15 --exit-status > /dev/null || leave "Tests did not pass."
+          # Refused when somebody has pushed since: the new commit starts its own run of this workflow.
+          gh pr merge "$PR" --merge --match-head-commit "$SHA"

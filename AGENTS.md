@@ -68,6 +68,8 @@ review shape below, not the skill's own.
 - **Stale worktrees:** a new worktree can start far behind `beta`. Check
   `git merge-base HEAD origin/beta`, and start new work from `origin/beta`
   (`git switch --no-track -c <branch> origin/beta`).
+- **Leftover worktrees:** when your pull request has merged, run `scripts/clean-worktrees.sh --yes`. It
+  removes the finished worktrees and their branches, and keeps any that holds work or is in use.
 - **Escape sequences:** a tool that writes files can turn a typed backslash-u escape (a backslash,
   `u`, four hex digits) into the raw character. Build such escapes in code, and scan the branch's diff
   for invisible characters (Unicode categories Cf and Cc) before a pull request.
@@ -323,6 +325,9 @@ The full agent-facing action catalog (method, params, role) lives at
 - CI (`.github/workflows/test.yml`) runs the same gates with coverage on every pull request into
   `beta` or `main`. The thresholds (`backend/.coveragerc` `fail_under`, `frontend/vite.config.ts`
   `coverage.thresholds`) only ever go up.
+- A pull request that only changes documents may take the label `automerge`, which merges it once the
+  checks pass (`.github/workflows/auto-merge.yml`). Don't label one the maintainer still has to read,
+  such as a spec that isn't agreed yet.
 - Open a pull request into `beta` and fill in `.github/PULL_REQUEST_TEMPLATE.md` (what changed, how
   it was verified). Never push to `main`: it takes merge-commit pull requests from `beta` with green
   checks only (`.github/rulesets/main.json`).
