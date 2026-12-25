@@ -141,6 +141,12 @@ describe('buildTokens', () => {
     expect(result.kept).toEqual([{ name: 'gt-size-60', reason: 'the size family already holds 60 tokens' }]);
   });
 
+  it('takes a length for a size only with its unit', () => {
+    const result = build(['  --gt-travel: 8px;', '  --gt-motion: 1;']);
+    expect(tokensOf(result, 'size').map((t) => t.name)).toEqual(['gt-travel']);
+    expect(result.kept).toEqual([{ name: 'gt-motion', reason: 'a bare number outside the number families' }]);
+  });
+
   it('refuses a token declared twice, naming both files', () => {
     expect(() =>
       buildTokens(
@@ -192,6 +198,14 @@ describe('buildTokens', () => {
     expect(shadows['gt-shadow-hover']).toEqual({ light: '0 2px 12px rgba(0, 0, 0, 0.1)', dark: '0 2px 12px rgba(0, 0, 0, 0.4)' });
     expect(carried.has('gt-shadow-edge')).toBe(false);
     expect(kept).toContainEqual({ name: 'gt-shadow-edge', reason: 'dark value: var() inside a longer value' });
+    // The motion tokens: the two distances are lengths; the times, the curves and the switch stay in CSS.
+    const sizes = Object.fromEntries(tokens.size.tokens.map(({ name, value }) => [name, value]));
+    expect(sizes).toMatchObject({ 'gt-travel': '8px', 'gt-travel-sm': '6px' });
+    const keptNames = kept.map(({ name }) => name).filter((name) => /^gt-(dur|ease|stagger|motion)/.test(name));
+    expect(keptNames.sort()).toEqual([
+      'gt-dur-base', 'gt-dur-fast', 'gt-dur-instant', 'gt-dur-slow', 'gt-dur-steady',
+      'gt-ease-glide', 'gt-ease-leave', 'gt-ease-settle', 'gt-motion', 'gt-stagger-base',
+    ]);
   });
 });
 

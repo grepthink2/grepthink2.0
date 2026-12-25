@@ -19,13 +19,16 @@ const TSR_PARTS = [
 export default function ObserveScene() {
   return (
     <>
-      <StageCard className="observe-burnup-card" order={0}>
-        <div className="stage-card__head">
-          <span className="stage-card__title">Sprint burnup</span>
+      <StageCard
+        className="observe-burnup-card"
+        order={0}
+        title="Sprint burnup"
+        note={
           <span className="observe-burnup__stat">
             <strong>18</strong>/24 pts
           </span>
-        </div>
+        }
+      >
         <svg className="observe-burnup__plot" viewBox="0 0 200 86" preserveAspectRatio="none">
           <path className="observe-burnup__grid" d="M0 21H200M0 43H200M0 64H200" />
           <path className="observe-burnup__area" d="M0 86V78L33 70L66 58L100 44L133 36L166 28V86Z" />
@@ -38,10 +41,7 @@ export default function ObserveScene() {
         </div>
       </StageCard>
 
-      <StageCard className="observe-teams-card" order={1}>
-        <div className="stage-card__head">
-          <span className="stage-card__title">By team</span>
-        </div>
+      <StageCard className="observe-teams-card" order={1} title="By team">
         <div className="observe-teams">
           <span className="observe-teams__label">Team</span>
           <span className="observe-teams__label">Tasks</span>
@@ -58,11 +58,12 @@ export default function ObserveScene() {
         </div>
       </StageCard>
 
-      <StageCard className="observe-tsr-card" order={2}>
-        <div className="stage-card__head">
-          <span className="stage-card__title">TSR 4</span>
-          <span className="stage-card__meta">of 7 teams</span>
-        </div>
+      <StageCard
+        className="observe-tsr-card"
+        order={2}
+        title="TSR 4"
+        note={<span className="stage-card__meta">of 7 teams</span>}
+      >
         <div className="observe-tsr__bar">
           {TSR_PARTS.map(({ kind, teams }) => (
             <span key={kind} className={`observe-tsr__part observe-tsr__part--${kind}`} style={{ flexGrow: teams }} />

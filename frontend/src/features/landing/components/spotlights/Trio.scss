@@ -1,0 +1,120 @@
+@use '@styles/index.scss' as *;
+@use '@features/landing/landing-tokens' as *;
+
+// Observe, Account and Build pinned (PINNED_QUERY in Trio.tsx): their texts in the left column, one stage that
+// stays in the right. The columns, the gap and the width are a band's own. What has to beat a band's, a card's
+// or a scene's rule does it by being more specific.
+
+// Half of a text's 70vh, less half the stage: the stage starts level with the first text and ends level with
+// the last.
+$level: max(0px, calc(35vh - #{$mkt-stage-height * 0.5}));
+$steps-height: 44px;
+
+.trio--pinned {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  column-gap: clamp(32px, 5vw, 64px);
+  padding: 0 max(#{$spacing-lg}, calc((100% - #{$mkt-band-max}) / 2));
+  border-top: 1px solid var(--gt-gray-100);
+  background: $white;
+
+  .spotlight {
+    grid-column: 1;
+  }
+
+  // A link to a text puts it level with the stage, clear of the header.
+  .spotlight--caption[id] {
+    scroll-margin-top: max(#{$mkt-anchor-offset}, 15vh);
+  }
+
+  .trio__stage {
+    grid-area: 1 / 2 / span 3;
+    align-self: start;
+    margin-top: $level;
+    // The names of the scenes hang below it.
+    margin-bottom: max(#{$steps-height}, #{$level});
+  }
+}
+
+.trio__stage {
+  position: sticky;
+  top: max(#{$mkt-anchor-offset}, calc((100vh - #{$mkt-stage-height}) / 2));
+}
+
+.trio__scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--gt-dur-fast) linear;
+
+  &[data-active] {
+    opacity: 1;
+  }
+
+  // The stage arrives with its cards on it.
+  .stage-card {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+// The first time Observe's scene is shown, its burnup draws along its axis, once. The grid and the scope are
+// there first.
+.trio__stage:not(.trio__stage--still) .trio__scene[data-shown] {
+  .observe-burnup__done,
+  .observe-burnup__area {
+    animation: trio-draw var(--gt-dur-slow) var(--gt-ease-glide) var(--gt-dur-base) backwards;
+  }
+}
+
+// Past every edge by a tenth, so the line's round ends are never cut.
+@keyframes trio-draw {
+  from {
+    clip-path: inset(-10% 110% -10% -10%);
+  }
+
+  to {
+    clip-path: inset(-10%);
+  }
+}
+
+.trio__steps {
+  position: absolute;
+  inset: 100% 0 auto;
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  margin: 0;
+  padding: 14px 0 0;
+  list-style: none;
+}
+
+.trio__step {
+  position: relative;
+  padding-top: 8px;
+  font-family: $primary-font;
+  font-size: 12px;
+  font-weight: $font-weight-medium;
+  color: $text-tertiary;
+  transition: color var(--gt-dur-fast) linear;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    border-radius: 1px;
+    background: $primary-color;
+    opacity: 0;
+    transition: opacity var(--gt-dur-fast) linear;
+  }
+
+  &[data-active] {
+    color: $text-dark;
+
+    &::before {
+      opacity: 1;
+    }
+  }
+}

@@ -4,12 +4,19 @@
 // The hero's board: beside the copy from 1080px, and under the actions below that. Phones get a fixed
 // 420px canvas, zoomed down in steps so the page never scrolls sideways (320px included).
 
+$col-pad: 6px;
+$col-gap: 10px;
+$task-gap: 7px;
+$board-width: 500px;
+$board-pad: 20px;
+$board-columns: 1fr 1.4fr 1.4fr;
+
 .hero__board {
   position: relative;
   z-index: 1;
   flex: none;
-  width: 500px;
-  padding: 20px;
+  width: $board-width;
+  padding: $board-pad;
   border-radius: $mkt-radius-hero-card;
   background: $white;
   box-shadow: $mkt-shadow-float;
@@ -42,12 +49,14 @@
 
   &__cols {
     display: grid;
-    grid-template-columns: 1fr 1fr 1.2fr;
-    gap: 10px;
+    // In progress and Done share a width, the one the last-move line needs: the task that moves between them
+    // fits both.
+    grid-template-columns: $board-columns;
+    gap: $col-gap;
   }
 
   &__col {
-    padding: 10px 8px 4px;
+    padding: 10px $col-pad 4px;
     border-radius: 12px;
     background: var(--gt-gray-50);
   }
@@ -84,7 +93,7 @@
   }
 
   &__task {
-    margin-bottom: 7px;
+    margin-bottom: $task-gap;
     padding: 9px;
     border-radius: 9px;
     background: $white;
@@ -141,6 +150,20 @@
   }
 }
 
+// The task moves from 768px up, so at 768px the board is the full-size one already.
+@media (min-width: 768px) {
+  .hero__board {
+    width: $board-width;
+    padding: $board-pad;
+    rotate: 1.5deg;
+  }
+
+  .hero-board__cols {
+    grid-template-columns: $board-columns;
+    gap: $col-gap;
+  }
+}
+
 @media (max-width: 480px) {
   .hero__board {
     zoom: 0.9;
@@ -156,5 +179,78 @@
 @media (max-width: 359px) {
   .hero__board {
     zoom: 0.7;
+  }
+}
+
+// --- The one move ---------------------------------------------------------------------------------
+// Once the hero has arrived, GT-12 goes from In progress to Done, as the motion grammar's Reorder: the tasks
+// under its new place glide down to make room, and it settles last, ringed in the accent until it rests. The
+// two counts crossfade, and its last-move line comes at the end. Everything is drawn at rest and played from
+// where it was, so a browser that plays nothing shows the board as it ends up.
+// Two heights the type above gives: a task's, and the last-move line's.
+$task-height: 51.2px;
+$move-height: 29.25px;
+
+$start: var(--gt-dur-slow);
+$settled: calc(2 * var(--gt-dur-slow) + var(--gt-stagger-base));
+
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .is-seen {
+    .hero-board__mover {
+      position: relative;
+      z-index: 1;
+      animation: hero-board-move var(--gt-dur-slow) var(--gt-ease-settle) calc(#{$start} + var(--gt-stagger-base)) both;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        box-shadow: 0 0 0 2px var(--gt-accent);
+        animation: hero-board-leave var(--gt-dur-fast) linear $settled both;
+      }
+
+      ~ .hero-board__task {
+        animation: hero-board-make-room var(--gt-dur-steady) var(--gt-ease-glide) $start both;
+      }
+
+      .hero-board__move {
+        animation: gt-fade-in var(--gt-dur-fast) linear $settled both;
+      }
+    }
+
+    .hero-board__count[data-was] {
+      position: relative;
+
+      &::before {
+        content: attr(data-was);
+        position: absolute;
+        right: 0;
+        animation: hero-board-leave var(--gt-dur-fast) linear $start both;
+      }
+
+      > span {
+        animation: gt-fade-in var(--gt-dur-fast) linear $start both;
+      }
+    }
+  }
+}
+
+// From the slot under In progress's one task: a column's width to the left, a task down.
+@keyframes hero-board-move {
+  from {
+    transform: translate(calc(-100% - #{2 * $col-pad + $col-gap}), $task-height + $task-gap);
+  }
+}
+
+@keyframes hero-board-make-room {
+  from {
+    transform: translateY(-($task-height + $move-height + $task-gap));
+  }
+}
+
+@keyframes hero-board-leave {
+  to {
+    opacity: 0;
   }
 }

@@ -26,10 +26,7 @@ const REPORT_ROWS: ReportCheckRow[] = [
 export default function AiScene() {
   return (
     <>
-      <StageCard className="ai-plan-card" order={0}>
-        <div className="stage-card__head">
-          <span className="stage-card__title">A task, planned and shipped</span>
-        </div>
+      <StageCard className="ai-plan-card" order={0} title="A task, planned and shipped">
         <div className="ai-plan">
           <div>
             <span className="ai-plan__label">Planned</span>

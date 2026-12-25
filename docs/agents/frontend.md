@@ -117,9 +117,20 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   boot script (`index.html`) and in `lib/theme.ts`, so a new public page that stays light goes in both.
   All other routes, including login and sign-up, follow the preference.
 - **Motion has tokens too,** in `src/styles/tokens/spacing.css`: `--gt-transition-fast` and
-  `--gt-transition-medium` for a control's change of state, and `--gt-dur-slow`, `--gt-ease-glide` and
-  `--gt-stagger-base` for something that draws itself in, one part after another. Switch such a drawing
-  off under `prefers-reduced-motion: reduce`.
+  `--gt-transition-medium` for a control's change of state, and the motion grammar's twelve for everything
+  else: five durations (`--gt-dur-*`), three curves (`--gt-ease-*`), two distances (`--gt-travel`,
+  `--gt-travel-sm`), the first gap of a stagger (`--gt-stagger-base`) and the reduced-motion switch
+  (`--gt-motion`, which nothing reads yet). The rules for using them are the brand book's Motion section
+  (`design-system/README.md`), which also says which moves the kit already makes. Switch a drawing or a
+  travel off under `prefers-reduced-motion: reduce`.
+- **The landing page has one scroll listener** besides the header's: `useSectionScroll`
+  (`features/landing/scroll/`). It says which section the reader is in, writes the rail's two properties, and
+  keeps the reader's place when a change of layout moves that section. Take the current section from it, and add
+  no second listener. The rail is a chunk of its own, fetched from 1280px, so the hook takes its element when it
+  arrives. One resize can change the layout and take the rail away: test the two together. The rules they serve are
+  the brand book's "Marketing surface" section.
+- **jsdom applies media queries, at its own 1024px by 768px.** What a stylesheet hides there (the landing rail) has
+  no role or name for Testing Library: query it with `{ hidden: true }`, or by selector.
 
 ## The design system, built from the kit
 

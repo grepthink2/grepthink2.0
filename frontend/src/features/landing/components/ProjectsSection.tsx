@@ -1,7 +1,9 @@
 import { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorBoundary } from '@components/ErrorBoundary/ErrorBoundary';
+import { useInView } from '../hooks/useInView';
 import { SECTION_IDS } from '../landing.config';
+import './arrival.scss';
 import './ProjectsSection.scss';
 
 const ProjectsCards = lazy(() => import('./ProjectsCards'));
@@ -11,9 +13,15 @@ const ProjectsCards = lazy(() => import('./ProjectsCards'));
  * kept for them; if that chunk cannot load, the room goes too, and the words and both actions stay.
  */
 export default function ProjectsSection() {
+  const [ref, { seen }] = useInView<HTMLElement>();
   return (
-    <section id={SECTION_IDS.projects} className="projects-section" aria-labelledby="projects-section-title">
-      <div className="projects-section__inner">
+    <section
+      id={SECTION_IDS.projects}
+      ref={ref}
+      className={`projects-section${seen ? ' is-seen' : ''}`}
+      aria-labelledby="projects-section-title"
+    >
+      <div className="projects-section__inner arrives">
         <p className="projects-section__eyebrow">Project showcase</p>
         <h2 id="projects-section-title" className="projects-section__title">
           What teams built <span className="projects-section__accent">for their sponsors</span>

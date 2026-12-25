@@ -3,12 +3,15 @@ import { Link } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import { useInView } from '../../hooks/useInView';
 import type { BandBadge } from '../../landing.config';
+import '../arrival.scss';
 import './Spotlight.scss';
 
 export interface SpotlightPoint {
   icon: LucideIcon;
   text: string;
 }
+
+export type SpotlightLayout = 'band' | 'caption';
 
 interface SpotlightProps {
   id: string;
@@ -24,6 +27,8 @@ interface SpotlightProps {
   /** Side the text sits on at desktop widths; the stage takes the other. */
   textSide: 'left' | 'right';
   tone?: 'plain' | 'tinted';
+  /** `caption` is the text alone, for beside the stage that Trio pins. @default 'band' */
+  layout?: SpotlightLayout;
   /** `preview` marks a feature that hasn't shipped. */
   stage?: 'live' | 'preview';
   aside?: { title: string; text: string };
@@ -47,6 +52,7 @@ const Spotlight: React.FC<SpotlightProps> = ({
   points,
   textSide,
   tone = 'plain',
+  layout = 'band',
   stage = 'live',
   aside,
   cta,
@@ -59,6 +65,7 @@ const Spotlight: React.FC<SpotlightProps> = ({
     'spotlight',
     `spotlight--text-${textSide}`,
     `spotlight--${tone}`,
+    layout === 'caption' ? 'spotlight--caption' : '',
     seen ? 'is-seen' : '',
   ]
     .filter(Boolean)
@@ -67,7 +74,7 @@ const Spotlight: React.FC<SpotlightProps> = ({
   return (
     <section id={id} ref={ref} className={className} aria-labelledby={headingId}>
       <div className="spotlight__inner">
-        <div className="spotlight__text">
+        <div className="spotlight__text arrives">
           <p className={`spotlight__eyebrow${badge === 'soon' ? ' spotlight__eyebrow--soon' : ''}`}>
             {badge && <span className="spotlight__badge">{BADGE_TEXT[badge]}</span>}
             {label}
@@ -99,13 +106,15 @@ const Spotlight: React.FC<SpotlightProps> = ({
           )}
         </div>
         {/* Decorative: hidden from assistive tech, and inert so the cards' buttons take no focus. */}
-        <div
-          className={`spotlight__stage spotlight__stage--${stage} ${stageClassName}`}
-          aria-hidden="true"
-          inert
-        >
-          {children}
-        </div>
+        {layout === 'band' && (
+          <div
+            className={`spotlight__stage spotlight__stage--${stage} ${stageClassName}`}
+            aria-hidden="true"
+            inert
+          >
+            {children}
+          </div>
+        )}
       </div>
     </section>
   );

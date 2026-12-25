@@ -1,7 +1,7 @@
 import { BarChart3, ClipboardCheck, Eye, TrendingUp } from 'lucide-react';
 import { BAND_BADGES, SECTION_IDS } from '../../landing.config';
 import ObserveScene from '../scenes/ObserveScene';
-import Spotlight, { type SpotlightPoint } from './Spotlight';
+import Spotlight, { type SpotlightLayout, type SpotlightPoint } from './Spotlight';
 
 const POINTS: SpotlightPoint[] = [
   { icon: Eye, text: 'Read-only boards for the instructor and TAs' },
@@ -11,7 +11,7 @@ const POINTS: SpotlightPoint[] = [
 ];
 
 /** What course staff can see. */
-export default function ObserveSpotlight() {
+export default function ObserveSpotlight({ layout }: { layout?: SpotlightLayout }) {
   return (
     <Spotlight
       id={SECTION_IDS.observe}
@@ -22,6 +22,7 @@ export default function ObserveSpotlight() {
       lead="Open any team's board in your class. Each sprint has a burnup of scope against completed work, in points or hours, and every task shows who moved it last and when."
       points={POINTS}
       stageClassName="observe-stage"
+      layout={layout}
       textSide="left"
     >
       <ObserveScene />

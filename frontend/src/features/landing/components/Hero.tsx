@@ -2,7 +2,9 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import HeroBoard from './HeroBoard';
 import SectionLink from './SectionLink';
+import { useInView } from '../hooks/useInView';
 import { ANNOUNCEMENT, HERO_NOTE, SECTION_IDS, type Announcement } from '../landing.config';
+import './arrival.scss';
 import './Hero.scss';
 
 interface HeroProps {
@@ -11,9 +13,15 @@ interface HeroProps {
 }
 
 const Hero: React.FC<HeroProps> = ({ announcement = ANNOUNCEMENT }) => {
+  const [ref, { seen }] = useInView<HTMLElement>();
   return (
-    <section id={SECTION_IDS.top} className="hero" aria-labelledby="hero-title">
-      <div className="hero__content">
+    <section
+      id={SECTION_IDS.top}
+      ref={ref}
+      className={`hero${seen ? ' is-seen' : ''}`}
+      aria-labelledby="hero-title"
+    >
+      <div className="hero__content arrives">
         {announcement ? (
           <SectionLink
             sectionId={announcement.targetId}

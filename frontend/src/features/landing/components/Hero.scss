@@ -85,7 +85,10 @@
     font-weight: $font-weight-medium;
     color: $text-secondary;
     text-decoration: none;
-    transition: box-shadow $transition-fast;
+    transition:
+      opacity var(--gt-dur-base) var(--gt-ease-settle),
+      transform var(--gt-dur-base) var(--gt-ease-settle),
+      box-shadow $transition-fast;
 
     &:hover {
       box-shadow:
@@ -243,6 +246,13 @@
 
   .hero__actions {
     justify-content: flex-start;
+  }
+}
+
+// From here the rail stands at the right (Rail.scss): the copy gives way until the two are 24px clear of it.
+@media (min-width: 1280px) {
+  .hero__content {
+    flex-basis: min(560px, calc(50vw - 112px));
   }
 }
 

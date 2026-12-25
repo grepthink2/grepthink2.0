@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { mediaMatches } from '../scroll/useMediaQuery';
 
 export interface InViewState {
   /** Latches true the first time the element enters the watched area. */
@@ -9,11 +10,7 @@ export interface InViewState {
 const WATCHED_AREA = '0px 0px -20% 0px';
 
 function startsSeen(): boolean {
-  if (typeof globalThis.IntersectionObserver === 'undefined') return true;
-  return (
-    typeof globalThis.matchMedia === 'function' &&
-    globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
+  return !globalThis.IntersectionObserver || (mediaMatches('(prefers-reduced-motion: reduce)') ?? false);
 }
 
 /**
