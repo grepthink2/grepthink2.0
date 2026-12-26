@@ -126,11 +126,12 @@ def _email_invites(
 ) -> list[str | None]:
     """Email every plan that has an address to email, through the outbox. The outcome per plan.
 
-    One ``class_invite`` row per email, all inserted in one round trip and leased to the
-    calling request, which sends them before it answers, for up to
+    One ``class_invite`` row per email, inserted by ``outbox.enqueue`` and leased to the calling
+    request, which sends them before it answers, for up to
     ``settings.EMAIL_INLINE_BUDGET_SECONDS``. What that leaves unsent, and what fails for now,
     the dispatcher retries. When the rows cannot be queued, the failure is raised and this
-    request sends nothing.
+    request sends nothing; of a list long enough for several inserts, the rows already in go out
+    from the dispatcher.
 
     Returns, in the order of ``plans``: "sent", "queued", "failed" or "skipped", and ``None`` for
     a plan with nothing to send.

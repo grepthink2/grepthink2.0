@@ -63,9 +63,9 @@ describe('getEmailPreferences and updateEmailPreferences (signed in)', () => {
   });
 
   it('lets a failure through for the screen to show', async () => {
-    apiRequest.mockRejectedValue(new Error('Email preferences are not available yet'));
+    apiRequest.mockRejectedValue(new Error('The service is temporarily unavailable. Please try again in a moment.'));
     await expect(emailApi.updateEmailPreferences({ digests: true })).rejects.toThrow(
-      'Email preferences are not available yet',
+      'The service is temporarily unavailable. Please try again in a moment.',
     );
   });
 

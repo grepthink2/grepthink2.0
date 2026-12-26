@@ -355,8 +355,8 @@ def _discord_steps(client, deadline: float) -> dict[str, int]:
 def _producers() -> tuple[Callable[[Any, float], int], ...]:
     """Jobs that turn scheduled work into outbox rows at the start of each tick.
 
-    Each is called with the client and the tick's deadline on the ``_monotonic`` clock, returns
-    how many jobs it turned into rows. In order: the scheduled class invites
+    Each is called with the client and the tick's deadline on the ``_monotonic`` clock, and
+    returns how many jobs it turned into rows. In order: the scheduled class invites
     (``app.outbox.invite_jobs``), then the deadline reminders (``app.outbox.reminders``) and the
     unread message digests (``app.outbox.digests``), each of which does nothing while its
     setting is off and runs at most every few minutes.
