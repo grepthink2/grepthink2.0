@@ -205,8 +205,14 @@ def _build_profile_email_map(profiles: list[dict]) -> dict[str, dict]:
     return email_map
 
 
-def _parse_roster_csv(csv_text: str) -> list[dict]:
-    """Parse UCSC roster CSV; returns deduped rows (last row wins per email)."""
+def _parse_roster_csv(csv_text: str) -> tuple[list[dict], list[dict]]:
+    """Parse a UCSC roster CSV into ``(students, skipped)``.
+
+    ``students`` holds one row per email (the last one wins). ``skipped`` holds the rows with no
+    email as ``{row, name}``: the row's line in the file, and the student's name or ``None``. An
+    email is what a roster entry is matched and invited by, so those rows can't be added. A row
+    with nothing in it is ignored.
+    """
     if csv_text.startswith("\ufeff"):
         csv_text = csv_text[1:]
 
@@ -226,10 +232,17 @@ def _parse_roster_csv(csv_text: str) -> list[dict]:
         )
 
     deduped: dict[str, dict] = {}
-    for row_num, row in enumerate(reader, start=2):
+    skipped: list[dict] = []
+    for row in reader:
+        row_num = reader.line_num
         email_raw = (row.get(email_col) or "").strip()
         status_raw = (row.get(status_col) or "").strip()
+        first_name = (row.get(first_name_col) or "").strip() if first_name_col else ""
+        last_name = (row.get(last_name_col) or "").strip() if last_name_col else ""
         if not email_raw:
+            if any(isinstance(cell, str) and cell.strip() for cell in row.values()):
+                name = " ".join(part for part in (first_name, last_name) if part)
+                skipped.append({"row": row_num, "name": name or None})
             continue
         email = email_raw.lower()
         try:
@@ -239,8 +252,6 @@ def _parse_roster_csv(csv_text: str) -> list[dict]:
                 status_code=400,
                 detail=f"Row {row_num}: {exc}",
             ) from exc
-        first_name = (row.get(first_name_col) or "").strip() if first_name_col else ""
-        last_name = (row.get(last_name_col) or "").strip() if last_name_col else ""
         deduped[email] = {
             "email": email,
             "status": status,
@@ -249,9 +260,13 @@ def _parse_roster_csv(csv_text: str) -> list[dict]:
         }
 
     if not deduped:
+        if skipped:
+            raise HTTPException(
+                status_code=400, detail="No row in this CSV has an email, so no student was added"
+            )
         raise HTTPException(status_code=400, detail="CSV contains no student rows")
 
-    return list(deduped.values())
+    return list(deduped.values()), skipped
 
 
 def _generate_tsr_assignments(
@@ -1664,7 +1679,8 @@ def upload_class_roster(class_id: UUID, csv_text: str, instructor_id: str) -> di
     """
     Replace all roster_entries for a class from a UCSC roster CSV.
 
-    Deletes existing rows for course_id, then bulk-inserts parsed entries.
+    Deletes existing rows for course_id, then bulk-inserts parsed entries. Answers the counts, and
+    in ``skipped_rows`` the rows left out because they have no email (see ``_parse_roster_csv``).
     """
     try:
         client = get_client()
@@ -1672,7 +1688,7 @@ def upload_class_roster(class_id: UUID, csv_text: str, instructor_id: str) -> di
 
         _require_owner(client, instructor_id, cid)
 
-        parsed_rows = _parse_roster_csv(csv_text)
+        parsed_rows, skipped_rows = _parse_roster_csv(csv_text)
         emails = [r["email"] for r in parsed_rows]
 
         profile_map: dict[str, str] = {}
@@ -1734,10 +1750,11 @@ def upload_class_roster(class_id: UUID, csv_text: str, instructor_id: str) -> di
             ).execute()
 
         logger.info(
-            "Roster uploaded | class_id=%s rows=%d matched=%d uploaded_by=%s",
+            "Roster uploaded | class_id=%s rows=%d matched=%d skipped=%d uploaded_by=%s",
             class_id,
             len(insert_rows),
             matched_count,
+            len(skipped_rows),
             instructor_id,
         )
 
@@ -1748,10 +1765,10 @@ def upload_class_roster(class_id: UUID, csv_text: str, instructor_id: str) -> di
         removed_from_teams = _remove_dropped_roster_students_from_teams(client, cid)
 
         return {
-            "message": "Roster uploaded successfully",
             "inserted_count": len(insert_rows),
             "matched_count": matched_count,
             "removed_from_teams": removed_from_teams,
+            "skipped_rows": skipped_rows,
         }
     except HTTPException:
         raise

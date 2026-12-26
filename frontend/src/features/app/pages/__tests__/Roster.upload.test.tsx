@@ -1,0 +1,94 @@
+/** Uploading a roster: what the page says about the students added and the rows left out. */
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const selected = vi.hoisted(() => ({ id: 'c1' }));
+vi.mock('@/lib/classContext', () => ({
+  useClass: () => ({ selectedClass: { id: selected.id, name: 'CSE 115C', course_code: 'ABC123' } }),
+  useSelectedClassRole: () => 'instructor',
+}));
+vi.mock('@/lib/api', () => ({
+  ApiError: class extends Error {},
+  api: { getClassRoster: vi.fn(), uploadClassRoster: vi.fn() },
+}));
+// Charts are not what is under test, and recharts needs a layout engine.
+vi.mock('@features/app/components/Roster/PieCharts', () => ({ default: () => null }));
+
+import { api, type ApiSkippedRosterRow } from '@/lib/api';
+import Roster from '../Roster';
+
+const answer = (inserted_count: number, skipped_rows: ApiSkippedRosterRow[]) => ({
+  inserted_count,
+  matched_count: 0,
+  removed_from_teams: 0,
+  skipped_rows,
+});
+
+async function upload(user: ReturnType<typeof userEvent.setup>, container: HTMLElement) {
+  await user.upload(
+    container.querySelector<HTMLInputElement>('input[type="file"]')!,
+    new File(['x'], 'roster.csv', { type: 'text/csv' }),
+  );
+}
+
+describe('Roster — uploading a CSV', () => {
+  beforeEach(() => {
+    selected.id = 'c1';
+    vi.mocked(api.getClassRoster).mockResolvedValue({ students: [], uploaded_at: null });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('counts the students added and names the rows skipped, until dismissed', async () => {
+    vi.mocked(api.uploadClassRoster).mockResolvedValue(
+      answer(142, [
+        { row: 3, name: 'Nora Mail' },
+        { row: 5, name: null },
+      ]),
+    );
+    const user = userEvent.setup();
+    const { container } = render(<Roster />, { wrapper: MemoryRouter });
+    await upload(user, container);
+
+    expect(await screen.findByText('Roster uploaded: 142 students.')).toBeInTheDocument();
+    expect(screen.getByText('2 rows were skipped: no email')).toBeInTheDocument();
+    expect(screen.getByText('Nora Mail (row 3), Row 5')).toBeInTheDocument();
+
+    const [, dismissSkipped] = screen.getAllByRole('button', { name: 'Dismiss' });
+    await user.click(dismissSkipped);
+    expect(screen.queryByText(/skipped/)).not.toBeInTheDocument();
+  });
+
+  it('lists ten rows and counts the rest', async () => {
+    const rows = Array.from({ length: 13 }, (_, i) => ({ row: i + 2, name: null }));
+    vi.mocked(api.uploadClassRoster).mockResolvedValue(answer(1, rows));
+    const user = userEvent.setup();
+    const { container } = render(<Roster />, { wrapper: MemoryRouter });
+    await upload(user, container);
+
+    expect(await screen.findByText(/^Row 2, .*Row 11, and 3 more$/)).toBeInTheDocument();
+    expect(await screen.findByText('Roster uploaded: 1 student.')).toBeInTheDocument();
+  });
+
+  it('says nothing of skipped rows when there are none, or in another class', async () => {
+    vi.mocked(api.uploadClassRoster).mockResolvedValueOnce(answer(2, [{ row: 3, name: 'Nora Mail' }]));
+    const user = userEvent.setup();
+    const { container, rerender } = render(<Roster />, { wrapper: MemoryRouter });
+    await upload(user, container);
+    expect(await screen.findByText(/skipped/)).toBeInTheDocument();
+
+    selected.id = 'c2';
+    rerender(<Roster />);
+    expect(screen.queryByText(/skipped/)).not.toBeInTheDocument();
+    selected.id = 'c1';
+    rerender(<Roster />);
+    expect(screen.getByText(/skipped/)).toBeInTheDocument();
+
+    vi.mocked(api.uploadClassRoster).mockResolvedValueOnce(answer(3, []));
+    await upload(user, container);
+    await waitFor(() => expect(screen.getByText('Roster uploaded: 3 students.')).toBeInTheDocument());
+    expect(screen.queryByText(/skipped/)).not.toBeInTheDocument();
+  });
+});
