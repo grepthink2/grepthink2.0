@@ -3,9 +3,8 @@
 Replaces the web client's fan-out of one ``GET /api/projects/{id}/join-requests`` per
 reviewable project. Pins the row shape (the per-project endpoint's seven keys plus
 ``project_id`` / ``project_name`` / ``member_count``), the review scope (owner / product
-owner / admin members, compared trimmed and lowercased like ``canReviewJoinRequests``),
-the ordering, a query budget that does not grow with the number of projects, and the
-route wiring.
+owner / admin members, compared trimmed and lowercased), the ordering, a query budget
+that does not grow with the number of projects, and the route wiring.
 """
 
 from __future__ import annotations
@@ -184,7 +183,7 @@ def test_rows_match_the_per_project_endpoint_and_the_projects_list(db):
 
 def test_review_scope_follows_the_callers_project_role(db):
     assert _ids(projects.get_incoming_join_requests(S4, CLASS)) == ["rc1"]
-    # 'Product Owner ' qualifies once trimmed and lowercased, like canReviewJoinRequests.
+    # 'Product Owner ' qualifies: roles are compared trimmed and lowercased.
     assert _ids(projects.get_incoming_join_requests(S1, CLASS)) == ["ra2", "ra1"]
     # Membership decides, not class ownership: INSTR owns PE in a class they did not create.
     assert _ids(projects.get_incoming_join_requests(INSTR, OTHER_CLASS)) == ["re1"]
