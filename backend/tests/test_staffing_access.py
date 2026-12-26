@@ -1,9 +1,9 @@
 """Who may use the student-facing staffing routes, and how the instructor views read.
 
-``submit_interest`` and ``submit_form`` admit the class instructor and anyone enrolled in the
-class (student or TA), through ``authz.require_class_access``: a missing class is a 404 and an
-outsider a 403. The instructor views fan their independent reads out with ``fan_out``, so a view
-called from a pool worker runs them inline instead of queueing behind itself.
+``submit_form`` admits the class instructor and anyone enrolled in the class (student or TA),
+through ``authz.require_class_access``: a missing class is a 404 and an outsider a 403. The
+instructor views fan their independent reads out with ``fan_out``, so a view called from a pool
+worker runs them inline instead of queueing behind itself.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from fastapi import HTTPException
 
 from app.core import authz
 from app.staffing import controller as staffing
+from app.staffing.models import RankedProject
 from tests.fake_supabase import FakeSupabase
 
 INSTR = "instr"
@@ -67,27 +68,7 @@ def _interest(db, uid):
 # ---------------------------------------------------------------- the member check
 
 
-@pytest.mark.parametrize("caller", [S1, TA1, INSTR])
-def test_submit_interest_admits_the_enrolled_and_the_instructor(db, caller):
-    row = staffing.submit_interest(caller, CLASS, P1, 3, "fits")
-    assert row["user_id"] == caller and row["interest_value"] == 3
-    assert [r["interest_value"] for r in _interest(db, caller)] == [3]
-
-
-def test_submit_interest_refuses_someone_not_in_the_class(db):
-    with pytest.raises(HTTPException) as exc:
-        staffing.submit_interest(OUTSIDER, CLASS, P1, 3)
-    assert (exc.value.status_code, exc.value.detail) == (403, authz.NOT_CLASS_MEMBER)
-    assert _interest(db, OUTSIDER) == []
-
-
-def test_submit_interest_on_a_missing_class_is_not_found(db):
-    with pytest.raises(HTTPException) as exc:
-        staffing.submit_interest(S1, MISSING_CLASS, P1, 3)
-    assert (exc.value.status_code, exc.value.detail) == (404, authz.CLASS_NOT_FOUND)
-
-
-def _submit_form(user_id, class_id):
+def _submit_form(user_id, class_id, ranked_projects=()):
     return staffing.submit_form(
         user_id,
         class_id,
@@ -95,17 +76,27 @@ def _submit_form(user_id, class_id):
         previous_project_name=None,
         previous_project_link=None,
         notes=None,
-        ranked_projects=[],
+        ranked_projects=list(ranked_projects),
         work_with=[],
         dont_work_with=[],
         submitted=True,
     )
 
 
-def test_submit_form_admits_an_enrolled_student(db):
-    _submit_form(S1, CLASS)
-    assert _interest(db, S1) == []  # the submission replaced the ranked projects
-    assert [r["user_id"] for r in db.rows("interest_submissions")] == [S1]
+@pytest.mark.parametrize("caller", [S1, TA1, INSTR])
+def test_submit_form_admits_the_enrolled_and_the_instructor(db, caller):
+    _submit_form(caller, CLASS)
+    assert _interest(db, caller) == []  # the submission replaced the ranked projects
+    assert [r["user_id"] for r in db.rows("interest_submissions")] == [caller]
+
+
+def test_submit_form_saves_the_ranked_projects_in_place_of_the_old_ones(db):
+    # model_construct: the ids here are not UUIDs, which the model would refuse.
+    ranked = RankedProject.model_construct(project_id=P1, interest_value=3, interest_reason="fits")
+    _submit_form(S1, CLASS, [ranked])
+    assert [
+        (r["project_id"], r["interest_value"], r["interest_reason"]) for r in _interest(db, S1)
+    ] == [(P1, 3, "fits")]
 
 
 @pytest.mark.parametrize(

@@ -176,11 +176,3 @@ def test_instructor_cannot_appoint_non_ta(db):
     with pytest.raises(HTTPException) as exc:
         tas.set_review_ta(INSTR, P1, S1)  # S1 is a student, not a TA
     assert exc.value.status_code == 400
-
-
-def test_list_review_tas_returns_both(db):
-    tas.set_review_ta(INSTR, P1, TA2)
-    out = tas.list_project_review_tas(INSTR, P1)
-    by_role = {r["role"]: r["user_id"] for r in out["reviewers"]}
-    assert by_role == {"assigned": TA1, "additional": TA2}
-    assert out["review_period_open"] is False

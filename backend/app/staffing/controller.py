@@ -9,12 +9,12 @@ This module implements the staffing workflow:
            1 to 5
          * general background fields (CS 115C, previous project, notes)
          * optional work-with / don't-work-with peer lists
-       (see ``submit_interest`` and ``submit_form``).
+       (see ``submit_form``).
 
     2. Instructors browse the resulting preferences in a few canonical
-       views: by student, by project, project rank with breadth/depth/
-       strength scores, project availability, and the all-students
-       assignments grid.
+       views: project rank with breadth/depth/strength scores, the
+       all-students assignments grid, and every student with their
+       preferences for the Assign UI.
 
     3. Instructors staff students onto projects either manually
        (``assign_user`` / ``unassign_user``) or via the auto-assign
@@ -96,7 +96,7 @@ def _list_class_projects(client, class_id: UUID) -> list[dict]:
     """All projects for a class with the staffing-relevant columns."""
     res = (
         client.table("projects")
-        .select("id, name, team_size, num_members, class_id")
+        .select("id, name, team_size, class_id")
         .eq("class_id", str(class_id))
         .execute()
     )
@@ -227,87 +227,6 @@ def _project_lookup(client, project_ids: Iterable[str]) -> dict[str, dict]:
 # --------------------------------------------------------------------------- writes (student)
 
 
-def submit_interest(
-    user_id: str,
-    class_id: UUID,
-    project_id: UUID,
-    interest_value: int,
-    interest_reason: str | None = None,
-) -> dict:
-    """
-    Upsert a single ranked preference for the current user.
-
-    Validates:
-      * ``interest_value`` is between 1 and 5 inclusive.
-      * The project belongs to the given class.
-      * The user is enrolled in the class (or is the class instructor).
-
-    Returns the inserted / updated row.
-
-    Raises:
-        HTTPException 400 — invalid value or project / class mismatch.
-        HTTPException 403 — caller is neither enrolled nor the class instructor.
-        HTTPException 404 — class or project not found.
-    """
-    if not (MIN_INTEREST_VALUE <= int(interest_value) <= MAX_INTEREST_VALUE):
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"interest_value must be between {MIN_INTEREST_VALUE} and {MAX_INTEREST_VALUE}"
-            ),
-        )
-
-    _require_class_member(user_id, class_id)
-
-    client = get_client()
-    _project_in_class(client, project_id, class_id)
-
-    existing = (
-        client.table("interest_form")
-        .select("id")
-        .eq("user_id", user_id)
-        .eq("class_id", str(class_id))
-        .eq("project_id", str(project_id))
-        .execute()
-    )
-    payload = {
-        "user_id": user_id,
-        "class_id": str(class_id),
-        "project_id": str(project_id),
-        "interest_value": int(interest_value),
-        "interest_reason": interest_reason,
-    }
-
-    try:
-        if existing.data:
-            row_id = existing.data[0]["id"]
-            updated = client.table("interest_form").update(payload).eq("id", row_id).execute()
-            row = (updated.data or [{}])[0]
-        else:
-            inserted = client.table("interest_form").insert(payload).execute()
-            if not inserted.data:
-                raise HTTPException(status_code=500, detail="Failed to record interest")
-            row = inserted.data[0]
-        logger.info(
-            "submit_interest | user=%s class=%s project=%s value=%s",
-            user_id,
-            class_id,
-            project_id,
-            interest_value,
-        )
-        return row
-    except HTTPException:
-        raise
-    except Exception:
-        logger.exception(
-            "submit_interest failed | user=%s class=%s project=%s",
-            user_id,
-            class_id,
-            project_id,
-        )
-        raise HTTPException(status_code=500, detail="Failed to record interest")
-
-
 def submit_form(
     user_id: str,
     class_id: UUID,
@@ -330,8 +249,7 @@ def submit_form(
     ``interest_submissions`` row with the general background fields.
 
     The replacement strategy (delete + insert per side table) keeps the
-    semantics simple: the latest submission is the truth. Drafts that
-    save piecewise should call ``submit_interest`` instead.
+    semantics simple: the latest submission is the truth.
     """
     _require_class_member(user_id, class_id)
     client = get_client()
@@ -554,130 +472,6 @@ def get_my_submission(user_id: str, class_id: UUID) -> dict:
 # --------------------------------------------------------------------------- reads (instructor)
 
 
-def pref_by_student(user_id: str, class_id: UUID) -> list[dict]:
-    """
-    Instructor view: every enrolled student paired with their ranked
-    preferences (highest interest first), sorted alphabetically by student
-    name. Mirrors the spreadsheet's "pref by student" sheet.
-    """
-    _require_class_instructor(user_id, class_id)
-    client = get_client()
-
-    reads = fan_out(
-        {
-            "students": lambda: _list_class_students(client, class_id),
-            "interest": lambda: _list_class_interest_rows(client, class_id),
-        }
-    )
-    students = reads["students"]
-    interest_rows = reads["interest"]
-    student_lookup = {str(s["id"]): s for s in students}
-    project_map = _project_lookup(client, [r["project_id"] for r in interest_rows])
-
-    grouped: dict[str, list[dict]] = {sid: [] for sid in student_lookup}
-    for row in interest_rows:
-        uid = str(row["user_id"])
-        if uid not in grouped:
-            # An interest row for someone not currently enrolled (e.g. the
-            # student dropped the class). Skip but log so we can spot stale
-            # data during instructor reviews.
-            logger.debug(
-                "pref_by_student: orphan interest row | user=%s class=%s project=%s",
-                uid,
-                class_id,
-                row.get("project_id"),
-            )
-            continue
-        grouped[uid].append(row)
-
-    out: list[dict] = []
-    for sid, profile in student_lookup.items():
-        rows = sorted(
-            grouped.get(sid, []),
-            key=lambda r: (
-                -int(r.get("interest_value") or 0),
-                (project_map.get(str(r["project_id"])) or {}).get("name") or "",
-            ),
-        )
-        out.append(
-            {
-                "user_id": sid,
-                "user_name": _profile_display_name(profile),
-                "user_email": profile.get("email"),
-                "preferences": [
-                    {
-                        "project_id": str(r["project_id"]),
-                        "project_name": (project_map.get(str(r["project_id"])) or {}).get("name"),
-                        "interest_value": int(r.get("interest_value") or 0),
-                        "interest_reason": r.get("interest_reason"),
-                    }
-                    for r in rows
-                ],
-            }
-        )
-
-    out.sort(key=lambda e: (e["user_name"] or "").lower())
-    return out
-
-
-def pref_by_project(user_id: str, class_id: UUID) -> list[dict]:
-    """
-    Instructor view: every project paired with the students that ranked it
-    (highest interest first), sorted alphabetically by project name.
-    Mirrors the spreadsheet's "pref by project" sheet.
-    """
-    _require_class_instructor(user_id, class_id)
-    client = get_client()
-
-    reads = fan_out(
-        {
-            "projects": lambda: _list_class_projects(client, class_id),
-            "interest": lambda: _list_class_interest_rows(client, class_id),
-        }
-    )
-    projects = reads["projects"]
-    interest_rows = reads["interest"]
-    student_lookup = _name_lookup(client, [r["user_id"] for r in interest_rows])
-
-    grouped: dict[str, list[dict]] = {str(p["id"]): [] for p in projects}
-    for row in interest_rows:
-        pid = str(row["project_id"])
-        if pid in grouped:
-            grouped[pid].append(row)
-
-    out: list[dict] = []
-    for project in projects:
-        pid = str(project["id"])
-        rows = sorted(
-            grouped.get(pid, []),
-            key=lambda r: (
-                -int(r.get("interest_value") or 0),
-                (student_lookup.get(str(r["user_id"])) or {}).get("name") or "",
-            ),
-        )
-        out.append(
-            {
-                "project_id": pid,
-                "project_name": project.get("name"),
-                "team_size": int(project.get("team_size") or 0),
-                "num_members": int(project.get("num_members") or 0),
-                "interested_students": [
-                    {
-                        "user_id": str(r["user_id"]),
-                        "user_name": _profile_display_name(student_lookup.get(str(r["user_id"]))),
-                        "user_email": (student_lookup.get(str(r["user_id"])) or {}).get("email"),
-                        "interest_value": int(r.get("interest_value") or 0),
-                        "interest_reason": r.get("interest_reason"),
-                    }
-                    for r in rows
-                ],
-            }
-        )
-
-    out.sort(key=lambda e: (e["project_name"] or "").lower())
-    return out
-
-
 def project_rank(user_id: str, class_id: UUID) -> list[dict]:
     """
     Instructor view: per-project breadth / depth / strength + ranks.
@@ -839,70 +633,6 @@ def get_assignments(user_id: str, class_id: UUID) -> list[dict]:
         )
 
     out.sort(key=lambda e: (e["user_name"] or "").lower())
-    return out
-
-
-def get_project_availability(user_id: str, class_id: UUID) -> list[dict]:
-    """
-    Instructor view: one row per (interested student, project) showing
-    interest, current student assignment, and project remaining seats.
-
-    Mirrors the spreadsheet's "PA" sheet — useful for spotting projects
-    where every interested student is already assigned elsewhere.
-    """
-    _require_class_instructor(user_id, class_id)
-    client = get_client()
-
-    reads = fan_out(
-        {
-            "projects": lambda: _list_class_projects(client, class_id),
-            "interest": lambda: _list_class_interest_rows(client, class_id),
-        }
-    )
-    projects = reads["projects"]
-    interest_rows = reads["interest"]
-    members = _project_members_for_class(client, class_id, projects=projects)
-
-    project_lookup = {str(p["id"]): p for p in projects}
-    student_lookup = _name_lookup(client, [r["user_id"] for r in interest_rows])
-
-    member_counts: dict[str, int] = {}
-    user_to_project: dict[str, str] = {}
-    for m in members:
-        pid = str(m.get("project_id"))
-        member_counts[pid] = member_counts.get(pid, 0) + 1
-        user_to_project[str(m.get("user_id"))] = pid
-
-    out: list[dict] = []
-    for row in interest_rows:
-        pid = str(row["project_id"])
-        proj = project_lookup.get(pid)
-        if not proj:
-            continue
-        team_size = int(proj.get("team_size") or 0)
-        num_staff = member_counts.get(pid, 0)
-        uid = str(row["user_id"])
-        out.append(
-            {
-                "user_id": uid,
-                "user_name": _profile_display_name(student_lookup.get(uid)),
-                "user_email": (student_lookup.get(uid) or {}).get("email"),
-                "project_id": pid,
-                "project_name": proj.get("name"),
-                "interest_value": int(row.get("interest_value") or 0),
-                "interest_reason": row.get("interest_reason"),
-                "user_assignment": user_to_project.get(uid),
-                "project_availability": team_size - num_staff,
-            }
-        )
-
-    out.sort(
-        key=lambda e: (
-            (e["project_name"] or "").lower(),
-            -e["interest_value"],
-            (e["user_name"] or "").lower(),
-        )
-    )
     return out
 
 

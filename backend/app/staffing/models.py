@@ -1,11 +1,8 @@
 """
 Staffing / Interest-Form request and response models.
 
-The staffing surface has three flavors of write:
+The staffing surface has two flavors of write:
 
-  * SubmitInterestRequest — a single per-(user, class, project) ranked
-    preference. Used by the partial-save endpoint and by the spreadsheet-
-    style flow where students enter rows one at a time.
   * SubmitInterestFormRequest — the full interest-form submission as a
     single atomic upsert: general background fields, all ranked projects,
     and the work-with / don't-work-with peer lists.
@@ -17,15 +14,6 @@ The staffing surface has three flavors of write:
 from uuid import UUID
 
 from pydantic import BaseModel, Field
-
-
-class SubmitInterestRequest(BaseModel):
-    """Submit / update a single ranked preference for the current user."""
-
-    class_id: UUID
-    project_id: UUID
-    interest_value: int = Field(..., ge=1, le=5)
-    interest_reason: str | None = None
 
 
 class RankedProject(BaseModel):

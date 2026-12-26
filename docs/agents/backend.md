@@ -117,7 +117,7 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
 - **Rate limiting** (slowapi) is per route: `@limiter.limit(...)` (+ a `request: Request` param)
   sits on the auth routes, contact, the issue form, `GET /api/institutions`, message sending, the
   `/api/email` dispatch, webhook and unsubscribe routes, the scrum board's PR refresh and AI drafts,
-  stats, analytics, the search index, a document's save and finalize, a person's profile, the
+  analytics, the search index, a document's save and finalize, a person's profile, the
   calendar feed, the check of TSR answers, and starting or finishing a Discord install and its test
   message. The scrum board's, the search index's, the documents', the profile's, the TSR check's and
   Discord's limits are per signed-in user

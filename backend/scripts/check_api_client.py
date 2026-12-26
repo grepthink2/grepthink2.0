@@ -8,8 +8,7 @@ outlives the route it called. This check reads both sides and reports
 - a request in ``frontend/src`` (``apiRequest``, ``apiUpload``, or ``fetch`` of an ``/api/``
   path) that no route answers with that method;
 - a route that nothing in ``frontend/src`` calls, unless ``SERVER_ONLY`` (called by something
-  else, with the reason) or ``UNCALLED`` (the routes that had no caller when this check was
-  added) names it;
+  else, with the reason) or ``UNCALLED`` (kept although nothing calls it; empty today) names it;
 - an action in ``frontend/public/.well-known/grepthink-actions.json`` that names no route;
 - an entry of either list that is not a route any more, or that the client now calls.
 
@@ -54,29 +53,10 @@ SERVER_ONLY: dict[tuple[str, str], str] = {
     ),
 }
 
-# Routes that nothing in frontend/src has ever called, found when this check was added
-# (2026-10-16). Each needs a decision: a client method for a screen that uses it, or removing
-# the route. Delete the entry when either lands, and never add one: a new route gets its client
-# method in the same change, or a SERVER_ONLY reason.
-UNCALLED: dict[tuple[str, str], str] = {
-    ("GET", "/api/assignments/{assignment_id}/tsrs/about/{evaluatee_id}"): (
-        "the TSR responses about one student, for the instructor"
-    ),
-    ("POST", "/api/staffing/interest"): (
-        "one ranked preference; the interest form saves the whole form through"
-        " POST /api/staffing/{class_id}/submission"
-    ),
-    ("GET", "/api/staffing/{class_id}/pref-by-project"): "projects with their interested students",
-    ("GET", "/api/staffing/{class_id}/pref-by-student"): "students with their preferences",
-    ("GET", "/api/staffing/{class_id}/project-availability"): (
-        "each student's interest and availability per project"
-    ),
-    ("GET", "/api/stats/usercount"): "the public count of accounts, meant for the landing page",
-    ("GET", "/api/tas/projects/{project_id}/review-tas"): (
-        "a team's end-of-quarter reviewers; the Final Reviews page uses only the POST and DELETE"
-        " beside it"
-    ),
-}
+# Routes that nothing in frontend/src calls and that stay for now, each with what it answers. It
+# is empty, and meant to stay so: a new route gets its client method in the same change, or a
+# SERVER_ONLY reason, and a route that loses its last caller is removed.
+UNCALLED: dict[tuple[str, str], str] = {}
 
 HTTP_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 

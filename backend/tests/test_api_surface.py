@@ -26,7 +26,6 @@ NIL_UUID = "00000000-0000-0000-0000-000000000000"
 # Reachable without a session, on purpose. Adding to this list is a security decision.
 PUBLIC = {
     ("get", "/health"),
-    ("get", "/api/stats/usercount"),  # the landing page's counter
     ("post", "/api/check-email"),  # signup form, before an account exists
     ("post", "/api/check-user-exists"),  # forgot-password form
     ("post", "/api/contact"),  # landing page contact form

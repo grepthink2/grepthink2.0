@@ -24,8 +24,8 @@ mirrors; see ``app.tas.review_slots``) and the class shares one Zoom room
 Who can call what:
     * Promote / demote / list-class-TAs        → class instructor.
     * a TA's late-window permission            → class instructor.
-    * my-role / review targets                 → the TA themselves.
-    * list-project-TAs / list-review-TAs       → instructor or any class member.
+    * review targets                           → the TA themselves.
+    * list-project-TAs                         → instructor or any class member.
     * claim / release additional reviewer      → the TA (self) or instructor.
     * toggle review window / set review Zoom   → class instructor.
     * final-review schedule (read)             → instructor or any class TA.
@@ -88,36 +88,6 @@ def get_enrollment_role(client, class_id, user_id: str) -> str | None:
     if not enrollment:
         return None
     return enrollment.get("enrollment_role") or ENROLLMENT_ROLE_STUDENT
-
-
-def get_my_enrollment_role(user_id: str, class_id: UUID) -> dict:
-    """Class-level role for the requesting user (instructor / ta / student / none).
-
-    Called on every class switch (sidebar, review guards): the class row and the
-    enrollment are read concurrently — one round trip of latency instead of two.
-    """
-    try:
-        client = get_client()
-        reads = fan_out(
-            {
-                "class": lambda: authz.load_class(client, class_id),
-                "role": lambda: get_enrollment_role(client, class_id, user_id),
-            }
-        )
-        if not reads["class"]:
-            raise HTTPException(status_code=404, detail=authz.CLASS_NOT_FOUND)
-        if str(reads["class"].get("created_by")) == str(user_id):
-            return {"enrollment_role": "instructor"}
-        return {"enrollment_role": reads["role"]}
-    except HTTPException:
-        raise
-    except Exception:
-        logger.exception(
-            "Error fetching enrollment role | class_id=%s user_id=%s",
-            class_id,
-            user_id,
-        )
-        raise HTTPException(status_code=500, detail="Failed to fetch role")
 
 
 def promote_to_ta(instructor_id: str, class_id: UUID, target_user_id: UUID) -> dict:
@@ -542,67 +512,6 @@ def set_review_window(instructor_id: str, class_id: UUID, is_open: bool) -> dict
     except Exception:
         logger.exception("Error setting review window | class_id=%s", class_id)
         raise HTTPException(status_code=500, detail="Failed to update review window")
-
-
-def list_project_review_tas(user_id: str, project_id: UUID) -> dict:
-    """Both end-of-quarter reviewers of a team + the class review-window state.
-
-    Reviewer #1 is the assigned TA (derived from ``projects.assigned_ta_id``);
-    reviewer #2 (if any) is the stored additional reviewer. Readable by the
-    instructor or any enrolled class member.
-    """
-    try:
-        client = get_client()
-        project = _load_project(client, project_id)
-        class_id = project["class_id"]
-
-        if (
-            not _owns_class(project, user_id)
-            and get_enrollment_role(client, class_id, user_id) is None
-        ):
-            raise HTTPException(status_code=403, detail=authz.NOT_CLASS_MEMBER)
-
-        main_id = project.get("assigned_ta_id")
-        extra_rows = (
-            client.table(REVIEW_TA_TABLE)
-            .select("user_id, assigned_by, claimed_at")
-            .eq("project_id", str(project_id))
-            .execute()
-        ).data or []
-
-        ids = [i for i in ([main_id] + [r.get("user_id") for r in extra_rows]) if i]
-        profile_map: dict[str, dict] = {}
-        if ids:
-            profs = client.table("profiles").select(PROFILE_SELECT).in_("id", ids).execute()
-            profile_map = {p["id"]: p for p in (profs.data or [])}
-
-        def _reviewer(uid, role, claimed_at=None):
-            p = profile_map.get(uid, {})
-            return {
-                "user_id": uid,
-                "name": profile_display_name(p),
-                "email": (p or {}).get("email"),
-                "role": role,
-                "claimed_at": claimed_at,
-            }
-
-        reviewers = []
-        if main_id:
-            reviewers.append(_reviewer(main_id, "assigned"))
-        for r in extra_rows:
-            if r.get("user_id"):
-                reviewers.append(_reviewer(r["user_id"], "additional", r.get("claimed_at")))
-
-        return {
-            "project_id": str(project_id),
-            "reviewers": reviewers,
-            "review_period_open": bool(_class_of(project).get("review_period_open")),
-        }
-    except HTTPException:
-        raise
-    except Exception:
-        logger.exception("Error listing review TAs | project_id=%s", project_id)
-        raise HTTPException(status_code=500, detail="Failed to list review TAs")
 
 
 def set_review_ta(caller_id: str, project_id: UUID, target_user_id: UUID | None = None) -> dict:
