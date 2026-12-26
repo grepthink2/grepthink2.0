@@ -16,7 +16,7 @@ vi.mock('@/lib/classContext', () => ({
 vi.mock('@features/app/hooks/useClassTurnInStats', () => ({
   useClassTurnInStats: () => ({
     turnInRate: { rate: 80, teamsSubmitted: { count: 4, total: 5 }, partialSubmissions: { count: 0, total: 5 }, currentAssignment: 'TSR 2', dueDate: 'Oct 20, 2026' },
-    stats: null,
+    stats: { rate: 80, teamsSubmitted: { count: 4, total: 5 }, partialSubmissions: { count: 0, total: 5 } },
   }),
 }));
 
@@ -61,7 +61,8 @@ describe('Dashboard', () => {
 
   it("counts the current TSR's complete teams on its turn-in card", async () => {
     renderDashboard();
-    expect(await screen.findByText('teams complete')).toBeInTheDocument();
+    const figure = (await screen.findByText('teams complete')).closest('.dashboard__tsr');
+    expect(figure).toHaveTextContent('4/5teams complete');
   });
 
   it('explains Registered Students in an ⓘ, the text its hover tooltip had', async () => {

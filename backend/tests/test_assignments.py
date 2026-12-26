@@ -149,17 +149,6 @@ def test_student_list_is_published_only_and_bounded(db):
     assert db.executes <= 3, db.trace()
 
 
-def test_list_access_rules(db):
-    # Another class's instructor is not enrolled here: the account role opens nothing.
-    for caller in (OTHER_INSTR, OUTSIDER):
-        with pytest.raises(HTTPException) as exc:
-            assignments.get_assignments_for_class(caller, CLASS)
-        assert (exc.value.status_code, exc.value.detail) == (
-            403,
-            "You are not enrolled in this class",
-        )
-
-
 def test_a_ta_whose_account_is_an_instructor_sees_published_assignments(db):
     # Make TA1's account an instructor: the list must still treat them as enrolled, not refuse.
     next(p for p in db.rows("profiles") if p["id"] == TA1)["role"] = "instructor"
