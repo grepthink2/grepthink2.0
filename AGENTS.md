@@ -144,7 +144,7 @@ review shape below, not the skill's own.
 ```
 backend/app/<feature>/{url,views,controller,models}.py   # one module per feature
   health auth classes institutions projects assignments tsr staffing
-  messages profiles contact issues notifications tas attendance team_meetings office_hours stats outbox scrum analytics search schedule calendar_feed mcp documents discord
+  messages profiles contact issues notifications tas attendance team_meetings office_hours outbox scrum analytics search schedule calendar_feed mcp documents discord
   core/db.py         # get_client() (database failures raise DatabaseError), fan_out()
   core/authz.py      # class and project access checks shared by controllers
   core/errors.py     # DatabaseError types and handlers; error bodies carry "detail" and "code"
@@ -294,7 +294,7 @@ npm run design:check                        # the built tree against the artifac
 Routers are registered in `app/main.py` under these prefixes: `/api` (auth: `login-check`,
 `create-user`, `check-email`, `check-user-exists`), `/api/classes`, `/api/institutions`, `/api/projects`, `/api/assignments`,
 `/api/tsrs`, `/api/staffing`, `/api/messages`, `/api/profiles`, `/api/contact`,
-`/api/issues` (public issue form → GitHub issue), `/api/notifications`, `/api/tas`, `/api/stats`, `/api/analytics` (scope, dashboard), `/api/email`
+`/api/issues` (public issue form → GitHub issue), `/api/notifications`, `/api/tas`, `/api/analytics` (scope, dashboard), `/api/email`
 (outbox dispatch, Maileroo webhook, unsubscribe, email preferences), `/api/scrum` +
 `/api/projects/{id}/scrum` (scrum board), `/api/projects/{project_id}/meetings` (a team's one-off
 meetings), `/api/projects/{project_id}/tsrs` (one team's TSRs, for staff; `app/assignments`), `/api/search` (`index`), `/api/schedule` (a caller's items in one class for a range), `/api/classes/{class_id}/office-hours` and `/api/office-hours/{id}` (office hours and their cancelled dates), `/api/calendar/feed` (the caller's calendar subscription link: show, create or reset, turn off), `/api/projects/{project_id}/documents`,

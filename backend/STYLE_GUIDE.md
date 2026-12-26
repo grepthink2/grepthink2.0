@@ -39,7 +39,7 @@ def create_project(data: CreateProjectRequest, user_id: str = Depends(require_us
 - **Modules**: `snake_case` (e.g. `project_members`, `interest_form`)
 - **Functions**: `snake_case` (e.g. `create_project`, `get_my_interests`)
 - **Private helpers**: prefix with `_` (e.g. `_load_project()`, `_require_meeting_editor()`)
-- **Route paths**: `kebab-case` for multi-word segments (e.g. `/assign-product-owner`, `/pref-by-student`)
+- **Route paths**: `kebab-case` for multi-word segments (e.g. `/assign-product-owner`, `/project-rank`)
 - **Pydantic models**: `PascalCase` with `Request` or `Response` suffix (e.g. `CreateProjectRequest`, `AssignUserRequest`)
 
 ---

@@ -130,7 +130,6 @@ const METHODS = [
   'getMessages',
   'getMyAssignedTeams',
   'getMyAssignmentTsrs',
-  'getMyEnrollmentRole',
   'getMyFeedback',
   'getMyInterestSubmission',
   'getMyInterests',

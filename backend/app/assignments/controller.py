@@ -1148,63 +1148,6 @@ def get_my_tsr_entries(user_id: str, assignment_id: UUID) -> list:
         raise HTTPException(status_code=500, detail="Failed to fetch TSR entries")
 
 
-def get_tsr_responses_about_user(
-    user_id: str,
-    assignment_id: UUID,
-    evaluatee_id: UUID,
-) -> list:
-    """
-    Return the TSR responses about a specific user (evaluatee) for an assignment: the latest
-    row per (evaluator, project), as the instructor's overview shows them.
-
-    Instructor only. The requester must be the class instructor for the assignment's class.
-
-    Each entry is in the same shape as _fetch_tsr_entries (tsr_id, evaluator_id, project_id,
-    evaluator_name, evaluatee_name, percent_contribution, positive_feedback,
-    plus optional constructive_feedback and Scrum Master fields).
-    """
-    try:
-        client = get_client()
-
-        assignment_result = (
-            client.table("assignments")
-            .select("id, assignment_type, class_id")
-            .eq("id", str(assignment_id))
-            .execute()
-        )
-        if not assignment_result.data:
-            raise HTTPException(status_code=404, detail="Assignment not found")
-        assignment = assignment_result.data[0]
-        if assignment.get("assignment_type") != "tsr":
-            raise HTTPException(status_code=400, detail="Assignment is not a TSR-type assignment")
-
-        _require_class_instructor(user_id, assignment["class_id"])
-
-        tsr_result = (
-            client.table("TSRs")
-            .select(_TSR_COLUMNS)
-            .eq("assignment_id", str(assignment_id))
-            .eq("evaluatee_id", str(evaluatee_id))
-            .execute()
-        )
-        rows = _latest_tsr_rows(tsr_result.data or [])
-        if not rows:
-            return []
-
-        profile_map = _profiles_by_id(client, _people_in(rows))
-        return [_serialize_tsr_entry(row, profile_map) for row in rows]
-    except HTTPException:
-        raise
-    except Exception:
-        logger.exception(
-            "Error fetching TSR responses about user | assignment_id=%s evaluatee=%s requester=%s",
-            assignment_id,
-            evaluatee_id,
-            user_id,
-        )
-        raise HTTPException(status_code=500, detail="Failed to fetch TSR responses")
-
-
 # Staff read TSR responses through three routes: an assignment's overview, one team's TSRs and the
 # check of answers. The helpers below keep them alike: ``_tsr_overview_scope`` decides who may read
 # what for all three, and a team's part of a TSR is put together the same way in the first two.
