@@ -81,7 +81,6 @@ NO_COUNTS = {
     "retried": 0,
     "failed": 0,
     "skipped": 0,
-    "unavailable": False,
     "paused": False,
     # Discord's reminder steps run first in every tick; they do nothing while Discord is off.
     "discord_planned": 0,
@@ -553,27 +552,10 @@ def test_a_later_insert_request_that_fails_leaves_the_earlier_rows_queued(monkey
     assert [row["id"] for row in db.rows("email_outbox")] == [row.id for row in rows[:100]]
 
 
-def test_the_missing_outbox_codes_cover_the_table_and_the_claim_function():
-    assert {"PGRST205", "42P01", "PGRST202", "42883"} == outbox.OUTBOX_MISSING_CODES
-
-
-@pytest.mark.parametrize("pg_code", sorted(outbox.OUTBOX_MISSING_CODES))
-def test_enqueue_says_the_outbox_is_unavailable_before_the_migration(
-    monkeypatch, clock, caplog, pg_code
-):
-    install(monkeypatch, clock, FailingDb(lambda table, op: True, missing(pg_code)))
-    with (
-        caplog.at_level(logging.DEBUG, logger="app.outbox.controller"),
-        pytest.raises(outbox.OutboxUnavailable) as caught,
-    ):
-        outbox.enqueue(get_client(), [queued()])
-    assert isinstance(caught.value.__cause__, DatabaseError)
-    # Every invite says so until the migration is applied: a warning, not a Sentry event each.
-    assert outbox_logs(caplog) == [("WARNING", "email_outbox: table missing, sending directly")]
-
-
-@pytest.mark.parametrize("make", [outage, denied], ids=["outage", "denied"])
-def test_enqueue_lets_any_other_database_error_through(monkeypatch, clock, make):
+@pytest.mark.parametrize(
+    "make", [outage, denied, missing("PGRST205")], ids=["outage", "denied", "missing-table"]
+)
+def test_enqueue_lets_a_database_error_through(monkeypatch, clock, make):
     install(monkeypatch, clock, FailingDb(lambda table, op: True, make))
     with pytest.raises(DatabaseError) as caught:
         outbox.enqueue(get_client(), [queued()])
@@ -693,23 +675,6 @@ def test_a_delivery_error_is_logged_by_type_and_code_and_kept_whole_on_the_row(
     messages = [message for _, message in outbox_logs(caplog)]
     assert [m for m in messages if m.endswith(f" error={logged}")] != []
     assert all("student@ucsc.edu" not in m and str(error) not in m for m in messages)
-
-
-def test_a_direct_send_logs_the_error_by_type_and_code(monkeypatch, clock, mail, caplog):
-    monkeypatch.setattr("app.core.db.service_client", _NoDatabase(), raising=False)
-    row = queued()
-    mail.fail("student@ucsc.edu", REFUSED)
-
-    with caplog.at_level(logging.DEBUG, logger="app.outbox.controller"):
-        assert outbox.deliver_now([row]) == {row.id: "failed"}
-
-    assert outbox_logs(caplog) == [
-        (
-            "WARNING",
-            f"email_outbox: direct send failed | kind=class_invite row={row.id} "
-            "error=PermanentEmailError 550",
-        )
-    ]
 
 
 def test_a_run_of_refusals_is_one_error(db, mail, caplog):
@@ -2157,14 +2122,10 @@ def test_a_tick_without_time_claims_nothing(db, mail):
     assert db.executes == 0
 
 
-@pytest.mark.parametrize("pg_code", sorted(outbox.OUTBOX_MISSING_CODES))
-def test_a_tick_before_the_migration_says_the_outbox_is_unavailable(db, mail, pg_code):
-    db.rpcs["claim_email_outbox"] = raising(missing(pg_code)("write", "claim_email_outbox"))
-    assert tick() == {**NO_COUNTS, "unavailable": True}
-
-
-@pytest.mark.parametrize("make", [outage, denied], ids=["outage", "denied"])
-def test_a_tick_lets_any_other_claim_error_through(db, mail, make):
+@pytest.mark.parametrize(
+    "make", [outage, denied, missing("PGRST202")], ids=["outage", "denied", "missing-function"]
+)
+def test_a_tick_lets_a_claim_error_through(db, mail, make):
     db.rpcs["claim_email_outbox"] = raising(make("write", "claim_email_outbox"))
     with pytest.raises(DatabaseError) as caught:
         tick()
@@ -2236,14 +2197,6 @@ def test_a_producer_during_a_database_outage_is_a_warning(db, mail, monkeypatch,
     assert all(record.exc_info is None for record in caplog.records)
 
 
-def test_a_producer_that_finds_no_outbox_ends_the_tick(db, mail, monkeypatch):
-    monkeypatch.setattr(
-        outbox, "_producers", lambda: (raising(outbox.OutboxUnavailable("no table")),)
-    )
-    assert tick() == {**NO_COUNTS, "unavailable": True}
-    assert reads_of(db, "rpc:claim_email_outbox") == []
-
-
 def test_the_producers_are_the_invite_jobs_then_the_reminders_and_the_digests():
     # The invite jobs replaced the old pending-invites poller: with both, a job could be sent
     # twice. They go first: an instructor is waiting on them.
@@ -2263,83 +2216,6 @@ def test_with_both_category_settings_off_a_tick_reads_nothing_for_them(db, mail)
         "pending_invites",
         "rpc:claim_email_outbox",
     }
-
-
-# -- deliver_now -----------------------------------------------------------------------------
-
-
-class _NoDatabase:
-    """A service client that records any use: ``deliver_now`` must not have one."""
-
-    def __init__(self):
-        self.touched: list[str] = []
-
-    def __getattr__(self, name):
-        self.touched.append(name)
-        raise AssertionError(f"the database was used: {name}")
-
-
-def test_deliver_now_sends_each_row_without_the_database(monkeypatch, clock, mail):
-    database = _NoDatabase()
-    monkeypatch.setattr("app.core.db.service_client", database, raising=False)
-    ok, rejected, down, unknown, unconfigured = (
-        queued("ok@ucsc.edu"),
-        queued("rejected@ucsc.edu"),
-        queued("down@ucsc.edu"),
-        queued("unknown@ucsc.edu", kind="no_such_kind", payload={}),
-        queued("unconfigured@ucsc.edu"),
-    )
-    mail.fail("rejected@ucsc.edu", PermanentEmailError("bad address"))
-    mail.fail("down@ucsc.edu", TransientEmailError("provider down"))
-    mail.fail("unconfigured@ucsc.edu", EmailNotConfiguredError("nothing set"))
-
-    outcomes = outbox.deliver_now([ok, rejected, down, unknown, unconfigured])
-
-    assert outcomes == {
-        ok.id: "sent",
-        rejected.id: "failed",
-        down.id: "failed",
-        unconfigured.id: "failed",
-        unknown.id: "failed",
-    }
-    assert [message.to for message in mail.attempts] == [
-        "ok@ucsc.edu",
-        "rejected@ucsc.edu",
-        "down@ucsc.edu",
-        "unconfigured@ucsc.edu",
-    ]
-    assert database.touched == []
-
-
-@pytest.mark.parametrize("error", MISCONFIGURED)
-def test_deliver_now_stops_trying_once_the_transport_is_misconfigured(
-    monkeypatch, clock, mail, caplog, error
-):
-    monkeypatch.setattr("app.core.db.service_client", _NoDatabase(), raising=False)
-    first, second, third = queued("a@ucsc.edu"), queued("b@ucsc.edu"), queued("c@ucsc.edu")
-    mail.fail("b@ucsc.edu", error)
-
-    with caplog.at_level(logging.WARNING, logger="app.outbox.controller"):
-        outcomes = outbox.deliver_now([first, second, third])
-
-    assert outcomes == {first.id: "sent", second.id: "failed", third.id: "failed"}
-    assert [message.to for message in mail.attempts] == ["a@ucsc.edu", "b@ucsc.edu"]
-    assert error_logs(caplog) == [f"email_outbox: transport misconfigured, pausing | error={error}"]
-
-
-def test_deliver_now_sends_the_same_message_as_the_outbox(db, mail):
-    row = queued("Student@UCSC.edu")
-    assert outbox.deliver_now([row]) == {row.id: "sent"}
-    assert db.executes == 0
-    assert send_owned(row) == {row.id: "sent"}
-    first, second = mail.sent
-    assert first == second
-
-
-def test_deliver_now_marks_a_row_that_cannot_be_rendered_failed(monkeypatch, clock, mail):
-    monkeypatch.setattr("app.core.db.service_client", _NoDatabase(), raising=False)
-    broken, fine = queued("a@ucsc.edu", payload={}), queued("b@ucsc.edu")
-    assert outbox.deliver_now([broken, fine]) == {broken.id: "failed", fine.id: "sent"}
 
 
 # -- kinds -----------------------------------------------------------------------------------

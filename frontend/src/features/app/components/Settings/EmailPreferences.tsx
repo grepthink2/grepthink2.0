@@ -8,7 +8,7 @@ const SAVE_FAILED = "Couldn't save that change. Try again.";
 
 /**
  * What to tell the reader about a failed request: the backend's own text for a 400 (what was
- * wrong) or a 503 (down for now, e.g. "Email preferences are not available yet"), and the
+ * wrong) or a 503 (down for now: "The service is temporarily unavailable. …"), and the
  * preview's own for a save that "View class as student" refused before it left the browser
  * ("Read-only preview — changes are disabled."); else `fallback`. Any other failure would show a
  * status code, a server message ("Internal server error") or the browser's own ("Failed to fetch").

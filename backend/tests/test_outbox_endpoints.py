@@ -140,7 +140,7 @@ def ticks(monkeypatch) -> list[dict]:
     def fake_tick(**kwargs):
         calls.append(kwargs)
         counts = dict.fromkeys(("expanded", "claimed", "retried", "failed", "skipped"), 0)
-        return {**counts, "sent": 3, "unavailable": False, "paused": False}
+        return {**counts, "sent": 3, "paused": False}
 
     monkeypatch.setattr(outbox, "dispatch_tick", fake_tick)
     return calls
@@ -178,7 +178,6 @@ def test_dispatch_runs_one_tick_with_the_configured_budget(client, ticks, dispat
         "retried": 0,
         "failed": 0,
         "skipped": 0,
-        "unavailable": False,
         "paused": False,
     }
     assert ticks == [{"budget_seconds": 12.5}]
@@ -412,7 +411,6 @@ def test_a_dispatch_sends_a_due_scheduled_invite_end_to_end(client, dispatch_on,
         "retried": 0,
         "failed": 0,
         "skipped": 0,
-        "unavailable": False,
         "paused": False,
         "discord_planned": 0,
         "discord_posted": 0,
@@ -526,18 +524,10 @@ def test_unsubscribing_an_account_that_is_gone_still_succeeds(client, monkeypatc
     assert res.json()["unsubscribed"] is True
 
 
-def test_unsubscribing_before_the_preferences_migration_is_a_503(client, monkeypatch):
-    install(
-        monkeypatch,
-        FailingDb(lambda table, op: True, database_error("PGRST205"), email_preferences=[]),
-    )
-    res = client.post(UNSUBSCRIBE, params={"token": token_for()})
-    assert res.status_code == 503
-    assert res.json() == {"detail": "Email preferences are not available yet"}
-
-
 @pytest.mark.parametrize(
-    ("make", "status"), [(database_error("42501"), 500), (outage, 503)], ids=["denied", "outage"]
+    ("make", "status"),
+    [(database_error("42501"), 500), (database_error("PGRST205"), 500), (outage, 503)],
+    ids=["denied", "missing-table", "outage"],
 )
 def test_unsubscribing_does_not_pretend_a_failed_write_succeeded(client, monkeypatch, make, status):
     install(monkeypatch, FailingDb(lambda table, op: op == "upsert", make, email_preferences=[]))

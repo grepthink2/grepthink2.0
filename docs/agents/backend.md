@@ -162,9 +162,9 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   first, before the email producers and inside its own `try`: it posts the reminders that are due to
   each team's channel (at most 10 messages), then plans the next ones from the schedule (5 minutes
   after the last run that got through every class), in at most 2 seconds in all, and its counts
-  (`discord_planned`, `discord_posted`) join the tick's answer. It does nothing while `DISCORD_REMINDERS` is off or the Discord application is not set, an
-  email producer that stops the run does not stop it, and its failure never stops email. Details:
-  `docs/agents/discord.md`.
+  (`discord_planned`, `discord_posted`) join the tick's answer. It does nothing while
+  `DISCORD_REMINDERS` is off or the Discord application is not set, and its failure never stops email.
+  Details: `docs/agents/discord.md`.
 - **Every email is rendered by `app.emails`.** `render_email(name, data, recipient_email=...)` returns
   the subject, the plain text and the HTML from a Jinja2 template pair in `app/emails/templates/`
   (`<name>.txt` holds the subject, the preheader, the footer's reason line and the text; `<name>.html`
