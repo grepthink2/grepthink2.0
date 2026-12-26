@@ -137,7 +137,8 @@ describe('arriving once', () => {
 
 it('shows the project cards even when they load after their section was seen', async () => {
   const { container } = renderPage();
-  await screen.findByRole('link', { name: /Dell LCBot/ });
+  // The cards are a chunk of their own, and a busy machine can take over the default second to load it.
+  await screen.findByRole('link', { name: /Dell LCBot/ }, { timeout: 4000 });
   const cards = container.querySelectorAll('.projects-section__grid > li');
   expect(cards).toHaveLength(3);
   const arrived = '.is-seen .projects-section__grid > li';

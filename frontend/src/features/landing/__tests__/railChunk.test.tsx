@@ -22,7 +22,7 @@ it("fetches the rail's chunk when the window is wide enough for it, and not befo
       <LandingPage />
     </MemoryRouter>,
   );
-  await screen.findByRole('link', { name: /Dell LCBot/ }); // the page's other chunk has arrived
+  await screen.findByRole('link', { name: /Dell LCBot/ }, { timeout: 4000 }); // the page's other chunk has arrived
   expect(fetched).not.toHaveBeenCalled();
 
   act(() => media.set(NARROW, false));
