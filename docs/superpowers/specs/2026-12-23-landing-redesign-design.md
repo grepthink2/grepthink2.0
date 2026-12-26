@@ -627,7 +627,10 @@ Sample data throughout. One loop of about twelve seconds, then it starts again:
 - **The hold:** where `(min-width: 1080px) and (min-height: 640px)` holds and motion is allowed, the hero stays in
   place for about one more screen of scrolling. The board is in front for the first half and the graph for the
   second; the swap is one move of the cards, played in the grammar's time when the reader crosses the half, and
-  it plays back when they return. The page never moves the scroll.
+  the same move brings the board back when they return. The card that leaves slides aside and fades, goes under
+  the other while nothing of it shows, and comes back in behind it, so no card is seen passing through the other
+  (changed after the maintainer's first look, 2026-12-25: the first swap turned the cards over in plain sight and
+  played backward on the way up, which ended abruptly). The page never moves the scroll.
 - **Everywhere else** nothing is held. The card behind is a button: a tap or a click brings it to the front. Two
   small marks under the stack show which is in front.
 - The graph card is in a chunk of its own, fetched once the hero has been drawn.
@@ -638,15 +641,21 @@ Sample data throughout. One loop of about twelve seconds, then it starts again:
 
 - The dots are one field as large as the window, fixed behind the hero: the same `24px` grid everywhere, with no
   hole behind the headline and no edge where the hero ends.
-- When the reader scrolls past the header's threshold, the dots leave their places, gather into the pill's shape
-  and become it; scrolling back to the top gives them back. The motion and its numbers are the prototype's in
-  `handoffs/2026-12-25-dots-to-pill/` (made with Codex, model `gpt-6.3-astra`, high effort, at the maintainer's
-  request), adapted to the page.
+- As the reader scrolls, the dots leave their places, gather into the pill's shape and become it; scrolling back
+  gives them back. The gather follows the scroll: it is done `45%` of a window down (between `240px` and `480px`),
+  which is before the hero's cards swap, and a reader who stops part-way sees it stopped part-way. It never runs
+  faster than its own `720ms`, so a jump down the page plays it. (Changed after the maintainer's first look,
+  2026-12-25: it first played by itself once the reader passed the header's threshold.) The motion and its
+  numbers are the prototype's in `handoffs/2026-12-25-dots-to-pill/` (made with Codex, model `gpt-6.3-astra`,
+  high effort, at the maintainer's request), adapted to the page.
+- The ground under the dots is the page's grey with the hero's green wash, and goes white as the dots leave, in
+  step with them. The hero then stands on white under the pill.
 - The pill then floats: a slow rise and fall of a few pixels, in CSS alone.
 - The field is a canvas in a chunk of its own. It runs no frame loop while nothing moves, when the tab is hidden,
   or once the hero is off screen. Until the chunk arrives the hero shows the same grid as a CSS background, so
   the first paint is unchanged.
-- Reduced motion: no travel. The dots fade and the pill appears as it does today.
+- Reduced motion: no travel. The dots fade, the ground goes white and the pill appears as it does today, at the
+  header's threshold.
 - Below `768px` the field does what the prototype's notes say for phones.
 
 ### A6. The burnup chart and the Building with AI band

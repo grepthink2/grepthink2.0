@@ -31,6 +31,11 @@
       content: none;
     }
 
+    // And the ground's shade is set at each frame.
+    + .landing__ground::after {
+      transition: none;
+    }
+
     // The float (LandingPage.scss) starts once the pill is done.
     &:not([data-floating]) {
       animation: none;

@@ -8,7 +8,7 @@ import { stubMedia } from './stubMedia';
 import { arrive, stubObserver } from './stubObserver';
 
 /** The animations the stack has started, each with the card it moves. */
-let moves: { card: Element; frames: Keyframe[]; ms: number; playbackRate: number; play: () => void; cancel: () => void }[] = [];
+let moves: { card: Element; frames: Keyframe[]; ms: number; playState: string; cancel: () => void }[] = [];
 const animated = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
 
 beforeEach(() => {
@@ -17,7 +17,7 @@ beforeEach(() => {
   stubObserver();
   stubIdle();
   Element.prototype.animate = function animate(this: Element, frames, ms) {
-    const move = { card: this, frames: frames as Keyframe[], ms: ms as number, playbackRate: 1, play: vi.fn(), cancel: vi.fn() };
+    const move = { card: this, frames: frames as Keyframe[], ms: ms as number, playState: 'finished', cancel: vi.fn() };
     moves.push(move);
     return move as unknown as Animation;
   };
@@ -116,37 +116,69 @@ describe('HeroStack', () => {
     expect(front()).toBe('graph');
   });
 
-  it('plays the swap forward, and the same one backward', async () => {
+  it('plays the same swap either way: the front card out and under, the other straight to the front', async () => {
     await show();
     act(() => arrive('.hero-stack', true));
     expect(moves).toHaveLength(0);
+    const played = () => moves.map(({ card, ms, frames }) => [card.classList[1].split('--')[1], ms, Object.keys(frames[0])[0]]);
     fireEvent.click(swapButton());
-    expect(moves.map(({ card, ms }) => [card.classList[1], ms])).toEqual([
-      ['hero-stack__card--board', 800],
-      ['hero-stack__card--board', 800],
-      ['hero-stack__card--graph', 800],
+    expect(played()).toEqual([
+      ['board', 800, 'transform'],
+      ['board', 800, 'opacity'],
+      ['graph', 800, 'transform'],
+      ['board', 800, 'zIndex'],
     ]);
-    expect(moves.map(({ playbackRate }) => playbackRate)).toEqual([1, 1, 1]);
+    const first = moves.splice(0);
     fireEvent.click(swapButton());
-    expect(moves).toHaveLength(3);
-    for (const { playbackRate, play } of moves) {
-      expect(playbackRate).toBe(-1);
-      expect(play).toHaveBeenCalledTimes(2);
-    }
+    for (const { cancel } of first) expect(cancel).toHaveBeenCalledOnce();
+    expect(played()).toEqual([
+      ['graph', 800, 'transform'],
+      ['graph', 800, 'opacity'],
+      ['board', 800, 'transform'],
+      ['board', 800, 'zIndex'],
+    ]);
+    expect(moves[3].frames.map(({ zIndex }) => zIndex)).toEqual([0, 0, 4, 4]);
   });
 
-  it('moves the cards by transform alone, and turns them over when the one that leaves is furthest out', async () => {
+  it('turns the cards over only while the one that leaves cannot be seen', async () => {
     await show();
     act(() => arrive('.hero-stack', true));
     fireEvent.click(swapButton());
-    const [away, under, forward] = moves.map(({ frames }) => frames);
-    for (const frames of [away, forward]) {
-      for (const frame of frames) expect(Object.keys(frame).filter((key) => key !== 'easing' && key !== 'offset')).toEqual(['transform']);
-    }
-    expect([away[0].transform, away[2].transform]).toEqual(['none', 'var(--behind)']);
-    expect([forward[0].transform, forward[2].transform]).toEqual(['var(--behind)', 'none']);
+    const [away, fade, forward, under] = moves.map(({ frames }) => frames);
+    expect(away.map(({ transform }) => transform)).toEqual(['none', 'var(--aside)', 'var(--behind)']);
+    expect(forward.map(({ transform, opacity }) => [transform, opacity])).toEqual([
+      ['var(--behind)', 1],
+      ['none', 1],
+    ]);
     expect(under.map(({ zIndex }) => zIndex)).toEqual([4, 4, 0, 0]);
-    expect([under[1].offset, under[2].offset]).toEqual([away[1].offset, away[1].offset]);
+    const turn = under[1].offset;
+    expect(under[2].offset).toBe(turn);
+    expect(away[1].offset).toBe(turn);
+    expect(fade.find(({ offset }) => offset === turn)?.opacity).toBe(0);
+    expect([fade[0].opacity, fade.at(-1)?.opacity]).toEqual([1, 1]);
+  });
+
+  it('starts a swap that interrupts another from where the cards are', async () => {
+    await show();
+    act(() => arrive('.hero-stack', true));
+    fireEvent.click(swapButton());
+    for (const move of moves) move.playState = 'running';
+    moves.length = 0;
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+      const style = computed(element);
+      if (!element.matches('.hero-stack__card')) return style;
+      const board = element.matches('.hero-stack__card--board');
+      return { transform: board ? 'matrix(1, 0, 0, 1, 90, 0)' : 'matrix(1, 0, 0, 1, 9, -9)', opacity: board ? '0.6' : '1', zIndex: '4' } as CSSStyleDeclaration;
+    });
+    fireEvent.click(swapButton());
+    const [away, fade, forward, under] = moves.map(({ frames }) => frames);
+    expect(away[0].transform).toBe('matrix(1, 0, 0, 1, 9, -9)');
+    expect(fade[0].opacity).toBe('1');
+    expect([forward[0].transform, forward[0].opacity]).toEqual(['matrix(1, 0, 0, 1, 90, 0)', '0.6']);
+    // The board was still on top, and stays there.
+    expect(under.map(({ zIndex }) => zIndex)).toEqual([4, 4, 4, 4]);
+    vi.restoreAllMocks();
   });
 
   it('is there at once where nobody sees it swap', async () => {

@@ -6,10 +6,9 @@
 // tilt, its float and its arrival are the card's own, inside.
 
 .hero-stack {
-  // Where the card behind stands, how far out the one that leaves goes, and what the other passes through.
+  // Where the card behind stands, and how far out the one that leaves goes.
   --behind: translate(24px, -36px) rotate(2.5deg) scale(1);
-  --aside: translate(62%, 2%) rotate(9deg) scale(1);
-  --between: translate(-7%, -16px) rotate(-1.5deg) scale(1);
+  --aside: translate(44%, -3%) rotate(7deg) scale(0.98);
 
   position: relative;
   z-index: 1;
@@ -128,8 +127,7 @@
 @media (max-width: 767px) {
   .hero-stack {
     --behind: translate(0, -40px) rotate(1.5deg) scale(0.95);
-    --aside: translate(70%, 2%) rotate(9deg) scale(1);
-    --between: translate(-4%, -16px) rotate(-1.5deg) scale(0.98);
+    --aside: translate(48%, -4%) rotate(6deg) scale(0.95);
 
     padding-right: 0;
 

@@ -1,9 +1,13 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { SCROLL_THRESHOLD, SECTION_IDS } from '../landing.config';
+import { SECTION_IDS } from '../landing.config';
 import { createDotField, type PillBox } from '../scroll/dotField';
 import './DotField.scss';
 
-const isScrolled = () => window.scrollY > SCROLL_THRESHOLD;
+/**
+ * How much of the gather the reader's scrolling has done: all of it a little under half a window down, which is
+ * before the hero's cards swap.
+ */
+const gathered = () => Math.min(1, Math.max(0, window.scrollY / Math.min(480, Math.max(240, window.innerHeight * 0.45))));
 
 /** The header's custom properties, which DotField.scss draws it from. The first two change at each frame. */
 const PARTS = ['rest', 'fill', 'y', 'logo-x', 'nav-x', 'wide', 'tall', 'thin'] as const;
@@ -12,8 +16,9 @@ const PARTS = ['rest', 'fill', 'y', 'logo-x', 'nav-x', 'wide', 'tall', 'thin'] a
 const STRIP_INSET = 12;
 
 /**
- * Gathers the dots into the header's pill when the reader scrolls, gives them back at the top, and draws the header
- * at every frame between. `data-drawn` on the header takes it from its own morph (DotField.scss) until this stops.
+ * Gathers the dots into the header's pill as the reader scrolls, gives them back on the way up, and draws the
+ * header at every frame between, with the ground under the dots going white as they leave. `data-drawn` on the
+ * header takes it from its own morph (DotField.scss) until this stops.
  */
 function drive(canvas: HTMLCanvasElement, header: HTMLElement) {
   const inner = header.querySelector<HTMLElement>('.landing-header__inner')!;
@@ -21,6 +26,7 @@ function drive(canvas: HTMLCanvasElement, header: HTMLElement) {
   const set = (part: (typeof PARTS)[number], value: number | string) =>
     header.style.setProperty(`--gt-pill-${part}`, String(value));
 
+  const ground = canvas.parentElement;
   header.dataset.drawn = '';
 
   /** Where the pill is, and how far from its place in the pill each part of the header stands in the bar. */
@@ -43,14 +49,15 @@ function drive(canvas: HTMLCanvasElement, header: HTMLElement) {
     return pill;
   };
 
-  let scrolled = isScrolled();
+  let share = gathered();
   const field = createDotField(canvas, {
     pill: measure(),
-    gathered: scrolled,
-    onFrame: (morph, fill, settled) => {
+    gathered: share,
+    onFrame: (morph, fill, settled, done) => {
       set('rest', 1 - morph);
       set('fill', fill);
       header.toggleAttribute('data-floating', settled);
+      ground?.style.setProperty('--gt-ground-shade', String(1 - done));
     },
   });
 
@@ -61,23 +68,28 @@ function drive(canvas: HTMLCanvasElement, header: HTMLElement) {
     header.animate([{ transform }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
   };
   const onScroll = () => {
-    if (isScrolled() === scrolled) return;
-    scrolled = !scrolled;
-    if (!scrolled) {
-      land();
-      // The hero is on screen again, whether or not its observer has said so yet.
-      field.setVisible(true);
-    }
-    field.gather(scrolled);
+    const next = gathered();
+    if (next === share) return;
+    if (share === 1) land();
+    share = next;
+    // The hero is on screen again, whether or not its observer has said so yet.
+    if (share < 1) field.setVisible(true);
+    field.gather(share);
   };
   window.addEventListener('scroll', onScroll, { passive: true });
 
-  const sizes = globalThis.ResizeObserver && new ResizeObserver(() => field.resize(measure()));
+  const sizes =
+    globalThis.ResizeObserver &&
+    new ResizeObserver(() => {
+      field.resize(measure());
+      // A window of another height is another way down the gather.
+      onScroll();
+    });
   sizes?.observe(header);
   sizes?.observe(canvas);
   const sight =
     globalThis.IntersectionObserver &&
-    new IntersectionObserver((entries) => field.setVisible(!scrolled || entries.at(-1)!.isIntersecting));
+    new IntersectionObserver((entries) => field.setVisible(share < 1 || entries.at(-1)!.isIntersecting));
   const hero = document.getElementById(SECTION_IDS.top);
   if (hero) sight?.observe(hero);
 
@@ -88,6 +100,7 @@ function drive(canvas: HTMLCanvasElement, header: HTMLElement) {
     field.destroy();
     delete header.dataset.drawn;
     delete header.dataset.floating;
+    ground?.style.removeProperty('--gt-ground-shade');
     for (const part of PARTS) header.style.removeProperty(`--gt-pill-${part}`);
   };
 }

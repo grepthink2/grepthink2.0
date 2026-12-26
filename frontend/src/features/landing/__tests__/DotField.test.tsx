@@ -30,6 +30,7 @@ beforeEach(() => {
   animate = vi.fn();
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
   vi.stubGlobal('devicePixelRatio', 1);
+  vi.stubGlobal('innerHeight', 800); // the gather is done 360px down
   media = stubMedia({});
   canvas2d = stubCanvas();
   stubObserver();
@@ -86,6 +87,7 @@ function Page() {
 }
 
 const header = () => screen.getByRole('banner');
+const shade = () => Number.parseFloat(document.querySelector<HTMLElement>('.landing__ground')!.style.getPropertyValue('--gt-ground-shade'));
 const drawn = (name: string) => Number.parseFloat(header().style.getPropertyValue(`--gt-pill-${name}`));
 const scrollTo = (next: number) => {
   y = next;
@@ -102,7 +104,7 @@ describe('DotField', () => {
     render(<Page />);
     expect(header()).toHaveAttribute('data-drawn');
     expect(header()).not.toHaveAttribute('data-floating');
-    expect([drawn('rest'), drawn('fill')]).toEqual([1, 0]);
+    expect([drawn('rest'), drawn('fill'), shade()]).toEqual([1, 0, 1]);
     expect(drawn('y')).toBe(-4.5); // the bar's middle is 38px down, the pill's 42.5px
     expect(drawn('logo-x')).toBe(-220); // 48px from the edge, from 268px
     expect(drawn('nav-x')).toBe(214); // to 48px from the other edge, from 262px
@@ -114,37 +116,57 @@ describe('DotField', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('gathers past the threshold and gives the dots back at the top, with the links there throughout', () => {
+  it('gathers as far as the reader has scrolled and gives the dots back on the way up, with the links there throughout', () => {
     render(<Page />);
     run(FRAME);
     const all = links();
     expect(all).toEqual(['Product', 'Projects', 'Contact', 'Sign in', 'Get started']);
-    scrollTo(64);
-    expect(vi.getTimerCount()).toBe(1); // the header's own look, and no flight
-    run(FRAME);
-    expect(drawn('rest')).toBe(1);
 
-    scrollTo(65);
-    run(320);
-    expect(drawn('rest')).toBeGreaterThan(0);
-    expect(drawn('rest')).toBeLessThan(0.1);
-    expect(header()).not.toHaveAttribute('data-floating');
-    expect(links()).toEqual(all);
-
+    scrollTo(90); // a quarter of the way
     run(FLIGHT);
-    expect([drawn('rest'), drawn('fill')]).toEqual([0, 1]);
+    expect(shade()).toBe(0.75);
+    expect(drawn('rest')).toBeGreaterThan(0);
+    expect(drawn('rest')).toBeLessThan(1);
+    expect(drawn('fill')).toBe(0);
+    expect(header()).not.toHaveAttribute('data-floating');
+    expect(canvas2d.painted()).toHaveLength(60 * 38);
+    expect(links()).toEqual(all);
+    expect(vi.getTimerCount()).toBe(0); // it waits for the reader
+
+    scrollTo(94);
+    run(FRAME);
+    expect(shade()).toBeCloseTo(1 - 94 / 360);
+    expect(vi.getTimerCount()).toBe(0);
+
+    scrollTo(360);
+    run(FLIGHT);
+    expect([drawn('rest'), drawn('fill'), shade()]).toEqual([0, 1, 0]);
     expect(header()).toHaveAttribute('data-floating');
     expect(header()).toHaveClass('landing-header--scrolled');
     expect(links()).toEqual(all);
     expect(vi.getTimerCount()).toBe(0);
+    scrollTo(2000); // nothing more to gather
+    expect(vi.getTimerCount()).toBe(1); // the header's own look
+    run(FRAME);
 
     scrollTo(0);
     run(FRAME);
     expect(header()).not.toHaveAttribute('data-floating');
     run(FLIGHT);
-    expect([drawn('rest'), drawn('fill')]).toEqual([1, 0]);
+    expect([drawn('rest'), drawn('fill'), shade()]).toEqual([1, 0, 1]);
     expect(canvas2d.painted()).toHaveLength(60 * 38);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('is another way down the gather in a window of another height', () => {
+    render(<Page />);
+    scrollTo(180);
+    run(FLIGHT);
+    expect(shade()).toBe(0.5);
+    vi.stubGlobal('innerHeight', 400); // done 240px down
+    act(() => resized.forEach((tell) => tell()));
+    run(FLIGHT);
+    expect(shade()).toBe(0.25);
   });
 
   it('opens as the pill on a page that opens part-way down', () => {
@@ -189,6 +211,7 @@ describe('DotField', () => {
     const remove = vi.spyOn(window, 'removeEventListener');
     const { container, unmount } = render(<Page />);
     const node = header();
+    const ground = container.querySelector<HTMLElement>('.landing__ground')!;
     scrollTo(100);
     run(160);
     unmount();
@@ -196,6 +219,7 @@ describe('DotField', () => {
     expect(node).not.toHaveAttribute('data-drawn');
     expect(node).not.toHaveAttribute('data-floating');
     expect(node.style).toHaveLength(0);
+    expect(ground.style).toHaveLength(0);
     expect(vi.getTimerCount()).toBe(0);
     expect(resized).toEqual([]);
     expect(media.listeners()).toBe(0);
@@ -210,5 +234,6 @@ describe('DotField', () => {
     }
     // The page's CSS grid gives way to the canvas in the same moment.
     expect(cssRules('.landing-header[data-drawn] + .landing__ground::before', 'screen')[0].getPropertyValue('content')).toBe('none');
+    expect(cssRules('.landing-header[data-drawn] + .landing__ground::after', 'screen')[0].getPropertyValue('transition')).toMatch(/^none/);
   });
 });

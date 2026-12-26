@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 /** A field, and what it told the header at each frame. */
-function start(gathered = false) {
+function start(gathered = 0) {
   const frames: Array<{ morph: number; fill: number; settled: boolean }> = [];
   const field = createDotField(canvas, {
     pill: PILL,
@@ -69,7 +69,7 @@ describe('createDotField', () => {
 
   it('packs every dot into the pill, round ends included, before its surface takes over', () => {
     const { field } = start();
-    field.gather(true);
+    field.gather(1);
     run(656);
     const dots = canvas2d.painted();
     expect(dots).toHaveLength(60 * 38);
@@ -91,7 +91,7 @@ describe('createDotField', () => {
   it('moves the bar first, then fills the pill, and settles once', () => {
     const { field, frames } = start();
     frames.length = 0;
-    field.gather(true);
+    field.gather(1);
     run(1000);
     const at = (ms: number) => frames[Math.round(ms / FRAME) - 1];
     expect(at(192).morph).toBeCloseTo(0.78, 1);
@@ -113,7 +113,7 @@ describe('createDotField', () => {
       const i = before.findIndex((dot) => dot.x === x && dot.y === y);
       return Math.abs(dots[i].y - y);
     };
-    field.gather(true);
+    field.gather(1);
     run(96);
     const dots = canvas2d.painted();
     expect(moved(dots, 732, 132)).toBeGreaterThan(0);
@@ -123,11 +123,11 @@ describe('createDotField', () => {
   it('turns round where it is, and gives every dot back', () => {
     const { field, frames, last } = start();
     const grid = canvas2d.painted();
-    field.gather(true);
+    field.gather(1);
     run(256);
     const turned = last().morph;
     frames.length = 0;
-    field.gather(false);
+    field.gather(0);
     run(FRAME);
     expect(last().morph).toBeLessThan(turned);
     expect(turned - last().morph).toBeLessThan(0.06);
@@ -141,17 +141,44 @@ describe('createDotField', () => {
 
   it('keeps one loop however often it turns', () => {
     const { field } = start();
-    field.gather(true);
+    field.gather(1);
     run(96);
     for (let i = 0; i < 9; i++) {
-      field.gather(i % 2 === 1);
+      field.gather(i % 2);
       run(FRAME);
       expect(waiting()).toBe(1);
     }
   });
 
+  it('goes as far as it is asked and waits there, and on from there when asked for more', () => {
+    const shares: number[] = [];
+    const field = createDotField(canvas, { pill: PILL, gathered: 0, onFrame: (...frame) => shares.push(frame[3]) });
+    fields.push(field);
+    field.gather(0.25);
+    run(1000);
+    expect(shares.at(-1)).toBe(0.25);
+    expect(shares).toHaveLength(1 + Math.ceil(180 / FRAME));
+    expect(canvas2d.painted()).toHaveLength(60 * 38);
+    expect(waiting()).toBe(0);
+    // A little more is one frame's work: the dots are where the reader's scrolling has them.
+    field.gather(0.26);
+    run(FRAME);
+    expect(shares.at(-1)).toBe(0.26);
+    expect(waiting()).toBe(0);
+    field.gather(7);
+    run(1000);
+    expect(shares.at(-1)).toBe(1);
+  });
+
+  it('opens part-way gathered on a page that opens part-way down the gather', () => {
+    const { last } = start(0.5);
+    expect(last().settled).toBe(false);
+    expect(last().morph).toBeGreaterThan(0.9);
+    expect(waiting()).toBe(0);
+  });
+
   it('opens on the pill when the page does, with nothing to play', () => {
-    const { last } = start(true);
+    const { last } = start(1);
     expect(last()).toEqual({ morph: 1, fill: 1, settled: true });
     expect(canvas2d.painted()).toEqual([]);
     expect(waiting()).toBe(0);
@@ -159,19 +186,19 @@ describe('createDotField', () => {
 
   it('goes straight to the end when the dots leave the screen', () => {
     const { field, last } = start();
-    field.gather(true);
+    field.gather(1);
     run(96);
     field.setVisible(false);
     expect(last().settled).toBe(true);
     expect(waiting()).toBe(0);
-    field.gather(false);
+    field.gather(0);
     expect(last()).toEqual({ morph: 0, fill: 0, settled: false });
     expect(waiting()).toBe(0);
   });
 
   it('goes straight to the end when the tab is hidden, and plays again once it is back', () => {
     const { field, last } = start();
-    field.gather(true);
+    field.gather(1);
     run(96);
     hidden = true;
     document.dispatchEvent(new Event('visibilitychange'));
@@ -180,7 +207,7 @@ describe('createDotField', () => {
     hidden = false;
     document.dispatchEvent(new Event('visibilitychange'));
     expect(waiting()).toBe(0);
-    field.gather(false);
+    field.gather(0);
     expect(waiting()).toBe(1);
   });
 
@@ -191,7 +218,7 @@ describe('createDotField', () => {
     field.resize({ ...PILL });
     expect(frames).toEqual([]);
 
-    field.gather(true);
+    field.gather(1);
     run(256);
     const { morph } = last();
     Object.assign(size, { width: 1000, height: 700 });
@@ -229,14 +256,14 @@ describe('createDotField', () => {
   it('still tells the header where to be without a canvas to draw on', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const { field, last } = start();
-    field.gather(true);
+    field.gather(1);
     expect(last()).toEqual({ morph: 1, fill: 1, settled: true });
     expect(waiting()).toBe(0);
   });
 
   it('leaves nothing behind', () => {
     const { field, frames } = start();
-    field.gather(true);
+    field.gather(1);
     run(96);
     field.destroy();
     frames.length = 0;

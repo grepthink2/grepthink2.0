@@ -12,37 +12,22 @@ type Card = 'board' | 'graph';
 
 /** The swap's length, in ms: twice --gt-dur-slow, as the board's own moves take. */
 const SWAP_MS = 800;
-/** When the card that leaves is furthest out, and goes under the other. */
-const TURN = 0.45;
-// The grammar's glide, without its long tail where a card turns round.
-const OUT = 'cubic-bezier(.4, 0, .5, 1)';
-const BACK = 'cubic-bezier(.4, 0, .2, 1)';
+/** When the card that leaves is furthest out and cannot be seen, which is when it goes under the other. */
+const TURN = 0.5;
+// Out by the grammar's glide without its long tail, and home by its settle.
+const OUT = 'cubic-bezier(.4, 0, .6, 1)';
+const HOME = 'cubic-bezier(.2, .8, .2, 1)';
+const GLIDE = 'cubic-bezier(.4, 0, .2, 1)';
 
-/** From the board in front to the graph in front. The poses are the stack's own (HeroStack.scss). */
-const SWAP: [card: Card, frames: Keyframe[]][] = [
-  [
-    'board',
-    [
-      { transform: 'none', easing: OUT },
-      { transform: 'var(--aside)', offset: TURN, easing: BACK },
-      { transform: 'var(--behind)' },
-    ],
-  ],
-  ['board', [{ zIndex: 4 }, { zIndex: 4, offset: TURN }, { zIndex: 0, offset: TURN }, { zIndex: 0 }]],
-  [
-    'graph',
-    [
-      { transform: 'var(--behind)', easing: OUT },
-      { transform: 'var(--between)', offset: TURN, easing: BACK },
-      { transform: 'none' },
-    ],
-  ],
-];
+/** A card's z-index in front and behind, as HeroStack.scss has the board's. The graph's never changes. */
+const BOARD_Z = { front: 4, behind: 0 };
 
 /**
- * Plays the swap when the front card changes: forward when the graph comes to the front, and the same backward when
- * the board does, from wherever the cards are. The stylesheet already has both cards in their new places, so what
- * is not played (out of sight, under reduced motion) is there at once.
+ * Plays the swap when the front card changes. The card that leaves slides aside and fades, goes under the other
+ * while nothing of it shows, and comes back in behind it; the other comes straight to the front. No card is ever
+ * seen passing through the other. A swap that starts during another starts from where the cards are. The
+ * stylesheet already has both cards in their new places, so what is not played (out of sight, under reduced
+ * motion) is there at once.
  */
 function useSwap(stack: RefObject<HTMLElement | null>, front: Card, onScreen: boolean) {
   const last = useRef(front);
@@ -50,21 +35,53 @@ function useSwap(stack: RefObject<HTMLElement | null>, front: Card, onScreen: bo
 
   useLayoutEffect(() => {
     if (last.current === front) return;
+    const leaves = last.current;
     last.current = front;
-    if (!onScreen || mediaMatches('(prefers-reduced-motion: reduce)')) {
-      for (const move of moves.current) move.cancel();
-      return;
-    }
-    if (!moves.current.length) {
-      moves.current = SWAP.flatMap(([card, frames]) => {
-        const element = stack.current?.querySelector(`.hero-stack__card--${card}`);
-        return element?.animate?.(frames, SWAP_MS) ?? [];
-      });
-    }
-    for (const move of moves.current) {
-      move.playbackRate = front === 'graph' ? 1 : -1;
-      move.play();
-    }
+    const card = (name: Card) => stack.current?.querySelector<HTMLElement>(`.hero-stack__card--${name}`);
+    const out = card(leaves);
+    const back = card(front);
+    const board = card('board');
+    // Read before the last swap is dropped: part-way through it, this is where each card is.
+    const under = moves.current.some((move) => move.playState === 'running');
+    const now = (element: HTMLElement | null | undefined) => (under && element ? getComputedStyle(element) : undefined);
+    const [outNow, backNow, boardNow] = [now(out), now(back), now(board)];
+    const from = {
+      out: outNow?.transform ?? 'none',
+      shown: outNow?.opacity ?? 1,
+      back: backNow?.transform ?? 'var(--behind)',
+      seen: backNow?.opacity ?? 1,
+      z: boardNow ? Number(boardNow.zIndex) : BOARD_Z[leaves === 'board' ? 'front' : 'behind'],
+    };
+    const to = BOARD_Z[front === 'board' ? 'front' : 'behind'];
+    for (const move of moves.current) move.cancel();
+    moves.current = [];
+    if (!onScreen || mediaMatches('(prefers-reduced-motion: reduce)') || !out?.animate || !back || !board) return;
+
+    moves.current = [
+      out.animate(
+        [
+          { transform: from.out, easing: OUT },
+          { transform: 'var(--aside)', offset: TURN, easing: HOME },
+          { transform: 'var(--behind)' },
+        ],
+        SWAP_MS,
+      ),
+      out.animate(
+        [{ opacity: from.shown, easing: 'ease-in' }, { opacity: 0, offset: TURN }, { opacity: 1, offset: 0.9 }, { opacity: 1 }],
+        SWAP_MS,
+      ),
+      back.animate(
+        [
+          { transform: from.back, opacity: from.seen, easing: GLIDE },
+          { transform: 'none', opacity: 1 },
+        ],
+        SWAP_MS,
+      ),
+      board.animate(
+        [{ zIndex: from.z }, { zIndex: from.z, offset: TURN }, { zIndex: to, offset: TURN }, { zIndex: to }],
+        SWAP_MS,
+      ),
+    ];
   }, [stack, front, onScreen]);
 }
 

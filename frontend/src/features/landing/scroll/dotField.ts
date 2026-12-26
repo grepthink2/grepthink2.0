@@ -8,16 +8,17 @@ export interface PillBox {
 
 interface DotFieldOptions {
   pill: PillBox;
-  /** Starts with the dots already in the pill, for a page that opens part-way down. Nothing plays. */
-  gathered: boolean;
+  /** How far gathered it starts, from the grid (0) to the pill (1), for a page that opens part-way down. Nothing plays. */
+  gathered: number;
   /**
    * Where the header is, at each frame: `morph` from the bar (0) to the pill's strip (1), `fill` from the dots (0)
-   * to the pill's own surface (1), and `settled` once the pill is done and nothing moves.
+   * to the pill's own surface (1), `settled` once the pill is done and nothing moves, and `share`, how much of the
+   * whole gather is done.
    */
-  onFrame: (morph: number, fill: number, settled: boolean) => void;
+  onFrame: (morph: number, fill: number, settled: boolean, share: number) => void;
 }
 
-/** The whole gather, in ms: its clock runs from 0, the grid, to this, the pill, and back. */
+/** The whole gather, in ms: its clock runs from 0, the grid, to this, the pill, and back, as far as it is asked. */
 const GATHERED = 720;
 /** Within it: the bar's morph, one dot's trip, how long the last dot waits (twice this), and the surface's fade. */
 const MORPH = 380;
@@ -97,13 +98,14 @@ function layOut(width: number, height: number, pill: PillBox) {
  * The hero's dots on a canvas as large as the window, which gather into the header's pill and go back. It owns the
  * bitmap and the clock. What starts it, and the header, are its caller's.
  *
- * One clock runs towards whichever end was asked for last, so turning round part-way needs nothing rebuilt. At
- * either end no frame is asked for. While the tab is hidden, or `setVisible(false)` holds, it goes straight to the
- * end. The canvas needs a size from CSS.
+ * One clock runs towards the share of the gather that was asked for last, at its own speed at most: a reader who
+ * scrolls slowly moves the dots by hand, and one who jumps sees the gather play. Turning round part-way needs
+ * nothing rebuilt. Where it was asked to be, no frame is asked for. While the tab is hidden, or
+ * `setVisible(false)` holds, it goes straight there. The canvas needs a size from CSS.
  */
 export function createDotField(canvas: HTMLCanvasElement, { pill, gathered, onFrame }: DotFieldOptions) {
   const ctx = canvas.getContext('2d');
-  let goal = gathered ? GATHERED : 0;
+  let goal = clamp(gathered) * GATHERED;
   let time = goal;
   let before = 0;
   let frame = 0;
@@ -121,7 +123,7 @@ export function createDotField(canvas: HTMLCanvasElement, { pill, gathered, onFr
 
   const draw = () => {
     const fill = glide((time - FILL_FROM) / (GATHERED - FILL_FROM));
-    onFrame(glide(time / MORPH), fill, time === GATHERED);
+    onFrame(glide(time / MORPH), fill, time === GATHERED, time / GATHERED);
     if (!ctx) return;
     ctx.clearRect(0, 0, size.width, size.height);
     if (time === GATHERED) return;
@@ -210,9 +212,9 @@ export function createDotField(canvas: HTMLCanvasElement, { pill, gathered, onFr
   resize(pill);
 
   return {
-    /** Gathers the dots into the pill, or gives them back. */
-    gather(on: boolean) {
-      goal = on ? GATHERED : 0;
+    /** Gathers this share of the way into the pill: 0 gives every dot back, and 1 is the pill. */
+    gather(share: number) {
+      goal = clamp(share) * GATHERED;
       play();
     },
     /** Call it when the canvas or the pill may have changed size or place. */

@@ -211,8 +211,9 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
     Building with AI band's three cards each have one small moment on the same cycle, a beat apart.
   - **The hero's two cards float** 8px and 10px, over seven and nine seconds. **The header's pill floats** 3px.
 - **The hero's dots** are one field as large as the window, fixed behind the hero. From 768px with motion allowed,
-  past the header's threshold they leave their places, pack into the pill's shape and become it in about 720ms;
-  back at the top they return. Elsewhere the grid fades and the header morphs in CSS.
+  they leave their places, pack into the pill's shape and become it as the reader scrolls the first 45% of a
+  window, at most as fast as their own 720ms; scrolling back returns them. The grey ground under them goes white
+  in step. Elsewhere the grid and the grey fade and the header morphs in CSS, past the header's threshold.
 - **Scrolling,** on `/`:
   - **The reader's scrolling is the clock, never the driver.** No snap, no smoothing, no hijack, and the page
     never scrolls by itself: a link to a section goes there at once. When a change of layout moves the section
@@ -225,8 +226,8 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
     fast scroll ends on the right scene and shows none it skipped. Only the scene shown plays its loop. Three small
     names under the stage (Progress, Reviews, Connector) mark the scene; they are decoration, as the stage is.
   - **The hero holds for one more screen,** in the same windows: its board is in front for the first half and a
-    team's TSR graph for the second, and crossing the half swaps the two cards in one move of 800ms that plays
-    back on the way up. Elsewhere nothing is held, and a button under the cards swaps them.
+    team's TSR graph for the second, and crossing the half swaps the two cards in one move of 800ms, either way:
+    the card that leaves slides aside and fades, and goes under the other while nothing of it shows. Elsewhere nothing is held, and a button under the cards swaps them.
   - **Only the scrollbar is tied to the scroll position,** frame by frame, by `transform` alone.
   - **Nothing comes from off screen.**
   - **In a narrower or shorter window, and under reduced motion, nothing is pinned:** the three are ordinary bands,

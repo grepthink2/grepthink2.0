@@ -19,13 +19,25 @@
     scroll-margin-top: $mkt-anchor-offset;
   }
 
-  // The hero's green wash and its dots: one layer as large as the window, which stays while the hero scrolls over it.
+  // What the hero stands on: one layer as large as the window, which stays while the hero scrolls over it. It is
+  // the page's grey under a green wash with the dots on it, and white once the header is its pill.
   &__ground {
     position: fixed;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: $mkt-hero-wash;
+    background: $white;
+
+    // The grey and the wash. --gt-ground-shade is DotField.tsx's, at each frame of its gather.
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: $mkt-hero-wash, $background;
+      opacity: var(--gt-ground-shade, 1);
+      transition: opacity var(--gt-dur-slow) var(--gt-ease-glide);
+    }
 
     // The dots until DotField.tsx draws them, and wherever it does not. They fade as the header becomes its pill.
     &::before {
@@ -40,6 +52,10 @@
 
   .landing-header--scrolled + &__ground::before {
     opacity: 0;
+  }
+
+  .landing-header--scrolled + &__ground::after {
+    opacity: var(--gt-ground-shade, 0);
   }
 }
 

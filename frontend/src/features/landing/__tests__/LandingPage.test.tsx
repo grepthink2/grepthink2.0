@@ -122,6 +122,11 @@ describe('LandingPage', () => {
     expect(cssRules('.landing__ground::before')[0].getPropertyValue('background-size')).toBe('24px 24px');
     const [cleared] = cssRules('.landing-header--scrolled + .landing__ground::before');
     expect(cleared.getPropertyValue('opacity')).toBe('0');
+    // The ground is white under a grey that goes with the dots: by itself, or as far as DotField says.
+    expect(cssRules('.landing__ground')[0].getPropertyValue('background')).not.toContain('gradient');
+    expect(cssRules('.landing__ground::after')[0].getPropertyValue('background')).toContain('radial-gradient');
+    expect(cssRules('.landing__ground::after')[0].getPropertyValue('opacity')).toBe('var(--gt-ground-shade, 1)');
+    expect(cssRules('.landing-header--scrolled + .landing__ground::after')[0].getPropertyValue('opacity')).toBe('var(--gt-ground-shade, 0)');
   });
 
   it('knows its sections in the order it shows them', () => {
