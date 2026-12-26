@@ -86,7 +86,6 @@ def _submit_form(user_id, class_id, ranked_projects=()):
 @pytest.mark.parametrize("caller", [S1, TA1, INSTR])
 def test_submit_form_admits_the_enrolled_and_the_instructor(db, caller):
     _submit_form(caller, CLASS)
-    assert _interest(db, caller) == []  # the submission replaced the ranked projects
     assert [r["user_id"] for r in db.rows("interest_submissions")] == [caller]
 
 

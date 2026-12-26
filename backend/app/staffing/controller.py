@@ -68,7 +68,7 @@ def _require_class_member(user_id: str, class_id: UUID) -> None:
     Raise 404 if the class does not exist and 403 if the caller is neither
     enrolled in it nor its instructor.
 
-    Used for student-facing routes (submitting interest, viewing own form).
+    Used by ``submit_form``.
     """
     authz.require_class_access(get_client(), user_id, class_id)
 
