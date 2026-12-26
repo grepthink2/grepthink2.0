@@ -9,15 +9,16 @@ import './DotField.scss';
  */
 const gathered = () => Math.min(1, Math.max(0, window.scrollY / Math.min(480, Math.max(240, window.innerHeight * 0.45))));
 
-/** The header's custom properties, which DotField.scss draws it from. The first two change at each frame. */
-const PARTS = ['rest', 'fill', 'y', 'logo-x', 'nav-x', 'wide', 'tall', 'thin'] as const;
+/** The header's custom properties, which DotField.scss draws it from. The first three change at each frame. */
+const PARTS = ['rest', 'bar', 'fill', 'y', 'logo-x', 'nav-x', 'wide', 'tall', 'thin'] as const;
 
-/** How much thinner than the pill its strip is while the dots gather around it, in px. */
+/** How much thinner than the pill the bar draws in to, so that the dots land around what is left of it, in px. */
 const STRIP_INSET = 12;
 
 /**
  * Gathers the dots into the header's pill as the reader scrolls, gives them back on the way up, and draws the
- * header at every frame between, with the ground under the dots going white as they leave. `data-drawn` on the
+ * header at every frame between: the bar's ground clears as it becomes the pill's shape, and the pill's own comes
+ * in as the dots land in it. The ground under the dots goes white as they leave. `data-drawn` on the
  * header takes it from its own morph (DotField.scss) until this stops.
  */
 function drive(canvas: HTMLCanvasElement, header: HTMLElement) {
@@ -55,6 +56,8 @@ function drive(canvas: HTMLCanvasElement, header: HTMLElement) {
     gathered: share,
     onFrame: (morph, fill, settled, done) => {
       set('rest', 1 - morph);
+      // The bar's ground clears as it takes the pill's shape, slowly at first: the pill starts empty.
+      set('bar', Math.sqrt(1 - morph));
       set('fill', fill);
       header.toggleAttribute('data-floating', settled);
       ground?.style.setProperty('--gt-ground-shade', String(1 - done));

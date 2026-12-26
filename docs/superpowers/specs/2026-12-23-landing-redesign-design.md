@@ -764,7 +764,23 @@ replaced by this.
   the band's glow as it goes, so the way between them is green and not grey.
 - The band is that much taller, so its heading and its buttons are on the dark ground as before.
 
-### B5. Weight and checks
+### B5. The pill is filled by the dots
+
+Asked for after a look at B1 to B4: the gather still felt off, because the dark bar drew in to a solid strip early
+and the dots then flew into something already filled. This changes A5's hand-over, and nothing else of it.
+
+- As the bar takes the pill's shape its dark ground clears, more slowly than the bar moves, and is gone when the
+  shape is the pill's. The pill starts empty.
+- The pill's own surface comes in from the moment the first dots land in it until the gather ends, so its
+  strength is how full the dots have made it.
+- A landed dot is as dark as that surface. As the surface comes in over the dots they thin out by as much as
+  keeps the two together at the surface's own shade, so the pill the dots have made never darkens or lightens as
+  the surface takes over.
+- The logo and the links are light, for a dark ground, so they are as strong as the ground under them: they fade
+  with the bar's and come back with the pill's. For about a third of the gather they are faint. A reader who is
+  in the header by keyboard keeps a ground and the links throughout.
+
+### B6. Weight and checks
 
 - The slug is in the scrollbar's chunk. The sheet, the floats and the edges are CSS in the page's own stylesheet,
   with two empty elements of markup; the pull request says by how many bytes the first download grew.

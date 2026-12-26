@@ -216,7 +216,9 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
     a half to nine seconds, each in its own time. On the pinned stage only the scene shown floats.
 - **The hero's dots** are one field as large as the window, fixed behind the hero. From 768px with motion allowed,
   they leave their places, pack into the pill's shape and become it as the reader scrolls the first 45% of a
-  window, at most as fast as their own 720ms; scrolling back returns them. The grey ground under them goes white
+  window, at most as fast as their own 720ms; scrolling back returns them. The bar's dark ground clears as it
+  takes the pill's shape, so the pill starts empty and the dots fill it: its own surface comes in as they land,
+  and a landed dot is as dark as that surface. The logo and the links are as strong as the ground under them. The grey ground under them goes white
   in step. Elsewhere the grid and the grey fade and the header morphs in CSS, past the header's threshold.
 - **The sheet of dots,** on `/` from 768px with motion allowed: the dots of a live stage and of the dark band are
   on a sheet under the page, fixed to the reader's window, and each of those boxes is a window onto it. The box

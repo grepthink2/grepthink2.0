@@ -104,7 +104,7 @@ describe('DotField', () => {
     render(<Page />);
     expect(header()).toHaveAttribute('data-drawn');
     expect(header()).not.toHaveAttribute('data-floating');
-    expect([drawn('rest'), drawn('fill'), shade()]).toEqual([1, 0, 1]);
+    expect([drawn('rest'), drawn('bar'), drawn('fill'), shade()]).toEqual([1, 1, 0, 1]);
     expect(drawn('y')).toBe(-4.5); // the bar's middle is 38px down, the pill's 42.5px
     expect(drawn('logo-x')).toBe(-220); // 48px from the edge, from 268px
     expect(drawn('nav-x')).toBe(214); // to 48px from the other edge, from 262px
@@ -127,6 +127,9 @@ describe('DotField', () => {
     expect(shade()).toBe(0.75);
     expect(drawn('rest')).toBeGreaterThan(0);
     expect(drawn('rest')).toBeLessThan(1);
+    // The bar's ground is clearing, more slowly than the bar moves, and the pill has none of its own yet.
+    expect(drawn('bar')).toBeCloseTo(Math.sqrt(drawn('rest')));
+    expect(drawn('bar')).toBeGreaterThan(drawn('rest'));
     expect(drawn('fill')).toBe(0);
     expect(header()).not.toHaveAttribute('data-floating');
     expect(canvas2d.painted()).toHaveLength(60 * 38);
@@ -138,9 +141,15 @@ describe('DotField', () => {
     expect(shade()).toBeCloseTo(1 - 94 / 360);
     expect(vi.getTimerCount()).toBe(0);
 
+    scrollTo(216); // the bar has the pill's shape, and the dots are still landing in it
+    run(FLIGHT);
+    expect([drawn('rest'), drawn('bar')]).toEqual([0, 0]);
+    expect(drawn('fill')).toBeGreaterThan(0);
+    expect(drawn('fill')).toBeLessThan(0.5);
+
     scrollTo(360);
     run(FLIGHT);
-    expect([drawn('rest'), drawn('fill'), shade()]).toEqual([0, 1, 0]);
+    expect([drawn('rest'), drawn('bar'), drawn('fill'), shade()]).toEqual([0, 0, 1, 0]);
     expect(header()).toHaveAttribute('data-floating');
     expect(header()).toHaveClass('landing-header--scrolled');
     expect(links()).toEqual(all);
@@ -225,6 +234,26 @@ describe('DotField', () => {
     expect(media.listeners()).toBe(0);
     expect(() => arrive(`#${SECTION_IDS.top}`, true)).toThrow();
     expect(remove.mock.calls.filter(([type]) => type === 'scroll')).toHaveLength(2); // the header's and this one's
+  });
+
+  it("clears the bar's ground as it becomes the pill, and brings the pill's in with the dots", () => {
+    render(<Page />);
+    const inner = '.landing-header[data-drawn] .landing-header__inner';
+    const opacity = (selector: string) =>
+      cssRules(selector, 'screen')
+        .map((rule) => rule.getPropertyValue('opacity'))
+        .join('');
+    expect(opacity(`${inner}::before`)).toBe('var(--gt-pill-bar)');
+    expect(opacity(`${inner}::after`)).toBe('var(--gt-pill-fill)');
+    // The logo and the links are light: they are as strong as the ground under them.
+    for (const part of ['logo', 'nav']) {
+      expect(opacity(`.landing-header[data-drawn] .landing-header__${part}`), part).toBe(
+        'max(var(--gt-pill-bar), var(--gt-pill-fill))',
+      );
+    }
+    // A reader in the header by keyboard keeps a ground and the links the whole way.
+    expect(opacity(`${inner}:has(:focus-visible)::before`)).toBe('max(var(--gt-pill-bar), 1 - var(--gt-pill-fill))');
+    expect(opacity(`${inner}:has(:focus-visible) > *`)).toBe('1');
   });
 
   it("switches the header's own morph off while it draws", () => {

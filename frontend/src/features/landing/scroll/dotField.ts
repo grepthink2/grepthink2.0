@@ -11,20 +11,23 @@ interface DotFieldOptions {
   /** How far gathered it starts, from the grid (0) to the pill (1), for a page that opens part-way down. Nothing plays. */
   gathered: number;
   /**
-   * Where the header is, at each frame: `morph` from the bar (0) to the pill's strip (1), `fill` from the dots (0)
-   * to the pill's own surface (1), `settled` once the pill is done and nothing moves, and `share`, how much of the
-   * whole gather is done.
+   * Where the header is, at each frame: `morph` from the bar (0) to the pill's shape (1), `fill` from an empty
+   * pill (0) to its own surface (1), rising as the dots land in it, `settled` once the pill is done and nothing
+   * moves, and `share`, how much of the whole gather is done.
    */
   onFrame: (morph: number, fill: number, settled: boolean, share: number) => void;
 }
 
 /** The whole gather, in ms: its clock runs from 0, the grid, to this, the pill, and back, as far as it is asked. */
 const GATHERED = 720;
-/** Within it: the bar's morph, one dot's trip, how long the last dot waits (twice this), and the surface's fade. */
+/** Within it: the bar's morph, one dot's trip, and how long the last dot waits (twice this). */
 const MORPH = 380;
 const TRIP = 400;
 const WAIT = 120;
-const FILL_FROM = 560;
+/** The pill's surface comes in from when the first dots land in it. */
+const FILL_FROM = 230;
+/** How dark that surface is, and so how dark a landed dot: rgba(12, 31, 24, .82), the page's $mkt-dark-translucent. */
+const SURFACE = 0.82;
 
 /** The grid the page draws in CSS until the canvas is there (LandingPage.scss). */
 const PITCH = 24;
@@ -115,14 +118,14 @@ export function createDotField(canvas: HTMLCanvasElement, { pill, gathered, onFr
   let dots = new Float32Array(0);
   let packed = DOT;
 
-  // From the grid's ink, rgba(33, 43, 54, .18), to the pill's, rgb(12, 31, 24).
+  // From the grid's ink, rgba(33, 43, 54, .18), to the pill's surface.
   const inks = Array.from({ length: INKS + 1 }, (_, i) => {
     const t = i / INKS;
-    return `rgba(${33 - 21 * t}, ${43 - 12 * t}, ${54 - 30 * t}, ${0.18 + 0.82 * t})`;
+    return `rgba(${33 - 21 * t}, ${43 - 12 * t}, ${54 - 30 * t}, ${Number((0.18 + (SURFACE - 0.18) * t).toFixed(3))})`;
   });
 
   const draw = () => {
-    const fill = glide((time - FILL_FROM) / (GATHERED - FILL_FROM));
+    const fill = smooth(clamp((time - FILL_FROM) / (GATHERED - FILL_FROM)));
     onFrame(glide(time / MORPH), fill, time === GATHERED, time / GATHERED);
     if (!ctx) return;
     ctx.clearRect(0, 0, size.width, size.height);
@@ -142,7 +145,9 @@ export function createDotField(canvas: HTMLCanvasElement, { pill, gathered, onFr
       path.moveTo(x + r, y);
       path.arc(x, y, r, 0, Math.PI * 2);
     }
-    ctx.globalAlpha = 1 - fill;
+    // The surface is drawn over the dots. They thin out as it comes in, by as much as keeps the two together as
+    // dark as the surface alone, so the pill the dots have made never gets darker or lighter as it takes over.
+    ctx.globalAlpha = (1 - (1 - SURFACE) / (1 - SURFACE * fill)) / SURFACE;
     paths.forEach((path, i) => {
       ctx.fillStyle = inks[i];
       ctx.fill(path);

@@ -7,7 +7,8 @@ const FRAME = 16; // the fake clock's
 const PILL = { x: 240, y: 12, width: 960, height: 61 };
 const size = { width: 1440, height: 900 };
 const inGrid = 'rgba(33, 43, 54, 0.18)';
-const inPill = 'rgba(12, 31, 24, 1)';
+// As dark as the pill's own surface, which is see-through by a little.
+const inPill = 'rgba(12, 31, 24, 0.82)';
 
 let media: ReturnType<typeof stubMedia>;
 let canvas2d: ReturnType<typeof stubCanvas>;
@@ -88,22 +89,46 @@ describe('createDotField', () => {
     band.slice(1).forEach(({ x }, i) => expect(x - band[i].x).toBeLessThan(2 * band[i].r));
   });
 
-  it('moves the bar first, then fills the pill, and settles once', () => {
+  it('moves the bar first, fills the pill as the dots land in it, and settles once', () => {
     const { field, frames } = start();
     frames.length = 0;
     field.gather(1);
     run(1000);
     const at = (ms: number) => frames[Math.round(ms / FRAME) - 1];
     expect(at(192).morph).toBeCloseTo(0.78, 1);
+    // Nothing of the pill's surface until the first dots are in it.
     expect(at(192).fill).toBe(0);
-    expect(at(384)).toEqual({ morph: 1, fill: 0, settled: false });
-    expect(at(560).fill).toBe(0);
-    expect(at(640).fill).toBeCloseTo(0.78, 1);
+    expect(at(224).fill).toBe(0);
+    expect(at(240).fill).toBeGreaterThan(0);
+    // The bar has the pill's shape while the pill is still mostly empty.
+    expect(at(384).morph).toBe(1);
+    expect(at(384).fill).toBeCloseTo(0.23, 1);
+    expect(at(480).fill).toBeCloseTo(0.51, 1);
+    expect(at(640).fill).toBeCloseTo(0.92, 1);
+    const fills = frames.map(({ fill }) => fill);
+    expect(fills).toEqual([...fills].sort((a, b) => a - b));
     expect(frames).toHaveLength(720 / FRAME);
     expect(frames.at(-1)).toEqual({ morph: 1, fill: 1, settled: true });
     expect(frames.filter(({ settled }) => settled)).toHaveLength(1);
     expect(canvas2d.painted()).toEqual([]); // the pill is the header's own from here
     expect(waiting()).toBe(0);
+  });
+
+  it('thins the dots out as the surface comes in over them, so that the pill keeps one shade', () => {
+    const { field, last } = start();
+    expect(canvas2d.ctx.globalAlpha).toBe(1);
+    field.gather(1);
+    for (const ms of [224, 160, 96, 96, 64, 64]) {
+      run(ms);
+      const { fill } = last();
+      // The surface over a landed dot: what the two let through together is what the surface alone does.
+      const through = (1 - 0.82 * canvas2d.ctx.globalAlpha) * (1 - 0.82 * fill);
+      expect(through).toBeCloseTo(0.18);
+    }
+    expect(last().fill).toBeGreaterThan(0.9);
+    run(64);
+    expect(last().fill).toBe(1);
+    expect(canvas2d.painted()).toEqual([]);
   });
 
   it('sends the dots nearest the top and the middle first', () => {
