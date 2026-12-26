@@ -41,10 +41,6 @@ RELATIONS = {
 }
 
 
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
-
 def _profile(uid, email, first, last, *, edu=None, role="student"):
     return {
         "id": uid,
@@ -407,7 +403,7 @@ def test_students(db, caller, extra):
 
     assert len(out) == len(EXPECTED_STUDENTS)
     assert {s["id"]: s for s in out} == EXPECTED_STUDENTS
-    assert db.executes <= 3 + extra, _trace(db)
+    assert db.executes <= 3 + extra, db.trace()
 
 
 @pytest.mark.parametrize(("caller", "extra"), CALLERS)
@@ -416,7 +412,7 @@ def test_roster(db, caller, extra):
 
     assert out["uploaded_at"] == "2026-01-07T00:00:00+00:00"  # manual rows count too
     assert out["students"] == EXPECTED_ROSTER
-    assert db.executes <= 4 + extra, _trace(db)
+    assert db.executes <= 4 + extra, db.trace()
 
 
 @pytest.mark.parametrize(("caller", "extra"), CALLERS)
@@ -425,7 +421,7 @@ def test_project_cards(db, caller, extra):
     ghost = ("Gus Ghost", "ghost@ucsc.edu")
 
     assert projects(caller) == _cards(instructor=caller == INSTR, ghost_owner=ghost)
-    assert db.executes <= 2 + extra, _trace(db)
+    assert db.executes <= 2 + extra, db.trace()
 
 
 def test_only_the_class_instructor_sees_sentiment_whatever_the_account_role(db):
@@ -445,7 +441,7 @@ def test_overview(db, caller, extra):
     assert out["projects"] == _cards(instructor=caller == INSTR, ghost_owner=NONE_PAIR)
     assert {s["id"]: s for s in out["students"]} == EXPECTED_STUDENTS
     assert len(out["students"]) == len(EXPECTED_STUDENTS)
-    assert db.executes <= 3 + extra, _trace(db)
+    assert db.executes <= 3 + extra, db.trace()
 
 
 def test_only_the_class_instructor_sees_sentiment_in_the_overview_whatever_the_account_role(db):

@@ -6,6 +6,7 @@
 * ``claim_function``: the ``claim_email_outbox`` database function (see
   backend/database/migrations/2026-09/2026-09-30_email_outbox.sql), in Python, against a FakeSupabase's
   rows. Register it as ``db.rpcs["claim_email_outbox"]``.
+* ``outage``: the error the database client raises while the database is down.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from app.core.errors import DatabaseUnavailableError
 from app.utils.email_transport import EmailMessage
 from tests.fake_supabase import FakeSupabase
 
@@ -108,3 +110,13 @@ def claim_function(db: FakeSupabase, clock: Clock) -> Callable[[dict], list[dict
         return claimed
 
     return claim
+
+
+def outage(operation: str, target: str) -> DatabaseUnavailableError:
+    """What a query raises while the database is down: here, a statement timeout."""
+    return DatabaseUnavailableError(
+        operation=operation,
+        target=target,
+        pg_code="57014",
+        pg_message="canceling statement due to statement timeout",
+    )

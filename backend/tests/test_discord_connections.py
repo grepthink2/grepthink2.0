@@ -20,7 +20,7 @@ from app.config import settings
 from app.core import authz
 from app.discord import controller, state
 from app.limiter import limiter
-from tests.conftest import make_token
+from tests.conftest import header_for
 from tests.discord_support import (
     CHANNEL,
     CLASS,
@@ -105,10 +105,6 @@ def discord(monkeypatch) -> Discord:
     return Discord(monkeypatch)
 
 
-def _as(user_id: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {make_token(sub=user_id)}"}
-
-
 def _row(db: FakeSupabase, project_id: str = P1) -> dict | None:
     return next((r for r in db.rows("discord_connections") if r["project_id"] == project_id), None)
 
@@ -130,7 +126,7 @@ def _team_routes(project_id: str) -> list[tuple[str, str, dict | None]]:
 
 
 def _call(client: TestClient, method: str, path: str, body: dict | None, user_id: str):
-    kwargs = {"headers": _as(user_id)}
+    kwargs = {"headers": header_for(sub=user_id)}
     if body is not None:
         kwargs["json"] = body
     return getattr(client, method)(path, **kwargs)
@@ -165,7 +161,7 @@ def test_anyone_not_on_the_team_is_403_staff_included(
 
 
 def test_a_member_whose_role_is_null_is_a_member(client: TestClient, db):
-    response = client.get(f"/api/projects/{P1}/discord", headers=_as(MEMBER_NULL_ROLE))
+    response = client.get(f"/api/projects/{P1}/discord", headers=header_for(sub=MEMBER_NULL_ROLE))
 
     assert response.status_code == 200
 
@@ -200,7 +196,7 @@ def test_every_route_needs_a_signed_in_user(client: TestClient, db, method, path
 
 
 def test_a_team_that_is_not_connected(client: TestClient, db):
-    response = client.get(f"/api/projects/{P1}/discord", headers=_as(MEMBER))
+    response = client.get(f"/api/projects/{P1}/discord", headers=header_for(sub=MEMBER))
 
     assert response.status_code == 200
     assert response.json() == NOT_CONNECTED
@@ -211,7 +207,7 @@ def test_a_connected_team_and_never_its_token(client: TestClient, db, monkeypatc
     monkeypatch.setattr(settings, "DISCORD_REMINDERS", True)
     db.rows("discord_connections").append(connection(remind_sprints=False))
 
-    response = client.get(f"/api/projects/{P1}/discord", headers=_as(MEMBER))
+    response = client.get(f"/api/projects/{P1}/discord", headers=header_for(sub=MEMBER))
 
     assert response.status_code == 200
     assert response.json() == {
@@ -257,7 +253,7 @@ def test_a_broken_connection_says_so(client: TestClient, db):
         connection(state="broken", broken_at="2026-10-10T00:00:00+00:00")
     )
 
-    body = client.get(f"/api/projects/{P1}/discord", headers=_as(MEMBER)).json()
+    body = client.get(f"/api/projects/{P1}/discord", headers=header_for(sub=MEMBER)).json()
 
     assert (body["connected"], body["state"]) == (True, "broken")
 
@@ -268,7 +264,7 @@ def test_a_broken_connection_says_so(client: TestClient, db):
 def test_authorize_answers_discords_install_address_with_a_state_for_the_caller(
     client: TestClient, db
 ):
-    response = client.post(f"/api/projects/{P1}/discord/authorize", headers=_as(MEMBER))
+    response = client.post(f"/api/projects/{P1}/discord/authorize", headers=header_for(sub=MEMBER))
 
     assert response.status_code == 200
     url = httpx.URL(response.json()["url"])
@@ -285,10 +281,10 @@ def test_authorize_answers_discords_install_address_with_a_state_for_the_caller(
 def test_authorize_is_limited_per_signed_in_user(client: TestClient, db):
     path = f"/api/projects/{P1}/discord/authorize"
 
-    statuses = [client.post(path, headers=_as(MEMBER)).status_code for _ in range(11)]
+    statuses = [client.post(path, headers=header_for(sub=MEMBER)).status_code for _ in range(11)]
 
     assert statuses == [200] * 10 + [429]
-    assert client.post(path, headers=_as(MEMBER_NULL_ROLE)).status_code == 200
+    assert client.post(path, headers=header_for(sub=MEMBER_NULL_ROLE)).status_code == 200
 
 
 # --------------------------------------------------------- connecting ----
@@ -296,7 +292,7 @@ def test_authorize_is_limited_per_signed_in_user(client: TestClient, db):
 
 def _connect(client: TestClient, user_id: str = MEMBER, **body):
     body = {"code": CODE, "state": _state(user_id), **body}
-    return client.post("/api/discord/connections", json=body, headers=_as(user_id))
+    return client.post("/api/discord/connections", json=body, headers=header_for(sub=user_id))
 
 
 def test_connecting_stores_the_webhook_and_who_connected(client: TestClient, db, discord):
@@ -370,7 +366,7 @@ def test_a_missing_or_absurd_code_is_refused_without_asking_discord(
     client: TestClient, db, discord, body
 ):
     response = client.post(
-        "/api/discord/connections", json={"state": _state(), **body}, headers=_as(MEMBER)
+        "/api/discord/connections", json={"state": _state(), **body}, headers=header_for(sub=MEMBER)
     )
 
     assert response.status_code == 400
@@ -567,7 +563,9 @@ def test_patch_flips_one_toggle_and_leaves_the_others(client: TestClient, db):
     db.rows("discord_connections").append(connection(remind_sprints=False))
 
     response = client.patch(
-        f"/api/projects/{P1}/discord", json={"toggles": {"deadlines": False}}, headers=_as(MEMBER)
+        f"/api/projects/{P1}/discord",
+        json={"toggles": {"deadlines": False}},
+        headers=header_for(sub=MEMBER),
     )
 
     assert response.status_code == 200
@@ -599,7 +597,9 @@ def test_patch_refuses_an_unknown_name_or_a_value_that_is_not_a_boolean(
 ):
     db.rows("discord_connections").append(connection())
 
-    response = client.patch(f"/api/projects/{P1}/discord", json=body, headers=_as(MEMBER))
+    response = client.patch(
+        f"/api/projects/{P1}/discord", json=body, headers=header_for(sub=MEMBER)
+    )
 
     assert response.status_code == 422
     assert db.executes == 0
@@ -609,7 +609,7 @@ def test_patch_with_no_toggle_is_400(client: TestClient, db):
     db.rows("discord_connections").append(connection())
 
     response = client.patch(
-        f"/api/projects/{P1}/discord", json={"toggles": {}}, headers=_as(MEMBER)
+        f"/api/projects/{P1}/discord", json={"toggles": {}}, headers=header_for(sub=MEMBER)
     )
 
     assert response.status_code == 400
@@ -617,7 +617,9 @@ def test_patch_with_no_toggle_is_400(client: TestClient, db):
 
 def test_patch_before_connecting_is_409(client: TestClient, db):
     response = client.patch(
-        f"/api/projects/{P1}/discord", json={"toggles": {"deadlines": False}}, headers=_as(MEMBER)
+        f"/api/projects/{P1}/discord",
+        json={"toggles": {"deadlines": False}},
+        headers=header_for(sub=MEMBER),
     )
 
     assert (response.status_code, response.json()["detail"]) == (409, "Connect Discord first.")
@@ -629,7 +631,7 @@ def test_patch_before_connecting_is_409(client: TestClient, db):
 def test_delete_removes_the_row_and_asks_discord_once(client: TestClient, db, discord):
     db.rows("discord_connections").extend([connection(), connection(P2, channel_id=OTHER_CHANNEL)])
 
-    response = client.delete(f"/api/projects/{P1}/discord", headers=_as(MEMBER))
+    response = client.delete(f"/api/projects/{P1}/discord", headers=header_for(sub=MEMBER))
 
     assert (response.status_code, response.content) == (204, b"")
     assert [r["project_id"] for r in db.rows("discord_connections")] == [P2]
@@ -642,14 +644,14 @@ def test_delete_succeeds_when_discord_does_not_answer(client: TestClient, db, di
     db.rows("discord_connections").append(connection())
     discord.delete = httpx.Response(500)
 
-    response = client.delete(f"/api/projects/{P1}/discord", headers=_as(MEMBER))
+    response = client.delete(f"/api/projects/{P1}/discord", headers=header_for(sub=MEMBER))
 
     assert response.status_code == 204
     assert db.rows("discord_connections") == []
 
 
 def test_delete_when_not_connected_is_204_and_asks_discord_nothing(client: TestClient, db, discord):
-    response = client.delete(f"/api/projects/{P1}/discord", headers=_as(MEMBER))
+    response = client.delete(f"/api/projects/{P1}/discord", headers=header_for(sub=MEMBER))
 
     assert response.status_code == 204
     assert discord.requests == []
@@ -664,7 +666,7 @@ def test_the_test_message_posts_whatever_the_reminders_setting_says(
     db.rows("discord_connections").append(connection())
     assert settings.DISCORD_REMINDERS is False
 
-    response = client.post(f"/api/projects/{P1}/discord/test", headers=_as(MEMBER))
+    response = client.post(f"/api/projects/{P1}/discord/test", headers=header_for(sub=MEMBER))
 
     assert (response.status_code, response.json()) == (200, {"sent": True})
     [post] = discord.made("POST")
@@ -678,7 +680,7 @@ def test_the_test_message_posts_whatever_the_reminders_setting_says(
 
 
 def test_the_test_message_before_connecting_is_409(client: TestClient, db, discord):
-    response = client.post(f"/api/projects/{P1}/discord/test", headers=_as(MEMBER))
+    response = client.post(f"/api/projects/{P1}/discord/test", headers=header_for(sub=MEMBER))
 
     assert (response.status_code, response.json()["detail"]) == (409, "Connect Discord first.")
     assert discord.requests == []
@@ -698,7 +700,7 @@ def test_a_404_from_discord_breaks_the_connection_and_skips_its_queue(
     )
     discord.post = httpx.Response(404, json={"message": "Unknown Webhook", "code": 10015})
 
-    response = client.post(f"/api/projects/{P1}/discord/test", headers=_as(MEMBER))
+    response = client.post(f"/api/projects/{P1}/discord/test", headers=header_for(sub=MEMBER))
 
     assert response.status_code == 409
     assert response.json()["detail"] == (
@@ -718,7 +720,7 @@ def test_a_404_from_discord_breaks_the_connection_and_skips_its_queue(
 def test_a_broken_connection_is_not_posted_to_again(client: TestClient, db, discord):
     db.rows("discord_connections").append(connection(state="broken"))
 
-    response = client.post(f"/api/projects/{P1}/discord/test", headers=_as(MEMBER))
+    response = client.post(f"/api/projects/{P1}/discord/test", headers=header_for(sub=MEMBER))
 
     assert (response.status_code, response.json()["detail"]) == (409, controller.BROKEN)
     assert discord.requests == []
@@ -732,7 +734,7 @@ def test_any_other_failure_of_the_test_message_is_502(client: TestClient, db, di
     db.rows("discord_connections").append(connection())
     discord.post = answer
 
-    response = client.post(f"/api/projects/{P1}/discord/test", headers=_as(MEMBER))
+    response = client.post(f"/api/projects/{P1}/discord/test", headers=header_for(sub=MEMBER))
 
     assert response.status_code == 502
     assert response.json()["detail"] == controller.TEST_FAILED
@@ -743,10 +745,10 @@ def test_the_test_message_is_limited_per_signed_in_user(client: TestClient, db, 
     db.rows("discord_connections").append(connection())
     path = f"/api/projects/{P1}/discord/test"
 
-    statuses = [client.post(path, headers=_as(MEMBER)).status_code for _ in range(11)]
+    statuses = [client.post(path, headers=header_for(sub=MEMBER)).status_code for _ in range(11)]
 
     assert statuses == [200] * 10 + [429]
-    assert client.post(path, headers=_as(MEMBER_NULL_ROLE)).status_code == 200
+    assert client.post(path, headers=header_for(sub=MEMBER_NULL_ROLE)).status_code == 200
 
 
 # ------------------------------------------------- the tables are missing ----

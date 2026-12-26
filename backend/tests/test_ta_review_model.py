@@ -15,6 +15,7 @@ from fastapi import HTTPException
 import app.assignments.controller as assignments
 import app.tas.controller as tas
 from tests.fake_supabase import FakeSupabase
+from tests.scrum_support import profile
 
 INSTR = "instructor-1"
 TA1 = "ta-1"  # assigned TA (main reviewer) of P1
@@ -26,16 +27,6 @@ P1 = "proj-1"  # assigned_ta_id = TA1
 P2 = "proj-2"  # no assigned TA
 
 
-def _profile(uid, first):
-    return {
-        "id": uid,
-        "email": f"{uid}@ucsc.edu",
-        "first_name": first,
-        "last_name": "X",
-        "image_url": None,
-    }
-
-
 @pytest.fixture
 def db(monkeypatch):
     fake = FakeSupabase(
@@ -45,11 +36,11 @@ def db(monkeypatch):
             ("projects", "scrum_master_terms"): ("id", "project_id", True),
         },
         profiles=[
-            _profile(INSTR, "Ina"),
-            _profile(TA1, "Tara"),
-            _profile(TA2, "Tess"),
-            _profile(TA3, "Tom"),
-            _profile(S1, "Sam"),
+            profile(INSTR, "Ina"),
+            profile(TA1, "Tara"),
+            profile(TA2, "Tess"),
+            profile(TA3, "Tom"),
+            profile(S1, "Sam"),
         ],
         classes=[{"id": CLASS, "created_by": INSTR, "review_period_open": False}],
         class_enrollments=[

@@ -1855,8 +1855,7 @@ def get_pending_join_requests(project_id: UUID, reviewer_id: str) -> list:
         raise HTTPException(status_code=500, detail="Failed to fetch join requests")
 
 
-#: Project roles whose members review a project's join requests, compared trimmed and
-#: lowercased to match the web client's ``canReviewJoinRequests``.
+#: Project roles whose members review a project's join requests, compared trimmed and lowercased.
 JOIN_REVIEW_ROLES = frozenset(ELEVATED_ROLES)
 
 
@@ -1878,11 +1877,11 @@ def get_incoming_join_requests(user_id: str, class_id: UUID) -> list:
     Pending **student-initiated** join requests on every project in a class that
     ``user_id`` reviews, replacing one ``GET /{project_id}/join-requests`` per project.
 
-    A project is reviewable when the caller is a member whose role, trimmed and
-    lowercased, is ``owner``, ``product owner`` or ``admin`` (the web client's
-    ``canReviewJoinRequests``). The class instructor also reviews every project
-    nobody on the team can review (no member is left, or none holds one of those
-    roles): they are its only reviewer. No reviewable project gives an empty list.
+    A project is reviewable when the caller is a member whose role, compared trimmed
+    and lowercased, is ``owner``, ``product owner`` or ``admin``. The class instructor
+    also reviews every project nobody on the team can review (no member is left, or
+    none holds one of those roles): they are its only reviewer. No reviewable project
+    gives an empty list.
 
     Each row carries the seven keys :func:`get_pending_join_requests` emits plus
     ``project_id``, ``project_name`` and ``member_count`` (the live member-row count,

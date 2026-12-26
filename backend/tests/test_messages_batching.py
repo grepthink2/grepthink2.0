@@ -474,6 +474,23 @@ def test_a_page_that_ends_at_the_oldest_message_has_no_cursor(conv_db, before, e
     assert conv_db.executes <= 3, _trace(conv_db)
 
 
+def test_a_page_holds_fifty_messages_unless_asked_otherwise(conv_db):
+    # 51 messages in CONV_TEAM: a full page and one older.
+    conv_db.rows("messages").extend(
+        {
+            "id": _mid(i),
+            "conversation_id": CONV_TEAM,
+            "sender_id": S1,
+            "body": f"body {i}",
+            "created_at": f"2026-07-10T00:00:{i:02d}+00:00",
+        }
+        for i in range(5, 51)
+    )
+    page = messages.list_messages(conversation_id=CONV_TEAM, caller_id=S3)
+    assert [m["id"] for m in page["messages"]] == [_mid(i) for i in range(50, 0, -1)]
+    assert page["next_cursor"] == f"2026-07-10T00:00:01+00:00|{_mid(1)}"
+
+
 # ---------------------------------------------------------------- send_message
 
 CONV_CHANNEL, CONV_SOLO = "conv-channel", "conv-solo"

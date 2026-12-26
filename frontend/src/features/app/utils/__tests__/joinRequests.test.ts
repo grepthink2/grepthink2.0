@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { ApiIncomingJoinRequest, ApiProjectJoinRequest } from '@/lib/api';
 import {
   avatarBgFromEmail,
-  canReviewJoinRequests,
   displayNameFromEmail,
   formatAwaitingMeta,
   formatRequestedMeta,
@@ -10,22 +9,6 @@ import {
   initialsFromEmail,
   outgoingRowsFromApi,
 } from '../joinRequests';
-
-describe('canReviewJoinRequests', () => {
-  it('accepts owner, product owner and admin regardless of case and padding', () => {
-    expect(canReviewJoinRequests('owner')).toBe(true);
-    expect(canReviewJoinRequests(' Product Owner ')).toBe(true);
-    expect(canReviewJoinRequests('ADMIN')).toBe(true);
-  });
-
-  it('rejects other roles and missing roles', () => {
-    expect(canReviewJoinRequests('member')).toBe(false);
-    expect(canReviewJoinRequests('scrum master')).toBe(false);
-    expect(canReviewJoinRequests('')).toBe(false);
-    expect(canReviewJoinRequests(null)).toBe(false);
-    expect(canReviewJoinRequests(undefined)).toBe(false);
-  });
-});
 
 describe('email display helpers', () => {
   it('derives initials from the local part', () => {

@@ -17,6 +17,7 @@ from fastapi import HTTPException
 from app.attendance import controller
 from tests.conftest import ISTINYE_INSTITUTION
 from tests.fake_supabase import FakeSupabase
+from tests.scrum_support import profile
 
 INSTR = "instructor-1"
 TA1 = "ta-1"
@@ -33,16 +34,6 @@ TODAY = datetime.date(2026, 10, 5)
 NOW = datetime.datetime(2026, 10, 5, 18, 0, tzinfo=datetime.UTC)
 
 
-def _profile(uid, first):
-    return {
-        "id": uid,
-        "email": f"{uid}@ucsc.edu",
-        "first_name": first,
-        "last_name": "X",
-        "image_url": None,
-    }
-
-
 @pytest.fixture
 def db(monkeypatch):
     """Seed a class in its second week on TODAY, with two projects; TA1 is a class TA assigned
@@ -57,11 +48,11 @@ def db(monkeypatch):
             ("projects", "project_members"): ("id", "project_id", True),
         },
         profiles=[
-            _profile(INSTR, "Ina"),
-            _profile(TA1, "Tara"),
-            _profile(S1, "Sam"),
-            _profile(S2, "Sara"),
-            _profile(S3, "Sid"),
+            profile(INSTR, "Ina"),
+            profile(TA1, "Tara"),
+            profile(S1, "Sam"),
+            profile(S2, "Sara"),
+            profile(S3, "Sid"),
         ],
         classes=[
             {

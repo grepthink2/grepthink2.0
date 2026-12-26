@@ -3,9 +3,8 @@
 Replaces the web client's fan-out of one ``GET /api/projects/{id}/join-requests`` per
 reviewable project. Pins the row shape (the per-project endpoint's seven keys plus
 ``project_id`` / ``project_name`` / ``member_count``), the review scope (owner / product
-owner / admin members, compared trimmed and lowercased like ``canReviewJoinRequests``),
-the ordering, a query budget that does not grow with the number of projects, and the
-route wiring.
+owner / admin members, compared trimmed and lowercased), the ordering, a query budget
+that does not grow with the number of projects, and the route wiring.
 """
 
 from __future__ import annotations
@@ -35,10 +34,6 @@ RELATIONS = {
         False,
     ),
 }
-
-
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
 
 
 def _member(pid, uid, role) -> dict:
@@ -184,7 +179,7 @@ def test_rows_match_the_per_project_endpoint_and_the_projects_list(db):
 
 def test_review_scope_follows_the_callers_project_role(db):
     assert _ids(projects.get_incoming_join_requests(S4, CLASS)) == ["rc1"]
-    # 'Product Owner ' qualifies once trimmed and lowercased, like canReviewJoinRequests.
+    # 'Product Owner ' qualifies: roles are compared trimmed and lowercased.
     assert _ids(projects.get_incoming_join_requests(S1, CLASS)) == ["ra2", "ra1"]
     # Membership decides, not class ownership: INSTR owns PE in a class they did not create.
     assert _ids(projects.get_incoming_join_requests(INSTR, OTHER_CLASS)) == ["re1"]
@@ -227,12 +222,12 @@ def test_the_instructor_also_gets_requests_nobody_on_the_team_can_review(db):
     assert (zeta["project_id"], zeta["project_name"], zeta["member_count"]) == ("proj-f", "Zeta", 0)
     # a student reviews only the teams they hold a reviewing role on
     assert set(_ids(projects.get_incoming_join_requests(S1, CLASS))) == {"ra1", "ra2"}
-    assert db.executes <= 6, _trace(db)  # two queries per call, as before
+    assert db.executes <= 6, db.trace()  # two queries per call, as before
 
 
 def test_query_budget_does_not_grow_with_the_number_of_projects(db):
     projects.get_incoming_join_requests(INSTR, CLASS)
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
 
     for i in range(20):
         pid = f"extra-{i}"
@@ -243,11 +238,11 @@ def test_query_budget_does_not_grow_with_the_number_of_projects(db):
         )
     db.reset_counter()
     assert len(projects.get_incoming_join_requests(INSTR, CLASS)) == 23
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
 
     db.reset_counter()
     assert projects.get_incoming_join_requests(S2, CLASS) == []
-    assert db.executes == 1, _trace(db)  # nothing reviewable: no requests read
+    assert db.executes == 1, db.trace()  # nothing reviewable: no requests read
 
 
 # ------------------------------------------------------------------ view wiring

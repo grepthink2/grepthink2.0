@@ -30,7 +30,7 @@ from pydantic import ValidationError
 
 from app.classes import controller as classes
 from app.classes.models import END_BEFORE_START, CreateClassRequest
-from tests.conftest import make_token
+from tests.conftest import header_for
 from tests.fake_supabase import FakeSupabase
 
 INSTR = "10000000-0000-0000-0000-000000000001"
@@ -313,12 +313,8 @@ def calls(monkeypatch) -> list[tuple]:
     return recorded
 
 
-def _as(user_id: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {make_token(sub=user_id)}"}
-
-
 def test_the_route_hands_the_day_to_the_owner_check(client: TestClient, calls):
-    res = client.patch(ROUTE, headers=_as(INSTR), json={"end_date": "2026-12-04"})
+    res = client.patch(ROUTE, headers=header_for(sub=INSTR), json={"end_date": "2026-12-04"})
     assert res.status_code == 200, res.text
     # The class row itself, not {"message": ..., "class": ...} (STYLE_GUIDE.md, Response Format).
     assert res.json() == {"id": CLASS, "end_date": "2026-12-04"}
@@ -331,7 +327,7 @@ def test_the_route_hands_the_day_to_the_owner_check(client: TestClient, calls):
     ids=["no-body", "no-day-named", "null", "not-a-date"],
 )
 def test_the_route_refuses_a_bad_body_before_the_owner_check(client: TestClient, calls, kwargs):
-    res = client.patch(ROUTE, headers=_as(INSTR), **kwargs)
+    res = client.patch(ROUTE, headers=header_for(sub=INSTR), **kwargs)
     assert res.status_code == 422, res.text
     assert calls == []
 
@@ -349,7 +345,7 @@ def test_the_create_route_refuses_an_end_outside_the_term_before_creating_anythi
     monkeypatch.setattr("app.auth.controller.get_user_role", lambda _uid: "instructor")
     res = client.post(
         "/api/classes",
-        headers=_as(INSTR),
+        headers=header_for(sub=INSTR),
         json={**NEW_CLASS, "start_date": START.isoformat(), "end_date": end},
     )
     assert res.status_code == 422, res.text

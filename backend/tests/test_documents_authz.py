@@ -10,7 +10,6 @@ document's story pickers read, answer the same people.
 from __future__ import annotations
 
 import pytest
-from fastapi import HTTPException
 
 from app.core import authz
 from app.documents import controller
@@ -38,6 +37,7 @@ from tests.documents_support import (
     document,
     documents_db,
     pin_today,
+    refused,
     revisions,
     writes,
 )
@@ -62,12 +62,6 @@ def db(monkeypatch):
     fake.report = add_document(fake, "sprint_report", sprint_id=S2, body=REPORT)
     fake.reset_counter()
     return fake
-
-
-def refused(call) -> tuple[int, str]:
-    with pytest.raises(HTTPException) as e:
-        call()
-    return e.value.status_code, e.value.detail
 
 
 # The routes that read: every one answers members and staff alike.

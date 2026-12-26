@@ -6,7 +6,6 @@ recorded."""
 from __future__ import annotations
 
 import pytest
-from fastapi import HTTPException
 
 from app.core import authz
 from app.documents import controller
@@ -31,6 +30,7 @@ from tests.documents_support import (
     board_tables,
     documents_db,
     pin_today,
+    refused,
     story,
     writes,
 )
@@ -47,12 +47,6 @@ def db(monkeypatch):
     fake = documents_db(monkeypatch, **tables)
     fake.reset_counter()
     return fake
-
-
-def refused(call) -> tuple[int, str]:
-    with pytest.raises(HTTPException) as e:
-        call()
-    return e.value.status_code, e.value.detail
 
 
 def test_every_live_story_in_board_order_with_its_sprint_criteria_and_completion(db):

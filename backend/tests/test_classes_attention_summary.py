@@ -40,10 +40,6 @@ RELATIONS = {
 }
 
 
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
-
 def _profile(uid, *, edu=None):
     return {
         "id": uid,
@@ -178,7 +174,7 @@ def test_summary_matches_what_the_roster_page_counts(db):
 def test_summary_query_count_does_not_grow_with_classes(db):
     classes.get_attention_summary(INSTR)
     first = db.executes
-    assert first <= 5, _trace(db)
+    assert first <= 5, db.trace()
 
     for n in range(5):
         cid = f"extra-{n}"
@@ -188,12 +184,12 @@ def test_summary_query_count_does_not_grow_with_classes(db):
     db.reset_counter()
     summary = classes.get_attention_summary(INSTR)
     assert len(summary["classes"]) == 8
-    assert db.executes == first, _trace(db)
+    assert db.executes == first, db.trace()
 
 
 def test_a_caller_without_classes_gets_an_empty_list(db):
     assert classes.get_attention_summary(NOBODY) == {"classes": []}
-    assert db.executes <= 1, _trace(db)
+    assert db.executes <= 1, db.trace()
 
 
 @patch("app.classes.views.controller.get_attention_summary")

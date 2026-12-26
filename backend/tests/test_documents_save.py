@@ -5,11 +5,9 @@ against its kind, and every story it names must be on the team's board. A final 
 from __future__ import annotations
 
 import pytest
-from fastapi import HTTPException
 from postgrest.exceptions import APIError
 
 from app.documents import controller
-from app.limiter import limiter
 from tests.conftest import header_for
 from tests.documents_support import (
     AFTER_SPRINT_2,
@@ -25,31 +23,21 @@ from tests.documents_support import (
     document,
     documents_db,
     pin_today,
+    refused,
     revisions,
     writes,
 )
 
+pytestmark = pytest.mark.usefixtures("fresh_limits")
+
 HEADERS = header_for("tony@ucsc.edu", sub=UID)
 ITEM = "6a000000-0000-4000-8000-000000000001"
-
-
-@pytest.fixture(autouse=True)
-def _fresh_limits():
-    limiter.reset()
-    yield
-    limiter.reset()
 
 
 @pytest.fixture
 def db(monkeypatch):
     pin_today(monkeypatch, AFTER_SPRINT_2)
     return documents_db(monkeypatch, **board_tables())
-
-
-def refused(call) -> tuple[int, object]:
-    with pytest.raises(HTTPException) as e:
-        call()
-    return e.value.status_code, e.value.detail
 
 
 def report(**changes) -> dict:

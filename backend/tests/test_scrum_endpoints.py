@@ -4,7 +4,6 @@ from datetime import date
 
 import pytest
 
-from app.limiter import limiter
 from app.scrum import controller
 from tests.conftest import header_for
 from tests.scrum_support import PID, UID, scrum_db
@@ -272,13 +271,6 @@ def test_story_update_still_accepts_a_legacy_time_estimate_key(monkeypatch, clie
 
 
 # ── PR refresh and AI drafts are limited per signed-in user, not per address ────────
-
-
-@pytest.fixture
-def fresh_limits():
-    limiter.reset()
-    yield
-    limiter.reset()
 
 
 @pytest.mark.parametrize(

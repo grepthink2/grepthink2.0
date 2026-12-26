@@ -11,64 +11,10 @@ from fastapi import HTTPException
 MSG_ID = "0f8c1a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b"
 
 
-def _msg_id(i: int) -> str:
-    return f"00000000-0000-4000-8000-{i:012d}"
-
-
-def _msgs(n, start=0):
-    return [
-        {
-            "id": _msg_id(i),
-            "sender_id": "alice",
-            "body": f"b{i}",
-            "created_at": f"2026-07-10T00:00:{59 - i:02d}+00:00",
-        }
-        for i in range(start, start + n)
-    ]
-
-
 def _page_query(client):
     """The mocked chain list_messages ends with: order, order, limit, execute."""
     q = client.table.return_value.select.return_value.eq.return_value
     return q.order.return_value.order.return_value.limit
-
-
-@patch("app.messages.controller._require_participant")
-@patch("app.core.db.service_client")
-def test_a_page_with_older_history_returns_a_cursor(client, _auth):
-    """One row more than the page is read; when it comes back, the page has a cursor at its
-    last message, and the extra row is not part of the page."""
-    from app.messages.controller import list_messages
-
-    rows = _msgs(51)
-    _page_query(client).return_value.execute.return_value = MagicMock(data=rows)
-    result = list_messages(conversation_id="c1", caller_id="alice")
-    assert result["messages"] == rows[:50]
-    last = rows[49]
-    assert result["next_cursor"] == f"{last['created_at']}|{last['id']}"
-    _page_query(client).assert_called_once_with(51)
-
-
-@patch("app.messages.controller._require_participant")
-@patch("app.core.db.service_client")
-def test_a_page_that_ends_at_the_oldest_message_has_no_cursor(client, _auth):
-    """Exactly ``limit`` rows and nothing older: no cursor, so no empty page is fetched next."""
-    from app.messages.controller import list_messages
-
-    rows = _msgs(50)
-    _page_query(client).return_value.execute.return_value = MagicMock(data=rows)
-    result = list_messages(conversation_id="c1", caller_id="alice")
-    assert result == {"messages": rows, "next_cursor": None}
-
-
-@patch("app.messages.controller._require_participant")
-@patch("app.core.db.service_client")
-def test_short_page_has_no_cursor(client, _auth):
-    from app.messages.controller import list_messages
-
-    _page_query(client).return_value.execute.return_value = MagicMock(data=_msgs(3))
-    result = list_messages(conversation_id="c1", caller_id="alice")
-    assert result["next_cursor"] is None
 
 
 @pytest.mark.parametrize(

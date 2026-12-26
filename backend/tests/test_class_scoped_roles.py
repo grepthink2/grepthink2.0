@@ -24,7 +24,7 @@ from fastapi.testclient import TestClient
 from app.dependencies import require_instructor
 from app.main import app as fastapi_app
 from app.notifications.controller import ensure_roster_upload_notifications
-from tests.conftest import make_token
+from tests.conftest import header_for
 from tests.fake_supabase import FakeSupabase
 
 OWNER = "0e3c2f9e-0000-4000-8000-000000000001"
@@ -226,10 +226,6 @@ ROUTES = [
 ]
 
 
-def _as(user_id: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {make_token(sub=user_id)}"}
-
-
 #: The id each scope parameter must carry: the class or project the request path names.
 SCOPES = {"class_id": CLASS, "project_id": PROJECT}
 
@@ -248,7 +244,7 @@ def test_a_class_owner_whose_account_is_a_student_reaches_the_owner_check(
         return returns
 
     monkeypatch.setattr(target, controller)
-    res = getattr(client, method)(path, headers=_as(OWNER), **kwargs)
+    res = getattr(client, method)(path, headers=header_for(sub=OWNER), **kwargs)
 
     assert res.status_code == 200, res.text
     [call] = calls
@@ -266,7 +262,7 @@ def test_cancelling_an_invite_with_a_job_id_that_is_not_a_uuid_answers_422(
     # pending_invites.id is a uuid: anything else would only fail in the database, as a 500.
     calls = []
     monkeypatch.setattr(f"{CLASSES}.cancel_invite", lambda *args, **kwargs: calls.append(args))
-    res = client.delete(f"/api/classes/{CLASS}/invites/job-1", headers=_as(OWNER))
+    res = client.delete(f"/api/classes/{CLASS}/invites/job-1", headers=header_for(sub=OWNER))
     assert res.status_code == 422, res.text
     assert calls == []
 
@@ -275,7 +271,7 @@ def test_creating_a_class_still_needs_the_instructor_role(client: TestClient, mo
     monkeypatch.setattr("app.auth.controller.get_user_role", lambda _uid: "student")
     res = client.post(
         "/api/classes",
-        headers=_as(OWNER),
+        headers=header_for(sub=OWNER),
         json={
             "name": "CSE 115A",
             "term": "Fall",
