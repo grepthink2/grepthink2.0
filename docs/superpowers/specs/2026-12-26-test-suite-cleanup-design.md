@@ -248,5 +248,6 @@ Each is left as it is unless the maintainer says otherwise.
 
 **2026-12-26, section 5.4.** A closer count: `_as` is in 4 files and `_fresh_limits` in 3. `_as` and
 `_trace` need no new helper, because `header_for(sub=...)` and `FakeSupabase.trace()` already do the
-same. `_profile` has 18 different versions in 22 files, so only the identical ones merge. The outbox
-`mail` fixture stays in its files, because each one needs its own file's `clock`.
+same. `_profile` has 18 different versions in 22 files, so only the group of four identical ones
+merges. The outbox `mail` fixture stays in its files: a test file would have to import it, and ruff
+then flags every test that takes it as a redefinition (F811).
