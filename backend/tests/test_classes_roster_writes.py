@@ -219,14 +219,22 @@ def test_nothing_happens_without_dropped_students(db):
     assert db.executes <= 2, db.trace()
 
 
-def test_dropped_students_on_no_team_change_nothing(db):
-    # As before, pending join requests are only cleared when someone left a team.
+def test_dropped_students_on_no_team_still_lose_their_pending_requests(db):
     db.rows("project_members")[:] = [
         m for m in db.rows("project_members") if m["user_id"] not in (S2, S3, S5)
     ]
+    db.rows("project_join_requests").append(  # an invitation counts too
+        {**_request("inv-s5-p1", S5, P1, "pending"), "invited_by": S1}
+    )
     assert classes._remove_dropped_roster_students_from_teams(db, CLASS) == 0
-    assert not [q for q in db.queries if q["op"] in WRITE_OPS]
-    assert len(db.rows("project_join_requests")) == 5
+    assert sorted(r["id"] for r in db.rows("project_join_requests")) == [
+        "jr-s1-p2",
+        "jr-s1-p3",
+        "jr-s2-p1",  # not pending
+        "jr-s3-p9",  # another class's project
+    ]
+    assert db.rows("notifications") == []
+    assert [q["table"] for q in db.queries if q["op"] in WRITE_OPS] == ["project_join_requests"]
 
 
 def test_roster_upload_reports_how_many_students_left_teams(db):

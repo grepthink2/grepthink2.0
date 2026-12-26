@@ -1573,14 +1573,16 @@ def _remove_dropped_roster_students_from_teams(client, class_id: str) -> int:
     """Remove registered students marked dropped on the roster from class teams.
 
     Called after a roster CSV upload. Any matched GrepThink profile whose roster
-    row is ``dropped`` is removed from every project in the class. The teammates
+    row is ``dropped`` is removed from every project in the class, and loses their
+    pending join requests and invitations there, on a team or not. The teammates
     who stay on each team get one in-app notification per student who left it;
-    students leaving the same team are not notified about each other.
+    students leaving the same team are not notified about each other. Answers how
+    many memberships were removed.
 
     Round trips, however many students leave: the dropped roster rows and the
-    class's projects with their member ids (concurrently), one membership delete,
-    a recount (one read plus one update per affected project), one notification
-    insert and one join-request delete. It used to be about 6 per removal.
+    class's projects with their member ids (concurrently), one join-request delete,
+    one membership delete, a recount (one read plus one update per affected
+    project) and one notification insert. It used to be about 6 per removal.
     """
     from app.notifications.controller import notify_members_of_dropped_students
     from app.projects.controller import recount_num_members
@@ -1619,6 +1621,12 @@ def _remove_dropped_roster_students_from_teams(client, class_id: str) -> int:
         return 0
 
     project_ids = [p["id"] for p in projects]
+    # Everyone dropped loses their pending requests and invitations, on a team or not.
+    client.table("project_join_requests").delete().in_(
+        "user_id",
+        list(dropped_by_user.keys()),
+    ).in_("project_id", project_ids).eq("request_status", "pending").execute()
+
     members_by_project = {
         str(p["id"]): [
             str(m["user_id"]) for m in (p.get("project_members") or []) if m.get("user_id")
@@ -1660,11 +1668,6 @@ def _remove_dropped_roster_students_from_teams(client, class_id: str) -> int:
             for uid in sorted(leavers)
         )
     notify_members_of_dropped_students(class_id=cid, removals=removals)
-
-    client.table("project_join_requests").delete().in_(
-        "user_id",
-        list(dropped_by_user.keys()),
-    ).in_("project_id", project_ids).eq("request_status", "pending").execute()
 
     if removed:
         logger.info(
