@@ -114,10 +114,6 @@ describe('Checkbox', () => {
     const [input] = cssRules('.gt-check__input');
     expect(input.getPropertyValue('position')).toBe('absolute');
     expect(input.getPropertyValue('opacity')).toBe('0');
-    const [box] = cssRules('.gt-check__box');
-    expect(box.getPropertyValue('border')).toContain('var(--gt-border-control)');
-    const [disabled] = cssRules('.gt-check--disabled');
-    expect(disabled.getPropertyValue('opacity')).toBe('var(--gt-opacity-disabled)');
   });
 
   it('gives each row 44px on phones and drops its transitions under reduced motion', () => {

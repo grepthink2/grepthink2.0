@@ -197,22 +197,6 @@ describe('Input', () => {
     expect(inner.getPropertyValue('min-height')).toBe('42px');
   });
 
-  it('keeps a disabled value readable: a sunken fill and tertiary text, no opacity', () => {
-    render(<Input label="Title" />);
-    const [disabled] = cssRules('.gt-input:disabled');
-    expect(disabled.getPropertyValue('background')).toBe('var(--gt-surface-sunken)');
-    expect(disabled.getPropertyValue('color')).toBe('var(--gt-text-tertiary)');
-    expect(disabled.getPropertyValue('opacity')).toBe('');
-  });
-
-  it('draws its boundary with the control border token', () => {
-    render(<Input label="Title" />);
-    const [base] = cssRules('.gt-input');
-    expect(base.getPropertyValue('border')).toContain('var(--gt-border-control)');
-    const [hover] = cssRules('.gt-input:hover:not(:disabled)');
-    expect(hover.getPropertyValue('border-color')).toBe('var(--gt-border-control-hover)');
-  });
-
   it('drops its transitions under reduced motion', () => {
     render(<Input label="Title" />);
     const [reduced] = cssRules('.gt-input', 'prefers-reduced-motion');

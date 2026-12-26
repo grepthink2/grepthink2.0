@@ -157,19 +157,11 @@ describe('SegmentedControl', () => {
     expect(radio('Cards')).toHaveAttribute('aria-label', 'Cards');
   });
 
-  it('takes the sm size and full width, and stretches on phones', () => {
+  it('takes the sm size and full width, and stretches to 44px options on phones', () => {
     const { rerender } = render(<SegmentedControl ariaLabel="Unit" options={UNITS} value="tasks" size="sm" fullWidth />);
     expect(screen.getByRole('radiogroup')).toHaveClass('gt-segmented--sm', 'gt-segmented--full');
     rerender(<SegmentedControl ariaLabel="Unit" options={UNITS} value="tasks" />);
     expect(screen.getByRole('radiogroup')).not.toHaveClass('gt-segmented--sm');
-    const [md] = cssRules('.gt-segmented--md .gt-segmented__option');
-    expect(md.getPropertyValue('min-height')).toBe('30px');
-    expect(md.getPropertyValue('padding')).toBe('4px 14px');
-    const [sm] = cssRules('.gt-segmented--sm .gt-segmented__option');
-    expect(sm.getPropertyValue('min-height')).toBe('24px');
-    expect(sm.getPropertyValue('padding')).toBe('2px 10px');
-    expect(cssRules('.gt-segmented--full')[0].getPropertyValue('width')).toBe('100%');
-    expect(cssRules('.gt-segmented--full .gt-segmented__option')[0].getPropertyValue('flex')).toBe('1 1 0px');
     // Under 768px every control is full width with 44px options, at either size: each size's own rule
     // (two classes) would outrank a one-class phone rule, so the phone rules name the sizes too.
     expect(cssRules('.gt-segmented__option', 'max-width: 767px').map((s) => s.getPropertyValue('min-height'))).toContain('44px');
@@ -196,25 +188,8 @@ describe('SegmentedControl', () => {
     expect([roled, named, unnamed, wrong]).toHaveLength(4);
   });
 
-  it('ports the track and its options, and sets what the global button rule would', () => {
+  it('rings its focused option, and drops its transition under reduced motion', () => {
     render(<Unit />);
-    const [track] = cssRules('.gt-segmented');
-    expect(track.getPropertyValue('display')).toBe('inline-flex');
-    expect(track.getPropertyValue('background')).toBe('var(--gt-fill-quiet)');
-    expect(track.getPropertyValue('box-sizing')).toBe('border-box');
-    const [option] = cssRules('.gt-segmented__option');
-    expect(option.getPropertyValue('box-sizing')).toBe('border-box');
-    expect(option.getPropertyValue('border-style')).toBe('none');
-    expect(option.getPropertyValue('border-radius')).toBe('5px');
-    expect(option.getPropertyValue('background-color')).toBe('transparent');
-    expect(option.getPropertyValue('font-weight')).toBe('var(--gt-weight-medium)');
-    expect(option.getPropertyValue('transition')).toContain('background-color');
-    // The padding and font size the global rule sets come from the size class, which every control has.
-    expect(cssRules('.gt-segmented--md .gt-segmented__option')[0].getPropertyValue('font-size')).toBe('0.8125rem');
-    const [active] = cssRules('.gt-segmented__option--active');
-    expect(active.getPropertyValue('font-weight')).toBe('var(--gt-weight-semibold)');
-    expect(active.getPropertyValue('background')).toBe('var(--gt-fill-selected)');
-    expect(cssRules('.gt-segmented__option:disabled')[0].getPropertyValue('opacity')).toBe('var(--gt-opacity-disabled)');
     expect(cssRules('.gt-segmented__option:focus-visible')[0].getPropertyValue('box-shadow')).toBe('var(--gt-focus-ring)');
     expect(cssRules('.gt-segmented__option', 'prefers-reduced-motion')[0].getPropertyValue('transition')).toBe('none');
   });

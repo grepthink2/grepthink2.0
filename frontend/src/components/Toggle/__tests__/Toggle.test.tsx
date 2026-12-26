@@ -63,10 +63,8 @@ describe('Toggle', () => {
     expect(screen.getByRole('switch', { name: 'Digest' })).toBeInTheDocument();
   });
 
-  it('draws the off track with the control border, 44px rows on phones, and no slide under reduced motion', () => {
+  it('gives rows 44px on phones, and no slide under reduced motion', () => {
     render(<Toggle label="x" />);
-    const [track] = cssRules('.gt-toggle__track');
-    expect(track.getPropertyValue('background')).toBe('var(--gt-border-control)');
     const [phone] = cssRules('.gt-toggle', 'max-width: 767px');
     expect(phone.getPropertyValue('min-height')).toBe('44px');
     const [reduced] = cssRules('.gt-toggle__thumb', 'prefers-reduced-motion');

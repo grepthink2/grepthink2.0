@@ -261,32 +261,15 @@ describe('StatCard', () => {
     expect(busy).toBeTruthy();
   });
 
-  it('ports the stat card block, and sets what the global button rule would on the stretched button', () => {
+  it('stretches its button over the card under the ⓘ, rings its focus, and drops its transition under reduced motion', () => {
     render(<StatCard label="Teams" value={8} onClick={() => {}} />);
-    const [root] = cssRules('.gt-stat-card');
-    expect(root.getPropertyValue('box-sizing')).toBe('border-box');
-    expect(root.getPropertyValue('border-radius')).toBe('var(--gt-radius-md)');
-    expect(cssRules('.gt-stat-card__value')[0].getPropertyValue('font-size')).toBe('2rem');
-    const [compact] = cssRules('.gt-stat-card--compact');
-    expect(compact.getPropertyValue('padding')).toBe('14px var(--gt-space-md)');
-    expect(cssRules('.gt-stat-card--compact .gt-stat-card__value')[0].getPropertyValue('font-size')).toBe('var(--gt-text-h2)');
-    expect(cssRules('.gt-stat-card__label')[0].getPropertyValue('text-transform')).toBe('uppercase');
-    const [skeleton] = cssRules('.gt-stat-card__value .gt-skeleton');
-    expect(skeleton.getPropertyValue('width')).toBe('64px');
-    expect(skeleton.getPropertyValue('height')).toBe('22px');
-    expect(cssRules('.gt-stat-card__spark-line')[0].getPropertyValue('stroke')).toBe('var(--gt-chart-context-line)');
     const [hit] = cssRules('.gt-stat-card__hit');
     expect(hit.getPropertyValue('inset')).toBe('0px');
-    expect(hit.getPropertyValue('padding')).toBe('0px');
-    expect(hit.getPropertyValue('border-style')).toBe('none');
-    expect(hit.getPropertyValue('border-radius')).toBe('inherit');
-    expect(hit.getPropertyValue('background-color')).toBe('transparent');
     expect(cssRules('.gt-stat-card__hit:focus-visible')[0].getPropertyValue('box-shadow')).toBe('var(--gt-focus-ring)');
     // The ⓘ sits above the stretched button.
     const [info] = cssRules('.gt-stat-card .gt-infopop');
     expect(info.getPropertyValue('position')).toBe('relative');
     expect(info.getPropertyValue('z-index')).toBe('1');
-    expect(cssRules('.gt-stat-card--blue .gt-stat-card__icon')[0].getPropertyValue('color')).toBe('var(--gt-accent)');
     expect(cssRules('.gt-stat-card--clickable', 'prefers-reduced-motion')[0].getPropertyValue('transition')).toBe('none');
   });
 });

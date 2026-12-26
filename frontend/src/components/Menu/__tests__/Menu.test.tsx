@@ -120,7 +120,7 @@ describe('MenuGroup', () => {
       </Menu>,
     );
 
-  it('is a group named by its visible caps label, holding its radio rows', () => {
+  it('is a group named by its visible label, holding its radio rows', () => {
     schoolMenu();
     const group = screen.getByRole('group', { name: 'School' });
     expect(group).toHaveClass('gt-menu__group');
@@ -129,7 +129,6 @@ describe('MenuGroup', () => {
       'UC Santa Cruz',
     ]);
     expect(within(group).getByText('School')).toHaveClass('gt-menu__heading');
-    expect(cssRules('.gt-menu__heading')[0].getPropertyValue('text-transform')).toBe('uppercase');
   });
 
   it('keeps its rows in the arrow-key path and skips the label', async () => {

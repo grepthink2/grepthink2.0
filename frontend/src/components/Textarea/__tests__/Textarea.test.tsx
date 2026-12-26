@@ -115,7 +115,5 @@ describe('Textarea', () => {
     render(<Textarea label="Note" />);
     const [reduced] = cssRules('.gt-textarea', 'prefers-reduced-motion');
     expect(reduced.getPropertyValue('transition')).toBe('none');
-    const [base] = cssRules('.gt-textarea');
-    expect(base.getPropertyValue('border')).toContain('var(--gt-border-control)');
   });
 });

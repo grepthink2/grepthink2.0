@@ -292,6 +292,11 @@ team" and TA Review both render `TsrViewer`, and `useTsrAddress` keeps the team 
   a change to a Sass partial: a stylesheet that `@use`s the partial keeps its old CSS. After changing a
   partial, run `npx vitest --clearCache` in `frontend/` before trusting a test that reads styles. CI
   starts from a clean install.
+- A stylesheet test (`cssRules()`) checks what protects usability: phone touch targets, reduced motion,
+  focus rings, what stays visible, reachable or scrollable, which of two rules wins, or a TypeScript
+  constant that matches the sheet. It never restates a look (a colour, border, font or spacing).
+- A new text and background pair goes into `scripts/__tests__/contrast.test.mjs`, which measures the
+  tokens' WCAG contrast in both themes.
 
 ## Checking the signed-in UI locally
 

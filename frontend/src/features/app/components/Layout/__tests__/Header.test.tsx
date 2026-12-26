@@ -409,11 +409,8 @@ describe('Header — the family of controls', () => {
     expect(document.querySelector('img')).toBeNull();
   });
 
-  it('is 36px tall together, and 44px squares together at the header\'s phone breakpoint', () => {
+  it('is 44px squares together at the header\'s phone breakpoint', () => {
     renderAt('/app/home');
-    expect(cssRules('.gt-search-trigger')[0].getPropertyValue('height')).toBe('36px');
-    expect(cssRules('.gt-profile-menu__button')[0].getPropertyValue('height')).toBe('36px');
-    expect(cssRules('.gt-icon-button--md')[0].getPropertyValue('height')).toBe('36px');
     const [phone] = cssRules('.gt-header-actions .gt-notifications-bell__button', 'max-width: 768px');
     for (const property of ['width', 'height', 'min-width', 'min-height']) expect(phone.getPropertyValue(property)).toBe('44px');
     expect(cssRules('.gt-header-actions .gt-search-trigger', 'max-width: 768px')).toEqual([phone]);

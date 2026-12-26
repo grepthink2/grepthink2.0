@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { School } from '@/lib/classContext';
 import { APP_VERSION } from '@features/releases/version';
-import { cssRules } from '@/test/cssRules';
 import { SEEN_KEY } from '@features/releases/seenStore';
 
 const UCSC: School = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc' };
@@ -147,13 +146,9 @@ describe('ProfileMenu: View profile', () => {
 });
 
 describe('ProfileMenu: the button', () => {
-  it('is one of the header family: 36px, the 18px user icon, grey while open', async () => {
+  it('draws the 18px user icon of the header family', () => {
     renderAt();
     expect(trigger().querySelector('.gt-profile-menu__icon svg')).toHaveAttribute('width', '18');
-    expect(cssRules('.gt-profile-menu__button')[0].getPropertyValue('height')).toBe('36px');
-    const [open] = cssRules('.gt-profile-menu__button[aria-expanded=true]');
-    // The bell's raised hover: the canvas grey in light, a lighter step in dark.
-    expect(open.getPropertyValue('background')).toBe('var(--gt-surface-raised-hover)');
   });
 });
 

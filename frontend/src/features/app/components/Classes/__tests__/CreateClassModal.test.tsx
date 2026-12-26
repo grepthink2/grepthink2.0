@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiInstitution } from '@/lib/api';
-import { cssRules } from '@/test/cssRules';
 
 const UCSC: ApiInstitution = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc', email_domains: ['ucsc.edu'] };
 const ISTINYE: ApiInstitution = { id: 'ist', name: 'İstinye University', slug: 'istinye', email_domains: ['istinye.edu.tr'] };
@@ -82,15 +81,6 @@ beforeEach(() => {
   // Ten weeks and four days on: room for the five two-week sprints the form starts with, which end on Dec 6.
   picks.end = '2026-12-11';
   picks.sprints = '';
-});
-
-describe('CreateClassModal — date labels', () => {
-  it('gives the term dates\' labels the look of the labels beside them', () => {
-    const [label] = cssRules('.create-class-modal .gt-field__label');
-    expect(label.getPropertyValue('font-size')).toBe('14px');
-    expect(label.getPropertyValue('font-weight')).toBe('600');
-    expect(label.getPropertyValue('color')).toBe('var(--gt-text-primary)');
-  });
 });
 
 describe('CreateClassModal — school', () => {
