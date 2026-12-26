@@ -19,7 +19,7 @@ from postgrest.types import ReturnMethod
 
 from app.config import settings
 from app.core.db import get_client
-from app.core.errors import DatabaseError, DatabaseUnavailableError
+from app.core.errors import DatabaseError
 from app.emails import render_email
 from app.notifications import controller as notifications
 from app.outbox import controller as outbox
@@ -35,7 +35,7 @@ from app.utils.email_transport import (
     reference_id_for,
 )
 from tests.fake_supabase import FakeSupabase
-from tests.outbox_support import NOW, START, Clock, Mailbox, claim_function
+from tests.outbox_support import NOW, START, Clock, Mailbox, claim_function, outage
 
 INSTRUCTOR = "11111111-2222-4333-8444-555555555555"
 STUDENT = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
@@ -146,15 +146,6 @@ class TextBodyDb(FakeSupabase):
 
             query.execute = text_body
         return query
-
-
-def outage(operation, target):
-    return DatabaseUnavailableError(
-        operation=operation,
-        target=target,
-        pg_code="57014",
-        pg_message="canceling statement due to statement timeout",
-    )
 
 
 def denied(operation, target):

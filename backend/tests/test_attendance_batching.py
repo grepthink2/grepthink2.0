@@ -38,10 +38,6 @@ TODAY = datetime.date(2026, 10, 5)
 NOW = datetime.datetime(2026, 10, 5, 18, 0, tzinfo=datetime.UTC)
 
 
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
-
 @pytest.fixture
 def db(monkeypatch):
     """A class seeded with two meetings a week (the cadence is per class,
@@ -136,7 +132,7 @@ def test_mark_all_present_is_one_bulk_upsert(db):
     ops = [q["op"] for q in db.queries]
     assert ops.count("upsert") == 1 and "update" not in ops
     # project+class, members, meeting lookup, meeting create, upsert
-    assert db.executes <= 5, _trace(db)
+    assert db.executes <= 5, db.trace()
 
 
 def test_mark_all_present_overwrites_existing_marks_without_duplicates(db):
@@ -151,10 +147,10 @@ def test_mark_all_present_overwrites_existing_marks_without_duplicates(db):
 def test_upsert_attendance_budget(db):
     record = controller.upsert_attendance(P1, TA1, S2, 3, "late")
     assert record["status"] == "late" and record["user_id"] == S2
-    assert db.executes <= 5, _trace(db)
+    assert db.executes <= 5, db.trace()
     db.reset_counter()
     controller.upsert_attendance(P1, TA1, S1, 3, "present")
-    assert db.executes <= 4, _trace(db)  # the meeting slot exists now
+    assert db.executes <= 4, db.trace()  # the meeting slot exists now
 
 
 def test_invalid_attendance_writes_nothing(db):
@@ -176,7 +172,7 @@ def test_editor_check_uses_the_embedded_class_row(db):
     with pytest.raises(HTTPException) as exc:
         controller.mark_all_present(P2, TA1, 3)
     assert exc.value.status_code == 403
-    assert db.executes == 1, _trace(db)  # no separate classes read for the instructor check
+    assert db.executes == 1, db.trace()  # no separate classes read for the instructor check
 
 
 # ---------------------------------------------------------------- schedule
@@ -208,7 +204,7 @@ def test_schedule_for_instructor_is_bounded_and_marks_viewer_status_none(db):
     assert teams[P2]["assigned_ta"] is None and teams[P2]["meeting_id"] is None
     assert teams[P1]["viewer_status"] is None and teams[P2]["viewer_status"] is None
     assert sched["meeting_in_week"] == 1 and sched["total_meetings"] == 20
-    assert db.executes <= 6, _trace(db)
+    assert db.executes <= 6, db.trace()
 
 
 def test_schedule_auto_meeting_pick_reads_meetings_once(db):
@@ -216,8 +212,8 @@ def test_schedule_auto_meeting_pick_reads_meetings_once(db):
     _seed_meeting(db, P1, 2, "friday", "15:00:00")
     sched = controller.get_ta_schedule(CLASS, INSTR, week_number=3, scope="all")
     assert sched["meeting_in_week"] == 1  # Monday 11:00 at the school: Tuesday's M1 comes next
-    assert sum(1 for q in db.queries if q["table"] == "meetings") == 1, _trace(db)
-    assert db.executes <= 6, _trace(db)
+    assert sum(1 for q in db.queries if q["table"] == "meetings") == 1, db.trace()
+    assert db.executes <= 6, db.trace()
 
 
 def test_my_team_schedule_carries_the_viewers_own_status(db):
@@ -237,7 +233,7 @@ def test_my_team_schedule_carries_the_viewers_own_status(db):
         P1: "late",
         P2: "unmarked",
     }
-    assert db.executes <= 6, _trace(db)
+    assert db.executes <= 6, db.trace()
 
 
 def test_an_unknown_scope_is_400_and_mine_lists_the_tas_own_teams(db):
@@ -274,12 +270,12 @@ def test_team_attendance_budget_and_visibility(db):
         (S1, "unmarked"),
         (S2, "absent"),
     ]
-    assert db.executes <= 5, _trace(db)
+    assert db.executes <= 5, db.trace()
 
     db.reset_counter()
     own = controller.get_team_attendance(P1, S2, 3, 1)
     assert [(e["person_id"], e["status"]) for e in own["entries"]] == [(S2, "absent")]
-    assert db.executes <= 5, _trace(db)
+    assert db.executes <= 5, db.trace()
 
 
 # ------------------------------------------------------ TA roster + metadata
@@ -294,20 +290,20 @@ def test_list_class_tas_budget(db):
         "image_url": None,
         "is_ta": True,
     }
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
 
 
 def test_assign_ta_and_meeting_edit_skip_the_extra_class_read(db):
     controller.assign_project_ta(P2, INSTR, TA1)
     assert next(p for p in db.rows("projects") if p["id"] == P2)["assigned_ta_id"] == TA1
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
 
     db.reset_counter()
     out = controller.upsert_meeting(
         P1, TA1, meeting_in_week=2, meeting_day="friday", meeting_time="3:00 PM"
     )
     assert (out["meeting_day"], out["meeting_time"]) == ("friday", "3:00 PM")
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
 
 # -------------------------------------------------------------- time helpers

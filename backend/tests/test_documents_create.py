@@ -5,10 +5,8 @@ does not serve yet."""
 from __future__ import annotations
 
 import pytest
-from fastapi import HTTPException
 
 from app.documents import controller
-from app.limiter import limiter
 from app.scrum.controller import SPRINT_NOT_FOUND
 from tests.conftest import header_for
 from tests.documents_support import (
@@ -25,33 +23,23 @@ from tests.documents_support import (
     board_tables,
     documents_db,
     pin_today,
+    refused,
     revisions,
     story,
     task,
     writes,
 )
 
+pytestmark = pytest.mark.usefixtures("fresh_limits")
+
 URL = f"/api/projects/{PID}/documents"
 HEADERS = header_for("tony@ucsc.edu", sub=UID)
-
-
-@pytest.fixture(autouse=True)
-def _fresh_limits():
-    limiter.reset()
-    yield
-    limiter.reset()
 
 
 @pytest.fixture
 def db(monkeypatch):
     pin_today(monkeypatch, AFTER_SPRINT_2)
     return documents_db(monkeypatch, **board_tables())
-
-
-def refused(call) -> tuple[int, str]:
-    with pytest.raises(HTTPException) as e:
-        call()
-    return e.value.status_code, e.value.detail
 
 
 def test_a_sprint_report_answers_201_with_the_document_as_a_read_shows_it(db, client):

@@ -27,10 +27,6 @@ P1, P2 = "proj-1", "proj-2"
 OLD_CLAIM = "2026-07-20T00:00:00+00:00"
 
 
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
-
 def _ops(db) -> list[str]:
     return [q["op"] for q in db.queries]
 
@@ -126,11 +122,11 @@ def test_final_review_detail_is_bounded(db):
     assert {m["user_id"] for m in out["members"]} == {S1, S2}
     assert out["review_zoom_url"] == "https://zoom.example/room"
     assert out["review_period_open"] is True
-    assert db.executes <= 7, _trace(db)
+    assert db.executes <= 7, db.trace()
 
     db.reset_counter()
     assert tas.get_final_review_detail(INSTR, P1)["viewer_role"] == "instructor"
-    assert db.executes <= 6, _trace(db)  # the instructor needs no enrollment lookup
+    assert db.executes <= 6, db.trace()  # the instructor needs no enrollment lookup
 
 
 def test_save_notes_is_one_upsert_on_the_project_key(db):
@@ -140,7 +136,7 @@ def test_save_notes_is_one_upsert_on_the_project_key(db):
     assert set(out["notes"]) == {"content", "template_version", "updated_by", "updated_at"}
     assert _ops(db).count("upsert") == 1
     assert not any(q["table"] == "final_review_notes" and q["op"] == "select" for q in db.queries)
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
     tas.save_final_review_notes(INSTR, P1, {"project_scope": "v2"}, 2)
     rows = db.rows("final_review_notes")
@@ -157,7 +153,7 @@ def test_self_appointment_is_an_insert_and_a_lost_race_is_409(db, monkeypatch):
     assert out == {"message": "Additional reviewer assigned", "project_id": P2, "user_id": TA3}
     assert [r["user_id"] for r in db.rows("project_review_tas") if r["project_id"] == P2] == [TA3]
     assert "insert" in _ops(db) and "upsert" not in _ops(db)
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
     # Another TA claims P2 between our existence check and our insert.
     db.rows("project_review_tas")[:] = [
@@ -202,7 +198,7 @@ def test_instructor_override_replaces_the_reviewer_with_one_upsert(db):
     assert rows[0]["claimed_at"] != OLD_CLAIM  # a new claim, like the old delete+insert
     ops = _ops(db)
     assert ops.count("upsert") == 1 and "delete" not in ops
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
 
 def test_self_appointment_with_a_closed_window_costs_one_read(db):
@@ -210,7 +206,7 @@ def test_self_appointment_with_a_closed_window_costs_one_read(db):
     with pytest.raises(HTTPException) as exc:
         tas.set_review_ta(TA3, P2)
     assert exc.value.status_code == 403
-    assert db.executes == 1, _trace(db)
+    assert db.executes == 1, db.trace()
 
 
 # ------------------------------------------------------------- small reads
@@ -218,7 +214,7 @@ def test_self_appointment_with_a_closed_window_costs_one_read(db):
 
 def test_project_ta_lists_are_bounded(db):
     assert [t["user_id"] for t in tas.list_project_tas(S1, P1)] == [TA1]
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
 
     db.reset_counter()
     out = tas.list_project_review_tas(S1, P1)
@@ -227,17 +223,17 @@ def test_project_ta_lists_are_bounded(db):
         (TA2, "additional"),
     ]
     assert out["review_period_open"] is True
-    assert db.executes <= 4, _trace(db)
+    assert db.executes <= 4, db.trace()
 
 
 def test_release_is_two_round_trips(db):
     tas.release_review_ta(TA2, P1, TA2)
     assert not [r for r in db.rows("project_review_tas") if r["project_id"] == P1]
-    assert db.executes <= 2, _trace(db)
+    assert db.executes <= 2, db.trace()
 
 
 def test_review_targets_budget(db):
     out = tas.get_ta_review_targets(TA1, CLASS)
     assert [p["id"] for p in out["projects"]] == [P1]
     assert [a["id"] for a in out["assignments"]] == ["a1"]
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()

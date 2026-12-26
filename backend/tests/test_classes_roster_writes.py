@@ -27,10 +27,6 @@ WRITE_OPS = {"insert", "update", "upsert", "delete"}
 UPLOADED = "2026-01-05T00:00:00+00:00"
 
 
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
-
 def _profile(uid: str) -> dict:
     return {
         "id": uid,
@@ -158,7 +154,7 @@ def test_dropped_students_leave_their_teams_and_only_those_who_stay_hear_about_i
     # Counted before anything below touches the fake: roster + projects-with-members reads,
     # one membership delete, a recount read and one update per affected project (2), one
     # notification insert, one request delete.
-    assert db.executes <= 8, _trace(db)
+    assert db.executes <= 8, db.trace()
     assert [q["op"] for q in db.queries if q["table"] == "notifications"] == ["insert"]
     assert [
         q["op"] for q in db.queries if q["table"] == "project_members" and q["op"] in WRITE_OPS
@@ -220,7 +216,7 @@ def test_nothing_happens_without_dropped_students(db):
     ]
     assert classes._remove_dropped_roster_students_from_teams(db, CLASS) == 0
     assert not [q for q in db.queries if q["op"] in WRITE_OPS]
-    assert db.executes <= 2, _trace(db)
+    assert db.executes <= 2, db.trace()
 
 
 def test_dropped_students_on_no_team_change_nothing(db):
@@ -262,7 +258,7 @@ def test_removing_a_student_clears_their_class_state(db):
     # The memberships are deleted without being read first: class, projects, membership
     # delete, recount read + 1 update, join requests, assigned TA, review TAs, enrollment.
     assert [q["op"] for q in db.queries if q["table"] == "project_members"][0] == "delete"
-    assert db.executes <= 10, _trace(db)  # with the delete of any office hours they hosted
+    assert db.executes <= 10, db.trace()  # with the delete of any office hours they hosted
     assert _members(db, P1) == [S3, S4]
     assert _num_members(db, P1) == 2  # recounted from the rows, not decremented from 9
     # the pending request is cancelled; the approved one stays
@@ -277,7 +273,7 @@ def test_removing_a_ta_clears_their_team_assignment_and_review_claims(db):
     assert TA1 not in {e["user_id"] for e in db.rows("class_enrollments")}
     # on no team: no recount; class, projects, delete, requests, TA, reviews, office hours,
     # enrollment
-    assert db.executes <= 8, _trace(db)
+    assert db.executes <= 8, db.trace()
     assert ("office_hours", "delete") in [(q["table"], q["op"]) for q in db.queries]
 
 
@@ -286,7 +282,7 @@ def test_a_student_can_leave_once(db):
     assert out == {"message": "You have left the class", "class_id": CLASS}
     assert _members(db, P1) == [S1, S3]
     assert _num_members(db, P1) == 2
-    assert db.executes <= 10, _trace(db)
+    assert db.executes <= 10, db.trace()
 
     db.reset_counter()
     with pytest.raises(HTTPException) as exc:

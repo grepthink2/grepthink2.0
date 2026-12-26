@@ -22,13 +22,13 @@ from starlette.requests import Request
 
 from app.config import settings
 from app.core.db import get_client
-from app.core.errors import DatabaseError, DatabaseUnavailableError
+from app.core.errors import DatabaseError
 from app.limiter import limiter
 from app.outbox import controller as outbox
 from app.outbox import views, webhooks
 from app.outbox.kinds import KINDS, Kind, Rendered
 from tests.fake_supabase import FakeSupabase
-from tests.outbox_support import NOW, Clock
+from tests.outbox_support import NOW, Clock, outage
 
 URL = "/api/email/webhooks/maileroo"
 SECRET = "maileroo-webhook-secret-for-tests"
@@ -79,15 +79,6 @@ def missing_table(operation, target):
         target=target,
         pg_code="PGRST205",
         pg_message=f"Could not find the table 'public.{target}' in the schema cache",
-    )
-
-
-def outage(operation, target):
-    return DatabaseUnavailableError(
-        operation=operation,
-        target=target,
-        pg_code="57014",
-        pg_message="canceling statement due to statement timeout",
     )
 
 

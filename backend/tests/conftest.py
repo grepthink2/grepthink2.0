@@ -55,6 +55,7 @@ import jwt  # noqa: E402
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.limiter import limiter  # noqa: E402
 from app.main import app  # noqa: E402
 
 TEST_SECRET = os.environ["SUPABASE_JWT_SECRET"]
@@ -108,6 +109,14 @@ def clock(monkeypatch) -> Callable[[datetime], None]:
 @pytest.fixture
 def client() -> TestClient:
     return TestClient(app)
+
+
+@pytest.fixture
+def fresh_limits():
+    """Start and end with every rate limit unspent, for a test whose requests count against one."""
+    limiter.reset()
+    yield
+    limiter.reset()
 
 
 @pytest.fixture

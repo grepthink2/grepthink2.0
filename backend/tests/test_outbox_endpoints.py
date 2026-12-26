@@ -35,7 +35,7 @@ from app.outbox import preferences as prefs
 from app.outbox import views
 from tests.conftest import make_token
 from tests.fake_supabase import FakeSupabase
-from tests.outbox_support import NOW, Clock, Mailbox, claim_function
+from tests.outbox_support import NOW, Clock, Mailbox, claim_function, outage
 
 DISPATCH = "/api/email/dispatch"
 UNSUBSCRIBE = "/api/email/unsubscribe"
@@ -109,15 +109,6 @@ def database_error(pg_code: str):
         )
 
     return make
-
-
-def outage(operation, target):
-    return DatabaseUnavailableError(
-        operation=operation,
-        target=target,
-        pg_code="57014",
-        pg_message="canceling statement due to statement timeout",
-    )
 
 
 def install(monkeypatch, db: FakeSupabase) -> FakeSupabase:

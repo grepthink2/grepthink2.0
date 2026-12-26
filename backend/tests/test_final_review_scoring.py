@@ -23,6 +23,7 @@ from fastapi import HTTPException
 import app.tas.controller as tas
 from tests.conftest import make_token
 from tests.fake_supabase import FakeSupabase
+from tests.scrum_support import profile
 
 INSTR = "instructor-1"
 TA1 = "ta-1"  # Home TA of P1
@@ -35,16 +36,6 @@ CLASS = "class-1"
 P1 = "proj-1"
 
 
-def _profile(uid, first):
-    return {
-        "id": uid,
-        "email": f"{uid}@ucsc.edu",
-        "first_name": first,
-        "last_name": "X",
-        "image_url": None,
-    }
-
-
 @pytest.fixture
 def db(monkeypatch):
     fake = FakeSupabase(
@@ -52,13 +43,13 @@ def db(monkeypatch):
             ("projects", "classes"): ("class_id", "id", False),
         },
         profiles=[
-            _profile(INSTR, "Ina"),
-            _profile(TA1, "Tara"),
-            _profile(TA2, "Tess"),
-            _profile(TA3, "Tom"),
-            _profile(S1, "Sam"),
-            _profile(S2, "Sara"),
-            _profile(S3, "Sid"),
+            profile(INSTR, "Ina"),
+            profile(TA1, "Tara"),
+            profile(TA2, "Tess"),
+            profile(TA3, "Tom"),
+            profile(S1, "Sam"),
+            profile(S2, "Sara"),
+            profile(S3, "Sid"),
         ],
         classes=[
             {

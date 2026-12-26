@@ -36,10 +36,6 @@ RELATIONS = {
 }
 
 
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
-
 def _member(pid, uid, role) -> dict:
     return {"id": f"m-{pid}-{uid}", "project_id": pid, "user_id": uid, "role": role}
 
@@ -226,12 +222,12 @@ def test_the_instructor_also_gets_requests_nobody_on_the_team_can_review(db):
     assert (zeta["project_id"], zeta["project_name"], zeta["member_count"]) == ("proj-f", "Zeta", 0)
     # a student reviews only the teams they hold a reviewing role on
     assert set(_ids(projects.get_incoming_join_requests(S1, CLASS))) == {"ra1", "ra2"}
-    assert db.executes <= 6, _trace(db)  # two queries per call, as before
+    assert db.executes <= 6, db.trace()  # two queries per call, as before
 
 
 def test_query_budget_does_not_grow_with_the_number_of_projects(db):
     projects.get_incoming_join_requests(INSTR, CLASS)
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
 
     for i in range(20):
         pid = f"extra-{i}"
@@ -242,11 +238,11 @@ def test_query_budget_does_not_grow_with_the_number_of_projects(db):
         )
     db.reset_counter()
     assert len(projects.get_incoming_join_requests(INSTR, CLASS)) == 23
-    assert db.executes <= 3, _trace(db)
+    assert db.executes <= 3, db.trace()
 
     db.reset_counter()
     assert projects.get_incoming_join_requests(S2, CLASS) == []
-    assert db.executes == 1, _trace(db)  # nothing reviewable: no requests read
+    assert db.executes == 1, db.trace()  # nothing reviewable: no requests read
 
 
 # ------------------------------------------------------------------ view wiring

@@ -19,8 +19,11 @@ locks, the indexes, the CHECKs, pruning) is the migration's rehearsal's to prove
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from datetime import date
 
+import pytest
+from fastapi import HTTPException
 from postgrest.exceptions import APIError
 
 from app.assignments import deadlines
@@ -489,3 +492,10 @@ WRITES = {"insert", "update", "upsert", "delete", "rpc"}
 def writes(db: DocumentsFake) -> list[dict]:
     """The writes ``db`` saw since its counter was last reset (an rpc counts as one)."""
     return [q for q in db.queries if q["op"] in WRITES]
+
+
+def refused(call: Callable[[], object]) -> tuple[int, str]:
+    """The status and detail ``call`` is refused with. It fails when ``call`` goes through."""
+    with pytest.raises(HTTPException) as e:
+        call()
+    return e.value.status_code, e.value.detail
