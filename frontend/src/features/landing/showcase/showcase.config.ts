@@ -1,8 +1,11 @@
 import arsenalBioLogo from '@assets/showcase/logos/arsenal-bio.svg';
 import brinqaLogo from '@assets/showcase/logos/brinqa.webp';
 import dellTechnologiesLogo from '@assets/showcase/logos/dell-technologies.svg';
+import keysightLogo from '@assets/showcase/logos/keysight.webp';
+import nutanixLogo from '@assets/showcase/logos/nutanix.webp';
 import oxfordInstrumentsLogo from '@assets/showcase/logos/oxford-instruments.webp';
 import seeChangeNowLogo from '@assets/showcase/logos/see-change-now.webp';
+import ucSantaCruzLogo from '@assets/showcase/logos/uc-santa-cruz.webp';
 import attackOfTheLlmsPoster from '@assets/showcase/attack-of-the-llms-poster.webp';
 import attackOfTheLlmsThumb from '@assets/showcase/attack-of-the-llms-thumb.webp';
 import dawlabThumb from '@assets/showcase/dawlab-thumb.webp';
@@ -10,8 +13,16 @@ import dellLcbotPoster from '@assets/showcase/dell-lcbot-poster.webp';
 import dellLcbotThumb from '@assets/showcase/dell-lcbot-thumb.webp';
 import experimentVisualizationToolPoster from '@assets/showcase/experiment-visualization-tool-poster.webp';
 import experimentVisualizationToolThumb from '@assets/showcase/experiment-visualization-tool-thumb.webp';
+import hardwareValidationDashboardPoster from '@assets/showcase/hardware-validation-dashboard-poster.webp';
+import hardwareValidationDashboardThumb from '@assets/showcase/hardware-validation-dashboard-thumb.webp';
 import islandEarthOdysseyPoster from '@assets/showcase/island-earth-odyssey-poster.webp';
 import islandEarthOdysseyThumb from '@assets/showcase/island-earth-odyssey-thumb.webp';
+import keysightAiPluginGenerationPoster from '@assets/showcase/keysight-ai-plugin-generation-poster.webp';
+import keysightAiPluginGenerationThumb from '@assets/showcase/keysight-ai-plugin-generation-thumb.webp';
+import nutanixLogsearchChatbotPoster from '@assets/showcase/nutanix-logsearch-chatbot-poster.webp';
+import nutanixLogsearchChatbotThumb from '@assets/showcase/nutanix-logsearch-chatbot-thumb.webp';
+import ucscPdCrimeVisualizationPoster from '@assets/showcase/ucsc-pd-crime-visualization-poster.webp';
+import ucscPdCrimeVisualizationThumb from '@assets/showcase/ucsc-pd-crime-visualization-thumb.webp';
 import xRayArtifactDetectionPoster from '@assets/showcase/x-ray-artifact-detection-poster.webp';
 import xRayArtifactDetectionThumb from '@assets/showcase/x-ray-artifact-detection-thumb.webp';
 
@@ -20,6 +31,7 @@ import xRayArtifactDetectionThumb from '@assets/showcase/x-ray-artifact-detectio
  * assets/showcase/: <slug>-thumb.webp (800 x 500) and, with a poster, <slug>-poster.webp (1920 wide).
  * A sponsor's logo goes under assets/showcase/logos/: its own SVG where it has one, else a PNG or
  * JPG of at least 900 px wide converted to WebP, from the sponsor's site or its CSSPP page.
+ * Two projects of one sponsor share its logo.
  * Its text comes from the source named above it and from its poster, and claims nothing they do not say.
  */
 
@@ -229,6 +241,144 @@ export const PROJECTS: ShowcaseProject[] = [
       // Where the poster's short link, tinyurl.com/grnctymn, leads.
       { label: 'Play Green City Manager', href: 'https://apileofbacon.itch.io/green-city-manager' },
       { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/island-earth-odyssey/' },
+    ],
+  },
+  // Sources: https://csspp.engineering.ucsc.edu/capstone/ucsc-pd-crime-visualization/ and, for the later
+  // teams and the launch, https://news.ucsc.edu/2025/05/uc-santa-cruz-police-students-collaborate-on-innovative-crime-visualization-dashboard/
+  {
+    slug: 'ucsc-pd-crime-visualization',
+    kind: 'sponsored',
+    institution: 'ucsc',
+    title: 'UCSC PD Crime Visualization',
+    tagline: 'A public dashboard of campus crime data, with charts, trends and maps, for the police and the community.',
+    summary: [
+      "The UC Santa Cruz Police Department's crime tracker was difficult to understand and underutilized by the public. The team set out to build a data analytic tool that helps the department formulate intervention strategies and is easily accessible to students and faculty.",
+      "Records from the department's Records Information Management System (RIMS) reach the team's server only after they have been sanitized. They are classified into offense categories and stored in PostgreSQL. Power BI shows crime frequencies and trends, a Mapbox heat map and an ArcGIS pin map show where they happen, and filters change the date range, location and crime type.",
+      'UC Santa Cruz News reports that the project began in winter quarter 2024 with the first five students listed here, continued through the fall with four more, and was finished by a third group of three by the end of spring 2025.',
+    ],
+    sponsor: 'UC Santa Cruz Police Department',
+    sponsorLogo: ucSantaCruzLogo,
+    term: '2023-24',
+    course: 'CSE 115B/C',
+    outcome: 'From UC Santa Cruz News, May 2025: the dashboard "underwent beta testing and is now live on the UC Santa Cruz Police Department website."',
+    highlight: 'Now live on the UC Santa Cruz Police Department website',
+    team: [
+      'Nicolas Martinez', 'Nicholas Reis', 'Brandon Lau', 'Harsh Jha', 'Jose Patino',
+      'Matthew Dang', 'Kevin Tran', 'Van Ly', 'Taylor Yee',
+      'Soham Rajadhyaksha', 'Jiemas Rubio', 'Mignot Mesele',
+    ],
+    thumbnail: {
+      src: ucscPdCrimeVisualizationThumb,
+      alt: 'The cases dashboard: a pie chart of cases by crime nature, bar and line charts by location and date, and a heat map of campus',
+    },
+    poster: {
+      src: ucscPdCrimeVisualizationPoster,
+      alt: 'Project poster for UCSC PD Crime Visualization, with its data pipeline, the cases and incidents dashboards, a pin map and the key features',
+      pdfUrl: 'https://csspp.engineering.ucsc.edu/files/2024/09/UCSC-PD-Crime-Visualization.pdf',
+    },
+    links: [
+      { label: 'Live dashboard', href: 'https://police.ucsc.edu/crime-prevention/interactive-crime-log-and-map/' },
+      { label: 'UC Santa Cruz News article', href: 'https://news.ucsc.edu/2025/05/uc-santa-cruz-police-students-collaborate-on-innovative-crime-visualization-dashboard/' },
+      { label: 'Project presentation (video)', href: 'https://www.youtube.com/watch?v=h3dwvYMu2Lc' },
+      { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/ucsc-pd-crime-visualization/' },
+    ],
+  },
+  // Source: https://csspp.engineering.ucsc.edu/capstone/keysight-ai-plugin-generation-project/
+  {
+    slug: 'keysight-ai-plugin-generation',
+    kind: 'sponsored',
+    institution: 'ucsc',
+    title: 'Keysight AI Plugin Generation Project',
+    tagline: 'Generates and verifies OpenTAP plugins for a device with two LLMs, so test engineers can focus on testing.',
+    summary: [
+      "Test engineers, who do not necessarily have a software background, spend time learning how to create a new plugin for every device they want to test with OpenTAP, Keysight's open source test automation project.",
+      "The team's tool takes a user's device specifications and creates a plugin in Python or C#. One LLM generates the code and a second verifies it, both drawing on a database of PDF documentation (a RAG approach) to reduce hallucinations. A plugin judged incorrect is generated once more, and is then returned either way, with a description of what is wrong if it still fails.",
+    ],
+    sponsor: 'Keysight Technologies',
+    sponsorLogo: keysightLogo,
+    term: '2023-24',
+    course: 'CSE 115B/C',
+    outcome: 'From the team\'s poster: comparing a developer coding a plugin from scratch with waiting for one to be generated, "we reduced the development time of OpenTap plugins by ~75%."',
+    highlight: 'OpenTAP plugin development time reduced by about 75%',
+    team: ['Madeline Miller', 'Ahmad Joseph', 'Philip Xie', 'Huy Nguyen', 'Shaunveer Gill'],
+    thumbnail: {
+      src: keysightAiPluginGenerationThumb,
+      alt: "The tool's architecture: a form for the device's specifications, a server, and the generated plugin in OpenTAP controlling a power supply",
+    },
+    poster: {
+      src: keysightAiPluginGenerationPoster,
+      alt: 'Project poster for the Keysight AI Plugin Generation Project, with its terminology, the two-LLM approach, the architecture and the results',
+      pdfUrl: 'https://csspp.engineering.ucsc.edu/files/2024/09/Keysight-AI-Plugin-Generation-Project.pdf',
+    },
+    links: [
+      { label: "Keysight's OpenTAP blog post", href: 'https://blog.opentap.io/opentap-in-education-ucsc-students-automate-plugin-creation-using-ai' },
+      { label: 'GitHub repository', href: 'https://github.com/aajoseph-dev/UCSC-Keysight' },
+      { label: 'Demo video', href: 'https://www.youtube.com/watch?v=7ZHQsFYpoeQ' },
+      { label: 'Project presentation (video)', href: 'https://www.youtube.com/watch?v=JtrP1V9KheQ' },
+      { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/keysight-ai-plugin-generation-project/' },
+    ],
+  },
+  // Source: https://csspp.engineering.ucsc.edu/capstone/hardware-validation-dashboard/
+  {
+    slug: 'hardware-validation-dashboard',
+    kind: 'sponsored',
+    institution: 'ucsc',
+    title: 'Hardware Validation Dashboard',
+    tagline: "A dashboard that shows the results of Nutanix's daily regression tests at a glance.",
+    summary: [
+      "Nutanix had to parse through hundreds of separate emails to identify trends in test failures. Each test generated about 2,000 lines of hardware configuration data in JSON, and the structure of that data wasn't consistent.",
+      "The team wrote a recursive JSON parser, a loader generic enough to handle over two years' worth of semi-structured data, and a dashboard that shows a test's results over a timespan, with a link to all of the information in a cleaner format.",
+    ],
+    sponsor: 'Nutanix',
+    sponsorLogo: nutanixLogo,
+    term: '2023-24',
+    course: 'CSE 115B/C',
+    outcome: 'From the team\'s poster: "The dashboard has been deployed with Nutanix," and the loader has ingested the prior test result data.',
+    highlight: 'Deployed with Nutanix to centralize test result data',
+    team: ['Ankur Ahir', 'Jonathan Michel', 'Matthew Polis', 'Mathew Raju', 'Rehan Ali'],
+    thumbnail: {
+      src: hardwareValidationDashboardThumb,
+      alt: "The main dashboard's table view: a group of hard drive tests, each row with its status, system, start time and runtime",
+    },
+    poster: {
+      src: hardwareValidationDashboardPoster,
+      alt: 'Project poster for the Hardware Validation Dashboard, with the JSON the team started from, the main dashboard, the architecture and the results',
+      pdfUrl: 'https://csspp.engineering.ucsc.edu/files/2024/09/Hardware-Validation-Dashboard.pdf',
+    },
+    links: [
+      { label: 'Project presentation (video)', href: 'https://www.youtube.com/watch?v=1vEvf84XTgw' },
+      { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/hardware-validation-dashboard/' },
+    ],
+  },
+  // Source: https://csspp.engineering.ucsc.edu/capstone/logsearch-chatbot-nutanix-inc/
+  {
+    slug: 'nutanix-logsearch-chatbot',
+    kind: 'sponsored',
+    institution: 'ucsc',
+    title: 'LogSearch Chatbot',
+    tagline: 'A chatbot that turns plain-English questions about test logs into DSL queries for Nutanix engineers.',
+    summary: [
+      "Nutanix's testing has produced over 10 TB of data across multiple test suites, and many employees don't know how to query the database to get the information they need.",
+      "The team's chatbot breaks a question into tasks and runs through a workflow that queries the database, returning the results as JSON, tables or raw text. The team fine-tuned lightweight LLMs on more than 1,000 synthetic pairs of questions and DSL queries, connected them with LangChain, and built the interface with React, FastAPI and Okta authentication.",
+    ],
+    sponsor: 'Nutanix',
+    sponsorLogo: nutanixLogo,
+    term: '2024-25',
+    course: 'CSE 115B/C',
+    outcome: 'The DSL model reached 85% accuracy on a Nutanix question test set.',
+    highlight: '85% accuracy on a Nutanix question test set',
+    team: ['Anusha Rapuru', 'Daniel Phelps', 'Ethan Wong', 'Justin Chung', 'Rajat Maheshwari', 'Vaishnavi Jaligama'],
+    thumbnail: {
+      src: nutanixLogsearchChatbotThumb,
+      alt: "The chatbot's workflow: a question is split into query and contextual tasks, each answered by a model, until the task list is done",
+    },
+    poster: {
+      src: nutanixLogsearchChatbotPoster,
+      alt: 'Project poster for the Nutanix LogSearch Chatbot, with the problem, the approach, the workflow diagram and a chart of model accuracy',
+      pdfUrl: 'https://drive.google.com/file/d/16v54DSGFRgHX6RTy7YQDxic2Pz9nuwoX/view',
+    },
+    links: [
+      { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/logsearch-chatbot-nutanix-inc/' },
     ],
   },
   // Source: https://github.com/omrynskyi/DAWLab (README)
