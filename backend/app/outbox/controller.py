@@ -40,10 +40,6 @@ of losing them. A kind's own table is another matter: when its ``refresh`` fails
 reason but an outage, only that row waits, like a temporary failure, and after ``MAX_ATTEMPTS``
 it is given up on.
 
-Before ``2026-09-30_email_outbox.sql`` is applied there is no table and no claim function:
-``enqueue`` raises ``OutboxUnavailable`` so the caller can ``deliver_now`` (send directly, as
-before the outbox), and ``dispatch_tick`` reports ``unavailable``.
-
 Logs name the kind, the row id, the attempt and the error, never a subject or a body: those
 carry names. A delivery error is logged by its type and the provider's code (``_error_kind``),
 not its text: the provider's reply usually quotes the recipient's address. The row's
@@ -62,14 +58,13 @@ from typing import Any
 
 from postgrest.types import CountMethod, ReturnMethod
 
-from app.core.db import MISSING_TABLE_CODES, get_client
+from app.core.db import get_client
 from app.core.errors import DatabaseError, DatabaseUnavailableError
 from app.notifications import controller as notifications
 from app.outbox import preferences
 from app.outbox.kinds import Kind, RenderContext, Skip, Wait, get_kind
 from app.utils import email_transport
 from app.utils.email_transport import (
-    EmailDeliveryError,
     EmailMessage,
     EmailMisconfiguredError,
     PermanentEmailError,
@@ -94,8 +89,6 @@ CLAIM_BATCH = 10
 PAUSE_SECONDS = 300
 #: The soonest a row a kind's ``refresh`` holds back (``Wait``) is due again.
 WAIT_AT_LEAST_SECONDS = 60
-#: The table (PGRST205/42P01) or the claim function (PGRST202/42883) does not exist yet.
-OUTBOX_MISSING_CODES = MISSING_TABLE_CODES | {"PGRST202", "42883"}
 
 #: Row ids per update when rows are put back (the ids travel in the query string).
 _IDS_PER_UPDATE = 100
@@ -119,10 +112,6 @@ _REFUSED = "refused"
 _REFUSALS_WORTH_AN_ERROR = 3
 #: The ``dispatch_tick`` counter each row outcome adds to.
 _COUNTED_AS = {"sent": "sent", "queued": "retried", "failed": "failed", "skipped": "skipped"}
-
-
-class OutboxUnavailable(Exception):
-    """The outbox table/function is not there yet (pre-migration)."""
 
 
 def _now() -> datetime:
@@ -201,11 +190,8 @@ def enqueue(
     Nothing to insert makes no request.
 
     The requests are not one transaction: when a later one fails, the rows of the earlier ones
-    stay queued (owned ones go to the dispatcher once their lease runs out).
-
-    Raises:
-        OutboxUnavailable: the table does not exist yet (send with ``deliver_now`` instead).
-        DatabaseError: any other failure.
+    stay queued (owned ones go to the dispatcher once their lease runs out). The failure is
+    raised as the ``DatabaseError`` it is.
     """
     unique: list[OutboxRow] = []
     keys: set[str] = set()
@@ -221,23 +207,16 @@ def enqueue(
     inserted: list[dict] = []
     for start in range(0, len(unique), _ROWS_PER_INSERT):
         chunk = unique[start : start + _ROWS_PER_INSERT]
-        try:
-            result = (
-                client.table("email_outbox")
-                .upsert(
-                    [row.as_insert(owned=owned, now=now) for row in chunk],
-                    on_conflict="dedupe_key",
-                    ignore_duplicates=True,
-                    returning=returning,
-                )
-                .execute()
+        result = (
+            client.table("email_outbox")
+            .upsert(
+                [row.as_insert(owned=owned, now=now) for row in chunk],
+                on_conflict="dedupe_key",
+                ignore_duplicates=True,
+                returning=returning,
             )
-        except DatabaseError as exc:
-            if exc.pg_code in OUTBOX_MISSING_CODES:
-                # Every invite says this until the migration is applied: not a Sentry event each.
-                logger.warning("email_outbox: table missing, sending directly")
-                raise OutboxUnavailable("email_outbox does not exist yet") from exc
-            raise
+            .execute()
+        )
         if return_rows:
             inserted.extend(result.data or [])
     return inserted
@@ -290,18 +269,18 @@ def dispatch_tick(*, budget_seconds: float) -> dict[str, int | bool]:
     it claims ``CLAIM_BATCH`` rows at a time while the budget lasts and nothing stops it. The
     sends of a batch start until the budget is spent or until ``SEND_MARGIN_SECONDS`` before the
     batch's lease runs out; its rows not attempted go back unsent. A pause (see the module
-    docstring) stops the run (``paused``). ``unavailable`` when the outbox is not migrated yet.
-    Never raises for a single row; a claim that fails for another reason is raised.
+    docstring) stops the run (``paused``). Never raises for a single row; a claim that fails is
+    raised.
 
     Before any of that, Discord's reminder steps run (``app.discord.tick``), inside a short budget
-    of their own. They do not depend on the outbox: an email producer that stops the run does not
-    stop them, and their failure is logged and stops nothing here.
+    of their own. They do not depend on the outbox, and their failure is logged and stops nothing
+    here.
 
     Returns:
         Counts: ``expanded`` (what the producers queued: invite jobs turned into rows, and the
         reminder and digest rows), ``claimed``, ``sent``, ``retried``, ``failed``, ``skipped``
-        (rows), the flags ``unavailable`` and ``paused``, and Discord's ``discord_planned``
-        (reminders queued) and ``discord_posted`` (messages posted).
+        (rows), the flag ``paused``, and Discord's ``discord_planned`` (reminders queued) and
+        ``discord_posted`` (messages posted).
     """
     deadline = _monotonic() + budget_seconds
     counts: dict[str, int | bool] = {
@@ -311,7 +290,6 @@ def dispatch_tick(*, budget_seconds: float) -> dict[str, int | bool]:
         "retried": 0,
         "failed": 0,
         "skipped": 0,
-        "unavailable": False,
         "paused": False,
         "discord_planned": 0,
         "discord_posted": 0,
@@ -322,9 +300,6 @@ def dispatch_tick(*, budget_seconds: float) -> dict[str, int | bool]:
     for producer in _producers():
         try:
             counts["expanded"] += producer(client, deadline)
-        except OutboxUnavailable:
-            counts["unavailable"] = True
-            return counts
         except DatabaseUnavailableError as err:
             # An outage is no bug, and the in-process loop ticks every few seconds: a warning,
             # so it is not a Sentry event each time. The next tick tries again.
@@ -341,9 +316,6 @@ def dispatch_tick(*, budget_seconds: float) -> dict[str, int | bool]:
     while _monotonic() < deadline:
         claimed_at = _monotonic()  # the lease starts no earlier than the claim does
         rows = _claim(client)
-        if rows is None:
-            counts["unavailable"] = True
-            break
         if not rows:
             break
         counts["claimed"] += len(rows)
@@ -360,52 +332,6 @@ def dispatch_tick(*, budget_seconds: float) -> dict[str, int | bool]:
         _put_back(client, unattempted, due=None)
     _report_refusals(refused)
     return counts
-
-
-def deliver_now(rows: Sequence[OutboxRow]) -> dict[str, str]:
-    """Send ``rows`` directly, for when the outbox does not exist yet (``OutboxUnavailable``).
-
-    Nothing is stored and nothing is retried; no one is notified. Once the transport turns out
-    to be misconfigured the remaining rows are not tried: they would fail the same way.
-
-    Returns:
-        ``{row.id: "sent" | "failed"}``: failed for any delivery error, an unknown kind, or an
-        email that could not be built.
-    """
-    outcomes: dict[str, str] = {}
-    paused = False
-    for row in rows:
-        row_id = str(row.id)
-        if paused:
-            outcomes[row_id] = "failed"
-            continue
-        kind = get_kind(row.kind)
-        if kind is None:
-            logger.error("email_outbox: unknown kind | kind=%s row=%s", row.kind, row_id)
-            outcomes[row_id] = "failed"
-            continue
-        try:
-            email_transport.send(_message(kind, row.as_insert(owned=True, now=_now())))
-        except EmailMisconfiguredError as err:
-            logger.error("email_outbox: transport misconfigured, pausing | error=%s", err)
-            paused = True
-            outcomes[row_id] = "failed"
-        except EmailDeliveryError as err:
-            logger.warning(
-                "email_outbox: direct send failed | kind=%s row=%s error=%s",
-                kind.name,
-                row_id,
-                _error_kind(err),
-            )
-            outcomes[row_id] = "failed"
-        except Exception:
-            logger.exception(
-                "email_outbox: direct send failed unexpectedly | kind=%s row=%s", kind.name, row_id
-            )
-            outcomes[row_id] = "failed"
-        else:
-            outcomes[row_id] = "sent"
-    return outcomes
 
 
 def _discord_steps(client, deadline: float) -> dict[str, int]:
@@ -430,10 +356,10 @@ def _producers() -> tuple[Callable[[Any, float], int], ...]:
     """Jobs that turn scheduled work into outbox rows at the start of each tick.
 
     Each is called with the client and the tick's deadline on the ``_monotonic`` clock, returns
-    how many jobs it turned into rows, and may raise ``OutboxUnavailable``. In order: the
-    scheduled class invites (``app.outbox.invite_jobs``), then the deadline reminders
-    (``app.outbox.reminders``) and the unread message digests (``app.outbox.digests``), each of
-    which does nothing while its setting is off and runs at most every few minutes.
+    how many jobs it turned into rows. In order: the scheduled class invites
+    (``app.outbox.invite_jobs``), then the deadline reminders (``app.outbox.reminders``) and the
+    unread message digests (``app.outbox.digests``), each of which does nothing while its
+    setting is off and runs at most every few minutes.
     """
     # Imported here, not at the top: each of them imports this module.
     from app.outbox import digests, invite_jobs, reminders
@@ -445,21 +371,13 @@ def _producers() -> tuple[Callable[[Any, float], int], ...]:
     )
 
 
-def _claim(client) -> list[dict] | None:
-    """Lease up to ``CLAIM_BATCH`` due rows. ``None`` when the outbox is not migrated yet."""
-    try:
-        result = client.rpc(
-            "claim_email_outbox",
-            {"p_limit": CLAIM_BATCH, "p_lease_seconds": LEASE_SECONDS},
-            operation="write",
-        ).execute()
-    except DatabaseError as exc:
-        if exc.pg_code in OUTBOX_MISSING_CODES:
-            logger.warning(
-                "email_outbox: not migrated yet, nothing dispatched | pg_code=%s", exc.pg_code
-            )
-            return None
-        raise
+def _claim(client) -> list[dict]:
+    """Lease up to ``CLAIM_BATCH`` due rows."""
+    result = client.rpc(
+        "claim_email_outbox",
+        {"p_limit": CLAIM_BATCH, "p_lease_seconds": LEASE_SECONDS},
+        operation="write",
+    ).execute()
     return list(result.data or [])
 
 

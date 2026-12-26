@@ -402,23 +402,6 @@ def test_the_dispatch_run_answers_the_two_discord_counts(db, clock, discord):
     counts = _dispatch()
 
     assert (counts["discord_planned"], counts["discord_posted"]) == (0, 1)
-    assert counts["unavailable"] is False
-
-
-def test_tick_runs_when_an_email_producer_raises_outbox_unavailable(
-    db, clock, discord, monkeypatch
-):
-    def unavailable(client, deadline):
-        raise outbox.OutboxUnavailable
-
-    monkeypatch.setattr(outbox, "_producers", lambda: (unavailable,))
-    db.rows("discord_posts").append(post())
-
-    counts = _dispatch()
-
-    assert counts["unavailable"] is True  # email stops here, as before
-    assert counts["discord_posted"] == 1
-    assert db.rows("discord_posts")[0]["status"] == "sent"
 
 
 def test_tick_runs_when_an_email_producer_fails(db, clock, discord, monkeypatch):

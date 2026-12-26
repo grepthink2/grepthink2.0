@@ -602,7 +602,7 @@ def test_a_rejected_email_with_one_recipient_suppresses_it(client, monkeypatch, 
 
 
 def test_a_rejection_of_the_message_needs_no_suppressions_table(client, monkeypatch, clock):
-    # Nothing is suppressed, so a missing table does not hold the event up.
+    # Nothing is suppressed, so a table that cannot be used does not hold the event up.
     db = install(
         monkeypatch,
         FailingDb(
@@ -754,14 +754,6 @@ def test_a_delivery_without_a_readable_time_is_recorded_as_now(client, db, event
     assert outbox_row(db)["delivered_at"] == NOW.isoformat()
 
 
-def test_a_delivery_before_the_outbox_migration_is_ignored(client, monkeypatch, clock):
-    install(
-        monkeypatch,
-        FailingDb(lambda table, op: table == "email_outbox", missing_table, email_suppressions=[]),
-    )
-    assert post(client, event("delivered")).status_code == 200
-
-
 def test_the_delivery_of_a_copy_does_not_stamp_the_recipients_row(client, db):
     before = dict(outbox_row(db))
     assert post(client, event("delivered", to="ta@ucsc.edu")).status_code == 200
@@ -889,23 +881,6 @@ def test_the_log_names_the_event_and_the_reference_never_the_address_or_the_reas
 # -- what cannot be recorded --------------------------------------------------------------------
 
 
-def test_before_the_outbox_migration_a_bounce_still_suppresses_the_address(
-    client, monkeypatch, clock
-):
-    db = install(
-        monkeypatch,
-        FailingDb(
-            lambda table, op: table == "email_outbox",
-            missing_table,
-            email_suppressions=[],
-            notifications=[],
-        ),
-    )
-    assert post(client, failed()).status_code == 200
-    assert suppressions(db) == {STUDENT: ("bounced", BOUNCE)}
-    assert db.rows("notifications") == []
-
-
 @pytest.mark.parametrize("payload", [failed(), rejected(), event("complained", to=STUDENT)])
 def test_without_the_suppressions_table_the_event_is_refused_so_maileroo_retries(
     client, monkeypatch, clock, payload
@@ -952,8 +927,8 @@ def test_a_bounce_retried_after_a_503_is_recorded_without_a_second_notification(
 
 @pytest.mark.parametrize(
     ("make", "level"),
-    [(outage, logging.WARNING), (denied, logging.ERROR)],
-    ids=["outage", "denied"],
+    [(outage, logging.WARNING), (denied, logging.ERROR), (missing_table, logging.ERROR)],
+    ids=["outage", "denied", "missing-table"],
 )
 def test_an_outbox_that_cannot_be_read_is_a_503(client, monkeypatch, clock, caplog, make, level):
     db = install(

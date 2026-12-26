@@ -109,10 +109,10 @@ The team page's card repeats the Due column, in short, under each toggle: `TOGGL
 
 `outbox.controller.dispatch_tick` calls `discord.tick.run` first, before the email producers and
 inside its own `try`, and adds `discord_planned` (rows inserted or put back) and `discord_posted`
-(messages) to its answer. An email producer that stops the run (`OutboxUnavailable`) does not stop
-Discord's steps, and their failure never stops email. The steps take at most 2 seconds of the run
-(`TICK_SECONDS`), never past the run's own deadline, and are independent of each other: whatever
-stops one is logged and the other still runs.
+(messages) to its answer. Nothing an email producer does stops Discord's steps, and their failure
+never stops email. The steps take at most 2 seconds of the run (`TICK_SECONDS`), never past the
+run's own deadline, and are independent of each other: whatever stops one is logged and the other
+still runs.
 
 1. **Deliver** (`posts.deliver_due`), every tick, first: at most 10 messages (`TICK_POSTS`) in at most
    half of the 2 seconds. With nothing due it is one read; with no time left it reads nothing.

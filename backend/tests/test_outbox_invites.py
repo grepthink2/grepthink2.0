@@ -21,7 +21,6 @@ from app.core.db import get_client
 from app.core.errors import DatabaseError, DatabaseUnavailableError
 from app.outbox import controller as outbox
 from app.outbox import invite_jobs
-from app.utils.email_transport import PermanentEmailError
 from tests.conftest import make_token
 from tests.fake_supabase import FakeSupabase
 from tests.outbox_support import NOW, Clock, Mailbox, claim_function
@@ -217,17 +216,6 @@ def database_error(table: str) -> DatabaseUnavailableError:
         pg_code="57014",
         pg_message="canceling statement due to statement timeout",
     )
-
-
-def missing_outbox(table, query) -> None:
-    """Before ``2026-09-30_email_outbox.sql``: the table is not there."""
-    if table == "email_outbox":
-        raise DatabaseError(
-            operation="write",
-            target=table,
-            pg_code="PGRST205",
-            pg_message="Could not find the table 'public.email_outbox' in the schema cache",
-        )
 
 
 def fail_marking_sent_once(db: HookedDb) -> None:
@@ -1012,67 +1000,6 @@ def test_without_time_left_nothing_is_read(db):
     db.rows("pending_invites").append(job())
     assert expand(seconds=0) == 0
     assert db.executes == 0
-
-
-# -- before the outbox migration ----------------------------------------------------------------
-
-
-@pytest.mark.parametrize("make", [job, custom_job], ids=["standard", "custom"])
-def test_before_the_migration_a_job_is_marked_sent_then_sent_directly(db, mail, make):
-    db.before.append(missing_outbox)
-    db.rows("pending_invites").append(make())
-    marked_when_sent = []
-    mail.before_send = lambda message: marked_when_sent.append(job_of(db)["sent"])
-
-    assert expand() == 1
-
-    assert marked_when_sent == [True, True]  # marked first: nobody else can send it again
-    assert len(mail.sent) == 2
-    assert db.rows("email_outbox") == []
-    # The next tick finds nothing due.
-    assert expand() == 0
-    assert len(mail.sent) == 2
-
-
-def test_before_the_migration_a_standard_job_still_enrolls_and_invites(db, mail):
-    db.before.append(missing_outbox)
-    db.rows("pending_invites").append(job())
-
-    assert expand() == 1
-
-    assert enrolled(db) == {SAM, KIM}
-    assert sorted((m.to, m.subject) for m in mail.sent) == [
-        ("new@ucsc.edu", "Join CSE 115C"),
-        ("sam@gmail.com", "You've been added to CSE 115C"),
-    ]
-
-
-def test_before_the_migration_emails_not_sent_are_logged_without_addresses(db, mail, caplog):
-    db.before.append(missing_outbox)
-    db.rows("pending_invites").append(custom_job())
-    mail.fail("bob@ucsc.edu", PermanentEmailError("bad address"))
-
-    with caplog.at_level(logging.WARNING, logger="app.outbox.invite_jobs"):
-        assert expand() == 1
-
-    assert [m.to for m in mail.sent] == ["ann@ucsc.edu"]
-    [logged] = job_logs(caplog)
-    assert logged.levelno == logging.ERROR
-    assert JOB in logged.getMessage() and "@" not in logged.getMessage()
-
-
-def test_before_the_migration_a_job_taken_meanwhile_is_not_sent(db, mail):
-    db.rows("pending_invites").append(custom_job())
-
-    def taken_then_missing(table, query):
-        if table == "email_outbox":
-            job_of(db)["sent"] = True  # another dispatcher marked it sent first
-        missing_outbox(table, query)
-
-    db.before.append(taken_then_missing)
-
-    assert expand() == 0
-    assert mail.sent == []
 
 
 # -- one tick, end to end -----------------------------------------------------------------------

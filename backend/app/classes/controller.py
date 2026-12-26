@@ -129,8 +129,8 @@ def _email_invites(
     One ``class_invite`` row per email, all inserted in one round trip and leased to the
     calling request, which sends them before it answers, for up to
     ``settings.EMAIL_INLINE_BUDGET_SECONDS``. What that leaves unsent, and what fails for now,
-    the dispatcher retries. Before the outbox migration the emails are sent directly instead
-    (``deliver_now``), as they were before the outbox.
+    the dispatcher retries. When the rows cannot be queued, the failure is raised and this
+    request sends nothing.
 
     Returns, in the order of ``plans``: "sent", "queued", "failed" or "skipped", and ``None`` for
     a plan with nothing to send.
@@ -152,14 +152,10 @@ def _email_invites(
     to_send = [row for row in rows if row is not None]
     if not to_send:
         return [None] * len(plans)
-    try:
-        inserted = outbox.enqueue(client, to_send, owned=True)
-    except outbox.OutboxUnavailable:
-        outcomes = outbox.deliver_now(to_send)
-    else:
-        outcomes = outbox.deliver_owned_rows(
-            client, inserted, budget_seconds=settings.EMAIL_INLINE_BUDGET_SECONDS
-        )
+    inserted = outbox.enqueue(client, to_send, owned=True)
+    outcomes = outbox.deliver_owned_rows(
+        client, inserted, budget_seconds=settings.EMAIL_INLINE_BUDGET_SECONDS
+    )
     # Without a dedupe key every row is inserted; one that somehow was not was never sent.
     return [None if row is None else outcomes.get(row.id, "failed") for row in rows]
 

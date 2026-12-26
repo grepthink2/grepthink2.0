@@ -471,9 +471,8 @@ def test_a_connection_that_drops_twice_while_cancelling_answers_503(monkeypatch)
 
 
 @pytest.mark.parametrize(
-    ("error", "logged"),
+    "error",
     [
-        # Before the outbox migration there are no queued emails to cancel: nothing to say.
         pytest.param(
             DatabaseError(
                 operation="write",
@@ -481,10 +480,8 @@ def test_a_connection_that_drops_twice_while_cancelling_answers_503(monkeypatch)
                 pg_code="PGRST205",
                 pg_message="Could not find the table 'public.email_outbox' in the schema cache",
             ),
-            False,
-            id="no-outbox-yet",
+            id="missing-table",
         ),
-        # Any other failure is logged; the job itself is cancelled either way.
         pytest.param(
             DatabaseUnavailableError(
                 operation="write",
@@ -492,13 +489,12 @@ def test_a_connection_that_drops_twice_while_cancelling_answers_503(monkeypatch)
                 pg_code="57014",
                 pg_message="canceling statement due to statement timeout",
             ),
-            True,
             id="outage",
         ),
     ],
 )
 def test_a_cancel_answers_cancelled_whatever_happens_to_the_queued_emails(
-    monkeypatch, caplog, error, logged
+    monkeypatch, caplog, error
 ):
     fake = _OutboxFails(error, **_world())
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
@@ -506,8 +502,7 @@ def test_a_cancel_answers_cancelled_whatever_happens_to_the_queued_emails(
         assert classes.cancel_invite(CLASS, JOB, INSTR) == {"cancelled": True}
     assert _job(fake)["cancelled"] is True
     errors = [r.getMessage() for r in caplog.records if r.name == "app.outbox.invite_jobs"]
-    assert bool(errors) is logged
-    assert all(JOB in message for message in errors)
+    assert len(errors) == 1 and JOB in errors[0]
 
 
 # -------------------------------------------------------------- class reads

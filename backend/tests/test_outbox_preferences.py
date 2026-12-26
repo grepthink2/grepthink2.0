@@ -1,8 +1,7 @@
 """Email preferences, suppressions and unsubscribe tokens (app.outbox.preferences).
 
-The two tables exist on DEV only until their migration reaches PROD, so every read tolerates a
-missing table (the defaults: every category on, no address suppressed) and only the writes that
-cannot be skipped say so out loud.
+No row means the default: a category is on, an address is not suppressed. A read that fails is
+raised, whatever failed, so an outage never passes for "no row".
 """
 
 from __future__ import annotations
@@ -19,9 +18,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.config import settings
-from app.core.db import MISSING_TABLE_CODES
 from app.core.errors import DatabaseError, DatabaseUnavailableError
-from app.institutions import controller as institutions
 from app.outbox import preferences as prefs
 from tests.fake_supabase import FakeSupabase
 
@@ -92,15 +89,11 @@ def _denied(operation, table):
     )
 
 
-#: Failures that are real problems, not "the migration has not been applied yet".
-OTHER_FAILURES = pytest.mark.parametrize("make", [_outage, _denied], ids=["outage", "denied"])
-MISSING_TABLE = pytest.mark.parametrize("pg_code", sorted(MISSING_TABLE_CODES))
-
-
-def test_missing_table_codes_are_what_postgrest_and_postgres_answer():
-    assert frozenset({"PGRST205", "42P01"}) == MISSING_TABLE_CODES
-    # One definition: the institutions loader uses this very set, not a copy of it.
-    assert institutions._MISSING_TABLE_CODES is MISSING_TABLE_CODES
+FAILURES = pytest.mark.parametrize(
+    "make",
+    [_outage, _denied, _no_table("PGRST205")],
+    ids=["outage", "denied", "missing-table"],
+)
 
 
 # -- reading preferences ---------------------------------------------------------------------
@@ -138,13 +131,8 @@ def test_rows_of_categories_the_code_no_longer_has_are_ignored():
     assert prefs.get_preferences(db, USER) == {"reminders": True, "digests": False}
 
 
-@MISSING_TABLE
-def test_preferences_default_to_on_while_the_table_is_missing(pg_code):
-    assert prefs.get_preferences(_Broken(_no_table(pg_code)), USER) == ALL_ON
-
-
-@OTHER_FAILURES
-def test_preferences_raise_any_other_database_error(make):
+@FAILURES
+def test_preferences_raise_a_database_error(make):
     with pytest.raises(DatabaseError) as caught:
         prefs.get_preferences(_Broken(make), USER)
     assert caught.value.target == "email_preferences"
@@ -268,20 +256,8 @@ def test_no_updates_means_a_read_and_no_write():
     assert [q["op"] for q in db.queries] == ["select"]
 
 
-@MISSING_TABLE
-def test_saving_a_preference_is_a_503_while_the_table_is_missing(pg_code):
-    db = _Broken(_no_table(pg_code))
-    with pytest.raises(HTTPException) as caught:
-        prefs.set_preferences(db, USER, {"reminders": False})
-    assert (caught.value.status_code, caught.value.detail) == (
-        503,
-        "Email preferences are not available yet",
-    )
-
-
-@OTHER_FAILURES
-def test_a_failed_write_is_not_mistaken_for_a_missing_table(make):
-    # Still the DatabaseError it was: the 503 above is a plain HTTPException, not one of these.
+@FAILURES
+def test_a_failed_write_is_raised(make):
     db = _Broken(make, fails=lambda query: query._op == "upsert")
     with pytest.raises(DatabaseError):
         prefs.set_preferences(db, USER, {"reminders": False})
@@ -332,13 +308,8 @@ def test_is_enabled_follows_the_stored_choice_of_that_user_and_category():
     assert db.executes == 3  # one read each
 
 
-@MISSING_TABLE
-def test_is_enabled_is_true_while_the_table_is_missing(pg_code):
-    assert prefs.is_enabled(_Broken(_no_table(pg_code)), USER, "reminders") is True
-
-
-@OTHER_FAILURES
-def test_is_enabled_raises_any_other_database_error(make):
+@FAILURES
+def test_is_enabled_raises_a_database_error(make):
     with pytest.raises(DatabaseError):
         prefs.is_enabled(_Broken(make), USER, "reminders")
 
@@ -397,13 +368,8 @@ def test_disabled_for_reads_100_users_at_a_time():
     assert db.executes == 2
 
 
-@MISSING_TABLE
-def test_disabled_for_is_empty_while_the_table_is_missing(pg_code):
-    assert prefs.disabled_for(_Broken(_no_table(pg_code)), [(USER, "reminders")]) == set()
-
-
-@OTHER_FAILURES
-def test_disabled_for_raises_any_other_database_error(make):
+@FAILURES
+def test_disabled_for_raises_a_database_error(make):
     with pytest.raises(DatabaseError):
         prefs.disabled_for(_Broken(make), [(USER, "reminders")])
 
@@ -488,12 +454,7 @@ def test_an_address_that_was_never_suppressed_has_no_reason():
     assert db.executes == 1
 
 
-@MISSING_TABLE
-def test_nothing_is_suppressed_while_the_table_is_missing(pg_code):
-    assert prefs.suppression_reason(_Broken(_no_table(pg_code)), "ann@example.com") is None
-
-
-@OTHER_FAILURES
+@FAILURES
 def test_a_failed_suppression_lookup_is_raised_not_read_as_clear(make):
     # Reading an outage as "not suppressed" would mail an address that bounced.
     with pytest.raises(DatabaseError) as caught:
@@ -542,17 +503,12 @@ def test_the_reasons_are_the_ones_of_the_tables_check_constraint():
     assert {"bounced", "rejected", "complained"} == prefs.SUPPRESSION_REASONS
 
 
-@MISSING_TABLE
-def test_suppress_fails_loudly_while_the_table_is_missing(pg_code):
+@FAILURES
+def test_suppress_raises_a_database_error(make):
     # The webhook answers 503 so Maileroo retries. Swallowing this would lose the bounce.
     with pytest.raises(DatabaseError) as caught:
-        prefs.suppress(_Broken(_no_table(pg_code)), "ann@example.com", "bounced")
-    assert caught.value.pg_code == pg_code
-
-
-def test_suppress_fails_loudly_during_an_outage():
-    with pytest.raises(DatabaseUnavailableError):
-        prefs.suppress(_Broken(_outage), "ann@example.com", "bounced")
+        prefs.suppress(_Broken(make), "ann@example.com", "bounced")
+    assert caught.value.target == "email_suppressions"
 
 
 # -- unsubscribe tokens ----------------------------------------------------------------------
@@ -896,13 +852,7 @@ def test_a_long_list_is_read_in_chunks_that_fit_in_a_url():
     assert [len(query["filters"][0][2]) for query in db.queries] == [100, 100, 50]
 
 
-@MISSING_TABLE
-def test_no_address_in_a_batch_is_suppressed_while_the_table_is_missing(pg_code):
-    db = _Broken(_no_table(pg_code))
-    assert prefs.suppression_reasons(db, ["ann@example.com", "bob@example.com"]) == {}
-
-
-@OTHER_FAILURES
+@FAILURES
 def test_a_failed_batch_lookup_is_raised_not_read_as_clear(make):
     with pytest.raises(DatabaseError) as caught:
         prefs.suppression_reasons(_Broken(make), ["ann@example.com"])
