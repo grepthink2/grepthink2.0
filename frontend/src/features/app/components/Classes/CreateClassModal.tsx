@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { parseISO } from 'date-fns';
 import { Upload, X } from 'lucide-react';
-import { api, type ApiSprintFrequency } from '@/lib/api';
+import { api, type ApiSkippedRosterRow, type ApiSprintFrequency } from '@/lib/api';
 import { useClass } from '@/lib/classContext';
 import { isExternalTasksUrlRefusal, LINK_REFUSED_BY_API, parseExternalTasksUrl } from '@/lib/externalTasksUrl';
 import { useInstitutionsWithRetry } from '@/lib/institutions';
@@ -25,6 +25,7 @@ import {
   parseSprintCount,
   scheduleEnd,
 } from '@features/app/utils/sprintSchedule';
+import SkippedRosterRows from '@features/app/components/Roster/SkippedRosterRows';
 import './CreateClassModal.scss';
 
 type Term = 'Fall' | 'Winter' | 'Spring' | 'Summer';
@@ -44,6 +45,13 @@ const NOT_A_CSV_FILE = 'Choose a .csv file for the roster';
 interface RosterNotUploaded {
   className: string;
   reason: string;
+}
+
+/** A class that was created with some roster rows left out: what the modal says until it closes. */
+interface RosterRowsSkipped {
+  className: string;
+  added: number;
+  rows: ApiSkippedRosterRow[];
 }
 
 const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) => {
@@ -69,6 +77,8 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
   // Set once the class exists but its roster did not upload. The form is gone then, so the same
   // form can never create the class a second time.
   const [rosterNotUploaded, setRosterNotUploaded] = useState<RosterNotUploaded | null>(null);
+
+  const [rosterRowsSkipped, setRosterRowsSkipped] = useState<RosterRowsSkipped | null>(null);
 
   const navigate = useNavigate();
   // undefined: loading · null: couldn't load (retry asks again) · list
@@ -129,6 +139,7 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
       setIsClosing(false);
       // The next open starts at a new form, not at the class created before.
       setRosterNotUploaded(null);
+      setRosterRowsSkipped(null);
       onClose();
     }, 200); // Match animation duration
   }, [onClose]);
@@ -281,9 +292,11 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     }
 
     let rosterError: string | null = null;
+    let skipped: RosterRowsSkipped | null = null;
     if (roster) {
       try {
-        await api.uploadClassRoster(createdId, roster);
+        const { inserted_count: added, skipped_rows: rows } = await api.uploadClassRoster(createdId, roster);
+        if (rows.length > 0) skipped = { className, added, rows };
       } catch (err) {
         console.error('Failed to upload the roster of a new class:', err);
         rosterError = err instanceof Error && err.message ? err.message : "The roster couldn't be uploaded.";
@@ -293,6 +306,10 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
 
     if (rosterError !== null) {
       setRosterNotUploaded({ className, reason: rosterError });
+      return;
+    }
+    if (skipped) {
+      setRosterRowsSkipped(skipped);
       return;
     }
     closeAndGo('/app/dashboard');
@@ -330,6 +347,30 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
               <p>{rosterNotUploaded.reason}</p>
               <p>Open Roster and choose Upload Roster to add the students from your CSV file.</p>
             </Alert>
+            <div className="create-class-modal__actions">
+              <Button variant="outline" onClick={() => closeAndGo('/app/dashboard')}>
+                Done
+              </Button>
+              <Button onClick={() => closeAndGo('/app/roster')}>Open Roster</Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // The class and its roster are in, less the rows with no email.
+  if (rosterRowsSkipped) {
+    const { className, added, rows } = rosterRowsSkipped;
+    return (
+      <div className={`create-class-modal-backdrop ${isClosing ? 'closing' : ''}`} onClick={handleBackdropClick}>
+        <div className={`create-class-modal ${isClosing ? 'closing' : ''}`}>
+          {header}
+          <div className="create-class-modal__content">
+            <p>
+              {className} was created with {added} {added === 1 ? 'student' : 'students'}.
+            </p>
+            <SkippedRosterRows rows={rows} />
             <div className="create-class-modal__actions">
               <Button variant="outline" onClick={() => closeAndGo('/app/dashboard')}>
                 Done

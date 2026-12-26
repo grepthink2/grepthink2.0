@@ -338,10 +338,17 @@ export interface ApiRosterTimelineStudent {
   dropped_at: string | null;
 }
 
+/** A roster row left out for having no email: its line in the CSV, and the student's name if it has one. */
+export interface ApiSkippedRosterRow {
+  row: number;
+  name: string | null;
+}
+
 export interface ApiRosterUploadResult {
-  message: string;
   inserted_count: number;
   matched_count: number;
+  removed_from_teams: number;
+  skipped_rows: ApiSkippedRosterRow[];
 }
 
 export interface ApiBulkInviteResult {

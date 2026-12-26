@@ -1,11 +1,12 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useClass, useSelectedClassRole } from '@/lib/classContext';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, type ApiSkippedRosterRow } from '@/lib/api';
 import ControlBar from '@features/app/components/Roster/ControlBar';
 import RosterList from '@features/app/components/Roster/RosterList';
 import PieCharts from '@features/app/components/Roster/PieCharts';
 import InviteModal, { type InvitePayload } from '@features/app/components/Roster/InviteModal';
 import AddStudentModal, { type AddStudentPayload } from '@features/app/components/Roster/AddStudentModal';
+import SkippedRosterRows from '@features/app/components/Roster/SkippedRosterRows';
 import RosterTimelineModal from '@features/app/components/Roster/RosterTimelineModal';
 import {
   applyFilter,
@@ -62,6 +63,8 @@ const Roster: React.FC = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
   const [addStudentError, setAddStudentError] = useState<string | null>(null);
   const [timelineOpen, setTimelineOpen] = useState(false);
+  /** What the last upload left out, and the class it was for. Stays until dismissed or the next upload. */
+  const [skipped, setSkipped] = useState<{ classId: string; rows: ApiSkippedRosterRow[] } | null>(null);
   const [unsendJob, setUnsendJob] = useState<UnsendJob | null>(null);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const unsendIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -169,10 +172,12 @@ const Roster: React.FC = () => {
     }
 
     setActionMessage(null);
+    setSkipped(null);
     try {
-      await api.uploadClassRoster(selectedClass.id, file);
+      const { inserted_count: added, skipped_rows: rows } = await api.uploadClassRoster(selectedClass.id, file);
+      setSkipped({ classId: selectedClass.id, rows });
       await reloadRoster(selectedClass.id);
-      showMessage('success', 'Roster uploaded successfully.');
+      showMessage('success', `Roster uploaded: ${added} ${added === 1 ? 'student' : 'students'}.`);
     } catch (err) {
       showMessage('error', err instanceof Error ? err.message : 'Failed to upload roster');
     }
@@ -377,6 +382,9 @@ const Roster: React.FC = () => {
             ×
           </button>
         </div>
+      )}
+      {skipped?.classId === selectedClass.id && (
+        <SkippedRosterRows rows={skipped.rows} onDismiss={() => setSkipped(null)} className="roster__skipped" />
       )}
       <div className="roster__layout">
         <div className="roster__main roster__lists">

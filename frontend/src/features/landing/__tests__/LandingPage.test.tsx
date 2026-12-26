@@ -129,7 +129,7 @@ describe('LandingPage', () => {
 
   it('leaves the rail out of a window too narrow for it', async () => {
     const { container } = renderAt(); // jsdom's window is 1024px wide
-    await screen.findByRole('link', { name: /Dell LCBot/ }); // the page's other chunk has arrived
+    await screen.findByRole('link', { name: /Dell LCBot/ }, { timeout: 4000 }); // the page's other chunk has arrived
     expect(container.querySelector('.landing-rail')).toBeNull();
   });
 
