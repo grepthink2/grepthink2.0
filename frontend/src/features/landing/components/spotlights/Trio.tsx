@@ -52,8 +52,8 @@ interface TrioStageProps extends TrioProps {
 }
 
 /**
- * The shared stage. It arrives once; after that it changes scene in whole steps, and only the scene it shows
- * plays its moments. Decoration: hidden and inert.
+ * The shared stage. It arrives once, fading in where it is while its scenes rise onto it; after that it changes
+ * scene in whole steps, and only the scene it shows plays its moments. Decoration: hidden and inert.
  */
 function TrioStage({ current, still }: TrioStageProps) {
   const [ref, { seen }] = useInView<HTMLDivElement>();
@@ -66,6 +66,7 @@ function TrioStage({ current, still }: TrioStageProps) {
       aria-hidden="true"
       inert
     >
+      <span className="spotlight__sheet" />
       {SCENES.map(({ stageClassName, Scene }, index) => (
         <div
           key={stageClassName}

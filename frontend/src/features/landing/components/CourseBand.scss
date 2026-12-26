@@ -1,12 +1,36 @@
 @use '@styles/index.scss' as *;
 @use '@features/landing/landing-tokens' as *;
 @use './dark-band' as *;
+@use './sheet' as *;
+
+// How far the grounds above and below run into the band's own.
+$edge: clamp(80px, 12vw, 160px);
+$seam: 3px;
 
 .course-band {
-  @include dark-band-surface;
-
-  padding: $mkt-band-pad-y $spacing-lg;
+  position: relative;
+  // The band has no line at either end: the tinted band above it and the white one below it go into its green.
+  padding: calc(#{$mkt-band-pad-y} + #{$edge} * 0.5) $spacing-lg;
+  // The dark ground stops short of both ends, where only the light one is drawn: a band that starts part of the
+  // way through a pixel would otherwise show a dark line there.
+  border-block: $seam solid transparent;
+  background:
+    dark-band-edge($mkt-band-alt-bg, to bottom) top / 100% $edge no-repeat,
+    dark-band-edge($white, to top) bottom / 100% $edge no-repeat,
+    $mkt-closing-tint,
+    $mkt-closing-bg;
+  background-clip: border-box, border-box, padding-box, padding-box;
+  background-origin: border-box;
+  color: $white;
   font-family: $primary-font;
+
+  // Its dots (_sheet.scss): they are on the sheet under the page, and the band passes over them.
+  &__sheet {
+    @include sheet($dark-band-dot, $mkt-closing-dot-size);
+
+    -webkit-mask-image: $mkt-closing-dot-mask;
+    mask-image: $mkt-closing-dot-mask;
+  }
 
   &__inner {
     position: relative;

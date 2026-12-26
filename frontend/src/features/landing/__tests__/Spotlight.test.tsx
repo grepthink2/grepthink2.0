@@ -63,6 +63,37 @@ describe('Spotlight', () => {
     expect(stage).toHaveAttribute('inert');
   });
 
+  it("puts a live stage's dots on a sheet under the page, and none on a preview's", () => {
+    renderBand();
+    const stage = screen.getByTestId('stage-child').parentElement!;
+    expect(stage.firstElementChild).toHaveClass('spotlight__sheet');
+    renderBand({ id: 'later', stage: 'preview', children: <div data-testid="preview-child" /> });
+    expect(screen.getByTestId('preview-child').parentElement?.querySelector('.spotlight__sheet')).toBeNull();
+  });
+
+  it('fixes the sheet to the window past a phone, on a screen, where motion is allowed', () => {
+    renderBand();
+    const sheet = (property: string) =>
+      cssRules('.spotlight__sheet')
+        .map((rule) => rule.getPropertyValue(property))
+        .join('');
+    expect(sheet('position')).toBe('absolute');
+    expect(sheet('pointer-events')).toBe('none');
+    // What cuts the sheet down to the stage: a fixed box is not cut by its holder's overflow.
+    expect(sheet('clip-path')).toBe('inset(0px round 28px)');
+    const [dots] = cssRules('.spotlight__sheet::before');
+    expect(dots.getPropertyValue('position')).toBe('absolute');
+    expect(dots.getPropertyValue('background-image')).toContain('radial-gradient(circle');
+    expect(dots.getPropertyValue('background-size')).toBe('22px 22px');
+    const moving = cssRules('.spotlight__sheet::before', 'prefers-reduced-motion: no-preference');
+    expect(moving).toHaveLength(1);
+    expect(moving[0].getPropertyValue('position')).toBe('fixed');
+    for (const condition of ['screen', 'min-width: 768px']) {
+      expect(cssRules('.spotlight__sheet::before', condition)[0], condition).toBe(moving[0]);
+    }
+    expect(cssRules('.spotlight__stage--live::before')).toHaveLength(0);
+  });
+
   it('renders the staff note and the link when given', () => {
     renderBand({
       aside: { title: 'For TAs and instructors', text: 'Staff detail.' },
@@ -147,8 +178,23 @@ describe('Spotlight stages on tablets and phones', () => {
     }
   });
 
-  it('gives a card no animation of its own', () => {
-    expect(cssRules('.is-seen .stage-card')[0].getPropertyValue('animation')).toBe('');
+  it('floats a card once its section is seen, by translate and rotate, where motion is allowed', () => {
+    const allowed = 'prefers-reduced-motion: no-preference';
+    const [card] = cssRules('.stage-card', allowed);
+    expect(card.getPropertyValue('animation-name')).toBe('stage-card-float');
+    expect(card.getPropertyValue('animation-iteration-count')).toBe('infinite');
+    // Each card in its own time: the first of a stage starts at once, and each one after is further along.
+    expect(card.getPropertyValue('animation-duration')).toContain('var(--reveal-step, 0) * 1.5s');
+    expect(card.getPropertyValue('animation-delay')).toContain('var(--reveal-step, 0) * -2.3s');
+    expect(card.getPropertyValue('animation-play-state')).toBe('paused');
+    expect(cssRules('.is-seen .stage-card', allowed)[0].getPropertyValue('animation-play-state')).toBe('running');
+    expect(cssRules('.stage-card')[0].getPropertyValue('animation-name')).toBe('');
+    const float = Array.from(document.styleSheets)
+      .flatMap((styles) => Array.from(styles.cssRules))
+      .find((rule) => rule instanceof CSSKeyframesRule && rule.name === 'stage-card-float') as CSSKeyframesRule;
+    expect(float.cssText).toContain('translate:');
+    expect(float.cssText).toContain('rotate: calc(var(--tilt, 0deg) + 0.6deg)');
+    expect(float.cssText).not.toContain('transform');
     expect(cssRules('.stage-swap__before')).toHaveLength(0);
   });
 

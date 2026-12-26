@@ -111,24 +111,57 @@ describe('Trio, pinned', () => {
     renderTrio({ current: 0 });
     const [scene] = cssRules('.trio__scene');
     expect(scene.getPropertyValue('opacity')).toBe('0');
-    expect(scene.getPropertyValue('transition')).toBe('opacity var(--gt-dur-fast) linear');
-    expect(scene.getPropertyValue('transform')).toBe('');
+    expect(scene.getPropertyValue('transition')).toMatch(/^opacity var\(--gt-dur-fast\) linear,/);
     const [active] = cssRules('.trio__scene[data-active]');
     expect(active.getPropertyValue('opacity')).toBe('1');
     expect(active.getPropertyValue('transform')).toBe('');
   });
 
-  it("holds a scene's cards still: the stage arrives, and they are on it", () => {
+  it('arrives by fading in where it is, while its scenes rise onto it', () => {
     renderTrio({ current: 0 });
     const [cards] = cssRules('.trio__scene .stage-card');
     expect(cards.getPropertyValue('opacity')).toBe('1');
     expect(cards.getPropertyValue('transform')).toBe('none');
     expect(cards.getPropertyValue('transition')).toBe('none');
     expect(document.querySelector('.trio__stage')).toHaveClass('arrives-last');
-    const [stage] = cssRules('.arrives-last');
-    expect(stage.getPropertyValue('transform')).toContain('var(--gt-travel)');
-    expect(stage.getPropertyValue('transition')).toContain('var(--gt-dur-base) var(--gt-ease-settle)');
+    expect(cssRules('.arrives-last')[0].getPropertyValue('transition')).toContain('var(--gt-dur-base) var(--gt-ease-settle)');
     expect(cssRules('.arrives-last.is-seen')[0].getPropertyValue('opacity')).toBe('1');
+    // The stage holds a sheet of dots fixed to the window, which a transform on the stage would take with it.
+    expect(cssRules('.trio__stage.arrives-last')[0].getPropertyValue('transform')).toBe('none');
+    const [scene] = cssRules('.trio__scene');
+    expect(scene.getPropertyValue('transform')).toBe('translateY(var(--gt-travel))');
+    expect(scene.getPropertyValue('transition')).toContain(
+      'transform var(--gt-dur-base) var(--gt-ease-settle) calc(var(--gt-stagger-base) * 2)',
+    );
+    expect(cssRules('.is-seen > .trio__scene')[0].getPropertyValue('transform')).toBe('none');
+  });
+
+  it('floats only the cards of the scene it shows', () => {
+    renderTrio({ current: 0 });
+    const allowed = 'prefers-reduced-motion: no-preference';
+    expect(cssRules('.stage-card', allowed)[0].getPropertyValue('animation-name')).toBe('stage-card-float');
+    expect(cssRules('.stage-card', allowed)[0].getPropertyValue('animation-play-state')).toBe('paused');
+    expect(cssRules('.is-seen .stage-card', allowed)[0].getPropertyValue('animation-play-state')).toBe('running');
+    expect(cssRules('.trio__scene:not([data-active]) .stage-card')[0].getPropertyValue('animation-play-state')).toBe('paused');
+  });
+
+  it('is a window onto a sheet of dots, which goes the other way from the page while the stage holds', () => {
+    const { container } = renderTrio({ current: 0 });
+    expect(container.querySelectorAll('.trio__stage > .spotlight__sheet')).toHaveLength(1);
+    expect(container.querySelector('.trio__stage')?.firstElementChild).toHaveClass('spotlight__sheet');
+    const timelines = 'animation-timeline: scroll()';
+    const [sheet] = cssRules('.trio--pinned .spotlight__sheet::before', timelines);
+    expect(sheet.getPropertyValue('animation-name')).toBe('trio-sheet-drift');
+    expect(sheet.getPropertyValue('animation-timing-function')).toBe('linear');
+    expect(Number(sheet.getPropertyValue('animation-iteration-count'))).toBeGreaterThan(1);
+    expect(sheet.getPropertyValue('animation-timeline')).toMatch(/^scroll\(root( block)?\)$/);
+    // One step of the grid, with the sheet a step taller so that the window stays covered.
+    expect(sheet.getPropertyValue('top')).toBe('-22px');
+    const drift = Array.from(document.styleSheets)
+      .flatMap((styles) => Array.from(styles.cssRules))
+      .find((rule) => rule instanceof CSSKeyframesRule && rule.name === 'trio-sheet-drift') as CSSKeyframesRule;
+    expect(drift.cssText).toContain('translateY(22px)');
+    expect(cssRules('.trio--pinned .spotlight__sheet::before')).toHaveLength(0);
   });
 
   it('gives each text most of a screen, and holds the stage under the header', () => {

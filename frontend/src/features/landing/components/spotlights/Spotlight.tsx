@@ -112,6 +112,7 @@ const Spotlight: React.FC<SpotlightProps> = ({
             aria-hidden="true"
             inert
           >
+            {stage === 'live' && <span className="spotlight__sheet" />}
             {children}
           </div>
         )}

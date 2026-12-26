@@ -710,3 +710,63 @@ Sample data throughout. One loop of about twelve seconds, then it starts again:
 | A failed check on a pull request, and "Conflicts with main" | Not built. A task's pull request is open, draft, merged or closed | `backend/app/scrum/pr_links.py` |
 | A team's TSR as a graph, with a line's contribution and written answers | Built, for course staff | `frontend/src/features/app/components/TSRS/viewer/TsrGraph.tsx` |
 | A sprint's dates on the board | Built | `frontend/src/features/scrum/utils/sprints.ts` (`sprintDates`) |
+
+## Amendment, 2026-12-26 — the slug's head, the sheet of dots, and softer edges
+
+**State:** asked for by the maintainer on 2026-12-26, after a look at the page of the first amendment. It adds to
+A1, A2 and §6.3, and changes the one sentence of each that it names. Everything else stands.
+
+### B1. The slug's head
+
+Claude Design answered the brief (`handoffs/2026-12-25-slug-scrollbar-claude-design/ANSWER.md`, with every value),
+and the page builds that answer as given. A2's "an empty `.landing-scrollbar__head`, for the head to come" is
+replaced by this.
+
+- The bar is the slug's body. Under each of its two ends is a head: a gold capsule, outlined in the mark's blue,
+  with two eye stalks. The one at the end that leads slides out ahead of the bar as soon as the bar moves, and its
+  stalks unfold; it goes back under when the bar rests. At rest the bar is plain green.
+- How far out is a function of the bar's speed, with no clock of its own: the head is fully out by `150px` a
+  second and the stalks by `300px` a second. The stalks lean back as the speed rises, and sway with the distance
+  the bar has gone, so nothing moves once the reader stops.
+- On a turn the head that led goes in (`--gt-dur-fast`) and then the other comes out (`--gt-dur-base`): `400ms` in
+  all. The head never travels through the body.
+- The pointer on the bar brings the head part of the way out, and a drag all of it. With the pointer in the bar's
+  strip, or the bar held, a faint track shows, to say the strip can be pressed.
+- Reduced motion: nothing comes out as the bar moves. Under the pointer or a drag, a still head fades in.
+- Nothing in the bar's frame loop changed, and the head is in the bar's own chunk.
+
+### B2. The sheet of dots
+
+- The dots of a live stage and of the dark course band are no longer on those boxes. They are on a sheet that
+  lies under the page, fixed to the reader's window, and each box is a window onto it: as the box moves with the
+  page, its dots stay where they are on screen.
+- A live stage is drawn as cut out of the page: its dots run evenly to its edge, which has a hairline and a
+  slight shade inside it. (They used to fade towards the edge.)
+- The pinned stage does not move while its three texts pass, so there the sheet moves instead: down as the page
+  goes up, at about a quarter of the page's speed. This is a scroll-driven animation in CSS, with no script; a
+  browser without scroll timelines shows the dots still while the stage holds.
+- So that the sheet stays the window's, the pinned stage no longer rises as it arrives: it fades in where it is,
+  and its scenes do the rising. This changes §6.3's "the pinned stage rises as one".
+- From `768px`, on a screen, with motion allowed. On phones, on paper and under reduced motion the dots are on
+  their boxes, as before.
+
+### B3. Cards float
+
+- Every card on a stage floats once its section has been seen: up `7px` and back with a turn of `0.6deg`, over
+  six and a half to nine seconds, each card in its own time so that no two move together. On the pinned stage
+  only the cards of the scene shown float.
+- By `translate` and `rotate`, since a card arrives by `transform`. Never under reduced motion.
+
+### B4. The dark band's edges
+
+- The course band has no line at either end. Over the first and last `80px` to `160px` of it, the ground beside it
+  (the tinted band above, the white section below) thins out into the band's green in eased steps, turning toward
+  the band's glow as it goes, so the way between them is green and not grey.
+- The band is that much taller, so its heading and its buttons are on the dark ground as before.
+
+### B5. Weight and checks
+
+- The slug is in the scrollbar's chunk. The sheet, the floats and the edges are CSS in the page's own stylesheet,
+  with two empty elements of markup; the pull request says by how many bytes the first download grew.
+- Checked in headless Chromium only. Not checked: Safari and Firefox (a fixed box cut down by a clip or a mask,
+  scroll timelines, transitions on registered properties), a real wheel or trackpad, a low-density display.
