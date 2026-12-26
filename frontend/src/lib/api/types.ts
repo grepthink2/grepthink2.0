@@ -565,7 +565,7 @@ export interface CreateTsrPayload {
   scrum_master_assessment?: string;
   scrum_master_notes?: string;
   week?: number;
-  assignment_id?: string;
+  assignment_id: string;
 }
 
 export interface ApiTSR {

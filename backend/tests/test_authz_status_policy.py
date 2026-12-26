@@ -362,6 +362,7 @@ def _tsr(project_id: str, **answers: str) -> CreateTSRRequest:
     return CreateTSRRequest(
         evaluatee_id=S1,
         project_id=project_id,
+        assignment_id=A_TSR,
         week=1,
         percent_contribution=50,
         positive_feedback="p",

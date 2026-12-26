@@ -40,7 +40,7 @@ def tsr_scrum_master(
        running); of two, the one that started last.
     2. Else the first term that started after ``opens`` and before ``closes``: a team that got its
        scrum master while the TSR was open.
-    3. With no ``opens`` (no open date, or no assignment), today's holder: the open term that
+    3. With no ``opens`` (an assignment with no open date), today's holder: the open term that
        started last.
     4. Else nobody.
     """
