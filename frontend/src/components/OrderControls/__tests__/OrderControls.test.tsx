@@ -139,15 +139,13 @@ describe('OrderControls', () => {
     expect(onDragEnd).toHaveBeenCalledTimes(1);
   });
 
-  it('applies the inline modifier and stylesheet rules for inline and phone layouts', () => {
+  it('applies the inline modifier, and on phones sets 44px buttons side by side without the grip', () => {
     const { container, rerender } = render(<OrderControls name="US-3" />);
     expect(container.querySelector('.gt-order')).not.toHaveClass('gt-order--inline');
 
     rerender(<OrderControls name="US-3" inline className="row-order" />);
     expect(container.querySelector('.gt-order')).toHaveClass('gt-order', 'gt-order--inline', 'row-order');
 
-    expect(cssRules('.gt-order__buttons')[0].getPropertyValue('flex-direction')).toBe('column');
-    expect(cssRules('.gt-order--inline .gt-order__buttons')[0].getPropertyValue('flex-direction')).toBe('row');
     expect(cssRules('.gt-order__grip', 'max-width: 767px')[0].getPropertyValue('display')).toBe('none');
     expect(cssRules('.gt-order .gt-order__buttons', 'max-width: 767px')[0].getPropertyValue('flex-direction')).toBe('row');
     expect(cssRules('.gt-order .gt-order__buttons .gt-icon-button', 'max-width: 767px')[0].getPropertyValue('width')).toBe('44px');

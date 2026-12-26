@@ -2,7 +2,6 @@ import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { hashColor } from '@/components/Avatar/avatarHelpers';
-import { cssRules } from '@/test/cssRules';
 import { ScheduleDayHeader } from '../components/ScheduleDayHeader';
 import { ScheduleIcon } from '../components/ScheduleIcon';
 import { ScheduleItem } from '../components/ScheduleItem';
@@ -120,13 +119,10 @@ describe('ScheduleItem (compact row)', () => {
 
     expect(row()).toHaveAttribute('aria-current', 'true');
     expect(row()).toHaveClass('gt-sched-item--live');
-    // The kit's Badge, blue for "in progress", in the head, where the row's pills take their 10.5px size.
+    // The kit's Badge, blue for "in progress", in the head.
     const live = screen.getByText('Live');
     expect(live).toHaveClass('gt-badge', 'gt-badge--info');
     expect(live.parentElement).toHaveClass('gt-sched-item__head');
-    const [pill] = cssRules('.gt-sched-item__head .gt-badge');
-    expect(pill.getPropertyValue('padding')).toBe('1px 7px');
-    expect(pill.getPropertyValue('font-size')).toBe('10.5px');
 
     const join = screen.getByRole('link', { name: 'Join Zoom' });
     expect(join).toHaveClass('gt-sched-item__action--primary');

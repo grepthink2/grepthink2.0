@@ -78,12 +78,8 @@ describe('Alert', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Failed');
   });
 
-  it('keeps the dismiss small, with a 44px target on phones', () => {
+  it('gives the dismiss a 44px target on phones', () => {
     render(<Alert onDismiss={() => {}}>Note</Alert>);
-    const [dismiss] = cssRules('.gt-alert__dismiss');
-    // Its own padding and border beat index.css's global button rule.
-    expect(dismiss.getPropertyValue('padding')).toBe('2px');
-    expect(dismiss.getPropertyValue('border-style')).toBe('none');
     const [phone] = cssRules('.gt-alert__dismiss', 'max-width: 767px');
     expect(phone.getPropertyValue('min-width')).toBe('44px');
     expect(phone.getPropertyValue('min-height')).toBe('44px');

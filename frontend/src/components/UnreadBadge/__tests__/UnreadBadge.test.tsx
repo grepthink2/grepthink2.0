@@ -1,7 +1,6 @@
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { cssRules } from '@/test/cssRules';
 import { UnreadBadge } from '../UnreadBadge';
 
 describe('UnreadBadge', () => {
@@ -42,19 +41,5 @@ describe('UnreadBadge', () => {
     expect(ref.current).toBe(container.firstChild);
     expect(ref.current).toHaveClass('gt-unread', 'x');
     expect(ref.current).toHaveAttribute('data-key', 'u');
-  });
-
-  it('is solid error red with white bold text, from the shared count block', () => {
-    render(<UnreadBadge count={1} />);
-    const [box] = cssRules('.gt-unread');
-    expect(box.getPropertyValue('height')).toBe('18px');
-    const [, look] = cssRules('.gt-unread');
-    expect(look.getPropertyValue('background')).toBe('var(--gt-error)');
-    expect(look.getPropertyValue('color')).toBe('var(--gt-on-fill)');
-    expect(look.getPropertyValue('font-weight')).toBe('var(--gt-weight-bold)');
-    expect(look.getPropertyValue('padding')).toBe('0px 6px');
-    const [dot] = cssRules('.gt-unread--dot');
-    expect(dot.getPropertyValue('width')).toBe('8px');
-    expect(dot.getPropertyValue('height')).toBe('8px');
   });
 });

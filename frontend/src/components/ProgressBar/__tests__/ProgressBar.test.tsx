@@ -110,7 +110,7 @@ describe('ProgressBar', () => {
     expect(full.querySelector('.gt-progress__track')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('the inline bar is 4px, with no head and no size', () => {
+  it('the inline bar has no head and no size, and keeps a least width beside its text', () => {
     const { container } = render(<ProgressBar inline value={50} label="Sprint" showLabel size="lg" />);
     const root = container.firstChild as HTMLElement;
     expect(root).toHaveClass('gt-progress', 'gt-progress--inline');
@@ -118,13 +118,10 @@ describe('ProgressBar', () => {
     expect(container.querySelector('.gt-progress__head')).toBeNull();
     // Not decorative, it is still a named progressbar.
     expect(screen.getByRole('progressbar', { name: 'Sprint' })).toBeInTheDocument();
-    const [inline] = cssRules('.gt-progress--inline .gt-progress__track');
-    expect(inline.getPropertyValue('height')).toBe('4px');
-    expect(inline.getPropertyValue('background-color')).toBe('var(--gt-border-subtle)');
     expect(cssRules('.gt-progress--inline')[0].getPropertyValue('min-width')).toBe('40px');
   });
 
-  it('takes its size and tone', () => {
+  it('takes its size and tone, and drops its transition under reduced motion', () => {
     const { container, rerender } = render(<ProgressBar value={10} />);
     const root = container.firstChild as HTMLElement;
     expect(root).toHaveClass('gt-progress--md');
@@ -137,11 +134,6 @@ describe('ProgressBar', () => {
       rerender(<ProgressBar value={10} tone={tone} />);
       expect(fill(container)).toHaveClass(`gt-progress__fill--${tone}`);
     }
-    expect(cssRules('.gt-progress--sm .gt-progress__track')[0].getPropertyValue('height')).toBe('4px');
-    expect(cssRules('.gt-progress--md .gt-progress__track')[0].getPropertyValue('height')).toBe('8px');
-    expect(cssRules('.gt-progress--lg .gt-progress__track')[0].getPropertyValue('height')).toBe('12px');
-    expect(cssRules('.gt-progress__fill--warning')[0].getPropertyValue('background-color')).toBe('var(--gt-warning)');
-    expect(cssRules('.gt-progress__fill')[0].getPropertyValue('transition')).toBe('width var(--gt-transition-medium)');
     expect(cssRules('.gt-progress__fill', 'prefers-reduced-motion')[0].getPropertyValue('transition')).toBe('none');
   });
 

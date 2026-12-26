@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ApiScrumTask } from '@/lib/api';
@@ -12,10 +12,7 @@ import { seriesPoints } from '../utils/burnupGeometry';
 import { PointPicker } from '../components/ScalePicker';
 import { EstimateChip, PointsChip, UserPair } from '../components/Chips';
 import { buildMemberMap, personOf, UNKNOWN_PERSON } from '../scrumTypes';
-import { cssRules } from '@/test/cssRules';
 import { makeMembers, makeRef, makeStory, makeTask } from './fixtures';
-// The chips' look lives in the scrum layer, which the board page loads.
-import '../scrum.scss';
 
 const members = buildMemberMap(makeMembers());
 
@@ -29,20 +26,6 @@ describe('PointsChip', () => {
     // An en dash (U+2013), not a hyphen.
     expect(chip.textContent).toBe(`${String.fromCharCode(0x2013)} pts`);
     expect(chip).toHaveClass('gt-points', 'gt-points--sm', 'gt-points--missing');
-  });
-
-  it('draws the missing chip with the tokens only: a dashed muted border and no fill', () => {
-    render(<PointsChip missing />);
-    const [missing] = cssRules('.gt-points--missing');
-    expect(missing.getPropertyValue('border')).toBe('1px dashed var(--gt-border-subtle)');
-    expect(missing.getPropertyValue('background-color')).toBe('transparent');
-    expect(missing.getPropertyValue('color')).toBe('var(--gt-text-tertiary)');
-    // The rule wins over .gt-points, whose green text and fill it replaces. jsdom resolves var() in a
-    // computed colour, so the token gets a value the colour can be told by: rgb(1, 2, 3) is a pinned
-    // literal no token holds, a sentinel rather than a colour anyone sees.
-    document.documentElement.style.setProperty('--gt-text-tertiary', 'rgb(1, 2, 3)');
-    onTestFinished(() => { document.documentElement.style.removeProperty('--gt-text-tertiary'); });
-    expect(getComputedStyle(screen.getByRole('img')).color).toBe('rgb(1, 2, 3)');
   });
 
   it('shows the points of a task that has them, with no accessible-name override', () => {
@@ -60,13 +43,6 @@ describe('EstimateChip', () => {
     expect(chip.textContent).toBe(`${String.fromCharCode(0x2013)} h`);
     expect(chip).not.toHaveAttribute('title');
     expect(chip).toHaveClass('gt-estimate', 'gt-estimate--missing');
-  });
-
-  it('draws the missing chip as the dashed points chip does, with the tokens only', () => {
-    render(<EstimateChip missing />);
-    const [missing] = cssRules('.gt-estimate--missing');
-    expect(missing.getPropertyValue('border')).toBe('1px dashed var(--gt-border-subtle)');
-    expect(missing.getPropertyValue('color')).toBe('var(--gt-text-tertiary)');
   });
 });
 

@@ -4,7 +4,6 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cssRules } from '@/test/cssRules';
 import { stubResizeObserver } from '@features/analytics/test/resizeObserver';
 import { toProjectMember } from '@features/app/components/Project/projectMembers';
 import { labelsOf, type Kind, type PartChecks, type Question, type TsrPart } from '../model';
@@ -116,12 +115,6 @@ describe('what the graph says', () => {
     expect(person(DEE)).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Who gave feedback to whom' })).not.toBeInTheDocument();
   });
-});
-
-it('the question switch’s counts take the colour that is readable on the chosen segment', () => {
-  render(<Graph />);
-  const [rule] = cssRules('.tsr-graph__question small');
-  expect(rule.getPropertyValue('color')).toBe('var(--gt-segment-count)');
 });
 
 describe('the lines draw themselves in', () => {

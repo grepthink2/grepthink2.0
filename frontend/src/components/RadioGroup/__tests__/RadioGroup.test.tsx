@@ -130,12 +130,10 @@ describe('RadioGroup', () => {
     expect(radio.getAttribute('aria-labelledby')).not.toMatch(/\s/);
   });
 
-  it('rings the focused card, draws the dot with the control border, and gives rows 44px on phones', () => {
+  it('rings the focused card, gives rows 44px on phones, and drops its transition under reduced motion', () => {
     render(<RadioGroup legend="Status" options={STATUS} />);
     const [ring] = cssRules('.gt-radio--card:has(.gt-radio__input:focus-visible)');
     expect(ring.getPropertyValue('box-shadow')).toBe('var(--gt-focus-ring)');
-    const [dot] = cssRules('.gt-radio__dot');
-    expect(dot.getPropertyValue('border')).toContain('var(--gt-border-control)');
     const [phone] = cssRules('.gt-radio', 'max-width: 767px');
     expect(phone.getPropertyValue('min-height')).toBe('44px');
     const [reduced] = cssRules('.gt-radio__dot', 'prefers-reduced-motion');

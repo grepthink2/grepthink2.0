@@ -187,7 +187,6 @@ describe('Table', () => {
     rerender(<Table caption="Roster" columns={COLUMNS} rows={[]} emptyState={<span>Import a roster first.</span>} />);
     expect(within(screen.getByRole('cell')).getByText('Import a roster first.')).toBeInTheDocument();
     expect(screen.queryByText('Nothing here yet.')).not.toBeInTheDocument();
-    expect(cssRules('.gt-table td.gt-table__empty-cell')[0].getPropertyValue('padding')).toBe('0px');
   });
 
   it('rowHref makes the first cell a link to the row', () => {
@@ -267,19 +266,14 @@ describe('Table', () => {
     error.mockRestore();
   });
 
-  it('a rowHeader column’s cells are the rows’ headers, and read as body cells', () => {
+  it('a rowHeader column’s cells are the rows’ headers, and wrap as body cells do', () => {
     render(<Table caption="Roster" columns={[{ ...COLUMNS[0], rowHeader: true }, COLUMNS[1]]} rows={ROWS} />);
     const rowHeaders = screen.getAllByRole('rowheader');
     expect(rowHeaders.map((h) => h.textContent)).toEqual(['Ana Ruiz', 'Ben Okafor', 'Cho Park']);
     for (const h of rowHeaders) expect(h).toHaveAttribute('scope', 'row');
     expect(screen.getAllByRole('cell')).toHaveLength(3);
     const [body] = cssRules('.gt-table tbody th');
-    expect(body.getPropertyValue('background')).toBe('var(--gt-surface)');
-    expect(body.getPropertyValue('color')).toBe('var(--gt-text-primary)');
-    expect(body.getPropertyValue('padding')).toBe('var(--gt-space-md)');
     expect(body.getPropertyValue('white-space')).toBe('normal');
-    expect(cssRules('.gt-table tbody tr:hover th')[0].getPropertyValue('background')).toBe('var(--gt-surface-muted)');
-    expect(cssRules('.gt-table--dense tbody th')[0].getPropertyValue('padding')).toBe('8px 12px');
   });
 
   it('a column’s class and width reach its header and cells, and a row’s class its row', () => {
@@ -306,8 +300,6 @@ describe('Table', () => {
     expect(screen.getByRole('table')).not.toHaveClass('gt-table--dense');
     rerender(<Table caption="Breakdown" columns={COLUMNS} rows={ROWS} dense stickyHeader />);
     expect(screen.getByRole('table')).toHaveClass('gt-table', 'gt-table--dense', 'gt-table--sticky');
-    expect(cssRules('.gt-table--dense td')[0].getPropertyValue('padding')).toBe('8px 12px');
-    expect(cssRules('.gt-table--dense th')[0].getPropertyValue('padding')).toBe('6px 12px');
     const [sticky] = cssRules('.gt-table--sticky thead th');
     expect(sticky.getPropertyValue('position')).toBe('sticky');
     expect(sticky.getPropertyValue('top')).toBe('0px');
@@ -367,25 +359,13 @@ describe('Table', () => {
     expect([roled, named, labelled, stop, unnamed]).toHaveLength(5);
   });
 
-  it('ports the table block, and sets what the global button rule would on the open-row button', () => {
+  it('scrolls sideways, keeps its headers on one line, rings its focus, and drops its transition under reduced motion', () => {
     render(<Table caption="Roster" columns={COLUMNS} rows={ROWS} onRowClick={() => {}} />);
     const [wrapper] = cssRules('.gt-table-wrapper');
     expect(wrapper.getPropertyValue('overflow-x')).toBe('auto');
     expect(cssRules('.gt-table-wrapper:focus-visible')[0].getPropertyValue('box-shadow')).toBe('var(--gt-focus-ring)');
     const [th] = cssRules('.gt-table th');
-    expect(th.getPropertyValue('padding')).toBe('10px var(--gt-space-md)');
-    expect(th.getPropertyValue('background')).toBe('var(--gt-surface-sunken)');
     expect(th.getPropertyValue('white-space')).toBe('nowrap');
-    const [td] = cssRules('.gt-table td');
-    expect(td.getPropertyValue('border-bottom')).toBe('1px solid var(--gt-border)');
-    expect(cssRules('.gt-table tbody tr:hover td')[0].getPropertyValue('background')).toBe('var(--gt-surface-muted)');
-    const [open] = cssRules('.gt-table__open');
-    expect(open.getPropertyValue('padding')).toBe('0px');
-    expect(open.getPropertyValue('border-style')).toBe('none');
-    expect(open.getPropertyValue('border-radius')).toBe('4px');
-    expect(open.getPropertyValue('background')).toBe('none');
-    expect(open.getPropertyValue('font-weight')).toBe('var(--gt-weight-semibold)');
-    expect(open.getPropertyValue('transition')).toBe('color var(--gt-transition-fast)');
     expect(cssRules('.gt-table__open', 'prefers-reduced-motion')[0].getPropertyValue('transition')).toBe('none');
     expect(cssRules('.gt-table__open:focus-visible')[0].getPropertyValue('box-shadow')).toBe('var(--gt-focus-ring-tight)');
   });

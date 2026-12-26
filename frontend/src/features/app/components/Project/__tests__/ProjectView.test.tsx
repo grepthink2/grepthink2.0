@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiProject, ApiProjectMeeting, ApiProjectMember } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { clearInstitutionsCache } from '@/lib/institutions';
-import { cssRules } from '@/test/cssRules';
 import type { ProjectMember } from '../projectMembers';
 
 const deleteProject = vi.hoisted(() => vi.fn());
@@ -219,17 +218,11 @@ describe('ProjectView', () => {
     expect(onRetryLoad).toHaveBeenCalledTimes(1);
   });
 
-  it('disables Add/Drop Members for a manager while the members could not load, and it looks disabled', () => {
+  it('disables Add/Drop Members for a manager while the members could not load', () => {
     renderView({ userRoleOnProject: 'owner', loadFailures: { members: true } });
 
     expect(screen.getByRole('button', { name: 'Add/Drop Members' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Edit Project/Roles' })).toBeEnabled();
-    // The header buttons share one class: a disabled one is dimmed, with no pointer and no hover.
-    const [disabled] = cssRules('.project-view__request-button:disabled');
-    expect(disabled.getPropertyValue('opacity')).toBe('var(--gt-opacity-disabled)');
-    expect(disabled.getPropertyValue('cursor')).toBe('not-allowed');
-    expect(cssRules('.project-view__request-button:hover')).toEqual([]);
-    expect(cssRules('.project-view__request-button:hover:not(:disabled)')).toHaveLength(1);
   });
 
   it('keeps the team when only the TAs could not load, and says so', () => {

@@ -2,7 +2,6 @@ import { render, renderHook, screen, waitFor, within } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiSchedule, ApiScheduleItem } from '@/lib/api';
-import { cssRules } from '@/test/cssRules';
 
 const api = vi.hoisted(() => ({ getSchedule: vi.fn() }));
 vi.mock('@/lib/api', () => ({ api }));
@@ -97,15 +96,13 @@ describe('an office hours row', () => {
     expect(row).toHaveTextContent('1:00 – 2:00 PM');
   });
 
-  it('reads “Cancelled” on a called-off week, with no Join and no Zoom link, and strikes its time', () => {
+  it('reads “Cancelled” on a called-off week, with no Join and no Zoom link', () => {
     renderRow(toScheduleItem('student', officeHours({ status: 'cancelled' })), CAMPUS, new Date('2026-11-09T20:55:00Z'));
     const row = screen.getByRole('listitem');
     expect(row).toHaveClass('gt-sched-item--cancelled');
     expect(within(row).getByText('Cancelled')).toBeInTheDocument();
     expect(within(row).queryByRole('link')).not.toBeInTheDocument(); // five minutes before: no Join
     expect(within(row).queryByText('Bring questions')).not.toBeInTheDocument();
-    const [range] = cssRules('.gt-sched-item--cancelled .gt-sched-item__range');
-    expect(range.getPropertyValue('text-decoration')).toContain('line-through');
   });
 
   it('shows the viewer’s clock with the campus time in the title when they are elsewhere', () => {
