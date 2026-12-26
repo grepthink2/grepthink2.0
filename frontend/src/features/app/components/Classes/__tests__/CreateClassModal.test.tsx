@@ -70,8 +70,12 @@ async function fillCourse(user: ReturnType<typeof userEvent.setup>) {
 
 const submit = () => screen.getByRole('button', { name: 'Create Class' });
 
+/** What a roster upload answers when every row has an email. */
+const UPLOADED = { inserted_count: 1, matched_count: 0, removed_from_teams: 0, skipped_rows: [] };
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(api.uploadClassRoster).mockResolvedValue(UPLOADED);
   // The class row itself, as POST /api/classes answers.
   vi.mocked(api.createClass).mockResolvedValue({ id: 'new', name: 'SE 301', created_by: 'me', created_at: '' });
   state.institutions = undefined;
@@ -273,6 +277,41 @@ describe('CreateClassModal — a roster that fails to upload', () => {
     expect(submit()).toBeDisabled();
     expect(screen.queryByText(/was created, but its roster/)).not.toBeInTheDocument();
     expect(api.createClass).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CreateClassModal — a roster with rows that have no email', () => {
+  it('says who was left out before it closes, and leads to the roster', async () => {
+    state.institutions = []; // no school to pick
+    vi.mocked(api.uploadClassRoster).mockResolvedValue({
+      ...UPLOADED,
+      inserted_count: 2,
+      skipped_rows: [{ row: 3, name: 'Nora Mail' }],
+    });
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const Here = () => <p data-testid="here">{useLocation().pathname}</p>;
+    const { container } = render(
+      <MemoryRouter initialEntries={['/app/my-classes']}>
+        <CreateClassModal isOpen onClose={onClose} />
+        <Here />
+      </MemoryRouter>,
+    );
+    await fillCourse(user);
+    await user.upload(
+      container.querySelector<HTMLInputElement>('input[type="file"]')!,
+      new File(['x'], 'roster.csv', { type: 'text/csv' }),
+    );
+    await user.click(submit());
+
+    expect(await screen.findByText('SE 301 was created with 2 students.')).toBeInTheDocument();
+    expect(screen.getByText('1 row was skipped: no email')).toBeInTheDocument();
+    expect(screen.getByText('Nora Mail (row 3)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create Class' })).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Open Roster' }));
+    expect(screen.getByTestId('here')).toHaveTextContent('/app/roster');
   });
 });
 

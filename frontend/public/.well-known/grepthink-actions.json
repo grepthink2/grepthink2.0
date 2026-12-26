@@ -59,7 +59,8 @@
     {
       "id": "upload_roster", "title": "Upload the class roster (UCSC CSV)", "role": "instructor",
       "method": "POST", "endpoint": "/api/classes/{class_id}/roster",
-      "params": {"file": "CSV multipart!"}, "uiRoute": "/app/roster", "multiStep": true
+      "params": {"file": "CSV multipart!"}, "uiRoute": "/app/roster", "multiStep": true,
+      "note": "Answers {inserted_count, matched_count, removed_from_teams, skipped_rows: [{row, name}]}. A row with no email is not added; skipped_rows lists each by its line in the file, with the student's name or null."
     },
     {
       "id": "roster_timeline", "title": "Enrollment and team-join timeline for roster students", "role": "instructor",

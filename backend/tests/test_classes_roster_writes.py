@@ -237,13 +237,53 @@ def test_roster_upload_reports_how_many_students_left_teams(db):
     )
     out = classes.upload_class_roster(CLASS, csv, INSTR)
     assert out == {
-        "message": "Roster uploaded successfully",
         "inserted_count": 2,
         "matched_count": 2,
         "removed_from_teams": 1,
+        "skipped_rows": [],
     }
     assert _members(db, P1) == [S1, S4]
     assert _notified(db, P1) == Counter({S1: 1, S4: 1})
+
+
+def test_roster_upload_names_the_rows_it_skips_for_having_no_email(db, caplog):
+    csv = (
+        "Email Address,Status,First Name,Last Name\n"
+        "s1@ucsc.edu,Enrolled,Sam,One\n"
+        ",Enrolled,Nora,Mail\n"
+        "\n"  # a blank line still counts towards the line numbers
+        "  ,Waitlisted,,\n"  # not even a name
+        ",,,\n"  # nothing in it: not a student
+        ",Not a status,Ian,\n"
+    )
+    with caplog.at_level("INFO"):
+        out = classes.upload_class_roster(CLASS, csv, INSTR)
+    assert out["inserted_count"] == 1
+    assert out["skipped_rows"] == [
+        {"row": 3, "name": "Nora Mail"},
+        {"row": 5, "name": None},
+        {"row": 7, "name": "Ian"},
+    ]
+    assert [r["email"] for r in db.rows("roster_entries") if r["course_id"] == CLASS] == [
+        "s1@ucsc.edu"
+    ]
+    assert "Nora" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("rows", "detail"),
+    [
+        (",Enrolled,Nora,Mail\n", "No row in this CSV has an email, so no student was added"),
+        (",,,\n", "CSV contains no student rows"),
+    ],
+    ids=["no-emails", "no-students"],
+)
+def test_a_roster_with_nobody_to_add_is_refused_and_writes_nothing(db, rows, detail):
+    csv = "Email Address,Status,First Name,Last Name\n" + rows
+    with pytest.raises(HTTPException) as exc:
+        classes.upload_class_roster(CLASS, csv, INSTR)
+    assert (exc.value.status_code, exc.value.detail) == (400, detail)
+    assert not [q for q in db.queries if q["op"] in WRITE_OPS]
 
 
 # ---------------------------------------------------------- student removal
