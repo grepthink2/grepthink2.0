@@ -148,6 +148,8 @@ export const PROJECTS: ShowcaseProject[] = [
       pdfUrl: 'https://drive.google.com/file/d/1FMx7JlH9zvbgh5HMX1SdNSIA9JZFKgyW/view',
     },
     links: [
+      // The team's own repository: demo recordings, the slides and the poster. It says the code itself can't be shared.
+      { label: 'Demos on GitHub', href: 'https://github.com/kkosolap/expviztool' },
       { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/experiment-visualization-tool-arsenal-bio-inc/' },
     ],
   },
@@ -178,6 +180,7 @@ export const PROJECTS: ShowcaseProject[] = [
       pdfUrl: 'https://csspp.engineering.ucsc.edu/files/2024/09/Oxford-Instruments-X-Ray-Technologies-Artifact-Detection-Automation.pdf',
     },
     links: [
+      { label: 'Project presentation (video)', href: 'https://www.youtube.com/watch?v=hS8FbrlYCH4' },
       { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/oxford-instruments-x-ray-technologies/' },
     ],
   },
@@ -209,6 +212,7 @@ export const PROJECTS: ShowcaseProject[] = [
       pdfUrl: 'https://csspp.engineering.ucsc.edu/files/2024/09/Dell-LCBot.pdf',
     },
     links: [
+      { label: 'Project presentation (video)', href: 'https://www.youtube.com/watch?v=oqC96ic6H28' },
       { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/dell-lcbot/' },
     ],
   },
@@ -240,6 +244,7 @@ export const PROJECTS: ShowcaseProject[] = [
     links: [
       // Where the poster's short link, tinyurl.com/grnctymn, leads.
       { label: 'Play Green City Manager', href: 'https://apileofbacon.itch.io/green-city-manager' },
+      { label: 'Project presentation (video)', href: 'https://www.youtube.com/watch?v=4_k42nyLCyE' },
       { label: 'CSSPP project page', href: 'https://csspp.engineering.ucsc.edu/capstone/island-earth-odyssey/' },
     ],
   },
