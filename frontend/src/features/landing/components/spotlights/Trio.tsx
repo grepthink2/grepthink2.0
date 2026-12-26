@@ -47,32 +47,31 @@ export default function Trio({ current }: TrioProps) {
 }
 
 interface TrioStageProps extends TrioProps {
-  /** Everything is in its place from the first frame: the reader may have seen these scenes in the other layout. */
+  /** The stage is in its place from the first frame: the reader may have seen these scenes in the other layout. */
   still: boolean;
 }
 
-/** The shared stage. It arrives once; after that it changes scene in whole steps. Decoration: hidden and inert. */
+/**
+ * The shared stage. It arrives once, fading in where it is while its scenes rise onto it; after that it changes
+ * scene in whole steps, and only the scene it shows plays its moments. Decoration: hidden and inert.
+ */
 function TrioStage({ current, still }: TrioStageProps) {
   const [ref, { seen }] = useInView<HTMLDivElement>();
   const arrived = seen || still;
 
-  // A scene has been shown once it was the current one on a stage in view. A chart draws at that moment alone.
-  const [shown, setShown] = useState<readonly number[]>([]);
-  if (arrived && !shown.includes(current)) setShown([...shown, current]);
-
   return (
     <div
       ref={ref}
-      className={`trio__stage arrives-last spotlight__stage spotlight__stage--live${arrived ? ' is-seen' : ''}${still ? ' trio__stage--still' : ''}`}
+      className={`trio__stage arrives-last spotlight__stage spotlight__stage--live${arrived ? ' is-seen' : ''}`}
       aria-hidden="true"
       inert
     >
+      <span className="spotlight__sheet" />
       {SCENES.map(({ stageClassName, Scene }, index) => (
         <div
           key={stageClassName}
           className={`trio__scene ${stageClassName}`}
           data-active={index === current || undefined}
-          data-shown={shown.includes(index) || undefined}
         >
           <Scene />
         </div>

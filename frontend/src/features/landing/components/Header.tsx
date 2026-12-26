@@ -4,7 +4,7 @@ import logo from '@assets/grepthink l logo.svg?url';
 import SectionLink from './SectionLink';
 import HeaderMenu from './HeaderMenu';
 import WhatsNewTab from './WhatsNewTab';
-import { SECTION_IDS } from '../landing.config';
+import { SCROLL_THRESHOLD, SECTION_IDS } from '../landing.config';
 import './Header.scss';
 
 /**
@@ -13,13 +13,13 @@ import './Header.scss';
  * Starts as a full-width dark bar pinned to the top of the page and, once the
  * user scrolls past `SCROLL_THRESHOLD`, collapses into a centered floating
  * pill. The morph is pure CSS (driven by the `--scrolled` modifier); this
- * component only owns the scroll-state boolean. The "What's new" tab sits
- * between Projects and Contact, in both states. At 700px and below,
- * Product, Projects, What's new and Contact move into HeaderMenu.
+ * component only owns the scroll-state boolean. On the landing page, DotField
+ * takes the morph over where the hero's dots become the pill: it draws the
+ * header it is given through `ref`. The "What's new" tab sits between Projects
+ * and Contact, in both states. At 700px and below, Product, Projects,
+ * What's new and Contact move into HeaderMenu.
  */
-const SCROLL_THRESHOLD = 64;
-
-const Header: React.FC = () => {
+const Header: React.FC<{ ref?: React.Ref<HTMLElement> }> = ({ ref }) => {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -42,7 +42,7 @@ const Header: React.FC = () => {
   }, []);
 
   return (
-    <header className={`landing-header ${scrolled ? 'landing-header--scrolled' : ''}`}>
+    <header ref={ref} className={`landing-header ${scrolled ? 'landing-header--scrolled' : ''}`}>
       <div className="landing-header__inner">
         <Link to="/" className="landing-header__logo" aria-label="grepthink home">
           <img src={logo} alt="grepthink" />

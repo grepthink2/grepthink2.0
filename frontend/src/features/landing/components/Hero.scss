@@ -1,50 +1,27 @@
 @use '@styles/index.scss' as *;
 
-// Landing-only marketing surface, same self-contained-palette treatment as
-// Header.scss/Footer.scss: the mask-image `#000` stops only
-// need full opacity (mask alpha, not hue — any color reads identically
-// there, black is just the convention), the `&__title-accent` gradient needs
-// two distinct greens for a visible clip-text gradient (one is --gt-primary,
-// the other a bespoke lighter green with no token equivalent), and the
-// remaining grays predate the --gt-* design-token system. Left as-is rather
-// than churned as a side effect of wiring the adherence lint.
+// Landing-only marketing surface, same self-contained-palette treatment as Header.scss/Footer.scss: the
+// `&__title-accent` gradient needs two distinct greens for a visible clip-text gradient (one is --gt-primary,
+// the other a bespoke lighter green with no token equivalent), and the remaining grays predate the --gt-*
+// design-token system.
 
 .hero {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 48px;
-  overflow: hidden;
-  // Clear the fixed header, then breathe.
-  padding: clamp(140px, 18vh, 220px) $spacing-lg clamp(80px, 12vh, 140px);
-  text-align: center;
-  background:
-    radial-gradient(60% 50% at 50% 0%, rgba(1, 129, 86, 0.08), transparent 70%),
-    $background;
 
-  // Halftone dot grid, masked to fade out behind the headline so it only
-  // reads around the edges and the board.
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background-image: radial-gradient(
-      circle,
-      rgba(33, 43, 54, 0.18) 1.4px,
-      transparent 1.6px
-    );
-    background-size: 24px 24px;
-    // Gentle fade only behind the headline core; dots stay clearly visible
-    // across the rest of the hero.
-    -webkit-mask-image: radial-gradient(
-      90% 70% at 50% 42%,
-      transparent 18%,
-      #000 62%
-    );
-    mask-image: radial-gradient(90% 70% at 50% 42%, transparent 18%, #000 62%);
+  // The hero itself. The section is taller than it only while it holds.
+  &__frame {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 48px;
+    box-sizing: border-box;
+    min-height: 100vh;
+    min-height: 100svh;
+    overflow: hidden;
+    overflow: clip;
+    // Clear the fixed header, then breathe.
+    padding: clamp(140px, 18vh, 220px) $spacing-lg clamp(80px, 12vh, 140px);
+    text-align: center;
   }
 
   &__content {
@@ -229,11 +206,27 @@
 
 // Wide enough for the copy and the board side by side.
 @media (min-width: 1080px) {
-  .hero {
+  .hero__frame {
     justify-content: center;
     flex-direction: row;
     gap: clamp(32px, 5vw, 72px);
     text-align: left;
+  }
+
+  // One screen of scrolling for the frame to stay through (useHold.ts finds its half).
+  .hero--held {
+    .hero__frame {
+      position: sticky;
+      top: 0;
+      padding-block: 96px 24px;
+    }
+
+    &::after {
+      content: '';
+      display: block;
+      height: 100vh;
+      height: 100svh;
+    }
   }
 
   .hero__content {
@@ -249,15 +242,8 @@
   }
 }
 
-// From here the rail stands at the right (Rail.scss): the copy gives way until the two are 24px clear of it.
-@media (min-width: 1280px) {
-  .hero__content {
-    flex-basis: min(560px, calc(50vw - 112px));
-  }
-}
-
 @media (max-width: 768px) {
-  .hero {
+  .hero__frame {
     padding-bottom: 64px;
   }
 }

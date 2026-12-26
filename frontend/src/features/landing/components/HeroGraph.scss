@@ -1,0 +1,222 @@
+@use '@styles/index.scss' as *;
+@use '@features/landing/landing-tokens' as *;
+
+// What is on the hero's second card, whose shell and title are HeroStack.scss's: the graph, which takes the height
+// that is left, and the panel under it. Its words keep their size on every screen; only the lines are stretched.
+
+.hero-graph__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  user-select: none;
+
+  // The whole card, its title and its edges, counts as this while the reader points at it.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  p {
+    margin: 0;
+    text-wrap: pretty;
+  }
+
+  b {
+    font-weight: $font-weight-semibold;
+    color: $text-dark;
+  }
+
+  // Behind, only the title shows: what stands past the front card's edge would be cut-off letters.
+  .is-behind & {
+    opacity: 0;
+  }
+}
+
+.hero-graph {
+  &__picture {
+    position: relative;
+    display: grid;
+    flex: 1;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 6px;
+  }
+
+  &__people {
+    display: grid;
+    grid-template-rows: 16px repeat(4, minmax(0, 1fr));
+    pointer-events: none;
+  }
+
+  &__side {
+    font-size: 11.5px;
+    color: $text-tertiary;
+
+    // In line with the names, past the avatars.
+    .hero-graph__people--wrote & {
+      padding-right: 29px;
+      text-align: right;
+    }
+
+    .hero-graph__people--about & {
+      padding-left: 29px;
+    }
+  }
+
+  &__person {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: $font-weight-medium;
+    color: $text-tertiary;
+    white-space: nowrap;
+
+    .hero-graph__people--about & {
+      flex-direction: row-reverse;
+    }
+
+    .stage-avatar {
+      width: 22px;
+      height: 22px;
+      box-shadow: none;
+      font-size: 8px;
+      font-style: normal;
+    }
+
+    &.is-lit {
+      color: $text-dark;
+    }
+  }
+
+  &__lines {
+    position: relative;
+    margin-top: 16px;
+
+    svg {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    path {
+      fill: none;
+      stroke: var(--gt-gray-400);
+      opacity: 0.5;
+      pointer-events: none;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .hero-graph__lit {
+      stroke: var(--gt-accent);
+      opacity: 0;
+
+      &.is-lit {
+        opacity: 1;
+      }
+    }
+
+    .hero-graph__ring path {
+      stroke: $text-tertiary;
+      stroke-width: 9px;
+      stroke-linecap: round;
+      opacity: 1;
+
+      + path {
+        stroke: $white;
+        stroke-width: 6px;
+      }
+    }
+
+    .hero-graph__reach {
+      stroke: transparent;
+      opacity: 1;
+      pointer-events: stroke;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+  }
+
+  &__panel {
+    position: relative;
+    display: grid;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--gt-gray-50);
+    color: $text-secondary;
+    pointer-events: none;
+  }
+
+  &__review {
+    display: grid;
+    grid-area: 1 / 1;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    gap: 6px 16px;
+    opacity: 0;
+
+    &.is-lit {
+      opacity: 1;
+    }
+
+    p > b:first-child {
+      display: block;
+    }
+  }
+
+  &__pair {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  .hero-graph {
+    // Rows of 30px: far enough apart for a finger.
+    &__picture {
+      min-height: 136px;
+    }
+
+    &__panel {
+      padding: 8px 10px;
+    }
+  }
+}
+
+@media (max-width: 379px) {
+  .hero-graph__review {
+    column-gap: 12px;
+    font-size: 11.5px;
+  }
+
+  .hero-graph__person .stage-avatar {
+    display: none;
+  }
+
+  .hero-graph__people .hero-graph__side {
+    padding-inline: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-graph__body {
+    transition: opacity var(--gt-dur-base) linear;
+  }
+
+  .hero-graph__review,
+  .hero-graph__lines .hero-graph__lit {
+    transition: opacity var(--gt-dur-fast) linear;
+  }
+
+  .hero-graph__person {
+    transition: color var(--gt-dur-fast) linear;
+  }
+}

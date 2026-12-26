@@ -184,10 +184,12 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
   Soon band, the dark course band, the projects section, footer.
 - **Color:** the accent gradient `#018156 → #02a06b` is for heading words only (clip-text), never fills.
   Hero: radial green wash + masked halftone dots. Bands alternate white / `#f8faf9`. Live stages are
-  `#f5f8f7`/`#eef5f2` with a green tint + 22px dot grid; coming-soon stages are flat `#fbfbfc` with a
+  `#f5f8f7`/`#eef5f2` with a green tint + 22px dot grid, and are drawn as cut out of the page (a hairline and a
+  slight shade inside the edge); coming-soon stages are flat `#fbfbfc` with a
   1.5px `#d3d8dd` outline and a dashed PREVIEW tag. Dark chrome `#0c1f18` (header, footer);
   the dark band `#0f2a20`, with a green radial and white dots, carries the course section and its call to
-  action on `/`, and is the closing band on `/projects`.
+  action on `/`, and is the closing band on `/projects`. On `/` it has no line at either end: over its first and
+  last 80 to 160px the ground beside it thins out into its green, by way of the band's glow and not of grey.
 - **Eyebrows & badges:** eyebrow text `#016547` on the green tint (6.3:1 — the old `#018156` was ~4.3:1);
   NEW = white on `#018156`; SOON = white on `#8A5200` (never `#B26A00`); amber eyebrow `#8A5200` on `#FEF3C7`.
 - **Floating card shell:** white, 20px radius (hero cards keep 22px), shadow `0 2px 6px rgba(33,43,54,.04),
@@ -198,11 +200,32 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
   14.5px with 34px green-50 tiles; band link `#016547`; stage-card meta `#8A8A8A`.
 - **Motion:** the page keeps its own looks and moves at the grammar's values (Motion, above). A section arrives once,
   the first time it comes into view: its text as a list does, each part fading in and rising `--gt-travel-sm` on the
-  halving stagger, then its stage's cards, rising `--gt-travel` (the pinned stage, below, rises as one, its cards in
-  place); each takes `--gt-dur-base` on `--gt-ease-settle`. The hero's board plays one move, once, from 768px: a task
-  goes from In progress to Done as the grammar's Reorder, the two counts crossfade, and the task's last-move line
-  comes last. Nothing floats and nothing loops. Reduced motion renders every section and scene as its final frame from
-  the first render, which is stricter than the grammar: no text on a public page waits to be shown.
+  halving stagger, then its stage's cards, rising `--gt-travel` (the pinned stage, below, fades in where it is while its scenes rise, their
+  cards in place); each takes `--gt-dur-base` on `--gt-ease-settle`. Reduced motion renders every section and scene as its
+  final frame from the first render, which is stricter than the grammar: no text on a public page waits to be shown.
+- **Loops and floats,** on `/` only, and never under reduced motion. A loop plays while its card is on screen and in
+  front, and stops otherwise:
+  - **The hero's board** plays a sprint in twelve seconds, at every width: a task goes to In review, a check fails on
+    another's pull request and sends it back to In progress, the first is merged and goes to Done, and the board
+    crossfades to its start. A move is the grammar's Reorder at twice `--gt-dur-slow`, so its lift and lean can be
+    seen; neighbours glide on `--gt-dur-steady` and counts crossfade.
+  - **The burnup** draws its Completed line, fills under it, holds and starts over, every seven seconds. The
+    Building with AI band's three cards each have one small moment on the same cycle, a beat apart.
+  - **The hero's two cards float** 8px and 10px, over seven and nine seconds. **The header's pill floats** 3px.
+  - **A stage's cards float** once their section has been seen: up 7px and back with a turn of 0.6°, over six and
+    a half to nine seconds, each in its own time. On the pinned stage only the scene shown floats.
+- **The hero's dots** are one field as large as the window, fixed behind the hero. From 768px with motion allowed,
+  they leave their places, pack into the pill's shape and become it as the reader scrolls the first 45% of a
+  window, at most as fast as their own 720ms; scrolling back returns them. The bar's dark ground clears as it
+  takes the pill's shape, so the pill starts empty and the dots fill it: its own surface comes in as they land,
+  and a landed dot is as dark as that surface. The logo and the links are as strong as the ground under them. The grey ground under them goes white
+  in step. Elsewhere the grid and the grey fade and the header morphs in CSS, past the header's threshold.
+- **The sheet of dots,** on `/` from 768px with motion allowed: the dots of a live stage and of the dark band are
+  on a sheet under the page, fixed to the reader's window, and each of those boxes is a window onto it. The box
+  moves with the page and its dots stay where they are on screen. The pinned stage holds still, so there the sheet
+  moves instead, down as the page goes up at about a quarter of its speed (a scroll-driven animation; without
+  scroll timelines the dots hold still with the stage). Nothing a sheet is in may be moved by a transform.
+  Elsewhere the dots are on their boxes.
 - **Scrolling,** on `/`:
   - **The reader's scrolling is the clock, never the driver.** No snap, no smoothing, no hijack, and the page
     never scrolls by itself: a link to a section goes there at once. When a change of layout moves the section
@@ -212,27 +235,33 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
   - **A stage that stays on screen changes in whole steps.** From 1080px wide and 640px tall, Observe, Account and
     Build are three texts, each at least 70% of the window tall, beside one stage pinned under the header. It
     shows the scene of the text being read, and changes by opacity alone, `--gt-dur-fast`, linear, both ways. A
-    fast scroll ends on the right scene and shows none it skipped. The first time Observe's scene is shown its
-    chart draws once, `--gt-dur-slow` on `--gt-ease-glide`. Three small names under the stage (Progress, Reviews,
-    Connector) mark the scene; they are decoration, as the stage is.
-  - **Only the rail is tied to the scroll position,** frame by frame, by `transform` alone, with no animation of
-    its own.
+    fast scroll ends on the right scene and shows none it skipped. Only the scene shown plays its loop. Three small
+    names under the stage (Progress, Reviews, Connector) mark the scene; they are decoration, as the stage is.
+  - **The hero holds for one more screen,** in the same windows: its board is in front for the first half and a
+    team's TSR graph for the second, and crossing the half swaps the two cards in one move of 800ms, either way:
+    the card that leaves slides aside and fades, and goes under the other while nothing of it shows. Elsewhere nothing is held, and a button under the cards swaps them.
+  - **Only the scrollbar, the hero's dots and the pinned stage's sheet are tied to the scroll position,** frame by
+    frame: the bar and the sheet by `transform` alone, the dots on their canvas.
   - **Nothing comes from off screen.**
   - **In a narrower or shorter window, and under reduced motion, nothing is pinned:** the three are ordinary bands,
     each with its own scene.
-- **The rail,** on `/` from 1280px, where it stays at least 24px clear of the content: a line down the right, 28px
-  in and 24px wide, 64% of the window tall and at most 420px, centred, or lower in a short window so that the slug
-  starts clear of the header. The line is `--gt-border-strong`, the trail behind the
-  reader `--gt-primary`, and a mark `--gt-border-control`, then `--gt-primary` once its section is reached. A
-  section is reached when its top passes a line 45% down the window, and its mark sits where the trail ends at
-  that moment. The marks are links, in a `nav` named "On this page" after the page's content: a 24px target, the
-  accent focus ring, the section's name beside it on hover and focus (on `--gt-surface`, so it reads over the dark
-  band), and `aria-current="location"` on the one being read. The slug at the end of the trail is decoration:
-  `--gt-gold`, its lines `--gt-ucsc-blue-text`, drawn head down, hidden from assistive technology and to the
-  pointer. Under reduced motion there is no slug, and the trail steps from mark to mark.
+- **The scrollbar,** on `/` from 768px with a mouse or trackpad: the page draws its own at the right edge, one
+  green, `--gt-primary`, on every ground (3.1:1 on the dark band, 3.5:1 on the header and the footer), with round
+  ends and no track. Its place follows the scroll with no easing. Its shape follows the speed: 6px thick and the
+  window's share of the page long (at least 48px) at rest, up to 10px thick and 1.6 times as long at 3,000px a
+  second. The extra length trails behind the end that leads, and goes back on a critically damped spring in about
+  `--gt-dur-slow`. It drags, and its track pages. Hidden from assistive technology, with no tab stop. Under reduced
+  motion it keeps its resting shape.
+  - **It is a banana slug.** Under each end of the bar is a head: a gold capsule outlined in the mark's blue,
+    with two eye stalks (a blue stem with a gold edge, a gold eye with a blue dot). The one at the end that leads
+    slides out ahead of the bar as it moves, fully by 150px a second, and its stalks unfold, fully by 300px a
+    second; it goes back under at rest, so a resting bar is plain green. The stalks lean back with speed and sway
+    with the distance gone, never with time. On a turn one head goes in (`--gt-dur-fast`) and then the other comes
+    out (`--gt-dur-base`). The pointer on the bar brings the head part-way out, and a drag all of it; a faint
+    track shows with the pointer in the strip. Under reduced motion only that still head, fading in. On phones and tablets, in forced colours and in print the browser draws its own.
 - **Hover:** lift −1px (header/contact buttons) or −2px (hero CTA), the only transform a control makes.
 - **Mobile (<768px):** text first, then the band's scene on a fixed 380px canvas, zoomed in steps. The hero's
-  board sits under its buttons. No rail, no pinned stage, no hero move.
+  cards sit under its buttons. The browser's own scrollbar, no pinned stage, no hold, and every dot on its own box.
 - **Assistant surfaces:** the Project assistant is told apart from people without a new hue — spark mark
   in a green-50 tile, "Project assistant" label in green-700, dashed green hairline in-app.
 

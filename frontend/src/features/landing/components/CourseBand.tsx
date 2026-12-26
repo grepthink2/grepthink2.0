@@ -26,6 +26,7 @@ export default function CourseBand() {
       className={`course-band${seen ? ' is-seen' : ''}`}
       aria-labelledby="course-band-title"
     >
+      <span className="course-band__sheet" aria-hidden="true" />
       <div className="course-band__inner arrives">
         <h2 id="course-band-title" className="course-band__title">
           Everything else a project course needs

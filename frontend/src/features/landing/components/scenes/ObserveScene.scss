@@ -94,6 +94,49 @@
   }
 }
 
+// The Completed line draws itself, its area follows, both hold, and it starts over. The rules above are the last
+// frame, which is all that reduced motion shows.
+$burnup-cycle: 7s;
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage-loop .observe-burnup__done {
+    // The path's length is 1. The gap is longer than the line and the offset starts inside it, so an undrawn
+    // line leaves no dot of its round ends.
+    stroke-dasharray: 1 1.1;
+    animation: observe-burnup-draw $burnup-cycle var(--gt-ease-glide) infinite both var(--loop-state);
+  }
+
+  .stage-loop .observe-burnup__area {
+    animation: observe-burnup-fill $burnup-cycle var(--gt-ease-glide) infinite both var(--loop-state);
+  }
+}
+
+@keyframes observe-burnup-draw {
+  0%,
+  8%,
+  100% {
+    stroke-dashoffset: 1.05;
+  }
+
+  42%,
+  94% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes observe-burnup-fill {
+  0%,
+  28%,
+  100% {
+    opacity: 0;
+  }
+
+  50%,
+  94% {
+    opacity: 1;
+  }
+}
+
 .observe-legend {
   display: flex;
   gap: 14px;

@@ -553,3 +553,239 @@ moves; teams booking a review slot, or TAs signing themselves up to review; AI d
 itself from commits or merges; a custom points scale. Discord reminders are left out too: they run only where
 production sets `DISCORD_REMINDERS`, which the code cannot show. The roster import reads UC Santa Cruz's CSV
 format, so the page says "import the class list" and promises no other school's format.
+
+## Amendment, 2026-12-25 — the page moves again
+
+**State:** asked for by the maintainer on 2026-12-25, after the true page and the scrolling page were both on
+`beta`. The maintainer found the result weaker than the page it replaced in polish and motion, and the slug rail
+broken. This amendment changes §2, §3, §6.2, §6.3, §6.5, §6.7 and §6.8 where it says so, and adds to both
+appendices. Everything it does not name stands.
+
+### A1. What changes, and what it overrides
+
+1. **Loops and floats come back.** §6.3's "No card floats and no moment loops anywhere on the page" is withdrawn.
+   The hero's board, the burnup chart and the Building with AI band each have a moment that repeats, and the
+   hero's cards and the header's pill float a few pixels. Arrivals still happen once.
+2. **The rail and the slug go.** §6.3 "The rail" and the rail's parts of §6.7 and §6.10 are withdrawn, with
+   `Rail`, `SlugMark` and the rail's custom properties. In their place the page at `/` draws its own scrollbar
+   (A2). The slug's head on that bar waits for Claude Design
+   (`handoffs/2026-12-25-slug-scrollbar-claude-design/`).
+3. **The hero's board shows a workflow the app does not have.** The maintainer chose this knowing it: the board is
+   drawn with a fourth column, In review, and with a pull request's failed check, and the app has neither
+   (Appendix B's new rows). It overrides §1's "says only what the app does" for this one picture. No sentence on
+   the page claims either: they are drawn, not written, and the picture stays hidden from assistive technology.
+4. **The hero has a second card,** a team's TSR as the app's Graph view draws it, and holds in place while the
+   reader's scrolling swaps the two (A4). This is a second pinned stretch beside §6.3's one.
+5. **The hero's dots** fill the whole first screen evenly and, when the header becomes its pill, gather into it
+   (A5).
+
+### A2. The scrollbar
+
+- **Where:** the page at `/` only, where `(min-width: 768px) and (hover: hover) and (pointer: fine)` holds and
+  forced colours are off. Everywhere else, and in print, the browser draws its own.
+- **What:** one fixed element at the right edge, in a chunk of its own. While it is mounted the page's own bar is
+  invisible but keeps its room, so nothing shifts sideways when ours arrives or leaves.
+- **Its place** follows the scroll position at every frame with no easing. **Its shape** follows speed: `6px` thick
+  and its natural length (the viewport's share of the document, at least `48px`) at rest; up to `10px` thick and
+  `1.6×` as long at `3,000px` a second. The extra length grows away from the direction of travel. The shape goes
+  back to rest on a critically damped spring of about `--gt-dur-slow`.
+- **It exposes** `--gt-bar-speed` (0 to 1), `data-direction` (`down` or `up`, kept at rest) and `data-held`, and an
+  empty `.landing-scrollbar__head` at its leading end, for the head to come.
+- **It works as a scrollbar:** the thumb drags, a click on the track pages the document. It takes no focus and is
+  hidden from assistive technology; wheel, touch and keyboard scrolling are the browser's.
+- **Colour:** `--gt-primary`; over the dark band and the footer it must keep 3:1 against its ground.
+- **Reduced motion:** the same bar at its resting shape. Nothing stretches.
+- **Nothing runs while nothing moves:** one frame loop from a scroll until the shape is at rest again.
+
+### A3. The hero's board
+
+Sample data throughout. One loop of about twelve seconds, then it starts again:
+
+1. At rest: four columns, To do · In progress · In review · Done. GT-12 is in In progress with pull request `#41`
+   open. GT-9 is in In review with `#38` open.
+2. GT-12 moves to In review.
+3. A check fails on GT-9's pull request: its chip turns red with a cross, and the line under it reads
+   "Conflicts with main".
+4. GT-9 moves back to In progress.
+5. GT-12's pull request is merged: its chip reads "#41 merged", and it moves to Done with its last-move line.
+6. A hold, then the board crossfades to its first state.
+
+- The head carries the sprint's name, its dates as the app writes them (`sprintDates`'s form), and "Active".
+- A move is the grammar's Reorder, as today: the mover lifts with the accent ring, neighbours glide to make room,
+  counts crossfade.
+- The loop plays wherever motion is allowed, at every width, and only while the hero is in view. With reduced
+  motion the board is drawn at step 5's end and nothing plays.
+
+### A4. The hero's second card, and the hold
+
+- **The card:** "TSR 4 · Anylog", drawn as the app's Graph view: the team's four members down the left as writers
+  and down the right as the people written about, and a line for each review. It is built from the landing's own
+  classes with sample data; the app's component is not imported.
+- **It answers the pointer.** A line under the pointer, or tapped, is drawn in the accent and the rest dim; a small
+  panel names the pair, the contribution, and the two written answers under the app's words, Went well and To
+  improve. With no pointer on it, a line is picked at random every few seconds. A line that was tapped stays
+  until another is tapped or the card is left.
+- **The stack:** the two cards share the hero's right side, one in front and the other showing behind it. They
+  float slowly, a few pixels, as the old page's cards did.
+- **The hold:** where `(min-width: 1080px) and (min-height: 640px)` holds and motion is allowed, the hero stays in
+  place for about one more screen of scrolling. The board is in front for the first half and the graph for the
+  second; the swap is one move of the cards, played in the grammar's time when the reader crosses the half, and
+  the same move brings the board back when they return. The card that leaves slides aside and fades, goes under
+  the other while nothing of it shows, and comes back in behind it, so no card is seen passing through the other
+  (changed after the maintainer's first look, 2026-12-25: the first swap turned the cards over in plain sight and
+  played backward on the way up, which ended abruptly). The page never moves the scroll.
+- **Everywhere else** nothing is held. The card behind is a button: a tap or a click brings it to the front. Two
+  small marks under the stack show which is in front.
+- The graph card is in a chunk of its own, fetched once the hero has been drawn.
+- Both cards stay decoration: hidden from assistive technology. The button that swaps them is real, and named
+  "Show the TSR graph" or "Show the board".
+
+### A5. The dots and the pill
+
+- The dots are one field as large as the window, fixed behind the hero: the same `24px` grid everywhere, with no
+  hole behind the headline and no edge where the hero ends.
+- As the reader scrolls, the dots leave their places, gather into the pill's shape and become it; scrolling back
+  gives them back. The gather follows the scroll: it is done `45%` of a window down (between `240px` and `480px`),
+  which is before the hero's cards swap, and a reader who stops part-way sees it stopped part-way. It never runs
+  faster than its own `720ms`, so a jump down the page plays it. (Changed after the maintainer's first look,
+  2026-12-25: it first played by itself once the reader passed the header's threshold.) The motion and its
+  numbers are the prototype's in `handoffs/2026-12-25-dots-to-pill/` (made with Codex, model `gpt-6.3-astra`,
+  high effort, at the maintainer's request), adapted to the page.
+- The ground under the dots is the page's grey with the hero's green wash, and goes white as the dots leave, in
+  step with them. The hero then stands on white under the pill.
+- The pill then floats: a slow rise and fall of a few pixels, in CSS alone.
+- The field is a canvas in a chunk of its own. It runs no frame loop while nothing moves, when the tab is hidden,
+  or once the hero is off screen. Until the chunk arrives the hero shows the same grid as a CSS background, so
+  the first paint is unchanged.
+- Reduced motion: no travel. The dots fade, the ground goes white and the pill appears as it does today, at the
+  header's threshold.
+- Below `768px` the field does what the prototype's notes say for phones.
+
+### A6. The burnup chart and the Building with AI band
+
+- **The burnup** (Observe's scene, on the shared stage and in its own band): its Completed line draws itself, its
+  area follows, it holds, and it starts over, on a seven-second cycle as the old page's did.
+- **Building with AI** stays marked Soon and in the future tense. Its three cards each have one small moment on
+  the same seven-second cycle, a beat apart: on the plan card the two gaps are marked one after the other; on the
+  policy card a switch turns on; on the report card the rows arrive and the row that needs a look is ringed.
+- A scene on the shared stage plays only while it is the one shown, and every loop stops when its section is out
+  of view.
+- Reduced motion: every card at its last frame.
+
+### A7. Weight and tests
+
+- The files `index.html` loads must not grow past what `origin/beta` at `8e4b1a7d` loads: `694,133` bytes of JS
+  (`index-*.js` `164,804`) and `122,825` bytes of CSS (`index-*.css` `115,987`). The scrollbar, the graph card and
+  the dot field are lazy chunks. If the board's loop cannot fit, the pull request says by how many bytes.
+- Tests: the bar's shape from speed, as a pure function, and its place from the scroll; the board's states in
+  order; the graph's lines, its panel's words and what a tap does; the hold's swap at the half and back; that a
+  narrow window or a touch device fetches neither the bar nor the field, and a reduced-motion reader fetches the
+  bar (at its resting shape) and no field; every loop's last frame under reduced motion.
+- The rail's tests go with it.
+
+### A8. New strings (Appendix A)
+
+**Hero, the board**
+- Head: Sprint 3 · Jan 12 – Jan 25 · Active
+- Columns: To do · In progress · In review · Done
+- Tasks: GT-15 Invite flow copy · GT-16 Export grades CSV · GT-12 Roster API · GT-9 Attendance tab · GT-7 Login
+  page · GT-8 Team channels · GT-10 Search bar
+- Pull requests: #41 open · #41 merged · #38 open · #38 checks failed
+- Under GT-9: Conflicts with main
+- Last move: Done · Jordan · just now
+
+**Hero, the graph**
+- Title: TSR 4 · Anylog
+- Sides: Wrote · About
+- People: Jordan Lee · Alex Kim · Sam Rivera · Priya Shah
+- Panel: *writer* about *teammate* · Contribution *n*% · Went well · To improve
+- A line from a person to themselves: *name*'s self-review (the app's wording)
+- Sample answers, each at most 90 characters, written for the build: specific to a software task, kind, and never
+  a judgment of character. For example: Went well: "Had the roster API merged by Tuesday, with tests." To
+  improve: "Ask for review sooner: #38 sat for three days."
+- The swap's button: Show the TSR graph · Show the board
+
+### A9. New rows (Appendix B)
+
+| Drawn on the page | What `beta` does | Where |
+| --- | --- | --- |
+| A fourth board column, In review | Not built. The board has To do, In progress and Done | `frontend/src/features/scrum/config/scrumTags.ts`, `backend/app/scrum/models.py:15` |
+| A failed check on a pull request, and "Conflicts with main" | Not built. A task's pull request is open, draft, merged or closed | `backend/app/scrum/pr_links.py` |
+| A team's TSR as a graph, with a line's contribution and written answers | Built, for course staff | `frontend/src/features/app/components/TSRS/viewer/TsrGraph.tsx` |
+| A sprint's dates on the board | Built | `frontend/src/features/scrum/utils/sprints.ts` (`sprintDates`) |
+
+## Amendment, 2026-12-26 — the slug's head, the sheet of dots, and softer edges
+
+**State:** asked for by the maintainer on 2026-12-26, after a look at the page of the first amendment. It adds to
+A1, A2 and §6.3, and changes the one sentence of each that it names. Everything else stands.
+
+### B1. The slug's head
+
+Claude Design answered the brief (`handoffs/2026-12-25-slug-scrollbar-claude-design/ANSWER.md`, with every value),
+and the page builds that answer as given. A2's "an empty `.landing-scrollbar__head`, for the head to come" is
+replaced by this.
+
+- The bar is the slug's body. Under each of its two ends is a head: a gold capsule, outlined in the mark's blue,
+  with two eye stalks. The one at the end that leads slides out ahead of the bar as soon as the bar moves, and its
+  stalks unfold; it goes back under when the bar rests. At rest the bar is plain green.
+- How far out is a function of the bar's speed, with no clock of its own: the head is fully out by `150px` a
+  second and the stalks by `300px` a second. The stalks lean back as the speed rises, and sway with the distance
+  the bar has gone, so nothing moves once the reader stops.
+- On a turn the head that led goes in (`--gt-dur-fast`) and then the other comes out (`--gt-dur-base`): `400ms` in
+  all. The head never travels through the body.
+- The pointer on the bar brings the head part of the way out, and a drag all of it. With the pointer in the bar's
+  strip, or the bar held, a faint track shows, to say the strip can be pressed.
+- Reduced motion: nothing comes out as the bar moves. Under the pointer or a drag, a still head fades in.
+- Nothing in the bar's frame loop changed, and the head is in the bar's own chunk.
+
+### B2. The sheet of dots
+
+- The dots of a live stage and of the dark course band are no longer on those boxes. They are on a sheet that
+  lies under the page, fixed to the reader's window, and each box is a window onto it: as the box moves with the
+  page, its dots stay where they are on screen.
+- A live stage is drawn as cut out of the page: its dots run evenly to its edge, which has a hairline and a
+  slight shade inside it. (They used to fade towards the edge.)
+- The pinned stage does not move while its three texts pass, so there the sheet moves instead: down as the page
+  goes up, at about a quarter of the page's speed. This is a scroll-driven animation in CSS, with no script; a
+  browser without scroll timelines shows the dots still while the stage holds.
+- So that the sheet stays the window's, the pinned stage no longer rises as it arrives: it fades in where it is,
+  and its scenes do the rising. This changes §6.3's "the pinned stage rises as one".
+- From `768px`, on a screen, with motion allowed. On phones, on paper and under reduced motion the dots are on
+  their boxes, as before.
+
+### B3. Cards float
+
+- Every card on a stage floats once its section has been seen: up `7px` and back with a turn of `0.6deg`, over
+  six and a half to nine seconds, each card in its own time so that no two move together. On the pinned stage
+  only the cards of the scene shown float.
+- By `translate` and `rotate`, since a card arrives by `transform`. Never under reduced motion.
+
+### B4. The dark band's edges
+
+- The course band has no line at either end. Over the first and last `80px` to `160px` of it, the ground beside it
+  (the tinted band above, the white section below) thins out into the band's green in eased steps, turning toward
+  the band's glow as it goes, so the way between them is green and not grey.
+- The band is that much taller, so its heading and its buttons are on the dark ground as before.
+
+### B5. The pill is filled by the dots
+
+Asked for after a look at B1 to B4: the gather still felt off, because the dark bar drew in to a solid strip early
+and the dots then flew into something already filled. This changes A5's hand-over, and nothing else of it.
+
+- As the bar takes the pill's shape its dark ground clears, more slowly than the bar moves, and is gone when the
+  shape is the pill's. The pill starts empty.
+- The pill's own surface comes in from the moment the first dots land in it until the gather ends, so its
+  strength is how full the dots have made it.
+- A landed dot is as dark as that surface. As the surface comes in over the dots they thin out by as much as
+  keeps the two together at the surface's own shade, so the pill the dots have made never darkens or lightens as
+  the surface takes over.
+- The logo and the links are light, for a dark ground, so they are as strong as the ground under them: they fade
+  with the bar's and come back with the pill's. For about a third of the gather they are faint. A reader who is
+  in the header by keyboard keeps a ground and the links throughout.
+
+### B6. Weight and checks
+
+- The slug is in the scrollbar's chunk. The sheet, the floats and the edges are CSS in the page's own stylesheet,
+  with two empty elements of markup; the pull request says by how many bytes the first download grew.
+- Checked in headless Chromium only. Not checked: Safari and Firefox (a fixed box cut down by a clip or a mask,
+  scroll timelines, transitions on registered properties), a real wheel or trackpad, a low-density display.

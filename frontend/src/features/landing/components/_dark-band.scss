@@ -1,9 +1,13 @@
+@use 'sass:color';
+@use 'sass:list';
 @use '@styles/index.scss' as *;
 @use '@features/landing/landing-tokens' as *;
 
 // The dark green surface and its two actions, shared by the landing page's course band and the closing
 // band. Its deep green, glow and dot grid are marketing tokens ($mkt-closing-*): it sits between the
 // header's dark green and the brand green.
+
+$dark-band-dot: radial-gradient(circle, $mkt-closing-dot 1px, transparent 1.3px);
 
 @mixin dark-band-surface {
   position: relative;
@@ -15,11 +19,25 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background-image: radial-gradient(circle, $mkt-closing-dot 1px, transparent 1.3px);
+    background-image: $dark-band-dot;
     background-size: $mkt-closing-dot-size $mkt-closing-dot-size;
     -webkit-mask-image: $mkt-closing-dot-mask;
     mask-image: $mkt-closing-dot-mask;
   }
+}
+
+// A light ground going into the band's dark one, for a background layer at the band's top (`to bottom`) or its
+// bottom (`to top`). It thins out in eased steps, so neither end has an edge, and it turns toward the band's glow
+// as it thins, so the way down is green and not grey.
+@function dark-band-edge($from, $to) {
+  $steps: (0%: 1, 12%: 0.96, 26%: 0.84, 40%: 0.66, 54%: 0.45, 68%: 0.26, 80%: 0.12, 91%: 0.03, 100%: 0);
+  $stops: ();
+
+  @each $at, $share in $steps {
+    $stops: list.append($stops, rgba(color.mix($from, $mkt-green-light, $share * 100%), $share) $at, comma);
+  }
+
+  @return linear-gradient($to, $stops);
 }
 
 @mixin dark-band-actions {

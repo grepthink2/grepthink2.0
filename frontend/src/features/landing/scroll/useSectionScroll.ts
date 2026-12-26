@@ -1,23 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { currentSection, measureSections, placeKept, progressAt, type SectionMeasure } from './measure';
+import { currentSection, measureSections, placeKept, type SectionMeasure } from './measure';
 
 export interface SectionScroll {
   /** The index of the section the reader is in. */
   current: number;
-  /** Where each section's mark sits on the rail, 0 to 1. Empty while disabled. */
-  marks: number[];
 }
 
 interface SectionScrollOptions {
   /** While false, nothing is measured and nothing listens. */
   enabled: boolean;
-  /** The rail, once there is one: `--gt-rail-progress` (0 to 1) and `--gt-rail-y` (the same, in px along it) are written on it. */
-  rail?: HTMLElement | null;
-  /** The trail steps from mark to mark instead of following the scroll. @default false */
-  stepped?: boolean;
 }
-
-const AT_REST: SectionScroll = { current: 0, marks: [] };
 
 /** The page's shape at the last frame, and where the reader was in it. */
 interface Place {
@@ -29,17 +21,17 @@ interface Place {
 
 /**
  * Which of the page's sections the reader is in, from one passive scroll listener at one frame per event.
- * It renders again only when the section or a mark changes; what follows the scroll frame by frame goes
- * straight onto the rail. The sections are measured before the first paint, so a page opened part-way
- * down is right at once, and again when the window or the page changes size. When that moves the section
- * the reader is in, as a change of layout does, the page goes with it, so what is on screen stays there.
+ * It renders again only when the section changes. The sections are measured before the first paint, so a
+ * page opened part-way down is right at once, and again when the window or the page changes size. When
+ * that moves the section the reader is in, as a change of layout does, the page goes with it, so what is
+ * on screen stays there.
  *
  * `ids` names the sections from the top of the page down, and stays the same while the page is shown.
  */
-export function useSectionScroll(ids: readonly string[], { enabled, rail, stepped }: SectionScrollOptions): SectionScroll {
-  const [state, setState] = useState(AT_REST);
+export function useSectionScroll(ids: readonly string[], { enabled }: SectionScrollOptions): SectionScroll {
+  const [current, setCurrent] = useState(0);
   const order = ids.join(' ');
-  // Outlives the effect: one resize can change the layout and take the rail away, which starts the effect over.
+  // Outlives the effect: one resize can change the layout and turn this off, which starts the effect over.
   const place = useRef<Place>(null);
 
   useLayoutEffect(() => {
@@ -47,16 +39,10 @@ export function useSectionScroll(ids: readonly string[], { enabled, rail, steppe
     let edges: number[];
 
     const update = () => {
-      const { marks } = page;
       const { scrollY } = window;
-      const current = currentSection(page, scrollY);
-      place.current = { edges, current, scrollY };
-      if (rail) {
-        const progress = stepped ? marks[current] : progressAt(page, scrollY);
-        rail.style.setProperty('--gt-rail-progress', progress.toFixed(4));
-        rail.style.setProperty('--gt-rail-y', `${(progress * rail.clientHeight).toFixed(1)}px`);
-      }
-      setState((last) => (last.current === current && String(last.marks) === String(marks) ? last : { current, marks }));
+      const now = currentSection(page, scrollY);
+      place.current = { edges, current: now, scrollY };
+      setCurrent(now);
     };
     const measure = () => {
       let above = 0;
@@ -110,7 +96,7 @@ export function useSectionScroll(ids: readonly string[], { enabled, rail, steppe
       observer?.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [order, enabled, rail, stepped]);
+  }, [order, enabled]);
 
-  return enabled ? state : AT_REST;
+  return { current: enabled ? current : 0 };
 }

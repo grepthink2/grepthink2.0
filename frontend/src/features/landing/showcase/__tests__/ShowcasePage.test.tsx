@@ -42,14 +42,16 @@ const renderAt = (...entries: string[]) =>
 const at = (path: string) => expect(screen.getByTestId('location').textContent).toBe(path);
 
 describe('ShowcasePage', () => {
-  it('opens on the sponsored tab with five cards', () => {
+  it('opens on the sponsored tab with nine cards', () => {
     const { container } = renderAt('/projects');
     expect(container.querySelector('.showcase-card__highlight')).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: /Built by UC Santa Cruz students/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Sponsored projects/ })).toHaveAttribute('aria-selected', 'true');
     expect(
-      screen.getAllByRole('link', { name: /Brinqa|Arsenal Bio|Oxford Instruments|Dell Technologies|See Change Now/ }),
-    ).toHaveLength(5);
+      screen.getAllByRole('link', {
+        name: /Brinqa|Arsenal Bio|Oxford Instruments|Dell Technologies|See Change Now|Police Department|Keysight|Nutanix/,
+      }),
+    ).toHaveLength(9);
   });
 
   it('selects the student tab from the URL', () => {
