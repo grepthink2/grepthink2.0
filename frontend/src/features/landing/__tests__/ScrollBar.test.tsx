@@ -260,6 +260,27 @@ describe("the browser's own bar", () => {
     layout.room = 0;
     renderBar();
     expect(html.style.getPropertyValue('--gt-bar-room')).toBe('0px');
+    expect(html).toHaveClass('landing-own-scrollbar--overlaid');
+    const [gone] = cssRules('html.landing-own-scrollbar--overlaid::-webkit-scrollbar', 'screen and (forced-colors: none)');
+    expect(gone.getPropertyValue('display')).toBe('none');
+  });
+
+  it('keeps the room of a bar that takes some, and has the browser make its bar again each way', () => {
+    // Safari reads the rules for the page's bar only when it makes one.
+    const seen: string[] = [];
+    const height = vi.spyOn(html, 'offsetHeight', 'get').mockImplementation(() => {
+      seen.push(`${html.style.overflow}|${html.classList.contains('landing-own-scrollbar')}`);
+      return 0;
+    });
+    const { unmount } = renderBar();
+    expect(html).not.toHaveClass('landing-own-scrollbar--overlaid');
+    expect(seen).toEqual(['hidden|true']);
+    expect(html.style.overflow).toBe('');
+    unmount();
+    expect(seen).toEqual(['hidden|true', 'hidden|false']);
+    expect(html.style.overflow).toBe('');
+    expect(html.className).toBe('');
+    height.mockRestore();
   });
 
   it('is hidden on a screen only, and one way for each browser', () => {

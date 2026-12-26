@@ -302,6 +302,11 @@ $full: 10px; // the bar at its thickest, the size its parts are drawn at
     background: transparent;
   }
 
+  // A bar that overlays the page keeps no room, so it is taken away whole and not only made 0 wide.
+  html.landing-own-scrollbar--overlaid::-webkit-scrollbar {
+    display: none;
+  }
+
   html.landing-own-scrollbar::-webkit-scrollbar-track {
     background: transparent;
   }

@@ -24,14 +24,33 @@ const ONE_FRAME = 1 / 60;
 const REPEAT_AFTER = 400;
 const REPEAT_EVERY = 100;
 
+/** On `<html>` as well, where the browser's bar overlays the page and so takes no room. */
+const OVERLAID = 'landing-own-scrollbar--overlaid';
+
+/**
+ * Has the browser make the page's scrollbar again. WebKit reads a scroller's `::-webkit-scrollbar` rules when it
+ * makes the bar and not when they change, so a class added later hides nothing in Safari until then. Nothing is
+ * painted in between.
+ */
+function remakeBrowserBar(html: HTMLElement) {
+  const { overflow } = html.style;
+  html.style.overflow = 'hidden';
+  void html.offsetHeight;
+  html.style.overflow = overflow;
+}
+
 /** Makes the browser's own bar invisible and keeps the room it was taking, which is none for one that overlays the page. */
 function hideBrowserBar() {
   const html = document.documentElement;
-  html.style.setProperty(ROOM, `${window.innerWidth - html.clientWidth}px`);
+  const room = window.innerWidth - html.clientWidth;
+  html.style.setProperty(ROOM, `${room}px`);
   html.classList.add(STAND_IN);
+  html.classList.toggle(OVERLAID, room === 0);
+  remakeBrowserBar(html);
   return () => {
-    html.classList.remove(STAND_IN);
+    html.classList.remove(STAND_IN, OVERLAID);
     html.style.removeProperty(ROOM);
+    remakeBrowserBar(html);
   };
 }
 

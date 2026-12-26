@@ -135,7 +135,10 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   chunk fetched only where `LandingPage`'s media query holds. While it is mounted, a class on `<html>` makes the
   browser's bar invisible and keeps the width measured just before, so nothing shifts. Chromium and Safari take
   `::-webkit-scrollbar` and Firefox `scrollbar-color`. Never set both for one browser: Chromium ignores the first
-  beside the second. What is drawn on the bar reads `--gt-bar-speed`, `data-direction` and `data-held` from its root:
+  beside the second. WebKit reads those rules when it makes a scroller's bar, not when they change, so
+  `hideBrowserBar` has the browser make the bar again (it sets `overflow: hidden` on `<html>`, reads a size and
+  sets it back) after the class goes on and after it comes off. Not run in Safari yet: the review brief is
+  `docs/superpowers/handoffs/2026-12-26-scroll-across-browsers/`. What is drawn on the bar reads `--gt-bar-speed`, `data-direction` and `data-held` from its root:
   the slug's head does, from the same stylesheet, and has no script of its own.
 - **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a live stage's and
   the course band's). Its holder cuts it down to the box with a clip or a mask, which reach a fixed box where
