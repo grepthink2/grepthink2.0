@@ -28,29 +28,8 @@ UCSC = {
 IST_RAW = {**ISTINYE_INSTITUTION, "email_domains": [" Istinye.edu.TR "]}
 
 
-class _Unreadable:
-    """A client whose every table read fails the way a missing table does.
-
-    Counts how many times it was asked for a table, so a test can check the cache spared it a
-    second round trip.
-    """
-
-    def __init__(self, pg_code: str = "PGRST205"):
-        self.calls = 0
-        self._pg_code = pg_code
-
-    def table(self, _name):
-        self.calls += 1
-        raise DatabaseError(
-            operation="read",
-            target="institutions",
-            pg_code=self._pg_code,
-            pg_message="Could not find the table 'public.institutions' in the schema cache",
-        )
-
-
 class _FailingWith:
-    """A client whose every table read fails with a given, non-missing-table ``DatabaseError``.
+    """A client whose every table read fails with a given ``DatabaseError``.
 
     Counts how many times it was asked for a table, so a test can check the re-arm window
     spared it a second attempt.
@@ -74,12 +53,6 @@ def db(monkeypatch):
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
     institutions.clear_institutions_cache()
     return fake
-
-
-@pytest.fixture
-def unmigrated(monkeypatch):
-    institutions.clear_institutions_cache()
-    monkeypatch.setattr(institutions, "get_client", lambda: _Unreadable())
 
 
 def test_the_list_is_read_once_then_served_from_memory(db):
@@ -218,44 +191,6 @@ def test_a_public_suffix_does_not_grant_every_school_under_it(monkeypatch):
     assert institutions.is_school_email("ann@besiktas.edu.tr") is False
 
 
-@pytest.mark.parametrize("pg_code", sorted(institutions._MISSING_TABLE_CODES))
-def test_missing_table_is_cached_then_rechecked_after_the_ttl(monkeypatch, pg_code):
-    institutions.clear_institutions_cache()
-    unreadable = _Unreadable(pg_code=pg_code)
-    monkeypatch.setattr(institutions, "get_client", lambda: unreadable)
-
-    assert institutions.load_institutions() is None
-    assert institutions.load_institutions() is None
-    assert unreadable.calls == 1  # the second call was served from the cache, not read again
-
-    real_monotonic = time.monotonic
-    monkeypatch.setattr(time, "monotonic", lambda: real_monotonic() + 61)
-    fake = FakeSupabase(institutions=[dict(UCSC)])
-    monkeypatch.setattr(institutions, "get_client", lambda: fake)
-
-    recovered = institutions.load_institutions()
-    assert recovered is not None
-    assert {i["slug"] for i in recovered} == {"ucsc"}
-
-
-@pytest.mark.parametrize("pg_code", sorted(institutions._MISSING_TABLE_CODES))
-def test_missing_table_logs_one_line_without_a_traceback(monkeypatch, caplog, pg_code):
-    # Expected until the migration is applied, and logged again every minute on every
-    # instance: the code says which case it is, a traceback adds nothing.
-    institutions.clear_institutions_cache()
-    monkeypatch.setattr(institutions, "get_client", lambda: _Unreadable(pg_code=pg_code))
-
-    with caplog.at_level(logging.WARNING, logger="app.institutions.controller"):
-        assert institutions.load_institutions() is None
-
-    [record] = [r for r in caplog.records if r.name == "app.institutions.controller"]
-    assert record.levelno == logging.WARNING
-    assert record.exc_info is None
-    assert record.getMessage() == (
-        f"institutions: table not found ({pg_code}), treating it as empty"
-    )
-
-
 def test_a_failed_read_keeps_serving_the_last_good_list(monkeypatch):
     institutions.clear_institutions_cache()
     fake = FakeSupabase(institutions=[dict(UCSC)])
@@ -358,14 +293,18 @@ def test_a_newly_added_school_appears_only_after_the_ttl(monkeypatch):
     assert {i["slug"] for i in institutions.load_institutions()} == {"ucsc", "istinye"}
 
 
-def test_a_failed_read_with_no_previous_list_raises(monkeypatch):
+@pytest.mark.parametrize(
+    "pg_code", ["42501", "PGRST205", "42P01"], ids=["no-grant", "no-table", "no-table-postgres"]
+)
+def test_a_failed_read_with_no_previous_list_raises_and_caches_nothing(monkeypatch, pg_code):
     institutions.clear_institutions_cache()
-    monkeypatch.setattr(
-        institutions, "get_client", lambda: _FailingWith(pg_code="42501", pg_message="no grant")
-    )
+    failing = _FailingWith(pg_code=pg_code)
+    monkeypatch.setattr(institutions, "get_client", lambda: failing)
 
-    with pytest.raises(DatabaseError):
-        institutions.load_institutions()
+    for _ in range(2):  # the second call reads again: the failure is not remembered
+        with pytest.raises(DatabaseError):
+            institutions.load_institutions()
+    assert failing.calls == 2
 
 
 def test_a_dropped_connection_is_retried_once(monkeypatch):
@@ -450,11 +389,6 @@ def test_school_email(db, email, expected):
     assert institutions.is_school_email(email) is expected
 
 
-def test_before_the_migration_only_edu_counts(unmigrated):
-    assert institutions.is_school_email("ann@ucsc.edu") is True
-    assert institutions.is_school_email("ann@istinye.edu.tr") is False
-
-
 def test_the_list_is_public_and_cacheable(client: TestClient, db):
     res = client.get("/api/institutions")
     assert res.status_code == 200
@@ -467,21 +401,11 @@ def test_the_list_is_public_and_cacheable(client: TestClient, db):
     }
 
 
-def test_the_list_is_empty_before_the_migration(client: TestClient, unmigrated):
-    res = client.get("/api/institutions")
-    assert res.status_code == 200
-    assert res.json() == {"institutions": []}
-    # Not the usual 5-minute public cache: a browser must not keep serving this empty,
-    # pre-migration answer for 5 minutes after the migration is actually applied.
-    assert res.headers["cache-control"] == "no-store"
-
-
 def test_the_list_is_rate_limited():
     assert "app.institutions.views.list_institutions" in limiter._route_limits
 
 
-# Timezones: ``institutions.timezone`` (2026-09-30_institution_timezones.sql) is the IANA zone a
-# school's dates are in. PROD has no such column until the migration is applied.
+# Timezones: ``institutions.timezone`` is the IANA zone a school's dates are in.
 
 ZONE_SCHOOL = {
     "id": "77777777-7777-4777-8777-777777777777",
@@ -492,11 +416,7 @@ ZONE_SCHOOL = {
 
 
 def _load_zone_school(monkeypatch, **columns) -> dict:
-    """Load a school whose row is ``ZONE_SCHOOL`` plus ``columns``, through the real loader.
-
-    Pass ``timezone=...`` to set one (``None`` is NULL); leave it out for a database the
-    migration has not reached, where the row has no such column at all.
-    """
+    """Load a school whose row is ``ZONE_SCHOOL`` plus ``columns``, through the real loader."""
     fake = FakeSupabase(institutions=[{**ZONE_SCHOOL, **columns}])
     monkeypatch.setattr(institutions, "get_client", lambda: fake)
     institutions.clear_institutions_cache()
@@ -507,7 +427,6 @@ def _load_zone_school(monkeypatch, **columns) -> dict:
 @pytest.mark.parametrize(
     ("columns", "expected"),
     [
-        pytest.param({}, "America/Los_Angeles", id="no-column-yet"),
         pytest.param({"timezone": None}, "America/Los_Angeles", id="null"),
         pytest.param({"timezone": ""}, "America/Los_Angeles", id="empty"),
         pytest.param({"timezone": "America/Los_Angeles"}, "America/Los_Angeles", id="pacific"),
@@ -521,7 +440,7 @@ def test_a_school_keeps_its_own_timezone_else_gets_the_default_without_an_error(
         school = _load_zone_school(monkeypatch, **columns)
 
     assert school["timezone"] == expected
-    # Not set is an ordinary state (PROD until the migration is applied): nothing to report.
+    # Not set is an ordinary state: nothing to report.
     assert [r for r in caplog.records if r.name == "app.institutions.controller"] == []
 
 
@@ -556,69 +475,13 @@ def test_an_unknown_timezone_gets_the_default_and_an_error_log(monkeypatch, capl
     )
 
 
-class _SelectSpy:
-    """Wraps a fake client and records the column list each ``.select(...)`` was given."""
-
-    def __init__(self, fake):
-        self._fake = fake
-        self.selects: list[str] = []
-
-    def table(self, name):
-        query = self._fake.table(name)
-        select = query.select
-
-        def recording_select(columns="*", *args, **kwargs):
-            self.selects.append(columns)
-            return select(columns, *args, **kwargs)
-
-        query.select = recording_select
-        return query
-
-
-def test_the_read_selects_every_column_so_it_works_before_the_timezone_column_exists(monkeypatch):
-    # Naming "timezone" would make PostgREST fail the whole read (42703, undefined column) on a
-    # database the migration has not reached (PROD until it is applied), taking every class list
-    # and school-email check down with it.
-    spy = _SelectSpy(FakeSupabase(institutions=[dict(UCSC)]))
-    monkeypatch.setattr(institutions, "get_client", lambda: spy)
-    institutions.clear_institutions_cache()
-
-    institutions.load_institutions()
-
-    assert spy.selects == ["*"]
-
-
 def test_columns_the_app_does_not_use_never_reach_the_cached_list(monkeypatch):
-    # select("*") brings back every column, so what is kept is decided by _normalized: a column
-    # added to the table later must not ride along into the cache.
+    # A column added to the table later must not ride along into the cache.
     school = _load_zone_school(
         monkeypatch, timezone="Europe/Istanbul", created_at="2026-09-25T00:00:00Z", notes="x"
     )
 
     assert school == {**ZONE_SCHOOL, "timezone": "Europe/Istanbul"}
-
-
-@pytest.fixture
-def without_timezone_column(monkeypatch):
-    """The two schools as a database that has no ``institutions.timezone`` returns them."""
-    rows = [{k: v for k, v in row.items() if k != "timezone"} for row in (UCSC, IST_RAW)]
-    fake = FakeSupabase(institutions=rows)
-    monkeypatch.setattr(institutions, "get_client", lambda: fake)
-    institutions.clear_institutions_cache()
-
-
-def test_the_list_gives_every_school_the_default_zone_before_the_column_exists(
-    client: TestClient, without_timezone_column
-):
-    res = client.get("/api/institutions")
-
-    assert res.status_code == 200
-    assert res.headers["cache-control"] == "public, max-age=300"
-    # Temporary by design: İstinye is treated as Pacific until the migration sets Istanbul.
-    assert {i["slug"]: i["timezone"] for i in res.json()["institutions"]} == {
-        "ucsc": "America/Los_Angeles",
-        "istinye": "America/Los_Angeles",
-    }
 
 
 @pytest.mark.parametrize(
@@ -664,10 +527,6 @@ def test_institution_timezone_is_the_default_for_no_school_or_an_unknown_one(
 
     assert isinstance(result, ZoneInfo)
     assert result.key == "America/Los_Angeles"
-
-
-def test_institution_timezone_is_the_default_before_the_institutions_table_exists(unmigrated):
-    assert institutions.institution_timezone(ISTINYE_INSTITUTION["id"]).key == "America/Los_Angeles"
 
 
 @pytest.mark.parametrize("institution_id", [None, "not-a-uuid"], ids=["no-school", "not-an-id"])
