@@ -212,18 +212,9 @@ def test_self_appointment_with_a_closed_window_costs_one_read(db):
 # ------------------------------------------------------------- small reads
 
 
-def test_project_ta_lists_are_bounded(db):
+def test_the_project_ta_list_is_bounded(db):
     assert [t["user_id"] for t in tas.list_project_tas(S1, P1)] == [TA1]
     assert db.executes <= 3, db.trace()
-
-    db.reset_counter()
-    out = tas.list_project_review_tas(S1, P1)
-    assert [(r["user_id"], r["role"]) for r in out["reviewers"]] == [
-        (TA1, "assigned"),
-        (TA2, "additional"),
-    ]
-    assert out["review_period_open"] is True
-    assert db.executes <= 4, db.trace()
 
 
 def test_release_is_two_round_trips(db):

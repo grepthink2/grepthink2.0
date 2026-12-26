@@ -14,7 +14,6 @@ import type {
   ApiReviewSlots,
   ApiTAMeetingSchedule,
   ApiTeamAttendance,
-  EnrollmentRole,
   FinalReviewScoreEntry,
   FinalReviewScoreRole,
 } from './types';
@@ -67,13 +66,6 @@ export const tasApi = {
     return apiRequest<{ user_id: string; can_extend_deadlines: boolean }>(
       `/api/tas/classes/${classId}/tas/${userId}`,
       { method: 'PATCH', body: JSON.stringify({ can_extend_deadlines: canExtend }) },
-    );
-  },
-
-  /** The current user's class-level role: 'instructor' | 'ta' | 'student' | null. */
-  getMyEnrollmentRole: async (classId: string) => {
-    return apiRequest<{ enrollment_role: 'instructor' | EnrollmentRole | null }>(
-      `/api/tas/classes/${classId}/my-role`,
     );
   },
 

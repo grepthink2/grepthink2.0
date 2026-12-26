@@ -1083,19 +1083,11 @@ def test_an_edited_entry_keeps_its_submission_time(db):
     )
 
 
-def test_responses_about_a_student_carry_their_timestamps(db):
-    entries = assignments.get_tsr_responses_about_user(INSTR, A_TSR, S2)
-    assert [(e["tsr_id"], e["submitted_at"], e["updated_at"]) for e in entries] == [
-        ("t-new", "2026-01-03T00:00:00+00:00", "2026-01-03T00:00:00+00:00"),
-    ]
-
-
-def test_responses_about_a_student_keep_the_latest_row_per_evaluator_and_project(db):
-    # S1 reviewed S2 twice on P1 (t-old, then t-new): only t-new is shown, as in the overview.
-    (entry,) = assignments.get_tsr_responses_about_user(INSTR, A_TSR, S2)
-    assert (entry["tsr_id"], entry["evaluator_id"], entry["project_id"]) == ("t-new", S1, P1)
+def test_the_overview_keeps_the_latest_row_per_evaluator_and_project(db):
+    # S1 reviewed S2 twice on P1 (t-old, then t-new): only t-new is shown.
     overview = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
-    assert {e["tsr_id"] for e in overview["entries"] if e["evaluatee_id"] == S2} == {"t-new"}
+    (entry,) = [e for e in overview["entries"] if e["evaluatee_id"] == S2]
+    assert (entry["tsr_id"], entry["evaluator_id"], entry["project_id"]) == ("t-new", S1, P1)
 
 
 # --------------------------------------------- percent_contribution is a percentage

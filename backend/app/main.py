@@ -49,7 +49,6 @@ from app.schedule.url import router as schedule_router
 from app.scrum.url import router as scrum_router
 from app.search.url import router as search_router
 from app.staffing.url import router as staffing_router
-from app.stats.url import router as stats_router
 from app.tas.url import router as tas_router
 from app.team_meetings.url import router as team_meetings_router
 from app.tsr.url import router as tsr_router
@@ -141,7 +140,6 @@ for router in (
     issues_router,
     notifications_router,
     tas_router,
-    stats_router,
     analytics_router,
     attendance_router,
     email_router,

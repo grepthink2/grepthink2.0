@@ -66,7 +66,7 @@ backend/
 │   ├── database/client.py   # Supabase clients (anon + service role)
 │   ├── utils/               # Helpers (profiles, code generators)
 │   │
-│   ├── health/  auth/  profiles/  contact/  stats/
+│   ├── health/  auth/  profiles/  contact/
 │   ├── classes/             # Classes, enrollments, rosters, invites
 │   ├── projects/            # Projects, members, roles, join requests
 │   ├── assignments/         # Assignments, TSR review, feedback

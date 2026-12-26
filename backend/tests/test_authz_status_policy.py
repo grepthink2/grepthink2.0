@@ -556,25 +556,15 @@ CASES = {
         TSR_SCRUM_MASTER_ONLY,
     ),
     # app.staffing
-    "staffing.pref_by_student/missing-class": (
-        lambda db: staffing.pref_by_student(INSTR, MISSING_CLASS),
+    "staffing.project_rank/missing-class": (
+        lambda db: staffing.project_rank(INSTR, MISSING_CLASS),
         404,
         CLASS_NOT_FOUND,
     ),
-    "staffing.pref_by_student/enrolled-ta": (
-        lambda db: staffing.pref_by_student(TA1, CLASS),
+    "staffing.project_rank/enrolled-ta": (
+        lambda db: staffing.project_rank(TA1, CLASS),
         403,
         NOT_CLASS_INSTRUCTOR,
-    ),
-    "staffing.submit_interest/missing-class": (
-        lambda db: staffing.submit_interest(S1, MISSING_CLASS, P1, 3),
-        404,
-        CLASS_NOT_FOUND,
-    ),
-    "staffing.submit_interest/outsider": (
-        lambda db: staffing.submit_interest(OUTSIDER, CLASS, P1, 3),
-        403,
-        NOT_CLASS_MEMBER,
     ),
     "staffing.assign/enrolled-ta": (
         lambda db: staffing.assign_user(TA1, CLASS, SM2, P1),
