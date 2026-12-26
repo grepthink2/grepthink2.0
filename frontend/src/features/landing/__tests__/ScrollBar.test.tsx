@@ -303,10 +303,11 @@ describe('what it leaves behind', () => {
 });
 
 describe('its drawing', () => {
-  it('has an empty head at the end that leads', () => {
-    const { bar } = renderBar();
-    expect(bar.querySelector('.landing-scrollbar__head')).toBeEmptyDOMElement();
-    expect(cssRules('.landing-scrollbar__head')[0].getPropertyValue('transform')).toContain('--gt-bar-length');
+  it('has a point at the end that leads, drawn under the green', () => {
+    renderBar();
+    const [head] = cssRules('.landing-scrollbar__head');
+    expect(head.getPropertyValue('transform')).toContain('--gt-bar-length');
+    expect(head.getPropertyValue('z-index')).toBe('-1');
     expect(cssRules('.landing-scrollbar[data-direction=up] .landing-scrollbar__head')[0].getPropertyValue('transform')).toBe('none');
   });
 
@@ -318,8 +319,98 @@ describe('its drawing', () => {
           .map((rule) => rule.getPropertyValue(property))
           .join('');
       expect(all('transform'), part).toContain('--gt-bar-');
-      expect(all('transition') + all('animation'), part).toBe('');
+      // The one transition is of the number that holds the slug's head out under the pointer.
+      expect(all('transition').replace('--gt-slug-floor var(--gt-dur-fast) var(--gt-ease-leave)', ''), part).toBe('');
+      expect(all('animation'), part).toBe('');
       expect(all('top') + all('width') + all('height'), part).not.toContain('var(');
     }
+  });
+});
+
+describe('its slug', () => {
+  const out = '.landing-scrollbar[data-direction=down] .landing-slug-end--bottom .landing-slug';
+  const outUp = '.landing-scrollbar[data-direction=up] .landing-slug-end--top .landing-slug';
+  const value = (selector: string, property: string, condition?: string) =>
+    cssRules(selector, condition)
+      .map((rule) => rule.getPropertyValue(property))
+      .join('');
+
+  it('has a head with two eye stalks at each end of the bar', () => {
+    const { bar } = renderBar();
+    const ends = bar.querySelectorAll('.landing-scrollbar__head > .landing-slug-end');
+    expect(Array.from(ends, (end) => end.className)).toEqual([
+      'landing-slug-end landing-slug-end--top',
+      'landing-slug-end landing-slug-end--bottom',
+    ]);
+    for (const end of ends) {
+      expect(end.querySelectorAll('.landing-slug__head')).toHaveLength(1);
+      expect(end.querySelectorAll('.landing-slug__stalk')).toHaveLength(2);
+      expect(end.querySelectorAll('.landing-slug__stalk > .landing-slug__stem + .landing-slug__eye')).toHaveLength(2);
+    }
+  });
+
+  it('lets out only the head at the end that leads, after the other has gone in', () => {
+    renderBar();
+    expect(value('.landing-slug', '--gt-slug-gate')).toBe('0');
+    expect(value('.landing-slug', 'transition')).toBe('--gt-slug-gate var(--gt-dur-fast) var(--gt-ease-leave)');
+    for (const selector of [out, outUp]) {
+      expect(value(selector, '--gt-slug-gate'), selector).toBe('1');
+      expect(value(selector, 'transition'), selector).toBe(
+        '--gt-slug-gate var(--gt-dur-base) var(--gt-ease-settle) var(--gt-dur-fast)',
+      );
+    }
+    // Each stays with its own end of the bar, whichever end the head's point is at.
+    expect(value('.landing-scrollbar[data-direction=down] .landing-slug-end--top', 'transform')).toContain('--gt-bar-length) * -1px');
+    expect(value('.landing-scrollbar[data-direction=up] .landing-slug-end--bottom', 'transform')).toContain('--gt-bar-length) * 1px');
+  });
+
+  it('comes out with the speed, and no further than the gate and the pointer allow', () => {
+    renderBar();
+    const head = value('.landing-slug', '--head-out');
+    expect(head).toContain('var(--gt-bar-speed) * 20');
+    expect(head).toContain('var(--gt-slug-floor)');
+    expect(head).toMatch(/^min\(.*var\(--gt-slug-gate\)\)$/);
+    expect(value('.landing-slug', '--stalk-out')).toContain('(var(--gt-bar-speed) - 0.02) * 12.5');
+    expect(value('.landing-slug__lead', 'transform')).toBe('translateY(calc(var(--head-out) * 10.5px))');
+    // Not drawn while it is tucked under the bar.
+    expect(value('.landing-slug__head', 'opacity')).toBe('clamp(0, var(--head-out) * 6, 1)');
+  });
+
+  it('is gold, outlined and stalked in the blue of the mark', () => {
+    renderBar();
+    expect(value('.landing-slug__head', 'background')).toBe('var(--gt-gold)');
+    expect(value('.landing-slug__head', 'box-shadow')).toContain('var(--gt-ucsc-blue)');
+    expect(value('.landing-slug__stem', 'background')).toBe('var(--gt-ucsc-blue)');
+    expect(value('.landing-slug__stem', 'box-shadow')).toContain('var(--gt-gold)');
+  });
+
+  it('holds its head part of the way out under the pointer, and all of it while held', () => {
+    renderBar();
+    expect(value('.landing-scrollbar__thumb', '--gt-slug-floor')).toBe('0');
+    expect(value('.landing-scrollbar__thumb:hover', '--gt-slug-floor')).toBe('0.45');
+    expect(value('.landing-scrollbar[data-held] .landing-scrollbar__thumb', '--gt-slug-floor')).toBe('1');
+  });
+
+  it('shows a track only under the pointer or while held', () => {
+    renderBar();
+    expect(value('.landing-scrollbar::before', 'opacity')).toBe('0');
+    expect(value('.landing-scrollbar:hover::before', 'opacity')).toBe('0.16');
+    expect(value('.landing-scrollbar[data-held]::before', 'opacity')).toBe('0.16');
+  });
+
+  it('sways with how far the bar has gone, never with time', () => {
+    renderBar();
+    expect(value('.landing-slug', '--sway')).toBe('calc(var(--gt-bar-y) * 0.3)');
+    for (const part of ['', '-end', '__lead', '__head', '__stalk', '__stem', '__eye']) {
+      expect(value(`.landing-slug${part}`, 'animation'), part).toBe('');
+    }
+  });
+
+  it('only fades in, under the pointer or a drag, with reduced motion', () => {
+    renderBar();
+    expect(value('.landing-scrollbar .landing-slug-end .landing-slug', 'transition', REDUCED)).toBe('none');
+    expect(value('.landing-slug-end', 'opacity', REDUCED)).toBe('0');
+    expect(value('.landing-scrollbar__thumb:hover .landing-slug-end', 'opacity', REDUCED)).toBe('1');
+    expect(value('.landing-scrollbar[data-held] .landing-slug-end', 'opacity', REDUCED)).toBe('1');
   });
 });

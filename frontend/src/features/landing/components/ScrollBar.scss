@@ -1,5 +1,6 @@
 // The landing page's own scrollbar. ScrollBar.tsx writes its place and shape on the root at each frame, as plain
-// numbers of px, and everything here follows them by transform alone, so nothing has a transition.
+// numbers of px, and the bar follows them by transform alone, with no transition. The slug's head, further down,
+// follows the same numbers, and has transitions only for a turn and for the pointer.
 //
 // It is one green on every ground it crosses: --gt-primary is 4.9:1 on white, 3.5:1 on the header and the footer
 // (#0c1f18) and 3.1:1 on the course band (#0f2a20).
@@ -66,9 +67,11 @@ $full: 10px; // the bar at its thickest, the size its parts are drawn at
     transform-origin: top;
   }
 
-  // Empty: a point in the middle of the end that leads.
+  // A point in the middle of the end that leads. What it holds is drawn under the green, so the bar's round end
+  // is the mantle the slug's head comes out from.
   &__head {
     position: absolute;
+    z-index: -1;
     top: 0;
     left: 50%;
     transform: translateY(calc(var(--gt-bar-length) * 1px));
@@ -76,6 +79,217 @@ $full: 10px; // the bar at its thickest, the size its parts are drawn at
 
   &[data-direction='up'] &__head {
     transform: none;
+  }
+}
+
+// ── The slug ───────────────────────────────────────────────────────────────────────────────────────────────
+// The bar is a banana slug's body. Its head is a gold capsule under the bar's leading end, which slides out ahead
+// of the bar as soon as it moves, with two eye stalks unfolding from its tip, and goes back under when the bar
+// rests. Each end of the bar has its own, and data-direction says which may be out, so on a turn one goes in and
+// then the other comes out. At rest the bar is plain green.
+//
+// Everything is a function of the numbers on the root; per frame only transforms and opacity change. Gold on white
+// is 1.6:1, so the head is outlined in the mark's blue (11.3:1), and the stems are blue with a gold edge: the blue
+// shows on the light grounds and the gold on the dark ones (10.9:1 and 9.7:1).
+
+// Two numbers that take a transition: how far out the pointer or a drag holds the head, and 1 at the end that
+// leads, 0 at the other.
+@property --gt-slug-floor {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --gt-slug-gate {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.landing-scrollbar {
+  // The track: only while the pointer is in the strip or the bar is held, to say the strip can be pressed.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: calc(50% - 3px);
+    width: 6px;
+    border-radius: 3px;
+    background: var(--gt-primary);
+    opacity: 0;
+    transition: opacity var(--gt-dur-fast) linear;
+  }
+
+  &:hover::before,
+  &[data-held]::before {
+    opacity: 0.16;
+  }
+
+  // The pointer on the bar brings the head part of the way out, and a drag all of it, whatever the speed.
+  &__thumb {
+    --gt-slug-floor: 0;
+
+    transition: --gt-slug-floor var(--gt-dur-fast) var(--gt-ease-leave);
+
+    &:hover {
+      --gt-slug-floor: 0.45;
+
+      transition: --gt-slug-floor var(--gt-dur-base) var(--gt-ease-settle);
+    }
+  }
+
+  &[data-held] &__thumb {
+    --gt-slug-floor: 1;
+
+    transition: --gt-slug-floor var(--gt-dur-base) var(--gt-ease-settle);
+  }
+
+  // The head's point jumps to the end that leads. These two stay with their own end of the bar whichever leads.
+  &[data-direction='down'] .landing-slug-end--top {
+    transform: translateY(calc(var(--gt-bar-length) * -1px));
+  }
+
+  &[data-direction='up'] .landing-slug-end--bottom {
+    transform: translateY(calc(var(--gt-bar-length) * 1px));
+  }
+
+  // The end that starts to lead comes out after the other has gone in.
+  &[data-direction='down'] .landing-slug-end--bottom .landing-slug,
+  &[data-direction='up'] .landing-slug-end--top .landing-slug {
+    --gt-slug-gate: 1;
+
+    transition: --gt-slug-gate var(--gt-dur-base) var(--gt-ease-settle) var(--gt-dur-fast);
+  }
+}
+
+.landing-slug-end {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.landing-slug {
+  --gt-slug-gate: 0;
+  // The head is fully out by a twentieth of full speed (150px a second).
+  --head-out: min(max(clamp(0, calc(var(--gt-bar-speed) * 20), 1), var(--gt-slug-floor)), var(--gt-slug-gate));
+  // The stalks start at 2% and are fully out by 10% (300px a second).
+  --stalk-out: min(
+    max(clamp(0, calc((var(--gt-bar-speed) - 0.02) * 12.5), 1), calc(var(--gt-slug-floor) * 0.7)),
+    var(--gt-slug-gate)
+  );
+  // Never drawn under 0.8 of full size, so the stalks stay readable on a thin bar.
+  --size: max(0.8, calc(var(--gt-bar-thick) / 10));
+  // The stalks lean out 26deg at a crawl and are swept back to 12deg at full speed.
+  --lean: calc(26deg - var(--gt-bar-speed) * 14deg);
+  // They sway with the distance the bar has gone, not with time: nothing moves once the reader stops.
+  --sway: calc(var(--gt-bar-y) * 0.3);
+
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: scale(var(--size));
+  // The end that stops leading goes in at once.
+  transition: --gt-slug-gate var(--gt-dur-fast) var(--gt-ease-leave);
+}
+
+.landing-slug-end--top .landing-slug {
+  transform: scale(var(--size), calc(var(--size) * -1));
+}
+
+// What comes out: the head and its stalks, 10.5px together. Tucked, the head's tip is 1.5px inside the green. They
+// are ahead of the bar's end, so in the last 15px before an end of the page they run off the window's edge.
+.landing-slug__lead {
+  position: absolute;
+  top: -1.5px;
+  left: 0;
+  transform: translateY(calc(var(--head-out) * 10.5px));
+}
+
+// A capsule eight tenths of the body's width at every speed. It swells from 0.7 of that as it comes out, and is
+// not drawn while tucked.
+.landing-slug__head {
+  position: absolute;
+  top: -15px;
+  left: -4px;
+  width: 8px;
+  height: 15px;
+  border-radius: 4px;
+  background: var(--gt-gold);
+  box-shadow: inset 0 0 0 1px var(--gt-ucsc-blue);
+  opacity: clamp(0, calc(var(--head-out) * 6), 1);
+  transform: scaleX(calc(var(--gt-bar-thick) / 10 / var(--size) * (0.7 + var(--head-out) * 0.3)));
+}
+
+// A stalk starts 2.4px behind the head's tip and 1.4px off its middle, and turns outward.
+.landing-slug__stalk {
+  position: absolute;
+  top: -2.4px;
+  left: 0;
+  transform: translateX(-1.4px) rotate(var(--lean));
+
+  &--r {
+    transform: translateX(1.4px) rotate(calc(var(--lean) * -1));
+  }
+}
+
+@supports (transform: rotate(calc(sin(1) * 1deg))) {
+  .landing-slug__stalk {
+    transform: translateX(-1.4px)
+      rotate(calc(var(--lean) + sin(var(--sway)) * 5deg * var(--stalk-out) * var(--gt-motion, 1)));
+
+    &--r {
+      transform: translateX(1.4px)
+        rotate(calc(var(--lean) * -1 + sin(var(--sway) + 1.3) * 5deg * var(--stalk-out) * var(--gt-motion, 1)));
+    }
+  }
+}
+
+// 5px long, and 6.25px at full speed.
+.landing-slug__stem {
+  position: absolute;
+  top: 0;
+  left: -0.5px;
+  width: 1px;
+  height: 5px;
+  border-radius: 0.5px;
+  background: var(--gt-ucsc-blue);
+  box-shadow: 0 0 0 0.6px var(--gt-gold);
+  transform: scaleY(calc(var(--stalk-out) * (1 + var(--gt-bar-speed) * 0.25)));
+  transform-origin: top;
+}
+
+// The eye at the stem's tip: a gold disc with the mark's blue dot. It grows in over the first half of the way.
+.landing-slug__eye {
+  position: absolute;
+  top: -1.5px;
+  left: -1.5px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--gt-ucsc-blue) 0 0.85px, var(--gt-gold) 0.95px);
+  transform: translateY(calc(5px * var(--stalk-out) * (1 + var(--gt-bar-speed) * 0.25)))
+    scale(clamp(0, calc(var(--stalk-out) * 2), 1));
+}
+
+// Reduced motion: the bar keeps its shape, so its speed is 0 and nothing comes out as it moves. Under the pointer
+// or a drag a still head fades in at the leading end.
+@media (prefers-reduced-motion: reduce) {
+  .landing-scrollbar__thumb,
+  .landing-scrollbar__thumb:hover,
+  .landing-scrollbar[data-held] .landing-scrollbar__thumb,
+  .landing-scrollbar .landing-slug-end .landing-slug {
+    transition: none;
+  }
+
+  .landing-slug-end {
+    opacity: 0;
+    transition: opacity var(--gt-dur-fast) linear;
+  }
+
+  .landing-scrollbar__thumb:hover .landing-slug-end,
+  .landing-scrollbar[data-held] .landing-slug-end {
+    opacity: 1;
   }
 }
 

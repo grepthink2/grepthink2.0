@@ -152,13 +152,35 @@ function drive(bar: HTMLElement, still: boolean) {
   };
 }
 
+/** A banana slug's head and its two eye stalks, tucked under one end of the bar until that end leads. */
+function SlugHead({ end }: { end: 'top' | 'bottom' }) {
+  return (
+    <span className={`landing-slug-end landing-slug-end--${end}`}>
+      <span className="landing-slug">
+        <span className="landing-slug__lead">
+          <span className="landing-slug__head" />
+          <span className="landing-slug__stalk">
+            <i className="landing-slug__stem" />
+            <i className="landing-slug__eye" />
+          </span>
+          <span className="landing-slug__stalk landing-slug__stalk--r">
+            <i className="landing-slug__stem" />
+            <i className="landing-slug__eye" />
+          </span>
+        </span>
+      </span>
+    </span>
+  );
+}
+
 /**
  * The landing page's scrollbar, in place of the browser's while it is mounted. Its place follows the scroll with
  * no easing; its length and thickness follow the speed, on a spring. It drags, and its track pages. Wheel, touch
  * and keyboard scrolling stay the browser's, so it takes no focus and is hidden from assistive technology.
  *
  * On its root, for what is drawn on it: `--gt-bar-speed` (0 to 1), `data-direction` (`down` or `up`, the last
- * way it went) and `data-held` while it is dragged. `.landing-scrollbar__head` is at the end that leads.
+ * way it went) and `data-held` while it is dragged. `.landing-scrollbar__head` is at the end that leads, and
+ * holds a slug's head for each end of the bar: the one at the leading end comes out as the bar moves.
  */
 export default function ScrollBar() {
   const root = useRef<HTMLDivElement>(null);
@@ -171,7 +193,10 @@ export default function ScrollBar() {
     <div ref={root} className="landing-scrollbar" data-direction="down" aria-hidden="true">
       <div className="landing-scrollbar__thumb">
         <span className="landing-scrollbar__body" />
-        <span className="landing-scrollbar__head" />
+        <span className="landing-scrollbar__head">
+          <SlugHead end="top" />
+          <SlugHead end="bottom" />
+        </span>
       </div>
     </div>
   );
