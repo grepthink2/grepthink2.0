@@ -169,3 +169,126 @@ describe('earlier messages', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });
+
+describe('sending', () => {
+  const live = (body: string) =>
+    ({ id: 's2', conversation_id: 'c1', sender_id: 'me', body, created_at: '2026-10-11 12:05:00+00' });
+
+  it.each([
+    ['the answer', false],
+    ['the live copy', true],
+  ])('shows a message at once, and once only, when %s comes first', async (_first, liveFirst) => {
+    const answer = deferred<{ conversation_id: string; message: ApiMessage }>();
+    mocks.sendMessage.mockReturnValueOnce(answer.promise);
+    await open(sam);
+    await userEvent.type(box(), 'On my way{Enter}');
+    expect(screen.getAllByText('On my way')).toHaveLength(1);
+    expect(box()).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Sending…' })).toBeDisabled();
+
+    const settle = async () =>
+      answer.resolve({ conversation_id: 'c1', message: message('s2', 'me', 'On my way', '2026-10-11T12:05:00Z') });
+    if (liveFirst) act(() => insertMessage(live('On my way')));
+    else await act(settle);
+    expect(screen.getAllByText('On my way')).toHaveLength(1);
+    if (liveFirst) await act(settle);
+    else act(() => insertMessage(live('On my way')));
+    expect(screen.getAllByText('On my way')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
+    expect(inbox.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a failed message out of the thread and puts it back in the box, with the reason', async () => {
+    const answer = deferred<never>();
+    mocks.sendMessage.mockReturnValueOnce(answer.promise);
+    await open(sam);
+    await userEvent.type(box(), 'On my way{Enter}');
+    expect(screen.getByText('On my way')).not.toBe(box());
+    await act(async () => answer.reject(new Error('Cannot message this user')));
+    expect(screen.getByText('On my way')).toBe(box());
+    expect(box()).toHaveValue('On my way');
+    expect(screen.getByText('Cannot message this user')).toBeInTheDocument();
+    expect(inbox.refetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('reading', () => {
+  it('marks an unread conversation read on opening it, and again when a message arrives', async () => {
+    await open(conversation({ unread_count: 4 }));
+    expect(new Set(mocks.markConversationRead.mock.calls.flat())).toEqual(new Set(['c1']));
+    expect(inbox.optimisticMarkRead).toHaveBeenCalledWith('c1');
+    mocks.markConversationRead.mockClear();
+    act(() => insertMessage({ id: 's2', conversation_id: 'c1', sender_id: 'u2', body: 'Still there?', created_at: '2026-10-11 12:05:00+00' }));
+    expect(mocks.markConversationRead).toHaveBeenCalledExactlyOnceWith('c1');
+  });
+
+  it('dates each day once', async () => {
+    pages.c1.messages = [
+      message('s3', 'u2', 'Hello from Sam', '2026-10-13T12:05:00Z'),
+      message('s2', 'me', 'Tuesday', '2026-10-13T12:00:00Z'),
+      message('s1', 'u2', 'Sunday', '2026-10-11T12:00:00Z'),
+    ];
+    await open(sam);
+    const dates = ['2026-10-11T12:00:00Z', '2026-10-13T12:00:00Z'].map((at) =>
+      new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }));
+    const order = screen.getAllByText((text) => dates.includes(text) || ['Sunday', 'Tuesday', 'Hello from Sam'].includes(text));
+    expect(order.map((el) => el.textContent)).toEqual([dates[0], 'Sunday', dates[1], 'Tuesday', 'Hello from Sam']);
+  });
+
+  // My latest message is from 12:00; Sam wrote after it, at 12:10.
+  it.each([
+    ['before my latest message', 'dm', '2026-10-11T11:59:00Z', false],
+    ['at my latest message', 'dm', '2026-10-11T12:00:00Z', true],
+    ['after it', 'dm', '2026-10-11T12:04:00Z', true],
+    ['never', 'dm', null, false],
+    ['after it, in a team channel', 'team_members', '2026-10-11T12:04:00Z', false],
+  ] as const)('read %s: Seen shows only for a direct message read since', async (_when, type, readAt, seen) => {
+    pages.c1.messages = [
+      message('s3', 'u2', 'Hello from Sam', '2026-10-11T12:10:00Z'),
+      message('s2', 'me', 'My latest', '2026-10-11T12:00:00Z'),
+      message('s1', 'me', 'My first', '2026-10-11T11:00:00Z'),
+    ];
+    await open(conversation({ type, other_user_last_read_at: readAt }));
+    const label = screen.queryByText(/^Seen/);
+    if (seen) {
+      const at = new Date(readAt!).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      expect(label?.textContent).toBe(`Seen ${at}`);
+    } else {
+      expect(label).toBeNull();
+    }
+  });
+
+  it('names each message’s author in a team channel, and not in a direct message', async () => {
+    const participants = [
+      { id: 'u2', email: 'sam@ucsc.edu', first_name: 'Sam', last_name: 'Lee' },
+      { id: 'u3', email: 'bo@ucsc.edu', first_name: null, last_name: null },
+      { id: 'me', email: 'ana@ucsc.edu', first_name: 'Ana', last_name: 'Ruiz' },
+    ] as ApiConversationSummary['participants'];
+    pages.c1.messages = [
+      message('s3', 'me', 'From me'),
+      message('s2', 'u3', 'From Bo'),
+      message('s1', 'u2', 'Hello from Sam'),
+    ];
+    const team = conversation({ type: 'team_members', team_name: 'Trailhead', participants });
+    const { rerender } = render(<ConversationThread conversation={team} />);
+    const before = (body: string) => screen.getByText(body).closest('div')?.previousElementSibling?.textContent;
+    await screen.findByText('Hello from Sam');
+    expect(before('Hello from Sam')).toBe('Sam Lee');
+    expect(before('From Bo')).toBe('bo@ucsc.edu');
+    expect(screen.queryByText('Ana Ruiz')).toBeNull();
+
+    rerender(<ConversationThread conversation={{ ...team, type: 'dm' }} />);
+    expect(screen.getAllByText('Sam Lee')).toEqual([screen.getByRole('heading', { name: 'Sam Lee' })]);
+    expect(screen.queryByText('bo@ucsc.edu')).toBeNull();
+  });
+
+  it.each([
+    ['dm', "You and Sam Lee don't currently share a class. Conversation is read-only."],
+    ['team_ta', "You're no longer in this team channel."],
+  ] as const)('says why a %s cannot be written in', async (type, reason) => {
+    await open(conversation({ type, can_send: false }));
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+  });
+});

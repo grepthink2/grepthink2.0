@@ -183,3 +183,36 @@ describe('ConversationList times', () => {
     expect(screen.getByText('5 Min')).toHaveClass('messages-list__time');
   });
 });
+
+describe('ConversationList search and rows', () => {
+  const onSelect = vi.fn();
+  const conversations = [
+    conversation({ id: 'c1', other_user: { id: 'u2', email: 'sam@ucsc.edu', name: 'Sam Lee' }, last_message: message('u2', 'about Trailhead') }),
+    conversation({ id: 'c2', type: 'team_members', team_name: 'Trailhead' }),
+  ];
+  beforeEach(() => {
+    onSelect.mockReset();
+    render(<ConversationList loading={false} conversations={conversations} onSelect={onSelect} />);
+  });
+
+  it('filters by title, whatever the case, and Escape brings every row back', async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Search conversations' }));
+    const search = screen.getByPlaceholderText('Search conversations...');
+    await userEvent.type(search, 'TRAIL');
+    expect(screen.getByText('Trailhead')).toBeInTheDocument();
+    expect(screen.queryByText('Sam Lee')).toBeNull();
+    await userEvent.type(search, 'er');
+    expect(screen.getByText('No results for "TRAILer"')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByText('Sam Lee')).toBeInTheDocument();
+    expect(screen.getByText('Trailhead')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Search conversations' }));
+    expect(screen.getByPlaceholderText('Search conversations...')).toHaveValue('');
+  });
+
+  it.each(['{Enter}', ' '])('opens the focused row on the key "%s"', async (key) => {
+    screen.getByRole('button', { name: /^Trailhead/ }).focus();
+    await userEvent.keyboard(key);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('c2');
+  });
+});

@@ -35,7 +35,8 @@ async function openLoaded() {
 
 beforeEach(() => {
   resetRealtime();
-  getConversations.mockReset();
+  // A load no test expects stays open, so it shows in the count of calls.
+  getConversations.mockReset().mockReturnValue(new Promise(() => {}));
   signIn('me', 'token-1');
 });
 
