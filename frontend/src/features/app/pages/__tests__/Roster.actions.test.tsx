@@ -204,6 +204,48 @@ describe('Roster — a reload that ends after another class is opened', () => {
   });
 });
 
+describe("Roster — a message about a class that is no longer open", () => {
+  beforeEach(() => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  });
+
+  it('says nothing in another class about a removal whose reload answers late', async () => {
+    vi.mocked(api.removeStudentFromClass).mockResolvedValue({ message: 'ok', student_id: 'cy' });
+    const { openClass } = await openRoster();
+    const late = lateRoster();
+    vi.mocked(api.getClassRoster).mockReturnValueOnce(late.promise);
+    await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
+    await openClass('c2');
+    late.resolve({ students: [ADA, BO], uploaded_at: null });
+    await pass(0);
+
+    expect(names()).toEqual(['Eve Torres']);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says nothing in another class about a removal refused late', async () => {
+    const refused = deferred<never>();
+    vi.mocked(api.removeStudentFromClass).mockReturnValue(refused.promise);
+    const { openClass } = await openRoster();
+    await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
+    await openClass('c2');
+    refused.reject(new ApiError(403, 'Not your class', 'Request failed'));
+    await pass(0);
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('takes down an error already shown when another class is opened', async () => {
+    vi.mocked(api.removeStudentFromClass).mockRejectedValue(new ApiError(403, 'Not your class', 'Request failed'));
+    const { openClass } = await openRoster();
+    await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Not your class');
+
+    await openClass('c2');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
 describe('Roster — while another class loads', () => {
   it("doesn't offer to invite the last class's students to it", async () => {
     const { openClass } = await openRoster();
