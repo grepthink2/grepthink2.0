@@ -288,7 +288,8 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
   const handleSubmit = async () => {
     if (isPreviewMode) return;
 
-    if (isScrumMaster && !completedSteps.has('team_feedback')) {
+    // By the answers, not completedSteps: a saved submission is complete before its step is opened.
+    if (isScrumMaster && !isTeamFeedbackComplete(members, feedback)) {
       // Render the Team Feedback tab now so its fields exist, then flag the missing ones.
       flushSync(() => setActiveTab('team_feedback'));
       teamFeedbackTabRef.current?.validateForNavigation();

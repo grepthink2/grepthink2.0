@@ -189,6 +189,29 @@ describe('submitting a TSR', () => {
     expectNothingSent();
   });
 
+  it('saves when the scrum master goes straight to their step over feedback already given', async () => {
+    api.getMyAssignmentTsrs.mockResolvedValue({
+      tsrs: TEAM.map((p) => ({ ...saved(p), ...scrumAnswers(p) })),
+    });
+    await renderForm({ scrumMasterId: 'me' });
+    press('Scrum Master');
+    write(scrumBox(TEAM[3], NOTES), 'Dee, one more note');
+    press('Submit');
+
+    expect(await screen.findByText('Submission Received')).toBeInTheDocument();
+    expect(api.updateAssignmentTsr.mock.calls).toEqual(
+      TEAM.map((p) => [
+        'a1',
+        `tsr-${p.first}`,
+        {
+          ...answers(p),
+          ...scrumAnswers(p),
+          ...(p.id === 'u4' ? { scrum_master_notes: 'Dee, one more note' } : {}),
+        },
+      ]),
+    );
+  });
+
   it('opens filled in on a second visit, and adds a teammate who has no TSR yet', async () => {
     const [ben, me, cai, dee] = TEAM;
     // Sent while the team was three; a share of 0 is an answer too.
