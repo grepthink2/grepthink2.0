@@ -515,10 +515,11 @@ def test_a_form_has_no_teams_and_three_reads(teams_db):
     teams_db.reset_counter()
     out = assignments.get_assignment(S1, A_FB)
     assert out["teams"] == [] and out["assignment_type"] == "feedback"
-    assert teams_db.trace() == [
+    # The class and the enrollment are read at the same time, in either order.
+    assert sorted(teams_db.trace()) == [
         "assignments:select",
-        "classes:select",
         "class_enrollments:select",
+        "classes:select",
     ]
 
 
