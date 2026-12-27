@@ -66,15 +66,17 @@ export const ConversationThread: React.FC<Props> = ({
   const topSentinelRef = useRef<HTMLDivElement>(null);
 
   // Scroll bookkeeping: initial open lands at the newest message; prepends
-  // stay anchored; bottom appends are handled by the nearBottom effect.
+  // stay anchored; a new message is followed when the reader is near the bottom.
   const prevFirstId = useRef<string | null>(null);
   const prevScrollHeight = useRef(0);
+  const prevCount = useRef(0);
   const didInitialScroll = useRef(false);
 
   useEffect(() => {
     didInitialScroll.current = false;
     prevFirstId.current = null;
     prevScrollHeight.current = 0;
+    prevCount.current = 0;
   }, [conversation.id]);
 
   const isGroup = conversation.type !== 'dm';
@@ -99,16 +101,6 @@ export const ConversationThread: React.FC<Props> = ({
     });
     if (conversation.unread_count > 0) optimisticMarkRead(conversation.id);
   }, [conversation.id, messages.length, conversation.unread_count, optimisticMarkRead]);
-
-  // Auto-scroll to bottom when new messages arrive (only if user is near bottom).
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 200;
-    if (nearBottom) {
-      el.scrollTop = el.scrollHeight;
-    }
-  }, [messages.length]);
 
   // Load older history when the top sentinel scrolls into view. Not after a failure: the sentinel is
   // still in view then, so it would ask again at once, without end.
@@ -144,10 +136,17 @@ export const ConversationThread: React.FC<Props> = ({
       // answer can't consume the anchor, and a reconnect reload (prevId
       // absent) skips anchoring.
       scroller.scrollTop += scroller.scrollHeight - prevScrollHeight.current;
+    } else if (
+      messages.length !== prevCount.current &&
+      prevScrollHeight.current - scroller.scrollTop - scroller.clientHeight < 200
+    ) {
+      // Measured from the bottom as it was before the message, so a tall one is followed too.
+      scroller.scrollTop = scroller.scrollHeight;
     }
 
     prevFirstId.current = firstId;
     prevScrollHeight.current = scroller.scrollHeight;
+    prevCount.current = messages.length;
   }, [messages, loading]);
 
   const userId = user?.id;

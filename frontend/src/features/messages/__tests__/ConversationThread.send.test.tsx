@@ -25,7 +25,7 @@ const inbox = vi.hoisted(() => {
 vi.mock('../hooks/useConversations', () => ({ useConversations: () => inbox }));
 
 import { ConversationThread } from '../components/ConversationThread';
-import { insertMessage, resetRealtime } from './fakeRealtime';
+import { insertMessage, resetRealtime, setStatus } from './fakeRealtime';
 
 type Page = { messages: ApiMessage[]; next_cursor: string | null };
 
@@ -56,6 +56,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -167,6 +168,102 @@ describe('earlier messages', () => {
     expect(screen.getAllByText(/^Hello/).map((el) => el.textContent)).toEqual(['Hello before that', 'Hello from Sam']);
     expect(screen.queryByText("Couldn't load earlier messages.")).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+});
+
+describe('scrolling', () => {
+  const VIEW = 300;
+  /** A message takes 100px, or the height its text gives ("tall 250"). */
+  const heightOf = (body: string) => Number(/^tall (\d+)/.exec(body)?.[1] ?? 100);
+  let bodies: string[];
+  let reachTop: (() => void) | undefined;
+
+  // The layout jsdom lacks: as tall as the messages drawn, and scrolled only as far as they go.
+  beforeEach(() => {
+    bodies = [];
+    reachTop = undefined;
+    const tops = new WeakMap<Element, number>();
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(VIEW);
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+      const drawn = bodies.filter((body) => this.textContent?.includes(`${body}.`));
+      return Math.max(VIEW, drawn.reduce((sum, body) => sum + heightOf(body), 0));
+    });
+    vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(function (this: Element) {
+      return tops.get(this) ?? 0;
+    });
+    vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation(function (this: Element, top: number) {
+      tops.set(this, Math.min(Math.max(0, top), this.scrollHeight - VIEW));
+    });
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(report: (entries: { isIntersecting: boolean }[]) => void) {
+        reachTop = () => report([{ isIntersecting: true }]);
+      }
+      observe() {}
+      disconnect() {}
+    });
+  });
+
+  /** A page of messages from Sam, given oldest first. */
+  const pageOf = (texts: string[], next_cursor: string | null): Page => {
+    bodies.push(...texts);
+    return { messages: texts.map((text) => message(text, 'u2', `${text}.`)).reverse(), next_cursor };
+  };
+  const numbered = (from: number, count: number) => Array.from({ length: count }, (_, i) => `note ${from + i}`);
+  /** Opens a conversation of `count` messages, with older ones on the server. */
+  async function openPage(count: number): Promise<Element> {
+    pages.c1 = pageOf(numbered(100, count), 'older');
+    render(<ConversationThread conversation={sam} />);
+    return (await screen.findByText('note 100.')).closest('.messages-thread__scroll')!;
+  }
+  const arrive = (body: string) => {
+    bodies.push(body);
+    act(() => insertMessage({ id: body, conversation_id: 'c1', sender_id: 'u2', body: `${body}.`, created_at: '2026-10-11 12:05:00+00' }));
+    expect(screen.getByText(`${body}.`)).toBeInTheDocument();
+  };
+
+  it('opens at the newest message', async () => {
+    const scroller = await openPage(10);
+    expect(scroller.scrollTop).toBe(700);
+  });
+
+  it.each([
+    ['a long thread', 10, 50],
+    ['a thread not much taller than the window', 4, 0],
+  ])('keeps the message being read in place when older ones load in %s', async (_thread, count, readingAt) => {
+    const scroller = await openPage(count);
+    scroller.scrollTop = readingAt;
+    mocks.getMessages.mockResolvedValueOnce(pageOf(numbered(10, 4), null));
+    // The thread starts to watch its top just after the messages are drawn.
+    await waitFor(() => expect(reachTop).toBeDefined());
+    await act(async () => reachTop?.());
+    expect(screen.getByText('note 10.')).toBeInTheDocument();
+    expect(scroller.scrollTop).toBe(readingAt + 400);
+  });
+
+  it.each([
+    ['at the bottom', 700, 'note 200'],
+    ['near the bottom', 550, 'note 200'],
+    ['at the bottom, for a tall message', 700, 'tall 250'],
+  ])('follows a new message when the reader is %s', async (_where, readingAt, body) => {
+    const scroller = await openPage(10);
+    scroller.scrollTop = readingAt;
+    arrive(body);
+    expect(scroller.scrollTop).toBe(700 + heightOf(body));
+  });
+
+  it('leaves the reader further up where they are when a message arrives', async () => {
+    const scroller = await openPage(10);
+    scroller.scrollTop = 300;
+    arrive('note 200');
+    expect(scroller.scrollTop).toBe(300);
+  });
+
+  it('leaves the reader where they are when a reconnect brings nothing new', async () => {
+    const scroller = await openPage(10);
+    scroller.scrollTop = 550;
+    await act(async () => setStatus('messages:c1', 'SUBSCRIBED'));
+    expect(mocks.getMessages).toHaveBeenCalledTimes(2);
+    expect(scroller.scrollTop).toBe(550);
   });
 });
 
