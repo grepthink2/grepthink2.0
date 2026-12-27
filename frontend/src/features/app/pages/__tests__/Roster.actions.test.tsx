@@ -103,6 +103,53 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('Roster — opening a class', () => {
+  it("shows the API's message when the roster can't be read, and nothing of it in the next class", async () => {
+    vi.mocked(api.getClassRoster).mockRejectedValueOnce(new Error('Roster unavailable'));
+    const { openClass } = await openRoster();
+    expect(screen.getByText(/Roster unavailable/)).toBeInTheDocument();
+
+    await openClass('c2');
+    expect(screen.queryByText(/Roster unavailable/)).not.toBeInTheDocument();
+    expect(names()).toEqual(['Eve Torres']);
+  });
+
+  it('shows every student, whatever was searched or filtered in the last class', async () => {
+    const { openClass } = await openRoster();
+    const search = () => screen.getByRole('textbox', { name: 'Search students by name or email' });
+    fireEvent.change(search(), { target: { value: 'ada' } });
+    await click(screen.getByRole('button', { name: 'All Students' }));
+    await click(screen.getByRole('button', { name: 'Not On Roster' }));
+
+    await openClass('c2');
+    expect(search()).toHaveValue('');
+    expect(names()).toEqual(['Eve Torres']);
+  });
+});
+
+describe('Roster — inviting', () => {
+  it('opens the window for one student from their row', async () => {
+    await openRoster();
+    await click(row('Ada Lovelace').getByRole('button', { name: 'Invite' }));
+
+    const chips = within(inviteDialog()).getAllByRole('button', { name: /^Remove / });
+    expect(chips.map((chip) => chip.textContent)).toEqual(['ada@ucsc.edu']);
+  });
+
+  it('sends the invitations once when Send is pressed twice', async () => {
+    const queued = deferred<{ job_id: string; send_at: string }>();
+    vi.mocked(api.queueInvite).mockReturnValue(queued.promise);
+    await openRoster();
+    await inviteAll();
+    for (const button of within(inviteDialog()).getAllByRole('button', { name: /Send/ })) await click(button);
+    expect(api.queueInvite).toHaveBeenCalledTimes(1);
+
+    queued.resolve({ job_id: 'job-4', send_at: '2026-09-30T12:01:00Z' });
+    await pass(0);
+    expect(screen.getByRole('alert')).toHaveTextContent('2 invitations queued.');
+  });
+});
+
 describe('Roster — inviting everyone who has not registered', () => {
   it('invites students only, and none who dropped', async () => {
     await openRoster();
@@ -288,14 +335,27 @@ describe('Roster — taking someone off', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Cy Young removed from the class.');
   });
 
-  it('keeps the student and says why when the removal is refused', async () => {
+  it.each([
+    ['removal', 'removeStudentFromClass', 'Cy Young', 'Remove'],
+    ['deletion', 'deleteManualRosterEntry', 'Bo Ng', 'Delete Bo Ng from the roster'],
+  ] as const)('keeps the student and says why when the %s is refused', async (_what, method, name, button) => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    vi.mocked(api.removeStudentFromClass).mockRejectedValue(new ApiError(403, 'Not your class', 'Request failed'));
+    vi.mocked(api[method]).mockRejectedValue(new ApiError(403, 'Not your class', 'Request failed'));
     await openRoster();
-    await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
+    await click(row(name).getByRole('button', { name: button }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Not your class');
-    expect(names()).toContain('Cy Young');
+    expect(names()).toContain(name);
+  });
+
+  it("says so, not that the class is empty, when the roster can't be read again", async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(api.removeStudentFromClass).mockResolvedValue({ message: 'ok', student_id: 'cy' });
+    await openRoster();
+    vi.mocked(api.getClassRoster).mockRejectedValueOnce(new Error('Roster unavailable'));
+    await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
+
+    expect(screen.getByText(/Roster unavailable/)).toBeInTheDocument();
   });
 
   it('deletes a row added by hand, reads the roster again and says who', async () => {
@@ -345,30 +405,65 @@ describe('Roster — adding a student', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Jane Doe added to the roster.');
   });
 
-  it('stays open with what the API said when it refuses, and opens clean the next time', async () => {
+  it('adds the student once when the button is pressed twice', async () => {
+    const added = deferred<{ message: string }>();
+    vi.mocked(api.addManualRosterStudent).mockReturnValue(added.promise);
+    await addJane();
+    for (const button of within(addDialog()!).getAllByRole('button', { name: /Add/ })) await click(button);
+
+    expect(api.addManualRosterStudent).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays open with what the API said when it refuses, can try again, and opens clean the next time', async () => {
     vi.mocked(api.addManualRosterStudent).mockRejectedValue(
       new ApiError(409, 'Already on this roster', 'Request failed'),
     );
     await addJane();
-
     expect(within(addDialog()!).getByRole('alert')).toHaveTextContent('Already on this roster');
+
+    await click(within(addDialog()!).getByRole('button', { name: 'Add Student' }));
+    expect(api.addManualRosterStudent).toHaveBeenCalledTimes(2);
     await click(within(addDialog()!).getByRole('button', { name: 'Cancel' }));
     await click(screen.getByRole('button', { name: 'Add Student' }));
     expect(within(addDialog()!).queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 
-describe('Roster — a roster file the API refuses', () => {
-  it('says why and keeps the roster', async () => {
+describe('Roster — uploading a file', () => {
+  const file = new File(['x'], 'roster.csv', { type: 'text/csv' });
+
+  async function upload() {
+    const { container } = await openRoster();
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    await pass(0);
+  }
+
+  it('shows the new roster once the file is in', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(api.uploadClassRoster).mockImplementation(async () => {
+      rosters.c1 = [EVE];
+      return { inserted_count: 1, matched_count: 0, removed_from_teams: 0, skipped_rows: [] };
+    });
+    await upload();
+
+    expect(api.uploadClassRoster).toHaveBeenCalledExactlyOnceWith('c1', file);
+    expect(names()).toEqual(['Eve Torres']);
+  });
+
+  it('asks before replacing the roster, and uploads nothing on Cancel', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await upload();
+
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(api.uploadClassRoster).not.toHaveBeenCalled();
+  });
+
+  it('says why a file is refused, and keeps the roster', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.mocked(api.uploadClassRoster).mockRejectedValue(
       new ApiError(400, 'The file has no email column', 'Request failed'),
     );
-    const { container } = await openRoster();
-    fireEvent.change(container.querySelector('input[type="file"]')!, {
-      target: { files: [new File(['x'], 'roster.csv', { type: 'text/csv' })] },
-    });
-    await pass(0);
+    await upload();
 
     expect(screen.getByRole('alert')).toHaveTextContent('The file has no email column');
     expect(names()).toContain('Ada Lovelace');

@@ -124,6 +124,14 @@ describe('Roster — the TA list', () => {
     expect(within(tasTable()!).getByText('Tara Singh')).toBeInTheDocument();
     expect(within(tasTable()!).queryByRole('columnheader', { name: /Course Status/ })).not.toBeInTheDocument();
   });
+
+  it('gives a student no way to change the roster', async () => {
+    viewer.role = 'student';
+    await openRoster();
+
+    expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Invite|Remove|Delete|Add|Upload/, hidden: true })).not.toBeInTheDocument();
+  });
 });
 
 // A row the instructor added by hand, not on the registrar's list and not yet signed up.
