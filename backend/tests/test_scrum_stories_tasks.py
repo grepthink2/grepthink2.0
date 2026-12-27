@@ -1,14 +1,18 @@
 """Story/task creation (key RPC), updates, story and task delete, tag validation, PR links, a
-story's acceptance criteria, and the rank a sprint move clears."""
+story's acceptance criteria, the rank a sprint move clears, and the values the web client's
+board offers."""
+
+from typing import get_args
 
 import pytest
 from fastapi import HTTPException
 
 from app.core.db import get_client
 from app.core.errors import AppError
-from app.scrum import controller
+from app.scrum import controller, models
 from tests.conftest import header_for
 from tests.scrum_support import OTHER_PID, PID, UID, scrum_db
+from tests.source_support import web_constant
 
 STORY = {"id": "st1", "project_id": PID, "key": "US-1", "title": "Search", "sprint_id": None}
 SPRINT = {
@@ -558,3 +562,17 @@ def test_an_edit_that_changes_nothing_answers_the_task_without_the_units_embed(m
     _hours_task(monkeypatch)
     out = controller.update_task(task_id="t1", user_id=UID, fields={})
     assert "projects" not in out and "user_stories" not in out
+
+
+# ------------------------------------------- what the web client's board offers ----
+
+WEB_BOARD = "features/scrum/config/scrumTags.ts"
+
+
+def test_the_board_offers_the_tags_scales_and_statuses_the_api_takes():
+    assert set(web_constant(WEB_BOARD, "TASK_TAGS")) == set(models.TASK_TAGS)
+    # Unlike the tags, a scale's values and the columns have an order: low to high, left to right.
+    assert web_constant(WEB_BOARD, "ESTIMATE_SCALES") == models.ESTIMATE_SCALES
+    assert list(models.ESTIMATE_SCALES) == list(get_args(models.EstimateScale))
+    columns = [column["id"] for column in web_constant(WEB_BOARD, "BOARD_COLUMNS")]
+    assert columns == list(get_args(models.BoardStatus))
