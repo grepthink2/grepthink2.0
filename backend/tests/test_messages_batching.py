@@ -336,10 +336,11 @@ def conv_db(monkeypatch):
     ("method", "path", "body"),
     [
         ("GET", f"/api/messages/conversations/{CONV_DM}/messages", None),
+        ("POST", f"/api/messages/conversations/{CONV_DM}/read", None),
         ("DELETE", f"/api/messages/conversations/{CONV_DM}", None),
         ("POST", "/api/messages", {"conversation_id": CONV_DM, "body": "hi"}),
     ],
-    ids=["read", "delete", "send"],
+    ids=["read", "mark read", "delete", "send"],
 )
 def test_every_route_behind_the_participant_check_refuses_an_outsider(
     conv_db, client, method, path, body
