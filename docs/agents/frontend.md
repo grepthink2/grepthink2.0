@@ -77,6 +77,12 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   is selected and the page holds itself to the class's students and TAs. `/app/settings/<section>` (an
   email's "Email settings") is a lazy route that goes Home and calls `openSettings`: lazy, so the shell
   is already listening when it asks. `/app/settings` alone opens Settings on Profile.
+- **Everything under `/app` belongs to one person.** `ProtectedRoute` keys it by the user's id, so another
+  account signing in from another tab starts the app afresh, and a page needn't clear its own state for
+  that. A renewed token changes nothing. What outlives a visit in `localStorage` still has to carry the
+  user's id in its key when it holds someone's answers (`Interest/draftStorage.ts`).
+- **Unsent messages stay with their conversation.** `useConversations` keeps the text by conversation
+  (`draftOf`, `keepDraft`), in memory, and `MessageComposer` is keyed by it.
 - **The entry chunk stays lean.** Every `/app` page except Home is a `lazy()` route in
   `frontend/src/App.tsx`, heavy modals (Settings among them) go through `lib/lazyModal.ts`, and the
   shell (`AppView`, `Header`, `Sidebar`) imports no page and no Markdown renderer statically: whatever
@@ -307,6 +313,8 @@ team" and TA Review both render `TsrViewer`, and `useTsrAddress` keeps the team 
   `deferred` is a promise the test settles (for what happens while a request is open), and
   `jsonResponse` is what `fetch` answers. `findBy…` and `waitFor` wait up to 4 seconds (`setup.ts`), so
   a busy machine doesn't fail a test.
+- `features/messages/__tests__/fakeRealtime.ts` stands in for Supabase's live connection: a test sends a
+  row or a status through it, and only the channels whose filter fits receive it.
 - Vitest keeps compiled modules on disk (`frontend/node_modules/.vitest-cache`), and that cache misses
   a change to a Sass partial: a stylesheet that `@use`s the partial keeps its old CSS. After changing a
   partial, run `npx vitest --clearCache` in `frontend/` before trusting a test that reads styles. CI
