@@ -37,7 +37,15 @@ REPO = {
     "provider": "github",
     "access_token": "secret",
 }
+SPRINT = {
+    "id": "sp1",
+    "project_id": PID,
+    "name": "Sprint 1",
+    "starts_at": "2026-10-05",
+    "ends_at": "2026-10-18",
+}
 STORY = {"id": "st1", "project_id": PID, "key": "US-3", "title": "Search", "sprint_id": None}
+TASK = {"id": "t1", "story_id": "st1", "project_id": PID, "title": "Endpoint", "status": "todo"}
 
 
 def _writes(db) -> list[dict]:
@@ -128,22 +136,34 @@ def test_a_writer_check_answers_the_school(monkeypatch):
     assert controller._require_writer(get_client(), project_id=PID, user_id=UID) == SCHOOL
 
 
-@pytest.mark.parametrize("staff", [INSTR, TA, MEETING_TA])
-def test_staff_cannot_delete_a_story(monkeypatch, staff):
-    db = scrum_db(
-        monkeypatch,
-        user_stories=[{"id": "st1", "project_id": PID, "key": "US-1", "sprint_id": None}],
-    )
-    with pytest.raises(HTTPException) as e:
-        controller.delete_story(story_id="st1", user_id=staff)
-    assert (e.value.status_code, e.value.detail) == (403, controller.MEMBERS_ONLY)
-    assert [s["id"] for s in db.rows("user_stories")] == ["st1"]
-
-
-# The board's other writes, each as staff would make it.
+# The board's writes, each as staff would make it. Those missing here are refused in their own files.
 STAFF_WRITES = {
+    "create_sprint": lambda user: controller.create_sprint(
+        project_id=PID,
+        user_id=user,
+        name="Sprint 2",
+        starts_at=SPRINT["starts_at"],
+        ends_at=SPRINT["ends_at"],
+    ),
+    "update_sprint": lambda user: controller.update_sprint(
+        sprint_id="sp1", user_id=user, fields={"name": "x"}
+    ),
     "create_story": lambda user: controller.create_story(
         project_id=PID, user_id=user, fields={"title": "x"}
+    ),
+    "update_story": lambda user: controller.update_story(
+        story_id="st1", user_id=user, fields={"title": "x"}
+    ),
+    "delete_story": lambda user: controller.delete_story(story_id="st1", user_id=user),
+    "create_task": lambda user: controller.create_task(
+        story_id="st1", user_id=user, fields={"title": "x"}
+    ),
+    "update_task": lambda user: controller.update_task(
+        task_id="t1", user_id=user, fields={"title": "x"}
+    ),
+    "delete_task": lambda user: controller.delete_task(task_id="t1", user_id=user),
+    "ai_draft": lambda user: controller.ai_draft(
+        project_id=PID, user_id=user, kind="story", prompt="x", story_id=None
     ),
     "update_settings": lambda user: controller.update_settings(
         project_id=PID, user_id=user, estimate_scale="linear"
@@ -164,16 +184,26 @@ STAFF_WRITES = {
 @pytest.mark.parametrize("call", sorted(STAFF_WRITES))
 @pytest.mark.parametrize("staff", [INSTR, TA, MEETING_TA])
 def test_staff_make_none_of_the_boards_writes(monkeypatch, call, staff):
-    db = scrum_db(monkeypatch, scrum_repos=[dict(REPO)])
+    db = scrum_db(
+        monkeypatch,
+        scrum_repos=[dict(REPO)],
+        sprints=[dict(SPRINT)],
+        user_stories=[dict(STORY)],
+        tasks=[dict(TASK)],
+    )
     with pytest.raises(HTTPException) as e:
         STAFF_WRITES[call](staff)
     assert (e.value.status_code, e.value.detail) == (403, controller.MEMBERS_ONLY)
-    assert _writes(db) == []  # the repo, the stories and the settings are as they were
+    assert _writes(db) == []
 
 
-# What staff may read or comment on, as someone with no tie to the team would ask for it.
+# What staff may do on a board too, as someone with no tie to the team would ask for it.
 STRANGER_CALLS = {
     "list_repos": lambda user: controller.list_repos(project_id=PID, user_id=user),
+    "refresh_pr_states": lambda user: controller.refresh_pr_states(project_id=PID, user_id=user),
+    "list_comments": lambda user: controller.list_comments(
+        parent_kind="story", parent_id="st1", user_id=user
+    ),
     "create_comment": lambda user: controller.create_comment(
         parent_kind="story", parent_id="st1", user_id=user, body_md="hi"
     ),
@@ -182,7 +212,7 @@ STRANGER_CALLS = {
 
 @pytest.mark.parametrize("call", sorted(STRANGER_CALLS))
 @pytest.mark.parametrize("stranger", [STUDENT, OUTSIDER])
-def test_anyone_else_reads_no_repos_and_posts_no_comments(monkeypatch, call, stranger):
+def test_anyone_else_is_refused_what_staff_may_do(monkeypatch, call, stranger):
     db = scrum_db(monkeypatch, scrum_repos=[dict(REPO)], user_stories=[dict(STORY)])
     with pytest.raises(HTTPException) as e:
         STRANGER_CALLS[call](stranger)
