@@ -9,7 +9,7 @@ vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
 // Reports SUBSCRIBED only when a test says so; until then only the hook's own loads ask for the page.
 vi.mock('@/lib/supabaseClient', async () => ({ supabase: (await import('../../__tests__/fakeRealtime')).supabase }));
 
-import { insertMessage, resetRealtime, setStatus } from '../../__tests__/fakeRealtime';
+import { channels, insertMessage, resetRealtime, setStatus } from '../../__tests__/fakeRealtime';
 import { useConversationMessages } from '../useConversationMessages';
 
 const hello: ApiMessage = { id: 'm1', sender_id: 'u2', body: 'Hello', created_at: '2026-10-11T10:00:00Z' };
@@ -94,22 +94,23 @@ describe('useConversationMessages', () => {
   it('asks for older pages with the cursor as received, until the last one', async () => {
     const cursor = '2026-10-11T10:00:00.120000+00:00|m1';
     const older: ApiMessage = { ...hello, id: 'm0', body: 'Earlier' };
+    const beforeOlder: ApiMessage = { ...hello, id: 'm00', body: 'Before that' };
     const oldest: ApiMessage = { ...hello, id: 'm-1', body: 'Earliest' };
     getMessages
       .mockResolvedValueOnce({ messages: [hello], next_cursor: cursor })
-      .mockResolvedValueOnce({ messages: [older], next_cursor: 'next page' })
+      .mockResolvedValueOnce({ messages: [older, beforeOlder], next_cursor: 'next page' })
       .mockResolvedValueOnce({ messages: [oldest], next_cursor: null });
     const { result } = renderHook(() => useConversationMessages('c1'));
     await waitFor(() => expect(result.current.hasMore).toBe(true));
 
     await act(() => result.current.loadOlder());
     expect(getMessages).toHaveBeenLastCalledWith('c1', { before: cursor });
-    expect(result.current.messages).toEqual([older, hello]);
+    expect(result.current.messages).toEqual([beforeOlder, older, hello]);
     expect(result.current.hasMore).toBe(true);
 
     await act(() => result.current.loadOlder());
     expect(getMessages).toHaveBeenLastCalledWith('c1', { before: 'next page' });
-    expect(result.current.messages).toEqual([oldest, older, hello]);
+    expect(result.current.messages).toEqual([oldest, beforeOlder, older, hello]);
     expect(result.current.hasMore).toBe(false);
 
     await act(() => result.current.loadOlder());
@@ -128,6 +129,16 @@ describe('useConversationMessages', () => {
     act(() => setStatus('messages:c1', 'SUBSCRIBED'));
     await waitFor(() => expect(result.current.messages).toEqual([hello, missed]));
     expect(getMessages.mock.calls).toEqual([['c1'], ['c1']]);
+  });
+
+  it('closes the live connection of the conversation left', () => {
+    getMessages.mockReturnValue(new Promise(() => {}));
+    const { rerender, unmount } = renderHook(({ id }) => useConversationMessages(id), { initialProps: { id: 'c1' } });
+    expect(channels.map((c) => c.name)).toEqual(['messages:c1']);
+    rerender({ id: 'c2' });
+    expect(channels.map((c) => c.name)).toEqual(['messages:c2']);
+    unmount();
+    expect(channels).toEqual([]);
   });
 
   it('adds a live message to its own conversation only', async () => {

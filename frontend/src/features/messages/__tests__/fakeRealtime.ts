@@ -18,7 +18,14 @@ export const supabase = {
     const channel: FakeChannel = { name, onInsert: () => {}, onStatus: () => {} };
     const api = {
       channel,
-      on: (_type: string, { filter }: { filter?: string }, onInsert: FakeChannel['onInsert']) => {
+      on: (
+        type: string,
+        { event, schema, table, filter }: { event: string; schema: string; table: string; filter?: string },
+        onInsert: FakeChannel['onInsert'],
+      ) => {
+        // Supabase takes a wrong one too, and then no message ever comes.
+        const asked = [type, event, schema, table].join(' ');
+        if (asked !== 'postgres_changes INSERT public messages') throw new Error(`no new messages come to ${asked}`);
         Object.assign(channel, { filter, onInsert });
         return api;
       },

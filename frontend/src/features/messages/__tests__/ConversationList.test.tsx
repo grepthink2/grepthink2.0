@@ -210,6 +210,16 @@ describe('ConversationList search and rows', () => {
     expect(screen.getByPlaceholderText('Search conversations...')).toHaveValue('');
   });
 
+  it('brings every row back when the search is closed with its button', async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Search conversations' }));
+    await userEvent.type(screen.getByPlaceholderText('Search conversations...'), 'trail');
+    expect(screen.queryByText('Sam Lee')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Close search' }));
+    expect(screen.queryByPlaceholderText('Search conversations...')).toBeNull();
+    expect(screen.getByText('Sam Lee')).toBeInTheDocument();
+    expect(screen.getByText('Trailhead')).toBeInTheDocument();
+  });
+
   it.each(['{Enter}', ' '])('opens the focused row on the key "%s"', async (key) => {
     screen.getByRole('button', { name: /^Trailhead/ }).focus();
     await userEvent.keyboard(key);

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { Where } from '@/test/Where';
@@ -62,5 +62,54 @@ describe('NewConversationSearch', () => {
     expect(screen.queryByRole('button', { name: 'Sam Lee' })).toBeNull();
     await userEvent.keyboard('{Enter}');
     expect(screen.getByTestId('where')).toHaveTextContent(/^\/app\/messages$/);
+  });
+
+  it('opens a message to the only person found on Enter, never to one from the search before', async () => {
+    const sam = { id: 'u2', name: 'Sam Lee', email: 'sam@ucsc.edu' };
+    const bo = { id: 'u3', name: 'Bo Park', email: 'bo@ucsc.edu' };
+    vi.mocked(api.getContacts).mockImplementation(async (q) => ({
+      contacts: [sam, bo].filter((c) => c.name.toLowerCase().includes(q ?? '')),
+    }));
+    render(<MemoryRouter initialEntries={['/app/messages']}><NewConversationSearch /><Where /></MemoryRouter>);
+    const where = screen.getByTestId('where');
+    await userEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    const search = screen.getByPlaceholderText('Search classmates…');
+    await screen.findByRole('button', { name: 'Bo Park' });
+    await userEvent.type(search, '{Enter}');
+    expect(where).toHaveTextContent(/^\/app\/messages$/);
+
+    await userEvent.type(search, 'sam');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Bo Park' })).toBeNull());
+    await screen.findByRole('button', { name: 'Sam Lee' });
+    // All at once, so the search for "bo" has not been answered when Enter is pressed.
+    fireEvent.change(search, { target: { value: 'bo' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(where).toHaveTextContent(/^\/app\/messages$/);
+    await screen.findByRole('button', { name: 'Bo Park' });
+    await userEvent.type(search, '{Enter}');
+    expect(where).toHaveTextContent('/app/messages/compose?to=u3&name=Bo%20Park');
+  });
+
+  it.each([
+    ['Escape', () => userEvent.keyboard('{Escape}')],
+    ['a click outside', () => userEvent.click(screen.getByText('Elsewhere'))],
+  ])('closes on %s, and opens again on everyone with an empty box', async (_how, close) => {
+    const sam = { id: 'u2', name: 'Sam Lee', email: 'sam@ucsc.edu' };
+    const bo = { id: 'u3', name: 'Bo Park', email: 'bo@ucsc.edu' };
+    vi.mocked(api.getContacts).mockImplementation(async (q) => ({ contacts: q ? [sam] : [sam, bo] }));
+    render(<MemoryRouter><NewConversationSearch /><p>Elsewhere</p></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    await screen.findByRole('button', { name: 'Bo Park' });
+    await userEvent.type(screen.getByPlaceholderText('Search classmates…'), 'sam');
+    // A click inside is not one outside.
+    await userEvent.click(screen.getByPlaceholderText('Search classmates…'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Bo Park' })).toBeNull());
+    await screen.findByRole('button', { name: 'Sam Lee' });
+    await close();
+    expect(screen.queryByPlaceholderText('Search classmates…')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    expect(screen.getByPlaceholderText('Search classmates…')).toHaveValue('');
+    expect(await screen.findByRole('button', { name: 'Bo Park' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sam Lee' })).toBeInTheDocument();
   });
 });

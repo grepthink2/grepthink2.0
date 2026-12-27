@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getConversations: vi.fn(),
   getMessages: vi.fn(),
   sendMessage: vi.fn(),
+  deleteConversation: vi.fn(() => Promise.resolve()),
   markConversationRead: vi.fn(() => Promise.resolve()),
 }));
 vi.mock('@/lib/api', () => ({ api: mocks }));
@@ -72,6 +73,20 @@ describe('the Messages page', () => {
     await userEvent.click(back());
     expect(where()).toHaveTextContent(/^\/app\/messages$/);
     expect(screen.getByText('Select a conversation to start reading.')).toBeInTheDocument();
+  });
+
+  it('goes back to the list when the open conversation is deleted', async () => {
+    renderAt('/app/messages/c2');
+    await screen.findByText('First in c2');
+    mocks.getConversations.mockResolvedValue({ conversations: [inbox.conversations[0]] });
+    await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Conversation actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete this conversation?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText('Select a conversation to start reading.')).toBeInTheDocument();
+    expect(where()).toHaveTextContent(/^\/app\/messages$/);
+    expect(mocks.deleteConversation).toHaveBeenCalledExactlyOnceWith('c2');
+    expect(screen.queryByText('Bo Park')).toBeNull();
   });
 
   it('waits for the inbox before it says a conversation is not there', async () => {
