@@ -11,7 +11,6 @@ import {
   stepSpring,
   type PageHeights,
 } from './barShape';
-import { useMediaQuery } from '@/lib/useMediaQuery';
 import './ScrollBar.scss';
 
 /** A frame's length in seconds, for the first one after a rest, which has none before it to count from. */
@@ -33,12 +32,13 @@ const isLocked = () => getComputedStyle(document.body).overflowY === 'hidden';
 
 /**
  * Draws the bar from the page's scrolling, and scrolls the page from the bar. Each scroll starts one frame loop,
- * which ends when the bar's shape is at rest again. With `still`, the shape never leaves rest.
+ * which ends when the bar's shape is at rest again. Under reduced motion the shape never leaves rest.
  *
  * The bar shows (`data-shown`) while the page scrolls, while it is held and while the mouse is near it, and for
  * HIDE_AFTER more. `arrive` tells it that another page has opened.
  */
-function drive(bar: HTMLElement, still: boolean) {
+function drive(bar: HTMLElement) {
+  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   let page: PageHeights = { viewport: 0, content: 0, track: 0 };
   let trackTop = 0;
   let spring = AT_REST;
@@ -93,7 +93,7 @@ function drive(bar: HTMLElement, still: boolean) {
     drawnAt = at;
     before = now;
     if (moved) bar.dataset.direction = moved > 0 ? 'down' : 'up';
-    const pull = still ? 0 : pullOf(moved / seconds);
+    const pull = reduced?.matches ? 0 : pullOf(moved / seconds);
     spring = stepSpring(spring, pull, seconds);
     running = pull !== 0 || !isAtRest(spring);
     if (!running) {
@@ -253,19 +253,18 @@ function SlugHead({ end }: { end: 'top' | 'bottom' }) {
  * holds a slug's head for each end of the bar: the one at the leading end comes out as the bar moves.
  */
 export default function ScrollBar() {
-  const root = useRef<HTMLDivElement>(null);
-  const still = useMediaQuery('(prefers-reduced-motion: reduce)');
-
   const { pathname } = useLocation();
+  const root = useRef<HTMLDivElement>(null);
+
   const driver = useRef<ReturnType<typeof drive> | null>(null);
   const drawnFor = useRef(pathname);
 
   useLayoutEffect(() => {
     if (!root.current) return;
-    const driving = drive(root.current, still);
+    const driving = drive(root.current);
     driver.current = driving;
     return driving.stop;
-  }, [still]);
+  }, []);
   useLayoutEffect(() => {
     if (drawnFor.current === pathname) return;
     drawnFor.current = pathname;

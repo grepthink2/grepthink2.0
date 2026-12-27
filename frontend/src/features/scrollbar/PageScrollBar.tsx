@@ -2,14 +2,12 @@ import { lazy, Suspense, useLayoutEffect } from 'react';
 import { ErrorBoundary } from '@components/ErrorBoundary/ErrorBoundary';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 
-// A chunk of its own: only some windows show it.
+// A chunk of its own: only some windows show it. It shares no module with the entry: the bundler
+// would split that into a chunk every visitor preloads.
 const ScrollBar = lazy(() => import('./ScrollBar'));
 
 /** Where the page draws its own bar. index.css hides the browser's in the same windows, from the first paint. */
 const OWN_BAR = '(min-width: 768px) and (hover: hover) and (pointer: fine) and (forced-colors: none)';
-
-/** On `<html>`, it asks index.css for the browser's own bar back. */
-const BROWSER_BAR = 'browser-bar';
 
 /**
  * Has the browser make the page's scrollbar again. WebKit reads a scroller's `::-webkit-scrollbar` rules when it
@@ -24,15 +22,12 @@ function remakeBrowserBar() {
   html.style.overflow = overflow;
 }
 
-/** In place of our bar when it cannot be drawn: the browser's. */
+/** In place of our bar when it cannot be drawn: the browser's, until the page is loaded again. */
 function BrowserBar() {
   useLayoutEffect(() => {
-    document.documentElement.classList.add(BROWSER_BAR);
+    // It asks index.css for the browser's bar back.
+    document.documentElement.classList.add('browser-bar');
     remakeBrowserBar();
-    return () => {
-      document.documentElement.classList.remove(BROWSER_BAR);
-      remakeBrowserBar();
-    };
   }, []);
   return null;
 }

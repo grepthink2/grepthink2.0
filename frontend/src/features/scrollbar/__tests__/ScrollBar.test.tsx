@@ -182,14 +182,16 @@ describe('its shape', () => {
     expect(vi.getTimerCount()).toBe(1); // the wait to hide
   });
 
-  it('goes to rest at once when reduced motion is switched on', () => {
+  it('eases back to rest when reduced motion is switched on', () => {
     const media = stubMedia({ [REDUCED]: false });
     const { shape } = renderBar();
     scrollAt(3000, 20);
     expect(shape().speed).toBeGreaterThan(0.5);
-    act(() => media.set(REDUCED, true));
+    media.set(REDUCED, true);
+    scrollAt(3000, 12);
+    expect(shape().speed).toBeLessThan(0.4);
+    frames(60);
     expect(shape()).toEqual({ y: expect.any(Number), ...REST });
-    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

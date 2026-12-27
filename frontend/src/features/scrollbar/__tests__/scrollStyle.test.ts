@@ -28,7 +28,7 @@ describe('scrollers inside a page', () => {
     expect(sheets.length).toBeGreaterThan(100);
     expect(sheets.filter(([, css]) => /scrollbar-color|::-webkit-scrollbar-/.test(css)).map(([name]) => name)).toEqual([]);
     const widths = sheets.flatMap(([name, css]) => [...css.matchAll(/scrollbar-width:\s*([^;]+)/g)].map((m) => `${name} ${m[1]}`));
-    expect(widths.sort()).toEqual(['RosterList.scss none', 'Sidebar.scss none', 'scheduleAgenda.scss none', 'search.scss none']);
+    expect(widths.sort()).toEqual(['RosterList.scss none', 'Sidebar.scss none', 'palette.scss none', 'scheduleAgenda.scss none']);
   });
 
   it("are thin, in the theme's colours, and leave forced colours to the browser", () => {
