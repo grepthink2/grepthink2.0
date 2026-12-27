@@ -11,6 +11,7 @@ import TsrsStepper from './TsrsStepper';
 import ContributionsTab from './ContributionsTab';
 import TeamFeedbackTab from './TeamFeedbackTab';
 import type { TeamFeedbackTabHandle } from './TeamFeedbackTab';
+import { PREVIEW_MEMBERS } from './previewMembers';
 import { isTeamFeedbackComplete } from './teamFeedbackValidation';
 import { isSubmittedLate } from './tsrLateStatus';
 import ScrumMasterTab from './ScrumMasterTab';
@@ -44,20 +45,15 @@ function entriesByEvaluatee(
   return map;
 }
 
-const PREVIEW_MEMBERS: TeamMember[] = [1, 2, 3, 4].map((n) => ({
-  id: `preview-member-${n}`,
-  name: `Team Member ${n}`,
-  role: 'student',
-  isCurrentUser: n === 1,
-}));
-
 interface TSRSProps {
   assignment: TsrsAssignment;
   /** The school's IANA zone, where the open date starts; Pacific when not given. */
   zone?: string;
+  /** The reader's role in the class, which says why there is no form for someone with no team. */
+  classRole?: 'student' | 'ta';
 }
 
-const TSRS: React.FC<TSRSProps> = ({ assignment, zone }) => {
+const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) => {
   const navigate = useNavigate();
   const { user } = useUser();
   const { isPreviewing } = usePreview();
@@ -355,8 +351,7 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone }) => {
     return (
       <div className="tsrs tsrs--error">
         <p className="tsrs__error-message">
-          No project associated with this assignment. Please navigate here from your Assignments
-          page.
+          {classRole === 'ta' ? 'Students only' : 'Join a team first to fill in this TSR'}
         </p>
       </div>
     );

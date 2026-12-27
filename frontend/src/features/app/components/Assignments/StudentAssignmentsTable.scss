@@ -178,7 +178,9 @@
   }
 
   &--closed,
-  &--opens_later {
+  &--opens_later,
+  &--join_team,
+  &--students_only {
     background-color: var(--gt-fill-quiet);
     color: var(--gt-text-tertiary);
     cursor: default;
@@ -274,6 +276,14 @@
       td:nth-child(5) {
         display: none;
       }
+    }
+
+    // Why an open assignment can't be started, which nothing else on the card says
+    tbody tr.student-assignments__row--blocked td:nth-child(5) {
+      display: block;
+      grid-column: 1 / -1;
+      grid-row: 3;
+      margin-top: 4px;
     }
 
     tbody tr:hover td {

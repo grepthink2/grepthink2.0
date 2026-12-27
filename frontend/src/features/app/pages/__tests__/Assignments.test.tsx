@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAssignment, ApiInstitution } from '@/lib/api';
@@ -24,8 +24,12 @@ const classContext = vi.hoisted(() => ({
     institution: { id: 'istinye', name: 'İstinye University', slug: 'istinye' },
   },
 }));
-vi.mock('@/lib/classContext', () => ({ useClass: () => classContext }));
-vi.mock('@/lib/previewContext', () => ({ usePreview: () => ({ isPreviewing: false }) }));
+const viewer = vi.hoisted(() => ({ role: 'student', isPreviewing: false }));
+vi.mock('@/lib/classContext', () => ({
+  useClass: () => classContext,
+  useSelectedClassRole: () => viewer.role,
+}));
+vi.mock('@/lib/previewContext', () => ({ usePreview: () => ({ isPreviewing: viewer.isPreviewing }) }));
 
 import { clearInstitutionsCache } from '@/lib/institutions';
 import Assignments from '../Assignments';
@@ -83,6 +87,8 @@ const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElem
 beforeEach(() => {
   clearInstitutionsCache();
   vi.resetAllMocks();
+  viewer.role = 'student';
+  viewer.isPreviewing = false;
   // 00:30 on Oct 5 in Istanbul; still 14:30 on Oct 4 in Pacific.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-10-04T21:30:00Z'));
@@ -133,5 +139,64 @@ describe('Assignments', () => {
       openDate: '2026-09-28',
       acceptUntil: '2026-10-06T21:00:00+00:00',
     });
+  });
+});
+
+describe('Assignments with no team', () => {
+  const PICTURE = { name: 'What a TSR looks like' };
+  const INTEREST: ApiAssignment = { ...OPENING, id: 'a-interest', Title: 'Interest form', assignment_type: 'interest_form' };
+
+  beforeEach(() => {
+    api.getProjects.mockResolvedValue({ projects: [] });
+  });
+
+  /** Both TSRs' rows end up with this action. */
+  async function expectBothRows(action: string) {
+    for (const name of ['TSR Week 1', 'TSR Week 2']) {
+      expect(await within(await rowNamed(name)).findByRole('button', { name: action })).toBeInTheDocument();
+    }
+  }
+  const rowNamed = async (name: string) => (await screen.findByText(name)).closest('tr') as HTMLElement;
+
+  /** The picture loads on its own: give a wrongly shown one the time to arrive. */
+  async function expectNoPicture() {
+    await import('../../components/TSRS/TsrPicture');
+    await act(async () => {});
+    expect(screen.queryByRole('complementary', PICTURE)).not.toBeInTheDocument();
+  }
+
+  it('tells a student to join a team first and shows what a TSR looks like', async () => {
+    renderAssignments();
+    await expectBothRows('Join a team first');
+    expect(await screen.findByRole('complementary', PICTURE)).toBeInTheDocument();
+  });
+
+  it('tells a TA that TSRs are for students only, with no picture', async () => {
+    viewer.role = 'ta';
+    renderAssignments();
+    await expectBothRows('Students only');
+    await expectNoPicture();
+  });
+
+  it('leaves "View class as student" as it was, with no picture', async () => {
+    viewer.isPreviewing = true;
+    renderAssignments();
+    await expectBothRows('Start');
+    expect(screen.getAllByText('Preview Mode')).toHaveLength(2);
+    await expectNoPicture();
+  });
+
+  it('shows no picture in a class with no TSR', async () => {
+    api.getAssignments.mockResolvedValue({ assignments: [INTEREST] });
+    renderAssignments();
+    expect(await within(await rowNamed('Interest form')).findByRole('button', { name: 'Start' })).toBeInTheDocument();
+    await expectNoPicture();
+  });
+
+  it('shows no picture to a student with a team', async () => {
+    api.getProjects.mockResolvedValue({ projects: [{ id: 'p1', name: 'Team Kestrel' }] });
+    renderAssignments();
+    await expectBothRows('Start');
+    await expectNoPicture();
   });
 });

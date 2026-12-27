@@ -198,7 +198,14 @@ const AssignmentDetail: React.FC = () => {
   return (
     <div className="assignment-detail">
       <div className="assignment-detail__body">
-        {type === 'tsrs' && <TSRS key={`${detail.id}:${team.id}`} assignment={tsrsAssignment} zone={zone} />}
+        {type === 'tsrs' && (
+          <TSRS
+            key={`${detail.id}:${team.id}`}
+            assignment={tsrsAssignment}
+            zone={zone}
+            classRole={role === 'ta' ? 'ta' : 'student'}
+          />
+        )}
         {type === 'interest_form' && <InterestForm assignment={interestAssignment} />}
         {type === 'feedback' && (
           <FeedbackForm assignment={feedbackAssignment} isSubmitted={state.isSubmitted ?? false} zone={zone} />
