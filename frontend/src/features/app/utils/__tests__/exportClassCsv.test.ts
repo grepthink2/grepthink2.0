@@ -1,5 +1,5 @@
 /** The class export: one row per person, safe to open in a spreadsheet, named after the class. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterStudent } from '@/lib/api';
 import type { Class } from '@/lib/classContext';
 import { buildClassExportCsv, buildExportFilename, rosterStudentToExportRow } from '../exportClassCsv';
@@ -52,10 +52,18 @@ describe('the class export', () => {
 });
 
 describe('the class export’s file name', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   const classOf = (rest: Partial<Class>) => ({ id: 'c1', name: 'CSE 115A', ...rest }) as Class;
 
   it('is the term, the year and the class', () => {
     expect(buildExportFilename(classOf({ term: 'fall', year: 2026, start_date: '2025-09-24' }))).toBe('fall 2026 CSE 115A');
+  });
+
+  it('takes the year of the first day when the class has none', () => {
+    // West of UTC, reading that day as a Date gives the year before.
+    vi.spyOn(Date.prototype, 'getFullYear').mockReturnValue(2026);
+    expect(buildExportFilename(classOf({ term: 'winter', start_date: '2027-01-01' }))).toBe('winter 2027 CSE 115A');
   });
 
   it('replaces what a file name cannot hold', () => {

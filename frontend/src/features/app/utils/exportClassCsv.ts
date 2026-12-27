@@ -42,7 +42,7 @@ export function buildExportFilename(classItem: Class): string {
   const term = (classItem.term ?? '').trim();
   let year = classItem.year;
   if (year == null && classItem.start_date) {
-    year = new Date(classItem.start_date.slice(0, 10)).getFullYear();
+    year = Number(classItem.start_date.slice(0, 4));
   }
   const name = classItem.name.trim();
   const base = [term, year != null ? String(year) : '', name].filter(Boolean).join(' ');
