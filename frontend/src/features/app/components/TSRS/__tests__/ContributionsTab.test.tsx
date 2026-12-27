@@ -69,6 +69,16 @@ describe('ContributionsTab', () => {
     expect(shares()).toEqual([70, 15, 10, 5]);
   });
 
+  it('takes from the others only once the typed number needs it, and shows what they are left with', async () => {
+    render(<Parent start={[25, 25, 25, 25]} />);
+    slide('Ada', 10);
+    await typeShare('Ben', '30');
+    expect(shares()).toEqual([10, 30, 25, 25]);
+
+    await typeShare('Ben', '52');
+    expect(shares()).toEqual([8, 52, 20, 20]);
+  });
+
   it.each([33, 41, 58, 99])('still totals 100 with %i typed', async (typed) => {
     render(<Parent start={[25, 25, 25, 25]} />);
     await typeShare('Ben', String(typed));
