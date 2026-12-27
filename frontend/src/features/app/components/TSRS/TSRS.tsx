@@ -286,7 +286,7 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
   });
 
   const handleSubmit = async () => {
-    if (isPreviewMode) return;
+    if (isPreviewMode || isSubmitting) return;
 
     // By the answers, not completedSteps: a saved submission is complete before its step is opened.
     if (isScrumMaster && !isTeamFeedbackComplete(members, feedback)) {
@@ -303,7 +303,8 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
       const week = parseWeekFromName(assignment.name);
       const updatedIds: Record<string, string> = { ...tsrIdByMemberId };
 
-      await Promise.all(
+      // Waits for every answer, so that nobody can submit again while some are still being sent.
+      const results = await Promise.allSettled(
         members.map(async (member) => {
           const payload = memberPayload(member);
           const existingId = tsrIdByMemberId[member.id];
@@ -327,6 +328,8 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
           if (tsr.id) updatedIds[member.id] = tsr.id;
         }),
       );
+      const failed = results.find((r) => r.status === 'rejected');
+      if (failed) throw failed.reason;
 
       setTsrIdByMemberId(updatedIds);
       setIsEditMode(true);

@@ -1,8 +1,9 @@
 /** Filling in a TSR and sending it: each person's answers go out whole, under that person. */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAssignmentTsrEntry } from '@/lib/api';
+import { deferred } from '@/test/deferred';
 
 const api = vi.hoisted(() => ({
   getProjectMembers: vi.fn(),
@@ -266,6 +267,42 @@ describe('submitting a TSR', () => {
 
     await waitFor(() => expect(box(person)).toHaveFocus());
     expectNothingSent();
+  });
+
+  it('sends each TSR once when Submit is pressed again before the answer', async () => {
+    const answered = deferred<{ tsr: { id: string } }>();
+    api.createProjectTsr.mockReturnValue(answered.promise);
+    await renderForm();
+    writeShares();
+    press('Next');
+    writeFeedback();
+    press('Submit');
+    press('Submit');
+    answered.resolve({ tsr: { id: 'new' } });
+
+    expect(await screen.findByText('Submission Received')).toBeInTheDocument();
+    expect(api.createProjectTsr.mock.calls).toEqual(TEAM.map((p) => created(p)));
+  });
+
+  it('takes no second Submit while others are still being sent after one fails', async () => {
+    const answered = deferred<{ tsr: { id: string } }>();
+    api.createProjectTsr.mockImplementation((_project: string, data: { evaluatee_id: string }) =>
+      data.evaluatee_id === 'u3'
+        ? Promise.reject(new Error('That person is not on this team'))
+        : answered.promise,
+    );
+    await renderForm();
+    writeShares();
+    press('Next');
+    writeFeedback();
+    press('Submit');
+    await act(async () => {}); // the failure is in, the other three are not
+    press('Submit');
+    expect(api.createProjectTsr.mock.calls).toEqual(TEAM.map((p) => created(p)));
+
+    answered.resolve({ tsr: { id: 'new' } });
+    expect(await screen.findByText('That person is not on this team')).toBeInTheDocument();
+    expect(screen.queryByText('Submission Received')).not.toBeInTheDocument();
   });
 
   it('keeps every answer when one of them fails, and sends all of them again', async () => {
