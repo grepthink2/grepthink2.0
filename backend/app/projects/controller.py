@@ -40,6 +40,12 @@ ELEVATED_ROLES = (ROLE_OWNER, ROLE_PRODUCT_OWNER, ROLE_ADMIN)
 # Roles a team has one holder of: giving one to someone makes any other holder a member.
 ONE_HOLDER_ROLES = (ROLE_OWNER, ROLE_PRODUCT_OWNER, ROLE_SCRUM_MASTER)
 
+#: 403: what a team admin gets for removing or replacing the team's Product Owner.
+PRODUCT_OWNER_PROTECTED = (
+    "Only the class instructor, the project owner or the Product Owner can remove or replace "
+    "the Product Owner"
+)
+
 REVIEW_DENIED_DETAIL = "Only the class instructor or project owners/admins can review join requests"
 
 
@@ -1409,20 +1415,21 @@ def get_project_pending_invites(project_id: UUID, requester_id: str) -> list:
 
 def _load_role_context(
     client, project_id: str, requester_id: str, target_user_id: str, *, staff_only: bool
-) -> dict[str, str]:
+) -> tuple[dict[str, str], bool]:
     """Load the project (with its class owner) and the member list, then authorise.
 
     ``staff_only=False``: class instructor or a project owner / product owner /
     admin may act. ``staff_only=True``: class instructor or a class TA only.
-    Returns ``{user_id: role}`` for the project. Two round trips (three for a
-    TA check).
+    Returns ``{user_id: role}`` for the project, and whether the requester is the
+    class instructor. Two round trips (three for a TA check).
     """
     project = authz.load_project(
         client, project_id, columns="id, class_id", class_columns="created_by"
     )
     roles = {str(m["user_id"]): m.get("role") for m in _project_member_rows(client, project_id)}
     rid = str(requester_id)
-    if str(_class_owner(project)) != rid:
+    is_instructor = str(_class_owner(project)) == rid
+    if not is_instructor:
         if staff_only:
             if authz.get_enrollment_role(client, project["class_id"], rid) != authz.ROLE_TA:
                 raise HTTPException(
@@ -1438,7 +1445,22 @@ def _load_role_context(
                 )
     if str(target_user_id) not in roles:
         raise HTTPException(status_code=404, detail="User is not a member of this project")
-    return roles
+    return roles, is_instructor
+
+
+def _protect_product_owner(
+    roles: dict[str, str], requester_id: str, unseated: Iterable[str], *, is_instructor: bool
+) -> None:
+    """403 when the change takes the Product Owner role from someone in ``unseated`` and the
+    requester may not: only the class instructor, the team's owner and the Product Owner may.
+
+    Whatever lets a team admin take that role from someone calls this first. ``roles`` is
+    ``{user_id: role}`` before the change. No round trip.
+    """
+    if is_instructor or roles.get(str(requester_id)) in (ROLE_OWNER, ROLE_PRODUCT_OWNER):
+        return
+    if any(roles.get(str(uid)) == ROLE_PRODUCT_OWNER for uid in unseated):
+        raise HTTPException(status_code=403, detail=PRODUCT_OWNER_PROTECTED)
 
 
 def _set_role(client, project_id: str, user_id: str, role: str) -> None:
@@ -1496,9 +1518,11 @@ def _role_endpoint(action: str, fn):
 def assign_product_owner(project_id: UUID, requester_id: str, target_user_id: str) -> dict:
     def go():
         client = get_client()
-        roles = _load_role_context(
+        roles, is_instructor = _load_role_context(
             client, project_id, requester_id, target_user_id, staff_only=False
         )
+        others = [uid for uid in roles if uid != str(target_user_id)]
+        _protect_product_owner(roles, requester_id, others, is_instructor=is_instructor)
         _give_exclusive_role(client, project_id, roles, target_user_id, ROLE_PRODUCT_OWNER)
         return {"role": ROLE_PRODUCT_OWNER, "user_id": str(target_user_id)}
 
@@ -1508,9 +1532,10 @@ def assign_product_owner(project_id: UUID, requester_id: str, target_user_id: st
 def assign_scrum_master(project_id: UUID, requester_id: str, target_user_id: str) -> dict:
     def go():
         client = get_client()
-        roles = _load_role_context(
+        roles, is_instructor = _load_role_context(
             client, project_id, requester_id, target_user_id, staff_only=False
         )
+        _protect_product_owner(roles, requester_id, [target_user_id], is_instructor=is_instructor)
         _give_exclusive_role(client, project_id, roles, target_user_id, ROLE_SCRUM_MASTER)
         return {"role": ROLE_SCRUM_MASTER, "user_id": str(target_user_id)}
 
@@ -1530,9 +1555,10 @@ def assign_admin(project_id: UUID, requester_id: str, target_user_id: str) -> di
 def remove_product_owner(project_id: UUID, requester_id: str, target_user_id: str) -> dict:
     def go():
         client = get_client()
-        roles = _load_role_context(
+        roles, is_instructor = _load_role_context(
             client, project_id, requester_id, target_user_id, staff_only=False
         )
+        _protect_product_owner(roles, requester_id, [target_user_id], is_instructor=is_instructor)
         _drop_role(
             client, project_id, roles, target_user_id, ROLE_PRODUCT_OWNER, label="the product owner"
         )
@@ -1544,7 +1570,7 @@ def remove_product_owner(project_id: UUID, requester_id: str, target_user_id: st
 def remove_scrum_master(project_id: UUID, requester_id: str, target_user_id: str) -> dict:
     def go():
         client = get_client()
-        roles = _load_role_context(
+        roles, _ = _load_role_context(
             client, project_id, requester_id, target_user_id, staff_only=False
         )
         _drop_role(
@@ -1558,7 +1584,7 @@ def remove_scrum_master(project_id: UUID, requester_id: str, target_user_id: str
 def remove_admin(project_id: UUID, requester_id: str, target_user_id: str) -> dict:
     def go():
         client = get_client()
-        roles = _load_role_context(
+        roles, _ = _load_role_context(
             client, project_id, requester_id, target_user_id, staff_only=True
         )
         _drop_role(client, project_id, roles, target_user_id, ROLE_ADMIN, label="an admin")
@@ -2107,7 +2133,8 @@ def instructor_remove_member(project_id: UUID, requester_id: str, target_user_id
     Remove a member from a project.
 
     Allowed: the class instructor, a project owner / product owner / admin, or
-    the member removing themselves. ``num_members`` is rewritten from the real
+    the member removing themselves; an admin may not remove the Product Owner
+    (:func:`_protect_product_owner`). ``num_members`` is rewritten from the real
     row count, so removing someone who is not a member changes nothing.
 
     Raises:
@@ -2132,6 +2159,7 @@ def instructor_remove_member(project_id: UUID, requester_id: str, target_user_id
         is_instructor = str(_class_owner(project)) == rid
         if not is_instructor and rid != tid and roles.get(rid) not in ELEVATED_ROLES:
             raise HTTPException(status_code=403, detail="Not the instructor of this project")
+        _protect_product_owner(roles, rid, [tid], is_instructor=is_instructor)
 
         delete_result = (
             client.table("project_members")

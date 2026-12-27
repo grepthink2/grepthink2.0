@@ -59,6 +59,10 @@ FINAL_REVIEW_STAFF_ONLY = "Only the instructor or class TAs can access final-rev
 WRONG_SCORER = "You cannot enter scores for this role on this team"
 NOTES_REVIEW_TA_ONLY = "Only the team's Review TA or the instructor can edit review notes"
 ANALYTICS_FORBIDDEN = "Analytics is available to instructors and maintainers"
+PRODUCT_OWNER_PROTECTED = (
+    "Only the class instructor, the project owner or the Product Owner can remove or replace "
+    "the Product Owner"
+)
 
 INSTR = "10000000-0000-0000-0000-000000000001"
 OTHER_INSTR = "10000000-0000-0000-0000-000000000002"
@@ -353,6 +357,16 @@ def _signups_open(call):
 
     def run(db):
         next(c for c in db.rows("classes") if c["id"] == CLASS)["review_period_open"] = True
+        return call(db)
+
+    return run
+
+
+def _as_team_admin(call):
+    """``call`` with SM2 an admin of P2, whose Product Owner is PO2."""
+
+    def run(db):
+        next(m for m in db.rows("project_members") if m["id"] == "m-sm2")["role"] = "admin"
         return call(db)
 
     return run
@@ -1009,6 +1023,12 @@ CASES = {
         lambda db: projects.assign_product_owner(P1, S1, S1),
         403,
         "Insufficient permissions to manage project roles",
+    ),
+    # A team's Product Owner is unseated by the class instructor, its owner or themselves only.
+    "projects.remove_product_owner/team-admin": (
+        _as_team_admin(lambda db: projects.remove_product_owner(P2, SM2, PO2)),
+        403,
+        PRODUCT_OWNER_PROTECTED,
     ),
     # An admin is named by the class instructor or a class TA, never by a team role.
     "projects.assign_admin/product-owner": (

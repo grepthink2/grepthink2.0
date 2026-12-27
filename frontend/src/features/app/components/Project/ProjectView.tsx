@@ -41,7 +41,7 @@ import { api } from '@/lib/api';
 import type { ApiProject, ApiProjectMember, ApiProjectTA } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { useSchoolTimezone } from '@/lib/institutions';
-import { getMemberCopyEmail } from '@/features/app/utils/memberUtils';
+import { canUnseatProductOwner, getMemberCopyEmail } from '@/features/app/utils/memberUtils';
 
 // The team's Discord card, for its members: a chunk of its own, loaded when one opens the page.
 const DiscordCard = lazy(() => import('@features/discord/DiscordCard'));
@@ -711,6 +711,7 @@ const ProjectView: React.FC<ProjectViewProps> = ({
           projectMembers={projectMembers}
           canManageAdmins={canManageAdmins}
           canEditProjectDetails={canManageProject}
+          canChangeProductOwner={canUnseatProductOwner(isInstructor, userRoleOnProject)}
           viewerIsProductOwner={viewerIsProductOwner}
           meetingsList={{
             meetings: teamMeetings.meetings,

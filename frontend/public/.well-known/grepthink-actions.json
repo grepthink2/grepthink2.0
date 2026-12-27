@@ -159,19 +159,21 @@
     {
       "id": "remove_project_member", "title": "Remove a project member", "role": "owner|product owner|admin|instructor",
       "method": "DELETE", "endpoint": "/api/projects/{project_id}/members/{user_id}",
-      "note": "The class instructor or the team's owner, Product Owner or admin removes anyone; any member may also remove themselves (leave the team). Everyone else 403."
+      "note": "The class instructor or the team's owner, Product Owner or admin removes anyone; any member may also remove themselves (leave the team). Everyone else 403. An admin can't remove or replace the team's Product Owner (403)."
     },
     {
       "id": "assign_product_owner", "title": "Assign product owner", "role": "owner|product owner|admin|instructor",
-      "method": "POST", "endpoint": "/api/projects/{project_id}/assign-product-owner", "params": {"user_id": "uuid!"}
+      "method": "POST", "endpoint": "/api/projects/{project_id}/assign-product-owner", "params": {"user_id": "uuid!"},
+      "note": "An admin can't remove or replace the team's Product Owner (403)."
     },
     {
-      "id": "remove_product_owner", "title": "Remove product owner (demote to member)", "role": "owner|product owner|admin|instructor",
+      "id": "remove_product_owner", "title": "Remove product owner (demote to member)", "role": "owner|product owner|instructor",
       "method": "POST", "endpoint": "/api/projects/{project_id}/remove-product-owner", "params": {"user_id": "uuid!"}
     },
     {
       "id": "assign_scrum_master", "title": "Assign scrum master", "role": "owner|product owner|admin|instructor",
-      "method": "POST", "endpoint": "/api/projects/{project_id}/assign-scrum-master", "params": {"user_id": "uuid!"}
+      "method": "POST", "endpoint": "/api/projects/{project_id}/assign-scrum-master", "params": {"user_id": "uuid!"},
+      "note": "An admin can't remove or replace the team's Product Owner (403)."
     },
     {
       "id": "assign_admin", "title": "Assign admin", "role": "instructor|ta",
