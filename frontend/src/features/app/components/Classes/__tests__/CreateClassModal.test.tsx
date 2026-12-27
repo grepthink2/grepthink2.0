@@ -1,9 +1,10 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiInstitution } from '@/lib/api';
+import { Where } from '@/test/Where';
 
 const UCSC: ApiInstitution = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc', email_domains: ['ucsc.edu'], timezone: 'America/Los_Angeles' };
 const ISTINYE: ApiInstitution = { id: 'ist', name: 'İstinye University', slug: 'istinye', email_domains: ['istinye.edu.tr'], timezone: 'Europe/Istanbul' };
@@ -192,8 +193,6 @@ describe('CreateClassModal — the class just created', () => {
 describe('CreateClassModal — a roster that fails to upload', () => {
   const fileInput = (container: HTMLElement) => container.querySelector<HTMLInputElement>('input[type="file"]')!;
   const roster = () => new File(['Student Name,Email\n'], 'roster.csv', { type: 'text/csv' });
-  /** Where the router is, so a test can see where Done and Open Roster went. */
-  const Here = () => <p data-testid="here">{useLocation().pathname}</p>;
 
   function Harness({ onClose }: { onClose: () => void }) {
     const [open, setOpen] = useState(true);
@@ -209,7 +208,7 @@ describe('CreateClassModal — a roster that fails to upload', () => {
             onClose();
           }}
         />
-        <Here />
+        <Where />
       </>
     );
   }
@@ -254,7 +253,7 @@ describe('CreateClassModal — a roster that fails to upload', () => {
     await user.click(submit());
     await user.click(await screen.findByRole('button', { name: 'Open Roster' }));
 
-    expect(screen.getByTestId('here')).toHaveTextContent('/app/roster');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/roster');
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
@@ -267,7 +266,7 @@ describe('CreateClassModal — a roster that fails to upload', () => {
     await user.click(submit());
     await user.click(await screen.findByRole('button', { name: 'Done' }));
 
-    expect(screen.getByTestId('here')).toHaveTextContent('/app/dashboard');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/dashboard');
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(screen.queryByPlaceholderText('e.g., CSE 115A')).not.toBeInTheDocument();
 
@@ -290,11 +289,10 @@ describe('CreateClassModal — a roster with rows that have no email', () => {
     });
     const user = userEvent.setup();
     const onClose = vi.fn();
-    const Here = () => <p data-testid="here">{useLocation().pathname}</p>;
     const { container } = render(
       <MemoryRouter initialEntries={['/app/my-classes']}>
         <CreateClassModal isOpen onClose={onClose} />
-        <Here />
+        <Where />
       </MemoryRouter>,
     );
     await fillCourse(user);
@@ -311,7 +309,7 @@ describe('CreateClassModal — a roster with rows that have no email', () => {
     expect(onClose).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Open Roster' }));
-    expect(screen.getByTestId('here')).toHaveTextContent('/app/roster');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/roster');
   });
 });
 

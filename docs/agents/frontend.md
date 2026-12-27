@@ -288,6 +288,10 @@ team" and TA Review both render `TsrViewer`, and `useTsrAddress` keeps the team 
   on an error a Node built-in threw, can fail where `toEqual` passes; compare with `toEqual` or
   check the shape. `isolate` has no effect in that pool, and a worker is recycled past
   `vmMemoryLimit` rather than garbage-collected.
+- Shared helpers are in `src/test/`; use them instead of a copy. `Where` shows the router's address,
+  `deferred` is a promise the test settles (for what happens while a request is open), and
+  `jsonResponse` is what `fetch` answers. `findBy…` and `waitFor` wait up to 4 seconds (`setup.ts`), so
+  a busy machine doesn't fail a test.
 - Vitest keeps compiled modules on disk (`frontend/node_modules/.vitest-cache`), and that cache misses
   a change to a Sass partial: a stylesheet that `@use`s the partial keeps its old CSS. After changing a
   partial, run `npx vitest --clearCache` in `frontend/` before trusting a test that reads styles. CI

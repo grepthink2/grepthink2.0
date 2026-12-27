@@ -86,9 +86,11 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
   // ── Prior-submission loading (for edit pre-fill) ─────────
   const [priorEntries, setPriorEntries] = useState<ApiAssignmentTsrEntry[]>([]);
   const [tsrIdByMemberId, setTsrIdByMemberId] = useState<Record<string, string>>({});
-  /** The request the prior submission last settled for. */
-  const [tsrsLoadedKey, setTsrsLoadedKey] = useState<string | null>(null);
-  const tsrsLoading = requestKey !== null && tsrsLoadedKey !== requestKey;
+  /** The request the prior submission last settled for, and its error. */
+  const [tsrsResult, setTsrsResult] = useState<{ key: string; error: string | null } | null>(null);
+  const tsrsLoading = requestKey !== null && tsrsResult?.key !== requestKey;
+  const tsrsError =
+    requestKey !== null && tsrsResult?.key === requestKey ? tsrsResult.error : null;
 
   // ── Form initialisation ──────────────────────────────────
   const [membersInitialized, setMembersInitialized] = useState(false);
@@ -139,13 +141,16 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
           }
         }
         setTsrIdByMemberId(ids);
-        setTsrsLoadedKey(requestKey);
+        setTsrsResult({ key: requestKey, error: null });
       })
-      .catch(() => {
+      .catch((e) => {
         if (!cancelled) {
           setPriorEntries([]);
           setTsrIdByMemberId({});
-          setTsrsLoadedKey(requestKey);
+          setTsrsResult({
+            key: requestKey,
+            error: (e instanceof Error && e.message) || 'Failed to load your previous submission',
+          });
         }
       });
 
@@ -286,9 +291,10 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
   });
 
   const handleSubmit = async () => {
-    if (isPreviewMode) return;
+    if (isPreviewMode || isSubmitting) return;
 
-    if (isScrumMaster && !completedSteps.has('team_feedback')) {
+    // By the answers, not completedSteps: a saved submission is complete before its step is opened.
+    if (isScrumMaster && !isTeamFeedbackComplete(members, feedback)) {
       // Render the Team Feedback tab now so its fields exist, then flag the missing ones.
       flushSync(() => setActiveTab('team_feedback'));
       teamFeedbackTabRef.current?.validateForNavigation();
@@ -302,7 +308,8 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
       const week = parseWeekFromName(assignment.name);
       const updatedIds: Record<string, string> = { ...tsrIdByMemberId };
 
-      await Promise.all(
+      // Waits for every answer, so that nobody can submit again while some are still being sent.
+      const results = await Promise.allSettled(
         members.map(async (member) => {
           const payload = memberPayload(member);
           const existingId = tsrIdByMemberId[member.id];
@@ -326,6 +333,8 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
           if (tsr.id) updatedIds[member.id] = tsr.id;
         }),
       );
+      const failed = results.find((r) => r.status === 'rejected');
+      if (failed) throw failed.reason;
 
       setTsrIdByMemberId(updatedIds);
       setIsEditMode(true);
@@ -345,10 +354,11 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
     );
   }
 
-  if (membersError) {
+  const loadError = membersError || tsrsError;
+  if (loadError) {
     return (
       <div className="tsrs tsrs--error">
-        <p className="tsrs__error-message">{membersError}</p>
+        <p className="tsrs__error-message">{loadError}</p>
       </div>
     );
   }

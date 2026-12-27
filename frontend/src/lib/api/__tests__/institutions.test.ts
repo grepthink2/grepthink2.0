@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { jsonResponse } from '@/test/jsonResponse';
 
 vi.mock('@/lib/supabaseClient', () => ({ supabase: { auth: {} } }));
 
@@ -6,13 +7,6 @@ import { institutionsApi } from '../institutions';
 
 const fetchMock = vi.fn();
 const UCSC = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc', email_domains: ['ucsc.edu'], timezone: 'America/Los_Angeles' };
-
-function jsonResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 beforeEach(() => {
   fetchMock.mockReset();

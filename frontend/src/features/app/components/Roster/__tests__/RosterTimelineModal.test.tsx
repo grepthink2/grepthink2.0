@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterTimelineStudent } from '@/lib/api';
+import { deferred } from '@/test/deferred';
 
 vi.mock('@/lib/api', () => ({ api: { getClassRosterTimeline: vi.fn() } }));
 
@@ -19,12 +20,6 @@ const ADA: ApiRosterTimelineStudent = {
   project_name: null,
   dropped_at: null,
 };
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => { resolve = r; });
-  return { promise, resolve };
-}
 
 describe('RosterTimelineModal', () => {
   beforeEach(() => {

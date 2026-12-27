@@ -9,6 +9,7 @@ import { lazy, Suspense, useLayoutEffect, type ComponentType } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiMyClass, ApiNotification } from '@/lib/api';
+import { deferred } from '@/test/deferred';
 
 const api = vi.hoisted(() => ({ getClasses: vi.fn(), updateClassStatus: vi.fn() }));
 const apiRequest = vi.hoisted(() => vi.fn());
@@ -225,14 +226,6 @@ describe('switching class on a detail page', () => {
 });
 
 describe('a class list refresh while a class switch waits for its page', () => {
-  function deferred<T>() {
-    let resolve: (value: T) => void = () => {};
-    const promise = new Promise<T>((res) => {
-      resolve = res;
-    });
-    return { promise, resolve };
-  }
-
   function RefreshButton() {
     const { refreshClasses } = useClass();
     return <button onClick={() => void refreshClasses(false)}>refresh classes</button>;

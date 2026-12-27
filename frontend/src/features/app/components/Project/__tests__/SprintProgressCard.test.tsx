@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiScrumSprint, ApiScrumSummary } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
+import { deferred } from '@/test/deferred';
 import { makeSummary } from '@features/scrum/__tests__/fixtures';
 
 const getScrumSummary = vi.hoisted(() => vi.fn());
@@ -19,14 +20,6 @@ function card(props: Partial<Props> = {}) {
       <SprintProgressCard projectId="p1" {...props} />
     </MemoryRouter>
   );
-}
-
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {};
-  const promise = new Promise<T>((res) => {
-    resolve = res;
-  });
-  return { promise, resolve };
 }
 
 const section = () => screen.getByRole('region', { name: 'Sprint progress' });
