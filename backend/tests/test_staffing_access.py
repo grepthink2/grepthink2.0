@@ -122,6 +122,17 @@ def test_submit_form_refuses_before_writing(db, caller, class_id, status, detail
 # --------------------------------------------------------------- what a form may say
 
 
+@pytest.fixture
+def class_db(db):
+    """S2 and S3 are S1's classmates, and P2 is the class's second project."""
+    db.rows("class_enrollments").extend(
+        {"id": f"e-{uid}", "class_id": CLASS, "user_id": uid, "enrollment_role": "student"}
+        for uid in (S2, S3)
+    )
+    db.rows("projects").append({"id": P2, "class_id": CLASS, "name": "Beta", "team_size": 2})
+    return db
+
+
 def _ranked(project_id, interest_value):
     # model_construct skips the model's own check of the value, the route's first defence.
     return RankedProject.model_construct(
@@ -148,6 +159,8 @@ def _ranked(project_id, interest_value):
             {"dont_work_with": [OUTSIDER]},
             "Teammate preference references a user not in this class",
         ),
+        ({"work_with": [S2, S2]}, "Each teammate may only be listed once per list"),
+        ({"dont_work_with": [S3, S2, S3]}, "Each teammate may only be listed once per list"),
     ],
     ids=[
         "interest under 1",
@@ -157,27 +170,18 @@ def _ranked(project_id, interest_value):
         "yourself as a teammate",
         "a TA as a teammate",
         "someone outside the class",
+        "a teammate twice",
+        "someone to avoid twice",
     ],
 )
-def test_submit_form_refuses_and_writes_nothing(db, form, detail):
+def test_submit_form_refuses_and_writes_nothing(class_db, form, detail):
     with pytest.raises(HTTPException) as exc:
         _submit_form(S1, CLASS, **form)
     assert (exc.value.status_code, exc.value.detail) == (400, detail)
-    assert db.writes() == []
+    assert class_db.writes() == []
 
 
 # ------------------------------------------------------------------- what a form saves
-
-
-@pytest.fixture
-def class_db(db):
-    """S2 and S3 are S1's classmates, and P2 is the class's second project."""
-    db.rows("class_enrollments").extend(
-        {"id": f"e-{uid}", "class_id": CLASS, "user_id": uid, "enrollment_role": "student"}
-        for uid in (S2, S3)
-    )
-    db.rows("projects").append({"id": P2, "class_id": CLASS, "name": "Beta", "team_size": 2})
-    return db
 
 
 def _post_form(client, **form) -> dict:

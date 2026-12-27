@@ -275,6 +275,14 @@ def submit_form(
             )
         seen_projects.add(pid)
 
+    # A teammate listed twice would break the table's unique rule once the old answers are deleted.
+    for peers in (work_with, dont_work_with):
+        if len(set(peers)) != len(peers):
+            raise HTTPException(
+                status_code=400,
+                detail="Each teammate may only be listed once per list",
+            )
+
     # The peer lists must reference real users in the same class — guarding
     # this here avoids dangling rows pointing at outsiders.
     enrolled_ids = {str(p["id"]) for p in _list_class_students(client, class_id)}
