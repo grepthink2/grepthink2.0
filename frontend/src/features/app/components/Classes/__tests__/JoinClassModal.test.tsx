@@ -155,8 +155,9 @@ describe('JoinClassModal', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/app/classes');
 
     reload.resolve();
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.getByTestId('where')).toHaveTextContent('/app/browse-projects');
+    // The window closes in one step, and the page changes in the next.
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/browse-projects'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('cannot be closed while it joins', async () => {
