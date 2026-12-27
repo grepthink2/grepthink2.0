@@ -65,6 +65,8 @@ function saveAsSubmission() {
   api.getMyInterestSubmission.mockResolvedValue({ submission });
 }
 
+const DRAFT_KEY = 'interest-form-draft-a1';
+
 function renderForm() {
   render(
     <MemoryRouter>
@@ -107,4 +109,24 @@ it.each([
     'c1',
     expect.objectContaining({ work_with: ['casey'], dont_work_with: ['drew'] }),
   );
+});
+
+const emptySlots = () => screen.findAllByPlaceholderText('Select a project…');
+
+const NO_SLOTS = [null, null, null, null, null];
+
+it.each([
+  '{',
+  '{}',
+  '[]',
+  'null',
+  '{"projectSlots":null}',
+  JSON.stringify({ projectSlots: 'five!', workWith: [], dontWorkWith: [] }),
+  JSON.stringify({ projectSlots: NO_SLOTS.slice(1), workWith: [], dontWorkWith: [] }),
+  JSON.stringify({ projectSlots: NO_SLOTS, dontWorkWith: [] }),
+  JSON.stringify({ projectSlots: NO_SLOTS, workWith: [] }),
+])('opens empty over a draft it cannot read: %s', async (draft) => {
+  localStorage.setItem(DRAFT_KEY, draft);
+  renderForm();
+  expect(await emptySlots()).toHaveLength(5);
 });
