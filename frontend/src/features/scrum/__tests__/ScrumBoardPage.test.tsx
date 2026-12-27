@@ -831,9 +831,25 @@ describe('ScrumBoardPage burnup unit', () => {
     await waitFor(() => expect(hours).toHaveFocus());
 
     await userEvent.click(screen.getByRole('radio', { name: 'Points' }));
-    // Points is the server's default whenever the sprint can draw it.
+    // Points is the server's default on a project that counts points.
     expect(api.getScrumBoard).toHaveBeenLastCalledWith('p1', 'sp1', undefined);
     expect(await screen.findByRole('radio', { name: 'Points', checked: true })).toBeInTheDocument();
+  });
+
+  it('draws points on a project that counts hours, once Points is pressed', async () => {
+    // As the server answers there: hours unless the request names points.
+    vi.mocked(api.getScrumBoard).mockImplementation(async (_projectId, _sprintId, unit) => boardFixture({
+      project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci', progress_unit: 'hours' },
+      burnup: bothUnits(unit ?? 'hours'),
+    }));
+    const { container } = renderAt('/app/projects/p1/board?view=burnup');
+    await screen.findByRole('radio', { name: 'Hours', checked: true });
+    expect(sprintStat(container)).toHaveTextContent(/^12\/20 h$/);
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Points' }));
+    expect(api.getScrumBoard).toHaveBeenLastCalledWith('p1', 'sp1', 'points');
+    expect(await screen.findByRole('radio', { name: 'Points', checked: true })).toBeInTheDocument();
+    expect(sprintStat(container)).toHaveTextContent(/^3\/8 pts$/);
   });
 
   it('asks for the next sprint without the unit chosen for the last one', async () => {
