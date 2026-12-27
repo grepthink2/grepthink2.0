@@ -267,6 +267,18 @@ describe('Header — opening a join-request notification', () => {
     fireEvent.click(await screen.findByText(title));
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(path));
   });
+
+  it("selects the notice's class before opening its requests", async () => {
+    // A student in Beta, looking at Alpha, is told a team in Beta declined them.
+    state.ctx.setSelectedClass.mockClear();
+    const title = 'Join request declined';
+    state.notifications = [{ ...notice('join_rejected', title), class: { id: 'beta', name: 'Beta' } }];
+    renderAt('/app/dashboard');
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
+    fireEvent.click(await screen.findByText(title));
+    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/app/home'));
+    expect(state.ctx.setSelectedClass).toHaveBeenCalledWith(assisted);
+  });
 });
 
 describe('Header — a document finalized', () => {

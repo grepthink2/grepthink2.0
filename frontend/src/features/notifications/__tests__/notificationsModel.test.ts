@@ -150,10 +150,18 @@ describe('where a row opens', () => {
     expect(routeFor(note({ id: 'y', type: 'mention', entity_type: null, entity_id: null, team: null }))).toBeNull();
   });
 
-  it('opens Home with its join requests for a join request and a declined one', () => {
-    for (const type of ['join_request', 'join_rejected'] as const) {
-      expect(routeFor(note({ id: type, type }))).toEqual({ kind: 'page', path: '/app/home', state: { openRequests: true } });
-    }
+  it('opens the requests window on the side the notice is about, in its class', () => {
+    const inClass = { class: { id: 'c2', name: 'CSE 115B' } };
+    expect(routeFor(note({ id: 'a', type: 'join_request', ...inClass }))).toEqual({
+      kind: 'page', path: '/app/home', state: { openRequests: 'incoming' }, classId: 'c2',
+    });
+    expect(routeFor(note({ id: 'b', type: 'join_rejected', ...inClass }))).toEqual({
+      kind: 'page', path: '/app/home', state: { openRequests: 'outgoing' }, classId: 'c2',
+    });
+    // A row written before notifications recorded their class opens in the selected one, as before.
+    expect(routeFor(note({ id: 'c', type: 'join_rejected', class: null }))).toEqual({
+      kind: 'page', path: '/app/home', state: { openRequests: 'outgoing' },
+    });
   });
 
   it('opens the team\'s page for an unreviewed request, a new team, a teammate who left and a nudge to rotate the scrum master', () => {

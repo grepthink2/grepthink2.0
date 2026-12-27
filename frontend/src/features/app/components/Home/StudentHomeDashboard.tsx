@@ -18,7 +18,7 @@ import {
   type OutgoingRequestRow,
 } from '@/features/app/utils/joinRequests';
 import type { AppOutletContext } from '@/features/app/appOutletContext';
-import RequestsModal from './RequestsModal';
+import RequestsModal, { type RequestsTab } from './RequestsModal';
 import MoveInInvite from '@features/connector/components/MoveInInvite';
 import { HomeScheduleCard } from '@features/schedule/components/HomeScheduleCard';
 import { OfficeHoursButton } from '@features/officeHours/OfficeHoursButton';
@@ -126,22 +126,21 @@ const StudentHomeDashboard: React.FC = () => {
   const [outgoingRequests, setOutgoingRequests] = useState<OutgoingRequestRow[]>([]);
   const [outgoingLoading, setOutgoingLoading] = useState(false);
   const [dismissingRequestId, setDismissingRequestId] = useState<string | null>(null);
-  const [requestsModalOpen, setRequestsModalOpen] = useState(false);
+  /** The tab the requests window opened on; null while it is closed. */
+  const [requestsTab, setRequestsTab] = useState<RequestsTab | null>(null);
 
-  // A notification can send the user here asking for the requests modal. It
-  // opens while rendering; the effect below then clears the flag from history.
-  const openRequestsFromNav = Boolean(
-    (location.state as { openRequests?: boolean } | null)?.openRequests,
-  );
-  const [prevOpenRequestsFromNav, setPrevOpenRequestsFromNav] = useState(false);
-  if (prevOpenRequestsFromNav !== openRequestsFromNav) {
-    setPrevOpenRequestsFromNav(openRequestsFromNav);
-    if (openRequestsFromNav) setRequestsModalOpen(true);
+  // A notification can send the user here asking for one side of the requests
+  // modal. It opens while rendering; the effect below then clears the tab from history.
+  const tabFromNav = (location.state as { openRequests?: RequestsTab } | null)?.openRequests;
+  const [prevTabFromNav, setPrevTabFromNav] = useState<RequestsTab>();
+  if (prevTabFromNav !== tabFromNav) {
+    setPrevTabFromNav(tabFromNav);
+    if (tabFromNav) setRequestsTab(tabFromNav);
   }
 
   useEffect(() => {
-    if (openRequestsFromNav) navigate(location.pathname, { replace: true, state: {} });
-  }, [openRequestsFromNav, navigate, location.pathname]);
+    if (tabFromNav) navigate(location.pathname, { replace: true, state: {} });
+  }, [tabFromNav, navigate, location.pathname]);
 
   // A class switch reloads both request lists (see the effect below) and
   // clears the last accept/deny error; with no class the lists are empty.
@@ -440,7 +439,7 @@ const StudentHomeDashboard: React.FC = () => {
               <button
                 type="button"
                 className="student-home__link"
-                onClick={() => setRequestsModalOpen(true)}
+                onClick={() => setRequestsTab('incoming')}
               >
                 See All
               </button>
@@ -647,8 +646,9 @@ const StudentHomeDashboard: React.FC = () => {
       </div>
 
       <RequestsModal
-        isOpen={requestsModalOpen}
-        onClose={() => setRequestsModalOpen(false)}
+        isOpen={requestsTab !== null}
+        initialTab={requestsTab ?? undefined}
+        onClose={() => setRequestsTab(null)}
         classId={selectedClass?.id}
         onRequestsChanged={() => void refreshAllRequests()}
       />

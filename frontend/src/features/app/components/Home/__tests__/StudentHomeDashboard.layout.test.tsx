@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,9 +34,9 @@ import StudentHomeDashboard from '../StudentHomeDashboard';
 
 const openJoinClassModal = vi.fn();
 
-function renderDashboard() {
+function renderDashboard(state?: unknown) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/', state }]}>
       <Routes>
         <Route element={<Outlet context={{ openJoinClassModal }} />}>
           <Route path="/" element={<StudentHomeDashboard />} />
@@ -149,6 +149,22 @@ describe('StudentHomeDashboard layout', () => {
       [...container.querySelectorAll(`.student-home__column--${column} h2`)].map((h) => h.textContent);
     expect(headings('main')).toEqual(['Schedule']);
     expect(headings('aside')).toEqual(['Your team', 'Requests']);
+  });
+});
+
+describe('StudentHomeDashboard requests window', () => {
+  const selectedTab = () => screen.getByRole('tab', { selected: true }).textContent;
+
+  it('opens Incoming from its own button after a notification opened Outgoing', async () => {
+    renderDashboard({ openRequests: 'outgoing' });
+    await waitFor(() => expect(screen.getByText('No pending requests.')).toBeInTheDocument());
+    expect(selectedTab()).toBe('Outgoing');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close requests' }));
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'See All' }));
+    expect(selectedTab()).toBe('Incoming');
+    await act(async () => {});
   });
 });
 
