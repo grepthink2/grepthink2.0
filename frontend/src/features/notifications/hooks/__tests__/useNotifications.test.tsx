@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiNotification, ApiNotificationsPage } from '@/lib/api';
+import { deferred } from '@/test/deferred';
 
 const api = vi.hoisted(() => ({
   getNotifications: vi.fn(),
@@ -63,16 +64,6 @@ function row(id: string, created_at: string, read_at: string | null = null): Api
 
 function page(notifications: ApiNotification[], unread_count: number, next_cursor: string | null = null): ApiNotificationsPage {
   return { notifications, unread_count, next_cursor };
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
 }
 
 let latest: NotificationsValue;

@@ -24,12 +24,8 @@ def _public_institution(institution: dict) -> dict:
 @limiter.limit("60/minute")
 def list_institutions(request: Request, response: Response):
     """Public: the schools GrepThink knows, for the Create Class picker and for the school-email
-    check at signup, which runs before the user is signed in. Empty until the migration is
-    applied — and not cached then (``no-store``), so a browser doesn't keep serving that empty
-    answer for 5 minutes after the migration actually lands.
+    check at signup, which runs before the user is signed in. Browsers keep it for 5 minutes.
     """
     institutions = controller.load_institutions()
-    response.headers["Cache-Control"] = (
-        "public, max-age=300" if institutions is not None else "no-store"
-    )
-    return {"institutions": [_public_institution(i) for i in institutions or []]}
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return {"institutions": [_public_institution(i) for i in institutions]}

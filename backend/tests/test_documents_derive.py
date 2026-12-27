@@ -18,6 +18,7 @@ import pytest
 from app.documents import derive
 from app.documents.derive import Ctx
 from tests.documents_support import PID, documents_db, sprint, story, task
+from tests.source_support import web_constant
 
 ZONE = ZoneInfo("Etc/GMT+8")
 
@@ -770,25 +771,14 @@ def test_the_test_report_checks(results, failures):
 
 
 def test_the_check_messages_are_the_ones_the_page_shows():
-    assert [
-        derive.SPRINT_NOT_ENDED,
-        derive.NEED_START,
-        derive.NEED_KEEP,
-        derive.NEED_STOP,
-        derive.NEED_KEY_STORY,
-        derive.NEED_CRITERIA,
-        derive.NEED_SCENARIO,
-        derive.NEED_RESULTS,
-    ] == [
-        "The sprint has not ended yet",
-        "Add at least one action to start doing",
-        "Add at least one action to keep doing",
-        "Add an action to stop doing, or say why there is none",
-        "Pick at least one key story",
-        "Every key story needs acceptance criteria",
-        "Add at least one test scenario",
-        "Mark every scenario as passed or failed",
-    ]
+    messages = {
+        name: message
+        for name, message in vars(derive).items()
+        if name == "SPRINT_NOT_ENDED" or name.startswith("NEED_")
+    }
+    page = "features/documents/utils/checks.ts"
+    assert messages
+    assert messages == {name: web_constant(page, name) for name in messages}
 
 
 # --------------------------------------------------------------------- the reads ----

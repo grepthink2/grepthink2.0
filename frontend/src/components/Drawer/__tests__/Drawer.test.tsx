@@ -43,12 +43,11 @@ describe('Drawer', () => {
     expect(drawer).not.toHaveAttribute('aria-labelledby');
   });
 
-  it('takes a CSS width, and the 420px default from its stylesheet', () => {
+  it('takes a CSS width, and sets none of its own without one', () => {
     const { rerender } = render(<Drawer open title="Edit" width="32rem" />);
     expect(screen.getByRole('dialog').style.width).toBe('32rem');
     rerender(<Drawer open title="Edit" />);
     expect(screen.getByRole('dialog').style.width).toBe('');
-    expect(cssRules('.gt-drawer')[0].getPropertyValue('width')).toBe('420px');
   });
 
   it('closes on Esc, the scrim and the ×, except while closeDisabled', async () => {

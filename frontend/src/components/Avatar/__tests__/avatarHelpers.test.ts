@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AVATAR_COLORS, AVATAR_PX, hashColor, initialsOf } from '../avatarHelpers';
+import { AVATAR_COLORS, hashColor, initialsOf } from '../avatarHelpers';
 
 describe('avatar helpers', () => {
   it('initialsOf handles names, emails and blanks', () => {
@@ -36,13 +36,5 @@ describe('avatar helpers', () => {
     for (const name of ['Ro Trinh', 'QA Student', 'Landon Ng', 'a'.repeat(500)]) {
       expect(AVATAR_COLORS).toContain(hashColor(name));
     }
-  });
-
-  it('AVATAR_COLORS are the six token slots, in order', () => {
-    expect(AVATAR_COLORS).toEqual([1, 2, 3, 4, 5, 6].map((n) => `var(--gt-avatar-${n})`));
-  });
-
-  it('AVATAR_PX gives each size in px', () => {
-    expect(AVATAR_PX).toEqual({ xs: 20, sm: 28, md: 36, lg: 48, xl: 64 });
   });
 });

@@ -46,6 +46,11 @@ const EduVerifyModal: React.FC<EduVerifyModalProps> = ({
     }
   }, [isOpen]);
 
+  // A refused code is typed again from the first box, which takes focus only once it is enabled.
+  useEffect(() => {
+    if (error && !submitting) inputRefs.current[0]?.focus();
+  }, [error, submitting]);
+
   const submit = async (codeStr: string) => {
     setSubmitting(true);
     setError(null);
@@ -59,7 +64,6 @@ const EduVerifyModal: React.FC<EduVerifyModalProps> = ({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid code. Please try again.');
       setCode(['', '', '', '', '', '']);
-      inputRefs.current[0]?.focus();
     } finally {
       setSubmitting(false);
     }
@@ -71,7 +75,7 @@ const EduVerifyModal: React.FC<EduVerifyModalProps> = ({
     next[index] = value;
     setCode(next);
     if (value && index < 5) inputRefs.current[index + 1]?.focus();
-    if (value && index === 5 && next.every((c) => c !== '')) {
+    if (next.every((c) => c !== '')) {
       submit(next.join(''));
     }
   };

@@ -105,4 +105,28 @@ describe('RequestsModal', () => {
     await screen.findByRole('button', { name: 'Accept' });
     expect(screen.queryByText(ACCEPT_ERROR)).not.toBeInTheDocument();
   });
+
+  describe('opened on Outgoing', () => {
+    const onOutgoing = (classId: string | undefined) => (
+      <RequestsModal isOpen onClose={() => {}} classId={classId} initialTab="outgoing" />
+    );
+
+    it('opens on the tab it is given', async () => {
+      render(onOutgoing('class-1'));
+      expect(await screen.findByText('Weather Station')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Outgoing/ })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it.each([
+      ['its class changes', 'class-1'],
+      ['its class finishes loading', undefined],
+    ])('stays on that tab when %s while it is open', async (_when, before) => {
+      const { rerender } = render(onOutgoing(before));
+      rerender(onOutgoing('class-2'));
+
+      expect(await screen.findByText('Weather Station')).toBeInTheDocument();
+      expect(api.getMyJoinRequests).toHaveBeenLastCalledWith('class-2');
+      expect(screen.getByRole('tab', { name: /Outgoing/ })).toHaveAttribute('aria-selected', 'true');
+    });
+  });
 });

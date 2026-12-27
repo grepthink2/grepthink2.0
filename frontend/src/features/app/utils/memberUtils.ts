@@ -60,3 +60,12 @@ export function projectRoleLabel(role: string | null | undefined): string {
       .join(' ')
   );
 }
+
+/**
+ * Who may remove a team's Product Owner or take the role from them, as the backend decides it
+ * (`_protect_product_owner`): the class instructor, the team's owner and the Product Owner. A team
+ * admin may not. `viewerRole` is the viewer's `project_members.role`.
+ */
+export function canUnseatProductOwner(isInstructor: boolean, viewerRole: string | null | undefined): boolean {
+  return isInstructor || viewerRole === 'owner' || viewerRole === 'product owner';
+}

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterStudent } from '@/lib/api';
+import { deferred } from '@/test/deferred';
 
 const CLASS = vi.hoisted(() => ({
   id: 'c1',
@@ -47,16 +48,6 @@ const FIELD_ERRORS = [
   { type: 'string_too_long', loc: ['body', 'custom_body_html'], msg: 'String should have at most 100000 characters' },
 ];
 const refusal = () => new ApiError(422, FIELD_ERRORS, 'Request failed with status 422');
-
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {};
-  let reject: (reason: unknown) => void = () => {};
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
 
 /** Opens the page, then the invite modal for the one student who is not registered. */
 async function openInviteModal() {

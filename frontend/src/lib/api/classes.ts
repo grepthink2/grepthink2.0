@@ -5,6 +5,7 @@ import type {
   ApiClass,
   ApiClassAttention,
   ApiClassSprintSchedule,
+  ApiMyClass,
   ApiProject,
   ApiRosterStudent,
   ApiRosterTimelineStudent,
@@ -45,8 +46,9 @@ export const classesApi = {
     });
   },
 
+  /** Every class the caller teaches or is enrolled in, each with their role there. */
   getClasses: async () => {
-    return apiRequest<{ classes: ApiClass[] }>('/api/classes');
+    return apiRequest<{ classes: ApiMyClass[] }>('/api/classes');
   },
 
   updateClassStatus: async (classId: string, status: 'active' | 'complete') => {

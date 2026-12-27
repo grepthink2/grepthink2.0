@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { useState } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { Where } from '@/test/Where';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
 
 /** A page with unsaved changes while `dirty`, and the ways out of it. */
@@ -26,11 +27,6 @@ function Page({ initiallyDirty = true }: { initiallyDirty?: boolean }) {
       )}
     </div>
   );
-}
-
-function Where() {
-  const { pathname, search } = useLocation();
-  return <output data-testid="where">{pathname + search}</output>;
 }
 
 const renderPage = (initiallyDirty?: boolean) => render(

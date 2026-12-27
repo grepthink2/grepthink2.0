@@ -1,6 +1,5 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cssRules } from '@/test/cssRules';
 
 afterEach(() => {
   vi.doUnmock('../components/HomeSchedule');
@@ -17,7 +16,7 @@ describe('HomeScheduleCard', () => {
     expect(await screen.findByText('The week of c1')).toBeInTheDocument();
   });
 
-  it('draws the loading rows on the week’s bordered surface, below room for its toolbar, so the card does not move', async () => {
+  it('draws the loading rows where the week’s days go, below room for its toolbar, so the card does not move', async () => {
     vi.doMock('../components/HomeSchedule', () => ({ default: () => <p>The week</p> }));
     const { HomeScheduleCard } = await import('../components/HomeScheduleCard');
     render(<HomeScheduleCard classId="c1" schoolZone="Etc/GMT+8" />);
@@ -25,8 +24,6 @@ describe('HomeScheduleCard', () => {
     expect(rows.parentElement).toHaveClass('gt-sched-home__days');
     expect(rows.parentElement?.previousElementSibling).toHaveClass('gt-sched-home__toolbar');
     expect(rows.querySelectorAll('.gt-sched__skeleton')).toHaveLength(5);
-    const [days] = cssRules('.gt-sched-home__days');
-    expect(days.getPropertyValue('border')).toBe('1px solid var(--gt-border-subtle)');
     expect(await screen.findByText('The week')).toBeInTheDocument();
   });
 

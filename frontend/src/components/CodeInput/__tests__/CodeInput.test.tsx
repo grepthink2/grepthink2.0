@@ -2,7 +2,6 @@ import { createRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { cssRules } from '@/test/cssRules';
 import { CodeInput, type CodeInputProps } from '../CodeInput';
 
 /** A join code field that keeps its value, as a page would. */
@@ -251,14 +250,5 @@ describe('CodeInput', () => {
     expect(ref.current).toBe(box(1));
     expect(values()).toBe('A|B|C|D||||');
     expect(container.firstChild).toHaveClass('gt-field', 'x');
-  });
-
-  it('draws its boxes with the control border and tightens the gap on phones', () => {
-    render(<Code />);
-    const [boxRule] = cssRules('.gt-code__box');
-    expect(boxRule.getPropertyValue('border')).toContain('var(--gt-border-control)');
-    expect(boxRule.getPropertyValue('font-family')).toBe('var(--gt-font-mono)');
-    const [phone] = cssRules('.gt-code', 'max-width: 767px');
-    expect(phone.getPropertyValue('gap')).toBe('6px');
   });
 });

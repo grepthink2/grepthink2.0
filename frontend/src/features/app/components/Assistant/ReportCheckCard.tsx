@@ -1,7 +1,8 @@
 import React from 'react';
 import { Check } from 'lucide-react';
-import type { AssistantSurface } from './AssistantSuggestionCard';
 import './Assistant.scss';
+
+export type AssistantSurface = 'app' | 'landing';
 
 export interface ReportCheckRow {
   /** 'match' = the reports agree with closed work; 'review' = worth a look. @default 'match' */
@@ -16,7 +17,7 @@ export interface ReportCheckCardProps {
   week?: string;
   project?: string;
   rows: ReportCheckRow[];
-  /** @default 'app' */
+  /** 'app' is the flat in-app card; 'landing' is the floating marketing shell. @default 'app' */
   surface?: AssistantSurface;
   className?: string;
   style?: React.CSSProperties;

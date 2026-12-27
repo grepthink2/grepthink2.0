@@ -15,12 +15,17 @@ function list(items: ApiNotification[]): NotificationsList {
 const state = vi.hoisted(() => ({
   value: null as unknown as NotificationsValue,
   classes: [] as Class[],
+  hidden: [] as string[],
   setSelectedClass: vi.fn(),
   preload: vi.fn(),
 }));
 vi.mock('../../hooks/useNotifications', () => ({ useNotifications: () => state.value }));
 vi.mock('@/lib/classContext', () => ({
-  useClass: () => ({ classes: state.classes, setSelectedClass: state.setSelectedClass }),
+  useClass: () => ({
+    classes: state.classes,
+    visibleClasses: state.classes.filter((c) => !state.hidden.includes(c.id)),
+    setSelectedClass: state.setSelectedClass,
+  }),
 }));
 // The panel's chunk, stubbed so the test sees when it is asked for; it still loads the real panel.
 vi.mock('../../loadNotificationsPanel', () => ({
@@ -96,6 +101,7 @@ async function openPanel() {
 beforeEach(() => {
   state.value = value([]);
   state.classes = [];
+  state.hidden = [];
   state.setSelectedClass.mockReset();
   state.preload.mockReset();
 });
@@ -252,6 +258,15 @@ describe('NotificationsBell — opening a row', () => {
     expect(state.setSelectedClass).not.toHaveBeenCalled();
     // Still marked read: it was seen.
     expect(state.value.markRead).toHaveBeenCalledWith(['l']);
+  });
+
+  it('opens nothing for a class the reader hid, which cannot be selected', async () => {
+    state.classes = [{ id: 'beta', name: 'Beta' } as Class];
+    state.hidden = ['beta'];
+    await openRow(note('d', { type: 'join_rejected', title: 'Join request declined', class: { id: 'beta', name: 'Beta' } }));
+    await act(async () => {});
+    expect(screen.getByTestId('path')).toHaveTextContent('/app/dashboard');
+    expect(state.setSelectedClass).not.toHaveBeenCalled();
   });
 
   it('opens Settings on Profile for the profile reminder', async () => {

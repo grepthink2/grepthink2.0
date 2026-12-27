@@ -81,8 +81,8 @@ def _knock_institutions_offline(monkeypatch, failure=_missing_grant):
             raise failure(name)
 
     monkeypatch.setattr(institutions, "get_client", lambda: _Unreachable())
-    # Looks expired, and there is no previous good list to fall back on.
-    monkeypatch.setattr(institutions, "_cache", (0.0, None))
+    # Nothing cached, so there is no previous good list to fall back on.
+    monkeypatch.setattr(institutions, "_cache", None)
 
 
 #: Sentry files a WARNING as a breadcrumb only, so a lasting failure must log at ERROR to reach

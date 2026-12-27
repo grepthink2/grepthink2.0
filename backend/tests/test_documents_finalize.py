@@ -12,12 +12,10 @@ import logging
 from datetime import UTC, datetime
 
 import pytest
-from fastapi import HTTPException
 from postgrest.exceptions import APIError
 
 from app.core.db import get_client
 from app.documents import controller, derive
-from app.limiter import limiter
 from tests.conftest import header_for
 from tests.documents_support import (
     AFTER_SPRINT_2,
@@ -40,12 +38,15 @@ from tests.documents_support import (
     document,
     documents_db,
     pin_today,
+    refused,
     revisions,
     story,
     task,
     writes,
 )
 from tests.scrum_support import pin_clock
+
+pytestmark = pytest.mark.usefixtures("fresh_limits")
 
 ITEM_1 = "6a000000-0000-4000-8000-000000000001"
 ITEM_2 = "6a000000-0000-4000-8000-000000000002"
@@ -57,23 +58,10 @@ REPORT = {
 }
 
 
-@pytest.fixture(autouse=True)
-def _fresh_limits():
-    limiter.reset()
-    yield
-    limiter.reset()
-
-
 @pytest.fixture
 def db(monkeypatch):
     pin_today(monkeypatch, AFTER_SPRINT_2)
     return documents_db(monkeypatch, **board_tables())
-
-
-def refused(call) -> tuple[int, str]:
-    with pytest.raises(HTTPException) as e:
-        call()
-    return e.value.status_code, e.value.detail
 
 
 def test_finalize_freezes_the_derived_sections_on_the_head(db, client):

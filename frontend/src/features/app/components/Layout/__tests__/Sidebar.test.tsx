@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Class, ClassRole } from '@/lib/classContext';
+import { Where } from '@/test/Where';
 
 const state = vi.hoisted(() => ({
   canCreateClasses: true,
@@ -42,10 +43,6 @@ function cls(id: string, name: string, my_role: ClassRole): Class {
 
 const taught = cls('alpha', 'Alpha', 'instructor');
 const assisted = cls('beta', 'Beta', 'ta');
-
-function Where() {
-  return <output data-testid="path">{useLocation().pathname}</output>;
-}
 
 function renderAt(path: string) {
   return render(
@@ -172,7 +169,7 @@ describe('Sidebar', () => {
     openClassSwitcher();
     fireEvent.click(screen.getByText('Beta'));
     expect(state.ctx.setSelectedClass).toHaveBeenCalledWith(assisted);
-    expect(screen.getByTestId('path').textContent).toBe('/app/ta-meetings');
+    expect(screen.getByTestId('where').textContent).toBe('/app/ta-meetings');
   });
 
   it('stays on a page the new class allows', () => {
@@ -180,7 +177,7 @@ describe('Sidebar', () => {
     openClassSwitcher();
     fireEvent.click(screen.getByText('Beta'));
     expect(state.ctx.setSelectedClass).toHaveBeenCalledWith(assisted);
-    expect(screen.getByTestId('path').textContent).toBe('/app/messages');
+    expect(screen.getByTestId('where').textContent).toBe('/app/messages');
   });
 
   it('stays put when you pick the class you are already in, even while previewing it', () => {
@@ -190,7 +187,7 @@ describe('Sidebar', () => {
     openClassSwitcher();
     fireEvent.click(screen.getByText('ALPHA-CODE'));
     expect(state.ctx.setSelectedClass).toHaveBeenCalledWith(taught);
-    expect(screen.getByTestId('path').textContent).toBe('/app/my-project');
+    expect(screen.getByTestId('where').textContent).toBe('/app/my-project');
   });
 
   it('captions the selected class with its school only when classes span schools', () => {
@@ -385,7 +382,7 @@ describe('the rail', () => {
     fireEvent.focus(messages);
     expect(isExpanded()).toBe(true);
     fireEvent.click(messages);
-    expect(screen.getByTestId('path').textContent).toBe('/app/messages');
+    expect(screen.getByTestId('where').textContent).toBe('/app/messages');
     expect(isExpanded()).toBe(false);
   });
 

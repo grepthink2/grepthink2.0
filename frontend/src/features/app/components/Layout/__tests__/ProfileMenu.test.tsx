@@ -2,10 +2,10 @@ import type { ComponentProps, ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { School } from '@/lib/classContext';
+import { Where } from '@/test/Where';
 import { APP_VERSION } from '@features/releases/version';
-import { cssRules } from '@/test/cssRules';
 import { SEEN_KEY } from '@features/releases/seenStore';
 
 const UCSC: School = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc' };
@@ -39,10 +39,6 @@ vi.mock('@features/releases/loadReleaseFeed', async () => {
 
 type Props = ComponentProps<typeof import('../ProfileMenu').default>;
 let ProfileMenu: ComponentType<Props>;
-
-function Where() {
-  return <output data-testid="path">{useLocation().pathname}</output>;
-}
 
 function renderAt(path = '/app/home', props: Partial<Props> = {}) {
   const onOpenSettings = vi.fn();
@@ -142,18 +138,7 @@ describe('ProfileMenu: View profile', () => {
     await user.click(screen.getByRole('menuitem', { name: 'View profile' }));
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(trigger()).toHaveFocus();
-    expect(screen.getByTestId('path').textContent).toBe('/app/people/me-123');
-  });
-});
-
-describe('ProfileMenu: the button', () => {
-  it('is one of the header family: 36px, the 18px user icon, grey while open', async () => {
-    renderAt();
-    expect(trigger().querySelector('.gt-profile-menu__icon svg')).toHaveAttribute('width', '18');
-    expect(cssRules('.gt-profile-menu__button')[0].getPropertyValue('height')).toBe('36px');
-    const [open] = cssRules('.gt-profile-menu__button[aria-expanded=true]');
-    // The bell's raised hover: the canvas grey in light, a lighter step in dark.
-    expect(open.getPropertyValue('background')).toBe('var(--gt-surface-raised-hover)');
+    expect(screen.getByTestId('where').textContent).toBe('/app/people/me-123');
   });
 });
 
@@ -226,7 +211,7 @@ describe('ProfileMenu: keyboard and focus', () => {
     if (name === 'Settings') expect(onOpenSettings).toHaveBeenCalledTimes(1);
     else {
       expect(state.preview.enterPreview).toHaveBeenCalled();
-      expect(screen.getByTestId('path').textContent).toBe('/app/home');
+      expect(screen.getByTestId('where').textContent).toBe('/app/home');
     }
   });
 
@@ -236,7 +221,7 @@ describe('ProfileMenu: keyboard and focus', () => {
     await userEvent.click(trigger());
     await userEvent.click(screen.getByRole('menuitem', { name: 'Instructor view' }));
     expect(state.preview.exitPreview).toHaveBeenCalled();
-    expect(screen.getByTestId('path').textContent).toBe('/app/home');
+    expect(screen.getByTestId('where').textContent).toBe('/app/home');
   });
 });
 
@@ -253,7 +238,7 @@ describe('ProfileMenu: schools', () => {
     expect(state.ctx.selectSchool).toHaveBeenCalledWith('ucsc');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(trigger()).toHaveFocus();
-    expect(screen.getByTestId('path').textContent).toBe('/app/ta-meetings');
+    expect(screen.getByTestId('where').textContent).toBe('/app/ta-meetings');
   });
 
   it('stays put when the pick keeps the class you are in', async () => {
@@ -262,7 +247,7 @@ describe('ProfileMenu: schools', () => {
     await userEvent.click(trigger());
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'İstinye University' }));
     expect(state.ctx.selectSchool).toHaveBeenCalledWith('ist');
-    expect(screen.getByTestId('path').textContent).toBe('/app/my-project');
+    expect(screen.getByTestId('where').textContent).toBe('/app/my-project');
   });
 });
 
@@ -333,8 +318,8 @@ describe('ProfileMenu: Log Out', () => {
     await userEvent.click(trigger());
     await userEvent.click(screen.getByRole('menuitem', { name: 'Log Out' }));
     expect(state.signOut).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('path').textContent).toBe('/app/home');
+    expect(screen.getByTestId('where').textContent).toBe('/app/home');
     finish();
-    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/'));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/'));
   });
 });

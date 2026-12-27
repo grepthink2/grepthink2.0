@@ -212,9 +212,6 @@ describe('Modal', () => {
     expect(body.getPropertyValue('overflow-y')).toBe('auto');
     expect(cssRules('.gt-modal__head')[0].getPropertyValue('flex-shrink')).toBe('0');
     expect(cssRules('.gt-modal__footer')[0].getPropertyValue('flex-shrink')).toBe('0');
-    expect(cssRules('.gt-modal--sm')[0].getPropertyValue('max-width')).toBe('400px');
-    expect(cssRules('.gt-modal--md')[0].getPropertyValue('max-width')).toBe('560px');
-    expect(cssRules('.gt-modal--lg')[0].getPropertyValue('max-width')).toBe('760px');
   });
 
   it('keeps 12px margins on phones and stretches the footer buttons; under reduced motion the exit is instant', () => {
@@ -241,17 +238,6 @@ describe('Modal tone', () => {
     const dialog = screen.getByRole('dialog', { name: "What's new" });
     expect(dialog).toHaveClass('gt-modal', 'gt-modal--md', 'gt-modal--dark');
     expect(dialog.parentElement).toHaveClass('gt-modal-backdrop', 'gt-modal-backdrop--dark');
-  });
-
-  it('draws the dark look from the --gt-dark-* ramp, the kit pieces a body holds included', () => {
-    render(<Modal open title="What's new" tone="dark" />);
-    expect(cssRules('.gt-modal-backdrop--dark')[0].getPropertyValue('background-color')).toBe('var(--gt-dark-scrim)');
-    const [sheet] = cssRules('.gt-modal--dark');
-    expect(sheet.getPropertyValue('background')).toBe('var(--gt-dark-surface)');
-    expect(sheet.getPropertyValue('color')).toBe('var(--gt-dark-text)');
-    expect(cssRules('.gt-modal--dark .gt-modal__subtitle')[0].getPropertyValue('color')).toBe('var(--gt-dark-text-muted)');
-    expect(cssRules('.gt-modal--dark .gt-md__link')[0].getPropertyValue('color')).toBe('var(--gt-dark-link)');
-    expect(cssRules('.gt-modal--dark .gt-badge--info')[0].getPropertyValue('color')).toBe('var(--gt-dark-accent-text)');
   });
 
   it('keeps a scroll that reaches the end of the body from moving the page', () => {

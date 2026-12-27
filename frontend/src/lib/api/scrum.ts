@@ -27,8 +27,9 @@ export const scrumApi = {
 
   /**
    * The board on `sprintId`, else on today's sprint (else the latest one that has started, else the
-   * first), with its burnup in `unit`, else in points when every task in the sprint has them and in
-   * hours otherwise. A unit the sprint can't draw is refused with a 422.
+   * first), with its burnup in `unit`. With no `unit`, a project that counts hours answers in hours,
+   * and any other in points when every task in the sprint has them, else in hours. A unit the sprint
+   * can't draw is refused with a 422.
    */
   getScrumBoard: async (projectId: string, sprintId?: string, unit?: ApiScrumBurnupUnit) => {
     const params = new URLSearchParams();

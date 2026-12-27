@@ -33,9 +33,12 @@ Read this before changing `backend/app/scrum`, `backend/app/mcp`, `frontend/src/
 - **The burnup counts tasks in hours or points.** Scope is the sum of the sprint's task estimates
   (`tasks.points` or `tasks.estimate_hours`) and completed the same sum over its done tasks; story
   points count nowhere, and points are drawn only when every task in the sprint has them
-  (`scrum.burnup.units_available`), else hours. Every write that moves either line takes a
-  `sprint_burnup_days` snapshot in both units (`_snapshot_burnup_safe`), a task estimate edit or
-  delete included; a story points edit takes none.
+  (`scrum.burnup.units_available`), else hours. The unit a board opens in is
+  `scrum.burnup.default_unit`: hours on a project whose `progress_unit` is hours, even when points can
+  be drawn, so the web client names points there (`setBurnupUnit`) and falls back to the default when
+  the server answers 422 because the sprint can no longer draw them. Every write that moves
+  either line takes a `sprint_burnup_days` snapshot in both units (`_snapshot_burnup_safe`), a task
+  estimate edit or delete included; a story points edit takes none.
 - **A task's points are capped at what its story has left.** When the story has points, the task
   editor (`TaskEditorModal`) disables every value above the story's points minus its other tasks'
   points; a task being edited keeps its own points in that budget. Only the web client enforces it:

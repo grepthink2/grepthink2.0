@@ -15,7 +15,6 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
   const [code, setCode] = useState(['', '', '', '', '', '', '', '']);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   // Use setSuccessMessage to display mint green "Successfully enrolled" popup on MyClasses page
   const navigate = useNavigate();
@@ -29,7 +28,6 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
     if (isOpen) {
       setCode(['', '', '', '', '', '', '', '']);
       setError(null);
-      setSuccess(false);
     }
   }
 
@@ -41,6 +39,11 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
       }, 100);
     }
   }, [isOpen]);
+
+  // A refused code is typed again from the first box, which takes focus only once it is enabled.
+  useEffect(() => {
+    if (error && !isSubmitting) inputRefs.current[0]?.focus();
+  }, [error, isSubmitting]);
 
   const handleCodeChange = (index: number, value: string) => {
     // Only allow alphanumeric characters (uppercase)
@@ -56,8 +59,8 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
       inputRefs.current[index + 1]?.focus();
     }
 
-    // Auto-submit when all 8 characters are filled
-    if (value && index === 7 && newCode.every(char => char !== '')) {
+    // Auto-submit once all 8 characters are filled, whichever box came last
+    if (newCode.every(char => char !== '')) {
       handleJoinClass(newCode.join(''));
     }
   };
@@ -70,13 +73,14 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
 
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
-    const pastedData = e.clipboardData.getData('text').toUpperCase().slice(0, 8);
-    const chars = pastedData.split('').filter(char => /^[A-Z0-9]$/.test(char));
+    // Drop spaces and dashes before cutting to eight, so they never push out the code's end
+    const pastedData = e.clipboardData.getData('text').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const chars = pastedData.slice(0, 8).split('');
     
     if (chars.length > 0) {
       const newCode = [...code];
       chars.forEach((char, i) => {
-        if (i < 8) newCode[i] = char;
+        newCode[i] = char;
       });
       setCode(newCode);
       
@@ -124,7 +128,6 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
       setError(err instanceof Error ? err.message : 'Failed to join class');
       // Clear the code on error
       setCode(['', '', '', '', '', '', '', '']);
-      inputRefs.current[0]?.focus();
     } finally {
       setIsSubmitting(false);
     }
@@ -168,12 +171,6 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
             </div>
           )}
 
-          {success && (
-            <div className="join-class-modal__success">
-              Successfully joined class!
-            </div>
-          )}
-
           <div className="join-class-modal__code-container">
             {code.map((char, index) => (
               <input
@@ -186,7 +183,7 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
                 onChange={(e) => handleCodeChange(index, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(index, e)}
                 onPaste={handlePaste}
-                disabled={isSubmitting || success}
+                disabled={isSubmitting}
                 autoComplete="off"
               />
             ))}

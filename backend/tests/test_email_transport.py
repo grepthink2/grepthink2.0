@@ -1722,13 +1722,6 @@ LINE_BREAKS += [
 ]
 
 
-def test_the_separators_tested_are_exactly_the_ones_splitlines_splits_on():
-    """All of them are in the BMP; this fails if Python ever splits on another."""
-    found = {chr(code) for code in range(0x10000) if len(f"a{chr(code)}b".splitlines()) > 1}
-
-    assert found == {"\n", "\r", *EXOTIC_SEPARATORS}
-
-
 @pytest.mark.parametrize("path", ["http", "smtp"])
 def test_other_whitespace_and_non_ascii_text_in_a_subject_or_header_is_fine(monkeypatch, path):
     if path == "http":
@@ -2404,12 +2397,6 @@ def test_send_email_defaults_are_an_empty_envelope(monkeypatch):
     email_utils.send_email(to="student@ucsc.edu", subject="Hello", body_text="Plain body")
 
     assert sent == [EmailMessage(to="student@ucsc.edu", subject="Hello", text="Plain body")]
-
-
-def test_send_email_returns_none_even_when_the_transport_returns_an_id(monkeypatch):
-    monkeypatch.setattr(transport, "send", lambda message: PROVIDER_ID)
-
-    assert email_utils.send_email(to="a@ucsc.edu", subject="s", body_text="t") is None
 
 
 def test_send_email_raises_not_configured_when_no_provider_is_set():

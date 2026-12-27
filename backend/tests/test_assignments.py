@@ -149,17 +149,6 @@ def test_student_list_is_published_only_and_bounded(db):
     assert db.executes <= 3, db.trace()
 
 
-def test_list_access_rules(db):
-    # Another class's instructor is not enrolled here: the account role opens nothing.
-    for caller in (OTHER_INSTR, OUTSIDER):
-        with pytest.raises(HTTPException) as exc:
-            assignments.get_assignments_for_class(caller, CLASS)
-        assert (exc.value.status_code, exc.value.detail) == (
-            403,
-            "You are not enrolled in this class",
-        )
-
-
 def test_a_ta_whose_account_is_an_instructor_sees_published_assignments(db):
     # Make TA1's account an instructor: the list must still treat them as enrolled, not refuse.
     next(p for p in db.rows("profiles") if p["id"] == TA1)["role"] = "instructor"
@@ -254,7 +243,8 @@ def test_self_review_edit_names_both_sides(db, clock):
 def test_editing_a_tsr_entry_answers_the_entry(db, client):
     # The route takes UUIDs, so this edit is of a copy of t-s2 under one.
     tsr_id = "00000000-0000-4000-8000-0000000000f1"
-    db.rows("TSRs").append(dict(next(r for r in db.rows("TSRs") if r["id"] == "t-s2"), id=tsr_id))
+    stored = next(r for r in db.rows("TSRs") if r["id"] == "t-s2")
+    db.rows("TSRs").append(dict(stored, id=tsr_id, percent_contribution=37))
     res = client.patch(
         f"/api/assignments/{A_TSR}/tsrs/{tsr_id}",
         headers=header_for(f"{INSTR}@ucsc.edu", sub=INSTR),
@@ -263,6 +253,7 @@ def test_editing_a_tsr_entry_answers_the_entry(db, client):
     assert res.status_code == 200
     body = res.json()  # the entry itself, not wrapped in {message, tsr}
     assert (body["tsr_id"], body["positive_feedback"]) == (tsr_id, "edited")
+    assert body["percent_contribution"] == 37  # left out of the edit, so kept
     assert not {"message", "tsr"} & set(body)
 
 
@@ -442,6 +433,33 @@ def test_feedback_submission_timestamp_is_timezone_aware(db, clock):
     assert db.executes <= 4, db.trace()
 
 
+# ------------------------------------------------------ my own feedback answers
+
+
+def _my_feedback(client, caller, assignment_id=A_FB) -> tuple[int, dict]:
+    res = client.get(
+        f"/api/assignments/{assignment_id}/feedback/me", headers=header_for(sub=caller)
+    )
+    return res.status_code, res.json()
+
+
+def test_a_student_reads_only_their_own_feedback_answers(db, client):
+    rows = db.rows("feedback_submissions")
+    [mine] = rows  # S1's answers to A_FB
+    another_form = "00000000-0000-4000-8000-0000000000e5"
+    rows[:0] = [
+        {**mine, "id": "f-classmate", "student_id": S2, "q4_bugs": "S2's"},
+        {**mine, "id": "f-another-form", "assignment_id": another_form, "q4_bugs": "older"},
+    ]
+    assert _my_feedback(client, S1) == (200, {"submission": mine})
+    assert _my_feedback(client, S3) == (200, {"submission": None})  # S3 has not answered
+
+
+def test_a_tsr_has_no_feedback_answers(db, client):
+    refusal = {"detail": "Assignment is not a feedback assignment"}
+    assert _my_feedback(client, S1, A_TSR) == (400, refusal)
+
+
 # ----------------------------------------------------------- my submissions
 
 
@@ -526,10 +544,11 @@ def test_a_form_has_no_teams_and_three_reads(teams_db):
     teams_db.reset_counter()
     out = assignments.get_assignment(S1, A_FB)
     assert out["teams"] == [] and out["assignment_type"] == "feedback"
-    assert teams_db.trace() == [
+    # The class and the enrollment are read at the same time, in either order.
+    assert sorted(teams_db.trace()) == [
         "assignments:select",
-        "classes:select",
         "class_enrollments:select",
+        "classes:select",
     ]
 
 
@@ -938,27 +957,6 @@ def test_resubmitting_updates_in_place_and_records_an_update(db, clock):
     assert [e["kind"] for e in db.rows("events")] == ["tsr_submitted", "tsr_updated"]
 
 
-def test_a_week_based_submission_does_not_edit_an_assignment_linked_row(db, clock):
-    # Assignment-linked rows store week too (the web client sends week ?? 1). After A_TSR closes,
-    # the same review sent without assignment_id gets its own row instead of editing S2's A_TSR
-    # row in place: only a request naming the assignment is checked against its window.
-    clock(NOW_BEFORE)
-    _forget_s2_reviews(db)
-    tsr_controller.create_tsr(S2, _tsr_request(S1))
-    clock(NOW_AFTER)
-    late = _tsr_request(S1).model_copy(update={"assignment_id": None, "percent_contribution": 90})
-    tsr_controller.create_tsr(S2, late)
-    assert {
-        (r.get("assignment_id"), r["week"], r["percent_contribution"])
-        for r in db.rows("TSRs")
-        if r["evaluator_id"] == S2
-    } == {(A_TSR, 1, 50), (None, 1, 90)}
-    assert [(e["kind"], e["meta"]["assignment_id"]) for e in db.rows("events")] == [
-        ("tsr_submitted", A_TSR),
-        ("tsr_submitted", None),
-    ]
-
-
 # ------------------------------ who may submit a TSR, and who answers its Scrum Master step
 
 
@@ -1014,17 +1012,6 @@ def test_the_outgoing_scrum_master_answers_the_tsr_they_ran_after_handing_the_ro
     by_s1 = _tsr_request(S2).model_copy(update={"scrum_master_tickets": "T-9"})
     with pytest.raises(HTTPException) as exc:
         tsr_controller.create_tsr(S1, by_s1)  # the incoming scrum master, on the older TSR
-    assert (exc.value.status_code, exc.value.detail) == (403, NOT_TSR_SCRUM_MASTER)
-
-
-def test_without_an_assignment_only_todays_scrum_master_sends_answers(db, clock):
-    clock(NOW_BEFORE)
-    _forget_s2_reviews(db)
-    weekly = _tsr_request(S1).model_copy(update={"assignment_id": None, "scrum_master_notes": "n"})
-    tsr_controller.create_tsr(S2, weekly)
-    _rotate_p1_to_s1(db, "2026-01-03T18:00:00+00:00")
-    with pytest.raises(HTTPException) as exc:
-        tsr_controller.create_tsr(S2, weekly)
     assert (exc.value.status_code, exc.value.detail) == (403, NOT_TSR_SCRUM_MASTER)
 
 
@@ -1094,19 +1081,11 @@ def test_an_edited_entry_keeps_its_submission_time(db):
     )
 
 
-def test_responses_about_a_student_carry_their_timestamps(db):
-    entries = assignments.get_tsr_responses_about_user(INSTR, A_TSR, S2)
-    assert [(e["tsr_id"], e["submitted_at"], e["updated_at"]) for e in entries] == [
-        ("t-new", "2026-01-03T00:00:00+00:00", "2026-01-03T00:00:00+00:00"),
-    ]
-
-
-def test_responses_about_a_student_keep_the_latest_row_per_evaluator_and_project(db):
-    # S1 reviewed S2 twice on P1 (t-old, then t-new): only t-new is shown, as in the overview.
-    (entry,) = assignments.get_tsr_responses_about_user(INSTR, A_TSR, S2)
-    assert (entry["tsr_id"], entry["evaluator_id"], entry["project_id"]) == ("t-new", S1, P1)
+def test_the_overview_keeps_the_latest_row_per_evaluator_and_project(db):
+    # S1 reviewed S2 twice on P1 (t-old, then t-new): only t-new is shown.
     overview = assignments.get_instructor_tsr_overview(INSTR, A_TSR)
-    assert {e["tsr_id"] for e in overview["entries"] if e["evaluatee_id"] == S2} == {"t-new"}
+    (entry,) = [e for e in overview["entries"] if e["evaluatee_id"] == S2]
+    assert (entry["tsr_id"], entry["evaluator_id"], entry["project_id"]) == ("t-new", S1, P1)
 
 
 # --------------------------------------------- percent_contribution is a percentage
@@ -1128,15 +1107,23 @@ def test_percent_contribution_outside_0_to_100_is_refused(percent):
         UpdateTSREntryRequest(percent_contribution=percent)
 
 
-def test_an_edit_may_leave_percent_contribution_out():
-    assert UpdateTSREntryRequest(positive_feedback="ok").percent_contribution is None
-
-
 def test_a_tsr_with_a_contribution_over_100_is_a_422_and_writes_nothing(db, client):
     body = {**_tsr_request(S1).model_dump(mode="json"), "percent_contribution": 101}
     res = client.post("/api/tsrs", json=body, headers=header_for(f"{S2}@ucsc.edu", sub=S2))
     assert res.status_code == 422
     assert [e["loc"] for e in res.json()["detail"]] == [["body", "percent_contribution"]]
+    assert not [q for q in db.queries if q["op"] != "select"]
+
+
+@pytest.mark.parametrize("sent", [{}, {"assignment_id": None}], ids=["left-out", "null"])
+def test_a_tsr_without_an_assignment_is_refused(db, client, sent):
+    body = _tsr_request(S1).model_dump(mode="json")
+    del body["assignment_id"]
+    res = client.post(
+        "/api/tsrs", json={**body, **sent}, headers=header_for(f"{S2}@ucsc.edu", sub=S2)
+    )
+    assert res.status_code == 422
+    assert [e["loc"] for e in res.json()["detail"]] == [["body", "assignment_id"]]
     assert not [q for q in db.queries if q["op"] != "select"]
 
 

@@ -311,6 +311,9 @@ kept, renamed or rewritten is the builder's call. The assistant's other three co
 (`AssistantSuggestionCard`, `StalledFlag`, `UnlinkedPRChip`) lose their only importer. ⚑ They stay where they
 are: the Project assistant is still planned.
 
+**Amended 2026-12-26:** they are removed after all, with `AssistantIcon`, because nothing renders them. Git keeps
+them for when the assistant is built (`2026-12-26-test-suite-cleanup-design.md`, section 5.3).
+
 ### 6.6 Configuration
 
 `landing.config.ts` remains the one place a non-designer edits: the section ids and rail labels, which section is

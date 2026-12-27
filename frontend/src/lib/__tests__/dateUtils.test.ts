@@ -21,8 +21,8 @@ describe('dateUtils — deadlines', () => {
     expect(assignmentDeadline(a)?.toISOString()).toBe('2026-10-08T07:00:00.000Z');
   });
 
-  it('falls back to 11:59 PM Pacific on close_date for an older backend', () => {
-    const a = { open_date: '2026-10-05', close_date: '2026-10-07' };
+  it('falls back to 11:59 PM Pacific on close_date for an assignment stored without due_at', () => {
+    const a = { open_date: '2026-10-05', close_date: '2026-10-07', due_at: null };
     expect(assignmentDeadline(a)?.toISOString()).toBe('2026-10-08T06:59:00.000Z');
     expect(formatDeadline(a)).toBe(formatAssignmentDueDate('2026-10-07'));
   });

@@ -335,17 +335,6 @@ def test_ordinary_http_exceptions_are_left_as_they_are():
     assert res.json() == {"detail": "Profile already exists"}
 
 
-def test_the_real_app_installs_the_handler():
-    """Guards against the wiring being dropped from app.main."""
-    from app.main import app as main_app
-
-    assert any(
-        getattr(handler, "__name__", "") == "_unhandled_exception"
-        for exc_type, handler in main_app.exception_handlers.items()
-        if exc_type is Exception
-    )
-
-
 # ------------------------------------------------------- lost insert races
 
 

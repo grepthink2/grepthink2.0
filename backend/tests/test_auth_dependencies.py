@@ -15,9 +15,24 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
+from jwt import PyJWK, PyJWKClient, PyJWKClientConnectionError
+from jwt.algorithms import ECAlgorithm
 
+from app import dependencies
 from tests.conftest import make_token
+from tests.fake_supabase import FakeSupabase
+
+
+@pytest.fixture
+def login_db(monkeypatch) -> FakeSupabase:
+    """What login-check uses once a token has passed: the caller's role, stubbed, and a client
+    that takes the login event. A refused request reaches neither."""
+    fake = FakeSupabase(events=[])
+    monkeypatch.setattr("app.core.db.service_client", fake)
+    monkeypatch.setattr("app.auth.views.get_user_role", lambda _user_id: "student")
+    return fake
 
 
 class TestRequireUser:
@@ -49,22 +64,93 @@ class TestRequireUser:
         if detail:
             assert r.json()["detail"] == detail
 
-    @patch("app.auth.views.get_user_role")
-    def test_valid_token_returns_user_id(
-        self, mock_get_role, client: TestClient, auth_header, monkeypatch
-    ):
-        # login_check reads the caller's role (stubbed) and records a login event; the fake
-        # client takes that insert, so the probe never reaches the network.
-        from tests.fake_supabase import FakeSupabase
-
-        fake = FakeSupabase(events=[])
-        monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
-        mock_get_role.return_value = "student"
+    def test_valid_token_returns_user_id(self, client: TestClient, auth_header, login_db):
         r = client.get("/api/login-check", headers=auth_header)
         assert r.status_code == 200
         body = r.json()
         assert body["user_id"] == "user-abc"
         assert "Hello user-abc" in body["message"]
+
+
+# ------------------------------------------- tokens signed with the project's ES256 key
+
+KEY = ec.generate_private_key(ec.SECP256R1())
+OTHER_KEY = ec.generate_private_key(ec.SECP256R1())
+KID = "project-key"
+#: How Supabase signs. Every token here names the project's key, a forged one too.
+ES256 = {"algorithm": "ES256", "secret": KEY, "kid": KID}
+
+
+def _jwk(key) -> dict:
+    """``key``'s public half, as the project's key server lists it."""
+    return {**ECAlgorithm.to_jwk(key.public_key(), as_dict=True), "kid": KID, "alg": "ES256"}
+
+
+class _KeyServer(PyJWKClient):
+    """The project's key server without its network call: it lists ``key``, or is down (``None``)."""
+
+    def __init__(self, key):
+        super().__init__("https://keys.invalid/jwks.json")
+        self._key = key
+
+    def fetch_data(self):
+        if self._key is None:
+            raise PyJWKClientConnectionError("unreachable")
+        return {"keys": [_jwk(self._key)]}
+
+
+def _login_check(monkeypatch, client, token: dict, *, served, static=None):
+    """login-check's answer to ``make_token(**token)``, with the key server listing ``served`` and
+    ``static`` as ``SUPABASE_JWK_JSON``."""
+    monkeypatch.setattr(dependencies, "_jwks_client", _KeyServer(served))
+    static_jwk = PyJWK.from_dict(_jwk(static)) if static else None
+    monkeypatch.setattr(dependencies, "_static_jwk", static_jwk)
+    headers = {"Authorization": f"Bearer {make_token(**token)}"}
+    return client.get("/api/login-check", headers=headers)
+
+
+@pytest.mark.parametrize(
+    ("served", "static"),
+    [(KEY, None), (None, KEY), (KEY, OTHER_KEY)],
+    ids=["key server", "static key, the key server down", "key server, not an outdated static key"],
+)
+def test_an_es256_token_is_checked_with_the_projects_key(
+    monkeypatch, client, login_db, served, static
+):
+    token = {**ES256, "sub": "user-xyz"}
+    r = _login_check(monkeypatch, client, token, served=served, static=static)
+    assert r.status_code == 200
+    assert r.json()["user_id"] == "user-xyz"
+
+
+@pytest.mark.filterwarnings("ignore::jwt.InsecureKeyLengthWarning")
+@pytest.mark.parametrize(
+    ("served", "static", "token"),
+    [
+        (KEY, None, {**ES256, "expired": True}),
+        (KEY, None, {**ES256, "secret": OTHER_KEY}),
+        (None, OTHER_KEY, ES256),
+        (None, None, ES256),
+        (KEY, None, {**ES256, "sub": None}),
+        (KEY, None, {"algorithm": "HS384"}),
+        (KEY, None, {"algorithm": "none", "secret": ""}),
+    ],
+    ids=[
+        "expired",
+        "another key",
+        "another key than the static one",
+        "no key to check it with",
+        "no user",
+        "HS384 with our own secret",
+        "unsigned",
+    ],
+)
+def test_a_token_that_proves_nothing_answers_401(
+    monkeypatch, client, login_db, served, static, token
+):
+    r = _login_check(monkeypatch, client, token, served=served, static=static)
+    assert (r.status_code, r.json().get("detail")) == (401, "Invalid authentication token")
+    assert login_db.queries == []
 
 
 class TestRequireInstructor:
@@ -101,8 +187,6 @@ class TestRequireInstructor:
 
 
 def test_login_check_records_a_login_event(client, auth_header, monkeypatch):
-    from tests.fake_supabase import FakeSupabase
-
     fake = FakeSupabase(profiles=[{"id": "user-abc", "role": "student"}], events=[])
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
     from app.auth.controller import invalidate_user_role
@@ -116,8 +200,6 @@ def test_login_check_records_a_login_event(client, auth_header, monkeypatch):
 def test_login_check_records_nothing_before_the_profile_exists(client, auth_header, monkeypatch):
     # A first sign-in reaches login-check before POST /api/create-user has made the profiles row;
     # events.actor_id references profiles(id), so recording then would only log a warning.
-    from tests.fake_supabase import FakeSupabase
-
     fake = FakeSupabase(profiles=[], events=[])
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
     from app.auth.controller import invalidate_user_role

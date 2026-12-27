@@ -326,16 +326,6 @@ describe('Slider', () => {
     expect(container.firstChild).toHaveClass('gt-field--error');
   });
 
-  it('turns the fill and the thumb to the error colour', () => {
-    render(<Slider label="Share" error="Too much" />);
-    const [fill] = cssRules('.gt-field--error .gt-slider__fill');
-    expect(fill.getPropertyValue('background')).toBe('var(--gt-error)');
-    const [webkitThumb] = cssRules('.gt-field--error .gt-slider__input::-webkit-slider-thumb');
-    expect(webkitThumb.getPropertyValue('background')).toBe('var(--gt-error)');
-    const [mozThumb] = cssRules('.gt-field--error .gt-slider__input::-moz-range-thumb');
-    expect(mozThumb.getPropertyValue('background')).toBe('var(--gt-error)');
-  });
-
   it('merges a caller aria-describedby with its own lines, on both inputs', () => {
     render(
       <>
@@ -370,7 +360,7 @@ describe('Slider', () => {
     expect(slider).not.toHaveClass('x');
   });
 
-  it('disables both inputs and dims the row', async () => {
+  it('disables both inputs', async () => {
     const onChange = vi.fn();
     const { container } = render(
       <Slider label="Ashton Liu (you)" unit="%" withInput defaultValue={30} disabled onChange={onChange} helperText="Submitted · read only" />,
@@ -382,9 +372,6 @@ describe('Slider', () => {
     await userEvent.click(slider);
     await userEvent.keyboard('{PageUp}');
     expect(onChange).not.toHaveBeenCalled();
-
-    const [row] = cssRules('.gt-slider--disabled .gt-slider__row');
-    expect(row.getPropertyValue('opacity')).toBe('var(--gt-opacity-disabled)');
   });
 
   it('falls back to min for a value that is not a number', () => {
@@ -394,7 +381,7 @@ describe('Slider', () => {
     expect(slider).toHaveAttribute('aria-valuetext', '10');
   });
 
-  it('sets the fill from the value, and its colour and the thumb\'s from color', () => {
+  it('sets the fill’s fraction from the value, and its accent from color', () => {
     const { container, rerender } = render(<Slider label="Tony Wu" min={10} max={20} defaultValue={15} color="var(--gt-avatar-2)" />);
     const control = container.querySelector<HTMLElement>('.gt-slider__control');
     expect(control?.style.getPropertyValue('--gt-slider-frac')).toBe('0.5');
@@ -402,15 +389,6 @@ describe('Slider', () => {
 
     rerender(<Slider label="Tony Wu" min={10} max={20} defaultValue={15} />);
     expect(control?.style.getPropertyValue('--gt-slider-accent')).toBe('');
-
-    const [fill] = cssRules('.gt-slider__fill');
-    expect(fill.getPropertyValue('background')).toBe('var(--gt-slider-accent, var(--gt-primary))');
-    const [webkitThumb] = cssRules('.gt-slider__input::-webkit-slider-thumb');
-    expect(webkitThumb.getPropertyValue('background')).toBe('var(--gt-slider-accent, var(--gt-primary))');
-    const [mozThumb] = cssRules('.gt-slider__input::-moz-range-thumb');
-    expect(mozThumb.getPropertyValue('background')).toBe('var(--gt-slider-accent, var(--gt-primary))');
-    const [track] = cssRules('.gt-slider__track');
-    expect(track.getPropertyValue('background')).toBe('var(--gt-border-control)');
   });
 
   it('leaves the fill empty when the range has no width', () => {

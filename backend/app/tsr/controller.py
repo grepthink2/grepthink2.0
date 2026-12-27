@@ -27,12 +27,11 @@ def create_tsr(user_id: str, data: CreateTSRRequest) -> dict:
     - The project exists.
     - The evaluator (submitting user) is enrolled in the class the project belongs to and is a
       member of the project (403); the evaluatee is a member too (400; a self-review is fine).
-    - If assignment_id is provided, it must belong to the same class, have assignment_type='tsr'
-      and be published, and now must be inside its submission window (403 otherwise, see
-      ``_require_window_open``).
+    - The assignment must belong to the same class, have assignment_type='tsr' and be published,
+      and now must be inside its submission window (403 otherwise, see ``_require_window_open``).
     - Scrum Master answers (any scrum_master_* field that is not None, an empty string included)
       come only from the TSR's scrum master (``app.tsr.scrum_master``): who held the role when the
-      assignment opened, or today's holder without an assignment (403 otherwise).
+      assignment opened (403 otherwise).
 
     Round trips: the project (its class, members and scrum master terms embedded), the
     enrollment, the assignment, the existing-row lookup, the write and the event.
@@ -78,40 +77,31 @@ def create_tsr(user_id: str, data: CreateTSRRequest) -> dict:
         if str(data.evaluatee_id) not in team:
             raise HTTPException(status_code=400, detail=EVALUATEE_NOT_ON_TEAM)
 
-        # Validate assignment_id if provided
-        assignment: dict | None = None
-        if data.assignment_id:
-            assignment_result = (
-                client.table("assignments")
-                .select(f"id, assignment_type, status, class_id, {WINDOW_COLUMNS}")
-                .eq("id", str(data.assignment_id))
-                .execute()
+        assignment_result = (
+            client.table("assignments")
+            .select(f"id, assignment_type, status, class_id, {WINDOW_COLUMNS}")
+            .eq("id", str(data.assignment_id))
+            .execute()
+        )
+        if not assignment_result.data:
+            raise HTTPException(status_code=404, detail="Assignment not found")
+        assignment = assignment_result.data[0]
+        if assignment.get("assignment_type") != "tsr":
+            raise HTTPException(status_code=400, detail="Assignment is not a TSR-type assignment")
+        if assignment.get("class_id") != str(class_id):
+            raise HTTPException(
+                status_code=400, detail="Assignment does not belong to this project's class"
             )
-            if not assignment_result.data:
-                raise HTTPException(status_code=404, detail="Assignment not found")
-            assignment = assignment_result.data[0]
-            if assignment.get("assignment_type") != "tsr":
-                raise HTTPException(
-                    status_code=400, detail="Assignment is not a TSR-type assignment"
-                )
-            if assignment.get("class_id") != str(class_id):
-                raise HTTPException(
-                    status_code=400, detail="Assignment does not belong to this project's class"
-                )
-            # A student never sees a draft, so a submission against one is an API misuse.
-            if assignment.get("status") != "publish":
-                raise HTTPException(status_code=400, detail="Assignment is not published")
-            _require_window_open(assignment, institution_id)
+        # A student never sees a draft, so a submission against one is an API misuse.
+        if assignment.get("status") != "publish":
+            raise HTTPException(status_code=400, detail="Assignment is not published")
+        _require_window_open(assignment, institution_id)
 
         # Scrum Master answers (an empty string is an answer) come only from the TSR's scrum
-        # master: who held the role when the assignment opened, or today's without an assignment.
+        # master: who held the role when the assignment opened.
         answers = (data.scrum_master_tickets, data.scrum_master_assessment, data.scrum_master_notes)
         if any(answer is not None for answer in answers):
-            bounds = (
-                tsr_bounds(assignment, institution_timezone(institution_id))
-                if assignment
-                else (None, None)
-            )
+            bounds = tsr_bounds(assignment, institution_timezone(institution_id))
             if tsr_scrum_master(project.get("scrum_master_terms") or [], *bounds) != user_id:
                 raise HTTPException(status_code=403, detail=NOT_TSR_SCRUM_MASTER)
 
@@ -119,6 +109,7 @@ def create_tsr(user_id: str, data: CreateTSRRequest) -> dict:
             "evaluator_id": user_id,
             "evaluatee_id": str(data.evaluatee_id),
             "project_id": str(data.project_id),
+            "assignment_id": str(data.assignment_id),
             "week": data.week,
             "percent_contribution": data.percent_contribution,
             "positive_feedback": data.positive_feedback,
@@ -130,35 +121,28 @@ def create_tsr(user_id: str, data: CreateTSRRequest) -> dict:
             tsr_data["scrum_master_assessment"] = data.scrum_master_assessment
         if data.scrum_master_notes is not None:
             tsr_data["scrum_master_notes"] = data.scrum_master_notes
-        if data.assignment_id:
-            tsr_data["assignment_id"] = str(data.assignment_id)
         # Recorded after the write as tsr_updated (an edit in place) or tsr_submitted (a new row).
         event = {
             "actor_id": user_id,
             "class_id": str(class_id),
             "project_id": str(data.project_id),
             "meta": {
-                "assignment_id": str(data.assignment_id) if data.assignment_id else None,
+                "assignment_id": str(data.assignment_id),
                 "evaluatee_id": str(data.evaluatee_id),
             },
         }
 
-        # Upsert: one row per evaluator + evaluatee + project (+ assignment or week).
-        existing_query = (
+        # Upsert: one row per evaluator + evaluatee + project + assignment.
+        existing_result = (
             client.table("TSRs")
             .select("id")
             .eq("evaluator_id", user_id)
             .eq("evaluatee_id", str(data.evaluatee_id))
             .eq("project_id", str(data.project_id))
+            .eq("assignment_id", str(data.assignment_id))
+            .limit(1)
+            .execute()
         )
-        if data.assignment_id:
-            existing_query = existing_query.eq("assignment_id", str(data.assignment_id))
-        else:
-            # Assignment-linked rows store week too: without the NULL filter, a request that omits
-            # assignment_id would find one and edit it in place with no window check.
-            existing_query = existing_query.eq("week", data.week).is_("assignment_id", "null")
-
-        existing_result = existing_query.limit(1).execute()
         existing_id = existing_result.data[0]["id"] if existing_result.data else None
 
         if existing_id:

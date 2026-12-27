@@ -87,11 +87,8 @@ describe('SearchField', () => {
     expect(screen.getByRole('search')).toHaveClass('gt-search-field', 'gt-search-field--compact', 'gt-search-field--full', 'x');
   });
 
-  it('gives its clear button its own padding and font, against the app\'s scaffold button rule', () => {
+  it('drops its clear button’s transition under reduced motion', () => {
     render(<SearchField value="ana" onChange={() => {}} />);
-    const padding = cssRules('.gt-search-field__clear').map((rule) => rule.getPropertyValue('padding')).filter(Boolean).pop();
-    expect(padding).toMatch(/^0(px)?$/);
-    expect(cssRules('.gt-search-field__clear')[0].getPropertyValue('font')).toBe('inherit');
     expect(cssRules('.gt-search-field__clear', 'prefers-reduced-motion')[0].getPropertyValue('transition')).toBe('none');
   });
 

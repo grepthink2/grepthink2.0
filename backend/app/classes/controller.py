@@ -126,11 +126,12 @@ def _email_invites(
 ) -> list[str | None]:
     """Email every plan that has an address to email, through the outbox. The outcome per plan.
 
-    One ``class_invite`` row per email, all inserted in one round trip and leased to the
-    calling request, which sends them before it answers, for up to
+    One ``class_invite`` row per email, inserted by ``outbox.enqueue`` and leased to the calling
+    request, which sends them before it answers, for up to
     ``settings.EMAIL_INLINE_BUDGET_SECONDS``. What that leaves unsent, and what fails for now,
-    the dispatcher retries. Before the outbox migration the emails are sent directly instead
-    (``deliver_now``), as they were before the outbox.
+    the dispatcher retries. When the rows cannot be queued, the failure is raised and this
+    request sends nothing; of a list long enough for several inserts, the rows already in go out
+    from the dispatcher.
 
     Returns, in the order of ``plans``: "sent", "queued", "failed" or "skipped", and ``None`` for
     a plan with nothing to send.
@@ -152,14 +153,10 @@ def _email_invites(
     to_send = [row for row in rows if row is not None]
     if not to_send:
         return [None] * len(plans)
-    try:
-        inserted = outbox.enqueue(client, to_send, owned=True)
-    except outbox.OutboxUnavailable:
-        outcomes = outbox.deliver_now(to_send)
-    else:
-        outcomes = outbox.deliver_owned_rows(
-            client, inserted, budget_seconds=settings.EMAIL_INLINE_BUDGET_SECONDS
-        )
+    inserted = outbox.enqueue(client, to_send, owned=True)
+    outcomes = outbox.deliver_owned_rows(
+        client, inserted, budget_seconds=settings.EMAIL_INLINE_BUDGET_SECONDS
+    )
     # Without a dedupe key every row is inserted; one that somehow was not was never sent.
     return [None if row is None else outcomes.get(row.id, "failed") for row in rows]
 
@@ -208,8 +205,14 @@ def _build_profile_email_map(profiles: list[dict]) -> dict[str, dict]:
     return email_map
 
 
-def _parse_roster_csv(csv_text: str) -> list[dict]:
-    """Parse UCSC roster CSV; returns deduped rows (last row wins per email)."""
+def _parse_roster_csv(csv_text: str) -> tuple[list[dict], list[dict]]:
+    """Parse a UCSC roster CSV into ``(students, skipped)``.
+
+    ``students`` holds one row per email (the last one wins). ``skipped`` holds the rows with no
+    email as ``{row, name}``: the row's line in the file, and the student's name or ``None``. An
+    email is what a roster entry is matched and invited by, so those rows can't be added. A row
+    with nothing in it is ignored.
+    """
     if csv_text.startswith("\ufeff"):
         csv_text = csv_text[1:]
 
@@ -229,10 +232,17 @@ def _parse_roster_csv(csv_text: str) -> list[dict]:
         )
 
     deduped: dict[str, dict] = {}
-    for row_num, row in enumerate(reader, start=2):
+    skipped: list[dict] = []
+    for row in reader:
+        row_num = reader.line_num
         email_raw = (row.get(email_col) or "").strip()
         status_raw = (row.get(status_col) or "").strip()
+        first_name = (row.get(first_name_col) or "").strip() if first_name_col else ""
+        last_name = (row.get(last_name_col) or "").strip() if last_name_col else ""
         if not email_raw:
+            if any(isinstance(cell, str) and cell.strip() for cell in row.values()):
+                name = " ".join(part for part in (first_name, last_name) if part)
+                skipped.append({"row": row_num, "name": name or None})
             continue
         email = email_raw.lower()
         try:
@@ -242,8 +252,6 @@ def _parse_roster_csv(csv_text: str) -> list[dict]:
                 status_code=400,
                 detail=f"Row {row_num}: {exc}",
             ) from exc
-        first_name = (row.get(first_name_col) or "").strip() if first_name_col else ""
-        last_name = (row.get(last_name_col) or "").strip() if last_name_col else ""
         deduped[email] = {
             "email": email,
             "status": status,
@@ -252,9 +260,13 @@ def _parse_roster_csv(csv_text: str) -> list[dict]:
         }
 
     if not deduped:
+        if skipped:
+            raise HTTPException(
+                status_code=400, detail="No row in this CSV has an email, so no student was added"
+            )
         raise HTTPException(status_code=400, detail="CSV contains no student rows")
 
-    return list(deduped.values())
+    return list(deduped.values()), skipped
 
 
 def _generate_tsr_assignments(
@@ -1561,14 +1573,16 @@ def _remove_dropped_roster_students_from_teams(client, class_id: str) -> int:
     """Remove registered students marked dropped on the roster from class teams.
 
     Called after a roster CSV upload. Any matched GrepThink profile whose roster
-    row is ``dropped`` is removed from every project in the class. The teammates
+    row is ``dropped`` is removed from every project in the class, and loses their
+    pending join requests and invitations there, on a team or not. The teammates
     who stay on each team get one in-app notification per student who left it;
-    students leaving the same team are not notified about each other.
+    students leaving the same team are not notified about each other. Answers how
+    many memberships were removed.
 
     Round trips, however many students leave: the dropped roster rows and the
-    class's projects with their member ids (concurrently), one membership delete,
-    a recount (one read plus one update per affected project), one notification
-    insert and one join-request delete. It used to be about 6 per removal.
+    class's projects with their member ids (concurrently), one join-request delete,
+    one membership delete, a recount (one read plus one update per affected
+    project) and one notification insert. It used to be about 6 per removal.
     """
     from app.notifications.controller import notify_members_of_dropped_students
     from app.projects.controller import recount_num_members
@@ -1607,6 +1621,12 @@ def _remove_dropped_roster_students_from_teams(client, class_id: str) -> int:
         return 0
 
     project_ids = [p["id"] for p in projects]
+    # Everyone dropped loses their pending requests and invitations, on a team or not.
+    client.table("project_join_requests").delete().in_(
+        "user_id",
+        list(dropped_by_user.keys()),
+    ).in_("project_id", project_ids).eq("request_status", "pending").execute()
+
     members_by_project = {
         str(p["id"]): [
             str(m["user_id"]) for m in (p.get("project_members") or []) if m.get("user_id")
@@ -1649,11 +1669,6 @@ def _remove_dropped_roster_students_from_teams(client, class_id: str) -> int:
         )
     notify_members_of_dropped_students(class_id=cid, removals=removals)
 
-    client.table("project_join_requests").delete().in_(
-        "user_id",
-        list(dropped_by_user.keys()),
-    ).in_("project_id", project_ids).eq("request_status", "pending").execute()
-
     if removed:
         logger.info(
             "Removed dropped roster students from teams | class_id=%s count=%d",
@@ -1667,7 +1682,8 @@ def upload_class_roster(class_id: UUID, csv_text: str, instructor_id: str) -> di
     """
     Replace all roster_entries for a class from a UCSC roster CSV.
 
-    Deletes existing rows for course_id, then bulk-inserts parsed entries.
+    Deletes existing rows for course_id, then bulk-inserts parsed entries. Answers the counts, and
+    in ``skipped_rows`` the rows left out because they have no email (see ``_parse_roster_csv``).
     """
     try:
         client = get_client()
@@ -1675,7 +1691,7 @@ def upload_class_roster(class_id: UUID, csv_text: str, instructor_id: str) -> di
 
         _require_owner(client, instructor_id, cid)
 
-        parsed_rows = _parse_roster_csv(csv_text)
+        parsed_rows, skipped_rows = _parse_roster_csv(csv_text)
         emails = [r["email"] for r in parsed_rows]
 
         profile_map: dict[str, str] = {}
@@ -1737,10 +1753,11 @@ def upload_class_roster(class_id: UUID, csv_text: str, instructor_id: str) -> di
             ).execute()
 
         logger.info(
-            "Roster uploaded | class_id=%s rows=%d matched=%d uploaded_by=%s",
+            "Roster uploaded | class_id=%s rows=%d matched=%d skipped=%d uploaded_by=%s",
             class_id,
             len(insert_rows),
             matched_count,
+            len(skipped_rows),
             instructor_id,
         )
 
@@ -1751,10 +1768,10 @@ def upload_class_roster(class_id: UUID, csv_text: str, instructor_id: str) -> di
         removed_from_teams = _remove_dropped_roster_students_from_teams(client, cid)
 
         return {
-            "message": "Roster uploaded successfully",
             "inserted_count": len(insert_rows),
             "matched_count": matched_count,
             "removed_from_teams": removed_from_teams,
+            "skipped_rows": skipped_rows,
         }
     except HTTPException:
         raise

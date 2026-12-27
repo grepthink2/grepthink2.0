@@ -92,20 +92,9 @@ describe('SortableHeader', () => {
     expect([scoped, sorted]).toHaveLength(2);
   });
 
-  it('ports the sort button, and sets what the global button rule would', () => {
+  it('rings the focused sort button, and drops its transition under reduced motion', () => {
     render(<People />);
-    const [button] = cssRules('.gt-table__sort');
-    expect(button.getPropertyValue('padding')).toBe('0px');
-    expect(button.getPropertyValue('border-style')).toBe('none');
-    expect(button.getPropertyValue('border-radius')).toBe('4px');
-    expect(button.getPropertyValue('background')).toBe('none');
-    expect(button.getPropertyValue('font')).toBe('inherit');
-    expect(button.getPropertyValue('color')).toBe('inherit');
-    expect(button.getPropertyValue('transition')).toBe('color var(--gt-transition-fast)');
     expect(cssRules('.gt-table__sort', 'prefers-reduced-motion')[0].getPropertyValue('transition')).toBe('none');
     expect(cssRules('.gt-table__sort:focus-visible')[0].getPropertyValue('box-shadow')).toBe('var(--gt-focus-ring-tight)');
-    expect(cssRules('.gt-table__sort-icon')[0].getPropertyValue('opacity')).toBe('0.35');
-    expect(cssRules('.gt-table__sort--active .gt-table__sort-icon')[0].getPropertyValue('opacity')).toBe('1');
-    expect(cssRules('.gt-table__sort--active')[0].getPropertyValue('color')).toBe('var(--gt-text-primary)');
   });
 });

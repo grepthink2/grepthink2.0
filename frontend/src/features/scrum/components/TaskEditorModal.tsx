@@ -113,14 +113,14 @@ export default function TaskEditorModal({
   // A held column needs an estimate in the box: Save waits for one.
   const hoursMissing = heldStatus != null && hoursValue == null;
 
-  // Missing from a backend older than this client: no dependency UI at all then.
-  const dependsOn = task?.depends_on;
+  // What the task depends on, and what depends on it. A new task has neither.
+  const dependsOn = task?.depends_on ?? [];
   const blocks = task?.blocks ?? [];
   const blocked = task != null && isBlocked(task);
   // The picker: the project's other tasks by sprint, in the board's sprint order, then the backlog.
   // Never the task itself, what it already depends on, or what depends on it (a direct cycle; a
   // deeper one is refused by the API, whose reason the page shows).
-  const taken = new Set([task?.id, ...(dependsOn ?? []).map((d) => d.id), ...blocks.map((d) => d.id)]);
+  const taken = new Set([task?.id, ...dependsOn.map((d) => d.id), ...blocks.map((d) => d.id)]);
   const offerable = taskIndex.filter((t) => !taken.has(t.id));
   const pickerGroups = [
     ...sprints.map((s) => ({
@@ -452,7 +452,7 @@ export default function TaskEditorModal({
           </div>
         )}
 
-        {editing && dependsOn && (
+        {editing && (
           <section className="task-editor__deps" aria-labelledby="task-editor-deps-title">
             <h3 className="task-editor__section-title" id="task-editor-deps-title">Depends on</h3>
             {dependsOn.length === 0

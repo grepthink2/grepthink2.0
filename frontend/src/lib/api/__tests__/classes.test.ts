@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { jsonResponse } from '@/test/jsonResponse';
 
 const getSession = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabaseClient', () => ({ supabase: { auth: { getSession } } }));
@@ -7,13 +8,6 @@ vi.mock('@/lib/previewGuard', () => ({ assertWritableRequest: vi.fn() }));
 import { classesApi } from '../classes';
 
 const fetchMock = vi.fn();
-
-function jsonResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -62,16 +56,6 @@ describe("updateClassEndDate (the class's last day of classes)", () => {
       status: 400,
       message: "The last day of classes can't be before the first week of term.",
     });
-  });
-});
-
-describe('createClass (a class and its sprint schedule)', () => {
-  it('needs the sprint count and frequency', () => {
-    // @ts-expect-error: a class is created with its sprint schedule
-    const noSchedule: Parameters<typeof classesApi.createClass>[0] = {
-      name: 'CSE 115A', term: 'Fall', start_date: '2026-09-21', end_date: '2026-12-04',
-    };
-    expect(noSchedule).toBeTruthy();
   });
 });
 

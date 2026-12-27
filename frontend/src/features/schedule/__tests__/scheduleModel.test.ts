@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  COUNTDOWN_DAYS,
-  JOIN_WINDOW_MS,
   countdown,
   dayKey,
   fmtDayLabel,
@@ -50,13 +48,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-});
-
-describe('constants', () => {
-  it('uses a ten-minute Join window and a one-week countdown', () => {
-    expect(JOIN_WINDOW_MS).toBe(10 * 60 * 1000);
-    expect(COUNTDOWN_DAYS).toBe(7);
-  });
 });
 
 describe('kindMeta', () => {

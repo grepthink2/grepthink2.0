@@ -15,16 +15,18 @@ from __future__ import annotations
 import copy
 import json
 from datetime import UTC, datetime, timedelta, timezone
+from typing import get_args
 
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.team_meetings import controller
+from app.team_meetings import controller, models
 from app.team_meetings.models import TeamMeetingCreate, TeamMeetingUpdate
 from tests.conftest import header_for
 from tests.fake_supabase import FakeSupabase
+from tests.source_support import web_constant
 
 INSTR = "10000000-0000-0000-0000-000000000001"
 TA1 = "20000000-0000-0000-0000-000000000001"  # P1's assigned (meeting) TA
@@ -461,6 +463,18 @@ def test_a_length_the_form_does_not_offer_is_refused(minutes):
     # 135 and 165 are multiples of 15 the database allows; the API offers the shorter list.
     with pytest.raises(ValidationError):
         _new(duration_minutes=minutes)
+
+
+#: Where the web client keeps what its meeting form allows.
+FORM = "features/app/components/TeamMeetings/teamMeetingsModel.ts"
+
+
+def test_the_web_clients_form_has_the_same_limits_and_lengths():
+    assert web_constant(FORM, "TEAM_MEETING_TITLE_MAX") == models.TITLE_MAX_LENGTH
+    assert web_constant(FORM, "TEAM_MEETING_NOTE_MAX") == models.NOTE_MAX_LENGTH
+    assert web_constant(FORM, "TEAM_MEETING_DEFAULT_DURATION") == models.DEFAULT_DURATION_MINUTES
+    # Shortest first, as the form lists them.
+    assert web_constant(FORM, "TEAM_MEETING_DURATIONS") == list(get_args(models.Duration))
 
 
 #: Fields the API refuses, whether a meeting is added or edited.

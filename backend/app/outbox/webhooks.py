@@ -24,8 +24,7 @@ An event names its addresses in ``event_data.to``: one, or a list in a rejection
 ``reject_reason`` rather than ``reason``), possibly with display names. A row is the event's when
 the event names the row's recipient, or names no address at all: an event about a copy of an
 email (a cc or bcc address) leaves the recipient's row alone. An event that names no address is
-about the recipients of its rows. Before ``2026-09-30_email_outbox.sql`` there are no rows, and a
-suppression is still recorded.
+about the recipients of its rows.
 
 Logs name the event type and the reference, never an address or a reason: a bounce reason
 quotes the address.
@@ -44,8 +43,6 @@ from typing import Any
 
 from postgrest.types import CountMethod, ReturnMethod
 
-from app.core.db import MISSING_TABLE_CODES
-from app.core.errors import DatabaseError
 from app.outbox import controller as outbox
 from app.outbox.kinds import Kind, get_kind
 from app.outbox.preferences import normalize_email, suppress
@@ -100,8 +97,8 @@ def handle_event(client, event: Mapping[str, Any]) -> str:
 
     Returns what it did, for the log and the tests: "bounced", "suppressed", "delivered" or
     "ignored". Idempotent (see the module docstring). Raises ``DatabaseError`` when it cannot
-    record the event, except that an outbox table that does not exist yet only skips the rows.
-    Anything that is not an event object, or whose ``event_data`` is not an object, is ignored.
+    record the event. Anything that is not an event object, or whose ``event_data`` is not an
+    object, is ignored.
     """
     if not isinstance(event, Mapping):
         logger.warning("maileroo_webhook: ignored an event that is not an object")
@@ -194,20 +191,15 @@ def _verdict(
 
 
 def _rows_sent_as(client, ref: str | None) -> list[dict]:
-    """The outbox rows sent under ``ref``: none without one, or before the outbox migration."""
+    """The outbox rows sent under ``ref``: none without one."""
     if not ref:
         return []
-    try:
-        result = (
-            client.table("email_outbox")
-            .select("id, kind, to_email, class_id, created_by, status, payload")
-            .eq("provider_reference_id", ref)
-            .execute()
-        )
-    except DatabaseError as exc:
-        if exc.pg_code in MISSING_TABLE_CODES:
-            return []
-        raise
+    result = (
+        client.table("email_outbox")
+        .select("id, kind, to_email, class_id, created_by, status, payload")
+        .eq("provider_reference_id", ref)
+        .execute()
+    )
     return list(result.data or [])
 
 

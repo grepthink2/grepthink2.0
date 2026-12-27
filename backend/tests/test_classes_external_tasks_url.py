@@ -23,7 +23,7 @@ from pydantic import ValidationError
 
 from app.classes import controller as classes
 from app.classes.models import CreateClassRequest, UpdateClassExternalTasksUrlRequest
-from tests.conftest import make_token
+from tests.conftest import header_for
 from tests.fake_supabase import FakeSupabase
 
 INSTR = "10000000-0000-0000-0000-000000000001"
@@ -144,13 +144,11 @@ def calls(monkeypatch) -> list[tuple]:
     return recorded
 
 
-def _as(user_id: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {make_token(sub=user_id)}"}
-
-
 def test_the_route_hands_the_cleaned_link_to_the_owner_check(client: TestClient, calls):
     res = client.patch(
-        ROUTE, headers=_as(INSTR), json={"external_tasks_url": " https://job191.yeterly.ai/ "}
+        ROUTE,
+        headers=header_for(sub=INSTR),
+        json={"external_tasks_url": " https://job191.yeterly.ai/ "},
     )
     assert res.status_code == 200, res.text
     assert res.json()["class"] == {"id": CLASS, "external_tasks_url": "https://job191.yeterly.ai/"}
@@ -159,7 +157,7 @@ def test_the_route_hands_the_cleaned_link_to_the_owner_check(client: TestClient,
 
 def test_the_route_clears_the_link_for_null_or_blank(client: TestClient, calls):
     for body in ({"external_tasks_url": None}, {"external_tasks_url": "  "}):
-        assert client.patch(ROUTE, headers=_as(INSTR), json=body).status_code == 200
+        assert client.patch(ROUTE, headers=header_for(sub=INSTR), json=body).status_code == 200
     assert calls == [(CLASS, None, INSTR), (CLASS, None, INSTR)]
 
 
@@ -169,7 +167,7 @@ def test_the_route_clears_the_link_for_null_or_blank(client: TestClient, calls):
     ids=["no-link-named", "javascript", "no-scheme"],
 )
 def test_the_route_refuses_a_bad_body_before_the_owner_check(client: TestClient, calls, body):
-    res = client.patch(ROUTE, headers=_as(INSTR), json=body)
+    res = client.patch(ROUTE, headers=header_for(sub=INSTR), json=body)
     assert res.status_code == 422, res.text
     assert calls == []
 
@@ -182,7 +180,7 @@ def test_the_create_route_refuses_a_javascript_link_before_creating_anything(
     monkeypatch.setattr("app.auth.controller.get_user_role", lambda _uid: "instructor")
     res = client.post(
         "/api/classes",
-        headers=_as(INSTR),
+        headers=header_for(sub=INSTR),
         json={**NEW_CLASS, "external_tasks_url": "javascript:alert(1)"},
     )
     assert res.status_code == 422, res.text

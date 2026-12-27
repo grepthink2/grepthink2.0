@@ -54,7 +54,7 @@ export const makeBurnup = (over: Partial<ApiScrumBurnup> = {}): ApiScrumBurnup =
 });
 
 export const makeBoard = (over: Partial<ApiScrumBoard> = {}): ApiScrumBoard => ({
-  project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci' },
+  project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci', progress_unit: 'points' },
   ai_enabled: false,
   sprints: [makeSprint()],
   sprint_id: 'sp1',
@@ -64,6 +64,9 @@ export const makeBoard = (over: Partial<ApiScrumBoard> = {}): ApiScrumBoard => (
   members: makeMembers(),
   access: 'member',
   task_index: [],
+  connector_ready: false,
+  import_window_open: true,
+  has_imported_stories: false,
   ...over,
 });
 
@@ -72,5 +75,10 @@ export const makeSummary = (over: Partial<ApiScrumSummary> = {}): ApiScrumSummar
   sprint: { id: 'sp1', name: 'Sprint 1', starts_at: '2026-08-10', ends_at: '2026-08-23', status: 'active' },
   counts: { todo: 1, in_progress: 0, done: 0 },
   backlog_stories: 0,
+  story_count: 1,
+  connector_ready: false,
+  progress_unit: 'points',
+  hours_done: 0,
+  hours_total: 0,
   ...over,
 });

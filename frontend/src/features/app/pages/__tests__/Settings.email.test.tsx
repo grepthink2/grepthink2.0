@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiEmailPreference } from '@/lib/api';
+import { deferred } from '@/test/deferred';
 
 const session = vi.hoisted(() => ({
   user: { id: 'u1', email: 'ann@gmail.com', user_metadata: {} },
@@ -31,12 +32,14 @@ const REMINDERS: ApiEmailPreference = {
   label: 'Deadline reminders',
   description: 'Emails before a TSR or another deadline closes.',
   enabled: true,
+  sending: false,
 };
 const DIGESTS: ApiEmailPreference = {
   category: 'digests',
   label: 'Unread message digests',
   description: 'A daily email when messages have been waiting over an hour.',
   enabled: true,
+  sending: false,
 };
 const PROFILE = { id: 'u1', email: 'ann@gmail.com', role: 'student', first_name: 'Ann', last_name: 'Lee' };
 
@@ -45,23 +48,23 @@ const SAVE_FAILED = "Couldn't save that change. Try again.";
 
 const INTRO = 'Choose which emails GrepThink sends you. Class invites and verification codes are always sent.';
 /**
- * The note under the intro while neither category is sending yet (`sending` not true), and while
+ * The note under the intro while neither category is sending yet (`sending` is false), and while
  * the list is loading or could not load. With one category waiting it names only that one, and it
  * goes once both are sending.
  */
 const COMING_SOON =
   'Deadline reminders and message digests are coming soon. What you choose here will apply when they start.';
 
-/** The 503 the backend answers with before its preferences migration is applied. */
+/** The 503 the backend answers with while the database is down. */
 const unavailable = () =>
-  new ApiError(503, 'Email preferences are not available yet', 'Request failed with status 503');
+  new ApiError(503, 'The service is temporarily unavailable. Please try again in a moment.', 'Request failed with status 503');
 
 /**
  * A failed request, and the text the reader should see for it: the backend's own for a 400 or a
  * 503 that has some, `null` (the section's fixed line) for everything else.
  */
 const FAILURES: [string, () => Error, string | null][] = [
-  ['a 503 with its text', unavailable, 'Email preferences are not available yet'],
+  ['a 503 with its text', unavailable, 'The service is temporarily unavailable. Please try again in a moment.'],
   [
     'a 400 with its text',
     () => new ApiError(400, 'Unknown email category: x', 'Request failed with status 400'),
@@ -78,16 +81,6 @@ const FAILURES: [string, () => Error, string | null][] = [
   ['a network failure', () => new TypeError('Failed to fetch'), null],
   ['a missing session', () => new Error('No authentication token available'), null],
 ];
-
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {};
-  let reject: (reason: unknown) => void = () => {};
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
 
 const reminders = () => screen.getByRole('switch', { name: 'Deadline reminders' });
 const digests = () => screen.getByRole('switch', { name: 'Unread message digests' });
@@ -243,7 +236,7 @@ describe('Settings — Email', () => {
 
       await act(async () => answer.reject(unavailable()));
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('Email preferences are not available yet');
+      expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Please try again in a moment.');
       expect(screen.getByText(COMING_SOON)).toBeInTheDocument();
     });
 
@@ -266,7 +259,7 @@ describe('Settings — Email', () => {
         .mockResolvedValueOnce({ preferences: [REMINDERS, DIGESTS] });
       const user = await openEmailSection();
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('Email preferences are not available yet');
+      expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Please try again in a moment.');
       expect(screen.queryByRole('switch')).not.toBeInTheDocument();
       expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
 
@@ -412,7 +405,7 @@ describe('Settings — Email', () => {
 
       await user.click(await screen.findByRole('switch', { name: 'Deadline reminders' }));
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('Email preferences are not available yet');
+      expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Please try again in a moment.');
       expect(reminders()).toBeChecked();
       expect(reminders()).toBeEnabled();
       expect(digests()).toBeChecked();
@@ -495,7 +488,7 @@ describe('Settings — Email', () => {
       dropFocusFrom(control);
       await act(async () => save.reject(unavailable()));
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('Email preferences are not available yet');
+      expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Please try again in a moment.');
       expect(control).toBeChecked();
       expect(control).toHaveFocus();
     });

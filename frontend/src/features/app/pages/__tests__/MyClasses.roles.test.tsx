@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Where } from '@/test/Where';
 
 const mixed = vi.hoisted(() => [
   { id: 'taught', name: 'SE 301', course_code: 'SE301X', created_by: 'me', created_at: '', status: 'active', my_role: 'instructor', institution: { id: 'ist', name: 'İstinye University', slug: 'istinye' } },
@@ -44,10 +45,6 @@ beforeEach(() => {
   state.previewClassId = null;
   setSelectedClass.mockClear();
 });
-
-function Where() {
-  return <output>{useLocation().pathname}</output>;
-}
 
 function renderWithRoutes() {
   render(

@@ -105,28 +105,9 @@ describe('InfoPopover', () => {
     expect(screen.getByRole('dialog')).toHaveClass('gt-popover--top', 'gt-popover--end');
   });
 
-  it('is a 24px ⓘ, 44px on phones, over a 352px panel', () => {
+  it('has a 44px ⓘ on phones', () => {
     render(<InfoPopover title="About" body="Text" />);
-    const [trigger] = cssRules('.gt-infopop__trigger');
-    expect(trigger.getPropertyValue('width')).toBe('24px');
-    expect(trigger.getPropertyValue('padding')).toBe('0px');
     expect(cssRules('.gt-infopop__trigger', 'max-width: 767px')[0].getPropertyValue('width')).toBe('44px');
-    expect(cssRules('.gt-infopop__panel')[0].getPropertyValue('width')).toBe('352px');
-  });
-
-  it('sets its own text styles, so an uppercase, tracked or bold label around it does not reach Learn more', () => {
-    render(<InfoPopover title="About" body="Text" learnMoreHref="/help" />);
-    const [panel] = cssRules('.gt-infopop__panel');
-    expect(panel.getPropertyValue('text-transform')).toBe('none');
-    expect(panel.getPropertyValue('letter-spacing')).toBe('normal');
-    expect(panel.getPropertyValue('font-weight')).toBe('var(--gt-weight-regular)');
-    expect(panel.getPropertyValue('font-style')).toBe('normal');
-    expect(panel.getPropertyValue('line-height')).toBe('var(--gt-leading-normal)');
-    expect(panel.getPropertyValue('white-space')).toBe('normal');
-    // Learn more takes its size and weight from its own rule, the rest from the panel.
-    const [more] = cssRules('.gt-infopop__more');
-    expect(more.getPropertyValue('font-size')).toBe('var(--gt-text-caption)');
-    expect(more.getPropertyValue('text-transform')).toBe('');
   });
 
   describe('on a screen too narrow for the panel at its ⓘ', () => {

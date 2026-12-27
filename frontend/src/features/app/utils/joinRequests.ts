@@ -1,18 +1,9 @@
 /**
- * Project join requests and team invites: who may review them, how the other
- * party is shown, and API rows -> UI rows. Shared by the student home dashboard
- * and the requests modal.
+ * Project join requests and team invites: how the other party is shown, and API
+ * rows -> UI rows. Shared by the student home dashboard and the requests modal.
  */
 import { formatDistanceToNow, parseISO } from 'date-fns';
 import type { ApiIncomingJoinRequest, ApiProjectJoinRequest } from '@/lib/api';
-
-/** Project roles that may accept or deny a student's request to join. */
-export const JOIN_REVIEW_ROLES = new Set(['owner', 'product owner', 'admin']);
-
-export function canReviewJoinRequests(role: string | null | undefined): boolean {
-  if (role == null || role === '') return false;
-  return JOIN_REVIEW_ROLES.has(role.trim().toLowerCase());
-}
 
 export function initialsFromEmail(email: string | undefined): string {
   if (!email) return '?';

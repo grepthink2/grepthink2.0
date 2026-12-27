@@ -27,10 +27,6 @@ def _notify(**overrides):
     notifications.notify_mention(**{**kwargs, **overrides})
 
 
-def test_mention_is_an_allowlisted_type():
-    assert "mention" in notifications.NOTIFICATION_TYPES
-
-
 def test_notify_mention_writes_title_body_and_entity(monkeypatch):
     db = _install(monkeypatch, FakeSupabase(notifications=[]))
     _notify()

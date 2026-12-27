@@ -196,6 +196,15 @@ export const NAMES_ALLOWLIST = [
     reason: 'Lucide-shaped glyphs for the design bundle; the codebase imports lucide-react.',
   },
 
+  // ── assistant ─────────────────────────────────────────────────────────────────────────────────
+  {
+    design: ['AssistantIcon', 'AssistantMark', 'AssistantSuggestionCard', 'StalledFlag', 'UnlinkedPRChip'],
+    status: 'not ported',
+    reason:
+      'The Project assistant is not built yet. ReportCheckCard is the one card the codebase has, for the ' +
+      "landing page's AiScene.",
+  },
+
   // ── domain ────────────────────────────────────────────────────────────────────────────────────
   {
     design: 'AssignmentCard',

@@ -103,9 +103,9 @@ type TimeSpan = Pick<ScheduleItemData, 'startsAt' | 'endsAt' | 'allDay'>;
 export const SCHEDULE_EMPTY_COPY = 'Class events and deadlines will appear here.';
 
 /** "Join Zoom" is prominent from 10 minutes before start until the end. */
-export const JOIN_WINDOW_MS = 10 * 60 * 1000;
+const JOIN_WINDOW_MS = 10 * 60 * 1000;
 /** Final reviews show a countdown once they are less than a week away. */
-export const COUNTDOWN_DAYS = 7;
+const COUNTDOWN_DAYS = 7;
 
 const DAY_MS = 86_400_000;
 

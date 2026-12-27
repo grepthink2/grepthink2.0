@@ -8,7 +8,7 @@ import type { ApiScrumTask, ApiTaskRef } from '@/lib/api';
 
 /** The tasks that keep `task` in To do: its dependencies that are not done. */
 export function blockers(task: Pick<ApiScrumTask, 'depends_on'>): ApiTaskRef[] {
-  return (task.depends_on ?? []).filter((d) => d.status !== 'done');
+  return task.depends_on.filter((d) => d.status !== 'done');
 }
 
 /** Blocked = in To do with an unfinished dependency. */

@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiInstitution } from '@/lib/api';
 
-const IST: ApiInstitution = { id: 'istinye', name: 'İstinye University', slug: 'istinye', email_domains: ['istinye.edu.tr'] };
+const IST: ApiInstitution = { id: 'istinye', name: 'İstinye University', slug: 'istinye', email_domains: ['istinye.edu.tr'], timezone: 'Europe/Istanbul' };
 
 // undefined: still loading · null: could not load · the list
 const schools = vi.hoisted(() => ({ list: undefined as ApiInstitution[] | null | undefined }));

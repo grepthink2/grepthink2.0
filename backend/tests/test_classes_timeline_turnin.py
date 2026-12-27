@@ -32,10 +32,6 @@ RELATIONS = {
 }
 
 
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
-
 def _ts(day: int) -> str:
     return f"2026-01-{day:02d}T00:00:00+00:00"
 
@@ -198,7 +194,7 @@ EXPECTED_TIMELINE = [
 def test_roster_timeline_shape_order_and_cost(timeline_db):
     assert classes.get_class_roster_timeline(CLASS, INSTR) == {"students": EXPECTED_TIMELINE}
     # class, enrollments with profiles, roster rows, projects with members: one wave
-    assert timeline_db.executes <= 4, _trace(timeline_db)
+    assert timeline_db.executes <= 4, timeline_db.trace()
 
 
 def test_roster_timeline_of_an_empty_class(timeline_db):
@@ -304,11 +300,11 @@ def test_turn_in_stats_for_the_open_tsr(turnin_db):
     out = classes.get_class_turn_in_stats(CLASS, INSTR)
     assert out == _stats(33, 1, 1, 3, "TSR 2", _day(2))
     assert _rpc_calls(turnin_db) == [{"p_assignment_ids": ["a-cur"]}]
-    assert not [q for q in turnin_db.queries if q["table"] in ("projects", "TSRs")], _trace(
-        turnin_db
+    assert not [q for q in turnin_db.queries if q["table"] in ("projects", "TSRs")], (
+        turnin_db.trace()
     )
     # the class and the assignments together, then the stats function
-    assert turnin_db.executes <= 3, _trace(turnin_db)
+    assert turnin_db.executes <= 3, turnin_db.trace()
 
 
 def test_turn_in_stats_count_nothing_when_the_function_answers_no_row(turnin_db, monkeypatch):
@@ -343,5 +339,5 @@ def test_turn_in_stats_without_a_published_tsr(turnin_db):
         a for a in turnin_db.rows("assignments") if a["id"] in ("a-draft", "a-feedback")
     ]
     assert classes.get_class_turn_in_stats(CLASS, INSTR) == _stats(0, 0, 0, 0, None, None)
-    assert not _rpc_calls(turnin_db), _trace(turnin_db)
-    assert turnin_db.executes <= 2, _trace(turnin_db)
+    assert not _rpc_calls(turnin_db), turnin_db.trace()
+    assert turnin_db.executes <= 2, turnin_db.trace()

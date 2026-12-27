@@ -25,7 +25,7 @@ from fastapi import HTTPException
 from app.classes import controller as classes
 from app.classes import invites
 from app.config import settings
-from app.core.errors import DatabaseError, DatabaseUnavailableError
+from app.core.errors import DatabaseUnavailableError
 from app.utils.email_transport import (
     EmailMessage,
     EmailMisconfiguredError,
@@ -159,33 +159,6 @@ class _FailingDb(FakeSupabase):
         return query
 
 
-class _NoOutbox(FakeSupabase):
-    """Before ``2026-09-30_email_outbox.sql``: writing to ``email_outbox`` fails the way a
-    missing table does, so invites are sent directly (``deliver_now``)."""
-
-    def table(self, name):
-        query = super().table(name)
-        if name == "email_outbox":
-
-            def missing():
-                raise DatabaseError(
-                    operation="write",
-                    target=name,
-                    pg_code="PGRST205",
-                    pg_message="Could not find the table 'public.email_outbox' in the schema cache",
-                )
-
-            query.execute = missing
-        return query
-
-
-@pytest.fixture
-def no_outbox(monkeypatch):
-    fake = _NoOutbox(**_world())
-    monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
-    return fake
-
-
 def _address_lookup(table, query) -> bool:
     """Profile reads by address. A profile read by id (the instructor's) still works."""
     return (
@@ -197,6 +170,10 @@ def _address_lookup(table, query) -> bool:
 
 def _enrollment_write(table, query) -> bool:
     return table == "class_enrollments" and query._op in {"insert", "upsert"}
+
+
+def _outbox_write(table, query) -> bool:
+    return table == "email_outbox" and query._op in {"insert", "upsert"}
 
 
 def _enrolled(db) -> Counter:
@@ -559,7 +536,11 @@ def test_invite_refuses_the_class_instructor(db, mail):
     assert not db.writes()
 
 
-@pytest.mark.parametrize("fails", [_address_lookup, _enrollment_write], ids=["lookup", "enroll"])
+@pytest.mark.parametrize(
+    "fails",
+    [_address_lookup, _enrollment_write, _outbox_write],
+    ids=["lookup", "enroll", "queue"],
+)
 def test_a_single_invite_during_a_database_outage_answers_with_the_outage(monkeypatch, mail, fails):
     # Raised as it was before the outbox: the DatabaseError handler answers 503 + Retry-After.
     fake = _FailingDb(fails, **_world())
@@ -745,58 +726,6 @@ def test_invite_without_time_to_send_says_the_email_is_queued(db, mail, monkeypa
         out = classes.invite_student_to_class(CLASS, address, INSTR)
         assert out == {"message": answer, "student_email": address}
     assert mail.attempts == []
-
-
-# ------------------------------------------- before the outbox migration
-
-
-def test_before_the_outbox_migration_bulk_invites_are_sent_directly(no_outbox, mail):
-    out = classes.bulk_invite_students(CLASS, BULK, INSTR)
-    _assert_bulk_statuses(out)
-    assert recipients(mail) == BULK_RECIPIENTS
-    assert no_outbox.rows("email_outbox") == []
-
-
-@pytest.mark.parametrize("error", [PERMANENT, TRANSIENT], ids=["permanent", "transient"])
-def test_before_the_outbox_migration_a_failed_email_answers_as_it_did(no_outbox, mail, error):
-    # Sent directly there is nobody to retry: every failure is final, as before the outbox.
-    for address in ("s2@ucsc.edu", "s3@ucsc.edu", "new@ucsc.edu"):
-        mail.fail(address, error)
-    out = classes.bulk_invite_students(CLASS, ["s2@ucsc.edu", "s3@ucsc.edu", "new@ucsc.edu"], INSTR)
-    assert {r["email"]: r["status"] for r in out["results"]} == {
-        "s2@ucsc.edu": "enrolled",
-        "s3@ucsc.edu": "email_failed",
-        "new@ucsc.edu": "email_failed",
-    }
-    assert out["queued_count"] == 0
-
-
-def test_before_the_outbox_migration_single_invites_answer_as_they_did(no_outbox, mail):
-    sent = {
-        "s2@ucsc.edu": "Student invited successfully",
-        "ta1@ucsc.edu": "Student already enrolled; invitation email resent",
-        "new@ucsc.edu": "Invitation email sent",
-    }
-    for address, answer in sent.items():
-        out = classes.invite_student_to_class(CLASS, address, INSTR)
-        assert out == {"message": answer, "student_email": address}
-
-    for address in ("s1@gmail.com", "s3@ucsc.edu", "other@ucsc.edu"):
-        mail.fail(address, TRANSIENT)
-    out = classes.invite_student_to_class(CLASS, "s1@ucsc.edu", INSTR)
-    assert out == {
-        "message": "Student enrolled, but the notification email could not be sent",
-        "student_email": "s1@ucsc.edu",
-    }
-    for address in ("s3@ucsc.edu", "other@ucsc.edu"):
-        with pytest.raises(HTTPException) as failed:
-            classes.invite_student_to_class(CLASS, address, INSTR)
-        assert (failed.value.status_code, failed.value.detail) == FAILED_TO_SEND
-
-    assert recipients(mail) == Counter(
-        {("s2@ucsc.edu", True): 1, ("ta1@ucsc.edu", True): 1, ("new@ucsc.edu", False): 1}
-    )
-    assert no_outbox.rows("email_outbox") == []
 
 
 # ---------------------------------------------------------------- roster

@@ -74,7 +74,7 @@ function reduce(data: TsrData, action: Action): TsrData {
           tsrs.map((t) => makePart(action.id, t.assignment.id, t.entries, t.non_submitters, t.scrum_master_id)),
         ),
         teamTsrs: { ...data.teamTsrs, [action.id]: tsrs.map((t) => t.assignment.id) },
-        textChecks: textChecks === true,
+        textChecks,
       };
     }
     case 'overview': {
@@ -90,7 +90,7 @@ function reduce(data: TsrData, action: Action): TsrData {
             makePart(p.id, action.id, entries.filter((e) => e.project_id === p.id), missing[p.id] ?? [], p.scrum_master_id),
           ),
         ),
-        textChecks: textChecks === true,
+        textChecks,
       };
     }
     case 'members':

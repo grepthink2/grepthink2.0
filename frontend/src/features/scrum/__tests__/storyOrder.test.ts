@@ -27,11 +27,6 @@ describe('sortStories (the backend’s _story_order)', () => {
     expect(keys(sortStories(stories))).toEqual(['US-4', 'US-12', 'US-7', 'US-a', 'US-b']);
   });
 
-  it('reads a story with no rank field (an older backend) as unranked', () => {
-    const { rank: _omitted, ...older } = makeStory({ key: 'US-1' });
-    expect(keys(sortStories([older, makeStory({ key: 'US-5', rank: 1 })]))).toEqual(['US-5', 'US-1']);
-  });
-
   it('leaves the list it was given as it was', () => {
     const stories = [makeStory({ key: 'US-2' }), makeStory({ key: 'US-1' })];
     const sorted = sortStories(stories);

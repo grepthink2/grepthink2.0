@@ -39,7 +39,7 @@ def create_project(data: CreateProjectRequest, user_id: str = Depends(require_us
 - **Modules**: `snake_case` (e.g. `project_members`, `interest_form`)
 - **Functions**: `snake_case` (e.g. `create_project`, `get_my_interests`)
 - **Private helpers**: prefix with `_` (e.g. `_load_project()`, `_require_meeting_editor()`)
-- **Route paths**: `kebab-case` for multi-word segments (e.g. `/assign-product-owner`, `/pref-by-student`)
+- **Route paths**: `kebab-case` for multi-word segments (e.g. `/assign-product-owner`, `/project-rank`)
 - **Pydantic models**: `PascalCase` with `Request` or `Response` suffix (e.g. `CreateProjectRequest`, `AssignUserRequest`)
 
 ---
@@ -225,7 +225,7 @@ def assign_user(user_id: str, class_id: UUID, target_user_id: UUID, project_id: 
 - Each module defines `router = APIRouter(prefix=..., tags=["<feature>"])`: prefix
   `/api/<feature>` for a top-level resource, or `/api` when its routes nest under another
   resource's path (`/api/projects/{project_id}/documents`; attendance, auth, documents, scrum,
-  office hours and Discord do this)
+  office hours and team chat do this)
 - Register it in `app/main.py`: import the router, and add it to the tuple of the
   `for router in (...): app.include_router(router)` loop
 - Health has no prefix: `router.get('/health')(views.health_check)`

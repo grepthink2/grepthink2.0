@@ -8,7 +8,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { lazy, Suspense, useLayoutEffect, type ComponentType } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiClass, ApiNotification } from '@/lib/api';
+import type { ApiMyClass, ApiNotification } from '@/lib/api';
+import { deferred } from '@/test/deferred';
 
 const api = vi.hoisted(() => ({ getClasses: vi.fn(), updateClassStatus: vi.fn() }));
 const apiRequest = vi.hoisted(() => vi.fn());
@@ -51,7 +52,7 @@ import Sidebar from '../Sidebar';
 const UCSC = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc' };
 const IST = { id: 'ist', name: 'İstinye University', slug: 'istinye' };
 
-function cls(id: string, name: string, my_role: ApiClass['my_role'], extra: Partial<ApiClass> = {}): ApiClass {
+function cls(id: string, name: string, my_role: ApiMyClass['my_role'], extra: Partial<ApiMyClass> = {}): ApiMyClass {
   return {
     id,
     name,
@@ -60,6 +61,7 @@ function cls(id: string, name: string, my_role: ApiClass['my_role'], extra: Part
     created_at: '2026-01-01',
     status: 'active',
     my_role,
+    institution: null,
     ...extra,
   };
 }
@@ -103,7 +105,7 @@ const pagesVisited = () => commits.map((c) => c.split(' ')[0]);
  * assignment's page don't wait for the class list (the class route guard lets them through), so the
  * page alone can show while the sidebar still reads "No class selected".
  */
-async function start(initial: string, classes: ApiClass[]) {
+async function start(initial: string, classes: ApiMyClass[]) {
   api.getClasses.mockResolvedValue({ classes });
   render(<App initial={initial} />);
   await waitFor(() => {
@@ -224,14 +226,6 @@ describe('switching class on a detail page', () => {
 });
 
 describe('a class list refresh while a class switch waits for its page', () => {
-  function deferred<T>() {
-    let resolve: (value: T) => void = () => {};
-    const promise = new Promise<T>((res) => {
-      resolve = res;
-    });
-    return { promise, resolve };
-  }
-
   function RefreshButton() {
     const { refreshClasses } = useClass();
     return <button onClick={() => void refreshClasses(false)}>refresh classes</button>;

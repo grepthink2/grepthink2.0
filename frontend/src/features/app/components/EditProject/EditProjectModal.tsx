@@ -30,6 +30,11 @@ export interface EditProjectModalProps {
   canManageAdmins?: boolean;
   /** When false, only the admin-assignment section is editable (for class TAs). */
   canEditProjectDetails?: boolean;
+  /**
+   * When false (a team admin), the Product Owner the team has can't be changed; a team with none can
+   * still be given one. @default true
+   */
+  canChangeProductOwner?: boolean;
   /** The team's Product Owner also gets the Meetings tab, given `meetingsList`; nobody else sees it. */
   viewerIsProductOwner?: boolean;
   /**
@@ -80,6 +85,7 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
   projectMembers,
   canManageAdmins = false,
   canEditProjectDetails = true,
+  canChangeProductOwner = true,
   viewerIsProductOwner = false,
   meetingsList,
   initialTab,
@@ -357,6 +363,8 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
       projectOwnerId={initialRoles.projectOwnerId}
       productOwnerId={productOwnerId}
       onProductOwnerChange={setProductOwnerId}
+      // The saved team decides, not the unsaved choice: naming the first one stays open until Save.
+      canChangeProductOwner={canChangeProductOwner || initialRoles.productOwnerId === null}
       scrumMasterId={scrumMasterId}
       onScrumMasterChange={setScrumMasterId}
       adminIds={adminIds}

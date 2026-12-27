@@ -161,20 +161,6 @@ def check_tsr_texts(
     return {"checks": checks}
 
 
-def get_tsrs_about_user(
-    assignment_id: UUID,
-    evaluatee_id: UUID,
-    user_id: str = Depends(require_user),
-):
-    """Return all TSR responses about a specific user for this assignment (class instructor only)."""
-    entries = controller.get_tsr_responses_about_user(
-        user_id=user_id,
-        assignment_id=assignment_id,
-        evaluatee_id=evaluatee_id,
-    )
-    return {"tsrs": entries}
-
-
 def get_assignment(
     assignment_id: UUID,
     user_id: str = Depends(require_user),

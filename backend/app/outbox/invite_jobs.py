@@ -40,7 +40,6 @@ from postgrest.types import ReturnMethod
 
 from app.classes import invites
 from app.core import authz
-from app.core.db import MISSING_TABLE_CODES
 from app.core.errors import DatabaseError, DatabaseUnavailableError
 from app.notifications import controller as notifications
 from app.outbox import controller as outbox
@@ -73,11 +72,10 @@ def expand_due_invite_jobs(client, deadline: float) -> int:
     Reads up to ``JOB_BATCH`` due jobs, the longest due first, and starts none once the outbox's
     ``_monotonic`` clock reaches ``deadline``: the rest wait for the next tick. A job that fails
     is logged and tried again later (or given up, see the module docstring), and the jobs after
-    it go on. Before the outbox migration (``OutboxUnavailable``) a job is marked sent first and
-    then sent directly (``deliver_now``).
+    it go on.
 
     Returns:
-        How many jobs were turned into rows (or sent directly).
+        How many jobs were turned into rows.
     """
     if outbox._monotonic() >= deadline:
         return 0
@@ -113,25 +111,7 @@ def _expand(client, job: Mapping[str, Any]) -> bool:
     """
     job_id = str(job["id"])
     rows = _enroll_and_build_rows(client, job)
-
-    try:
-        outbox.enqueue(client, rows, return_rows=False)
-    except outbox.OutboxUnavailable:
-        # Nothing would hold the emails, so the job is marked sent before they go: a dispatcher
-        # expanding it at the same time, or the next tick, finds it taken and sends nothing.
-        if not _mark_sent(client, job_id):
-            return False
-        outcomes = outbox.deliver_now(rows)
-        unsent = sum(1 for outcome in outcomes.values() if outcome != "sent")
-        if unsent:
-            logger.error(
-                "invite_jobs: emails not sent directly | job=%s unsent=%d of=%d",
-                job_id,
-                unsent,
-                len(rows),
-            )
-        return True
-
+    outbox.enqueue(client, rows, return_rows=False)
     if _mark_sent(client, job_id):
         logger.info("invite_jobs: queued | job=%s emails=%d", job_id, len(rows))
         return True
@@ -249,8 +229,7 @@ def _withdraw(client, job_id: str) -> None:
 def cancel_pending_rows(client, job_id: str, *, raise_retryable: bool = False) -> bool:
     """Cancel the outbox rows of the invite job ``job_id`` that no dispatcher has claimed yet.
 
-    Rows being sent, or sent, are past stopping and left alone. Before the outbox migration
-    there are no rows: the missing table is ignored. Any other failure is logged and answers
+    Rows being sent, or sent, are past stopping and left alone. A failure is logged and answers
     ``False``, except, with ``raise_retryable``, a dropped connection (a retryable
     ``DatabaseUnavailableError``): that is raised, for a caller that retries itself
     (``cancel_invite`` under ``@retry_on_disconnect``; cancelling again is harmless).
@@ -261,8 +240,6 @@ def cancel_pending_rows(client, job_id: str, *, raise_retryable: bool = False) -
             returning=ReturnMethod.minimal,
         ).eq("batch_id", str(job_id)).eq("status", "pending").execute()
     except DatabaseError as err:
-        if err.pg_code in MISSING_TABLE_CODES:
-            return True
         if raise_retryable and isinstance(err, DatabaseUnavailableError) and err.retryable:
             raise
         logger.error(

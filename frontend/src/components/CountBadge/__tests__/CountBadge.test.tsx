@@ -1,7 +1,6 @@
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { cssRules } from '@/test/cssRules';
 import { CountBadge } from '../CountBadge';
 
 describe('CountBadge', () => {
@@ -40,19 +39,5 @@ describe('CountBadge', () => {
     expect(badge).toHaveClass('gt-count', 'x');
     expect(badge).toHaveAttribute('data-key', 'c');
     expect(badge).toHaveAttribute('title', 'Four teams');
-  });
-
-  it('is the neutral 18px pill, and resets the case, tracking and style of the tab it sits in', () => {
-    render(<CountBadge count={1} />);
-    const [box, look] = cssRules('.gt-count');
-    expect(box.getPropertyValue('height')).toBe('18px');
-    expect(box.getPropertyValue('min-width')).toBe('18px');
-    expect(box.getPropertyValue('box-sizing')).toBe('border-box');
-    expect(box.getPropertyValue('font-variant-numeric')).toBe('tabular-nums');
-    expect(box.getPropertyValue('text-transform')).toBe('none');
-    expect(box.getPropertyValue('letter-spacing')).toBe('normal');
-    expect(box.getPropertyValue('font-style')).toBe('normal');
-    expect(look.getPropertyValue('background')).toBe('var(--gt-fill-quiet)');
-    expect(look.getPropertyValue('color')).toBe('var(--gt-text-secondary)');
   });
 });

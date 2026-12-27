@@ -43,7 +43,7 @@ role-gated (instructor / TA / student).
   or on Zoom; a single week can be called off.
 - **Calendar subscription link**: a private .ics link a person adds to their calendar app,
   holding their meetings, final reviews and office hours; whoever has the link can read it.
-- **Discord channel**: a team can connect one channel of its Discord server, where GrepThink
+- **Chat reminders**: a team can connect a channel of its chat service (Discord), where GrepThink
   posts reminders of its meetings, final review, deadlines and sprints once reminders are on.
 - **Scrum board**: a team's sprints, ranked user stories with acceptance criteria, and
   tasks, with a burnup chart in task hours or points. The class sets the sprint schedule.

@@ -12,26 +12,10 @@ from app.staffing import controller
 from app.staffing.models import (
     AssignUserRequest,
     SubmitInterestFormRequest,
-    SubmitInterestRequest,
     UnassignUserRequest,
 )
 
 # --------------------------------------------------------------------------- student-facing
-
-
-def submit_interest(
-    data: SubmitInterestRequest,
-    user_id: str = Depends(require_user),
-):
-    """Upsert a single ranked preference for the authenticated user."""
-    interest = controller.submit_interest(
-        user_id=user_id,
-        class_id=data.class_id,
-        project_id=data.project_id,
-        interest_value=data.interest_value,
-        interest_reason=data.interest_reason,
-    )
-    return {"message": "Interest recorded", "interest": interest}
 
 
 def submit_form(
@@ -76,24 +60,6 @@ def get_my_submission(
 # --------------------------------------------------------------------------- instructor-facing
 
 
-def get_pref_by_student(
-    class_id: UUID,
-    user_id: str = Depends(require_user),
-):
-    """Instructor view: students grouped with their preferences."""
-    rows = controller.pref_by_student(user_id=user_id, class_id=class_id)
-    return {"students": rows}
-
-
-def get_pref_by_project(
-    class_id: UUID,
-    user_id: str = Depends(require_user),
-):
-    """Instructor view: projects grouped with their interested students."""
-    rows = controller.pref_by_project(user_id=user_id, class_id=class_id)
-    return {"projects": rows}
-
-
 def get_project_rank(
     class_id: UUID,
     user_id: str = Depends(require_user),
@@ -101,15 +67,6 @@ def get_project_rank(
     """Instructor view: per-project breadth/depth/strength + ranks."""
     rows = controller.project_rank(user_id=user_id, class_id=class_id)
     return {"projects": rows}
-
-
-def get_project_availability(
-    class_id: UUID,
-    user_id: str = Depends(require_user),
-):
-    """Instructor view: per-(student, project) interest + availability."""
-    rows = controller.get_project_availability(user_id=user_id, class_id=class_id)
-    return {"rows": rows}
 
 
 def get_assignments(

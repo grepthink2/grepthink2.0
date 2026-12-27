@@ -17,6 +17,7 @@ import pytest
 
 import app.tas.controller as tas
 from tests.fake_supabase import FakeSupabase
+from tests.scrum_support import profile
 
 INSTR = "instructor-1"
 TA1 = "ta-1"  # Home TA (assigned_ta_id) of P1 and P3
@@ -33,16 +34,6 @@ T_2000 = datetime.datetime(2026, 7, 22, 20, 0, tzinfo=datetime.UTC)
 T_2200 = datetime.datetime(2026, 7, 22, 22, 0, tzinfo=datetime.UTC)
 
 
-def _profile(uid, first):
-    return {
-        "id": uid,
-        "email": f"{uid}@ucsc.edu",
-        "first_name": first,
-        "last_name": "X",
-        "image_url": None,
-    }
-
-
 @pytest.fixture
 def db(monkeypatch):
     fake = FakeSupabase(
@@ -50,11 +41,11 @@ def db(monkeypatch):
             ("projects", "classes"): ("class_id", "id", False),
         },
         profiles=[
-            _profile(INSTR, "Ina"),
-            _profile(TA1, "Tara"),
-            _profile(TA2, "Tess"),
-            _profile(TA3, "Tom"),
-            _profile(S1, "Sam"),
+            profile(INSTR, "Ina"),
+            profile(TA1, "Tara"),
+            profile(TA2, "Tess"),
+            profile(TA3, "Tom"),
+            profile(S1, "Sam"),
         ],
         classes=[
             {"id": CLASS, "created_by": INSTR, "review_period_open": False, "review_zoom_url": None}

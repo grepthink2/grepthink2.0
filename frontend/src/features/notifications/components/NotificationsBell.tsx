@@ -31,12 +31,12 @@ const ToastStack = lazy(() => import('@/components/Toast/Toast').then((m) => ({ 
  * Esc, opening a row or Notification settings closes the panel with focus back on the bell, when focus
  * would otherwise be lost with it; after an outside click focus stays where it went. Tabbing out
  * closes it too. Opening a row marks it read (at once; the request follows) and goes where it leads:
- * a class notice selects its class with the page, in one transition, and opens nothing for a class
- * not in the list.
+ * a notice about one class selects it with the page, in one transition, and opens nothing for a
+ * class not in the list, or hidden from it.
  */
 export function NotificationsBell() {
   const navigate = useNavigate();
-  const { classes, setSelectedClass } = useClass();
+  const { visibleClasses, setSelectedClass } = useClass();
   const { unreadCount, readCount, views, refetch, loadView, loadMore, markRead, markAllRead, toasts, dismissToast } =
     useNotifications();
   const [open, setOpen] = useState(false);
@@ -98,9 +98,9 @@ export function NotificationsBell() {
       openSettings(route.section);
       return;
     }
-    // A class notice opens a page of the class it names. For a class not in the list (left since, or
-    // not loaded yet) that page cannot open, and the selected class's page would be the wrong one.
-    const target = route.classId ? classes.find((c) => c.id === route.classId) : undefined;
+    // A notice about one class opens a page of the class it names. For a class not in the list (left
+    // since, hidden, or not loaded yet) that page cannot open, and another class's page would be wrong.
+    const target = route.classId ? visibleClasses.find((c) => c.id === route.classId) : undefined;
     if (route.classId && !target) return;
     // The class and the page commit together: the router navigates in a transition, so a class
     // committed on its own would meet the class route guard on the old page.

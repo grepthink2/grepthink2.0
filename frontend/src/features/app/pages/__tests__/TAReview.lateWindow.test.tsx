@@ -115,7 +115,13 @@ function serve({
   });
   vi.mocked(api.getAssignmentTsrOverview).mockImplementation((id) => {
     const assignment = assignments.find((a) => a.id === id)!;
-    return Promise.resolve({ assignment, projects, entries: answersTo(assignment), non_submitters_by_project: {} });
+    return Promise.resolve({
+      assignment,
+      projects: projects.map((p) => ({ ...p, scrum_master_id: null })),
+      entries: answersTo(assignment),
+      non_submitters_by_project: {},
+      text_checks: false,
+    });
   });
 }
 
