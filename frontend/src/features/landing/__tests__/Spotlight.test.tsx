@@ -74,7 +74,20 @@ describe('Spotlight', () => {
   });
 
   it("gives the preview's tag a ground of its own, over the dots", () => {
-    expect(cssRules('.spotlight__stage--preview::after')[0].getPropertyValue('background')).toBe('inherit');
+    // A plain colour: the stage's tint stays off the tag.
+    expect(cssRules('.spotlight__stage--preview::after')[0].getPropertyValue('background')).toBe('rgb(251, 251, 252)');
+  });
+
+  it("tints every stage, a preview's too", () => {
+    const image = (selector: string) => cssRules(selector)[0].getPropertyValue('background-image');
+    expect(image('.spotlight__stage')).toContain('at 60% 40%');
+    expect(image('.spotlight--text-right .spotlight__stage--live')).toContain('at 40% 40%');
+    // A kind of stage sets its colour alone: the shorthand would take the tint off.
+    for (const kind of ['live', 'preview']) {
+      const [rule] = cssRules(`.spotlight__stage--${kind}`);
+      expect(rule.getPropertyValue('background-color'), kind).not.toBe('');
+      expect(rule.cssText, kind).not.toMatch(/background(-image)?:/);
+    }
   });
 
   it("moves the preview's dots faster on a phone, whose page is longer", () => {

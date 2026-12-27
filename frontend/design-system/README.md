@@ -185,7 +185,7 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
 - **Color:** the accent gradient `#018156 → #02a06b` is for heading words only (clip-text), never fills.
   Hero: radial green wash + masked halftone dots. Bands alternate white / `#f8faf9`. Live stages are
   `#f5f8f7`/`#eef5f2` with a green tint + 22px dot grid, and are drawn as cut out of the page (a hairline and a
-  slight shade inside the edge); coming-soon stages are flat `#fbfbfc` with the same dots, a
+  slight shade inside the edge); coming-soon stages are `#fbfbfc` with the same tint and dots, a
   1.5px `#d3d8dd` outline and a dashed PREVIEW tag. Dark chrome `#0c1f18` (header, footer);
   the dark band `#0f2a20`, with a green radial and white dots, carries the course section and its call to
   action on `/`, and is the closing band on `/projects`. On `/` it has no line at either end: over its first and
