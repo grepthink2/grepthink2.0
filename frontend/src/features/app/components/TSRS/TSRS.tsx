@@ -86,9 +86,11 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
   // ── Prior-submission loading (for edit pre-fill) ─────────
   const [priorEntries, setPriorEntries] = useState<ApiAssignmentTsrEntry[]>([]);
   const [tsrIdByMemberId, setTsrIdByMemberId] = useState<Record<string, string>>({});
-  /** The request the prior submission last settled for. */
-  const [tsrsLoadedKey, setTsrsLoadedKey] = useState<string | null>(null);
-  const tsrsLoading = requestKey !== null && tsrsLoadedKey !== requestKey;
+  /** The request the prior submission last settled for, and its error. */
+  const [tsrsResult, setTsrsResult] = useState<{ key: string; error: string | null } | null>(null);
+  const tsrsLoading = requestKey !== null && tsrsResult?.key !== requestKey;
+  const tsrsError =
+    requestKey !== null && tsrsResult?.key === requestKey ? tsrsResult.error : null;
 
   // ── Form initialisation ──────────────────────────────────
   const [membersInitialized, setMembersInitialized] = useState(false);
@@ -139,13 +141,16 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
           }
         }
         setTsrIdByMemberId(ids);
-        setTsrsLoadedKey(requestKey);
+        setTsrsResult({ key: requestKey, error: null });
       })
-      .catch(() => {
+      .catch((e) => {
         if (!cancelled) {
           setPriorEntries([]);
           setTsrIdByMemberId({});
-          setTsrsLoadedKey(requestKey);
+          setTsrsResult({
+            key: requestKey,
+            error: (e instanceof Error && e.message) || 'Failed to load your previous submission',
+          });
         }
       });
 
@@ -349,10 +354,11 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
     );
   }
 
-  if (membersError) {
+  const loadError = membersError || tsrsError;
+  if (loadError) {
     return (
       <div className="tsrs tsrs--error">
-        <p className="tsrs__error-message">{membersError}</p>
+        <p className="tsrs__error-message">{loadError}</p>
       </div>
     );
   }

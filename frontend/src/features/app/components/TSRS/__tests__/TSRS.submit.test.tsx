@@ -242,6 +242,23 @@ describe('submitting a TSR', () => {
     expect(api.createProjectTsr.mock.calls).toEqual([created({ ...dee, share: 7 })]);
   });
 
+  it.each([
+    ["the API's message", new Error('The server is busy'), 'The server is busy'],
+    ['its own message for an error without one', new Error(''), 'Failed to load your previous submission'],
+    ['its own message for a failure that is no error', 'offline', 'Failed to load your previous submission'],
+  ])('shows no form when the earlier answers cannot be read, but %s', async (_, failure, message) => {
+    api.getMyAssignmentTsrs.mockRejectedValue(failure);
+    render(
+      <MemoryRouter>
+        <TSRS assignment={ASSIGNMENT} />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('stays on the contributions until they add up to 100%', async () => {
     await renderForm();
     write(share(TEAM[0]), '15');
