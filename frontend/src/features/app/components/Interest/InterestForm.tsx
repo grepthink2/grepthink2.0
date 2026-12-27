@@ -119,7 +119,9 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
         const [projRes, studRes, subRes] = await Promise.all([
           api.getClassProjects(classId),
           api.getClassStudents(classId),
-          api.getMyInterestSubmission(classId).catch(() => null),
+          // A student who has sent nothing gets an empty submission, so a failure is a real one:
+          // an empty form shown over it would replace their answers.
+          api.getMyInterestSubmission(classId),
         ]);
         if (cancelled) return;
 
@@ -140,7 +142,7 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
           }));
         setStudents(classmates);
 
-        const sub = subRes?.submission;
+        const sub = subRes.submission;
         // Prefer a real prior submission over the local draft.
         if (sub && sub.submitted_at) {
           setForm(fromSubmission(sub));

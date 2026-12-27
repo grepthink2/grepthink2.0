@@ -434,3 +434,11 @@ it('neither reads nor saves a draft without a signed-in student', async () => {
   localStorage.setItem('interest-form-draft-undefined-a1', localStorage.getItem(DRAFT_KEY)!);
   expect(loadDraft(undefined, 'a1')).toBeNull();
 });
+
+it("shows the API's message and no form when an earlier submission can't be read", async () => {
+  api.getMyInterestSubmission.mockRejectedValue(new Error('The database did not answer'));
+  renderForm();
+  expect(await screen.findByText('The database did not answer')).toBeInTheDocument();
+  expect(screen.queryByPlaceholderText('Select a project…')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
+});
