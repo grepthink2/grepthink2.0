@@ -119,6 +119,7 @@ const StudentListItem: React.FC<StudentListItemProps> = ({
               ) : (
                 <>
                   <StatTooltip
+                    focusable={false}
                     label={interestToPreference(student.interest.forFocusedProject)}
                   >
                     <span className="student-item__stat student-item__stat--interest">
@@ -127,6 +128,7 @@ const StudentListItem: React.FC<StudentListItemProps> = ({
                     </span>
                   </StatTooltip>
                   <StatTooltip
+                    focusable={false}
                     label={`${student.interest.availableMatches} project${student.interest.availableMatches === 1 ? '' : 's'} left student is interested in`}
                   >
                     <span className="student-item__stat student-item__stat--matches">
@@ -135,6 +137,7 @@ const StudentListItem: React.FC<StudentListItemProps> = ({
                     </span>
                   </StatTooltip>
                   <StatTooltip
+                    focusable={false}
                     label={student.takingCS115C ? 'Taking CSE 115C' : 'Not taking CSE 115C'}
                   >
                     <span

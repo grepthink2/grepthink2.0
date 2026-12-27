@@ -1,0 +1,37 @@
+// Dropdown: a button on the field surface (SearchField's and Select's border, radius and heights) and
+// the shared Popover and Menu, narrowed to their content. The button's own padding, border, radius,
+// background, font and transition beat index.css's global button rule.
+
+.gt-dropdown { display: inline-flex; max-width: 100%; min-width: 0; }
+.gt-dropdown .gt-popover-anchor { max-width: 100%; min-width: 0; }
+.gt-dropdown__button {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%; height: 36px; padding: 0 10px 0 12px; box-sizing: border-box;
+  border: 1px solid var(--gt-border-control); border-radius: var(--gt-radius-sm); background: var(--gt-surface);
+  font-family: var(--gt-font-sans); font-size: 13px; font-weight: var(--gt-weight-regular); color: var(--gt-text-primary);
+  white-space: nowrap; cursor: pointer;
+  transition: border-color var(--gt-transition-fast), box-shadow var(--gt-transition-fast);
+}
+.gt-dropdown__button:hover:not(:disabled), .gt-dropdown__button[aria-expanded="true"] { border-color: var(--gt-border-control-hover); }
+/* the border takes the ring's colour, so the two read as one mark */
+.gt-dropdown__button:focus-visible { outline: none; border-color: var(--gt-focus-ring-color); box-shadow: var(--gt-focus-ring-tight); }
+.gt-dropdown__button:disabled { background: var(--gt-surface-sunken); border-color: var(--gt-border); color: var(--gt-text-tertiary); cursor: not-allowed; }
+.gt-dropdown__icon { display: inline-flex; flex-shrink: 0; color: var(--gt-text-tertiary); }
+.gt-dropdown__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.gt-dropdown__chevron { flex-shrink: 0; color: var(--gt-text-tertiary); transition: transform var(--gt-transition-fast); }
+.gt-dropdown__button[aria-expanded="true"] .gt-dropdown__chevron { transform: rotate(180deg); }
+.gt-dropdown--compact .gt-dropdown__button { height: 32px; gap: 6px; padding: 0 8px 0 10px; font-size: 12.5px; }
+
+/* as wide as its rows, and never narrower than the button; it scrolls when the window is shorter than it */
+.gt-dropdown .gt-dropdown__panel { min-width: 100%; max-width: calc(100vw - 16px); overflow-y: auto; }
+.gt-dropdown .gt-menu { min-width: 0; }
+.gt-dropdown .gt-menu__item { flex-shrink: 0; }
+
+/* ── Phones (< 768px): 44px controls ─────────────────────── */
+@media (max-width: 767px) {
+  .gt-dropdown__button { min-height: 44px; }
+}
+
+/* ── Reduced motion ─────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .gt-dropdown__button, .gt-dropdown__chevron { transition: none; }
+}

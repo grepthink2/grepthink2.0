@@ -56,7 +56,11 @@ const TARA: ApiRosterStudent = {
 };
 
 const students = () => within(screen.getByRole('table', { name: 'Students' }));
-const tas = () => within(screen.getByRole('table', { name: 'TAs' }));
+/** The TA table, on its own tab. */
+const tas = () => {
+  fireEvent.click(screen.getByRole('tab', { name: /^TAs/ }));
+  return within(screen.getByRole('table', { name: 'TAs' }));
+};
 const rest = (link: HTMLElement) => {
   fireEvent.pointerEnter(link, { pointerType: 'mouse' });
   act(() => vi.advanceTimersByTime(HOVER_OPEN_MS));

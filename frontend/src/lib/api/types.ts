@@ -328,6 +328,8 @@ export interface ApiRosterStudent {
   /** Class-scoped role: 'student' or 'ta' (only meaningful when registered). */
   enrollment_role?: EnrollmentRole;
   projects: string[];
+  /** The teams a TA is the meeting TA of, by name; empty for everyone else. A Review TA's teams are not here. */
+  ta_projects?: string[];
   /** roster_entries.id — present only for manually added rows; used to delete them. */
   roster_entry_id?: string | null;
 }

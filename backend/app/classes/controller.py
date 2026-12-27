@@ -1155,10 +1155,10 @@ def _enrollments_with_profiles(
 
 
 def _projects_with_member_ids(client, class_id: str) -> list[dict]:
-    """``id, name`` of every project in the class with ``project_members(user_id)``."""
+    """``id, name`` and meeting TA of every project in the class, with ``project_members(user_id)``."""
     return (
         client.table("projects")
-        .select("id, name, project_members(user_id)")
+        .select("id, name, assigned_ta_id, project_members(user_id)")
         .eq("class_id", class_id)
         .execute()
     ).data or []
@@ -1203,7 +1203,9 @@ def _roster_payload(roster_rows: list[dict], enrollments: list[dict], projects: 
 
     ``enrollments`` come from :func:`_enrollments_with_profiles` with
     ``_ROSTER_PROFILE_COLUMNS``; ``projects`` from :func:`_projects_with_member_ids`
-    (pass ``[]`` when project names are not needed). No database access, so the
+    (pass ``[]`` when project names are not needed). A TA's ``ta_projects`` are the
+    teams they are the meeting TA of (``projects.assigned_ta_id``; being a Review TA
+    does not count), and everyone else's are empty. No database access, so the
     attention summary counts exactly what the roster page shows.
     """
     enrollment_role_by_user = {
@@ -1215,13 +1217,20 @@ def _roster_payload(roster_rows: list[dict], enrollments: list[dict], projects: 
     roster_emails = {(r.get("email") or "").strip().lower() for r in roster_rows}
 
     projects_by_user: dict[str, list[str]] = {}
+    ta_projects_by_user: dict[str, list[str]] = {}
     for project in projects:
         pname = project.get("name")
         if not pname:
             continue
+        meeting_ta = project.get("assigned_ta_id")
+        if enrollment_role_by_user.get(meeting_ta) == "ta":
+            ta_projects_by_user.setdefault(meeting_ta, []).append(pname)
         for member in project.get("project_members") or []:
             if member.get("user_id") in enrollment_role_by_user:
                 projects_by_user.setdefault(member["user_id"], []).append(pname)
+
+    for names in ta_projects_by_user.values():
+        names.sort(key=str.casefold)
 
     students: list[dict] = []
 
@@ -1253,6 +1262,7 @@ def _roster_payload(roster_rows: list[dict], enrollments: list[dict], projects: 
                 if is_registered
                 else "student",
                 "projects": project_names,
+                "ta_projects": ta_projects_by_user.get(profile_id, []),
                 # Manual rows can be deleted directly by roster_entries.id
                 # regardless of whether the row's id above resolved to a
                 # matched profile.
@@ -1286,6 +1296,7 @@ def _roster_payload(roster_rows: list[dict], enrollments: list[dict], projects: 
                 "grepthink_status": "registered",
                 "enrollment_role": enrollment_role_by_user.get(uid, "student"),
                 "projects": project_names,
+                "ta_projects": ta_projects_by_user.get(uid, []),
                 "roster_entry_id": None,
             }
         )

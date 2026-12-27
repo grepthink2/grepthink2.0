@@ -1,4 +1,4 @@
-/** The Roster page pages its student list; the TA list always shows in full. */
+/** The Roster page pages its student list; the TA list shows in full. */
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -72,7 +72,7 @@ describe('Roster — paging the student list', () => {
 
     expect(studentRows()).toHaveLength(25);
     expect(range()).toHaveTextContent('Showing 1–25 of 60');
-    expect(screen.getByRole('combobox', { name: 'Rows per page' })).toHaveValue('25');
+    expect(screen.getByRole('button', { name: 'Rows per page: 25' })).toHaveTextContent('25');
     expect(within(pages()).getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page');
     expect(within(pages()).getByRole('button', { name: 'Page 3' })).toBeInTheDocument();
     expect(within(pages()).queryByRole('button', { name: 'Page 4' })).not.toBeInTheDocument();
@@ -95,7 +95,9 @@ describe('Roster — paging the student list', () => {
     const user = await openRoster();
     await user.click(within(pages()).getByRole('button', { name: 'Page 2' }));
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Rows per page' }), '10');
+    await user.click(screen.getByRole('button', { name: 'Rows per page: 25' }));
+    await user.click(screen.getByRole('menuitemradio', { name: '10' }));
+    expect(screen.getByRole('button', { name: 'Rows per page: 10' })).toHaveFocus();
     expect(range()).toHaveTextContent('Showing 1–10 of 60');
     expect(studentRows()).toHaveLength(10);
     expect(within(pages()).getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page');
@@ -106,7 +108,7 @@ describe('Roster — paging the student list', () => {
     await user.click(within(pages()).getByRole('button', { name: 'Page 3' }));
 
     // "05" matches Student 005 and Students 050 to 059, two of them on page 1 and the rest on page 2.
-    await user.type(screen.getByRole('textbox', { name: 'Search students by name or email' }), '05');
+    await user.type(screen.getByRole('searchbox', { name: 'Search students by name or email' }), '05');
     expect(range()).toHaveTextContent('Showing 1–11 of 11');
     expect(within(studentRows()[0]).getByText('Student 005')).toBeInTheDocument();
   });
@@ -120,15 +122,16 @@ describe('Roster — paging the student list', () => {
     expect(within(studentRows()[0]).getByText('Student 060')).toBeInTheDocument();
   });
 
-  it('never pages or searches the TA list', async () => {
+  it('keeps the page and the sort of the student list while the TAs tab is open, which has no pages', async () => {
     const user = await openRoster();
-    const tas = () => screen.getByRole('table', { name: 'TAs' });
-    expect(within(tas()).getAllByRole('row')).toHaveLength(3);
-
     await user.click(within(pages()).getByRole('button', { name: 'Page 3' }));
-    await user.type(screen.getByRole('textbox', { name: 'Search students by name or email' }), 'Student 001');
-    expect(within(tas()).getByText('Tara Singh')).toBeInTheDocument();
-    expect(within(tas()).getByText('Theo Park')).toBeInTheDocument();
-    expect(screen.getAllByRole('navigation', { name: 'Student pages' })).toHaveLength(1);
+
+    await user.click(screen.getByRole('tab', { name: 'TAs 2 TAs' }));
+    expect(within(screen.getByRole('table', { name: 'TAs' })).getAllByRole('row')).toHaveLength(3);
+    expect(screen.queryByRole('navigation', { name: 'Student pages' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Rows per page/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Students 60 students' }));
+    expect(range()).toHaveTextContent('Showing 51–60 of 60');
   });
 });

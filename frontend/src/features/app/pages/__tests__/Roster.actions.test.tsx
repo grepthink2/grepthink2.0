@@ -107,7 +107,7 @@ describe('Roster — opening a class', () => {
   it("shows the API's message when the roster can't be read, and nothing of it in the next class", async () => {
     vi.mocked(api.getClassRoster).mockRejectedValueOnce(new Error('Roster unavailable'));
     const { openClass } = await openRoster();
-    expect(screen.getByText(/Roster unavailable/)).toBeInTheDocument();
+    expect(within(screen.getByRole('tabpanel')).getByText(/Roster unavailable/)).toBeInTheDocument();
 
     await openClass('c2');
     expect(screen.queryByText(/Roster unavailable/)).not.toBeInTheDocument();
@@ -116,10 +116,10 @@ describe('Roster — opening a class', () => {
 
   it('shows every student, whatever was searched or filtered in the last class', async () => {
     const { openClass } = await openRoster();
-    const search = () => screen.getByRole('textbox', { name: 'Search students by name or email' });
+    const search = () => screen.getByRole('searchbox', { name: 'Search students by name or email' });
     fireEvent.change(search(), { target: { value: 'ada' } });
-    await click(screen.getByRole('button', { name: 'All Students' }));
-    await click(screen.getByRole('button', { name: 'Not On Roster' }));
+    await click(screen.getByRole('button', { name: 'Status filter: All Students' }));
+    await click(screen.getByRole('menuitemradio', { name: 'Not On Roster' }));
 
     await openClass('c2');
     expect(search()).toHaveValue('');
@@ -355,7 +355,7 @@ describe('Roster — taking someone off', () => {
     vi.mocked(api.getClassRoster).mockRejectedValueOnce(new Error('Roster unavailable'));
     await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
 
-    expect(screen.getByText(/Roster unavailable/)).toBeInTheDocument();
+    expect(within(screen.getByRole('tabpanel')).getByText(/Roster unavailable/)).toBeInTheDocument();
   });
 
   it('deletes a row added by hand, reads the roster again and says who', async () => {
