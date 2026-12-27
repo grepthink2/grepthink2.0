@@ -442,3 +442,40 @@ it("shows the API's message and no form when an earlier submission can't be read
   expect(screen.queryByPlaceholderText('Select a project…')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
 });
+
+/** p1 to p5, first to last, each with a reason of its own. */
+const RANKED = PROJECTS.map((id) => ({ projectId: id, projectName: id, reasoning: `I like ${id}` })) as ProjectSlots;
+const rankedRows = RANKED.map((slot, n) => ({
+  project_id: slot!.projectId, project_name: slot!.projectName, interest_value: 5 - n, interest_reason: slot!.reasoning,
+}));
+
+// Deleting a project deletes its row from every submission, so the API answers with four.
+it.each([
+  { saved: 'a draft', save: () => saveAsDraft({ projectSlots: RANKED }), edit: false },
+  { saved: 'a submission', save: () => saveAsSubmission({ ranked_projects: rankedRows }), edit: true },
+  {
+    saved: 'a submission that lost the row',
+    save: () => saveAsSubmission({ ranked_projects: rankedRows.filter((row) => row.project_id !== 'p2') }),
+    edit: true,
+  },
+])('empties the slot of a deleted project in $saved, and leaves the others in place', async ({ save, edit }) => {
+  save();
+  api.getClassProjects.mockResolvedValue({
+    projects: ['p1', 'p3', 'p4', 'p5', 'p6'].map((id) => ({ id, name: id })),
+  });
+  const user = renderForm();
+  if (edit) await user.click(await screen.findByRole('button', { name: 'Edit submission' }));
+  expect(await submitButton()).toBeDisabled();
+  expect(reasons().map((box) => (box as HTMLTextAreaElement).value)).toEqual([
+    'I like p1', '', 'I like p3', 'I like p4', 'I like p5',
+  ]);
+
+  await choose(user, 0, 'p6');
+  await user.type(reasons()[1], 'I like p6');
+  await user.click(await submitButton());
+  expect(api.submitInterestForm).toHaveBeenCalledExactlyOnceWith('c1', expect.objectContaining({
+    ranked_projects: ['p1', 'p6', 'p3', 'p4', 'p5'].map((id, n) => ({
+      project_id: id, interest_value: 5 - n, interest_reason: `I like ${id}`,
+    })),
+  }));
+});

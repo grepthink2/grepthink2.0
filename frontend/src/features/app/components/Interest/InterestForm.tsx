@@ -45,8 +45,10 @@ interface InterestFormProps {
 function fromSubmission(sub: ApiStaffingSubmission): InterestFormState {
   const ranked = (sub.ranked_projects ?? []).slice(0, 5);
   const slots: ProjectSlots = [...EMPTY_SLOTS] as ProjectSlots;
-  ranked.forEach((row, idx) => {
-    slots[idx] = {
+  ranked.forEach((row) => {
+    // By rank, not by position: a deleted project leaves a gap that the next one must not fill.
+    const own = 5 - row.interest_value;
+    slots[slots[own] === null ? own : slots.indexOf(null)] = {
       projectId:   row.project_id,
       projectName: row.project_name ?? 'Project',
       reasoning:   row.interest_reason ?? '',
@@ -150,11 +152,14 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
         } else if (sub && (sub.ranked_projects?.length || sub.notes)) {
           setForm(fromSubmission(sub));
         }
+        // The API refuses the whole form over a project the class no longer has: that slot opens empty.
+        const isOffered = (id: string) => projRes.projects.some((p) => p.id === id);
         // Someone picked earlier may have left the class or become a TA since, and the API
         // would refuse the whole form over them.
         const isClassmate = (s: MockStudent) => classmates.some((c) => c.id === s.id);
         setForm((prev) => ({
           ...prev,
+          projectSlots: prev.projectSlots.map((slot) => (slot && isOffered(slot.projectId) ? slot : null)) as ProjectSlots,
           workWith:     prev.workWith.filter(isClassmate),
           dontWorkWith: prev.dontWorkWith.filter(isClassmate),
         }));
