@@ -10,7 +10,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
 - **Shared UI components.** Basic elements (buttons, fields, dialogs, alerts, badges, avatars, cards,
   tabs) come from `frontend/src/components/`, which the Design System artifact is built from; today
   the kit holds Button, IconButton (ghost, solid, danger, and raised: the app header's raised surface), Spinner, the fields (FieldShell, Input, Textarea, Select,
-  SearchField, PasswordField, CodeInput, Checkbox, Toggle, RadioGroup, DatePickerField, Slider), the
+  SearchField, PasswordField, CodeInput, Checkbox, Toggle, RadioGroup, DatePickerField, Slider), Dropdown (one choice from a menu, for
+  a filter or a pager; Select stays the browser's own control, for a form), the
   dialogs (Modal, with a dark tone for the landing page, Drawer, ConfirmDialog with InlineConfirm), Alert,
   EmptyState with NoClassSelected, InfoPopover, Badge (with a small size), CountBadge, UnreadBadge, NewDot
   (the blue "something new" dot, never the red unread count), Tag, FilterChip with FilterChipGroup, Avatar

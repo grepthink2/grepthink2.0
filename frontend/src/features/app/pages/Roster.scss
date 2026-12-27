@@ -45,11 +45,16 @@
   flex-shrink: 0;
 }
 
-// The student list, then the TA list.
-.roster__lists {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-lg;
+// The strip is as wide as its two tabs, and each tab as wide as its own words.
+.roster__tabs {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: $spacing-md;
+
+  .gt-tabs__tab {
+    flex: 0 1 auto;
+    min-width: 112px;
+  }
 }
 
 .roster__action-message {

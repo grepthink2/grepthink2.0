@@ -299,6 +299,34 @@ $gt-not-reg-text:     var(--gt-text-tertiary);
     text-overflow: ellipsis;
   }
 
+  // A TA's number of meeting teams: the chip's look, the size of a figure.
+  &__project-tag--count {
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+    box-sizing: border-box;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // The names in that figure's tooltip: a long one wraps instead of losing its end.
+  &__ta-projects {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    .roster-list__project-tag {
+      position: relative; // holds the hidden comma
+      white-space: normal;
+    }
+  }
+
+  &__no-tas {
+    padding: 3rem 1rem;
+    border-radius: $border-radius-md;
+    background: var(--gt-surface);
+    box-shadow: var(--gt-shadow-hairline);
+  }
+
   &__no-projects {
     color: var(--gt-text-tertiary);
   }
@@ -470,6 +498,21 @@ $gt-not-reg-text:     var(--gt-text-tertiary);
       align-items: flex-end;
       gap: 3px;
       flex-shrink: 0;
+    }
+
+    &-projects {
+      display: flex;
+      align-items: center;
+      gap: $spacing-xs;
+      font-size: 0.8rem;
+      color: var(--gt-text-secondary);
+
+      // The figure stays small; the tap reaches 44px around it.
+      .stat-tooltip__trigger {
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+      }
     }
 
     &-actions {
