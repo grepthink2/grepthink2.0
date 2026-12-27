@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiEmailPreference } from '@/lib/api';
+import { deferred } from '@/test/deferred';
 
 const session = vi.hoisted(() => ({
   user: { id: 'u1', email: 'ann@gmail.com', user_metadata: {} },
@@ -80,16 +81,6 @@ const FAILURES: [string, () => Error, string | null][] = [
   ['a network failure', () => new TypeError('Failed to fetch'), null],
   ['a missing session', () => new Error('No authentication token available'), null],
 ];
-
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {};
-  let reject: (reason: unknown) => void = () => {};
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
 
 const reminders = () => screen.getByRole('switch', { name: 'Deadline reminders' });
 const digests = () => screen.getByRole('switch', { name: 'Unread message digests' });

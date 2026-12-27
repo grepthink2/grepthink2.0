@@ -2,7 +2,8 @@ import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useCallback, useState } from 'react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Where } from '@/test/Where';
 import { CommandPalette } from '../components/CommandPalette';
 import type { SearchIndexState } from '../hooks/useSearchIndex';
 import type { SearchItem } from '../searchModel';
@@ -23,11 +24,6 @@ const ITEMS: SearchItem[] = [
   { id: 'k2', type: 'class', title: 'CSE 101 (hidden)', href: '/app/my-classes', subtitle: 'Spring 2026' },
   { id: 'a1', type: 'assignment', title: 'TSR 3', href: '/app/assignments/a1', subtitle: 'TSR · due Oct 12', class_id: 'k1' },
 ];
-
-function Where() {
-  const loc = useLocation();
-  return <output data-testid="path">{loc.pathname + loc.search}</output>;
-}
 
 /** The palette as AppView mounts it: open state in the parent, the hotkey inside the palette. */
 function Host({ index, initialOpen }: { index: SearchIndexState; initialOpen: boolean }) {
@@ -245,7 +241,7 @@ describe('CommandPalette — searching', () => {
     expect(screen.getAllByRole('option')[1]).toHaveAttribute('aria-selected', 'true');
     expect(input()).toHaveAttribute('aria-activedescendant', screen.getAllByRole('option')[1].id);
     await user.keyboard('{Enter}');
-    expect(screen.getByTestId('path')).toHaveTextContent('/app/messages/compose?to=u1&name=Rosa%20Trinh');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/messages/compose?to=u1&name=Rosa%20Trinh');
     await closed();
   });
 
@@ -270,7 +266,7 @@ describe('CommandPalette — searching', () => {
     await user.type(input(), 'cse 115b');
     await user.click(screen.getAllByRole('option')[0]);
     expect(state.ctx.setSelectedClass).toHaveBeenCalledWith(expect.objectContaining({ id: 'k1' }));
-    expect(screen.getByTestId('path')).toHaveTextContent('/app/dashboard');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/dashboard');
     await closed();
 
     state.ctx.setSelectedClass.mockReset();
@@ -278,7 +274,7 @@ describe('CommandPalette — searching', () => {
     await user.type(input(), 'cse 101');
     await user.click(screen.getAllByRole('option')[0]);
     expect(state.ctx.setSelectedClass).not.toHaveBeenCalled();
-    expect(screen.getByTestId('path')).toHaveTextContent('/app/my-classes');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/my-classes');
   });
 
   it('selects an assignment’s class along with the navigation, since its page reads the selected class', async () => {
@@ -287,7 +283,7 @@ describe('CommandPalette — searching', () => {
     await user.type(input(), 'tsr 3');
     await user.click(screen.getAllByRole('option')[0]);
     expect(state.ctx.setSelectedClass).toHaveBeenCalledWith(expect.objectContaining({ id: 'k1' }));
-    expect(screen.getByTestId('path')).toHaveTextContent('/app/assignments/a1');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/assignments/a1');
     await closed();
   });
 
@@ -345,7 +341,7 @@ describe('CommandPalette — searching', () => {
     fireEvent.keyDown(input(), { key: 'ArrowDown', isComposing: true });
     expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true');
     fireEvent.keyDown(input(), { key: 'Enter', isComposing: true });
-    expect(screen.getByTestId('path').textContent).toBe('/app/home');
+    expect(screen.getByTestId('where').textContent).toBe('/app/home');
     expect(dialog()).toBeInTheDocument();
   });
 
@@ -356,7 +352,7 @@ describe('CommandPalette — searching', () => {
     const [first, second] = screen.getAllByRole('option');
     fireEvent.click(first);
     fireEvent.click(second);
-    expect(screen.getByTestId('path').textContent).toBe('/app/projects/p1/board?sprint=s1&task=t1');
+    expect(screen.getByTestId('where').textContent).toBe('/app/projects/p1/board?sprint=s1&task=t1');
     await closed();
   });
 

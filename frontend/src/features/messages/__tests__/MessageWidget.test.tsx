@@ -24,12 +24,8 @@ describe('MessageWidget', () => {
     inbox.conversations = [dm('c1', { id: 'u2', email: 'sam@ucsc.edu', name: 'Sam Lee' }), dm('c2', null)];
     const { container } = render(<MemoryRouter initialEntries={['/app']}><MessageWidget /></MemoryRouter>);
     await userEvent.click(screen.getByRole('button', { name: 'Open messages' }));
-    // The widget's inbox rows take the md size. The panel is a chunk of its own, and a busy machine
-    // can take over the default second to load it.
-    await waitFor(
-      () => expect(container.querySelector('.messages-list__item .gt-avatar')).toHaveClass('gt-avatar--md'),
-      { timeout: 4000 },
-    );
+    // The widget's inbox rows take the md size.
+    await waitFor(() => expect(container.querySelector('.messages-list__item .gt-avatar')).toHaveClass('gt-avatar--md'));
 
     await userEvent.click(screen.getByText('Sam Lee'));
     const avatar = () => container.querySelector('.message-widget__header .gt-avatar');

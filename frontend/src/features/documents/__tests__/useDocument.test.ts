@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ApiDocumentSaved, ApiProjectDocument, ApiReleaseSummaryBody, ApiSprintReportBody } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { ReadOnlyPreviewError } from '@/lib/previewGuard';
+import { deferred } from '@/test/deferred';
 import { DOCUMENT_CHANGED, STORY_NOT_IN_PROJECT, useDocument } from '../hooks/useDocument';
 import { makeDocument, releaseSummaryDerived } from './fixtures';
 
@@ -26,13 +27,6 @@ beforeEach(() => {
   vi.mocked(api.finalizeDocument).mockReset();
   vi.mocked(api.deleteDocument).mockReset();
 });
-
-/** A promise and the function that settles it, for an answer that lands when the test says. */
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {};
-  const promise = new Promise<T>((r) => { resolve = r; });
-  return { promise, resolve };
-}
 
 async function opened(revision?: number) {
   const hook = renderHook((props: { revision?: number }) => useDocument('d1', props), { initialProps: { revision } });

@@ -2,10 +2,11 @@ import { useEffect, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ApiSprintReportBody } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { PreviewProvider, usePreview } from '@/lib/previewContext';
+import { Where } from '@/test/Where';
 import DocumentPage from '../pages/DocumentPage';
 import DocumentRedirect from '../pages/DocumentRedirect';
 import { makeDocument, releaseSummaryDerived } from './fixtures';
@@ -46,11 +47,6 @@ function Preview({ on, children }: { on: boolean; children: ReactNode }) {
     if (on) enterPreview();
   }, [on, enterPreview]);
   return isPreviewing === on ? children : null;
-}
-
-function Where() {
-  const { pathname, search } = useLocation();
-  return <output data-testid="where">{pathname + search}</output>;
 }
 
 const renderAt = (entry = '/app/projects/p1/documents/d1') => render(
