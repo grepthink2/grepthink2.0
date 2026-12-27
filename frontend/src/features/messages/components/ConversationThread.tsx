@@ -8,6 +8,7 @@ import { MessageBubble } from './MessageBubble';
 import { MessageComposer } from './MessageComposer';
 import { ConversationMenu } from './ConversationMenu';
 import { Avatar } from '@/components/Avatar/Avatar';
+import { Button } from '@/components/Button/Button';
 import type { AvatarSize } from '@/components/Avatar/avatarHelpers';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
@@ -52,6 +53,7 @@ export const ConversationThread: React.FC<Props> = ({
     loading,
     loadingOlder,
     hasMore,
+    olderFailed,
     error,
     loadOlder,
     reload,
@@ -59,20 +61,22 @@ export const ConversationThread: React.FC<Props> = ({
     confirmOptimistic,
     dropOptimistic,
   } = useConversationMessages(conversation.id);
-  const { refetch: refetchInbox, optimisticMarkRead } = useConversations();
+  const { refetch: refetchInbox, optimisticMarkRead, draftOf, keepDraft } = useConversations();
   const scrollRef = useRef<HTMLDivElement>(null);
   const topSentinelRef = useRef<HTMLDivElement>(null);
 
   // Scroll bookkeeping: initial open lands at the newest message; prepends
-  // stay anchored; bottom appends are handled by the nearBottom effect.
+  // stay anchored; a new message is followed when the reader is near the bottom.
   const prevFirstId = useRef<string | null>(null);
   const prevScrollHeight = useRef(0);
+  const prevCount = useRef(0);
   const didInitialScroll = useRef(false);
 
   useEffect(() => {
     didInitialScroll.current = false;
     prevFirstId.current = null;
     prevScrollHeight.current = 0;
+    prevCount.current = 0;
   }, [conversation.id]);
 
   const isGroup = conversation.type !== 'dm';
@@ -98,27 +102,18 @@ export const ConversationThread: React.FC<Props> = ({
     if (conversation.unread_count > 0) optimisticMarkRead(conversation.id);
   }, [conversation.id, messages.length, conversation.unread_count, optimisticMarkRead]);
 
-  // Auto-scroll to bottom when new messages arrive (only if user is near bottom).
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 200;
-    if (nearBottom) {
-      el.scrollTop = el.scrollHeight;
-    }
-  }, [messages.length]);
-
-  // Load older history when the top sentinel scrolls into view.
+  // Load older history when the top sentinel scrolls into view. Not after a failure: the sentinel is
+  // still in view then, so it would ask again at once, without end.
   useEffect(() => {
     const sentinel = topSentinelRef.current;
     const scroller = scrollRef.current;
-    if (!sentinel || !scroller || !hasMore) return;
+    if (!sentinel || !scroller || !hasMore || olderFailed) return;
     const obs = new IntersectionObserver((entries) => {
       if (entries[0].isIntersecting && !loadingOlder) void loadOlder();
     }, { root: scroller, rootMargin: '120px' });
     obs.observe(sentinel);
     return () => obs.disconnect();
-  }, [hasMore, loadingOlder, loadOlder]);
+  }, [hasMore, olderFailed, loadingOlder, loadOlder]);
 
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
@@ -141,10 +136,17 @@ export const ConversationThread: React.FC<Props> = ({
       // answer can't consume the anchor, and a reconnect reload (prevId
       // absent) skips anchoring.
       scroller.scrollTop += scroller.scrollHeight - prevScrollHeight.current;
+    } else if (
+      messages.length !== prevCount.current &&
+      prevScrollHeight.current - scroller.scrollTop - scroller.clientHeight < 200
+    ) {
+      // Measured from the bottom as it was before the message, so a tall one is followed too.
+      scroller.scrollTop = scroller.scrollHeight;
     }
 
     prevFirstId.current = firstId;
     prevScrollHeight.current = scroller.scrollHeight;
+    prevCount.current = messages.length;
   }, [messages, loading]);
 
   const userId = user?.id;
@@ -218,6 +220,12 @@ export const ConversationThread: React.FC<Props> = ({
         {hasMore && (
           <div ref={topSentinelRef} className="messages-thread__older">
             {loadingOlder ? 'Loading earlier messages…' : ''}
+            {olderFailed && (
+              <>
+                Couldn't load earlier messages.{' '}
+                <Button variant="ghost" size="sm" onClick={() => void loadOlder()}>Try again</Button>
+              </>
+            )}
           </div>
         )}
         {loading && messages.length === 0 ? (
@@ -276,6 +284,9 @@ export const ConversationThread: React.FC<Props> = ({
       </div>
 
       <MessageComposer
+        key={conversation.id}
+        initialBody={() => draftOf(conversation.id)}
+        onBodyChange={(text) => keepDraft(conversation.id, text)}
         disabled={!conversation.can_send}
         disabledReason={isGroup
           ? "You're no longer in this team channel."
