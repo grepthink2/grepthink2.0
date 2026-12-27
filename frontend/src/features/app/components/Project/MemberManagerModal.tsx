@@ -24,7 +24,7 @@ import { MessageButton } from '@features/messages/components/MessageButton';
 /** Their role in this class (Student or TA), not the account role: an account that may create
  * classes can be a student or TA in this one. */
 function classRoleLabel(student: ApiStudent): string {
-  return student.enrollment_role ? CLASS_ROLE_LABELS[student.enrollment_role] : '';
+  return CLASS_ROLE_LABELS[student.enrollment_role];
 }
 
 export interface MemberManagerModalProps {

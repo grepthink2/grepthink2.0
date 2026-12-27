@@ -14,7 +14,7 @@ export interface ApiInstitutionSummary {
 export interface ApiInstitution extends ApiInstitutionSummary {
   email_domains: string[];
   /** The school's IANA time zone, e.g. "Europe/Istanbul". */
-  timezone?: string;
+  timezone: string;
 }
 
 /** How often a class's sprints start: every week, every two weeks, or on the same day each month. */
@@ -37,8 +37,6 @@ export interface ApiClass {
   status?: 'active' | 'complete';
   /** My Classes: live enrollment count from class_enrollments. */
   enrolled_count?: number;
-  /** The caller's role in this class (GET /api/classes). Missing from older backends. */
-  my_role?: ClassRole;
   /** The school the class belongs to; null when unassigned. */
   institution?: ApiInstitutionSummary | null;
   institution_id?: string | null;
@@ -47,14 +45,21 @@ export interface ApiClass {
   /**
    * The class's sprint schedule, which gives every team its "Sprint 1" … "Sprint N": how many
    * sprints (1–20). This and the next two are null until the instructor sets a schedule, and are
-   * missing from a class the caller is enrolled in (only its instructor's rows carry them) and from
-   * older backends.
+   * missing from a class the caller is enrolled in: only its instructor's rows carry them.
    */
   sprint_count?: number | null;
   /** How often the sprints start; null or missing as `sprint_count`. */
   sprint_frequency?: ApiSprintFrequency | null;
   /** The first sprint's first day (YYYY-MM-DD); null or missing as `sprint_count`. */
   sprints_start_on?: string | null;
+}
+
+/** A class of the caller's, as GET /api/classes lists it. */
+export interface ApiMyClass extends ApiClass {
+  /** The caller's role in the class. Only the list says it: the answer to a create, an edit or a join does not. */
+  my_role: ClassRole;
+  /** The school the class belongs to; null when it has none. */
+  institution: ApiInstitutionSummary | null;
 }
 
 /** A class's sprint schedule as PATCH /api/classes/{class_id}/sprints takes it: all three are needed. */
@@ -78,7 +83,7 @@ export interface ApiStudent {
   user_id?: string;
   role: string;
   /** Class-scoped role: 'student' or 'ta'. */
-  enrollment_role?: EnrollmentRole;
+  enrollment_role: EnrollmentRole;
   first_name?: string;
   last_name?: string;
   project_id?: string | null;
@@ -356,8 +361,8 @@ export interface ApiBulkInviteResult {
   results: { email: string; status: string }[];
   enrolled_count: number;
   invited_count: number;
-  /** Invite emails waiting in the outbox. Missing from older backends. */
-  queued_count?: number;
+  /** Invite emails waiting in the outbox. */
+  queued_count: number;
 }
 
 export interface ApiProfile {

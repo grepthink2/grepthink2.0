@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiClass } from '@/lib/api';
+import type { ApiMyClass } from '@/lib/api';
 
 const api = vi.hoisted(() => ({
   getClasses: vi.fn(),
@@ -13,7 +13,6 @@ const api = vi.hoisted(() => ({
 const preview = vi.hoisted(() => ({ isPreviewing: false, exitPreview: vi.fn() }));
 
 vi.mock('@/lib/api', () => ({ api }));
-vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
 vi.mock('@/lib/previewContext', () => ({ usePreview: () => preview }));
 
 import { ClassProvider, useClass, useClassRole, useSelectedClassRole } from '../classContext';
@@ -22,8 +21,8 @@ const SELECTED_KEY = 'grepthink-selected-class-id';
 const UCSC = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc' };
 const IST = { id: 'ist', name: 'İstinye University', slug: 'istinye' };
 
-function cls(id: string, extra: Partial<ApiClass>): ApiClass {
-  return { id, name: id, created_by: 'someone', created_at: '2026-01-01', status: 'active', ...extra };
+function cls(id: string, extra: Partial<ApiMyClass> & Pick<ApiMyClass, 'my_role'>): ApiMyClass {
+  return { id, name: id, created_by: 'someone', created_at: '2026-01-01', status: 'active', institution: null, ...extra };
 }
 
 function deferred<T>() {
@@ -169,13 +168,11 @@ afterEach(() => {
 });
 
 describe('class roles', () => {
-  it('reads my_role per class and derives it when an older backend omits it', async () => {
+  it('reads my_role per class', async () => {
     api.getClasses.mockResolvedValue({
       classes: [
         cls('taught', { my_role: 'instructor', institution: IST }),
         cls('assisted', { my_role: 'ta', institution: UCSC }),
-        cls('legacy', { created_by: 'me' }),
-        cls('joined', {}),
       ],
     });
     renderProvider();
@@ -185,10 +182,6 @@ describe('class roles', () => {
     expect(text('taught-role')).toBe('instructor');
     act(() => screen.getByText('select assisted').click());
     expect(text('selected-role')).toBe('ta');
-    act(() => screen.getByText('select legacy').click());
-    expect(text('selected-role')).toBe('instructor'); // created_by === me
-    act(() => screen.getByText('select joined').click());
-    expect(text('selected-role')).toBe('student'); // created by someone else
   });
 
   it('answers undefined while the classes load', () => {
@@ -388,7 +381,7 @@ describe('refreshes', () => {
   afterEach(() => vi.useRealTimers());
 
   /** Ten minutes on, with no pick in between: a refresh that finds "new" keeps the tab's class. */
-  async function laterRefreshKeeps(selected: string, classes: ApiClass[]) {
+  async function laterRefreshKeeps(selected: string, classes: ApiMyClass[]) {
     api.getClasses.mockResolvedValue({ classes });
     at(600);
     await regainFocus();
