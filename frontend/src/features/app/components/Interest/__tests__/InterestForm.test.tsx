@@ -112,6 +112,8 @@ it.each([
 });
 
 const emptySlots = () => screen.findAllByPlaceholderText('Select a project…');
+/** Who would you like to work with, then who would you prefer not to. */
+const pickers = () => screen.findAllByPlaceholderText('Search classmates…');
 
 const NO_SLOTS = [null, null, null, null, null];
 
@@ -129,4 +131,15 @@ it.each([
   localStorage.setItem(DRAFT_KEY, draft);
   renderForm();
   expect(await emptySlots()).toHaveLength(5);
+});
+
+it('offers classmates again when a second name is typed after a pick', async () => {
+  const user = renderForm();
+  const [workWith] = await pickers();
+  await user.click(workWith);
+  await user.click(screen.getByRole('button', { name: /^casey@/ }));
+  expect(workWith).toHaveFocus();
+
+  await user.keyboard('dre');
+  expect(screen.getByRole('button', { name: /^drew@/ })).toBeInTheDocument();
 });
