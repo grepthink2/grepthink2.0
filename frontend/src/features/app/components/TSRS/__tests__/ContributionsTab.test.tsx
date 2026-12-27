@@ -62,4 +62,56 @@ describe('ContributionsTab', () => {
     slide('Ada', 30);
     expect(shares()).toEqual([30, 20, 20, 20]);
   });
+
+  it('keeps the proportions of the others when one share is typed higher', async () => {
+    render(<Parent start={[40, 30, 20, 10]} />);
+    await typeShare('Ada', '70');
+    expect(shares()).toEqual([70, 15, 10, 5]);
+  });
+
+  it.each([33, 41, 58, 99])('still totals 100 with %i typed', async (typed) => {
+    render(<Parent start={[25, 25, 25, 25]} />);
+    await typeShare('Ben', String(typed));
+    const now = shares();
+    expect(now[1]).toBe(typed);
+    expect(now.reduce((sum, share) => sum + share, 0)).toBe(100);
+  });
+
+  it('does not raise a share with the slider while the team is at 100%', () => {
+    render(<Parent start={[40, 30, 20, 10]} />);
+    slide('Ben', 60);
+    expect(shares()).toEqual([40, 30, 20, 10]);
+  });
+
+  it('says what is left to allocate, and takes from the others when the slider asks for more', () => {
+    render(<Parent start={[25, 25, 25, 25]} />);
+    slide('Ada', 10);
+    expect(shares()).toEqual([10, 25, 25, 25]);
+    expect(screen.getByText('15% remaining to allocate')).toBeInTheDocument();
+
+    slide('Ada', 70);
+    expect(shares()).toEqual([70, 10, 10, 10]);
+    expect(screen.queryByText(/remaining to allocate/)).not.toBeInTheDocument();
+  });
+
+  it('takes a number over 100 as 100', async () => {
+    render(<Parent start={[40, 30, 20, 10]} />);
+    await typeShare('Dee', '250');
+    await userEvent.tab();
+    expect(shares()).toEqual([0, 0, 0, 100]);
+  });
+
+  it('ignores letters', async () => {
+    render(<Parent start={[40, 30, 20, 10]} />);
+    await userEvent.type(box('Ben'), 'x');
+    expect(shares()).toEqual([40, 30, 20, 10]);
+  });
+
+  it('takes a box emptied and left as 0', async () => {
+    render(<Parent start={[40, 30, 20, 10]} />);
+    await userEvent.clear(box('Cai'));
+    await userEvent.tab();
+    expect(shares()).toEqual([40, 30, 0, 10]);
+    expect(screen.getByText('20% remaining to allocate')).toBeInTheDocument();
+  });
 });

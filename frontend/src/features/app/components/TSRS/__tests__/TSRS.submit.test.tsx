@@ -1,0 +1,289 @@
+/** Filling in a TSR and sending it: each person's answers go out whole, under that person. */
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApiAssignmentTsrEntry } from '@/lib/api';
+
+const api = vi.hoisted(() => ({
+  getProjectMembers: vi.fn(),
+  getMyAssignmentTsrs: vi.fn(),
+  createProjectTsr: vi.fn(),
+  updateAssignmentTsr: vi.fn(),
+}));
+const preview = vi.hoisted(() => ({ isPreviewing: false }));
+vi.mock('@/lib/api', () => ({ api }));
+vi.mock('@/lib/auth', () => ({ useUser: () => ({ user: { id: 'me' } }) }));
+vi.mock('@/lib/previewContext', () => ({ usePreview: () => preview }));
+
+import TSRS, { type TsrsAssignment } from '../TSRS';
+
+const ASSIGNMENT: TsrsAssignment = {
+  id: 'a1',
+  name: 'TSR Week 3',
+  dueDate: 'Oct 17, 2026 at 11:59 PM',
+  projectName: 'Team Kestrel',
+  projectId: 'p1',
+};
+
+/** The team in the order the API lists it, the reader not first; `asked` is who a question names. */
+const TEAM = [
+  { id: 'u2', first: 'Ben', asked: 'Ben', share: 30 },
+  { id: 'me', first: 'Ada', asked: 'you', share: 40 },
+  { id: 'u3', first: 'Cai', asked: 'Cai', share: 20 },
+  { id: 'u4', first: 'Dee', asked: 'Dee', share: 10 },
+];
+type Person = (typeof TEAM)[number];
+
+const email = (p: Person) => `${p.first.toLowerCase()}@ucsc.edu`;
+
+const share = (p: Person) =>
+  screen.getByRole('textbox', { name: `${email(p)} contribution percent` });
+const wentWell = (p: Person) => screen.getByLabelText(new RegExp(`What did ${p.asked} do well`));
+const toImprove = (p: Person) =>
+  screen.getByLabelText(new RegExp(`one thing ${p.asked} can improve`));
+
+const TICKETS = /^List user stories/;
+const ASSESSMENT = /^Evidence of work completed/;
+const NOTES = /^Additional notes/;
+/** A scrum master box: they carry no person's name, so by the person's place in the team. */
+const scrumBox = (p: Person, placeholder: RegExp) =>
+  screen.getAllByPlaceholderText(placeholder)[TEAM.indexOf(p)];
+
+function write(el: HTMLElement, value: string) {
+  fireEvent.change(el, { target: { value } });
+}
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+function writeShares() {
+  // The reader's 40 first: at 100% it takes from the others, who are then set to their own.
+  for (const id of ['me', 'u4', 'u3', 'u2']) {
+    const person = TEAM.find((p) => p.id === id)!;
+    write(share(person), String(person.share));
+  }
+}
+function writeFeedback() {
+  for (const p of TEAM) {
+    write(wentWell(p), `${p.first} went well`);
+    write(toImprove(p), `${p.first} to improve`);
+  }
+}
+function writeScrumAnswers() {
+  for (const p of TEAM) {
+    write(scrumBox(p, TICKETS), `${p.first} tickets`);
+    write(scrumBox(p, ASSESSMENT), `${p.first} assessment`);
+    write(scrumBox(p, NOTES), `${p.first} notes`);
+  }
+}
+
+/** The answers as the API takes them, the same for a new TSR and a changed one. */
+const answers = (p: Person) => ({
+  percent_contribution: p.share,
+  positive_feedback: `${p.first} went well`,
+  constructive_feedback: `${p.first} to improve`,
+});
+const scrumAnswers = (p: Person) => ({
+  scrum_master_tickets: `${p.first} tickets`,
+  scrum_master_assessment: `${p.first} assessment`,
+  scrum_master_notes: `${p.first} notes`,
+});
+/** What `createProjectTsr` is called with for this person. */
+const created = (p: Person, extra: object = {}) => [
+  'p1',
+  { evaluatee_id: p.id, ...answers(p), ...extra, assignment_id: 'a1', week: 3 },
+];
+
+/** A TSR this student sent earlier, as the API answers it. */
+const saved = (p: Person, percent = p.share): ApiAssignmentTsrEntry => ({
+  tsr_id: `tsr-${p.first}`,
+  evaluator_id: 'me',
+  evaluatee_id: p.id,
+  project_id: 'p1',
+  ...answers(p),
+  percent_contribution: percent,
+});
+
+async function renderForm(assignment: Partial<TsrsAssignment> = {}) {
+  render(
+    <MemoryRouter>
+      <TSRS assignment={{ ...ASSIGNMENT, ...assignment }} />
+    </MemoryRouter>,
+  );
+  await screen.findByRole('button', { name: 'Next' });
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  preview.isPreviewing = false;
+  Element.prototype.scrollIntoView = vi.fn(); // jsdom has none
+  api.getMyAssignmentTsrs.mockResolvedValue({ tsrs: [] });
+  api.getProjectMembers.mockResolvedValue({
+    members: TEAM.map((p) => ({
+      user_id: p.id,
+      email: email(p),
+      first_name: p.first,
+      project_role: 'member',
+    })),
+  });
+  api.createProjectTsr.mockImplementation(async (_project: string, data: { evaluatee_id: string }) => ({
+    tsr: { id: `new-${data.evaluatee_id}` },
+  }));
+  api.updateAssignmentTsr.mockImplementation(async (_assignment: string, id: string) => ({ tsr_id: id }));
+});
+
+function expectNothingSent() {
+  expect(api.createProjectTsr).not.toHaveBeenCalled();
+  expect(api.updateAssignmentTsr).not.toHaveBeenCalled();
+}
+
+describe('submitting a TSR', () => {
+  it("sends one TSR per person, and changes those same ones when it's edited", async () => {
+    await renderForm();
+    writeShares();
+    press('Next');
+    writeFeedback();
+    press('Submit');
+
+    expect(await screen.findByText('Submission Received')).toBeInTheDocument();
+    expect(api.createProjectTsr.mock.calls).toEqual(TEAM.map((p) => created(p)));
+    expect(api.updateAssignmentTsr).not.toHaveBeenCalled();
+
+    const [ben, ...others] = TEAM;
+    press('Edit');
+    write(toImprove(ben), 'Ben, second thoughts');
+    press('Submit');
+
+    expect(await screen.findByText('Submission Received')).toBeInTheDocument();
+    expect(api.updateAssignmentTsr.mock.calls).toEqual([
+      ['a1', 'new-u2', { ...answers(ben), constructive_feedback: 'Ben, second thoughts' }],
+      ...others.map((p) => ['a1', `new-${p.id}`, answers(p)]),
+    ]);
+    expect(api.createProjectTsr).toHaveBeenCalledTimes(TEAM.length);
+  });
+
+  it("sends the scrum master's three answers about each person", async () => {
+    await renderForm({ scrumMasterId: 'me' });
+    writeShares();
+    press('Next');
+    writeFeedback();
+    press('Next');
+    writeScrumAnswers();
+    press('Submit');
+
+    expect(await screen.findByText('Submission Received')).toBeInTheDocument();
+    expect(api.createProjectTsr.mock.calls).toEqual(TEAM.map((p) => created(p, scrumAnswers(p))));
+  });
+
+  it('takes the scrum master back to the feedback they skipped', async () => {
+    const cai = TEAM[2];
+    await renderForm({ scrumMasterId: 'me' });
+    writeShares();
+    press('Next');
+    writeFeedback();
+    write(toImprove(cai), '');
+    press('Contributions');
+    press('Scrum Master');
+    writeScrumAnswers();
+    press('Submit');
+
+    await waitFor(() => expect(toImprove(cai)).toHaveFocus());
+    expectNothingSent();
+  });
+
+  it('opens filled in on a second visit, and adds a teammate who has no TSR yet', async () => {
+    const [ben, me, cai, dee] = TEAM;
+    // Sent while the team was three; a share of 0 is an answer too.
+    api.getMyAssignmentTsrs.mockResolvedValue({ tsrs: [saved(me), saved(cai, 0), saved(ben, 60)] });
+    await renderForm();
+
+    expect(
+      screen.getByText('You are editing your previous submission. Save to update your answers.'),
+    ).toBeInTheDocument();
+    expect([ben, me, cai].map((p) => (share(p) as HTMLInputElement).value)).toEqual(['60', '40', '0']);
+    write(share(dee), '7'); // the others, 100% without her, make room in proportion
+    press('Next');
+    for (const p of [ben, me, cai]) {
+      expect(wentWell(p)).toHaveValue(`${p.first} went well`);
+      expect(toImprove(p)).toHaveValue(`${p.first} to improve`);
+    }
+    write(wentWell(dee), 'Dee went well');
+    write(toImprove(dee), 'Dee to improve');
+    press('Submit');
+
+    expect(await screen.findByText('Submission Received')).toBeInTheDocument();
+    expect(api.updateAssignmentTsr.mock.calls).toEqual([
+      ['a1', 'tsr-Ben', { ...answers(ben), percent_contribution: 56 }],
+      ['a1', 'tsr-Ada', { ...answers(me), percent_contribution: 37 }],
+      ['a1', 'tsr-Cai', { ...answers(cai), percent_contribution: 0 }],
+    ]);
+    expect(api.createProjectTsr.mock.calls).toEqual([created({ ...dee, share: 7 })]);
+  });
+
+  it('stays on the contributions until they add up to 100%', async () => {
+    await renderForm();
+    write(share(TEAM[0]), '15');
+    press('Next');
+
+    expect(screen.getByText('Team contributions must add up to exactly 100%.')).toBeInTheDocument();
+    expect(share(TEAM[0])).toHaveValue('15');
+
+    write(share(TEAM[1]), '35');
+    press('Next');
+    expect(wentWell(TEAM[0])).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Went well', TEAM[3], wentWell],
+    ['To improve', TEAM[1], toImprove],
+  ])('sends nothing with one "%s" answer empty, and goes to it', async (_, person, box) => {
+    await renderForm();
+    press('Next');
+    writeFeedback();
+    write(box(person), ' ');
+    press('Submit');
+
+    await waitFor(() => expect(box(person)).toHaveFocus());
+    expectNothingSent();
+  });
+
+  it('keeps every answer when one of them fails, and sends all of them again', async () => {
+    await renderForm();
+    writeShares();
+    press('Next');
+    writeFeedback();
+    const answer = api.createProjectTsr.getMockImplementation()!;
+    api.createProjectTsr.mockImplementation(async (project: string, data: { evaluatee_id: string }) => {
+      if (data.evaluatee_id === 'u3') throw new Error('That person is not on this team');
+      return answer(project, data);
+    });
+    press('Submit');
+
+    expect(await screen.findByText('That person is not on this team')).toBeInTheDocument();
+    expect(screen.queryByText('Submission Received')).not.toBeInTheDocument();
+    for (const p of TEAM) {
+      expect(wentWell(p)).toHaveValue(`${p.first} went well`);
+      expect(toImprove(p)).toHaveValue(`${p.first} to improve`);
+    }
+
+    api.createProjectTsr.mockClear();
+    api.createProjectTsr.mockImplementation(answer);
+    press('Submit');
+    expect(await screen.findByText('Submission Received')).toBeInTheDocument();
+    expect(api.createProjectTsr.mock.calls).toEqual(TEAM.map((p) => created(p)));
+  });
+
+  it('shows an instructor previewing with no team four sample members, and sends nothing', async () => {
+    preview.isPreviewing = true;
+    await renderForm({ projectId: '' });
+    const boxes = screen.getAllByRole('textbox');
+    expect(boxes).toHaveLength(4);
+    boxes.forEach((el, i) => expect(el).toHaveAccessibleName(`Team Member ${i + 1} contribution percent`));
+    press('Next');
+    for (const el of screen.getAllByRole('textbox')) write(el, 'Sample answer');
+    press('Submit');
+
+    // A send would have started before the click returned.
+    expectNothingSent();
+    expect(api.getProjectMembers).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('textbox')).toHaveLength(8);
+  });
+});
