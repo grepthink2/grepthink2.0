@@ -165,9 +165,10 @@ const Roster: React.FC = () => {
   // While another class loads, `students` still holds the last class's rows.
   const showTaList = !loading && filteredTas.length > 0;
 
-  const notRegisteredCount = useMemo(
-    () => students.filter(isBulkInviteCandidate).length,
-    [students],
+  // None while another class loads: the last class's students must not be invited to it.
+  const bulkInviteEmails = useMemo(
+    () => (loading ? [] : students.filter(isBulkInviteCandidate).map((s) => s.email)),
+    [loading, students],
   );
 
   const handleUploadRoster = async (file: File) => {
@@ -194,10 +195,9 @@ const Roster: React.FC = () => {
 
   const handleInviteAll = () => {
     if (!selectedClass?.id) return;
-    const emails = students.filter(isBulkInviteCandidate).map((s) => s.email);
-    if (emails.length === 0) return;
+    if (bulkInviteEmails.length === 0) return;
     setModalError(null);
-    setInviteModal({ initialEmails: emails });
+    setInviteModal({ initialEmails: bulkInviteEmails });
   };
 
   const handleInvite = (student: UiStudent) => {
@@ -358,7 +358,7 @@ const Roster: React.FC = () => {
         onSearchChange={setSearch}
         filter={filter}
         onFilterChange={setFilter}
-        notRegisteredCount={notRegisteredCount}
+        notRegisteredCount={bulkInviteEmails.length}
         onInviteAll={handleInviteAll}
         onRosterFileSelected={handleUploadRoster}
         onShowTimeline={() => setTimelineOpen(true)}

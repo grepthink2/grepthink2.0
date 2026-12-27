@@ -204,6 +204,23 @@ describe('Roster — a reload that ends after another class is opened', () => {
   });
 });
 
+describe('Roster — while another class loads', () => {
+  it("doesn't offer to invite the last class's students to it", async () => {
+    const { openClass } = await openRoster();
+    const late = lateRoster();
+    vi.mocked(api.getClassRoster).mockReturnValueOnce(late.promise);
+    await openClass('c2');
+    const invite = () => screen.getByRole('button', { name: /Invite All Not Registered/ });
+    expect(invite()).toBeDisabled();
+
+    late.resolve({ students: [EVE, person('fay', 'Fay Wu')], uploaded_at: null });
+    await pass(0);
+    await click(invite());
+    const chips = within(inviteDialog()).getAllByRole('button', { name: /^Remove / });
+    expect(chips.map((chip) => chip.textContent)).toEqual(['fay@ucsc.edu']);
+  });
+});
+
 describe('Roster — taking someone off', () => {
   it('asks before removing a student, and sends nothing on Cancel', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
