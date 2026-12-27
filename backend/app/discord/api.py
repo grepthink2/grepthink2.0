@@ -4,8 +4,7 @@ and delete.
 A webhook's address holds its token (``/webhooks/<id>/<token>``), and whoever holds it can post to
 the channel. So nothing here logs an address, a response body or an exception's text: log lines
 carry the webhook's id, a status code and an exception's type. httpx logs each request's address
-itself, and a filter on its logger takes the token out (``redact_webhook_token``, which Sentry's
-scrubbing applies too).
+itself, and a filter on its logger takes the token out (``app.chat.providers``).
 """
 
 from __future__ import annotations
@@ -19,7 +18,6 @@ from urllib.parse import urlencode
 import httpx
 
 from app.config import settings
-from app.core.sentry import redact_webhook_token
 from app.utils.urls import frontend_url
 
 logger = logging.getLogger(__name__)
@@ -35,23 +33,6 @@ MAX_RETRY_AFTER_SECONDS = 3600.0
 
 _SNOWFLAKE = re.compile(r"[0-9]{1,32}")
 _WEBHOOK_TOKEN = re.compile(r"[A-Za-z0-9_.-]{1,256}")
-
-
-class _NoWebhookTokens(logging.Filter):
-    """Takes a webhook's token out of what httpx logs about a request (its address)."""
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        if isinstance(record.msg, str):
-            record.msg = redact_webhook_token(record.msg)
-        if isinstance(record.args, tuple):
-            record.args = tuple(
-                redact_webhook_token(str(arg)) if isinstance(arg, (str, httpx.URL)) else arg
-                for arg in record.args
-            )
-        return True
-
-
-logging.getLogger("httpx").addFilter(_NoWebhookTokens())
 
 
 def _client() -> httpx.Client:

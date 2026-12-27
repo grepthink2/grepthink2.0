@@ -48,7 +48,7 @@ from typing import Any
 from postgrest.types import ReturnMethod
 
 from app.assignments import deadlines
-from app.config import settings
+from app.chat import providers
 from app.core.db import fan_out
 from app.discord import api
 from app.discord.controller import TOGGLE_COLUMNS, mark_broken
@@ -339,7 +339,7 @@ def _checked(
     """``(send, skip, connections)``: the rows that are still true, the others each with why,
     and the teams' connections by project id. One wave: the connections, and a read per table
     that has rows."""
-    if not settings.DISCORD_REMINDERS:
+    if not providers.sending("discord"):
         return [], [(row, "reminders_off") for row in rows], {}
     if not rows:
         return [], [], {}

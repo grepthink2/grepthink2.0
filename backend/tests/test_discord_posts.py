@@ -10,7 +10,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 import httpx
 import pytest
@@ -61,7 +61,7 @@ def deadline_post(project_id: str = P1, **columns) -> dict:
 def _settings(monkeypatch):
     monkeypatch.setattr(settings, "DISCORD_CLIENT_ID", "client-123")
     monkeypatch.setattr(settings, "DISCORD_CLIENT_SECRET", "client-secret-456")
-    monkeypatch.setattr(settings, "DISCORD_REMINDERS", True)
+    monkeypatch.setattr(settings, "CHAT_REMINDERS", frozenset({"discord"}))
     monkeypatch.setattr(outbox, "_monotonic", lambda: 1000.0)
 
 
@@ -129,166 +129,6 @@ def _deliver(db, *, max_posts: int = 10, stop_at: float = 2000.0, now: datetime 
 
 def _content(request: httpx.Request) -> str:
     return json.loads(request.content)["content"]
-
-
-# -------------------------------------------------------------- escape ----
-
-
-def test_escape_makes_markdown_and_mentions_literal():
-    assert (
-        posts.escape("**@everyone** [x](http://e.vil)")
-        == r"\*\*@everyone\*\* \[x\]\(http://e.vil\)"
-    )
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("_under_ ~strike~ `code` ||spoiler||", r"\_under\_ \~strike\~ \`code\` \|\|spoiler\|\|"),
-        ("<@123> <@&456> <#789> <t:1:R>", r"\<@123\> \<@&456\> \<\#789\> \<t:1:R\>"),
-        ("# heading > quote", r"\# heading \> quote"),
-        ("back\\slash", "back\\\\slash"),
-        ("Sprint 3 planning", "Sprint 3 planning"),
-        ("", ""),
-        (None, ""),
-        (5, "5"),
-    ],
-)
-def test_escape_leaves_no_markup_standing(text, expected):
-    assert posts.escape(text) == expected
-
-
-def test_escape_cuts_long_text_and_joins_lines():
-    assert posts.escape("a\nb\r\n\tc   d") == "a b c d"
-    cut = posts.escape("x" * 2000)
-    assert len(cut) == 100
-    assert cut.startswith("x" * 99)
-    assert len(posts.escape("x" * 100)) == 100
-    assert posts.escape("abcdef", limit=4) == "abc…"
-    # The cut counts what a reader sees, and never splits an escape.
-    stars = posts.escape("*" * 2000)
-    assert stars == "\\*" * 99 + "…"
-
-
-def test_escape_drops_invisible_characters():
-    zero_width, right_to_left, bell = chr(0x200B), chr(0x202E), chr(0x07)
-
-    assert posts.escape(f"Stand{zero_width}up{right_to_left}{bell}") == "Standup"
-
-
-# --------------------------------------------------------------- lines ----
-
-
-def test_the_hour_line_has_the_title_both_times_the_room_and_both_links():
-    assert posts.line("ta_meeting", post_payload()) == (
-        f"**TA meeting** <t:{START_UNIX}:R> · <t:{START_UNIX}:t> · E2-506"
-        f" · [Join on Zoom]({ZOOM}) · [Open in GrepThink]({APP}/app/projects/{P1})"
-    )
-
-
-def test_hour_line_has_zoom_only_for_a_real_link():
-    without = (
-        f"**TA meeting** <t:{START_UNIX}:R> · <t:{START_UNIX}:t> · E2-506"
-        f" · [Open in GrepThink]({APP}/app/projects/{P1})"
-    )
-    for stored in (
-        "zoom room 5",
-        "ucsc.zoom.us/j/1",
-        "javascript:alert(1)",
-        "https://a b.org",
-        "https://example.org/a)b",
-        "https://example.org/(a",
-        "https://example.org/<a>",
-        "",
-        None,
-        5,
-    ):
-        assert posts.line("ta_meeting", post_payload(zoom_url=stored)) == without, stored
-
-
-def test_a_link_too_long_for_a_line_is_left_off():
-    long_link = "https://ucsc.zoom.us/j/" + "9" * (1968 - len("https://ucsc.zoom.us/j/"))
-    assert len(long_link) == 1968
-    at_the_limit = "https://ucsc.zoom.us/j/" + "9" * (
-        posts.MAX_LINK_LENGTH - len("https://ucsc.zoom.us/j/")
-    )
-
-    assert posts.MAX_LINK_LENGTH == 500
-    assert "Join on Zoom" not in posts.line("ta_meeting", post_payload(zoom_url=long_link))
-    assert "Join on Zoom" not in posts.line("ta_meeting", post_payload(zoom_url=at_the_limit + "9"))
-    assert f"[Join on Zoom]({at_the_limit})" in posts.line(
-        "ta_meeting", post_payload(zoom_url=at_the_limit)
-    )
-    assert "Open in GrepThink" in posts.line("ta_meeting", post_payload(zoom_url=long_link))
-
-
-def test_a_line_without_a_room_has_none():
-    assert posts.line(
-        "meeting", post_payload(title="Sprint planning", location=None, zoom_url=None)
-    ) == (
-        f"**Sprint planning** <t:{START_UNIX}:R> · <t:{START_UNIX}:t>"
-        f" · [Open in GrepThink]({APP}/app/projects/{P1})"
-    )
-
-
-def test_a_typed_title_and_room_are_plain_text_whatever_they_hold():
-    text = posts.line(
-        "meeting",
-        post_payload(
-            title="@everyone **free pizza** [here](https://e.vil)", location="<@&1> `x`\nroom"
-        ),
-    )
-
-    assert text.startswith(r"**@everyone \*\*free pizza\*\* \[here\]\(https://e.vil\)** <t:")
-    assert r"· \<@&1\> \`x\` room ·" in text
-    assert "\n" not in text
-
-
-def test_the_day_before_line_gives_the_reviews_full_time():
-    payload = post_payload(which="day", title="Final review", location=None)
-
-    assert posts.line("final_review", payload) == (
-        f"**Final review** <t:{START_UNIX}:F> · [Join on Zoom]({ZOOM})"
-        f" · [Open in GrepThink]({APP}/app/projects/{P1})"
-    )
-
-
-def test_deadline_line_shows_one_minute_before_closing():
-    closes = int(datetime(2026, 11, 14, 8, tzinfo=UTC).timestamp()) - 60
-
-    assert posts.line("deadline", deadline_post()["payload"]) == (
-        f"**TSR 4** closes <t:{closes}:R> · <t:{closes}:t>"
-        f" · [Open in GrepThink]({APP}/app/assignments/{TSR})"
-    )
-
-
-@pytest.mark.parametrize(("edge", "words"), [("start", "starts today"), ("end", "ends today")])
-def test_the_sprint_line(edge, words):
-    payload = {"name": "Sprint *4*", "edge": edge, "link": f"{APP}/app/projects/{P1}/board"}
-
-    assert posts.line("sprint", payload) == (
-        rf"**Sprint \*4\*** {words} · [Open the board]({APP}/app/projects/{P1}/board)"
-    )
-
-
-@pytest.mark.parametrize(
-    ("kind", "payload"),
-    [
-        ("ta_meeting", {}),
-        ("ta_meeting", {"which": "hour", "title": "TA meeting", "starts_at": "soon"}),
-        ("deadline", {"title": "TSR 4"}),
-        ("sprint", {"name": "Sprint 4", "edge": "middle"}),
-        ("office_hours", post_payload()),
-    ],
-)
-def test_a_payload_that_cannot_be_shown_has_no_line(kind, payload):
-    assert posts.line(kind, payload) == ""
-
-
-def test_no_line_names_a_person_or_carries_more_than_the_payload_shows():
-    text = posts.line("ta_meeting", post_payload(host="Tara Lee", note="Bring the backlog"))
-
-    assert "Tara" not in text and "backlog" not in text
 
 
 # --------------------------------------------------------------- claim ----
@@ -545,7 +385,7 @@ def test_the_same_instant_written_another_way_still_stands(db):
 
 
 def test_with_the_setting_off_everything_is_skipped_and_nothing_read(db, monkeypatch):
-    monkeypatch.setattr(settings, "DISCORD_REMINDERS", False)
+    monkeypatch.setattr(settings, "CHAT_REMINDERS", frozenset())
     rows = _queue(db, post(), deadline_post())
 
     send, skip = posts.still_true(db, rows, NOW)

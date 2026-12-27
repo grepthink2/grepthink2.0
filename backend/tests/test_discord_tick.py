@@ -24,7 +24,7 @@ def _settings(monkeypatch):
     for name, value in {
         "DISCORD_CLIENT_ID": "client-123",
         "DISCORD_CLIENT_SECRET": "client-secret-456",
-        "DISCORD_REMINDERS": True,
+        "CHAT_REMINDERS": frozenset({"discord"}),
         "FRONTEND_URL": "https://app.example.org",
         "EMAIL_DEADLINE_REMINDERS": False,
         "EMAIL_MESSAGE_DIGESTS": False,
@@ -310,7 +310,7 @@ def test_the_tick_never_outlasts_the_dispatch_run(db, clock, discord, monkeypatc
 @pytest.mark.parametrize(
     "off",
     [
-        {"DISCORD_REMINDERS": False},
+        {"CHAT_REMINDERS": frozenset()},
         {"DISCORD_CLIENT_ID": ""},
         {"DISCORD_CLIENT_SECRET": ""},
     ],
@@ -453,7 +453,7 @@ def test_a_slow_discord_cannot_take_the_email_budget(db, clock, discord, monkeyp
 
 
 def test_with_discord_off_a_dispatch_run_reads_nothing_of_it(db, clock, monkeypatch):
-    monkeypatch.setattr(settings, "DISCORD_REMINDERS", False)
+    monkeypatch.setattr(settings, "CHAT_REMINDERS", frozenset())
 
     counts = _dispatch()
 

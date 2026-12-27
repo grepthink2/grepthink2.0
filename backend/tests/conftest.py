@@ -50,7 +50,7 @@ os.environ["EMAIL_MESSAGE_DIGESTS"] = ""
 os.environ["DISCORD_CLIENT_ID"] = ""
 os.environ["DISCORD_CLIENT_SECRET"] = ""
 os.environ["DISCORD_STATE_SECRET"] = ""
-os.environ["DISCORD_REMINDERS"] = ""
+os.environ["CHAT_REMINDERS"] = ""
 
 import jwt  # noqa: E402
 import pytest  # noqa: E402

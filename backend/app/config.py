@@ -43,6 +43,11 @@ def _parse_emails(raw: str | None) -> frozenset[str]:
     return frozenset(e.strip().lower() for e in (raw or "").split(",") if e.strip())
 
 
+def _parse_names(raw: str | None) -> frozenset[str]:
+    """Comma-separated names, lower-cased; blank → empty."""
+    return frozenset(n.strip().lower() for n in (raw or "").split(",") if n.strip())
+
+
 # Default allowlist covers local dev on Vite's default port plus the
 # FastAPI dev server (used when hitting the backend directly via nginx).
 _DEFAULT_DEV_ORIGINS = [
@@ -182,16 +187,16 @@ class Settings:
     EMAIL_DEADLINE_REMINDERS: bool = _on_or_off("EMAIL_DEADLINE_REMINDERS", default=False)
     EMAIL_MESSAGE_DIGESTS: bool = _on_or_off("EMAIL_MESSAGE_DIGESTS", default=False)
 
-    # Discord for teams (app/discord). The client id and secret are the Discord application's:
-    # with either unset the feature is off (no card on the team's page, the routes answer 404).
-    # DISCORD_STATE_SECRET signs the install's `state`; unset, a key derived from
-    # SUPABASE_JWT_SECRET is used. DISCORD_REMINDERS turns the reminder posts on: off (the
-    # default), the dispatch tick plans and posts none and skips any still queued; a person's own
-    # "Send a test message" works either way.
+    # Team chat (app/chat). CHAT_REMINDERS names the services whose reminders are posted, separated
+    # by commas ("discord"): for one it leaves out (the default leaves out all), the dispatch tick
+    # plans and posts nothing; a person's own "Send a test message" works either way.
+    CHAT_REMINDERS: frozenset[str] = _parse_names(os.environ.get("CHAT_REMINDERS"))
+    # The Discord application's client id and secret: with either unset there is no Discord (no
+    # line for it on the team's page, and its routes answer 404). DISCORD_STATE_SECRET signs the
+    # install's `state`; unset, a key derived from SUPABASE_JWT_SECRET is used.
     DISCORD_CLIENT_ID: str = os.environ.get("DISCORD_CLIENT_ID", "").strip()
     DISCORD_CLIENT_SECRET: str = os.environ.get("DISCORD_CLIENT_SECRET", "").strip()
     DISCORD_STATE_SECRET: str = os.environ.get("DISCORD_STATE_SECRET", "").strip()
-    DISCORD_REMINDERS: bool = _on_or_off("DISCORD_REMINDERS", default=False)
 
     # Public URL of this API (https://api.example.com), for the one-click unsubscribe link in
     # the List-Unsubscribe header. Unset: emails carry only the frontend unsubscribe page link.

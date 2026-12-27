@@ -70,7 +70,7 @@ def _settings(monkeypatch):
     monkeypatch.setattr(settings, "DISCORD_CLIENT_ID", "client-123")
     monkeypatch.setattr(settings, "DISCORD_CLIENT_SECRET", "client-secret-456")
     monkeypatch.setattr(settings, "DISCORD_STATE_SECRET", "a-state-secret-for-tests")
-    monkeypatch.setattr(settings, "DISCORD_REMINDERS", False)
+    monkeypatch.setattr(settings, "CHAT_REMINDERS", frozenset())
     monkeypatch.setattr(settings, "FRONTEND_URL", "https://app.example.org")
     monkeypatch.setattr("app.assignments.deadlines.now_utc", lambda: NOW)
     limiter.reset()
@@ -204,7 +204,7 @@ def test_a_team_that_is_not_connected(client: TestClient, db):
 
 
 def test_a_connected_team_and_never_its_token(client: TestClient, db, monkeypatch):
-    monkeypatch.setattr(settings, "DISCORD_REMINDERS", True)
+    monkeypatch.setattr(settings, "CHAT_REMINDERS", frozenset({"discord"}))
     db.rows("discord_connections").append(connection(remind_sprints=False))
 
     response = client.get(f"/api/projects/{P1}/discord", headers=header_for(sub=MEMBER))
@@ -664,7 +664,7 @@ def test_the_test_message_posts_whatever_the_reminders_setting_says(
     client: TestClient, db, discord
 ):
     db.rows("discord_connections").append(connection())
-    assert settings.DISCORD_REMINDERS is False
+    assert frozenset() == settings.CHAT_REMINDERS
 
     response = client.post(f"/api/projects/{P1}/discord/test", headers=header_for(sub=MEMBER))
 

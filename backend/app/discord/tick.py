@@ -4,7 +4,7 @@
 its counts to the tick's answer. The steps run whatever the email producers do, and nothing that
 goes wrong here stops email.
 
-* Nothing at all while the Discord application is not set or ``DISCORD_REMINDERS`` is off: no
+* Nothing at all while the Discord application is not set or ``CHAT_REMINDERS`` does not name Discord: no
   read, and rows still queued stay where they are until their window passes.
 * Deliver first (``posts.deliver_due``), every tick, at most ``TICK_POSTS`` messages and within
   half of ``TICK_SECONDS``: what is already queued goes out before anything new is looked for.
@@ -22,7 +22,7 @@ from __future__ import annotations
 import logging
 
 from app.assignments import deadlines
-from app.config import settings
+from app.chat import providers
 from app.core.errors import DatabaseUnavailableError
 from app.discord import api, posts, reminders
 from app.outbox import controller as outbox
@@ -63,7 +63,7 @@ def run(client, tick_deadline: float) -> dict[str, int]:
     queued (inserted, or put back after a skip) and the messages posted. ``tick_deadline`` is the
     dispatch run's, on the ``outbox._monotonic`` clock. Never raises."""
     counts = {"discord_planned": 0, "discord_posted": 0}
-    if not api.configured() or not settings.DISCORD_REMINDERS:
+    if not api.configured() or not providers.sending("discord"):
         return counts
     start = outbox._monotonic()
     deliver_by = min(tick_deadline, start + TICK_SECONDS / 2)

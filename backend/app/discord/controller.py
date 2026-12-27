@@ -28,7 +28,7 @@ from fastapi import HTTPException
 from postgrest.types import ReturnMethod
 
 from app.assignments import deadlines
-from app.config import settings
+from app.chat import providers
 from app.core import authz, events
 from app.core.db import fan_out, get_client
 from app.core.errors import DatabaseConflictError
@@ -140,7 +140,7 @@ def _payload(project_id, row: dict | None) -> dict:
             "project_id": str(project_id),
             "connected": False,
             "state": None,
-            "sending": bool(settings.DISCORD_REMINDERS),
+            "sending": providers.sending("discord"),
             "channel_url": None,
             "connected_at": None,
             "toggles": dict.fromkeys(TOGGLE_COLUMNS, True),
@@ -149,7 +149,7 @@ def _payload(project_id, row: dict | None) -> dict:
         "project_id": str(project_id),
         "connected": True,
         "state": row.get("state") or "active",
-        "sending": bool(settings.DISCORD_REMINDERS),
+        "sending": providers.sending("discord"),
         # A webhook gives no channel name, so the page links to the channel instead.
         "channel_url": f"https://discord.com/channels/{row['guild_id']}/{row['channel_id']}",
         "connected_at": row.get("created_at"),
@@ -166,7 +166,7 @@ def get_connection(project_id: UUID | str, user_id: str) -> dict:
 
     Who can call: a member of the team.
     Returns: ``{project_id, connected, state, sending, channel_url, connected_at, toggles}``;
-    ``sending`` is whether ``DISCORD_REMINDERS`` is on.
+    ``sending`` is whether ``CHAT_REMINDERS`` names Discord.
     Raises: 404 (feature off, or no such team), 403 (not on the team).
     """
     _require_configured()
@@ -372,7 +372,7 @@ def mark_broken(client, project_id: str, now: datetime) -> None:
 
 def send_test(project_id: UUID | str, user_id: str) -> dict:
     """Post the test message to the team's channel. It is the person's own click, so it posts
-    whether or not ``DISCORD_REMINDERS`` is on.
+    whether or not ``CHAT_REMINDERS`` names Discord.
 
     Who can call: a member of the team.
     Returns: ``{"sent": true}``.
