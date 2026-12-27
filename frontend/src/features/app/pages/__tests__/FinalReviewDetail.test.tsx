@@ -530,6 +530,105 @@ describe('FinalReviewDetail: the worksheet', () => {
     );
     expect(api.saveFinalReviewScores).not.toHaveBeenCalled();
   });
+
+  /** Someone else's save of the worksheet. */
+  const othersSave = (content: Record<string, unknown>) => {
+    stored.notes = { content, template_version: 1 };
+  };
+  const worksheet = (content: Record<string, unknown>) => ({ notes: { content, template_version: 1 } });
+
+  it('keeps what someone else wrote in other fields since the page loaded', async () => {
+    const user = await open(worksheet({ demo: 'Login failed twice', code_review: 'To do' }));
+    await user.type(box('Closing comments'), 'Strong demo');
+    await user.clear(box('Demo walkthrough'));
+    othersSave({ demo: 'Login failed twice', code_review: 'Small modules', testing: 'Unit tests only' });
+    await user.click(button('Save notes'));
+
+    expect(await screen.findByText('Notes saved')).toBeInTheDocument();
+    expect(api.saveFinalReviewNotes).toHaveBeenCalledExactlyOnceWith(
+      'proj-1',
+      { code_review: 'Small modules', testing: 'Unit tests only', comments: 'Strong demo' },
+      1,
+    );
+    expect(box('Code review')).toHaveValue('Small modules');
+  });
+
+  it("keeps someone else's contribution for another student, and a former member's", async () => {
+    const user = await open(worksheet({ member_contributions: { ann: 'The API', cy: 'The first logo' } }));
+    await fill(user, box('Ann Lee'), 'The parser');
+    othersSave({ member_contributions: { ann: 'The API', bo: 'The UI', cy: 'The first logo' } });
+    await user.click(button('Save notes'));
+
+    expect(await screen.findByText('Notes saved')).toBeInTheDocument();
+    expect(api.saveFinalReviewNotes).toHaveBeenCalledExactlyOnceWith(
+      'proj-1',
+      { member_contributions: { ann: 'The parser', bo: 'The UI', cy: 'The first logo' } },
+      1,
+    );
+  });
+
+  it("removes a student's emptied contribution", async () => {
+    const user = await open(worksheet({ demo: 'Login failed twice', member_contributions: { bo: 'The UI' } }));
+    await user.clear(box('Bo Ng'));
+    await user.click(button('Save notes'));
+
+    expect(await screen.findByText('Notes saved')).toBeInTheDocument();
+    expect(api.saveFinalReviewNotes).toHaveBeenCalledExactlyOnceWith('proj-1', { demo: 'Login failed twice' }, 1);
+  });
+
+  it("keeps someone else's text through Save all, also when the first try fails", async () => {
+    const user = await open(worksheet({ code_review: 'To do' }));
+    vi.mocked(api.saveFinalReviewNotes).mockRejectedValueOnce(new Error('Failed to save notes'));
+    await fill(user, score('Instructor overall for Ann Lee'), '4');
+    await user.type(box('Closing comments'), 'Strong demo');
+    othersSave({ code_review: 'Small modules' });
+    await user.click(button('Save all'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to save notes');
+    await user.click(await screen.findByRole('button', { name: 'Save notes' }));
+
+    expect(await screen.findByText('Notes saved')).toBeInTheDocument();
+    const whole = ['proj-1', { code_review: 'Small modules', comments: 'Strong demo' }, 1];
+    expect(vi.mocked(api.saveFinalReviewNotes).mock.calls).toEqual([whole, whole]);
+  });
+
+  it.each([
+    ['Save notes', false],
+    ['Save all', true],
+  ])('sends no notes, and keeps them, when %s cannot read the review first', async (name, withScore) => {
+    const user = await open();
+    if (withScore) await fill(user, score('Instructor overall for Ann Lee'), '4');
+    await user.type(box('Closing comments'), 'Strong demo');
+    vi.mocked(api.getFinalReviewDetail).mockRejectedValueOnce(new Error('Failed to fetch final-review detail'));
+    await user.click(button(name));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to fetch final-review detail');
+    await waitFor(() => expect(button('Save notes')).toBeEnabled());
+    expect(api.saveFinalReviewNotes).not.toHaveBeenCalled();
+    expect(box('Closing comments')).toHaveValue('Strong demo');
+    expect(sentScores()).toEqual(withScore ? [['instructor', [{ student_id: 'ann', overall: 4, notes: null }]]] : []);
+  });
+
+  it('compares with what was saved when reading it back fails', async () => {
+    const user = await open(worksheet({ demo: 'Login failed twice' }));
+    await fill(user, box('Demo walkthrough'), 'All of it worked');
+    othersSave({ demo: 'Login failed twice', code_review: 'Small modules' });
+    vi.mocked(api.getFinalReviewDetail)
+      .mockResolvedValueOnce(structuredClone(stored))
+      .mockRejectedValueOnce(new Error('Failed to fetch final-review detail'));
+    await user.click(button('Save notes'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to fetch final-review detail');
+    expect(box('Code review')).toHaveValue('Small modules');
+    expect(screen.queryByRole('button', { name: 'Save notes' })).toBeNull();
+
+    await fill(user, box('Demo walkthrough'), 'Login failed twice');
+    await user.click(button('Save notes'));
+    expect(await screen.findByText('Notes saved')).toBeInTheDocument();
+    expect(api.saveFinalReviewNotes).toHaveBeenLastCalledWith(
+      'proj-1',
+      { demo: 'Login failed twice', code_review: 'Small modules' },
+      1,
+    );
+  });
 });
 
 describe('FinalReviewDetail: a load that fails', () => {

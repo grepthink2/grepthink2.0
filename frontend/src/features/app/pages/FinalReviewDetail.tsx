@@ -491,22 +491,42 @@ const FinalReviewDetail: React.FC = () => {
     }
   };
 
-  const buildNotesContent = (): Record<string, unknown> => {
-    const content: Record<string, unknown> = { ...(detail?.notes?.content ?? {}) };
-    for (const section of FINAL_REVIEW_SECTIONS) {
-      for (const f of section.fields) {
-        const v = (notesDraft[f.key] ?? '').trim();
-        if (v) content[f.key] = v; else delete content[f.key];
+  /** The worksheet as saved now, with only this person's changes on top: a text that differs from the
+   * one the page loaded. An emptied one is removed; the rest, keys unknown here included, stays. */
+  const buildNotesContent = (current: Record<string, unknown>): Record<string, unknown> => {
+    const merge = (
+      into: Record<string, unknown>, loaded: Record<string, unknown>, drafts: Record<string, string>,
+    ) => {
+      for (const [key, draft] of Object.entries(drafts)) {
+        const text = draft.trim();
+        const before = loaded[key];
+        if (text === (typeof before === 'string' ? before.trim() : '')) continue;
+        if (text) into[key] = text; else delete into[key];
       }
-    }
-    const contributions: Record<string, string> = {};
-    for (const [sid, text] of Object.entries(memberDraft)) {
-      const v = text.trim();
-      if (v) contributions[sid] = v;
-    }
+      return into;
+    };
+    const contributionsOf = (content: Record<string, unknown>) =>
+      (content[MEMBER_CONTRIBUTIONS_KEY] ?? {}) as Record<string, unknown>;
+
+    const loaded = detail?.notes?.content ?? {};
+    const content = merge({ ...current }, loaded, notesDraft);
+    const contributions = merge({ ...contributionsOf(current) }, contributionsOf(loaded), memberDraft);
     if (Object.keys(contributions).length) content[MEMBER_CONTRIBUTIONS_KEY] = contributions;
     else delete content[MEMBER_CONTRIBUTIONS_KEY];
     return content;
+  };
+
+  /** Sends the worksheet, which the API replaces whole, over a fresh read of it. Someone else's save
+   * between the read and ours is still lost; only the API could close that gap. */
+  const saveNotes = async () => {
+    if (!detail || !projectId) return;
+    const current = await api.getFinalReviewDetail(projectId);
+    const { notes } = await api.saveFinalReviewNotes(
+      projectId, buildNotesContent(current.notes?.content ?? {}), FINAL_REVIEW_TEMPLATE_VERSION,
+    );
+    // Reading it back can fail, and the next save compares with what the server has.
+    setDetail((prev) => prev && { ...prev, notes });
+    seedNoteDrafts({ ...detail, notes });
   };
 
   const handleSaveScores = async () => {
@@ -535,7 +555,7 @@ const FinalReviewDetail: React.FC = () => {
     setActionError(null);
     setSaving(true);
     try {
-      await api.saveFinalReviewNotes(projectId, buildNotesContent(), FINAL_REVIEW_TEMPLATE_VERSION);
+      await saveNotes();
       await loadNotes();
       setSavedFlash('Notes saved');
     } catch (err) {
@@ -560,7 +580,7 @@ const FinalReviewDetail: React.FC = () => {
         await runScoreJobs(jobs);
         scoresSaved = true;
       }
-      await api.saveFinalReviewNotes(projectId, buildNotesContent(), FINAL_REVIEW_TEMPLATE_VERSION);
+      await saveNotes();
       if (scoresSaved) {
         await loadDetail();
         setSavedFlash('All changes saved');
@@ -583,7 +603,8 @@ const FinalReviewDetail: React.FC = () => {
         // discarding whatever the user had drafted there.
         try {
           const d = await api.getFinalReviewDetail(projectId);
-          setDetail(d);
+          // The typed notes are still compared with the ones they were typed over.
+          setDetail((prev) => ({ ...d, notes: prev?.notes ?? null }));
           seedScoreDrafts(d);
         } catch {
           // Best-effort resync only — scores are already saved server-side
