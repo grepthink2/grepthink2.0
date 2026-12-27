@@ -57,6 +57,22 @@ const parseScore = (raw: string): number | null => {
   return Math.round(n * 10) / 10;
 };
 
+/** Whether a typed score is the saved one, once both are read the same way ("3.0" is 3). */
+const sameScore = (raw: string, saved: number | null | undefined): boolean =>
+  parseScore(raw) === parseScore(num(saved));
+
+/** The review with one role's saved entries in place; a cleared entry's row is gone, as on the server. */
+const withSavedEntries = (
+  d: ApiFinalReviewDetail, role: FinalReviewScoreRole, entries: FinalReviewScoreEntry[],
+): ApiFinalReviewDetail => {
+  const sent = new Set(entries.map((e) => e.student_id));
+  const rows = entries
+    .map(({ student_id, product = null, team = null, scrum = null, overall = null, notes = null }) =>
+      ({ student_id, role, product, team, scrum, overall, notes }))
+    .filter((row) => row.product != null || row.overall != null);
+  return { ...d, scores: [...d.scores.filter((s) => s.role !== role || !sent.has(s.student_id)), ...rows] };
+};
+
 const Avatar: React.FC<{ name: string; email?: string | null }> = ({ name, email }) => (
   <span className="fr-avatar" aria-hidden="true">{getInitials(name || '', email || '')}</span>
 );
@@ -375,7 +391,9 @@ const FinalReviewDetail: React.FC = () => {
 
   /** Builds the score-save jobs from current drafts. Returns null (and sets
    * actionError) on a validation failure; otherwise an array — possibly
-   * empty — of per-role upserts. Blanking a previously-saved Meeting TA triple
+   * empty — of per-role upserts. A row equal to the saved one is left out:
+   * others score this team at the same time, and sending it would undo what
+   * they saved since this page loaded. Blanking a previously-saved Meeting TA triple
    * or overall sends explicit nulls so the backend clears that row instead
    * of silently keeping the old value — UNLESS that would also drop a
    * non-empty note (clearBlockedByNote), in which case the student is left
@@ -414,6 +432,10 @@ const FinalReviewDetail: React.FC = () => {
           setActionError(`Scores for ${nameOf(m.user_id)} must be between 1.0 and 5.0.`);
           return null;
         }
+        const saved = savedRow('home', m.user_id);
+        const unchanged = sameScore(d.product, saved?.product) && sameScore(d.team, saved?.team)
+          && sameScore(d.scrum, saved?.scrum) && d.notes.trim() === (saved?.notes ?? '').trim();
+        if (unchanged) continue;
         entries.push({ student_id: m.user_id, product, team, scrum, notes: d.notes.trim() || null });
       }
       if (entries.length) jobs.push({ role: 'home', entries });
@@ -426,8 +448,8 @@ const FinalReviewDetail: React.FC = () => {
       for (const m of detail.members) {
         const d = draft[m.user_id];
         if (!d) continue;
+        const saved = savedRow(role, m.user_id);
         if (d.overall.trim() === '') {
-          const saved = savedRow(role, m.user_id);
           if (saved?.overall != null && d.notes.trim() === '') {
             entries.push({ student_id: m.user_id, overall: null, notes: null });
           }
@@ -438,6 +460,7 @@ const FinalReviewDetail: React.FC = () => {
           setActionError(`Overall for ${nameOf(m.user_id)} must be between 1.0 and 5.0.`);
           return null;
         }
+        if (sameScore(d.overall, saved?.overall) && d.notes.trim() === (saved?.notes ?? '').trim()) continue;
         entries.push({ student_id: m.user_id, overall, notes: d.notes.trim() || null });
       }
       if (entries.length) jobs.push({ role, entries });
@@ -449,6 +472,8 @@ const FinalReviewDetail: React.FC = () => {
   const runScoreJobs = async (jobs: { role: FinalReviewScoreRole; entries: FinalReviewScoreEntry[] }[]) => {
     for (const job of jobs) {
       await api.saveFinalReviewScores(projectId!, job.role, job.entries);
+      // A later step can fail, and the next save compares with what the server has.
+      setDetail((prev) => prev && withSavedEntries(prev, job.role, job.entries));
     }
   };
 
@@ -476,7 +501,7 @@ const FinalReviewDetail: React.FC = () => {
     const jobs = buildScoreJobs();
     if (jobs === null) return;
     if (!jobs.length) {
-      setActionError('Nothing to save yet — enter at least one score.');
+      setActionError('Nothing to save yet — no score has changed.');
       return;
     }
     setSaving(true);
@@ -531,7 +556,7 @@ const FinalReviewDetail: React.FC = () => {
         // instead of implying the score edits were part of "All changes
         // saved" when nothing scores-related was ever persisted.
         setSavedFlash('Notes saved');
-        setActionError('Scores: nothing to save yet — enter at least one score.');
+        setActionError('Scores: nothing to save yet — no score has changed.');
       }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to save changes');
