@@ -258,16 +258,6 @@ describe('FinalReviewDetail: saving the notes leaves the scores being typed', ()
     expect(await screen.findByText('Notes saved')).toBeInTheDocument();
     expect(score('Set all instructor overall')).toHaveValue(4.5);
   });
-
-  it('keeps a note on a student without a score when Save all has no score to send', async () => {
-    const user = await open({ viewer_role: 'review', scores: withoutAnn().filter((s) => s.student_id !== 'ann') });
-    await user.type(box('Note for Ann Lee'), 'Ask about the tests');
-    await user.type(box('Closing comments'), 'Strong demo');
-    await user.click(button('Save all'));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Scores: nothing to save yet');
-    expect(box('Note for Ann Lee')).toHaveValue('Ask about the tests');
-  });
 });
 
 describe('FinalReviewDetail: who may type what', () => {
@@ -464,6 +454,64 @@ describe('FinalReviewDetail: clearing a saved score', () => {
     expect(
       screen.getByText("A Meeting TA note exists on this row — its scores can't be cleared from here."),
     ).toBeInTheDocument();
+  });
+});
+
+describe('FinalReviewDetail: a note on a student with no score', () => {
+  const bosOnly = () => allScores().filter((s) => s.student_id === 'bo');
+
+  it('holds the scores back, and keeps the note, until the student has a score', async () => {
+    const user = await open({ viewer_role: 'review', scores: bosOnly() });
+    await user.type(box('Note for Ann Lee'), 'Ask about the tests');
+    await fill(user, score('Review overall for Bo Ng'), '4');
+    expect(screen.getByRole('status')).toHaveTextContent('1 student has a note but no score');
+    expect(button('Save scores')).toBeDisabled();
+
+    // The worksheet can still be saved on its own.
+    await user.type(box('Closing comments'), 'Strong demo');
+    expect(screen.queryByRole('button', { name: 'Save all' })).toBeNull();
+    await user.click(button('Save notes'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save notes' })).toBeNull());
+    expect(box('Note for Ann Lee')).toHaveValue('Ask about the tests');
+    expect(api.saveFinalReviewScores).not.toHaveBeenCalled();
+
+    await user.type(score('Review overall for Ann Lee'), '3');
+    await user.click(button('Save scores'));
+    expect(await screen.findByText('Scores saved')).toBeInTheDocument();
+    expect(sentScores()).toEqual([
+      ['review', [
+        { student_id: 'ann', overall: 3, notes: 'Ask about the tests' },
+        { student_id: 'bo', overall: 4, notes: 'Bo wrote the parser' },
+      ]],
+    ]);
+  });
+
+  it('lets the save through once the notes are emptied', async () => {
+    const user = await open({ viewer_role: 'home', scores: [] });
+    await user.type(box('Note for Ann Lee'), 'Late twice');
+    await user.type(box('Note for Bo Ng'), 'Missed a demo');
+    expect(screen.getByRole('status')).toHaveTextContent('2 students have a note but no score');
+    expect(button('Save scores')).toBeDisabled();
+
+    await user.clear(box('Note for Ann Lee'));
+    expect(screen.getByRole('status')).toHaveTextContent('1 student has a note but no score');
+    await fill(user, box('Note for Bo Ng'), ' ');
+    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes');
+    expect(button('Save scores')).toBeEnabled();
+  });
+
+  it("goes by the viewer's own score, and gives a half-typed or cleared row its own reason", async () => {
+    // Ann has both TAs' scores, but none from the instructor.
+    const user = await open({ scores: allScores().filter((s) => s.role !== 'instructor' || s.student_id !== 'ann') });
+    await user.type(box('Note for Ann Lee'), 'Spoke for the team');
+    await user.type(box('Note for Bo Ng'), 'Quiet');
+    await user.clear(score('scrum for Bo Ng'));
+    expect(screen.getByRole('status')).toHaveTextContent(/^1 student incomplete · 1 student has a note but no score$/);
+
+    await user.clear(score('Instructor overall for Bo Ng'));
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^1 student incomplete · 1 student blocked by a note · 1 student has a note but no score$/,
+    );
   });
 });
 

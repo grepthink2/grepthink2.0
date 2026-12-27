@@ -581,15 +581,14 @@ const FinalReviewDetail: React.FC = () => {
         scoresSaved = true;
       }
       await saveNotes();
+      await loadDetail();
       if (scoresSaved) {
-        await loadDetail();
         setSavedFlash('All changes saved');
       } else {
         // scoresDirty was true (that's the only way "Save all" shows at
         // all) but there was nothing meaningful to actually send — say so
         // instead of implying the score edits were part of "All changes
         // saved" when nothing scores-related was ever persisted.
-        await loadNotes();
         setSavedFlash('Notes saved');
         setActionError('Scores: nothing to save yet — no score has changed.');
       }
@@ -695,7 +694,18 @@ const FinalReviewDetail: React.FC = () => {
     detail.members.filter((m) => noteBlockedRoles(m.user_id).length > 0).map((m) => m.user_id),
   );
   const noteBlockedCount = noteBlockedMembers.size;
-  const scoresBlocked = incompleteHomeCount > 0 || noteBlockedCount > 0;
+
+  // The API keeps a note only beside a score, so a note alone holds the save back instead of being
+  // dropped by it. A saved score that was blanked is noteBlockedRoles' case.
+  const noteOnlyCount = detail.members.filter(({ user_id: sid }) => {
+    if (!noteRole || savedRow(noteRole, sid)) return false;
+    const h = homeDraft[sid];
+    const o = (noteRole === 'review' ? reviewDraft : instrDraft)[sid];
+    const typed = noteRole === 'home' ? [h?.product, h?.team, h?.scrum] : [o?.overall];
+    const note = noteRole === 'home' ? h?.notes : o?.notes;
+    return !!note?.trim() && typed.every((v) => !v?.trim());
+  }).length;
+  const scoresBlocked = incompleteHomeCount > 0 || noteBlockedCount > 0 || noteOnlyCount > 0;
 
   const canSaveScores = canEditHome || canEditReview || canEditInstructor;
   const showScoresBtn = scoresDirty && canSaveScores;
@@ -708,6 +718,9 @@ const FinalReviewDetail: React.FC = () => {
   }
   if (noteBlockedCount > 0) {
     blockReasons.push(`${noteBlockedCount} ${noteBlockedCount === 1 ? 'student' : 'students'} blocked by a note`);
+  }
+  if (noteOnlyCount > 0) {
+    blockReasons.push(`${noteOnlyCount} ${noteOnlyCount === 1 ? 'student has' : 'students have'} a note but no score`);
   }
   const savebarMessage = scoresBlocked
     ? blockReasons.join(' · ')
