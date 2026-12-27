@@ -489,7 +489,7 @@ describe('FinalReviewDetail: what a score may be', () => {
   it.each([
     ['scrum for Ann Lee', '6', 'Scores for Ann Lee must be between 1.0 and 5.0.'],
     ['Instructor overall for Bo Ng', '0.9', 'Overall for Bo Ng must be between 1.0 and 5.0.'],
-  ])('sends nothing when %s is %s', async (name, value, message) => {
+  ])('sends nothing when %s is %s, until it is put right', async (name, value, message) => {
     const user = await open();
     // A good score beside the bad one waits too.
     await fill(user, score('Review overall for Ann Lee'), '4');
@@ -499,19 +499,49 @@ describe('FinalReviewDetail: what a score may be', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(api.saveFinalReviewScores).not.toHaveBeenCalled();
     expect(score(name)).toHaveValue(Number(value));
+
+    await fill(user, score(name), '3');
+    await user.click(button('Save scores'));
+    expect(await screen.findByText('Scores saved')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('rounds to a tenth', async () => {
+  it('rounds to a tenth, and takes 1 and 5 themselves', async () => {
     const user = await open();
     await fill(user, score('product for Bo Ng'), '4.26');
     await fill(user, score('Review overall for Ann Lee'), '1.84');
+    await fill(user, score('Instructor overall for Ann Lee'), '1');
+    await fill(user, score('Instructor overall for Bo Ng'), '5');
     await user.click(button('Save scores'));
 
     expect(await screen.findByText('Scores saved')).toBeInTheDocument();
     expect(sentScores()).toEqual([
       ['home', [{ student_id: 'bo', product: 4.3, team: 3.2, scrum: 3.3, notes: null }]],
       ['review', [{ student_id: 'ann', overall: 1.8, notes: null }]],
+      ['instructor', [
+        { student_id: 'ann', overall: 1, notes: null },
+        { student_id: 'bo', overall: 5, notes: null },
+      ]],
     ]);
+  });
+});
+
+describe('FinalReviewDetail: the team averages', () => {
+  it('averages each column over the students who have that score, as saved', async () => {
+    const user = await open({
+      members: [...review().members, { user_id: 'cy', name: 'Cy Young', email: 'cy@ucsc.edu' }],
+      scores: [
+        home('ann', [2.1, 2.2, 2.3]),
+        home('bo', [3.2, 3.4, 3.6]),
+        overall('review', 'ann', 1.5),
+        overall('review', 'bo', 2.4),
+        overall('review', 'cy', 4.8),
+      ],
+    });
+    expect(cells('Team average (saved)').slice(0, 5)).toEqual(['2.7', '2.8', '3.0', '2.9', '–']);
+
+    await fill(user, score('product for Ann Lee'), '5');
+    expect(cells('Team average (saved)')[0]).toBe('2.7');
   });
 });
 
@@ -778,6 +808,27 @@ describe('FinalReviewDetail: the worksheet', () => {
 
     expect(await screen.findByText('Notes saved')).toBeInTheDocument();
     expect(api.saveFinalReviewNotes).toHaveBeenCalledExactlyOnceWith('proj-1', { demo: 'Login failed twice' }, 1);
+  });
+
+  it.each([
+    ['Save notes', false],
+    ['Save all', true],
+  ])('takes no more typing while %s runs', async (name, withScore) => {
+    const user = await open();
+    if (withScore) await fill(user, score('Instructor overall for Ann Lee'), '4');
+    await user.type(box('Closing comments'), 'Strong demo');
+    const saved = deferred<Awaited<ReturnType<typeof api.saveFinalReviewNotes>>>();
+    vi.mocked(api.saveFinalReviewNotes).mockReturnValueOnce(saved.promise);
+    await user.click(button(name));
+
+    // What is typed now would be gone once the page shows what was saved.
+    await waitFor(() => expect(api.saveFinalReviewNotes).toHaveBeenCalledTimes(1));
+    expect(box('Closing comments')).toBeDisabled();
+    expect(box('Ann Lee')).toBeDisabled();
+    saved.resolve({
+      message: 'Notes saved', project_id: 'proj-1', notes: { content: { comments: 'Strong demo' }, template_version: 1 },
+    });
+    await waitFor(() => expect(box('Closing comments')).toBeEnabled());
   });
 
   it("keeps someone else's text through Save all, also when the first try fails", async () => {
