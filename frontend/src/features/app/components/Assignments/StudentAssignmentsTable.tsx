@@ -11,7 +11,9 @@ export type StudentAssignmentAction =
   | 'start'
   | 'edit_submission'
   | 'closed'
-  | 'opens_later';
+  | 'opens_later'
+  | 'join_team'
+  | 'students_only';
 
 /** Discriminator for which form component to render on the detail page. */
 export type AssignmentType = 'tsrs' | 'interest_form' | 'feedback';
@@ -21,9 +23,9 @@ export interface StudentAssignment {
   name: string;
   /** Display string for the table, e.g. "Jan 12, 2026" */
   dueDate: string;
-  /** The deadline instant (the close date, yyyy-MM-dd, from older backends), for sorting. */
+  /** The deadline instant, or the close date (yyyy-MM-dd) of an assignment stored without one, for sorting. */
   dueDateIso: string;
-  /** The deadline instant from the backend; null from older backends. */
+  /** The deadline instant from the backend; null for an assignment stored without one. */
   dueAt?: string | null;
   /** The open date (YYYY-MM-DD) and the late window's end, for the form's window check. */
   openDate?: string;
@@ -65,6 +67,8 @@ const actionLabel: Record<StudentAssignmentAction, string> = {
   edit_submission: 'Edit',
   closed: 'Closed',
   opens_later: 'Opens',
+  join_team: 'Join a team first',
+  students_only: 'Students only',
 };
 
 function formatActionText(assignment: StudentAssignment): string {
@@ -75,7 +79,18 @@ function formatActionText(assignment: StudentAssignment): string {
 }
 
 function isActionDisabled(action: StudentAssignmentAction): boolean {
-  return action === 'closed' || action === 'opens_later';
+  return action !== 'start' && action !== 'edit_submission';
+}
+
+/** Open, but not for this person: the row says why, on phones too. */
+function isActionBlocked(action: StudentAssignmentAction): boolean {
+  return action === 'join_team' || action === 'students_only';
+}
+
+function rowClass(action: StudentAssignmentAction): string {
+  if (!isActionDisabled(action)) return 'student-assignments__row student-assignments__row--opens';
+  if (isActionBlocked(action)) return 'student-assignments__row student-assignments__row--blocked';
+  return 'student-assignments__row';
 }
 
 type AssignmentSortKey = 'name' | 'dueDate' | 'projectName' | 'status';
@@ -131,7 +146,7 @@ const StudentAssignmentsTable: React.FC<StudentAssignmentsTableProps> = ({
                 // shows hover. On phones that button stretches over the card.
                 <tr
                   key={`${assignment.id}-${assignment.projectId ?? ''}`}
-                  className={`student-assignments__row${!isActionDisabled(assignment.action) ? ' student-assignments__row--opens' : ''}`}
+                  className={rowClass(assignment.action)}
                 >
                   <td className="student-assignments__td-name">
                     {isActionDisabled(assignment.action) ? (

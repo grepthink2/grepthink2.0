@@ -1,10 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Link, MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
-  getAssignments: vi.fn(),
-  getMySubmissions: vi.fn(),
   getProjects: vi.fn(),
   getProjectMembers: vi.fn(),
   getIncomingJoinRequests: vi.fn(),
@@ -34,9 +32,12 @@ import StudentHomeDashboard from '../StudentHomeDashboard';
 
 const openJoinClassModal = vi.fn();
 
-function renderDashboard() {
+function renderDashboard(state?: unknown) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/', state }]}>
+      <Link to="/" state={{ openRequests: 'outgoing' }}>
+        Open a declined notice
+      </Link>
       <Routes>
         <Route element={<Outlet context={{ openJoinClassModal }} />}>
           <Route path="/" element={<StudentHomeDashboard />} />
@@ -100,22 +101,6 @@ describe('StudentHomeDashboard layout', () => {
     expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
   });
 
-  it('has no quick-action toolbar', () => {
-    renderDashboard();
-    expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /messages/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /browse/i })).not.toBeInTheDocument();
-  });
-
-  it('has no deadlines card and reads no assignments', async () => {
-    renderDashboard();
-    await waitFor(() => expect(screen.getByText('No pending requests.')).toBeInTheDocument());
-    expect(screen.queryByRole('heading', { name: /deadlines/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(api.getAssignments).not.toHaveBeenCalled();
-    expect(api.getMySubmissions).not.toHaveBeenCalled();
-  });
-
   it('shows each teammate with the kit avatar and no made-up presence dot', async () => {
     api.getProjects.mockResolvedValue({ projects: [{ id: 'p1', name: 'Team One' }] });
     api.getProjectMembers.mockResolvedValue({
@@ -149,6 +134,32 @@ describe('StudentHomeDashboard layout', () => {
       [...container.querySelectorAll(`.student-home__column--${column} h2`)].map((h) => h.textContent);
     expect(headings('main')).toEqual(['Schedule']);
     expect(headings('aside')).toEqual(['Your team', 'Requests']);
+  });
+});
+
+describe('StudentHomeDashboard requests window', () => {
+  const selectedTab = () => screen.getByRole('tab', { selected: true }).textContent;
+
+  it('opens Incoming from its own button after a notification opened Outgoing', async () => {
+    renderDashboard({ openRequests: 'outgoing' });
+    await waitFor(() => expect(screen.getByText('No pending requests.')).toBeInTheDocument());
+    expect(selectedTab()).toBe('Outgoing');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close requests' }));
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'See All' }));
+    expect(selectedTab()).toBe('Incoming');
+    await act(async () => {});
+  });
+
+  it('turns to Outgoing for a notification opened while Incoming is showing', async () => {
+    renderDashboard({ openRequests: 'incoming' });
+    await waitFor(() => expect(screen.getByText('No pending requests.')).toBeInTheDocument());
+    expect(selectedTab()).toBe('Incoming');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Open a declined notice' }));
+    await waitFor(() => expect(selectedTab()).toBe('Outgoing'));
+    await act(async () => {});
   });
 });
 

@@ -118,6 +118,17 @@
     }
   }
 
+  // A row whose hint takes a line of its own, under the field.
+  &__role-row--hint {
+    flex-wrap: wrap;
+    row-gap: var(--gt-space-xs);
+  }
+
+  &__role-hint {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
   &__role-label-wrap {
     display: flex;
     align-items: center;
@@ -159,6 +170,12 @@
     &:focus {
       outline: none;
       border-color: var(--gt-primary);
+    }
+
+    &:disabled {
+      background: var(--gt-surface-sunken);
+      color: var(--gt-text-tertiary);
+      cursor: not-allowed;
     }
   }
 

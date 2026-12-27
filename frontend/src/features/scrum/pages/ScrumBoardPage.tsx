@@ -456,16 +456,15 @@ export default function ScrumBoardPage() {
 
   const sprint = board.sprints.find((s) => s.id === board.sprint_id) ?? null;
   const hasSprint = Boolean(sprint);
-  // A backend older than this client sends no unit fields, and its burnup is in points.
-  const burnupUnit = board.burnup.unit ?? 'points';
-  const unitsAvailable = board.burnup.units_available ?? [burnupUnit];
+  const burnupUnit = board.burnup.unit;
+  const unitsAvailable = board.burnup.units_available;
   // A sprint that draws in either unit offers both. One in hours that can't draw points says why
   // instead; one in hours by the viewer's choice needs no note, as the toggle already says it.
   const offersUnits = unitsAvailable.includes('points') && unitsAvailable.includes('hours');
   // A board that counts hours draws its burnup in hours by default: no note asks for points there.
-  const progressUnit = board.project.progress_unit ?? 'points';
+  const progressUnit = board.project.progress_unit;
   const unitNote = progressUnit === 'points' && burnupUnit === 'hours' && !unitsAvailable.includes('points')
-    ? hoursNote(board.burnup.tasks_without_points ?? 0)
+    ? hoursNote(board.burnup.tasks_without_points)
     : null;
   // Only the class's instructor sets the sprint schedule. Staff access also covers the class's TAs
   // and the team's meeting TA, so the instructor's role in the class is needed as well.
@@ -502,7 +501,7 @@ export default function ScrumBoardPage() {
             />
           )}
           {canWrite && (
-            <ConnectAssistant ref={connectRef} pulse={MOVE_IN_NUDGE_ON && Boolean(board.connector_ready)} />
+            <ConnectAssistant ref={connectRef} pulse={MOVE_IN_NUDGE_ON && board.connector_ready} />
           )}
           <button
             type="button"
@@ -700,7 +699,7 @@ export default function ScrumBoardPage() {
           onCommentError={(m) => push('error', m)}
           onCommentPosted={refresh}
           sprints={board.sprints}
-          taskIndex={board.task_index ?? []}
+          taskIndex={board.task_index}
           onOpenRef={openTaskRef}
           // Staff see both lists and change neither.
           onAddDependency={canWrite ? (id) => addDependency(openTaskPair.task.id, id) : undefined}
@@ -719,7 +718,7 @@ export default function ScrumBoardPage() {
           onBack={() => backToStory(addTaskStory.id)}
           onCreate={(body) => handleCreateTask(addTaskStory.id, body)}
           sprints={board.sprints}
-          taskIndex={board.task_index ?? []}
+          taskIndex={board.task_index}
           onOpenRef={openTaskRef}
         />
       )}

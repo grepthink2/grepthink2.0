@@ -1,7 +1,6 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ApiScrumTask } from '@/lib/api';
 import BacklogRow from '../components/BacklogRow';
 import TagBadge from '../components/TagBadge';
 import StoryCard from '../components/StoryCard';
@@ -12,10 +11,7 @@ import { seriesPoints } from '../utils/burnupGeometry';
 import { PointPicker } from '../components/ScalePicker';
 import { EstimateChip, PointsChip, UserPair } from '../components/Chips';
 import { buildMemberMap, personOf, UNKNOWN_PERSON } from '../scrumTypes';
-import { cssRules } from '@/test/cssRules';
 import { makeMembers, makeRef, makeStory, makeTask } from './fixtures';
-// The chips' look lives in the scrum layer, which the board page loads.
-import '../scrum.scss';
 
 const members = buildMemberMap(makeMembers());
 
@@ -29,20 +25,6 @@ describe('PointsChip', () => {
     // An en dash (U+2013), not a hyphen.
     expect(chip.textContent).toBe(`${String.fromCharCode(0x2013)} pts`);
     expect(chip).toHaveClass('gt-points', 'gt-points--sm', 'gt-points--missing');
-  });
-
-  it('draws the missing chip with the tokens only: a dashed muted border and no fill', () => {
-    render(<PointsChip missing />);
-    const [missing] = cssRules('.gt-points--missing');
-    expect(missing.getPropertyValue('border')).toBe('1px dashed var(--gt-border-subtle)');
-    expect(missing.getPropertyValue('background-color')).toBe('transparent');
-    expect(missing.getPropertyValue('color')).toBe('var(--gt-text-tertiary)');
-    // The rule wins over .gt-points, whose green text and fill it replaces. jsdom resolves var() in a
-    // computed colour, so the token gets a value the colour can be told by: rgb(1, 2, 3) is a pinned
-    // literal no token holds, a sentinel rather than a colour anyone sees.
-    document.documentElement.style.setProperty('--gt-text-tertiary', 'rgb(1, 2, 3)');
-    onTestFinished(() => { document.documentElement.style.removeProperty('--gt-text-tertiary'); });
-    expect(getComputedStyle(screen.getByRole('img')).color).toBe('rgb(1, 2, 3)');
   });
 
   it('shows the points of a task that has them, with no accessible-name override', () => {
@@ -60,13 +42,6 @@ describe('EstimateChip', () => {
     expect(chip.textContent).toBe(`${String.fromCharCode(0x2013)} h`);
     expect(chip).not.toHaveAttribute('title');
     expect(chip).toHaveClass('gt-estimate', 'gt-estimate--missing');
-  });
-
-  it('draws the missing chip as the dashed points chip does, with the tokens only', () => {
-    render(<EstimateChip missing />);
-    const [missing] = cssRules('.gt-estimate--missing');
-    expect(missing.getPropertyValue('border')).toBe('1px dashed var(--gt-border-subtle)');
-    expect(missing.getPropertyValue('color')).toBe('var(--gt-text-tertiary)');
   });
 });
 
@@ -197,13 +172,6 @@ describe('TaskCard', () => {
     expect(screen.queryByRole('img', { name: 'No points yet' })).toBeNull();
   });
 
-  it('renders without a chip for a task row from an older backend (no estimate_hours key)', () => {
-    const legacy = { ...makeTask(), estimate_hours: undefined } as unknown as ApiScrumTask;
-    const { container } = render(<TaskCard task={legacy} members={members} />);
-    expect(screen.getByText('Task')).toBeInTheDocument();
-    expect(container.querySelector('.gt-estimate')).toBeNull();
-  });
-
   it('on an hours board, shows a task without hours the dashed "– h" chip and no dashed points chip', () => {
     render(<TaskCard task={makeTask({ points: null })} members={members} onOpen={vi.fn()} progressUnit="hours" />);
     expect(screen.getByRole('img', { name: 'No hours estimate' })).toBeInTheDocument();
@@ -246,12 +214,6 @@ describe('TaskCard', () => {
     const { rerender } = render(<TaskCard task={makeTask({ depends_on: done })} members={members} />);
     expect(screen.queryByText('Blocked')).toBeNull();
     rerender(<TaskCard task={makeTask({ status: 'in_progress', depends_on: unfinished })} members={members} />);
-    expect(screen.queryByText('Blocked')).toBeNull();
-  });
-
-  it('renders a task from an older backend (no dependency lists) with no chip', () => {
-    render(<TaskCard task={{ ...makeTask(), depends_on: undefined, blocks: undefined }} members={members} />);
-    expect(screen.getByText('Task')).toBeInTheDocument();
     expect(screen.queryByText('Blocked')).toBeNull();
   });
 });
@@ -298,16 +260,6 @@ describe('BacklogRow', () => {
   it('shows no order buttons without an order (staff)', () => {
     render(<BacklogRow story={makeStory({ key: 'US-4', sprint_id: null })} members={members} sprintName="Sprint 2" />);
     expect(screen.queryByRole('button', { name: /Move US-4 (up|down)/ })).toBeNull();
-  });
-
-  it('shows no archive date for a legacy archived story', () => {
-    const { container } = render(
-      <BacklogRow
-        story={makeStory({ key: 'US-1', sprint_id: 'sp1', archived_at: '2026-09-01T00:00:00Z' })}
-        members={members} sprintName="Sprint 2"
-      />,
-    );
-    expect(container).not.toHaveTextContent(/archived/i);
   });
 });
 

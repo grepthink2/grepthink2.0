@@ -1,14 +1,20 @@
 """Story/task creation (key RPC), updates, story and task delete, tag validation, PR links, a
-story's acceptance criteria, and the rank a sprint move clears."""
+story's acceptance criteria, the rank a sprint move clears, and the values the web client's
+board offers."""
+
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from typing import get_args
 
 import pytest
 from fastapi import HTTPException
 
 from app.core.db import get_client
-from app.core.errors import AppError
-from app.scrum import controller
+from app.core.errors import AppError, DatabaseUnavailableError
+from app.scrum import controller, models
 from tests.conftest import header_for
-from tests.scrum_support import OTHER_PID, PID, UID, scrum_db
+from tests.scrum_support import OTHER_PID, PID, TA, UID, scrum_db
+from tests.source_support import web_constant
 
 STORY = {"id": "st1", "project_id": PID, "key": "US-1", "title": "Search", "sprint_id": None}
 SPRINT = {
@@ -340,6 +346,122 @@ def test_update_task_skips_the_pr_fetch_when_the_url_is_unchanged(monkeypatch):
     assert calls == [] and out["id"] == "t1"
 
 
+# ------------------------------------------------------- refreshing pull requests ----
+
+NOW = datetime(2026, 10, 20, 18, 0, tzinfo=UTC)
+
+
+class _StoppedClock(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return NOW.astimezone(tz)
+
+
+@pytest.fixture
+def github(monkeypatch):
+    """``states``: what GitHub answers for each pull request number (nothing: no answer).
+    ``asked``: the numbers it was asked about, each with the token sent. The clock reads NOW."""
+    fake = SimpleNamespace(states={}, asked=[])
+
+    def fetch(parsed, token):
+        fake.asked.append((parsed["number"], token))
+        return fake.states.get(parsed["number"])
+
+    monkeypatch.setattr(controller, "fetch_pr_state", fetch)
+    monkeypatch.setattr(controller, "datetime", _StoppedClock)
+    return fake
+
+
+def _ago(minutes: int) -> str:
+    return (NOW - timedelta(minutes=minutes)).isoformat()
+
+
+def _pr_task(number: int, state="open", checked=None, **fields) -> dict:
+    """Task ``t<number>``, linked to the pull request of that number."""
+    return {
+        **TASK,
+        "id": f"t{number}",
+        "pr_url": f"https://github.com/ucsc/trailhead/pull/{number}",
+        "pr_state": state,
+        "pr_checked_at": checked,
+        **fields,
+    }
+
+
+def _by_task(db, column: str) -> dict:
+    return {t["id"]: t[column] for t in db.rows("tasks")}
+
+
+def test_a_refresh_asks_about_the_teams_prs_not_checked_for_ten_minutes(monkeypatch, github):
+    repo = {"repo_url": "https://github.com/ucsc/trailhead", "provider": "github"}
+    db = scrum_db(
+        monkeypatch,
+        tasks=[
+            _pr_task(1, checked=_ago(9)),
+            _pr_task(2, checked=_ago(11)),
+            _pr_task(3),  # never checked
+            _pr_task(4, pr_url=None),
+            _pr_task(5, project_id=OTHER_PID),
+        ],
+        scrum_repos=[
+            {**repo, "id": "r1", "project_id": OTHER_PID, "access_token": "their-token"},
+            {**repo, "id": "r2", "project_id": PID, "access_token": "team-token"},
+        ],
+    )
+    controller.refresh_pr_states(project_id=PID, user_id=UID)
+    assert sorted(github.asked) == [(2, "team-token"), (3, "team-token")]
+    # GitHub answered about neither, and both count as checked all the same.
+    assert _by_task(db, "pr_checked_at") == {
+        "t1": _ago(9),
+        "t2": _ago(0),
+        "t3": _ago(0),
+        "t4": None,
+        "t5": None,
+    }
+
+
+def test_a_refresh_saves_each_state_and_answers_the_ones_that_changed(monkeypatch, github):
+    db = scrum_db(
+        monkeypatch, tasks=[_pr_task(1), _pr_task(2), _pr_task(3, "draft"), _pr_task(4, None)]
+    )
+    github.states = {1: "merged", 2: "open", 4: "closed"}  # no answer about 3
+    out = controller.refresh_pr_states(project_id=PID, user_id=TA)  # staff read the board too
+    assert out == {"updated": {"t1": "merged", "t4": "closed"}}
+    assert _by_task(db, "pr_state") == {"t1": "merged", "t2": "open", "t3": "draft", "t4": "closed"}
+
+
+def test_a_refresh_takes_twenty_prs_and_the_next_one_the_rest(monkeypatch, github):
+    scrum_db(monkeypatch, tasks=[_pr_task(n) for n in range(1, 26)])
+    controller.refresh_pr_states(project_id=PID, user_id=UID)
+    first = {number for number, _token in github.asked}
+    assert len(github.asked) == len(first) == 20
+    github.asked.clear()
+    controller.refresh_pr_states(project_id=PID, user_id=UID)
+    assert {number for number, _token in github.asked} == set(range(1, 26)) - first
+
+
+def test_a_refresh_saves_the_other_states_when_one_write_fails(monkeypatch, github):
+    db = scrum_db(monkeypatch, tasks=[_pr_task(1), _pr_task(2), _pr_task(3)])
+    github.states = dict.fromkeys((1, 2, 3), "merged")
+    table = db.table
+
+    def table_that_loses_t2(name):
+        query = table(name)
+        run = query.execute
+
+        def execute():
+            if query._op == "update" and ("id", "eq", "t2") in query._filters:
+                raise DatabaseUnavailableError(operation="write", target=name)
+            return run()
+
+        query.execute = execute
+        return query
+
+    monkeypatch.setattr(db, "table", table_that_loses_t2)
+    controller.refresh_pr_states(project_id=PID, user_id=UID)
+    assert _by_task(db, "pr_state") == {"t1": "merged", "t2": "open", "t3": "merged"}
+
+
 # ------------------------------------------------------------- acceptance criteria ----
 
 
@@ -558,3 +680,17 @@ def test_an_edit_that_changes_nothing_answers_the_task_without_the_units_embed(m
     _hours_task(monkeypatch)
     out = controller.update_task(task_id="t1", user_id=UID, fields={})
     assert "projects" not in out and "user_stories" not in out
+
+
+# ------------------------------------------- what the web client's board offers ----
+
+WEB_BOARD = "features/scrum/config/scrumTags.ts"
+
+
+def test_the_board_offers_the_tags_scales_and_statuses_the_api_takes():
+    assert set(web_constant(WEB_BOARD, "TASK_TAGS")) == set(models.TASK_TAGS)
+    # Unlike the tags, a scale's values and the columns have an order: low to high, left to right.
+    assert web_constant(WEB_BOARD, "ESTIMATE_SCALES") == models.ESTIMATE_SCALES
+    assert list(models.ESTIMATE_SCALES) == list(get_args(models.EstimateScale))
+    columns = [column["id"] for column in web_constant(WEB_BOARD, "BOARD_COLUMNS")]
+    assert columns == list(get_args(models.BoardStatus))

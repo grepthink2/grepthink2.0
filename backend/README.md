@@ -66,7 +66,7 @@ backend/
 │   ├── database/client.py   # Supabase clients (anon + service role)
 │   ├── utils/               # Helpers (profiles, code generators)
 │   │
-│   ├── health/  auth/  profiles/  contact/  stats/
+│   ├── health/  auth/  profiles/  contact/
 │   ├── classes/             # Classes, enrollments, rosters, invites
 │   ├── projects/            # Projects, members, roles, join requests
 │   ├── assignments/         # Assignments, TSR review, feedback
@@ -162,7 +162,7 @@ Where a test goes, so the suite stays one assertion per fact:
   review or version that produced the tests.
 
 Coverage is a gate. `.coveragerc` sets branch coverage over `app/` and a `fail_under` threshold
-that CI enforces; raise it as coverage grows (84% on 2026-10-16), never lower it. Before removing
+that CI enforces; raise it as coverage grows (94% on 2026-12-26), never lower it. Before removing
 or merging tests, check nothing was lost:
 
 ```bash

@@ -1,11 +1,12 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useClass, useSelectedClassRole } from '@/lib/classContext';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, type ApiSkippedRosterRow } from '@/lib/api';
 import ControlBar from '@features/app/components/Roster/ControlBar';
 import RosterList from '@features/app/components/Roster/RosterList';
 import PieCharts from '@features/app/components/Roster/PieCharts';
 import InviteModal, { type InvitePayload } from '@features/app/components/Roster/InviteModal';
 import AddStudentModal, { type AddStudentPayload } from '@features/app/components/Roster/AddStudentModal';
+import SkippedRosterRows from '@features/app/components/Roster/SkippedRosterRows';
 import RosterTimelineModal from '@features/app/components/Roster/RosterTimelineModal';
 import {
   applyFilter,
@@ -62,6 +63,8 @@ const Roster: React.FC = () => {
   const [isAddingStudent, setIsAddingStudent] = useState(false);
   const [addStudentError, setAddStudentError] = useState<string | null>(null);
   const [timelineOpen, setTimelineOpen] = useState(false);
+  /** What the last upload left out, and the class it was for. Stays until dismissed or the next upload. */
+  const [skipped, setSkipped] = useState<{ classId: string; rows: ApiSkippedRosterRow[] } | null>(null);
   const [unsendJob, setUnsendJob] = useState<UnsendJob | null>(null);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const unsendIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -82,30 +85,46 @@ const Roster: React.FC = () => {
     }
   }, []);
 
-  /** Reloads the roster in place (no loading state) after a change. */
-  const reloadRoster = useCallback(async (classId: string) => {
-    setError(null);
+  const classId = selectedClass?.id ?? null;
+  // The class on screen now, for a reload that answers after another one was opened.
+  const openClassId = useRef(classId);
+  useEffect(() => {
+    openClassId.current = classId;
+  }, [classId]);
+
+  /** What came of a change to a class, unless another class has been opened since. */
+  const showClassMessage = useCallback((changedClassId: string, type: 'success' | 'error', text: string) => {
+    if (openClassId.current === changedClassId) showMessage(type, text);
+  }, [showMessage]);
+
+  /** Reloads the roster in place (no loading state) after a change, if its class is still open. */
+  const reloadRoster = useCallback(async (changedClassId: string) => {
+    let rows: UiStudent[] = [];
+    let failure: string | null = null;
     try {
-      const { students: rows } = await api.getClassRoster(classId);
-      setStudents(rows.map(mapApiRosterStudent));
+      const roster = await api.getClassRoster(changedClassId);
+      rows = roster.students.map(mapApiRosterStudent);
     } catch (err) {
-      setStudents([]);
-      setError(err instanceof Error ? err.message : 'Failed to load roster');
+      failure = err instanceof Error ? err.message : 'Failed to load roster';
     }
+    if (openClassId.current !== changedClassId) return;
+    setStudents(rows);
+    setError(failure);
   }, []);
 
-  const classId = selectedClass?.id ?? null;
   /** The class whose roster request last settled. */
   const [loadedClassId, setLoadedClassId] = useState<string | null>(null);
   const loading = classId !== null && loadedClassId !== classId;
 
-  // A newly selected class starts with a clear search, filter and error.
+  // A newly selected class starts with a clear search, filter and error, and without the last class's
+  // message. Invitations that can still be unsent keep theirs, which holds the button.
   const [prevClassId, setPrevClassId] = useState(classId);
   if (prevClassId !== classId) {
     setPrevClassId(classId);
     setSearch('');
     setFilter('all');
     setError(null);
+    if (!unsendJob || actionMessage?.type === 'error') setActionMessage(null);
     if (!classId) setStudents([]);
   }
 
@@ -153,9 +172,10 @@ const Roster: React.FC = () => {
   // While another class loads, `students` still holds the last class's rows.
   const showTaList = !loading && filteredTas.length > 0;
 
-  const notRegisteredCount = useMemo(
-    () => students.filter(isBulkInviteCandidate).length,
-    [students],
+  // None while another class loads: the last class's students must not be invited to it.
+  const bulkInviteEmails = useMemo(
+    () => (loading ? [] : students.filter(isBulkInviteCandidate).map((s) => s.email)),
+    [loading, students],
   );
 
   const handleUploadRoster = async (file: File) => {
@@ -169,21 +189,22 @@ const Roster: React.FC = () => {
     }
 
     setActionMessage(null);
+    setSkipped(null);
     try {
-      await api.uploadClassRoster(selectedClass.id, file);
+      const { inserted_count: added, skipped_rows: rows } = await api.uploadClassRoster(selectedClass.id, file);
+      setSkipped({ classId: selectedClass.id, rows });
       await reloadRoster(selectedClass.id);
-      showMessage('success', 'Roster uploaded successfully.');
+      showClassMessage(selectedClass.id, 'success', `Roster uploaded: ${added} ${added === 1 ? 'student' : 'students'}.`);
     } catch (err) {
-      showMessage('error', err instanceof Error ? err.message : 'Failed to upload roster');
+      showClassMessage(selectedClass.id, 'error', err instanceof Error ? err.message : 'Failed to upload roster');
     }
   };
 
   const handleInviteAll = () => {
     if (!selectedClass?.id) return;
-    const emails = students.filter(isBulkInviteCandidate).map((s) => s.email);
-    if (emails.length === 0) return;
+    if (bulkInviteEmails.length === 0) return;
     setModalError(null);
-    setInviteModal({ initialEmails: emails });
+    setInviteModal({ initialEmails: bulkInviteEmails });
   };
 
   const handleInvite = (student: UiStudent) => {
@@ -251,7 +272,7 @@ const Roster: React.FC = () => {
       });
       await reloadRoster(selectedClass.id);
       setAddStudentModalOpen(false);
-      showMessage('success', `${firstName} ${lastName} added to the roster.`);
+      showClassMessage(selectedClass.id, 'success', `${firstName} ${lastName} added to the roster.`);
     } catch (err) {
       setAddStudentError(err instanceof Error ? err.message : 'Failed to add student');
     } finally {
@@ -267,9 +288,9 @@ const Roster: React.FC = () => {
     try {
       await api.removeStudentFromClass(selectedClass.id, student.id);
       await reloadRoster(selectedClass.id);
-      showMessage('success', `${student.name} removed from the class.`);
+      showClassMessage(selectedClass.id, 'success', `${student.name} removed from the class.`);
     } catch (err) {
-      showMessage('error', err instanceof Error ? err.message : 'Failed to remove student');
+      showClassMessage(selectedClass.id, 'error', err instanceof Error ? err.message : 'Failed to remove student');
     }
   };
 
@@ -281,9 +302,9 @@ const Roster: React.FC = () => {
     try {
       await api.deleteManualRosterEntry(selectedClass.id, student.rosterEntryId);
       await reloadRoster(selectedClass.id);
-      showMessage('success', `${student.name} removed from the roster.`);
+      showClassMessage(selectedClass.id, 'success', `${student.name} removed from the roster.`);
     } catch (err) {
-      showMessage('error', err instanceof Error ? err.message : 'Failed to remove student from roster');
+      showClassMessage(selectedClass.id, 'error', err instanceof Error ? err.message : 'Failed to remove student from roster');
     }
   };
 
@@ -344,7 +365,7 @@ const Roster: React.FC = () => {
         onSearchChange={setSearch}
         filter={filter}
         onFilterChange={setFilter}
-        notRegisteredCount={notRegisteredCount}
+        notRegisteredCount={bulkInviteEmails.length}
         onInviteAll={handleInviteAll}
         onRosterFileSelected={handleUploadRoster}
         onShowTimeline={() => setTimelineOpen(true)}
@@ -377,6 +398,9 @@ const Roster: React.FC = () => {
             ×
           </button>
         </div>
+      )}
+      {skipped?.classId === selectedClass.id && (
+        <SkippedRosterRows rows={skipped.rows} onDismiss={() => setSkipped(null)} className="roster__skipped" />
       )}
       <div className="roster__layout">
         <div className="roster__main roster__lists">

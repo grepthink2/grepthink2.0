@@ -13,6 +13,16 @@ interface State {
   error: string | null;
 }
 
+interface ThreadState extends State {
+  /** The conversation this state belongs to. */
+  id: string | null;
+}
+
+/** A conversation just opened: empty, and loading unless there is none. */
+function openedThread(id: string | null): ThreadState {
+  return { id, messages: [], loading: id !== null, loadingOlder: false, hasMore: false, error: null };
+}
+
 /**
  * A thread's messages in chronological order (oldest first). Loads the
  * latest page once, then applies realtime INSERTs as deltas (deduped by id
@@ -23,9 +33,14 @@ interface State {
  */
 export function useConversationMessages(conversationId: string | null) {
   const { user } = useAuth();
-  const [state, setState] = useState<State>({
-    messages: [], loading: true, loadingOlder: false, hasMore: false, error: null,
-  });
+  const [thread, setThread] = useState<ThreadState>(() => openedThread(conversationId));
+  // Full reset while rendering, so no stale bubbles from the previous thread are ever painted.
+  if (thread.id !== conversationId) setThread(openedThread(conversationId));
+  // Changes the thread only while `id` is still the open one: an answer or an event of the previous
+  // conversation can arrive after the reset and before the effect below has cleaned up.
+  const update = useCallback((id: string | null, change: (prev: ThreadState) => ThreadState) => {
+    setThread(prev => (prev.id === id ? change(prev) : prev));
+  }, []);
   const meIdRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     meIdRef.current = user?.id;
@@ -38,33 +53,37 @@ export function useConversationMessages(conversationId: string | null) {
   // would otherwise leak into the new one's state.
   const requestSeq = useRef(0);
 
-  const loadInitial = useCallback(async (id: string) => {
+  // A promise chain: react-hooks/set-state-in-effect accepts setState in its callbacks.
+  const loadInitial = useCallback((id: string) => {
     const seq = ++requestSeq.current;
-    try {
-      const res = await api.getMessages(id);
-      if (cancelled.current || seq !== requestSeq.current) return;
-      cursor.current = res.next_cursor;
-      setState({
-        messages: [...res.messages].reverse(), // newest-first → chronological
-        loading: false, loadingOlder: false,
-        hasMore: res.next_cursor != null, error: null,
-      });
-    } catch (err) {
-      if (cancelled.current || seq !== requestSeq.current) return;
-      setState(prev => ({ ...prev, loading: false, loadingOlder: false, error: (err as Error).message }));
-    }
-  }, []);
+    return api.getMessages(id).then(
+      (res) => {
+        if (cancelled.current || seq !== requestSeq.current) return;
+        cursor.current = res.next_cursor;
+        update(id, () => ({
+          id,
+          messages: [...res.messages].reverse(), // newest-first → chronological
+          loading: false, loadingOlder: false,
+          hasMore: res.next_cursor != null, error: null,
+        }));
+      },
+      (err: unknown) => {
+        if (cancelled.current || seq !== requestSeq.current) return;
+        update(id, prev => ({ ...prev, loading: false, loadingOlder: false, error: (err as Error).message }));
+      },
+    );
+  }, [update]);
 
   const loadOlder = useCallback(async () => {
     const before = cursor.current;
     if (!conversationId || !before) return;
     const seq = ++requestSeq.current;
-    setState(prev => prev.loadingOlder ? prev : { ...prev, loadingOlder: true });
+    update(conversationId, prev => prev.loadingOlder ? prev : { ...prev, loadingOlder: true });
     try {
       const res = await api.getMessages(conversationId, { before });
       if (cancelled.current || seq !== requestSeq.current) return;
       cursor.current = res.next_cursor;
-      setState(prev => ({
+      update(conversationId, prev => ({
         ...prev,
         messages: prependOlder(prev.messages, [...res.messages].reverse()),
         loadingOlder: false,
@@ -72,9 +91,9 @@ export function useConversationMessages(conversationId: string | null) {
       }));
     } catch {
       if (cancelled.current || seq !== requestSeq.current) return;
-      setState(prev => ({ ...prev, loadingOlder: false }));
+      update(conversationId, prev => ({ ...prev, loadingOlder: false }));
     }
-  }, [conversationId]);
+  }, [conversationId, update]);
 
   useEffect(() => {
     cancelled.current = false;
@@ -82,13 +101,8 @@ export function useConversationMessages(conversationId: string | null) {
     // Invalidate any in-flight request from the previous conversation —
     // before the null branch, so closing a thread also invalidates them.
     requestSeq.current += 1;
-    if (!conversationId) {
-      setState({ messages: [], loading: false, loadingOlder: false, hasMore: false, error: null });
-      return;
-    }
-    // Full reset — no stale bubbles from the previous thread while loading.
-    setState({ messages: [], loading: true, loadingOlder: false, hasMore: false, error: null });
-    loadInitial(conversationId);
+    if (!conversationId) return;
+    void loadInitial(conversationId);
     const channel = supabase
       .channel(`messages:${conversationId}`)
       .on(
@@ -100,7 +114,7 @@ export function useConversationMessages(conversationId: string | null) {
             id: row.id, sender_id: row.sender_id, body: row.body,
             created_at: normalizeTimestamp(row.created_at),
           };
-          setState(prev => {
+          update(conversationId, prev => {
             // meIdRef (not `user`) so the subscription doesn't need to re-bind
             // whenever the auth object identity changes.
             const next = applyIncoming(prev.messages, msg, meIdRef.current);
@@ -110,37 +124,40 @@ export function useConversationMessages(conversationId: string | null) {
       )
       .subscribe((status) => {
         // On (re)connect, reload the latest page — events may have been missed.
-        if (status === 'SUBSCRIBED') loadInitial(conversationId);
+        if (status === 'SUBSCRIBED') void loadInitial(conversationId);
       });
     return () => {
       cancelled.current = true;
       supabase.removeChannel(channel);
     };
-  }, [conversationId, loadInitial]);
+  }, [conversationId, loadInitial, update]);
 
   const reload = useCallback(() => {
     if (!conversationId) return;
-    setState(prev => ({ ...prev, loading: true, error: null }));
+    update(conversationId, prev => ({ ...prev, loading: true, error: null }));
     void loadInitial(conversationId);
-  }, [conversationId, loadInitial]);
+  }, [conversationId, loadInitial, update]);
 
   const addOptimisticMessage = useCallback((msg: ApiMessage) => {
-    setState(prev => ({ ...prev, messages: [...prev.messages, msg] }));
+    setThread(prev => ({ ...prev, messages: [...prev.messages, msg] }));
   }, []);
 
   const confirmOptimistic = useCallback((tempId: string, real: ApiMessage) => {
-    setState(prev => ({
+    setThread(prev => ({
       ...prev,
       messages: reconcileOptimistic(prev.messages, tempId, real),
     }));
   }, []);
 
   const dropOptimistic = useCallback((tempId: string) => {
-    setState(prev => ({
+    setThread(prev => ({
       ...prev,
       messages: prev.messages.filter(m => m.id !== tempId),
     }));
   }, []);
 
-  return { ...state, loadOlder, reload, addOptimisticMessage, confirmOptimistic, dropOptimistic };
+  const { messages, loading, loadingOlder, hasMore, error } = thread;
+  return {
+    messages, loading, loadingOlder, hasMore, error, loadOlder, reload, addOptimisticMessage, confirmOptimistic, dropOptimistic,
+  };
 }

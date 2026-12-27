@@ -12,8 +12,6 @@ export interface ScheduleDayHeaderProps {
   /** Custom heading instead of the derived one (e.g. "Next"). */
   title?: ReactNode;
   date?: ReactNode;
-  /** Forces the today treatment (green title). */
-  isToday?: boolean;
   /** Right-aligned muted text. */
   aside?: ReactNode;
   /** id for aria-labelledby on the day's list. */
@@ -28,15 +26,14 @@ export interface ScheduleDayHeaderProps {
  * `title` + `date` for a custom heading ("Next · Monday, Oct 26").
  */
 export function ScheduleDayHeader({
-  dayKey, now, zone = viewerZone(), title, date, isToday, aside, id, as: Tag = 'h3', className = '',
+  dayKey, now, zone = viewerZone(), title, date, aside, id, as: Tag = 'h3', className = '',
 }: ScheduleDayHeaderProps) {
   const nowD = useNow(30000, now);
   const derived = dayKey ? fmtDayLabel(dayKey, nowD, zone) : null;
   const heading: ReactNode = title !== undefined ? title : derived?.title;
   const when: ReactNode = date !== undefined ? date : derived?.date;
-  const today = isToday !== undefined ? isToday : (derived?.isToday ?? false);
   return (
-    <div className={['gt-sched-day', today ? 'gt-sched-day--today' : '', className].filter(Boolean).join(' ')}>
+    <div className={['gt-sched-day', derived?.isToday ? 'gt-sched-day--today' : '', className].filter(Boolean).join(' ')}>
       <Tag className="gt-sched-day__title" id={id}>{heading}</Tag>
       {when ? <span className="gt-sched-day__date">{when}</span> : null}
       {aside ? <span className="gt-sched-day__aside">{aside}</span> : null}

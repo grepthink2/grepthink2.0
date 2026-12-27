@@ -6,9 +6,9 @@ source = app
 branch = True
 
 [report]
-# Line + branch coverage, as a percentage. 84% on 2026-10-16. Raise this as coverage grows;
+# Line + branch coverage, as a percentage. 94% on 2026-12-26. Raise this as coverage grows;
 # never lower it to get a build through.
-fail_under = 82
+fail_under = 90
 precision = 1
 skip_empty = True
 

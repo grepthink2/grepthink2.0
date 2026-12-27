@@ -25,7 +25,7 @@
 -- on PROD before the release that ships it. Update supabase/schema.sql once it is applied.
 --
 -- Applied: DEV 2026-12-10 (by Claude, via the Supabase connector, after a rolled-back rehearsal)
---          PROD — pending
+--          PROD — applied, verified 2026-12-24 (catalog check)
 --
 -- PREFLIGHT (on a first run expect no rows from any of these):
 --

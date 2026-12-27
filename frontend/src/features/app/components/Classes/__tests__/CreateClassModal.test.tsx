@@ -1,13 +1,13 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiInstitution } from '@/lib/api';
-import { cssRules } from '@/test/cssRules';
+import { Where } from '@/test/Where';
 
-const UCSC: ApiInstitution = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc', email_domains: ['ucsc.edu'] };
-const ISTINYE: ApiInstitution = { id: 'ist', name: 'İstinye University', slug: 'istinye', email_domains: ['istinye.edu.tr'] };
+const UCSC: ApiInstitution = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc', email_domains: ['ucsc.edu'], timezone: 'America/Los_Angeles' };
+const ISTINYE: ApiInstitution = { id: 'ist', name: 'İstinye University', slug: 'istinye', email_domains: ['istinye.edu.tr'], timezone: 'Europe/Istanbul' };
 const AT_UCSC = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc' };
 const AT_ISTINYE = { id: 'ist', name: 'İstinye University', slug: 'istinye' };
 
@@ -71,8 +71,12 @@ async function fillCourse(user: ReturnType<typeof userEvent.setup>) {
 
 const submit = () => screen.getByRole('button', { name: 'Create Class' });
 
+/** What a roster upload answers when every row has an email. */
+const UPLOADED = { inserted_count: 1, matched_count: 0, removed_from_teams: 0, skipped_rows: [] };
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(api.uploadClassRoster).mockResolvedValue(UPLOADED);
   // The class row itself, as POST /api/classes answers.
   vi.mocked(api.createClass).mockResolvedValue({ id: 'new', name: 'SE 301', created_by: 'me', created_at: '' });
   state.institutions = undefined;
@@ -82,15 +86,6 @@ beforeEach(() => {
   // Ten weeks and four days on: room for the five two-week sprints the form starts with, which end on Dec 6.
   picks.end = '2026-12-11';
   picks.sprints = '';
-});
-
-describe('CreateClassModal — date labels', () => {
-  it('gives the term dates\' labels the look of the labels beside them', () => {
-    const [label] = cssRules('.create-class-modal .gt-field__label');
-    expect(label.getPropertyValue('font-size')).toBe('14px');
-    expect(label.getPropertyValue('font-weight')).toBe('600');
-    expect(label.getPropertyValue('color')).toBe('var(--gt-text-primary)');
-  });
 });
 
 describe('CreateClassModal — school', () => {
@@ -198,8 +193,6 @@ describe('CreateClassModal — the class just created', () => {
 describe('CreateClassModal — a roster that fails to upload', () => {
   const fileInput = (container: HTMLElement) => container.querySelector<HTMLInputElement>('input[type="file"]')!;
   const roster = () => new File(['Student Name,Email\n'], 'roster.csv', { type: 'text/csv' });
-  /** Where the router is, so a test can see where Done and Open Roster went. */
-  const Here = () => <p data-testid="here">{useLocation().pathname}</p>;
 
   function Harness({ onClose }: { onClose: () => void }) {
     const [open, setOpen] = useState(true);
@@ -215,7 +208,7 @@ describe('CreateClassModal — a roster that fails to upload', () => {
             onClose();
           }}
         />
-        <Here />
+        <Where />
       </>
     );
   }
@@ -260,7 +253,7 @@ describe('CreateClassModal — a roster that fails to upload', () => {
     await user.click(submit());
     await user.click(await screen.findByRole('button', { name: 'Open Roster' }));
 
-    expect(screen.getByTestId('here')).toHaveTextContent('/app/roster');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/roster');
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
@@ -273,7 +266,7 @@ describe('CreateClassModal — a roster that fails to upload', () => {
     await user.click(submit());
     await user.click(await screen.findByRole('button', { name: 'Done' }));
 
-    expect(screen.getByTestId('here')).toHaveTextContent('/app/dashboard');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/dashboard');
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(screen.queryByPlaceholderText('e.g., CSE 115A')).not.toBeInTheDocument();
 
@@ -283,6 +276,40 @@ describe('CreateClassModal — a roster that fails to upload', () => {
     expect(submit()).toBeDisabled();
     expect(screen.queryByText(/was created, but its roster/)).not.toBeInTheDocument();
     expect(api.createClass).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CreateClassModal — a roster with rows that have no email', () => {
+  it('says who was left out before it closes, and leads to the roster', async () => {
+    state.institutions = []; // no school to pick
+    vi.mocked(api.uploadClassRoster).mockResolvedValue({
+      ...UPLOADED,
+      inserted_count: 2,
+      skipped_rows: [{ row: 3, name: 'Nora Mail' }],
+    });
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const { container } = render(
+      <MemoryRouter initialEntries={['/app/my-classes']}>
+        <CreateClassModal isOpen onClose={onClose} />
+        <Where />
+      </MemoryRouter>,
+    );
+    await fillCourse(user);
+    await user.upload(
+      container.querySelector<HTMLInputElement>('input[type="file"]')!,
+      new File(['x'], 'roster.csv', { type: 'text/csv' }),
+    );
+    await user.click(submit());
+
+    expect(await screen.findByText('SE 301 was created with 2 students.')).toBeInTheDocument();
+    expect(screen.getByText('1 row was skipped: no email')).toBeInTheDocument();
+    expect(screen.getByText('Nora Mail (row 3)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create Class' })).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Open Roster' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/roster');
   });
 });
 

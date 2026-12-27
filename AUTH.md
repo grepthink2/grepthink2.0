@@ -134,9 +134,7 @@ this is a student or an instructor. The flow is:
    metadata; a Google signup carries none, so its role stays `NULL`
    (`2026-09-21_role_chosen_by_its_owner.sql` — before it,
    `profiles_role_sanitizer` turned that `NULL` into `'student'`, which made
-   this chooser unreachable after Google sign-in). On PROD that migration is
-   still pending (its header's `Applied:` line), so a Google signup there still
-   lands as a student.
+   this chooser unreachable after Google sign-in). It is on DEV and PROD.
 5. If `role` is null → navigate to `/select` (or, when the flow started from
    the login page, back to `/login` with "please sign up first"). If non-null
    → navigate to `/app/home`.
@@ -353,13 +351,11 @@ upsert overwrote their existing `role: student` profile row.
 `create_user` (`backend/app/auth/views.py`) updates the role to `instructor`
 instead of answering 409. It exists for a `handle_new_user` trigger that
 wrote `student` at signup whatever role the form sent (the one before
-`2026-06/2026-06-21_fix_instructor_role_trigger.sql`); the trigger PROD ran
-when last checked (2026-10-11, per the header below) still falls back to
-`student` when the metadata has no valid role. It grants nothing a new
+`2026-06/2026-06-21_fix_instructor_role_trigger.sql`); neither DEV
+nor PROD runs one any more. It grants nothing a new
 account could not choose anyway: the instructor role is self-service at
-signup, and `user_metadata` is the user's own to set. It can be deleted once
-`2026-09/2026-09-21_role_chosen_by_its_owner.sql` is on PROD (its header's
-`Applied:` line says it is still pending there): from then on the trigger
+signup, and `user_metadata` is the user's own to set. It can be deleted:
+with `2026-09/2026-09-21_role_chosen_by_its_owner.sql` on both, the trigger
 stores the form's role, or `NULL`, and never a `student` default.
 
 Outside that window a student cannot become an instructor through

@@ -1,7 +1,7 @@
 import { CalendarCheck, Clock, PieChart, Star } from 'lucide-react';
 import { BAND_BADGES, SECTION_IDS } from '../../landing.config';
 import AccountScene from '../scenes/AccountScene';
-import Spotlight, { type SpotlightPoint } from './Spotlight';
+import Spotlight, { type SpotlightLayout, type SpotlightPoint } from './Spotlight';
 
 const POINTS: SpotlightPoint[] = [
   { icon: PieChart, text: 'A split of credit and written feedback for every teammate' },
@@ -11,7 +11,7 @@ const POINTS: SpotlightPoint[] = [
 ];
 
 /** Who did what, and who can read it. */
-export default function AccountSpotlight() {
+export default function AccountSpotlight({ layout }: { layout?: SpotlightLayout }) {
   return (
     <Spotlight
       id={SECTION_IDS.account}
@@ -22,6 +22,7 @@ export default function AccountSpotlight() {
       lead="In each self-review a student divides the credit for the team's work between its members and writes what each teammate did well and could do better. Attendance, and each task's assignee and pull request, sit beside it."
       points={POINTS}
       stageClassName="account-stage"
+      layout={layout}
       textSide="right"
       aside={{
         title: 'Kept with staff',

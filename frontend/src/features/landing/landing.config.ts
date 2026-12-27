@@ -21,6 +21,11 @@ export const SECTION_IDS = {
 export type SectionKey = keyof typeof SECTION_IDS;
 export type SectionId = (typeof SECTION_IDS)[SectionKey];
 
+/** The same sections, in order. */
+export const SECTIONS: readonly { key: SectionKey; id: SectionId }[] = (Object.keys(SECTION_IDS) as SectionKey[]).map(
+  (key) => ({ key, id: SECTION_IDS[key] }),
+);
+
 export const BAND_BADGES: Record<'observe' | 'account' | 'build' | 'ai', BandBadge> = {
   observe: null,
   account: null,
@@ -36,6 +41,9 @@ export interface Announcement {
 }
 
 export const ANNOUNCEMENT: Announcement | null = null;
+
+/** How far down the page, in pixels, the header's bar becomes its pill. */
+export const SCROLL_THRESHOLD = 64;
 
 /** The line under the hero's actions. */
 export const HERO_NOTE = 'Free to use';

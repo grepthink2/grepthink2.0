@@ -417,6 +417,13 @@ Needs a Discord application and a test server from the maintainer.
 - Still open, for B: `identify` on the same screen, the timing of the interactions route (7.3), and
   registering commands without a bot token (7.4).
 
+**2026-12-27, the tables, the module and the routes moved** when team chat was given a core and
+providers (`2026-12-27-team-chat-slack-design.md`). `discord_connections` and `discord_posts` are
+`chat_connections` and `chat_posts`, `app/discord` is `app/chat`, the routes are under
+`/api/projects/{project_id}/chat` and `/api/chat`, `CHAT_REMINDERS` and `CHAT_STATE_SECRET` replace
+`DISCORD_REMINDERS` and `DISCORD_STATE_SECRET`, and the card's settings are in a dialog. The reminder
+rules here stand as they are.
+
 ## 10. Left to the builder
 
 File layout inside `app/discord`, the exact key and payload shapes, column types, per-tick caps and

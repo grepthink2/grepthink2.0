@@ -13,8 +13,7 @@ router.post("/classes/{class_id}/demote")(views.demote_ta)
 # A TA's late-window permission (class_enrollments.can_extend_deadlines).
 router.patch("/classes/{class_id}/tas/{ta_user_id}")(views.set_ta_late_window_permission)
 
-# Class-level role lookups for the current user.
-router.get("/classes/{class_id}/my-role")(views.get_my_enrollment_role)
+# What the calling TA reviews in a class.
 router.get("/classes/{class_id}/review-targets")(views.get_ta_review_targets)
 
 # Project-level: the team's assigned TA (0 or 1).
@@ -23,7 +22,6 @@ router.get("/projects/{project_id}")(views.list_project_tas)
 # End-of-quarter review: instructor toggles the class window; a TA self-appoints
 # (or the instructor appoints) the team's additional reviewer.
 router.post("/classes/{class_id}/review-window")(views.set_review_window)
-router.get("/projects/{project_id}/review-tas")(views.list_project_review_tas)
 router.post("/projects/{project_id}/review-tas")(views.set_review_ta)
 router.delete("/projects/{project_id}/review-tas/{target_user_id}")(views.release_review_ta)
 

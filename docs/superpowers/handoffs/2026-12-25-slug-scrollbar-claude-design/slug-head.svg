@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 24" fill="none" role="img" aria-label="Banana slug head with two eye stalks">
+  <!-- Forward is up. The head: a capsule 8 wide; the 9 lowest px sit under the body's green end. -->
+  <rect x="3" y="9" width="8" height="15" rx="4" fill="var(--gt-gold)" stroke="var(--gt-ucsc-blue)" stroke-width="1" style="paint-order: fill"/>
+  <!-- The stalks, from the mark: a blue line with a gold edge, leaning out 26 degrees, 5 long. -->
+  <g stroke-linecap="round">
+    <path d="M5.6 11.4L3.41 6.91M8.4 11.4L10.59 6.91" stroke="var(--gt-gold)" stroke-width="2.2"/>
+    <path d="M5.6 11.4L3.41 6.91M8.4 11.4L10.59 6.91" stroke="var(--gt-ucsc-blue)" stroke-width="1"/>
+  </g>
+  <!-- The eyes: a gold disc with the mark's blue dot. -->
+  <circle cx="3.41" cy="6.91" r="1.5" fill="var(--gt-gold)"/><circle cx="10.59" cy="6.91" r="1.5" fill="var(--gt-gold)"/>
+  <circle cx="3.41" cy="6.91" r="0.85" fill="var(--gt-ucsc-blue)"/><circle cx="10.59" cy="6.91" r="0.85" fill="var(--gt-ucsc-blue)"/>
+</svg>

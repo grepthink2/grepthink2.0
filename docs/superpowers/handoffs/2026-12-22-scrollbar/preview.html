@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GrepThink · the slug trail and the slug rail (preview)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Fira+Code:wght@400&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================================
+   1. TOKENS THAT EXIST: copied from beta at 15c4ba32 (frontend/src/styles/tokens/colors.css).
+      Only the ones this page reads.
+   ===================================================================================== */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --gt-canvas: #EEEEEE; --gt-surface: #FFFFFF; --gt-surface-muted: #FAFAFA; --gt-surface-raised: #FFFFFF;
+  --gt-border: #DADADA; --gt-border-subtle: #E0E0E0; --gt-border-strong: #BDBDBD; --gt-border-control: #858585;
+  --gt-text-primary: #303030; --gt-text-secondary: #424242; --gt-text-tertiary: #616161;
+  --gt-primary: #018156; --gt-primary-hover: #016547;
+  --gt-ucsc-blue-text: #003C6C;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --gt-canvas: #0E1612; --gt-surface: #161E1A; --gt-surface-muted: #1D2521; --gt-surface-raised: #242C28;
+  --gt-border: #3D4642; --gt-border-subtle: #2F3834; --gt-border-strong: #515B56; --gt-border-control: #79837E;
+  --gt-text-primary: #E3EAE6; --gt-text-secondary: #BEC6C2; --gt-text-tertiary: #9EA7A3;
+  --gt-primary: #1F9E77; --gt-primary-hover: #54B999;
+  --gt-ucsc-blue-text: #8FBCE0;
+}
+:root { --gt-gold: #FDC700; }
+
+/* =====================================================================================
+   2. THE SLUG TRAIL: THE REFERENCE. Handoff sections 4 and 5.
+   ===================================================================================== */
+
+/* 2a. New tokens. Colours are aliases, declared where aliases of aliases are (so a nested
+       [data-theme] resolves them from its own theme). Sizes are written once, here. */
+:root, [data-theme] {
+  --gt-scrollbar-thumb:        var(--gt-border-control);  /* at rest: 3.2:1 on the canvas, 3.7:1 on a card */
+  --gt-scrollbar-thumb-hover:  var(--gt-primary);         /* the pointer is on the thumb; the overlay thumb */
+  --gt-scrollbar-thumb-active: var(--gt-primary-hover);   /* held or dragged */
+  --gt-scrollbar-track:        var(--gt-border-subtle);   /* shows only while the pointer is on the bar */
+  --gt-scrollbar-tip:          var(--gt-gold);            /* the cap on a held thumb */
+}
+:root {
+  --gt-scrollbar-size: 12px;        /* the bar's box, and the thumb's whole hit area */
+  --gt-scrollbar-inset: 3px;        /* clear edge each side at rest: 6px of thumb shows */
+  --gt-scrollbar-inset-active: 1px; /* on the thumb, hovered or held: 10px shows */
+  --gt-scrollbar-thumb-min: 40px;   /* the shortest thumb: room for the tip and a grip */
+  --gt-scrollbar-tip-size: 8px;
+}
+
+/* The attribute says what this device draws: "classic" (a bar that takes room) or "overlay"
+   (a thumb over the content, only while scrolling). No attribute: nothing here applies and the
+   browser draws its own. Under forced colours the system's scrollbar stays. */
+@media (forced-colors: none) {
+
+  /* 2b. Overlay: the system keeps its bar and its behaviour. Only the colour is ours. */
+  [data-gt-scrollbars="overlay"] {
+    scrollbar-color: var(--gt-scrollbar-thumb-hover) transparent;
+  }
+
+  /* 2c. Classic, where there are no scrollbar pseudo-elements (Firefox): two colours and a width. */
+  @supports not selector(::-webkit-scrollbar) {
+    [data-gt-scrollbars="classic"] { scrollbar-color: var(--gt-scrollbar-thumb) transparent; }
+    [data-gt-scrollbars="classic"],
+    [data-gt-scrollbars="classic"] * { scrollbar-width: thin; }
+  }
+
+  /* 2d. Classic, where the pseudo-elements exist (Chromium, Safari): the whole trail.
+         The first selector of each pair is the element that carries the attribute (the page's own
+         scrollbar), the second every scroller inside it. Nothing here sets `display`, so a feature
+         that hides its scrollbar (the sidebar, a chip row) keeps doing so.
+         Do not wrap the attribute in :where() to lower the weight: Chromium 156 then stops
+         repainting a part when the pointer reaches it (checked on this page). */
+  @supports selector(::-webkit-scrollbar) {
+    [data-gt-scrollbars="classic"]::-webkit-scrollbar,
+    [data-gt-scrollbars="classic"] ::-webkit-scrollbar {
+      width: var(--gt-scrollbar-size);
+      height: var(--gt-scrollbar-size);
+      background: transparent;
+    }
+    [data-gt-scrollbars="classic"]::-webkit-scrollbar-track,
+    [data-gt-scrollbars="classic"] ::-webkit-scrollbar-track {
+      background: transparent;
+      border-radius: 999px;
+    }
+    [data-gt-scrollbars="classic"]::-webkit-scrollbar-track:hover,
+    [data-gt-scrollbars="classic"] ::-webkit-scrollbar-track:hover,
+    [data-gt-scrollbars="classic"]::-webkit-scrollbar-track:active,
+    [data-gt-scrollbars="classic"] ::-webkit-scrollbar-track:active {
+      background: var(--gt-scrollbar-track);
+    }
+    [data-gt-scrollbars="classic"]::-webkit-scrollbar-thumb,
+    [data-gt-scrollbars="classic"] ::-webkit-scrollbar-thumb {
+      min-height: var(--gt-scrollbar-thumb-min);
+      min-width: var(--gt-scrollbar-thumb-min);
+      border: var(--gt-scrollbar-inset) solid transparent;
+      border-radius: 999px;
+      background-color: var(--gt-scrollbar-thumb);
+      background-clip: padding-box;
+    }
+    [data-gt-scrollbars="classic"]::-webkit-scrollbar-thumb:hover,
+    [data-gt-scrollbars="classic"] ::-webkit-scrollbar-thumb:hover {
+      border-width: var(--gt-scrollbar-inset-active);
+      background-color: var(--gt-scrollbar-thumb-hover);
+    }
+    [data-gt-scrollbars="classic"]::-webkit-scrollbar-thumb:active,
+    [data-gt-scrollbars="classic"] ::-webkit-scrollbar-thumb:active {
+      border-width: var(--gt-scrollbar-inset-active);
+      background-color: var(--gt-scrollbar-thumb-active);
+      /* A second flat fill needs an image: a gradient of one colour is the only one CSS has. */
+      background-image: linear-gradient(var(--gt-scrollbar-tip), var(--gt-scrollbar-tip));
+      background-repeat: no-repeat;
+    }
+    [data-gt-scrollbars="classic"]::-webkit-scrollbar-thumb:vertical:active,
+    [data-gt-scrollbars="classic"] ::-webkit-scrollbar-thumb:vertical:active {
+      background-size: 100% var(--gt-scrollbar-tip-size);
+      background-position: bottom;
+    }
+    [data-gt-scrollbars="classic"]::-webkit-scrollbar-thumb:horizontal:active,
+    [data-gt-scrollbars="classic"] ::-webkit-scrollbar-thumb:horizontal:active {
+      background-size: var(--gt-scrollbar-tip-size) 100%;
+      background-position: right;
+    }
+    [data-gt-scrollbars="classic"]::-webkit-scrollbar-corner,
+    [data-gt-scrollbars="classic"] ::-webkit-scrollbar-corner { background: transparent; }
+  }
+}
+
+/* =====================================================================================
+   3. THE SLUG RAIL: THE REFERENCE. Handoff section 7. Landing page only.
+      The script writes two properties on the rail: --gt-rail-progress (0 to 1) and
+      --gt-rail-y (the same, in px along the line). Only transform changes while scrolling.
+   ===================================================================================== */
+.gt-rail {
+  position: absolute; right: 28px; top: 50%; translate: 0 -50%;
+  width: 24px; height: min(64%, 420px);
+  --gt-rail-progress: 0; --gt-rail-y: 0px;
+}
+.gt-rail__line, .gt-rail__fill {
+  position: absolute; left: 11px; top: 0; bottom: 0; width: 2px; border-radius: 1px;
+}
+.gt-rail__line { background: var(--gt-border-strong); }
+.gt-rail__fill { background: var(--gt-primary); transform-origin: top; transform: scaleY(var(--gt-rail-progress)); }
+.gt-rail__tick {
+  position: absolute; left: 6px; top: calc(var(--at) * 100%); width: 12px; height: 2px; margin-top: -1px;
+  border-radius: 1px; background: var(--gt-border-control);
+}
+.gt-rail__tick::before { content: ""; position: absolute; inset: -11px -6px; }          /* a 24px target */
+.gt-rail__tick[data-passed] { background: var(--gt-primary); }
+.gt-rail__tick:focus-visible { outline: 2px solid #2771FF; outline-offset: 6px; }
+.gt-rail__tick::after {                                                                 /* its name, on hover and focus */
+  content: attr(data-label); position: absolute; right: 22px; top: 50%; translate: 0 -50%;
+  padding: 2px 8px; border-radius: 7px; white-space: nowrap; font-size: 12px; font-weight: 500;
+  background: var(--gt-text-primary); color: var(--gt-surface); opacity: 0; pointer-events: none;
+}
+.gt-rail__tick:hover::after, .gt-rail__tick:focus-visible::after { opacity: 1; }
+.gt-rail__slug {                                    /* decoration: no pointer, hidden from assistive tech */
+  position: absolute; left: 3px; top: -48px; width: 24px; height: 48px; pointer-events: none;   /* the mark's own size, 48 by 24, on end */
+  transform: translateY(var(--gt-rail-y));               /* its head rests on the end of the trail */
+}
+.gt-rail__slug svg { width: 24px; height: 48px; display: block; }   /* the mark, turned head down in its own viewBox */
+.gt-rail__slug svg [data-ink="stroke"] { stroke: var(--gt-ucsc-blue-text); }
+.gt-rail__slug svg [data-ink="fill"] { fill: var(--gt-ucsc-blue-text); }
+/* Reduced motion: no slug, and the fill steps from mark to mark (the script stops interpolating). */
+[data-reduced="true"] .gt-rail__slug { display: none; }
+@media (prefers-reduced-motion: reduce) { .gt-rail__slug { display: none; } }
+
+/* =====================================================================================
+   4. TODAY: what beta does, for comparison only. Do not copy.
+   ===================================================================================== */
+.today-invite { scrollbar-width: thin; scrollbar-color: var(--gt-border) transparent; }
+.today-invite::-webkit-scrollbar { width: 4px; }
+.today-invite::-webkit-scrollbar-thumb { background: var(--gt-border); border-radius: 2px; }
+.today-health { scrollbar-width: thin; scrollbar-color: var(--gt-border-strong) transparent; }
+.today-health::-webkit-scrollbar { width: 4px; }
+.today-health::-webkit-scrollbar-track { background: transparent; }
+.today-health::-webkit-scrollbar-thumb { background-color: var(--gt-border-strong); border-radius: 4px; }
+
+/* =====================================================================================
+   5. This page's own chrome. Not part of the handoff.
+   ===================================================================================== */
+* { box-sizing: border-box; }
+body { margin: 0; font: 400 14px/1.5 Poppins, system-ui, sans-serif; background: var(--gt-canvas); color: var(--gt-text-primary); }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 24px 96px; }
+h1 { font-size: 24px; font-weight: 600; margin: 0 0 4px; }
+h2 { font-size: 16px; font-weight: 600; margin: 40px 0 4px; }
+p.note { margin: 0 0 12px; color: var(--gt-text-tertiary); max-width: 76ch; }
+code { font: 400 12px "Fira Code", ui-monospace, monospace; }
+.bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 10px 24px;
+  background: var(--gt-surface); border-bottom: 1px solid var(--gt-border); }
+.bar fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 4px; align-items: center; }
+.bar legend { float: left; margin-right: 8px; font-size: 12px; color: var(--gt-text-tertiary); padding: 0; }
+.bar button { font: 500 12px Poppins, system-ui, sans-serif; padding: 5px 10px; border-radius: 7px; cursor: pointer;
+  border: 1px solid var(--gt-border-control); background: var(--gt-surface); color: var(--gt-text-primary); }
+.bar button[aria-pressed="true"] { background: var(--gt-primary); border-color: var(--gt-primary); color: #fff; }
+[data-theme="dark"] .bar button[aria-pressed="true"] { color: #09100D; }
+.bar output { font-size: 12px; color: var(--gt-text-tertiary); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.card { background: var(--gt-surface); border-radius: 10px; box-shadow: 0 0 2.61px rgba(0, 0, 0, .25); padding: 12px; }
+[data-theme="dark"] .card { box-shadow: 0 0 0 1px var(--gt-border-subtle); }
+.card h3 { font-size: 12px; font-weight: 500; margin: 0 0 8px; color: var(--gt-text-tertiary); }
+.scroller { height: 200px; overflow: auto; border: 1px solid var(--gt-border); border-radius: 7px; }
+.scroller.on-canvas { background: var(--gt-canvas); }
+.scroller .row { padding: 8px 12px; border-bottom: 1px solid var(--gt-border-subtle); }
+.scroller.wide .row { width: 900px; white-space: nowrap; }
+.drawn { display: flex; gap: 16px; flex-wrap: wrap; }
+.drawn figure { margin: 0; text-align: center; font-size: 12px; color: var(--gt-text-tertiary); }
+.pane { position: relative; width: 150px; height: 180px; background: var(--gt-surface); border: 1px solid var(--gt-border); border-radius: 7px; margin-bottom: 6px; overflow: hidden; }
+.pane i { display: block; height: 8px; border-radius: 4px; background: var(--gt-border-subtle); margin: 14px 30px 0 12px; }
+.pane .t { position: absolute; right: 0; top: 0; bottom: 0; width: 12px; border-radius: 999px; }
+.pane .h { position: absolute; left: 50%; translate: -50% 0; top: 36px; height: 64px; border-radius: 999px; overflow: hidden; }
+.pane .h b { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: var(--gt-scrollbar-tip); }
+.landing { position: relative; height: 460px; border: 1px solid var(--gt-border); border-radius: 10px; overflow: hidden; background: var(--gt-surface); }
+.landing__scroll { height: 100%; overflow-y: auto; scroll-behavior: auto; }
+.landing section { min-height: 300px; padding: 28px 96px 28px 32px; border-bottom: 1px solid var(--gt-border-subtle); }
+.landing section h3 { margin: 0 0 6px; font-size: 20px; font-weight: 600; }
+.landing section p { margin: 0; color: var(--gt-text-tertiary); max-width: 52ch; }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <fieldset id="theme"><legend>Theme</legend>
+    <button type="button" data-v="light" aria-pressed="true">Light</button>
+    <button type="button" data-v="dark" aria-pressed="false">Dark</button>
+  </fieldset>
+  <fieldset id="mode"><legend>Scrollbars</legend>
+    <button type="button" data-v="device" aria-pressed="true">As this device draws them</button>
+    <button type="button" data-v="classic" aria-pressed="false">Classic</button>
+    <button type="button" data-v="overlay" aria-pressed="false">Overlay</button>
+    <button type="button" data-v="off" aria-pressed="false">Unstyled</button>
+  </fieldset>
+  <fieldset id="motion"><legend>Rail</legend>
+    <button type="button" data-v="false" aria-pressed="true">Motion</button>
+    <button type="button" data-v="true" aria-pressed="false">Reduced motion</button>
+  </fieldset>
+  <output id="probe"></output>
+</div>
+
+<main>
+  <h1>The slug trail and the slug rail</h1>
+  <p class="note">Reference for <code>docs/superpowers/handoffs/2026-12-22-scrollbar/README.md</code>. Sections 2 and 3 of this page's
+    stylesheet are exact. Section 4 copies beta, for comparison only. A trackpad Mac draws overlay scrollbars: press
+    <b>Classic</b> to see the whole trail there.</p>
+
+  <h2>1. The trail, live</h2>
+  <p class="note">Move the pointer onto a bar, then onto its thumb, then hold the thumb. Nothing here is animated: a scrollbar's
+    parts cannot take a transition.</p>
+  <div class="grid">
+    <div class="card"><h3>On a card</h3><div class="scroller" data-rows="24"></div></div>
+    <div class="card"><h3>On the canvas</h3><div class="scroller on-canvas" data-rows="24"></div></div>
+    <div class="card"><h3>Both ways</h3><div class="scroller wide" data-rows="24"></div></div>
+    <div class="card" data-theme="dark" style="background:var(--gt-surface);color:var(--gt-text-primary)"><h3>A dark surface on this page</h3><div class="scroller" data-rows="24"></div></div>
+  </div>
+
+  <h2>2. The four states, drawn</h2>
+  <p class="note">Drawn with the same tokens, because a hover cannot be held in a screenshot. On a classic bar in Chromium and Safari.</p>
+  <div class="drawn">
+    <figure><div class="pane"><i></i><i></i><i></i><i></i><i></i><i></i><div class="t"><div class="h" style="width:6px;background:var(--gt-scrollbar-thumb)"></div></div></div>At rest · 6px</figure>
+    <figure><div class="pane"><i></i><i></i><i></i><i></i><i></i><i></i><div class="t" style="background:var(--gt-scrollbar-track)"><div class="h" style="width:6px;background:var(--gt-scrollbar-thumb)"></div></div></div>Pointer on the bar</figure>
+    <figure><div class="pane"><i></i><i></i><i></i><i></i><i></i><i></i><div class="t" style="background:var(--gt-scrollbar-track)"><div class="h" style="width:10px;background:var(--gt-scrollbar-thumb-hover)"></div></div></div>Pointer on the thumb · 10px</figure>
+    <figure><div class="pane"><i></i><i></i><i></i><i></i><i></i><i></i><div class="t" style="background:var(--gt-scrollbar-track)"><div class="h" style="width:10px;background:var(--gt-scrollbar-thumb-active)"><b></b></div></div></div>Held · the gold tip</figure>
+  </div>
+
+  <h2>3. The slug rail (landing page only)</h2>
+  <p class="note">Scroll the frame. The slug's place is how far down the page you are, the green line behind it is its trail, and a mark
+    lights when its section is reached. Each mark is a link. The page's own scrollbar stays.</p>
+  <div class="landing" id="landing">
+    <div class="landing__scroll" id="landingScroll">
+      <section id="s-hero"><h3>See every team's work</h3><p>Hero.</p></section>
+      <section id="s-observe"><h3>Observe</h3><p>Every move leaves a record.</p></section>
+      <section id="s-account"><h3>Account</h3><p>Reports beside the work they claim.</p></section>
+      <section id="s-build"><h3>Build</h3><p>A student's own agent fills the board.</p></section>
+      <section id="s-ai"><h3>Building with AI</h3><p>Soon.</p></section>
+      <section id="s-course"><h3>Run the course</h3><p>Rosters, TAs, reviews.</p></section>
+      <section id="s-projects"><h3>Sponsored projects</h3><p>What teams built for their sponsors.</p></section>
+    </div>
+    <nav class="gt-rail" id="rail" aria-label="On this page">
+      <span class="gt-rail__line"></span><span class="gt-rail__fill"></span>
+      <span class="gt-rail__slug" aria-hidden="true">
+        <svg viewBox="0 0 48 96" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(48 0) rotate(90)">
+          <path data-ink="stroke" d="M3 40C10 37 22 27 38 24C50 20.5 64 21 74 25C80 27 86 28 90 31C91 34 88 36.5 84 37C80 37.5 78 39 74 40Z" fill="#FDC700" vector-effect="non-scaling-stroke"/>
+          <path data-ink="stroke" d="M74 25C68 30 54 31 40 26.5" vector-effect="non-scaling-stroke"/>
+          <path data-ink="stroke" d="M80 26.5C81.5 22.5 83.5 18.5 86 15M84 27.5C86.5 24 89 21 91 20" vector-effect="non-scaling-stroke"/>
+          <circle data-ink="fill" cx="86.3" cy="14.6" r="1.5"/><circle data-ink="fill" cx="91.3" cy="19.6" r="1.5"/>
+        </g></svg>
+      </span>
+    </nav>
+  </div>
+
+  <h2>4. Today, on beta</h2>
+  <p class="note">Two hand-written scrollbars, and the rest left to the browser. Both set the standard properties and the pseudo-elements
+    together: Chromium 121 and later then ignores the pseudo-elements, so the 4px width never applies there.</p>
+  <div class="grid">
+    <div class="card"><h3>InviteModal (three lists)</h3><div class="scroller today-invite" data-rows="24"></div></div>
+    <div class="card"><h3>ProjectHealth</h3><div class="scroller today-health" data-rows="24"></div></div>
+  </div>
+</main>
+
+<script>
+/* The probe: what does this device draw? Handoff section 6. */
+function probeScrollbars() {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:absolute;top:-9999px;width:100px;height:100px;overflow:scroll';
+  document.documentElement.removeAttribute('data-gt-scrollbars');   /* measure the device, not our own bar */
+  document.documentElement.appendChild(el);
+  const width = el.offsetWidth - el.clientWidth;
+  el.remove();
+  return { kind: width > 0 ? 'classic' : 'overlay', width };
+}
+
+const root = document.documentElement;
+const state = { mode: 'device' };
+function applyMode() {
+  const p = probeScrollbars();
+  const kind = state.mode === 'device' ? p.kind : state.mode;
+  if (kind === 'off') root.removeAttribute('data-gt-scrollbars'); else root.dataset.gtScrollbars = kind;
+  document.getElementById('probe').textContent =
+    'This device draws ' + p.kind + ' scrollbars (' + p.width + 'px). Showing: ' + (kind === 'off' ? 'unstyled' : kind) + '.';
+}
+function group(id, onPick) {
+  const box = document.getElementById(id);
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    for (const x of box.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+    onPick(b.dataset.v);
+  });
+}
+group('theme', (v) => { root.dataset.theme = v; });
+group('mode', (v) => { state.mode = v; applyMode(); });
+window.addEventListener('focus', applyMode);
+/* The address can set the first state, before any list exists: preview.html#classic,dark,reduced */
+const flags = location.hash.slice(1).split(',');
+const pick = (id, v) => document.querySelector('#' + id + ' [data-v="' + v + '"]').click();
+for (const f of flags) {
+  if (f === 'classic' || f === 'overlay' || f === 'off') pick('mode', f);
+  if (f === 'dark') pick('theme', 'dark');
+}
+applyMode();
+
+for (const s of document.querySelectorAll('.scroller')) {
+  for (let i = 1; i <= Number(s.dataset.rows); i++) {
+    const r = document.createElement('div'); r.className = 'row';
+    r.textContent = 'Sprint ' + (1 + (i % 4)) + ' · story ' + i + ' · a row long enough to need the bar below when the list is wide';
+    s.appendChild(r);
+  }
+}
+
+/* The rail. One passive listener, one frame per scroll event, two properties written. */
+const scroller = document.getElementById('landingScroll');
+const rail = document.getElementById('rail');
+const sections = [...scroller.querySelectorAll('section')];
+const ticks = sections.map((sec) => {
+  const a = document.createElement('a');
+  a.className = 'gt-rail__tick'; a.href = '#' + sec.id;
+  a.dataset.label = sec.querySelector('h3').textContent;
+  a.setAttribute('aria-label', a.dataset.label);
+  a.addEventListener('click', (e) => { e.preventDefault(); scroller.scrollTo({ top: sec.offsetTop }); });
+  rail.appendChild(a);
+  return a;
+});
+function updateRail() {
+  const max = scroller.scrollHeight - scroller.clientHeight;
+  const at = sections.map((sec) => Math.min(1, sec.offsetTop / max));
+  let progress = max > 0 ? scroller.scrollTop / max : 0;
+  const reduced = root.dataset.reduced === 'true' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const current = at.reduce((last, a, i) => (progress >= a - 0.001 ? i : last), 0);
+  ticks.forEach((t, i) => {
+    t.style.setProperty('--at', at[i]);
+    t.toggleAttribute('data-passed', progress >= at[i] - 0.001);
+    if (i === current) t.setAttribute('aria-current', 'location'); else t.removeAttribute('aria-current');
+  });
+  if (reduced) progress = Math.max(0, ...at.filter((a) => progress >= a - 0.001));
+  rail.style.setProperty('--gt-rail-progress', progress.toFixed(4));
+  rail.style.setProperty('--gt-rail-y', (progress * rail.clientHeight).toFixed(1) + 'px');
+}
+let queued = false;
+scroller.addEventListener('scroll', () => {
+  if (queued) return; queued = true;
+  requestAnimationFrame(() => { queued = false; updateRail(); });
+}, { passive: true });
+new ResizeObserver(updateRail).observe(scroller);
+group('motion', (v) => { root.dataset.reduced = v; updateRail(); });
+if (flags.includes('reduced')) pick('motion', 'true');
+updateRail();
+</script>
+</body>
+</html>

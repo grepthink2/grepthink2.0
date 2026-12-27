@@ -59,7 +59,8 @@
     {
       "id": "upload_roster", "title": "Upload the class roster (UCSC CSV)", "role": "instructor",
       "method": "POST", "endpoint": "/api/classes/{class_id}/roster",
-      "params": {"file": "CSV multipart!"}, "uiRoute": "/app/roster", "multiStep": true
+      "params": {"file": "CSV multipart!"}, "uiRoute": "/app/roster", "multiStep": true,
+      "note": "Answers {inserted_count, matched_count, removed_from_teams, skipped_rows: [{row, name}]}. A row with no email is not added; skipped_rows lists each by its line in the file, with the student's name or null."
     },
     {
       "id": "roster_timeline", "title": "Enrollment and team-join timeline for roster students", "role": "instructor",
@@ -139,7 +140,7 @@
     {
       "id": "accept_join_request", "title": "Accept a join request or a team invitation", "role": "owner|product owner|admin|instructor|student",
       "method": "POST", "endpoint": "/api/projects/accept-request", "params": {"request_id": "uuid!", "user_id": "uuid!"},
-      "note": "A student's request is accepted by the class instructor or the team's owner, Product Owner or admin; a team invitation by the student invited. Answers the new membership {project_id, user_id, role}: role is 'scrum master' when the team had none, else 'member'. 400 'User is not enrolled in this class' when the student's enrollment ended after the request or invitation."
+      "note": "A student's request is accepted by the class instructor or the team's owner, Product Owner or admin; a team invitation by the student invited. Answers the new membership {project_id, user_id, role}: role is 'scrum master' when the team had none, else 'member'. 400 'User is not enrolled in this class' when the student's enrollment ended after the request or invitation, and 400 'This user is already a member of this project' when they joined the team another way meanwhile."
     },
     {
       "id": "reject_join_request", "title": "Reject a join request", "role": "owner|product owner|admin|instructor",
@@ -158,19 +159,21 @@
     {
       "id": "remove_project_member", "title": "Remove a project member", "role": "owner|product owner|admin|instructor",
       "method": "DELETE", "endpoint": "/api/projects/{project_id}/members/{user_id}",
-      "note": "The class instructor or the team's owner, Product Owner or admin removes anyone; any member may also remove themselves (leave the team). Everyone else 403."
+      "note": "The class instructor or the team's owner, Product Owner or admin removes anyone, except that an admin can't remove the Product Owner (403); any member may also remove themselves (leave the team). Everyone else 403."
     },
     {
       "id": "assign_product_owner", "title": "Assign product owner", "role": "owner|product owner|admin|instructor",
-      "method": "POST", "endpoint": "/api/projects/{project_id}/assign-product-owner", "params": {"user_id": "uuid!"}
+      "method": "POST", "endpoint": "/api/projects/{project_id}/assign-product-owner", "params": {"user_id": "uuid!"},
+      "note": "An admin can't remove or replace the team's Product Owner (403)."
     },
     {
-      "id": "remove_product_owner", "title": "Remove product owner (demote to member)", "role": "owner|product owner|admin|instructor",
+      "id": "remove_product_owner", "title": "Remove product owner (demote to member)", "role": "owner|product owner|instructor",
       "method": "POST", "endpoint": "/api/projects/{project_id}/remove-product-owner", "params": {"user_id": "uuid!"}
     },
     {
       "id": "assign_scrum_master", "title": "Assign scrum master", "role": "owner|product owner|admin|instructor",
-      "method": "POST", "endpoint": "/api/projects/{project_id}/assign-scrum-master", "params": {"user_id": "uuid!"}
+      "method": "POST", "endpoint": "/api/projects/{project_id}/assign-scrum-master", "params": {"user_id": "uuid!"},
+      "note": "An admin can't make the Product Owner the scrum master, which would replace their role (403)."
     },
     {
       "id": "assign_admin", "title": "Assign admin", "role": "instructor|ta",
@@ -234,9 +237,9 @@
     {
       "id": "submit_tsr", "title": "Submit a Team Status Report about a teammate", "role": "project-member",
       "method": "POST", "endpoint": "/api/tsrs",
-      "params": {"project_id": "uuid!", "evaluatee_id": "uuid!", "percent_contribution": "int!", "positive_feedback": "string!", "constructive_feedback": "string!", "scrum_master_tickets": "string", "scrum_master_assessment": "string", "scrum_master_notes": "string", "week": "int!", "assignment_id": "uuid"},
+      "params": {"project_id": "uuid!", "evaluatee_id": "uuid!", "percent_contribution": "int!", "positive_feedback": "string!", "constructive_feedback": "string!", "scrum_master_tickets": "string", "scrum_master_assessment": "string", "scrum_master_notes": "string", "week": "int!", "assignment_id": "uuid!"},
       "uiRoute": "/app/assignments/{id}", "multiStep": true,
-      "note": "403 'Not a member of this project' unless the caller is on the team; 400 'That person is not on this team' when the evaluatee is not (a self-review is fine); 403 'Only this TSR's scrum master can answer the Scrum Master step' when any scrum_master_* field, an empty string too, comes from anyone but the TSR's scrum master (get_assignment's scrum_master_id for the team; without assignment_id, today's scrum master). 403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
+      "note": "403 'Not a member of this project' unless the caller is on the team; 400 'That person is not on this team' when the evaluatee is not (a self-review is fine); 403 'Only this TSR's scrum master can answer the Scrum Master step' when any scrum_master_* field, an empty string too, comes from anyone but the TSR's scrum master (get_assignment's scrum_master_id for the team). 403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
     },
     {
       "id": "submit_feedback", "title": "Submit a feedback survey", "role": "student",
@@ -492,39 +495,39 @@
       "note": "The link stops working; calendars subscribed to it stop updating. Answers 204."
     },
     {
-      "id": "get_discord_connection", "title": "Show a team's Discord connection", "role": "project-member",
-      "method": "GET", "endpoint": "/api/projects/{project_id}/discord", "uiRoute": "/app/projects/{projectId}",
-      "note": "Answers {project_id, connected, state (active|broken, null while not connected), sending, channel_url, connected_at, toggles {ta_meetings, team_meetings, final_review, deadlines, sprints}}. sending is whether GrepThink posts reminders yet. Never the channel's webhook. Team members only: class staff who are not on the team get 403, and a team that does not exist is 404. Every Discord route answers 404 while the feature is off."
+      "id": "get_chat_connections", "title": "Show a team's chat connections", "role": "project-member",
+      "method": "GET", "endpoint": "/api/projects/{project_id}/chat", "uiRoute": "/app/projects/{projectId}",
+      "note": "Answers {connections: [...]}, an entry for each chat service this server has set up, in a fixed order: {provider (discord), project_id, connected, state (active|broken, null while not connected), sending, channel_url, connected_at, toggles {ta_meetings, team_meetings, final_review, deadlines, sprints}}. sending is whether GrepThink posts reminders to that service yet. Never the channel's webhook. The list is empty while no service is set up. Team members only: class staff who are not on the team get 403, and a team that does not exist is 404. The routes that name a provider answer 404 for one that is unknown or not set up."
     },
     {
-      "id": "authorize_discord", "title": "Start connecting a team to a Discord channel", "role": "project-member",
-      "method": "POST", "endpoint": "/api/projects/{project_id}/discord/authorize", "uiRoute": "/app/projects/{projectId}",
+      "id": "authorize_chat", "title": "Start connecting a team to a chat channel", "role": "project-member",
+      "method": "POST", "endpoint": "/api/projects/{project_id}/chat/{provider}/authorize", "uiRoute": "/app/projects/{projectId}",
       "rateLimit": "10/min per user", "multiStep": true,
-      "note": "Answers {url}: Discord's install screen, where the person picks a channel of their server. Discord then returns the browser to /app/discord/callback, which finishes the install. The link is good for ten minutes and only for the person who asked."
+      "note": "provider is discord. Answers {url}: the service's install screen, where the person picks a channel. The service then returns the browser to its callback (/app/discord/callback), which finishes the install. The link is good for ten minutes and only for the person who asked."
     },
     {
-      "id": "connect_discord", "title": "Finish connecting a team to a Discord channel", "role": "project-member",
-      "method": "POST", "endpoint": "/api/discord/connections", "uiRoute": "/app/discord/callback",
-      "params": {"code": "string! (from Discord's return)", "state": "string! (from Discord's return)"},
+      "id": "connect_chat", "title": "Finish connecting a team to a chat channel", "role": "project-member",
+      "method": "POST", "endpoint": "/api/chat/connections", "uiRoute": "/app/discord/callback",
+      "params": {"code": "string! (from the service's return)", "state": "string! (from the service's return)"},
       "rateLimit": "10/min per user", "multiStep": true,
-      "note": "The team comes from the signed state, and the answer names it (project_id); the caller must be the person who started and still on that team. Answers 201 with the connection, as get_discord_connection does. 400 'This Discord link has expired. Start again from your team's page.' for a wrong, expired or other person's state; 400 'Discord did not accept the connection. Start again from your team's page.' for a code Discord refuses (a reloaded callback); 409 'That channel is already connected to another team.'; 503 while Discord is not answering. Connecting a team that is already connected replaces its channel and keeps its toggles."
+      "note": "The service and the team come from the signed state, and the answer names them (provider, project_id); the caller must be the person who started and still on that team. Answers 201 with the connection, as an entry of get_chat_connections. 400 'This link has expired. Start again from your team's page.' for a wrong, expired or other person's state; 400 '<Service> did not accept the connection. Start again from your team's page.' for a code the service refuses (a reloaded callback); 409 'That channel is already connected to another team.'; 503 while the service is not answering. Connecting a team that is already connected to that service replaces its channel and keeps its toggles."
     },
     {
-      "id": "update_discord_toggles", "title": "Choose which reminders a team's Discord channel gets", "role": "project-member",
-      "method": "PATCH", "endpoint": "/api/projects/{project_id}/discord", "uiRoute": "/app/projects/{projectId}",
+      "id": "update_chat_toggles", "title": "Choose which reminders a team's chat channel gets", "role": "project-member",
+      "method": "PATCH", "endpoint": "/api/projects/{project_id}/chat/{provider}", "uiRoute": "/app/projects/{projectId}",
       "params": {"toggles": "object<enum(ta_meetings|team_meetings|final_review|deadlines|sprints), boolean>!"},
-      "note": "A kind not named stays as it is. TA meetings and team meetings are posted 1 hour before; the final review at 9 AM school time the day before and 1 hour before; deadlines at 9 AM on the last day; sprint start and end at 9 AM that day. Answers the connection. 409 'Connect Discord first.' when the team is not connected."
+      "note": "provider is discord; each service has its own toggles. A kind not named stays as it is. TA meetings and team meetings are posted 1 hour before; the final review at 9 AM school time the day before and 1 hour before; deadlines at 9 AM on the last day; sprint start and end at 9 AM that day. Answers the connection. 409 'Connect <Service> first.' when the team is not connected."
     },
     {
-      "id": "disconnect_discord", "title": "Disconnect a team from its Discord channel", "role": "project-member",
-      "method": "DELETE", "endpoint": "/api/projects/{project_id}/discord", "uiRoute": "/app/projects/{projectId}",
-      "note": "Answers 204. Nothing more is posted to the channel, and reminders still queued for it are dropped."
+      "id": "disconnect_chat", "title": "Disconnect a team from a chat channel", "role": "project-member",
+      "method": "DELETE", "endpoint": "/api/projects/{project_id}/chat/{provider}", "uiRoute": "/app/projects/{projectId}",
+      "note": "provider is discord. Answers 204. Nothing more is posted to the channel, and reminders still queued for it are dropped."
     },
     {
-      "id": "send_discord_test", "title": "Post a test message to a team's Discord channel", "role": "project-member",
-      "method": "POST", "endpoint": "/api/projects/{project_id}/discord/test", "uiRoute": "/app/projects/{projectId}",
+      "id": "send_chat_test", "title": "Post a test message to a team's chat channel", "role": "project-member",
+      "method": "POST", "endpoint": "/api/projects/{project_id}/chat/{provider}/test", "uiRoute": "/app/projects/{projectId}",
       "rateLimit": "10/min per user",
-      "note": "Posts 'GrepThink is connected to this channel.' and answers {sent: true}, whether or not reminders are being sent yet. 409 'Connect Discord first.' when the team is not connected; 409 'Discord stopped accepting posts for this channel. Connect again.' when the integration was removed in Discord (the connection is then broken); 502 when Discord does not take the message."
+      "note": "provider is discord. Posts 'GrepThink is connected to this channel.' and answers {sent: true}, whether or not reminders are being sent yet. 409 'Connect <Service> first.' when the team is not connected; 409 '<Service> stopped accepting posts for this channel. Connect again.' when the integration was removed at the service (the connection is then broken); 502 when the service does not take the message."
     },
 
     {

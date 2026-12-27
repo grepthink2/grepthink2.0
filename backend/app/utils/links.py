@@ -1,7 +1,7 @@
 """The check a meeting link a person typed goes through before it is stored or shown.
 
 A team meeting's link, an office hours slot's and a TA slot's are validated with it when they are
-saved, and a Discord post applies it again to links saved before there was a check.
+saved, and a chat post applies it again to links saved before there was a check.
 """
 
 from __future__ import annotations

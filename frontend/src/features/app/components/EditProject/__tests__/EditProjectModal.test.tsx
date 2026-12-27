@@ -302,4 +302,45 @@ describe('EditProjectModal — Team roles', () => {
     await waitFor(() => expect(removeProductOwner).toHaveBeenCalledWith('p1', 'u-ben'));
     expect(assignProductOwner).not.toHaveBeenCalled();
   });
+
+  it('does not let an admin change a Product Owner the team has', () => {
+    renderModal({ projectMembers: team(true), initialTab: 'team', canChangeProductOwner: false });
+
+    expect(productOwnerSelect()).toBeDisabled();
+    expect(productOwnerSelect()).toHaveValue('u-ben');
+    expect(productOwnerSelect()).toHaveAccessibleDescription(
+      'Only the instructor, the project owner or the Product Owner can change this.',
+    );
+    // Naming them scrum master would replace their role.
+    const scrumMasterSelect = screen.getByRole('combobox', { name: 'Select Scrum Master' });
+    expect(scrumMasterSelect).toBeEnabled();
+    expect(within(scrumMasterSelect).getByRole('option', { name: 'Ben' })).toBeDisabled();
+  });
+
+  it('lets an admin name a Product Owner when there is none', async () => {
+    const user = userEvent.setup();
+    renderModal({ projectMembers: team(false), initialTab: 'team', canChangeProductOwner: false });
+
+    expect(productOwnerSelect()).toBeEnabled();
+    await user.selectOptions(productOwnerSelect(), 'u-ben');
+    // Still theirs to change until it is saved.
+    expect(productOwnerSelect()).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(assignProductOwner).toHaveBeenCalledWith('p1', 'u-ben'));
+  });
+
+  it("saves an admin's new name without a role request", async () => {
+    const user = userEvent.setup();
+    const { onClose } = renderModal({ projectMembers: team(true), canChangeProductOwner: false });
+
+    const name = screen.getByRole('textbox', { name: 'Project name' });
+    await user.clear(name);
+    await user.type(name, 'Beta');
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(updateProject).toHaveBeenCalledTimes(1);
+    expect(assignProductOwner).not.toHaveBeenCalled();
+    expect(removeProductOwner).not.toHaveBeenCalled();
+  });
 });

@@ -26,7 +26,7 @@
 --
 -- Applied: DEV — 2026-12-10 (verified by catalog check: both tables with RLS on and no policies, their
 --                 ten constraints and six indexes, no grants to anon or authenticated)
---          PROD — pending
+--          PROD — applied, verified 2026-12-24 (catalog check)
 --
 -- PREFLIGHT (expect no rows; on a re-run, exactly the two tables):
 --

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiClass } from '../api';
 import {
   type Class,
   classesForSchool,
@@ -8,15 +7,10 @@ import {
   rememberClassForSchool,
   reuseUnchangedClasses,
   roleInView,
-  toClass,
 } from '../classMembership';
 
 const UCSC = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc' };
 const IST = { id: 'ist', name: 'İstinye University', slug: 'istinye' };
-
-function row(id: string, extra: Partial<ApiClass> = {}): ApiClass {
-  return { id, name: id, created_by: 'someone', created_at: '2026-01-01', ...extra };
-}
 
 function klass(id: string, extra: Partial<Class> = {}): Class {
   return {
@@ -29,24 +23,6 @@ function klass(id: string, extra: Partial<Class> = {}): Class {
     ...extra,
   };
 }
-
-describe('toClass', () => {
-  it('keeps the role and school the backend sends', () => {
-    const c = toClass(row('a', { my_role: 'ta', institution: UCSC }), 'me');
-    expect(c.my_role).toBe('ta');
-    expect(c.institution).toEqual(UCSC);
-  });
-
-  it('derives the role an older backend omits: instructor of a class you created, else student', () => {
-    expect(toClass(row('mine', { created_by: 'me' }), 'me').my_role).toBe('instructor');
-    expect(toClass(row('joined'), 'me').my_role).toBe('student');
-    expect(toClass(row('mine', { created_by: 'me' }), undefined).my_role).toBe('student');
-  });
-
-  it('gives a class with no school a null institution', () => {
-    expect(toClass(row('a'), 'me').institution).toBeNull();
-  });
-});
 
 describe('reuseUnchangedClasses', () => {
   it('returns the previous list when nothing changed', () => {

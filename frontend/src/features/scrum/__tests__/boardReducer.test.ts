@@ -88,17 +88,12 @@ describe('dependency refs', () => {
   it('syncRefStatus rewrites a moved task’s status in every ref that names it', () => {
     const before = chain();
     const after = syncRefStatus(before, 'm', 'done');
-    expect(after[0].tasks[0].blocks![0].status).toBe('done');       // a dependency's blocks
-    expect(after[1].tasks[0].depends_on![0].status).toBe('done');   // a dependent's depends_on
+    expect(after[0].tasks[0].blocks[0].status).toBe('done');       // a dependency's blocks
+    expect(after[1].tasks[0].depends_on[0].status).toBe('done');   // a dependent's depends_on
     // m's own refs name other tasks; a story naming nothing that moved keeps its identity.
     expect(after[0].tasks[1]).toBe(before[0].tasks[1]);
     expect(after[2]).toBe(before[2]);
-    expect(before[1].tasks[0].depends_on![0].status).toBe('todo'); // input untouched
-  });
-
-  it('syncRefStatus leaves tasks from an older backend (no lists) alone', () => {
-    const before = [story('s1', [{ ...makeTask({ id: 'a' }), depends_on: undefined, blocks: undefined }])];
-    expect(syncRefStatus(before, 'b', 'done')[0]).toBe(before[0]);
+    expect(before[1].tasks[0].depends_on[0].status).toBe('todo'); // input untouched
   });
 
   it('mergeTaskResponse keeps depends_on, blocks and comment_count from the board’s task', () => {

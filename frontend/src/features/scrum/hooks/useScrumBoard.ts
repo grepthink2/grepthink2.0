@@ -43,7 +43,10 @@ function changesEstimate(task: ApiScrumTask, body: ApiUpdateTaskBody): boolean {
 
 /** `stories` with the ranks `ranks` names (the others as they are), in the board's order. */
 function withRanks(stories: ApiScrumStory[], ranks: Map<string, number | null>): ApiScrumStory[] {
-  return sortStories(stories.map((s) => (ranks.has(s.id) ? { ...s, rank: ranks.get(s.id) } : s)));
+  return sortStories(stories.map((s) => {
+    const rank = ranks.get(s.id);
+    return rank === undefined ? s : { ...s, rank };
+  }));
 }
 
 /**
@@ -100,9 +103,9 @@ export function useScrumBoard(
   /** The sprint the newest load asked for (null: the server's pick), which may not be on screen yet. */
   const requestedSprint = useRef<string | null>(null);
   /**
-   * The burnup unit asked for; null = the server's default (points when every task in the sprint has
-   * them, else hours). A ref like `sprintRef`, not state: `load` reads it, and a `load` that changed
-   * with it would rerun the mount effect below.
+   * The burnup unit asked for; null = the server's default (hours on a project that counts hours;
+   * otherwise points when every task in the sprint has them, else hours). A ref like `sprintRef`, not
+   * state: `load` reads it, and a `load` that changed with it would rerun the mount effect below.
    */
   const unitRef = useRef<ApiScrumBurnupUnit | null>(null);
 
@@ -113,11 +116,21 @@ export function useScrumBoard(
       if (!projectId) return Promise.resolve();
       const seq = ++requestSeq.current;
       requestedSprint.current = sprintId;
+      const unit = unitRef.current;
+      const fetchBoard = (named: ApiScrumBurnupUnit | null) =>
+        api.getScrumBoard(projectId, sprintId ?? undefined, named ?? undefined);
       // A promise chain, as classContext's loader: state changes only in its
       // callbacks, which react-hooks/set-state-in-effect accepts for the mount
       // effect below (it does not for an async function's catch/finally).
-      return api
-        .getScrumBoard(projectId, sprintId ?? undefined, unitRef.current ?? undefined)
+      return fetchBoard(unit)
+        .catch((err: unknown) => {
+          // The sprint can no longer draw points (a teammate has just added a task without them):
+          // the board opens in its default unit instead of failing, and later reloads ask for that.
+          // A newer request may have picked a unit since; that choice stays.
+          if (unit !== 'points' || !(err instanceof ApiError) || err.status !== 422) throw err;
+          if (seq === requestSeq.current) unitRef.current = null;
+          return fetchBoard(null);
+        })
         .then((next) => {
           if (seq < committedSeq.current) return; // a newer load already won
           committedSeq.current = seq;
@@ -186,8 +199,7 @@ export function useScrumBoard(
 
   const selectSprint = useCallback(
     (sprintId: string) => {
-      // Each sprint opens in its own default unit (points when every one of its tasks has them), not
-      // in the one picked for the last sprint.
+      // Each sprint opens in its own default unit, not in the one picked for the last sprint.
       unitRef.current = null;
       setLoading(true); // a sprint switch shows the spinner; background refreshes don't
       return load(sprintId);
@@ -197,14 +209,16 @@ export function useScrumBoard(
 
   /**
    * Redraw the burnup in `unit`: the shown sprint reloads as on a sprint switch, skeleton included.
-   * Points goes as the server's default, not by name. It is the default whenever the sprint can draw
-   * it, which is the only time the board offers it, and a named unit the sprint can no longer draw
-   * (a teammate has just added a task without points) would fail the whole load with a 422. Hours can
-   * always be drawn.
+   * Background reloads keep the unit; another sprint opens in its own default. Points goes by name
+   * only on a project that counts hours, where the server's default is hours. On a project that counts
+   * points it is the default whenever the sprint can draw it, which is the only time the board offers
+   * it, so no unit is sent. The server answers 422 to points the sprint can no longer draw, and `load`
+   * then falls back to the default. Hours can always be drawn.
    */
   const setBurnupUnit = useCallback(
     (unit: ApiScrumBurnupUnit) => {
-      unitRef.current = unit === 'hours' ? 'hours' : null;
+      const countsHours = boardRef.current?.project.progress_unit === 'hours';
+      unitRef.current = unit === 'hours' || countsHours ? unit : null;
       setLoading(true);
       return load(sprintRef.current);
     },
@@ -220,8 +234,8 @@ export function useScrumBoard(
   const move = useCallback(
     async (taskId: string, to: ApiBoardStatus, saved?: ApiScrumTask): Promise<MoveOutcome> => {
       const current = boardRef.current;
-      const found = current ? findTask(current.stories, taskId) : null;
-      if (!found) return 'failed';
+      const found = current && findTask(current.stories, taskId);
+      if (!current || !found) return 'failed';
       const snapshot = saved ? mergeTaskResponse(found, saved) : found;
       if (snapshot.status === to) return 'unchanged';
       // A blocked task never leaves To do: refused before asking, so the card never moves. The
@@ -234,13 +248,13 @@ export function useScrumBoard(
       }
       // On a board that counts hours, a task without them stays in To do and nothing is sent: the
       // page asks for the estimate first.
-      if (needsHours(snapshot, to, current?.project.progress_unit ?? 'points')) return 'needs_hours';
+      if (needsHours(snapshot, to, current.project.progress_unit)) return 'needs_hours';
 
       // Prefer the board's own member list: it carries the same display name
       // the server will reconcile with, whereas the auth token's metadata is
       // often just an email. Falls back to that when the viewer isn't a member
       // (an instructor or TA viewing a team's board).
-      const mover = (viewerId && current?.members.find((m) => m.user_id === viewerId)?.name)
+      const mover = (viewerId && current.members.find((m) => m.user_id === viewerId)?.name)
         || viewerName;
       setBoard((prev) => (prev ? {
         ...prev,
@@ -400,7 +414,7 @@ export function useScrumBoard(
       const current = boardRef.current;
       if (!projectId || !current) return false;
       const list = sprintId === null ? 'backlog' : 'stories';
-      const before = new Map(current[list].map((s) => [s.id, s.rank ?? null]));
+      const before = new Map(current[list].map((s) => [s.id, s.rank]));
       const ranked = new Map<string, number | null>(storyIds.map((id, i) => [id, i + 1]));
       const loadsAtStart = requestSeq.current;
       const committedAtStart = committedSeq.current;

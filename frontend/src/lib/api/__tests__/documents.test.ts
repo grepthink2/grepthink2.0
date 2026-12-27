@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { jsonResponse } from '@/test/jsonResponse';
 
 const getSession = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabaseClient', () => ({ supabase: { auth: { getSession } } }));
@@ -7,13 +8,6 @@ import { documentsApi } from '../documents';
 import type { ApiDocumentKind, ApiReleaseSummaryBody } from '../types';
 
 const fetchMock = vi.fn();
-
-function jsonResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 /** The request the method made: its URL, method (fetch's default is GET) and parsed body. */
 function sent() {

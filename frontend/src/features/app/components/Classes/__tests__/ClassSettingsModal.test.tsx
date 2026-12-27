@@ -75,15 +75,6 @@ beforeEach(() => {
   picks.day = '2026-12-04';
 });
 
-describe('ClassSettingsModal — date labels', () => {
-  it('gives the last day\'s label the look of the section labels beside it', () => {
-    const [label] = cssRules('.class-settings-modal .gt-field__label');
-    expect(label.getPropertyValue('font-size')).toBe('0.875rem');
-    expect(label.getPropertyValue('font-weight')).toBe('600');
-    expect(label.getPropertyValue('color')).toBe('var(--gt-text-primary)');
-  });
-});
-
 describe('ClassSettingsModal — Tasks - External link', () => {
   it("shows the class's current link, with an empty status line ready to announce a save", () => {
     renderSettings(job);

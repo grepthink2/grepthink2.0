@@ -6,12 +6,8 @@ Transactional email (class invites, verification codes) has no category, so no p
 applies to it. An address that bounced, was rejected or reported us as spam is *suppressed*: the
 outbox does not email it.
 
-Until ``2026-09-30_email_preferences.sql`` is applied the two tables do not exist, and this code
-works without them (AGENTS.md: never depend on unapplied SQL). Reads answer the defaults, every
-category on and no address suppressed; ``set_preferences`` answers 503; ``suppress`` lets the
-error out, so the webhook that calls it answers 503 and Maileroo retries. Only PostgREST's and
-Postgres's own missing-table codes (``MISSING_TABLE_CODES``) are read that way. An outage or a
-missing grant is raised: reading it as "not suppressed" would mail an address that bounced.
+No row means the default: a category is on, an address is not suppressed. A database failure is
+raised, never read as "no row": reading one as "not suppressed" would mail an address that bounced.
 """
 
 from __future__ import annotations
@@ -26,8 +22,6 @@ from datetime import UTC, datetime
 from fastapi import HTTPException
 
 from app.config import settings
-from app.core.db import MISSING_TABLE_CODES
-from app.core.errors import DatabaseError
 from app.utils.urls import frontend_url, public_api_url
 
 #: category -> (label, description), in the order they are listed. A category is named here and
@@ -54,17 +48,12 @@ def get_preferences(client, user_id: str) -> dict[str, bool]:
     One read. Rows of categories this code no longer has are ignored.
     """
     prefs = dict.fromkeys(CATEGORIES, True)
-    try:
-        rows = (
-            client.table("email_preferences")
-            .select("category, enabled")
-            .eq("user_id", user_id)
-            .execute()
-        ).data or []
-    except DatabaseError as exc:
-        if exc.pg_code in MISSING_TABLE_CODES:
-            return prefs
-        raise
+    rows = (
+        client.table("email_preferences")
+        .select("category, enabled")
+        .eq("user_id", user_id)
+        .execute()
+    ).data or []
     for row in rows:
         if row.get("category") in prefs:
             prefs[row["category"]] = bool(row.get("enabled"))
@@ -75,8 +64,7 @@ def set_preferences(client, user_id: str, updates: Mapping[str, bool]) -> dict[s
     """Save ``updates`` (category -> wanted) and return every category's choice.
 
     One read, then one upsert for all the rows. Raises 400 for a category this code does not
-    have or a value that is not a boolean (checked before anything is read or written), and 503
-    while the table does not exist yet.
+    have or a value that is not a boolean (checked before anything is read or written).
     """
     for category in updates:
         if category not in CATEGORIES:
@@ -93,14 +81,7 @@ def set_preferences(client, user_id: str, updates: Mapping[str, bool]) -> dict[s
         {"user_id": user_id, "category": category, "enabled": enabled, "updated_at": now}
         for category, enabled in updates.items()
     ]
-    try:
-        client.table("email_preferences").upsert(rows, on_conflict="user_id,category").execute()
-    except DatabaseError as exc:
-        if exc.pg_code in MISSING_TABLE_CODES:
-            raise HTTPException(
-                status_code=503, detail="Email preferences are not available yet"
-            ) from exc
-        raise
+    client.table("email_preferences").upsert(rows, on_conflict="user_id,category").execute()
     return {**current, **updates}
 
 
@@ -109,22 +90,17 @@ def is_enabled(client, user_id: str | None, category: str | None) -> bool:
 
     ``True`` without asking the database when there is no category (transactional email), no
     account to hold a preference, or a category this code does not know. Otherwise one read of
-    that user's row: no row, or no table yet, means on.
+    that user's row: no row means on.
     """
     if not user_id or category not in CATEGORIES:
         return True
-    try:
-        rows = (
-            client.table("email_preferences")
-            .select("enabled")
-            .eq("user_id", user_id)
-            .eq("category", category)
-            .execute()
-        ).data or []
-    except DatabaseError as exc:
-        if exc.pg_code in MISSING_TABLE_CODES:
-            return True
-        raise
+    rows = (
+        client.table("email_preferences")
+        .select("enabled")
+        .eq("user_id", user_id)
+        .eq("category", category)
+        .execute()
+    ).data or []
     return bool(rows[0].get("enabled")) if rows else True
 
 
@@ -139,25 +115,19 @@ def disabled_for(
     """The ``(user_id, category)`` pairs among ``wanted`` whose user switched the category off.
 
     ``is_enabled`` for many pairs at once, by the same rule: a pair with no user, no category or
-    one this code does not know is never off, and no row, or no table yet, means on. One read for
-    up to 100 distinct users (one more per further 100), and none when no pair can be off; any
-    other failure is raised.
+    one this code does not know is never off, and no row means on. One read for up to 100 distinct
+    users (one more per further 100), and none when no pair can be off.
     """
     pairs = {(user, category) for user, category in wanted if user and category in CATEGORIES}
     users = sorted({user for user, _ in pairs})
     off: set[tuple[str, str]] = set()
     for start in range(0, len(users), _PREFERENCE_LOOKUP_CHUNK):
-        try:
-            rows = (
-                client.table("email_preferences")
-                .select("user_id, category, enabled")
-                .in_("user_id", users[start : start + _PREFERENCE_LOOKUP_CHUNK])
-                .execute()
-            ).data or []
-        except DatabaseError as exc:
-            if exc.pg_code in MISSING_TABLE_CODES:
-                return frozenset()
-            raise
+        rows = (
+            client.table("email_preferences")
+            .select("user_id, category, enabled")
+            .in_("user_id", users[start : start + _PREFERENCE_LOOKUP_CHUNK])
+            .execute()
+        ).data or []
         for row in rows:
             pair = (row.get("user_id"), row.get("category"))
             if pair in pairs and not bool(row.get("enabled")):
@@ -209,21 +179,13 @@ def normalize_email(email: str) -> str:
 
 
 def suppression_reason(client, email: str) -> str | None:
-    """Why ``email`` must not be mailed (one of ``SUPPRESSION_REASONS``), or ``None``.
-
-    One read. ``None`` while the table does not exist yet.
-    """
-    try:
-        rows = (
-            client.table("email_suppressions")
-            .select("reason")
-            .eq("email", normalize_email(email))
-            .execute()
-        ).data or []
-    except DatabaseError as exc:
-        if exc.pg_code in MISSING_TABLE_CODES:
-            return None
-        raise
+    """Why ``email`` must not be mailed (one of ``SUPPRESSION_REASONS``), or ``None``. One read."""
+    rows = (
+        client.table("email_suppressions")
+        .select("reason")
+        .eq("email", normalize_email(email))
+        .execute()
+    ).data or []
     return rows[0].get("reason") if rows else None
 
 
@@ -236,25 +198,19 @@ def suppression_reasons(client, emails: Iterable[str]) -> dict[str, str]:
     """Each suppressed address among ``emails`` (trimmed, lower-cased) mapped to why.
 
     One read for up to 100 distinct addresses (one more per further 100), and none when there
-    is no address. ``{}`` while the table does not exist yet; any other failure is raised, as
-    in ``suppression_reason``.
+    is no address.
     """
     addresses = sorted(
         {normalize_email(email) for email in emails if isinstance(email, str) and email.strip()}
     )
     reasons: dict[str, str] = {}
     for start in range(0, len(addresses), _SUPPRESSION_LOOKUP_CHUNK):
-        try:
-            rows = (
-                client.table("email_suppressions")
-                .select("email, reason")
-                .in_("email", addresses[start : start + _SUPPRESSION_LOOKUP_CHUNK])
-                .execute()
-            ).data or []
-        except DatabaseError as exc:
-            if exc.pg_code in MISSING_TABLE_CODES:
-                return {}
-            raise
+        rows = (
+            client.table("email_suppressions")
+            .select("email, reason")
+            .in_("email", addresses[start : start + _SUPPRESSION_LOOKUP_CHUNK])
+            .execute()
+        ).data or []
         for row in rows:
             if row.get("email") and row.get("reason"):
                 reasons[normalize_email(row["email"])] = row["reason"]
@@ -264,8 +220,8 @@ def suppression_reasons(client, emails: Iterable[str]) -> dict[str, str]:
 def suppress(client, email: str, reason: str, detail: str | None = None) -> None:
     """Record that ``email`` must not be mailed, replacing any earlier reason and detail.
 
-    Raises ``ValueError`` for a reason the table would refuse. A database failure, a missing
-    table included, propagates: the webhook that calls this answers 503 so Maileroo retries.
+    Raises ``ValueError`` for a reason the table would refuse. A database failure propagates: the
+    webhook that calls this answers 503 so Maileroo retries.
     """
     if reason not in SUPPRESSION_REASONS:
         raise ValueError(f"Unknown suppression reason: {reason!r}")

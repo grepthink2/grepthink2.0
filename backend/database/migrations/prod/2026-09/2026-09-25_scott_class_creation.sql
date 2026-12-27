@@ -1,6 +1,6 @@
 -- 2026-09-25 — let Scott create classes (PROD only)
 --
--- STAGED, NOT APPLIED. Nothing runs the files in this directory. Target: PROD.
+-- Applied (below). Nothing runs the files in this directory. Target: PROD.
 --
 -- ⚠️  ORDER: run only AFTER all three of these are done on PROD (supabase/README.md,
 --     "Institutions and class creation"):
@@ -23,7 +23,7 @@
 -- Scott's GrepThink account, then run the whole file. It changes at most one row and rolls back
 -- otherwise.
 --
--- Applied: PROD ____-__-__
+-- Applied: PROD — applied, verified 2026-12-24 (the account is an instructor and created its class)
 
 BEGIN;
 

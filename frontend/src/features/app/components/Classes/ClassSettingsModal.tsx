@@ -14,9 +14,9 @@ import { Select } from '@/components/Select/Select';
 import {
   buildClassExportCsv,
   buildExportFilename,
-  downloadCsv,
   rosterStudentToExportRow,
 } from '@features/app/utils/exportClassCsv';
+import { downloadCsv } from '@/lib/csv';
 import {
   DEFAULT_SPRINT_COUNT,
   DEFAULT_SPRINT_FREQUENCY,

@@ -41,10 +41,10 @@ import { api } from '@/lib/api';
 import type { ApiProject, ApiProjectMember, ApiProjectTA } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { useSchoolTimezone } from '@/lib/institutions';
-import { getMemberCopyEmail } from '@/features/app/utils/memberUtils';
+import { canUnseatProductOwner, getMemberCopyEmail } from '@/features/app/utils/memberUtils';
 
-// The team's Discord card, for its members: a chunk of its own, loaded when one opens the page.
-const DiscordCard = lazy(() => import('@features/discord/DiscordCard'));
+// The team's chat card, for its members: a chunk of its own, loaded when one opens the page.
+const ChatCard = lazy(() => import('@features/chat/ChatCard'));
 
 /** Stacks skeleton rows with the cards' inner rhythm. */
 const SKELETON_STACK: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 'var(--gt-space-sm)' };
@@ -352,7 +352,7 @@ const ProjectView: React.FC<ProjectViewProps> = ({
   // The class instructor and class TAs may manage project admins.
   const canManageAdmins = Boolean(classId) && (classRole === 'instructor' || classRole === 'ta');
 
-  // The Discord card is for the team's own members (a row in the member list, whatever its role):
+  // The chat card is for the team's own members (a row in the member list, whatever its role):
   // the API answers anyone else, class staff included, with a 403.
   const viewerIsMember = Boolean(user?.id) && projectMembers.some((m) => m.user_id === user?.id);
 
@@ -658,7 +658,7 @@ const ProjectView: React.FC<ProjectViewProps> = ({
               // A card that fails to load leaves the page as it is.
               <ErrorBoundary fallback={null} resetKey={projectId}>
                 <Suspense fallback={null}>
-                  <DiscordCard projectId={projectId} />
+                  <ChatCard projectId={projectId} />
                 </Suspense>
               </ErrorBoundary>
             )}
@@ -711,6 +711,7 @@ const ProjectView: React.FC<ProjectViewProps> = ({
           projectMembers={projectMembers}
           canManageAdmins={canManageAdmins}
           canEditProjectDetails={canManageProject}
+          canChangeProductOwner={canUnseatProductOwner(isInstructor, userRoleOnProject)}
           viewerIsProductOwner={viewerIsProductOwner}
           meetingsList={{
             meetings: teamMeetings.meetings,

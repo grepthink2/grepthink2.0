@@ -14,12 +14,13 @@
  *   letterSpacing  gt-tracking-* a length
  *   zIndex         gt-z-*        a number
  *   opacity        gt-opacity-*  a number
- *   size           any other length (gt-container, gt-sidebar-w)
+ *   size           any other length with its unit (gt-container, gt-travel); a bare number is not one
  *   type.families  gt-font-sans and gt-font-mono, as `sans` and `mono`
  *
  * Anything else stays declared in bundle.css and is reported with its reason (`kept`): calc(),
  * color-mix(), var() of a token that is not a colour or inside a longer value, a transition, a
- * gradient, a named colour, or a family that already holds 60 tokens. The two font families are
+ * gradient, a named colour, a bare number no family is named for (the switch gt-motion), or a family
+ * that already holds 60 tokens. The two font families are
  * both: tokens.json names them, and bundle.css keeps declaring them, since the kit reads
  * `--gt-font-sans` and the page declares `--font-sans`.
  *
@@ -35,6 +36,7 @@ export const TOKEN_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const FAMILY_CAP = 60;
 const NUMBER = /^-?(?:\d+\.?\d*|\.\d+)$/;
 const LENGTH = /^-?(?:\d+\.?\d*|\.\d+)(?:px|rem|em|%)?$/;
+const SIZE = /^-?(?:\d+\.?\d*|\.\d+)(?:px|rem|em|%)$/;
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const COLOR_FUNCTION = /^(?:rgba?|hsla?|oklch)\(\s*[-\d.%\s,/]+\)$/i;
 const ALIAS = /^var\(\s*--([\w-]+)\s*\)$/;
@@ -84,6 +86,7 @@ function keptReason(name, value) {
   if (/gradient\(/i.test(value)) return 'a gradient';
   if (/\bvar\(/i.test(value)) return 'var() inside a longer value';
   if (/\d(?:m?s)\b/.test(value)) return 'a transition or a duration';
+  if (NUMBER.test(value)) return 'a bare number outside the number families';
   if (/^[a-z-]+$/i.test(value)) return 'a named colour or a keyword';
   if (name.includes('shadow')) return 'a shadow outside the gt-shadow- names';
   return 'not a colour, length or number tokens.json holds';
@@ -121,7 +124,7 @@ function classify(name, value, declared) {
   if (COLOR_FUNCTION.test(value)) return { family: 'color', written: value };
   if (name.startsWith('gt-shadow-') && !/\bvar\(/i.test(value)) return { family: 'shadow', written: value };
   const byName = BY_NAME.find(([, prefix]) => name.startsWith(prefix));
-  const family = byName ? (byName[2].test(value) ? byName[0] : undefined) : LENGTH.test(value) ? 'size' : undefined;
+  const family = byName ? (byName[2].test(value) ? byName[0] : undefined) : SIZE.test(value) ? 'size' : undefined;
   return family ? { family, written: value } : { reason: keptReason(name, value) };
 }
 

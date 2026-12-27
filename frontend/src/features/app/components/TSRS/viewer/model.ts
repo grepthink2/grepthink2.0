@@ -61,7 +61,7 @@ export function makePart(
   tsrId: string,
   rows: readonly ApiAssignmentTsrEntry[],
   nonSubmitters: readonly ApiTsrNonSubmitter[],
-  scrumMasterId: string | null | undefined,
+  scrumMasterId: string | null,
 ): TsrPart {
   const people = new Map<string, TsrPerson>();
   const meet = (id: string, name: string | null | undefined) => {
@@ -86,7 +86,7 @@ export function makePart(
       row,
     })),
     missing: nonSubmitters.map(({ id }) => people.get(id)!).sort(byName),
-    scrumMasterId: scrumMasterId ?? null,
+    scrumMasterId,
     submitted: new Set(rows.map((row) => row.evaluator_id)).size,
   };
 }

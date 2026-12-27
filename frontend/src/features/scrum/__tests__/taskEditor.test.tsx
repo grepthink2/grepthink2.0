@@ -607,10 +607,4 @@ describe('TaskEditorModal dependencies', () => {
     render(<TaskEditorModal {...props()} taskIndex={INDEX} />);
     expect(screen.queryByRole('region', { name: 'Depends on' })).toBeNull();
   });
-
-  it('shows no dependency UI for a task from an older backend', () => {
-    renderDeps({ task: { ...depTask(), depends_on: undefined, blocks: undefined }, taskIndex: [] });
-    expect(screen.queryByRole('region', { name: 'Depends on' })).toBeNull();
-    expect(screen.queryByLabelText('Add a dependency')).toBeNull();
-  });
 });

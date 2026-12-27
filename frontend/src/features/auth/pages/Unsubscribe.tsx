@@ -29,9 +29,9 @@ type View =
 
 /**
  * `info` is what the backend said about the token: `undefined` until it answers, `null` when it
- * could not say (a network failure, a rate limit, a server error, a backend without the endpoint
- * yet). That says nothing about the link, so it is "unavailable", not "not valid": the reader can
- * ask again. A link the backend answers for but cannot name a category for is no use either.
+ * could not say (a network failure, a rate limit, a server error). That says nothing about the link,
+ * so it is "unavailable", not "not valid": the reader can ask again. A link the backend answers for
+ * but cannot name a category for is no use either.
  */
 function viewOf(
   token: string | null,

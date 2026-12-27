@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClassRole } from '@/lib/api';
+import { Where } from '@/test/Where';
 
 const ctx = vi.hoisted(() => ({
   selectedClass: null as { id: string } | null,
@@ -14,10 +15,6 @@ vi.mock('@/lib/classContext', () => ({
 
 import ClassRouteGuard from '../ClassRouteGuard';
 
-function Page() {
-  return <output data-testid="page">{useLocation().pathname}</output>;
-}
-
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -26,7 +23,7 @@ function renderAt(path: string) {
           path="*"
           element={
             <ClassRouteGuard>
-              <Page />
+              <Where />
             </ClassRouteGuard>
           }
         />
@@ -35,7 +32,7 @@ function renderAt(path: string) {
   );
 }
 
-const page = () => screen.queryByTestId('page')?.textContent;
+const page = () => screen.queryByTestId('where')?.textContent;
 
 beforeEach(() => {
   ctx.selectedClass = { id: 'c1' };

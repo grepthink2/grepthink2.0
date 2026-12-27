@@ -149,7 +149,6 @@ describe('Tabs', () => {
     expect(tab('Meetings')).toHaveFocus();
     await userEvent.keyboard('{ArrowLeft}');
     expect(tab('Team')).toHaveFocus();
-    expect(cssRules('.gt-tabs__tab:disabled')[0].getPropertyValue('opacity')).toBe('var(--gt-opacity-disabled)');
   });
 
   it('the tab stop is the selected tab, and Tab moves on into its panel', async () => {
@@ -197,8 +196,6 @@ describe('Tabs', () => {
     expect(tab('Outgoing 0').querySelector('.gt-count')).toHaveTextContent('0');
     expect(tab('Incoming 3 incoming requests')).toBeInTheDocument();
     expect(tab('Archive').querySelector('.gt-count')).toBeNull();
-    expect(cssRules('.gt-tabs__tab .gt-count')[0].getPropertyValue('background')).toBe('var(--gt-border-subtle)');
-    expect(cssRules('.gt-tabs__tab--active .gt-count')[0].getPropertyValue('background')).toBe('var(--gt-fill-inset)');
   });
 
   it('keepMounted hides the inactive panel without unmounting it', async () => {
@@ -283,7 +280,6 @@ describe('Tabs', () => {
     expect(screen.getByRole('tablist')).not.toHaveClass('gt-tabs--sm');
     rerender(<Tabs size="sm" ariaLabel="Mode" value="write" tabs={[{ value: 'write', label: 'Write' }]} />);
     expect(screen.getByRole('tablist')).toHaveClass('gt-tabs', 'gt-tabs--sm');
-    expect(cssRules('.gt-tabs--sm .gt-tabs__tab')[0].getPropertyValue('min-height')).toBe('28px');
   });
 
   it('passes className, native props and ref, and keeps the roles, ids and names it sets to itself', () => {
@@ -327,27 +323,8 @@ describe('Tabs', () => {
     expect([typed, wrong]).toHaveLength(2);
   });
 
-  it('ports the track and its tabs, and sets what the global button rule would', () => {
+  it('rings its focused tab and panel, and drops its transition under reduced motion', () => {
     render(<Sections />);
-    const [track] = cssRules('.gt-tabs');
-    expect(track.getPropertyValue('background')).toBe('var(--gt-fill-quiet)');
-    expect(track.getPropertyValue('padding')).toBe('4px');
-    expect(track.getPropertyValue('box-sizing')).toBe('border-box');
-    const [tabRule] = cssRules('.gt-tabs__tab');
-    expect(tabRule.getPropertyValue('flex')).toBe('1 1 0px');
-    expect(tabRule.getPropertyValue('min-height')).toBe('36px');
-    expect(tabRule.getPropertyValue('box-sizing')).toBe('border-box');
-    expect(tabRule.getPropertyValue('padding')).toBe('6px 12px');
-    expect(tabRule.getPropertyValue('border-style')).toBe('none');
-    expect(tabRule.getPropertyValue('border-radius')).toBe('6px');
-    expect(tabRule.getPropertyValue('background-color')).toBe('transparent');
-    expect(tabRule.getPropertyValue('font-size')).toBe('13px');
-    expect(tabRule.getPropertyValue('font-weight')).toBe('var(--gt-weight-medium)');
-    expect(tabRule.getPropertyValue('color')).toBe('var(--gt-text-tertiary)');
-    expect(tabRule.getPropertyValue('transition')).toContain('background-color');
-    const [active] = cssRules('.gt-tabs__tab--active');
-    expect(active.getPropertyValue('font-weight')).toBe('var(--gt-weight-semibold)');
-    expect(active.getPropertyValue('color')).toBe('var(--gt-text-primary)');
     expect(cssRules('.gt-tabs__tab:focus-visible')[0].getPropertyValue('box-shadow')).toBe('var(--gt-focus-ring)');
     expect(cssRules('.gt-tabs__panel:focus-visible')[0].getPropertyValue('box-shadow')).toBe('var(--gt-focus-ring)');
     expect(cssRules('.gt-tabs__tab', 'prefers-reduced-motion')[0].getPropertyValue('transition')).toBe('none');

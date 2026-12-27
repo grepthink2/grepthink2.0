@@ -13,8 +13,8 @@ const feedClass = (state: string, tone: StateProps['tone']) =>
   ['gt-release-feed', `gt-release-feed--${state}`, tone === 'dark' ? 'gt-release-feed--dark' : ''].filter(Boolean).join(' ');
 
 /**
- * The feed's loading state, ported from design/components/releases/ReleaseFeed.jsx: two ghost entries of
- * Skeleton rows while the feed's chunk loads (usually a blink). It ships with WhatsNewModal, not the chunk.
+ * The feed's loading state, ported from design/components/releases/ReleaseFeed.jsx: the tabs' bar and
+ * two ghost entries of Skeleton rows while the feed's chunk loads (usually a blink). It ships with WhatsNewModal, not the chunk.
  * The "Loading release notes" status sits outside the `aria-busy` region, which assistive tech may hold
  * back until it settles.
  */
@@ -23,6 +23,7 @@ export function ReleaseFeedLoading({ tone }: StateProps) {
     <>
       <span className="gt-visually-hidden" role="status">Loading release notes</span>
       <div className={feedClass('loading', tone)} aria-busy="true">
+        <Skeleton className="gt-release-feed__ghost-tabs" width="100%" height={44} />
         {[0, 1].map((i) => (
           <div key={i} className="gt-release-feed__ghost">
             <div className="gt-release-feed__ghost-head">

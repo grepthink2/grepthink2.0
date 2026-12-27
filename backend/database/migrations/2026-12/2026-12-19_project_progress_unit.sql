@@ -14,7 +14,7 @@
 -- (its insert names the column). The code before it never names the column, so applying this early
 -- is safe.
 --
--- Applied: DEV — 2026-12-20   PROD — pending
+-- Applied: DEV — 2026-12-20   PROD — applied, verified 2026-12-24 (catalog check)
 --
 --   * progress_unit: text, NOT NULL DEFAULT 'points'. The default stays 'points' so a project
 --     inserted by code older than this (during the rollout) is a points project; only the new code

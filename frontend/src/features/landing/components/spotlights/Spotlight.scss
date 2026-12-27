@@ -1,5 +1,6 @@
 @use '@styles/index.scss' as *;
 @use '@features/landing/landing-tokens' as *;
+@use '../sheet' as *;
 
 // Spotlight bands: a landing-only marketing surface, like Hero.scss. Band, stage and card values come
 // from the marketing tokens ($mkt-*, mirrored from the design system). The two avatar colors are bespoke:
@@ -36,26 +37,26 @@ $avatar-purple: #7d3c98;
     order: 2;
   }
 
-  // --- Text column: fades up once, children 60ms apart ------------------------------
-  &__text > * {
-    opacity: 0;
-    transform: translateY(16px);
-    transition:
-      opacity 0.5s ease,
-      transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  // --- The text alone, beside the stage that Trio pins ------------------------------------------
+  &--caption {
+    display: grid;
+    align-items: center;
+    min-height: 70vh;
   }
 
-  @for $i from 2 through 6 {
-    &__text > :nth-child(#{$i}) {
-      transition-delay: ($i - 1) * 60ms;
-    }
+  &#{&}--caption {
+    padding: 48px 0;
+    border: 0;
+    background: none;
   }
 
-  &.is-seen &__text > * {
-    opacity: 1;
-    transform: none;
+  &#{&}--caption &__inner {
+    display: block;
+    width: 100%;
+    margin: 0;
   }
 
+  // --- Text column -------------------------------------------------------------------------
   &__eyebrow {
     display: inline-flex;
     align-items: center;
@@ -206,19 +207,12 @@ $avatar-purple: #7d3c98;
     border-radius: $mkt-stage-radius;
     pointer-events: none;
 
+    // Cut out of the page: a hairline and a shade inside its edge, and the dots of the sheet under it.
     &--live {
       background: $mkt-stage-tint, $mkt-stage-bg;
-
-      &::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        border-radius: inherit;
-        background-image: radial-gradient(circle, $mkt-stage-dot 1.2px, transparent 1.5px);
-        background-size: $mkt-stage-dot-size $mkt-stage-dot-size;
-        -webkit-mask-image: $mkt-stage-dot-mask;
-        mask-image: $mkt-stage-dot-mask;
-      }
+      box-shadow:
+        inset 0 0 0 1px rgba(33, 43, 54, 0.04),
+        inset 0 2px 6px rgba(33, 43, 54, 0.05);
     }
 
     &--preview {
@@ -243,6 +237,14 @@ $avatar-purple: #7d3c98;
     }
   }
 
+  // A live stage's dots (_sheet.scss): the stage is cut out of the page, and they are on the sheet under it.
+  &__sheet {
+    @include sheet(radial-gradient(circle, $mkt-stage-dot 1.2px, transparent 1.5px), $mkt-stage-dot-size);
+
+    // The dots run to the stage's edge, which is what cuts them off.
+    clip-path: inset(0 round $mkt-stage-radius);
+  }
+
   // The tint leans toward the text; a stage on a tinted band sits a shade darker.
   &--text-right &__stage--live {
     background-image: $mkt-stage-tint-mirror;
@@ -255,7 +257,8 @@ $avatar-purple: #7d3c98;
 
 // --- Cards ------------------------------------------------------------------------------------
 // The shell of every card on a stage. Each scene's stylesheet places a card and sets its --tilt. A card
-// arrives once, from its own side of the band, and then holds still.
+// arrives once, after the section's text (arrival.scss), and then floats: up a few px and back, turning a
+// little, each in its own time so that no two move together.
 .stage-card {
   position: absolute;
   padding: $mkt-card-pad;
@@ -266,12 +269,18 @@ $avatar-purple: #7d3c98;
   color: $text-dark;
   text-align: left;
   rotate: var(--tilt, 0deg);
-  opacity: 0;
-  transform: translateX(var(--enter-x, $mkt-reveal-card));
-  transition:
-    opacity 0.6s ease,
-    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
-  transition-delay: calc(var(--reveal-order, 0) * 80ms + 120ms);
+
+  @media (prefers-reduced-motion: no-preference) {
+    // --reveal-step is 0 for a stage's first card and nearer 2 for each one after.
+    animation: stage-card-float 6.4s ease-in-out infinite;
+    animation-duration: calc(6.4s + var(--reveal-step, 0) * 1.5s);
+    animation-delay: calc(var(--reveal-step, 0) * -2.3s);
+    animation-play-state: paused;
+
+    .is-seen & {
+      animation-play-state: running;
+    }
+  }
 
   &__head {
     display: flex;
@@ -297,13 +306,12 @@ $avatar-purple: #7d3c98;
   }
 }
 
-.spotlight--text-right .stage-card {
-  --enter-x: -#{$mkt-reveal-card};
-}
-
-.is-seen .stage-card {
-  opacity: 1;
-  transform: none;
+// By `translate` and `rotate`, since a card arrives by `transform`.
+@keyframes stage-card-float {
+  50% {
+    translate: 0 -7px;
+    rotate: calc(var(--tilt, 0deg) + 0.6deg);
+  }
 }
 
 // --- Shared widget parts ----------------------------------------------------------------------
@@ -383,6 +391,11 @@ $avatar-purple: #7d3c98;
     background: $mkt-pr-merged-bg;
     color: $mkt-pr-merged;
   }
+
+  &--failed {
+    background: var(--gt-error-soft);
+    color: var(--gt-error-text);
+  }
 }
 
 // The line a board card shows for its last move.
@@ -446,14 +459,5 @@ $stage-phone-width: 380px;
 @media (max-width: 359px) {
   .spotlight__stage {
     zoom: 0.8;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spotlight__text > *,
-  .stage-card {
-    opacity: 1;
-    transform: none;
-    transition: none;
   }
 }

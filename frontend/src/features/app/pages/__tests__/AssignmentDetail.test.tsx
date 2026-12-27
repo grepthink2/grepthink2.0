@@ -1,9 +1,11 @@
 /** AssignmentDetail: an assignment opened by its id, from the Assignments table or from a link in an email. */
+import type { ComponentProps } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAssignmentDetail } from '@/lib/api';
+import { Where } from '@/test/Where';
 
 interface FakeClass {
   id: string;
@@ -57,15 +59,25 @@ vi.mock('@/lib/classContext', async () => {
     },
   };
 });
-vi.mock('@/lib/institutions', () => ({ useSchoolTimezone: (id?: string) => (id ? `zone-of-${id}` : 'pacific') }));
+vi.mock('@/lib/institutions', () => ({ useSchoolTimezone: (id?: string) => (id ? `zone-of-${id}` : 'Etc/GMT+8') }));
 vi.mock('@/lib/api', async () => {
   const { ApiError } = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
   return { ApiError, api: { getAssignment: vi.fn() } };
 });
-// The forms load their own data; here they show what the page gave them.
-vi.mock('@features/app/components/TSRS/TSRS', () => ({
-  default: (props: unknown) => <pre data-testid="tsrs">{JSON.stringify(props)}</pre>,
-}));
+// The forms load their own data; here they show what the page gave them, unless a test asks for the
+// real TSR form.
+const forms = vi.hoisted(() => ({ realTsrs: false }));
+vi.mock('@/lib/auth', () => ({ useUser: () => ({ user: { id: 'me' } }) }));
+vi.mock('@/lib/previewContext', () => ({ usePreview: () => ({ isPreviewing: false }) }));
+vi.mock('@features/app/components/TSRS/TSRS', async () => {
+  const { default: TSRS } = await vi.importActual<typeof import('@features/app/components/TSRS/TSRS')>(
+    '@features/app/components/TSRS/TSRS',
+  );
+  return {
+    default: (props: ComponentProps<typeof TSRS>) =>
+      forms.realTsrs ? <TSRS {...props} /> : <pre data-testid="tsrs">{JSON.stringify(props)}</pre>,
+  };
+});
 vi.mock('@features/app/components/Feedback/FeedbackForm', () => ({
   default: (props: unknown) => <pre data-testid="feedback">{JSON.stringify(props)}</pre>,
 }));
@@ -95,16 +107,12 @@ const TSR: ApiAssignmentDetail = {
   ],
 };
 
-function Elsewhere() {
-  return <output data-testid="elsewhere">{useLocation().pathname}</output>;
-}
-
 function renderAt(entry: string | { pathname: string; state?: unknown }) {
   return render(
     <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/app/assignments/:assignmentId" element={<AssignmentDetail />} />
-        <Route path="*" element={<Elsewhere />} />
+        <Route path="*" element={<Where />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -114,6 +122,7 @@ const propsOf = async (testId: string) => JSON.parse((await screen.findByTestId(
 
 beforeEach(() => {
   vi.resetAllMocks();
+  forms.realTsrs = false;
   store.classes = [HOME, OTHER];
   store.hidden = new Set();
   store.roles = { [HOME.id]: 'student', [OTHER.id]: 'instructor' };
@@ -171,6 +180,20 @@ describe('AssignmentDetail', () => {
     ]);
   });
 
+  it.each([
+    ['student', 'Join a team first to fill in this TSR'],
+    ['ta', 'Students only'],
+  ])('tells a %s with no team why a linked TSR has no form', async (role, message) => {
+    forms.realTsrs = true;
+    store.classes = [{ ...HOME, institution: null }]; // the real form reads the zone: a real one
+    store.roles[HOME.id] = role;
+    vi.mocked(api.getAssignment).mockResolvedValue({ ...TSR, teams: [] });
+    renderAt('/app/assignments/a-tsr');
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByText(/No project associated/)).not.toBeInTheDocument();
+  });
+
   it('opens a feedback form with its class', async () => {
     vi.mocked(api.getAssignment).mockResolvedValue({
       ...TSR,
@@ -201,7 +224,7 @@ describe('AssignmentDetail', () => {
     vi.mocked(api.getAssignment).mockResolvedValue({ ...TSR, assignment_type: type, teams: [] });
     renderAt('/app/assignments/a-tsr');
 
-    expect(await screen.findByTestId('elsewhere')).toHaveTextContent(path);
+    expect(await screen.findByTestId('where')).toHaveTextContent(path);
     expect(store.picks).toEqual([HOME.id]); // in its class, so that view opens
   });
 

@@ -7,7 +7,6 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
-from fastapi import HTTPException
 
 from app.documents import controller, derive
 from tests.conftest import header_for
@@ -29,6 +28,7 @@ from tests.documents_support import (
     board_tables,
     documents_db,
     pin_today,
+    refused,
 )
 from tests.scrum_support import pin_clock
 
@@ -40,12 +40,6 @@ SNAPSHOT = {"key_stories": [{"id": ST1, "frozen": True}], "backlog": []}
 def db(monkeypatch):
     pin_today(monkeypatch, AFTER_SPRINT_2)
     return documents_db(monkeypatch, **board_tables())
-
-
-def refused(call) -> tuple[int, str]:
-    with pytest.raises(HTTPException) as e:
-        call()
-    return e.value.status_code, e.value.detail
 
 
 def final_then_edited(db) -> str:

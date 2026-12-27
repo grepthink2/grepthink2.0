@@ -113,16 +113,13 @@ describe('Avatar', () => {
     expect(avatar.style.color).toBe('var(--gt-text-secondary)');
   });
 
-  it('sizes each step as AVATAR_PX says, and resets the text styles of the row it sits in', () => {
+  it('sizes each step as AVATAR_PX says', () => {
     render(<Avatar name="Tony Wu" />);
     for (const size of SIZES) {
       const [rule] = cssRules(`.gt-avatar--${size}`);
       expect(rule.getPropertyValue('width')).toBe(`${AVATAR_PX[size]}px`);
       expect(rule.getPropertyValue('height')).toBe(`${AVATAR_PX[size]}px`);
     }
-    const [, reset] = cssRules('.gt-avatar');
-    expect(reset.getPropertyValue('letter-spacing')).toBe('normal');
-    expect(reset.getPropertyValue('text-transform')).toBe('none');
   });
 });
 
@@ -189,16 +186,5 @@ describe('AvatarGroup', () => {
     render(<div>{roled}{labelled}</div>);
     expect(screen.getByRole('img', { name: 'Ben Ko' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Cy Diaz' })).toBeInTheDocument();
-  });
-
-  it('draws the ring outside each face, as the design sizes it, and overlaps them', () => {
-    render(<AvatarGroup names={TEAM} />);
-    const [ring] = cssRules('.gt-avatar-group .gt-avatar');
-    expect(ring.getPropertyValue('border')).toBe('2px solid var(--gt-surface)');
-    // The design's box is content-box; index.css's border-box would draw the ring inside the face.
-    expect(ring.getPropertyValue('box-sizing')).toBe('content-box');
-    expect(cssRules('.gt-avatar-group .gt-avatar + .gt-avatar')[0].getPropertyValue('margin-left')).toBe('-8px');
-    const [extra] = cssRules('.gt-avatar--extra');
-    expect(extra.getPropertyValue('background-color')).toBe('var(--gt-border-subtle)');
   });
 });

@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '@/test/deferred';
 
 const api = vi.hoisted(() => ({ getUnsubscribeInfo: vi.fn(), confirmUnsubscribe: vi.fn() }));
 vi.mock('@/lib/api', () => ({ api }));
@@ -13,16 +14,6 @@ const UNAVAILABLE = "We couldn't check your link right now. Try again in a minut
 const STOP = "You'll stop getting these emails from GrepThink.";
 const REMINDERS = { valid: true, category: 'reminders', label: 'Deadline reminders' };
 const DONE = { unsubscribed: true, category: 'reminders', label: 'Deadline reminders' };
-
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {};
-  let reject: (reason: unknown) => void = () => {};
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
 
 function renderAt(url: string) {
   return render(

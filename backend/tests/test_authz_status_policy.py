@@ -59,6 +59,11 @@ FINAL_REVIEW_STAFF_ONLY = "Only the instructor or class TAs can access final-rev
 WRONG_SCORER = "You cannot enter scores for this role on this team"
 NOTES_REVIEW_TA_ONLY = "Only the team's Review TA or the instructor can edit review notes"
 ANALYTICS_FORBIDDEN = "Analytics is available to instructors and maintainers"
+INVITE_NOT_YOURS = "Only the sender or class instructor can cancel this invite"
+PRODUCT_OWNER_PROTECTED = (
+    "Only the class instructor, the project owner or the Product Owner can remove or replace "
+    "the Product Owner"
+)
 
 INSTR = "10000000-0000-0000-0000-000000000001"
 OTHER_INSTR = "10000000-0000-0000-0000-000000000002"
@@ -84,6 +89,7 @@ MISSING_ASSIGNMENT = "a0000000-0000-0000-0000-00000000dead"
 TSR = "b0000000-0000-0000-0000-000000000001"  # S1's review on P1, for A_TSR
 JOIN_REQUEST = "b1000000-0000-0000-0000-000000000001"  # SM2 asks to join P1
 TEAM_INVITE = "b1000000-0000-0000-0000-000000000002"  # PO2 invites S1 to P2
+MISSING_REQUEST = "b1000000-0000-0000-0000-00000000dead"
 CONV_DM = "b2000000-0000-0000-0000-000000000001"  # S1 and OUTSIDER, who share no class
 SCHOOL = UCSC_INSTITUTION["id"]  # TA1_CLASS's
 OTHER_SCHOOL = ISTINYE_INSTITUTION["id"]
@@ -150,7 +156,8 @@ def db(monkeypatch):
     """CLASS belongs to INSTR. TA1, TA2 and TA3 (tas) and S1 and SM2 (students) are enrolled;
     S1 is on P1, whose assigned TA is TA1 and whose Review TA is TA2. TA1 also created
     TA1_CLASS, at SCHOOL. P2's members are its Product Owner, PO2, and its Scrum Master, SM2,
-    and it has no assigned TA. OTHER_INSTR and OUTSIDER have no tie to CLASS. S1 wrote TSR;
+    and it has no assigned TA. OTHER_INSTR and OUTSIDER have no tie to CLASS: OTHER_INSTR teaches
+    nowhere, and OUTSIDER is a TA of TA1_CLASS. S1 wrote TSR;
     SM2 has asked to join P1 and PO2 has invited S1 to P2; S1 and OUTSIDER share CONV_DM."""
     fake = FakeSupabase(
         profiles=[
@@ -193,6 +200,7 @@ def db(monkeypatch):
             {"id": "e-ta3", "class_id": CLASS, "user_id": TA3, "enrollment_role": "ta"},
             {"id": "e-s1", "class_id": CLASS, "user_id": S1, "enrollment_role": "student"},
             {"id": "e-sm2", "class_id": CLASS, "user_id": SM2, "enrollment_role": "student"},
+            {"id": "e-out", "class_id": TA1_CLASS, "user_id": OUTSIDER, "enrollment_role": "ta"},
         ],
         projects=[
             {
@@ -358,10 +366,21 @@ def _signups_open(call):
     return run
 
 
+def _as_team_admin(call):
+    """``call`` with SM2 an admin of P2, whose Product Owner is PO2."""
+
+    def run(db):
+        next(m for m in db.rows("project_members") if m["id"] == "m-sm2")["role"] = "admin"
+        return call(db)
+
+    return run
+
+
 def _tsr(project_id: str, **answers: str) -> CreateTSRRequest:
     return CreateTSRRequest(
         evaluatee_id=S1,
         project_id=project_id,
+        assignment_id=A_TSR,
         week=1,
         percent_contribution=50,
         positive_feedback="p",
@@ -508,6 +527,16 @@ CASES = {
         403,
         NOT_CLASS_INSTRUCTOR,
     ),
+    "assignments.my_feedback/missing-assignment": (
+        lambda db: assignments.get_my_feedback(S1, MISSING_ASSIGNMENT),
+        404,
+        "Assignment not found",
+    ),
+    "assignments.my_feedback/outsider": (
+        lambda db: assignments.get_my_feedback(OUTSIDER, A_FEEDBACK),
+        403,
+        NOT_ENROLLED,
+    ),
     "assignments.my_submissions/missing-class": (
         lambda db: assignments.get_my_submissions(S1, MISSING_CLASS),
         404,
@@ -556,28 +585,38 @@ CASES = {
         TSR_SCRUM_MASTER_ONLY,
     ),
     # app.staffing
-    "staffing.pref_by_student/missing-class": (
-        lambda db: staffing.pref_by_student(INSTR, MISSING_CLASS),
+    "staffing.project_rank/missing-class": (
+        lambda db: staffing.project_rank(INSTR, MISSING_CLASS),
         404,
         CLASS_NOT_FOUND,
     ),
-    "staffing.pref_by_student/enrolled-ta": (
-        lambda db: staffing.pref_by_student(TA1, CLASS),
+    "staffing.project_rank/enrolled-ta": (
+        lambda db: staffing.project_rank(TA1, CLASS),
         403,
         NOT_CLASS_INSTRUCTOR,
     ),
-    "staffing.submit_interest/missing-class": (
-        lambda db: staffing.submit_interest(S1, MISSING_CLASS, P1, 3),
-        404,
-        CLASS_NOT_FOUND,
-    ),
-    "staffing.submit_interest/outsider": (
-        lambda db: staffing.submit_interest(OUTSIDER, CLASS, P1, 3),
+    "staffing.assignments/enrolled-ta": (
+        lambda db: staffing.get_assignments(TA1, CLASS),
         403,
-        NOT_CLASS_MEMBER,
+        NOT_CLASS_INSTRUCTOR,
+    ),
+    "staffing.students_with_interest/enrolled-ta": (
+        lambda db: staffing.get_class_students_with_interest(TA1, CLASS),
+        403,
+        NOT_CLASS_INSTRUCTOR,
     ),
     "staffing.assign/enrolled-ta": (
         lambda db: staffing.assign_user(TA1, CLASS, SM2, P1),
+        403,
+        NOT_CLASS_INSTRUCTOR,
+    ),
+    "staffing.unassign/enrolled-ta": (
+        lambda db: staffing.unassign_user(TA1, CLASS, SM2),
+        403,
+        NOT_CLASS_INSTRUCTOR,
+    ),
+    "staffing.auto_assign/enrolled-ta": (
+        lambda db: staffing.auto_assign(TA1, CLASS),
         403,
         NOT_CLASS_INSTRUCTOR,
     ),
@@ -693,6 +732,11 @@ CASES = {
         lambda db: tas.demote_ta(S1, CLASS, TA1),
         403,
         NOT_CLASS_INSTRUCTOR,
+    ),
+    "tas.list_project_tas/outsider": (
+        lambda db: tas.list_project_tas(OUTSIDER, P1),
+        403,
+        NOT_CLASS_MEMBER,
     ),
     "tas.set_late_window_permission/missing-class": (
         lambda db: tas.set_ta_late_window_permission(INSTR, MISSING_CLASS, TA1, True),
@@ -924,6 +968,11 @@ CASES = {
         403,
         SLOT_TIME_PASSED,
     ),
+    "tas.set_review_ta/a-ta-appointing-another": (
+        _signups_open(lambda db: tas.set_review_ta(TA1, SLOT_TEAM, TA3)),
+        403,
+        "Only the instructor can appoint another TA",
+    ),
     # A TA signs up to review a team only once it holds a slot, even with sign-ups open.
     "tas.set_review_ta/enrolled-ta-before-the-team-books": (
         _signups_open(lambda db: tas.set_review_ta(TA1, SLOT_UNBOOKED_TEAM)),
@@ -979,6 +1028,11 @@ CASES = {
         403,
         NOT_CLASS_MEMBER,
     ),
+    "projects.update/plain-member": (
+        lambda db: projects.update_project(P1, S1, name="Renamed"),
+        403,
+        "Only product owners, admins, or class instructors can update the project",
+    ),
     "projects.members/missing-project": (
         lambda db: projects.get_project_members(MISSING_PROJECT, INSTR),
         404,
@@ -1019,9 +1073,35 @@ CASES = {
         403,
         "Insufficient permissions to manage project roles",
     ),
+    "projects.assign_scrum_master/plain-member": (
+        lambda db: projects.assign_scrum_master(P1, S1, S1),
+        403,
+        "Insufficient permissions to manage project roles",
+    ),
+    "projects.remove_scrum_master/another-teams-member": (
+        lambda db: projects.remove_scrum_master(P2, S1, SM2),
+        403,
+        NOT_PROJECT_MEMBER,
+    ),
+    "projects.remove_product_owner/scrum-master": (
+        lambda db: projects.remove_product_owner(P2, SM2, PO2),
+        403,
+        "Insufficient permissions to manage project roles",
+    ),
+    # A team's Product Owner is unseated by the class instructor, its owner or themselves only.
+    "projects.remove_product_owner/team-admin": (
+        _as_team_admin(lambda db: projects.remove_product_owner(P2, SM2, PO2)),
+        403,
+        PRODUCT_OWNER_PROTECTED,
+    ),
     # An admin is named by the class instructor or a class TA, never by a team role.
     "projects.assign_admin/product-owner": (
         lambda db: projects.assign_admin(P2, PO2, SM2),
+        403,
+        "Only the class instructor or a TA can manage project admins",
+    ),
+    "projects.remove_admin/product-owner": (
+        _as_team_admin(lambda db: projects.remove_admin(P2, PO2, SM2)),
         403,
         "Only the class instructor or a TA can manage project admins",
     ),
@@ -1036,6 +1116,54 @@ CASES = {
         lambda db: projects.accept_join_request(TEAM_INVITE, INSTR),
         403,
         "Only the invited user can accept this invitation",
+    ),
+    # Only the student who asked to join takes the request back, not those who may answer it. An
+    # invitation is cancelled by who sent it or the class instructor; TA1 and OTHER_INSTR teach
+    # another class or none.
+    "projects.dismiss_request/missing-request": (
+        lambda db: projects.dismiss_my_join_request(MISSING_REQUEST, SM2),
+        404,
+        "Join request not found",
+    ),
+    "projects.dismiss_request/class-instructor": (
+        lambda db: projects.dismiss_my_join_request(JOIN_REQUEST, INSTR),
+        403,
+        "You can only dismiss your own requests",
+    ),
+    "projects.cancel_request/missing-request": (
+        lambda db: projects.cancel_my_join_request(MISSING_REQUEST, SM2),
+        404,
+        "Join request not found",
+    ),
+    "projects.cancel_request/class-instructor": (
+        lambda db: projects.cancel_my_join_request(JOIN_REQUEST, INSTR),
+        403,
+        "You can only cancel your own requests",
+    ),
+    "projects.cancel_invite/missing-invite": (
+        lambda db: projects.cancel_team_invite(MISSING_REQUEST, PO2),
+        404,
+        "Invite not found",
+    ),
+    "projects.cancel_invite/the-senders-teammate": (
+        lambda db: projects.cancel_team_invite(TEAM_INVITE, SM2),
+        403,
+        INVITE_NOT_YOURS,
+    ),
+    "projects.cancel_invite/the-invited-student": (
+        lambda db: projects.cancel_team_invite(TEAM_INVITE, S1),
+        403,
+        INVITE_NOT_YOURS,
+    ),
+    "projects.cancel_invite/enrolled-ta": (
+        lambda db: projects.cancel_team_invite(TEAM_INVITE, TA1),
+        403,
+        INVITE_NOT_YOURS,
+    ),
+    "projects.cancel_invite/other-instructor": (
+        lambda db: projects.cancel_team_invite(TEAM_INVITE, OTHER_INSTR),
+        403,
+        INVITE_NOT_YOURS,
     ),
     # app.tsr
     "tsr.create/missing-project": (

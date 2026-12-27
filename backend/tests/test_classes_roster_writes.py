@@ -27,10 +27,6 @@ WRITE_OPS = {"insert", "update", "upsert", "delete"}
 UPLOADED = "2026-01-05T00:00:00+00:00"
 
 
-def _trace(db) -> list[str]:
-    return [f"{q['table']}:{q['op']}" for q in db.queries]
-
-
 def _profile(uid: str) -> dict:
     return {
         "id": uid,
@@ -158,7 +154,7 @@ def test_dropped_students_leave_their_teams_and_only_those_who_stay_hear_about_i
     # Counted before anything below touches the fake: roster + projects-with-members reads,
     # one membership delete, a recount read and one update per affected project (2), one
     # notification insert, one request delete.
-    assert db.executes <= 8, _trace(db)
+    assert db.executes <= 8, db.trace()
     assert [q["op"] for q in db.queries if q["table"] == "notifications"] == ["insert"]
     assert [
         q["op"] for q in db.queries if q["table"] == "project_members" and q["op"] in WRITE_OPS
@@ -220,17 +216,25 @@ def test_nothing_happens_without_dropped_students(db):
     ]
     assert classes._remove_dropped_roster_students_from_teams(db, CLASS) == 0
     assert not [q for q in db.queries if q["op"] in WRITE_OPS]
-    assert db.executes <= 2, _trace(db)
+    assert db.executes <= 2, db.trace()
 
 
-def test_dropped_students_on_no_team_change_nothing(db):
-    # As before, pending join requests are only cleared when someone left a team.
+def test_dropped_students_on_no_team_still_lose_their_pending_requests(db):
     db.rows("project_members")[:] = [
         m for m in db.rows("project_members") if m["user_id"] not in (S2, S3, S5)
     ]
+    db.rows("project_join_requests").append(  # an invitation counts too
+        {**_request("inv-s5-p1", S5, P1, "pending"), "invited_by": S1}
+    )
     assert classes._remove_dropped_roster_students_from_teams(db, CLASS) == 0
-    assert not [q for q in db.queries if q["op"] in WRITE_OPS]
-    assert len(db.rows("project_join_requests")) == 5
+    assert sorted(r["id"] for r in db.rows("project_join_requests")) == [
+        "jr-s1-p2",
+        "jr-s1-p3",
+        "jr-s2-p1",  # not pending
+        "jr-s3-p9",  # another class's project
+    ]
+    assert db.rows("notifications") == []
+    assert [q["table"] for q in db.queries if q["op"] in WRITE_OPS] == ["project_join_requests"]
 
 
 def test_roster_upload_reports_how_many_students_left_teams(db):
@@ -241,13 +245,53 @@ def test_roster_upload_reports_how_many_students_left_teams(db):
     )
     out = classes.upload_class_roster(CLASS, csv, INSTR)
     assert out == {
-        "message": "Roster uploaded successfully",
         "inserted_count": 2,
         "matched_count": 2,
         "removed_from_teams": 1,
+        "skipped_rows": [],
     }
     assert _members(db, P1) == [S1, S4]
     assert _notified(db, P1) == Counter({S1: 1, S4: 1})
+
+
+def test_roster_upload_names_the_rows_it_skips_for_having_no_email(db, caplog):
+    csv = (
+        "Email Address,Status,First Name,Last Name\n"
+        "s1@ucsc.edu,Enrolled,Sam,One\n"
+        ",Enrolled,Nora,Mail\n"
+        "\n"  # a blank line still counts towards the line numbers
+        "  ,Waitlisted,,\n"  # not even a name
+        ",,,\n"  # nothing in it: not a student
+        ",Not a status,Ian,\n"
+    )
+    with caplog.at_level("INFO"):
+        out = classes.upload_class_roster(CLASS, csv, INSTR)
+    assert out["inserted_count"] == 1
+    assert out["skipped_rows"] == [
+        {"row": 3, "name": "Nora Mail"},
+        {"row": 5, "name": None},
+        {"row": 7, "name": "Ian"},
+    ]
+    assert [r["email"] for r in db.rows("roster_entries") if r["course_id"] == CLASS] == [
+        "s1@ucsc.edu"
+    ]
+    assert "Nora" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("rows", "detail"),
+    [
+        (",Enrolled,Nora,Mail\n", "No row in this CSV has an email, so no student was added"),
+        (",,,\n", "CSV contains no student rows"),
+    ],
+    ids=["no-emails", "no-students"],
+)
+def test_a_roster_with_nobody_to_add_is_refused_and_writes_nothing(db, rows, detail):
+    csv = "Email Address,Status,First Name,Last Name\n" + rows
+    with pytest.raises(HTTPException) as exc:
+        classes.upload_class_roster(CLASS, csv, INSTR)
+    assert (exc.value.status_code, exc.value.detail) == (400, detail)
+    assert not [q for q in db.queries if q["op"] in WRITE_OPS]
 
 
 # ---------------------------------------------------------- student removal
@@ -262,7 +306,7 @@ def test_removing_a_student_clears_their_class_state(db):
     # The memberships are deleted without being read first: class, projects, membership
     # delete, recount read + 1 update, join requests, assigned TA, review TAs, enrollment.
     assert [q["op"] for q in db.queries if q["table"] == "project_members"][0] == "delete"
-    assert db.executes <= 10, _trace(db)  # with the delete of any office hours they hosted
+    assert db.executes <= 10, db.trace()  # with the delete of any office hours they hosted
     assert _members(db, P1) == [S3, S4]
     assert _num_members(db, P1) == 2  # recounted from the rows, not decremented from 9
     # the pending request is cancelled; the approved one stays
@@ -277,7 +321,7 @@ def test_removing_a_ta_clears_their_team_assignment_and_review_claims(db):
     assert TA1 not in {e["user_id"] for e in db.rows("class_enrollments")}
     # on no team: no recount; class, projects, delete, requests, TA, reviews, office hours,
     # enrollment
-    assert db.executes <= 8, _trace(db)
+    assert db.executes <= 8, db.trace()
     assert ("office_hours", "delete") in [(q["table"], q["op"]) for q in db.queries]
 
 
@@ -286,7 +330,7 @@ def test_a_student_can_leave_once(db):
     assert out == {"message": "You have left the class", "class_id": CLASS}
     assert _members(db, P1) == [S1, S3]
     assert _num_members(db, P1) == 2
-    assert db.executes <= 10, _trace(db)
+    assert db.executes <= 10, db.trace()
 
     db.reset_counter()
     with pytest.raises(HTTPException) as exc:

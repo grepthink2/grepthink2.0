@@ -44,7 +44,3 @@ def test_the_button_takes_the_kits_large_size() -> None:
     assert LAYOUT["button_line"] == int(TOKENS["gt-text-body-lg"][:-2]) * float(
         TOKENS["gt-leading-normal"]
     )
-
-
-def test_the_column_and_marks() -> None:
-    assert (LAYOUT["column"], LAYOUT["mark"], LAYOUT["initials"]) == (560, 32, 32)

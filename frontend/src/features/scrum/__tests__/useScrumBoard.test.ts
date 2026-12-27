@@ -6,8 +6,8 @@ import { isBlocked } from '../utils/dependencies';
 import { storyHours } from '../utils/rollups';
 import { ApiError } from '@/lib/api/client';
 import { ReadOnlyPreviewError } from '@/lib/previewGuard';
-import type { ApiBoardStatus, ApiScrumBoard, ApiScrumStory, ApiScrumTask } from '@/lib/api';
-import { makeBoard, makeRef, makeSprint, makeStory, makeTask } from './fixtures';
+import type { ApiBoardStatus, ApiScrumBoard, ApiScrumBurnupUnit, ApiScrumStory, ApiScrumTask } from '@/lib/api';
+import { makeBoard, makeBurnup, makeRef, makeSprint, makeStory, makeTask } from './fixtures';
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -335,8 +335,8 @@ describe('useScrumBoard', () => {
   });
 
   it('ignores a stale load that resolves after a newer one', async () => {
-    const slow = makeBoard({ project: { id: 'p1', name: 'STALE', estimate_scale: 'fibonacci' } });
-    const fresh = makeBoard({ project: { id: 'p1', name: 'FRESH', estimate_scale: 'fibonacci' } });
+    const slow = makeBoard({ project: { id: 'p1', name: 'STALE', estimate_scale: 'fibonacci', progress_unit: 'points' } });
+    const fresh = makeBoard({ project: { id: 'p1', name: 'FRESH', estimate_scale: 'fibonacci', progress_unit: 'points' } });
     let resolveSlow: (b: ApiScrumBoard) => void = () => {};
     vi.mocked(api.getScrumBoard)
       .mockReturnValueOnce(new Promise((res) => { resolveSlow = res; }))
@@ -418,7 +418,7 @@ describe('useScrumBoard burnup unit', () => {
     expect(api.getScrumBoard).toHaveBeenLastCalledWith('p1', 'sp1', 'hours');
   });
 
-  it('asks for points as the server default, which it is whenever the sprint can draw it', async () => {
+  it('asks for points as the server default on a project that counts points', async () => {
     const result = await loaded();
     await act(async () => { await result.current.setBurnupUnit('hours'); });
 
@@ -447,6 +447,104 @@ describe('useScrumBoard burnup unit', () => {
 
     expect(result.current.board?.sprint_id).toBe('sp2');
     expect(result.current.loading).toBe(false);
+  });
+
+  describe('on a project that counts hours', () => {
+    /** False once a teammate has added a task without points: the server then refuses `points`. */
+    let pointsDrawable = true;
+    const hoursProject = (unit: ApiScrumBurnupUnit, sprintId = 'sp1') => makeBoard({
+      project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci', progress_unit: 'hours' },
+      sprint_id: sprintId,
+      burnup: makeBurnup({ unit, units_available: pointsDrawable ? ['points', 'hours'] : ['hours'] }),
+    });
+    const refused = () => new ApiError(
+      422, 'Burnup unit not available for this sprint', 'Request failed with status 422',
+    );
+    const calls = () => vi.mocked(api.getScrumBoard).mock.calls;
+
+    beforeEach(() => {
+      pointsDrawable = true;
+      // As the server answers: hours unless a unit is named, and a 422 for one it can't draw.
+      vi.mocked(api.getScrumBoard).mockImplementation(async (_projectId, sprintId, unit) => {
+        if (unit === 'points' && !pointsDrawable) throw refused();
+        return hoursProject(unit ?? 'hours', sprintId);
+      });
+    });
+
+    it('names points, and keeps them for background reloads', async () => {
+      const result = await loaded();
+      expect(result.current.board?.burnup.unit).toBe('hours');
+
+      await act(async () => { await result.current.setBurnupUnit('points'); });
+      expect(api.getScrumBoard).toHaveBeenLastCalledWith('p1', 'sp1', 'points');
+      expect(result.current.board?.burnup.unit).toBe('points');
+
+      await act(async () => { window.dispatchEvent(new Event('focus')); });
+      expect(calls()).toHaveLength(3);
+      expect(api.getScrumBoard).toHaveBeenLastCalledWith('p1', 'sp1', 'points');
+      expect(result.current.board?.burnup.unit).toBe('points');
+    });
+
+    it('goes back to hours when asked, and on another sprint', async () => {
+      const result = await loaded();
+      await act(async () => { await result.current.setBurnupUnit('points'); });
+      await act(async () => { await result.current.setBurnupUnit('hours'); });
+      expect(result.current.board?.burnup.unit).toBe('hours');
+
+      await act(async () => { await result.current.setBurnupUnit('points'); });
+      await act(async () => { await result.current.selectSprint('sp2'); });
+      expect(api.getScrumBoard).toHaveBeenLastCalledWith('p1', 'sp2', undefined);
+      expect(result.current.board?.burnup.unit).toBe('hours');
+    });
+
+    it('falls back to hours when the sprint can no longer draw the points just picked', async () => {
+      const result = await loaded();
+      pointsDrawable = false;
+
+      await act(async () => { await result.current.setBurnupUnit('points'); });
+      expect(calls().slice(1)).toEqual([['p1', 'sp1', 'points'], ['p1', 'sp1', undefined]]);
+      expect(result.current.error).toBeNull();
+      expect(result.current.loading).toBe(false);
+      expect(result.current.board?.burnup.unit).toBe('hours');
+    });
+
+    it('falls back on a background reload too, and stops naming points after it', async () => {
+      const result = await loaded();
+      await act(async () => { await result.current.setBurnupUnit('points'); });
+      pointsDrawable = false;
+
+      await act(async () => { await result.current.refresh(); });
+      expect(result.current.error).toBeNull();
+      expect(result.current.board?.burnup.unit).toBe('hours');
+
+      const before = calls().length;
+      await act(async () => { await result.current.refresh(); });
+      expect(calls().slice(before)).toEqual([['p1', 'sp1', undefined]]);
+    });
+
+    it('keeps a late refusal from replacing the sprint switched to meanwhile', async () => {
+      const result = await loaded();
+      let refuse: (err: Error) => void = () => {};
+      vi.mocked(api.getScrumBoard)
+        .mockReturnValueOnce(new Promise((_res, rej) => { refuse = rej; }));
+
+      act(() => { void result.current.setBurnupUnit('points'); });
+      await act(async () => { await result.current.selectSprint('sp2'); });
+      await act(async () => { refuse(refused()); });
+
+      expect(result.current.board?.sprint_id).toBe('sp2');
+      expect(result.current.error).toBeNull();
+      expect(result.current.loading).toBe(false);
+    });
+
+    it('reports any other failure without asking again', async () => {
+      const result = await loaded();
+      vi.mocked(api.getScrumBoard).mockRejectedValue(new ApiError(503, 'Try again soon', 'failed'));
+
+      await act(async () => { await result.current.setBurnupUnit('points'); });
+      expect(calls()).toHaveLength(2);
+      expect(result.current.error).toBe('Try again soon');
+    });
   });
 });
 
@@ -487,7 +585,7 @@ describe('useScrumBoard dependencies', () => {
 
     act(() => { void result.current.moveTask('b', 'done'); });
     // Before the server answers, GT-2's copy of GT-1 already says Done…
-    expect(task('a').depends_on![0].status).toBe('done');
+    expect(task('a').depends_on[0].status).toBe('done');
     expect(isBlocked(task('a'))).toBe(false);
     // …so GT-2 goes through at once.
     act(() => { void result.current.moveTask('a', 'in_progress'); });
@@ -498,8 +596,8 @@ describe('useScrumBoard dependencies', () => {
     await act(async () => {
       resolveMove(makeTask({ id: 'b', key: 'GT-1', status: 'done' }));
     });
-    expect(task('b').blocks!.map((r) => r.id)).toEqual(['a']);
-    expect(task('a').depends_on![0].status).toBe('done');
+    expect(task('b').blocks.map((r) => r.id)).toEqual(['a']);
+    expect(task('a').depends_on[0].status).toBe('done');
     expect(api.getScrumBoard).toHaveBeenCalledTimes(1);   // patched, never refetched
   });
 
@@ -510,7 +608,7 @@ describe('useScrumBoard dependencies', () => {
 
     await act(async () => { await result.current.moveTask('b', 'done'); });
     expect(task('b').status).toBe('in_progress');
-    expect(task('a').depends_on![0].status).toBe('in_progress');
+    expect(task('a').depends_on[0].status).toBe('in_progress');
     expect(isBlocked(task('a'))).toBe(true);
   });
 
@@ -540,7 +638,7 @@ describe('useScrumBoard dependencies', () => {
 
     await act(async () => { await result.current.updateTask('a', { title: 'x' }); });
     expect(task('a').title).toBe('x');
-    expect(task('a').depends_on!.map((r) => r.id)).toEqual(['b']);
+    expect(task('a').depends_on.map((r) => r.id)).toEqual(['b']);
     expect(task('a').comment_count).toBe(3);
     expect(task('a').moved_by_name).toBe('Tony Wu');
     expect(isBlocked(task('a'))).toBe(true);
@@ -581,8 +679,8 @@ describe('useScrumBoard dependencies', () => {
 describe('useScrumBoard hours rule', () => {
   const TASK_NEEDS_HOURS = 'Add an estimate in hours before moving this task';
   /** One sprint story with t1 in To do: no hours unless given, on a board in `unit`. */
-  const board = (unit: 'points' | 'hours' | undefined, hours: number | null = null) => makeBoard({
-    project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci', ...(unit ? { progress_unit: unit } : {}) },
+  const board = (unit: 'points' | 'hours', hours: number | null = null) => makeBoard({
+    project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci', progress_unit: unit },
     stories: [makeStory({ tasks: [makeTask({ id: 't1', key: 'GT-1', status: 'todo', estimate_hours: hours })] })],
   });
   const renderBoard = async () => {
@@ -615,8 +713,8 @@ describe('useScrumBoard hours rule', () => {
     expect(api.moveScrumTask).toHaveBeenCalledWith('t1', 'in_progress');
   });
 
-  it.each(['points', undefined] as const)('moves an unestimated task on a %s board', async (unit) => {
-    vi.mocked(api.getScrumBoard).mockResolvedValue(board(unit));
+  it('moves an unestimated task on a points board', async () => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board('points'));
     vi.mocked(api.moveScrumTask).mockResolvedValue(makeTask({ id: 't1', status: 'done' }));
     const { result, task } = await renderBoard();
 

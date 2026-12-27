@@ -53,13 +53,6 @@ def list_class_tas(
     return {"tas": controller.list_class_tas(user_id, class_id)}
 
 
-def get_my_enrollment_role(
-    class_id: UUID,
-    user_id: str = Depends(require_user),
-):
-    return controller.get_my_enrollment_role(user_id, class_id)
-
-
 def get_ta_review_targets(
     class_id: UUID,
     user_id: str = Depends(require_user),
@@ -83,13 +76,6 @@ def set_review_window(
     user_id: str = Depends(require_user),
 ):
     return controller.set_review_window(user_id, class_id, data.open)
-
-
-def list_project_review_tas(
-    project_id: UUID,
-    user_id: str = Depends(require_user),
-):
-    return controller.list_project_review_tas(user_id, project_id)
 
 
 def set_review_ta(

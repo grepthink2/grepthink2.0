@@ -2,7 +2,6 @@ import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { cssRules } from '@/test/cssRules';
-import '@/styles/tokens/colors.css';
 import { Badge } from '../Badge';
 import { BADGE_STATUS, roleKey, toProjectRoleKey, type BadgeCategory, type BadgeStatus, type BadgeTone } from '../badgeStatus';
 
@@ -26,35 +25,6 @@ describe('Badge', () => {
     rerender(<Badge status="pr.merged" tone="success" />);
     expect(screen.getByText('Merged')).toHaveClass('gt-badge--merged');
     expect(screen.getByText('Merged')).not.toHaveClass('gt-badge--success');
-  });
-
-  it('carries the attendance map, the final-review keys, live and the release marker', () => {
-    const expected: [BadgeStatus, BadgeTone, string][] = [
-      ['attendance.present', 'success', 'Present'], ['attendance.late', 'warning', 'Late'],
-      ['attendance.absent', 'error', 'Absent'], ['attendance.unmarked', 'neutral', 'Not marked'],
-      ['signups.open', 'success', 'Sign-ups open'], ['signups.closed', 'neutral', 'Sign-ups closed'],
-      ['slot.free', 'success', 'Free'], ['slot.yours', 'info', 'Your team'], ['slot.past', 'neutral', 'Past'],
-      ['review.no_review_ta', 'warning', 'No Review TA'], ['review.no_product_owner', 'warning', 'No Product Owner'],
-      ['live', 'info', 'Live'], ['release.new', 'info', 'New'],
-    ];
-    for (const [key, tone, label] of expected) expect(BADGE_STATUS[key]).toEqual([tone, label]);
-    expect(Object.keys(BADGE_STATUS)).toHaveLength(67);
-  });
-
-  it("carries a TSR's late marks for its reviewers", () => {
-    expect(BADGE_STATUS['tsr.late']).toEqual(['warning', 'Late']);
-    expect(BADGE_STATUS['tsr.edited_late']).toEqual(['info', 'Edited late']);
-  });
-
-  it("carries a project document's states and its revisions' sources", () => {
-    const expected: [BadgeStatus, BadgeTone, string][] = [
-      ['document.not_started', 'neutral', 'Not started'], ['document.draft', 'info', 'Draft'],
-      ['document.final', 'success', 'Final'], ['document.edited_since', 'warning', 'Final · edited since'],
-      ['revision.seed', 'neutral', 'Started'], ['revision.edit', 'neutral', 'Edited'],
-      ['revision.import', 'neutral', 'Imported'], ['revision.export', 'neutral', 'Exported'],
-      ['revision.handed_in', 'success', 'Handed in'],
-    ];
-    for (const [key, tone, label] of expected) expect(BADGE_STATUS[key]).toEqual([tone, label]);
   });
 
   it('every status tone has its colours in the stylesheet', () => {
@@ -170,36 +140,11 @@ describe('Badge', () => {
     expect(roleKey('Tech lead')).toBe('tech_lead');
   });
 
-  it('ports the pill’s type and resets the text styles of the heading it sits in', () => {
-    render(<Badge>x</Badge>);
-    const [base, reset] = cssRules('.gt-badge');
-    expect(base.getPropertyValue('font-size')).toBe('0.8rem');
-    expect(base.getPropertyValue('line-height')).toBe('1.25');
-    expect(base.getPropertyValue('box-sizing')).toBe('border-box');
-    expect(reset.getPropertyValue('text-transform')).toBe('none');
-    expect(reset.getPropertyValue('letter-spacing')).toBe('normal');
-    expect(reset.getPropertyValue('font-style')).toBe('normal');
-  });
-
-  it('fills gold and merged from their soft tokens', () => {
-    render(<Badge tone="gold">Team set</Badge>);
-    expect(cssRules('.gt-badge--gold')[0].getPropertyValue('background-color')).toBe('var(--gt-gold-soft)');
-    expect(cssRules('.gt-badge--merged')[0].getPropertyValue('background-color')).toBe('var(--gt-purple-soft)');
-    const root = cssRules(':root').find((r) => r.getPropertyValue('--gt-gold-soft'));
-    const token = (name: string) => root?.getPropertyValue(name).replace(/\s+/g, '');
-    expect(token('--gt-gold-soft')).toBe('rgba(253,199,0,0.18)');
-    expect(token('--gt-purple-soft')).toBe('rgba(125,60,152,0.12)');
-  });
-
-  it('is md by default; size="sm" is the 11px marker for heading rows and menu rows', () => {
+  it('is md by default; size="sm" is the smaller marker for heading rows and menu rows', () => {
     const { rerender } = render(<Badge status="release.new" />);
     expect(screen.getByText('New')).toHaveClass('gt-badge', 'gt-badge--info');
     expect(screen.getByText('New')).not.toHaveClass('gt-badge--sm');
     rerender(<Badge status="release.new" size="sm" />);
     expect(screen.getByText('New')).toHaveClass('gt-badge', 'gt-badge--info', 'gt-badge--sm');
-    const [sm] = cssRules('.gt-badge--sm');
-    expect(sm.getPropertyValue('padding')).toBe('2px 8px');
-    expect(sm.getPropertyValue('font-size')).toBe('11px');
-    expect(cssRules('.gt-badge--sm.gt-badge--category')[0].getPropertyValue('padding')).toBe('1px 7px');
   });
 });

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { jsonResponse } from '@/test/jsonResponse';
 
 const getSession = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabaseClient', () => ({ supabase: { auth: { getSession } } }));
@@ -8,13 +9,6 @@ import { AUTH_UNAUTHORIZED_EVENT } from '@/lib/authEvents';
 import { ApiError, apiRequest, apiUpload, filenameOf } from '../client';
 
 const fetchMock = vi.fn();
-
-function jsonResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 async function failureOf(promise: Promise<unknown>): Promise<ApiError> {
   try {

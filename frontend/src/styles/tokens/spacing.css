@@ -21,9 +21,18 @@
   /* Motion */
   --gt-transition-fast:   0.2s ease; /* @kind other */
   --gt-transition-medium: 0.3s ease; /* @kind other */
+  --gt-dur-instant:  80ms;                       /* @kind other */ /* a label leaving */
+  --gt-dur-fast:     160ms;                      /* @kind other */ /* every card leaving; a scrim, both ways; a label arriving; a crossfade */
+  --gt-dur-base:     240ms;                      /* @kind other */ /* every card arriving; a list item arriving; a glide */
+  --gt-dur-steady:   320ms;                      /* @kind other */ /* neighbours gliding to new slots */
   --gt-dur-slow:     400ms;                      /* @kind other */ /* something drawing itself in: a chart's line */
+  --gt-ease-settle:  cubic-bezier(.2, .8, .2, 1); /* @kind other */ /* arriving: most of the way in the first third, then the long tail */
+  --gt-ease-leave:   cubic-bezier(.4, 0, 1, 1);  /* @kind other */ /* leaving */
   --gt-ease-glide:   cubic-bezier(.4, 0, .2, 1); /* @kind other */ /* its easing: a gentle start and a softer stop */
+  --gt-travel:       8px;                        /* @kind other */ /* how far a card moves as it arrives */
+  --gt-travel-sm:    6px;                        /* @kind other */ /* how far it moves as it leaves; a fold's content; a list item */
   --gt-stagger-base: 60ms;                       /* @kind other */ /* the wait before the next of several that move in turn */
+  --gt-motion:       1;                          /* @kind other */ /* the switch: every distance and every size-change duration is multiplied by it; 0 under reduced motion */
 
   /* Z-index layers */
   --gt-z-base:     1;    /* @kind other */
@@ -63,4 +72,9 @@
   --gt-shadow-pop:     0 0 0 1px var(--gt-night-600), 0 8px 24px rgba(0, 0, 0, 0.5);
   --gt-shadow-modal:   0 0 0 1px var(--gt-night-600), 0 20px 60px rgba(0, 0, 0, 0.6);
   --gt-shadow-edge:    0 0 0 1px var(--gt-night-700);
+}
+
+/* The motion switch, off under reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --gt-motion: 0; }
 }

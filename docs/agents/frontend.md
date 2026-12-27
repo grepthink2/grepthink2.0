@@ -117,9 +117,35 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   boot script (`index.html`) and in `lib/theme.ts`, so a new public page that stays light goes in both.
   All other routes, including login and sign-up, follow the preference.
 - **Motion has tokens too,** in `src/styles/tokens/spacing.css`: `--gt-transition-fast` and
-  `--gt-transition-medium` for a control's change of state, and `--gt-dur-slow`, `--gt-ease-glide` and
-  `--gt-stagger-base` for something that draws itself in, one part after another. Switch such a drawing
-  off under `prefers-reduced-motion: reduce`.
+  `--gt-transition-medium` for a control's change of state, and the motion grammar's twelve for everything
+  else: five durations (`--gt-dur-*`), three curves (`--gt-ease-*`), two distances (`--gt-travel`,
+  `--gt-travel-sm`), the first gap of a stagger (`--gt-stagger-base`) and the reduced-motion switch
+  (`--gt-motion`, which nothing reads yet). The rules for using them are the brand book's Motion section
+  (`design-system/README.md`), which also says which moves the kit already makes. Switch a drawing or a
+  travel off under `prefers-reduced-motion: reduce`.
+- **The landing page asks where the reader is once,** in `useSectionScroll` (`features/landing/scroll/`). It
+  says which section the reader is in, and keeps the reader's place when a change of layout moves that section.
+  Take the current section from it, and add no second listener for it. The header, the page's scrollbar, the
+  hero's hold (`scroll/useHold.ts`) and the dots (`components/DotField.tsx`) each have a listener of their own.
+  The rules they serve are the brand book's "Marketing surface" section.
+- **`DotField` (a lazy chunk) draws the landing header** while `data-drawn` is on it: the attribute turns the
+  header's CSS morph and the CSS dot grid off, so the two never drive it at once. Change the bar's or the pill's
+  size in `components/_header-shape.scss`, never in one stylesheet alone.
+- **The page at `/` draws its own scrollbar** (`components/ScrollBar.tsx`, its shape in `scroll/barShape.ts`), a
+  chunk fetched only where `LandingPage`'s media query holds. While it is mounted, a class on `<html>` makes the
+  browser's bar invisible and keeps the width measured just before, so nothing shifts. Chromium and Safari take
+  `::-webkit-scrollbar` and Firefox `scrollbar-color`. Never set both for one browser: Chromium ignores the first
+  beside the second. WebKit reads those rules when it makes a scroller's bar, not when they change, so
+  `hideBrowserBar` has the browser make the bar again (it sets `overflow: hidden` on `<html>`, reads a size and
+  sets it back) after the class goes on and after it comes off. Not run in Safari yet: the review brief is
+  `docs/superpowers/handoffs/2026-12-26-scroll-across-browsers/`. What is drawn on the bar reads `--gt-bar-speed`, `data-direction` and `data-held` from its root:
+  the slug's head does, from the same stylesheet, and has no script of its own.
+- **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a live stage's and
+  the course band's). Its holder cuts it down to the box with a clip or a mask, which reach a fixed box where
+  `overflow` does not. A transform on anything a sheet is in makes that thing the sheet's frame, and the dots jump:
+  move what is beside or inside the sheet's holder, never the holder or what it is in.
+- **jsdom applies media queries, at its own 1024px by 768px.** What a stylesheet hides there has no role or name
+  for Testing Library: query it with `{ hidden: true }`, or by selector.
 
 ## The design system, built from the kit
 
@@ -277,10 +303,19 @@ team" and TA Review both render `TsrViewer`, and `useTsrAddress` keeps the team 
   on an error a Node built-in threw, can fail where `toEqual` passes; compare with `toEqual` or
   check the shape. `isolate` has no effect in that pool, and a worker is recycled past
   `vmMemoryLimit` rather than garbage-collected.
+- Shared helpers are in `src/test/`; use them instead of a copy. `Where` shows the router's address,
+  `deferred` is a promise the test settles (for what happens while a request is open), and
+  `jsonResponse` is what `fetch` answers. `findBy…` and `waitFor` wait up to 4 seconds (`setup.ts`), so
+  a busy machine doesn't fail a test.
 - Vitest keeps compiled modules on disk (`frontend/node_modules/.vitest-cache`), and that cache misses
   a change to a Sass partial: a stylesheet that `@use`s the partial keeps its old CSS. After changing a
   partial, run `npx vitest --clearCache` in `frontend/` before trusting a test that reads styles. CI
   starts from a clean install.
+- A stylesheet test (`cssRules()`) checks what protects usability: phone touch targets, reduced motion,
+  focus rings, what stays visible, reachable or scrollable, which of two rules wins, or a TypeScript
+  constant that matches the sheet. It never restates a look (a colour, border, font or spacing).
+- A new text and background pair goes into `scripts/__tests__/contrast.test.mjs`, which measures the
+  tokens' WCAG contrast in both themes.
 
 ## Checking the signed-in UI locally
 

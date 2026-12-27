@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Profiler } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import type { ApiBurnupSeries, ApiScrumBoard, ApiScrumBurnupUnit } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import type { ClassRole } from '@/lib/classContext';
+import { Where } from '@/test/Where';
 import ScrumBoardPage, { ScrumBoardSkeleton } from '../pages/ScrumBoardPage';
 import { BOARD_VIEWS } from '../config/boardViews';
 import { makeBoard, makeBurnup, makeRef, makeSprint, makeStory, makeTask } from './fixtures';
@@ -81,12 +82,6 @@ const answerForSprintTwo = async (_projectId: string, sprintId?: string) =>
         stories: [makeStory({ id: 's3', key: 'US-3', title: 'Sprint two story', tasks: [] })],
       })
     : boardFixture({ sprints: TWO_SPRINTS });
-
-/** Location probe: the URL the page has navigated to, query included. */
-function Where() {
-  const loc = useLocation();
-  return <output data-testid="path">{loc.pathname + loc.search}</output>;
-}
 
 const renderAt = (entry = '/app/projects/p1/board') =>
   render(
@@ -187,7 +182,7 @@ describe('ScrumBoardPage board view', () => {
     expect(head).toHaveTextContent(/^5h$/);
   });
 
-  it('renders the points labels for a board from an older backend (no progress unit)', async () => {
+  it('renders the points labels for a board that counts points', async () => {
     vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture({
       stories: [makeStory({ id: 's1', key: 'US-1', title: 'Login flow', points: 8, tasks: [
         makeTask({ id: 'b', key: 'T-2', title: 'Wire session', status: 'done', estimate_hours: 5, points: 3 }),
@@ -304,7 +299,7 @@ describe('ScrumBoardPage story detail', () => {
     expect(api.deleteScrumStory).toHaveBeenCalledWith('s9');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() =>
-      expect(screen.getByTestId('path').textContent).toBe('/app/projects/p1/board?view=backlog'));
+      expect(screen.getByTestId('where').textContent).toBe('/app/projects/p1/board?view=backlog'));
   });
 
   it('deleting a story also drops a stale ?task=', async () => {
@@ -318,7 +313,7 @@ describe('ScrumBoardPage story detail', () => {
     await userEvent.click(within(within(story).getByRole('alertdialog')).getByRole('button', { name: 'Delete story' }));
 
     await waitFor(() =>
-      expect(screen.getByTestId('path').textContent).toBe('/app/projects/p1/board?view=backlog'));
+      expect(screen.getByTestId('where').textContent).toBe('/app/projects/p1/board?view=backlog'));
   });
 
   it('offers no Delete story for a sprint story', async () => {
@@ -656,7 +651,6 @@ describe('ScrumBoardPage move-in notice', () => {
     ['the window has closed', { ...INVITED, import_window_open: false }],
     ['the team has already imported', { ...INVITED, has_imported_stories: true }],
     ['the viewer is staff', { ...INVITED, access: 'staff' }],
-    ['the backend is older than this client', {}],
   ])('stays away when %s', async (_why, over) => {
     vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture(over));
     renderAt();
@@ -832,9 +826,25 @@ describe('ScrumBoardPage burnup unit', () => {
     await waitFor(() => expect(hours).toHaveFocus());
 
     await userEvent.click(screen.getByRole('radio', { name: 'Points' }));
-    // Points is the server's default whenever the sprint can draw it.
+    // Points is the server's default on a project that counts points.
     expect(api.getScrumBoard).toHaveBeenLastCalledWith('p1', 'sp1', undefined);
     expect(await screen.findByRole('radio', { name: 'Points', checked: true })).toBeInTheDocument();
+  });
+
+  it('draws points on a project that counts hours, once Points is pressed', async () => {
+    // As the server answers there: hours unless the request names points.
+    vi.mocked(api.getScrumBoard).mockImplementation(async (_projectId, _sprintId, unit) => boardFixture({
+      project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci', progress_unit: 'hours' },
+      burnup: bothUnits(unit ?? 'hours'),
+    }));
+    const { container } = renderAt('/app/projects/p1/board?view=burnup');
+    await screen.findByRole('radio', { name: 'Hours', checked: true });
+    expect(sprintStat(container)).toHaveTextContent(/^12\/20 h$/);
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Points' }));
+    expect(api.getScrumBoard).toHaveBeenLastCalledWith('p1', 'sp1', 'points');
+    expect(await screen.findByRole('radio', { name: 'Points', checked: true })).toBeInTheDocument();
+    expect(sprintStat(container)).toHaveTextContent(/^3\/8 pts$/);
   });
 
   it('asks for the next sprint without the unit chosen for the last one', async () => {
@@ -858,17 +868,6 @@ describe('ScrumBoardPage burnup unit', () => {
     renderAt();
     await userEvent.click(await screen.findByRole('button', { name: 'Sprint: Sprint 1' }));
     expect(screen.getByRole('menuitemradio', { name: /^Sprint 1/ })).toHaveTextContent('3/5 tasks · 12/20 h');
-  });
-
-  it('draws in points with no toggle for a board from an older backend (no unit)', async () => {
-    vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture({
-      burnup: { sprint: series([8, 8], [0, 3]), cumulative: series([], []) },
-    }));
-    const { container } = renderAt('/app/projects/p1/board?view=burnup');
-    await screen.findByText('Cumulative burnup');
-    expect(sprintStat(container)).toHaveTextContent(/^3\/8 pts$/);
-    expect(screen.queryByRole('radiogroup', { name: 'Burnup unit' })).toBeNull();
-    expect(screen.queryByText(new RegExp(`^${NUDGE}`))).toBeNull();
   });
 
   it('shows no points note on an hours board, whose burnup is in hours by default', async () => {
@@ -1061,7 +1060,7 @@ describe('ScrumBoardPage deep links (global search)', () => {
   it('ignores an unknown ?sprint= and keeps the default board', async () => {
     renderAt('/app/projects/p1/board?sprint=nope');
     await screen.findByRole('tab', { name: 'Board' });
-    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/app/projects/p1/board'));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/app/projects/p1/board'));
     expect(api.getScrumBoard).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Login flow')).toBeInTheDocument();
   });
@@ -1071,7 +1070,7 @@ describe('ScrumBoardPage deep links (global search)', () => {
     const story = await screen.findByRole('dialog');
     expect(within(story).getByText('Login flow')).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.getByTestId('path').textContent).toBe('/app/projects/p1/board?story=s1'));
+      expect(screen.getByTestId('where').textContent).toBe('/app/projects/p1/board?story=s1'));
     expect(api.getScrumBoard).toHaveBeenCalledTimes(1);
   });
 
@@ -1090,7 +1089,7 @@ describe('ScrumBoardPage deep links (global search)', () => {
     renderAt('/app/projects/p1/board?sprint=sp2&story=s3');
     await screen.findByRole('dialog');
     await waitFor(() =>
-      expect(screen.getByTestId('path').textContent).toBe('/app/projects/p1/board?story=s3'));
+      expect(screen.getByTestId('where').textContent).toBe('/app/projects/p1/board?story=s3'));
     expect(api.getScrumBoard).toHaveBeenCalledTimes(2);
     expect(api.getScrumBoard).toHaveBeenLastCalledWith('p1', 'sp2', undefined);
   });
@@ -1141,7 +1140,7 @@ describe('ScrumBoardPage dependencies', () => {
     expect(within(next).getByLabelText('Title')).toHaveValue('Sprint two task');
     expect(api.getScrumBoard).toHaveBeenLastCalledWith('p1', 'sp2', undefined);
     // ?sprint= did its job and left: the picker is free to move on.
-    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/app/projects/p1/board?task=x'));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/app/projects/p1/board?task=x'));
   });
 
   it('opens a backlog dependency in place, without reloading the board', async () => {
@@ -1153,7 +1152,7 @@ describe('ScrumBoardPage dependencies', () => {
     const next = await screen.findByRole('dialog', { name: /edit t-9/i });
     expect(within(next).getByLabelText('Title')).toHaveValue('Sketch it');
     expect(api.getScrumBoard).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('path').textContent).toBe('/app/projects/p1/board?task=z');
+    expect(screen.getByTestId('where').textContent).toBe('/app/projects/p1/board?task=z');
   });
 
   it('adds and removes dependencies from the task editor, reloading the board', async () => {
@@ -1215,7 +1214,7 @@ describe('ScrumBoardPage URL params: one navigation per event', () => {
     const story = await screen.findByRole('dialog');
     await userEvent.click(within(story).getByRole('button', { name: /close story/i }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByTestId('path').textContent).toBe('/app/projects/p1/board');
+    expect(screen.getByTestId('where').textContent).toBe('/app/projects/p1/board');
   });
 });
 

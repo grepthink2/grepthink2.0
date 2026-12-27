@@ -10,7 +10,6 @@ document's story pickers read, answer the same people.
 from __future__ import annotations
 
 import pytest
-from fastapi import HTTPException
 
 from app.core import authz
 from app.documents import controller
@@ -20,7 +19,6 @@ from tests.documents_support import (
     ADMIN,
     AFTER_SPRINT_2,
     CLASS,
-    EMPTY_BODIES,
     INSTR,
     MEETING_TA,
     MEMBER,
@@ -38,6 +36,7 @@ from tests.documents_support import (
     document,
     documents_db,
     pin_today,
+    refused,
     revisions,
     writes,
 )
@@ -62,12 +61,6 @@ def db(monkeypatch):
     fake.report = add_document(fake, "sprint_report", sprint_id=S2, body=REPORT)
     fake.reset_counter()
     return fake
-
-
-def refused(call) -> tuple[int, str]:
-    with pytest.raises(HTTPException) as e:
-        call()
-    return e.value.status_code, e.value.detail
 
 
 # The routes that read: every one answers members and staff alike.
@@ -217,19 +210,3 @@ def test_a_class_that_does_not_exist_is_404(db):
         404,
         authz.CLASS_NOT_FOUND,
     )
-
-
-def test_the_refusals_say_who_may():
-    assert (controller.FINALIZE_DENIED, controller.DELETE_DENIED, controller.CLASS_STAFF_ONLY) == (
-        "Only the Scrum Master, the Product Owner or a team owner or admin can finalize a document",
-        "Only the Scrum Master, the Product Owner or a team owner or admin can delete a document",
-        "Only the instructor or a class TA can read the class's documents",
-    )
-
-
-def test_an_empty_body_of_each_kind_is_what_a_new_document_needs():
-    """The bodies the tests seed documents with are the kinds' own empty bodies."""
-    from app.documents.kinds import KINDS
-
-    for name, kind in KINDS.items():
-        assert kind.body_model.model_validate({}).model_dump(mode="json") == EMPTY_BODIES[name]

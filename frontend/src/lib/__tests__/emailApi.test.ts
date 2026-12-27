@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { jsonResponse } from '@/test/jsonResponse';
 
 // The client is replaced so the two signed-in methods can be checked at the `apiRequest` seam, and
 // so the public ones can be shown never to go through it (it needs a session and signs the user
@@ -17,13 +18,6 @@ const PREFERENCES = [
     enabled: true,
   },
 ];
-
-function jsonResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 /** The exact message of the error a call rejects with (`toThrow(text)` only checks that it is included). */
 async function rejectionMessage(promise: Promise<unknown>): Promise<string> {
@@ -63,9 +57,9 @@ describe('getEmailPreferences and updateEmailPreferences (signed in)', () => {
   });
 
   it('lets a failure through for the screen to show', async () => {
-    apiRequest.mockRejectedValue(new Error('Email preferences are not available yet'));
+    apiRequest.mockRejectedValue(new Error('The service is temporarily unavailable. Please try again in a moment.'));
     await expect(emailApi.updateEmailPreferences({ digests: true })).rejects.toThrow(
-      'Email preferences are not available yet',
+      'The service is temporarily unavailable. Please try again in a moment.',
     );
   });
 

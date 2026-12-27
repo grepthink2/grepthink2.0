@@ -34,10 +34,15 @@ describe('showcase config', () => {
     PROJECTS.forEach((p) => expect(Boolean(p.sponsor)).toBe(p.kind === 'sponsored'));
   });
 
-  it('gives every sponsored record its own logo and no student one a logo', () => {
+  it('gives every sponsor one logo of its own and no student record a logo', () => {
     PROJECTS.forEach((p) => expect(Boolean(p.sponsorLogo)).toBe(p.kind === 'sponsored'));
-    const logos = PROJECTS.flatMap((p) => (p.sponsorLogo ? [p.sponsorLogo] : []));
-    expect(new Set(logos).size).toBe(logos.length);
+    const logoOf = new Map<string, string>();
+    for (const p of PROJECTS) {
+      if (!p.sponsor || !p.sponsorLogo) continue;
+      expect(logoOf.get(p.sponsor) ?? p.sponsorLogo).toBe(p.sponsorLogo);
+      logoOf.set(p.sponsor, p.sponsorLogo);
+    }
+    expect(new Set(logoOf.values()).size).toBe(logoOf.size);
   });
 
   it('ties every record to a configured institution', () => {
@@ -45,13 +50,17 @@ describe('showcase config', () => {
     PROJECTS.forEach((p) => expect(ids).toContain(p.institution));
   });
 
-  it('lists five sponsored projects and DAWLab for UC Santa Cruz', () => {
+  it('lists nine sponsored projects and DAWLab for UC Santa Cruz', () => {
     expect(projectsFor('ucsc', 'sponsored').map((p) => p.slug)).toEqual([
       'attack-of-the-llms',
       'experiment-visualization-tool',
       'x-ray-artifact-detection',
       'dell-lcbot',
       'island-earth-odyssey',
+      'ucsc-pd-crime-visualization',
+      'keysight-ai-plugin-generation',
+      'hardware-validation-dashboard',
+      'nutanix-logsearch-chatbot',
     ]);
     expect(projectsFor('ucsc', 'student').map((p) => p.slug)).toEqual(['dawlab']);
     expect(projectsFor('nowhere', 'sponsored')).toEqual([]);
@@ -59,7 +68,15 @@ describe('showcase config', () => {
 
   it('keeps every highlight short, and on sponsored records only', () => {
     const withLine = PROJECTS.filter((p) => p.highlight !== undefined);
-    expect(withLine.map((p) => p.slug)).toEqual(['attack-of-the-llms', 'experiment-visualization-tool', 'dell-lcbot']);
+    expect(withLine.map((p) => p.slug)).toEqual([
+      'attack-of-the-llms',
+      'experiment-visualization-tool',
+      'dell-lcbot',
+      'ucsc-pd-crime-visualization',
+      'keysight-ai-plugin-generation',
+      'hardware-validation-dashboard',
+      'nutanix-logsearch-chatbot',
+    ]);
     for (const p of withLine) {
       expect(p.kind).toBe('sponsored');
       expect(p.highlight!.trim().length).toBeGreaterThan(0);

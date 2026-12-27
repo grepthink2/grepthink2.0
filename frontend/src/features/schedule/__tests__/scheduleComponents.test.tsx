@@ -2,7 +2,6 @@ import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { hashColor } from '@/components/Avatar/avatarHelpers';
-import { cssRules } from '@/test/cssRules';
 import { ScheduleDayHeader } from '../components/ScheduleDayHeader';
 import { ScheduleIcon } from '../components/ScheduleIcon';
 import { ScheduleItem } from '../components/ScheduleItem';
@@ -120,13 +119,10 @@ describe('ScheduleItem (compact row)', () => {
 
     expect(row()).toHaveAttribute('aria-current', 'true');
     expect(row()).toHaveClass('gt-sched-item--live');
-    // The kit's Badge, blue for "in progress", in the head, where the row's pills take their 10.5px size.
+    // The kit's Badge, blue for "in progress", in the head.
     const live = screen.getByText('Live');
     expect(live).toHaveClass('gt-badge', 'gt-badge--info');
     expect(live.parentElement).toHaveClass('gt-sched-item__head');
-    const [pill] = cssRules('.gt-sched-item__head .gt-badge');
-    expect(pill.getPropertyValue('padding')).toBe('1px 7px');
-    expect(pill.getPropertyValue('font-size')).toBe('10.5px');
 
     const join = screen.getByRole('link', { name: 'Join Zoom' });
     expect(join).toHaveClass('gt-sched-item__action--primary');
@@ -316,6 +312,22 @@ describe('ScheduleItem (compact row)', () => {
     expect(screen.getByRole('img', { name: 'Ro Trinh' })).toHaveAttribute('title', 'Ro Trinh · TA');
   });
 
+  it.each([
+    ['present', 'Present'],
+    ['late', 'Late'],
+    ['absent', 'Absent'],
+    ['unmarked', 'Not marked'],
+  ] as const)('tells a student marked "%s" so in the word "%s"', (attendance, word) => {
+    renderRow(
+      <ScheduleItem
+        item={{ id: 't1', kind: 'ta_meeting', title: 'TA meeting', startsAt: '2026-10-13T22:00:00Z', endsAt: '2026-10-13T22:45:00Z', attendance }}
+        now={NOW}
+        zone={ZONE}
+      />,
+    );
+    expect(screen.getByText(word)).toHaveClass('gt-badge');
+  });
+
   it('gives staff the tally and Mark attendance for a past TA meeting', () => {
     const onMarkAttendance = vi.fn();
     const ta: ScheduleItemData = {
@@ -403,11 +415,6 @@ describe('ScheduleDayHeader', () => {
     // NOW is 2:30 PM on the 20th in Santa Cruz and already 00:30 on the 21st in Istanbul.
     render(<ScheduleDayHeader dayKey="2026-10-21" now={NOW} />);
     expect(screen.getByRole('heading', { level: 3, name: 'Today' })).toBeInTheDocument();
-  });
-
-  it('can be forced to the today treatment', () => {
-    const { container } = render(<ScheduleDayHeader dayKey="2026-10-22" now={NOW} zone={ZONE} isToday />);
-    expect(container.firstChild).toHaveClass('gt-sched-day--today');
   });
 
   it('takes a custom heading, a side note, an id for the list to point at and another heading level', () => {

@@ -57,9 +57,9 @@ const AssignmentDetail = lazy(() => import('@features/app/pages/AssignmentDetail
 // A link to Settings, such as an email's "Email settings": Home, with Settings open on that section.
 // Lazy, so the shell is already listening when it asks (see SettingsRedirect).
 const SettingsRedirect = lazy(() => import('@features/app/components/Settings/SettingsRedirect'));
-// Where Discord returns the browser after a team's install screen: it finishes the install and
+// Where a chat service returns the browser after a team's install screen: it finishes the install and
 // goes to the team's page.
-const DiscordCallback = lazy(() => import('@features/discord/DiscordCallback'));
+const ChatCallback = lazy(() => import('@features/chat/ChatCallback'));
 // Auth pages share the animated gradient background (react-gradient-animation), so
 // they load on demand under their own <Suspense> in the routes below.
 const Login = lazy(() => import('@features/auth/pages/Login'));
@@ -156,7 +156,7 @@ function App() {
               <Route path="assignments" element={<Assignments />} />
               <Route path="assignments/:assignmentId" element={<AssignmentDetail />} />
               <Route path="settings/:section?" element={<SettingsRedirect />} />
-              <Route path="discord/callback" element={<DiscordCallback />} />
+              <Route path="discord/callback" element={<ChatCallback provider="discord" />} />
               <Route path="help-center" element={<div>Help Center - Coming Soon</div>} />
             </Route>
           </Route>

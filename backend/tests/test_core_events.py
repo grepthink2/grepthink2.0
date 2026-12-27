@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import re
 import uuid
 
 import pytest
@@ -11,6 +12,7 @@ import pytest
 from app.core import events
 from app.core.errors import DatabaseError
 from tests.fake_supabase import FakeSupabase
+from tests.source_support import check_strings
 
 
 @pytest.fixture
@@ -101,7 +103,5 @@ def test_record_swallows_a_database_failure(monkeypatch, caplog):
 
 
 def test_every_registered_kind_matches_the_database_check():
-    import re
-
-    pattern = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
-    assert events.KINDS and all(pattern.match(k) for k in events.KINDS)
+    [pattern] = check_strings("events_kind_check")
+    assert [kind for kind in events.KINDS if not re.search(pattern, kind)] == []

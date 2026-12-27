@@ -98,13 +98,10 @@ export default function SprintProgressCard({ projectId, projectName }: SprintPro
       </>
     );
   } else if (summary) {
-    const { sprint, counts, backlog_stories: backlogStories } = summary;
+    const { sprint, counts, backlog_stories: backlogStories, hours_done: hoursDone, hours_total: hoursTotal } = summary;
     const total = counts.todo + counts.in_progress + counts.done;
-    // An hours project fills the bar by the estimated hours of done tasks; a summary without a unit
-    // (an older backend) is a points project, whose bar counts tasks.
+    // An hours project fills the bar by the estimated hours of done tasks, a points project by the tasks done.
     const hourly = summary.progress_unit === 'hours';
-    const hoursDone = summary.hours_done ?? 0;
-    const hoursTotal = summary.hours_total ?? 0;
     const percent = hourly ? percentDone(hoursDone, hoursTotal) : percentDone(counts.done, total);
     body = sprint ? (
       <>

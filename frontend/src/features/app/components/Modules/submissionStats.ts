@@ -15,7 +15,7 @@ export interface TsrTotals {
   students: number;
 }
 
-/** A TSR's counts from the instructor list, or undefined when the row carries none (a TA, an older backend). */
+/** A TSR's counts, or undefined when the row carries none: only the TSRs of the instructor's list have them. */
 export function tsrStatsOf(a: ApiAssignment): TsrStats | undefined {
   if (a.teams_total === undefined) return undefined;
   return {

@@ -16,7 +16,7 @@ from slowapi.util import get_remote_address
 from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
-from app.core.db import FOREIGN_KEY_VIOLATION, MISSING_TABLE_CODES, get_client
+from app.core.db import FOREIGN_KEY_VIOLATION, get_client
 from app.core.errors import DatabaseError, DatabaseUnavailableError
 from app.dependencies import require_user
 from app.limiter import limiter
@@ -109,10 +109,8 @@ async def maileroo_webhook(request: Request):
     try:
         await run_in_threadpool(_handle_events, events)
     except DatabaseError as err:
-        # Expected before the migration (no suppressions table) or in an outage; anything else
-        # (a missing grant, say) needs a developer.
-        expected = isinstance(err, DatabaseUnavailableError) or err.pg_code in MISSING_TABLE_CODES
-        log = logger.warning if expected else logger.error
+        # An outage clears by itself; anything else (a missing grant, say) needs a developer.
+        log = logger.warning if isinstance(err, DatabaseUnavailableError) else logger.error
         log(
             "maileroo_webhook: could not record the event, Maileroo will retry | pg_code=%s",
             err.pg_code,
@@ -170,7 +168,7 @@ def unsubscribe(request: Request, token: str = ""):
 
     From the page (after the reader confirms), and the RFC 8058 one-click target of the
     ``List-Unsubscribe`` header, whose form body (``List-Unsubscribe=One-Click``) is ignored.
-    400 for a token that is not valid; 503 before the preferences migration.
+    400 for a token that is not valid.
     """
     found = read_unsubscribe_token(token)
     if found is None:
@@ -197,7 +195,7 @@ def get_email_preferences(user_id: str = Depends(require_user)):
 def update_email_preferences(data: EmailPreferencesUpdate, user_id: str = Depends(require_user)):
     """Save the categories in the body (category -> on/off) and answer the full list.
 
-    400 for an unknown category or a value that is not a boolean; 503 before the migration.
+    400 for an unknown category or a value that is not a boolean.
     """
     saved = set_preferences(get_client(), user_id, data.preferences)
     return {"preferences": preferences_payload(saved)}

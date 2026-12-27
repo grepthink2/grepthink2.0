@@ -1,0 +1,139 @@
+@use '@styles/index.scss' as *;
+@use '@features/landing/landing-tokens' as *;
+
+// Observe, Account and Build pinned (PINNED_QUERY in Trio.tsx): their texts in the left column, one stage that
+// stays in the right. The columns, the gap and the width are a band's own. What has to beat a band's, a card's
+// or a scene's rule does it by being more specific.
+
+// Half of a text's 70vh, less half the stage: the stage starts level with the first text and ends level with
+// the last.
+$level: max(0px, calc(35vh - #{$mkt-stage-height * 0.5}));
+$steps-height: 44px;
+
+.trio--pinned {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  column-gap: clamp(32px, 5vw, 64px);
+  padding: 0 max(#{$spacing-lg}, calc((100% - #{$mkt-band-max}) / 2));
+  border-top: 1px solid var(--gt-gray-100);
+  background: $white;
+
+  .spotlight {
+    grid-column: 1;
+  }
+
+  // A link to a text puts it level with the stage, clear of the header.
+  .spotlight--caption[id] {
+    scroll-margin-top: max(#{$mkt-anchor-offset}, 15vh);
+  }
+
+  .trio__stage {
+    grid-area: 1 / 2 / span 3;
+    align-self: start;
+    margin-top: $level;
+    // The names of the scenes hang below it.
+    margin-bottom: max(#{$steps-height}, #{$level});
+  }
+}
+
+.trio__stage {
+  position: sticky;
+  top: max(#{$mkt-anchor-offset}, calc((100vh - #{$mkt-stage-height}) / 2));
+}
+
+// The stage fades in where it is: a transform would take the sheet of dots with it (_sheet.scss). Its scenes do
+// the rising, in the stage's own time.
+.trio__stage.arrives-last {
+  transform: none;
+}
+
+.trio__scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateY(var(--gt-travel));
+  transition:
+    opacity var(--gt-dur-fast) linear,
+    transform var(--gt-dur-base) var(--gt-ease-settle) calc(var(--gt-stagger-base) * 2);
+
+  .is-seen > & {
+    transform: none;
+  }
+
+  &[data-active] {
+    opacity: 1;
+  }
+
+  // The stage arrives with its cards on it.
+  .stage-card {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+// A scene plays its moments only while it is the one shown, and only its cards float.
+.trio__scene:not([data-active]) .stage-loop {
+  --loop-state: paused;
+}
+
+.trio__scene:not([data-active]) .stage-card {
+  animation-play-state: paused;
+}
+
+// The stage holds still while its three texts pass, so here the sheet moves instead: down as the page goes up,
+// at about a quarter of its speed. One step of the grid, as many times over as the page is long, so the rate
+// follows the page's length. Where a browser has no scroll timelines the dots hold still while the stage does.
+@supports (animation-timeline: scroll()) {
+  .trio--pinned .spotlight__sheet::before {
+    top: -$mkt-stage-dot-size;
+    animation: trio-sheet-drift linear 66 both;
+    animation-timeline: scroll(root block);
+  }
+}
+
+@keyframes trio-sheet-drift {
+  to {
+    transform: translateY($mkt-stage-dot-size);
+  }
+}
+
+.trio__steps {
+  position: absolute;
+  inset: 100% 0 auto;
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  margin: 0;
+  padding: 14px 0 0;
+  list-style: none;
+}
+
+.trio__step {
+  position: relative;
+  padding-top: 8px;
+  font-family: $primary-font;
+  font-size: 12px;
+  font-weight: $font-weight-medium;
+  color: $text-tertiary;
+  transition: color var(--gt-dur-fast) linear;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    border-radius: 1px;
+    background: $primary-color;
+    opacity: 0;
+    transition: opacity var(--gt-dur-fast) linear;
+  }
+
+  &[data-active] {
+    color: $text-dark;
+
+    &::before {
+      opacity: 1;
+    }
+  }
+}

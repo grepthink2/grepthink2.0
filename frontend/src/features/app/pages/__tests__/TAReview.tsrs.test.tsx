@@ -139,6 +139,7 @@ describe('a TSR that hasn’t opened', () => {
             projects: TEAMS.map(({ id: team, name }) => ({ id: team, name, scrum_master_id: null })),
             entries: [],
             non_submitters_by_project: { atlas: TEAM_A.people, cedar: TEAM_A.people },
+            text_checks: false,
           })
         : read(id),
     );

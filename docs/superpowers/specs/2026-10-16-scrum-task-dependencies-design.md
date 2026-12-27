@@ -487,3 +487,8 @@ Gates before each commit: backend `ruff format . && ruff check . && python -m py
 1. Apply the migration on DEV (Supabase MCP, dev project) before the branch is tested there; on PROD before
    the release that carries this code. The PR body says so.
 2. Deploy the code. No contract step: nothing is removed.
+
+## Amendments
+
+**2026-12-26, D11.** The web app no longer tolerates a backend that sends no `depends_on` or `blocks`. The
+merge that keeps the board's own fields on a single-task answer stays.

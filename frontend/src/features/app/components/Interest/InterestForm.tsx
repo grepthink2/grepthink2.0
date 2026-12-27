@@ -130,16 +130,15 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
             description: p.description,
           })),
         );
-        setStudents(
-          studRes.students
-            // Hide the current user from peer-preference dropdowns.
-            .filter((s) => s.id !== userId)
-            .map((s) => ({
-              id:    s.id,
-              name:  s.email ?? 'Classmate',
-              email: s.email,
-            })),
-        );
+        // The API refuses the student themselves and the class's TAs.
+        const classmates = studRes.students
+          .filter((s) => s.id !== userId && s.enrollment_role !== 'ta')
+          .map((s) => ({
+            id:    s.id,
+            name:  s.email ?? 'Classmate',
+            email: s.email,
+          }));
+        setStudents(classmates);
 
         const sub = subRes?.submission;
         // Prefer a real prior submission over the local draft.
@@ -149,6 +148,14 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
         } else if (sub && (sub.ranked_projects?.length || sub.notes)) {
           setForm(fromSubmission(sub));
         }
+        // Someone picked earlier may have left the class or become a TA since, and the API
+        // would refuse the whole form over them.
+        const isClassmate = (s: MockStudent) => classmates.some((c) => c.id === s.id);
+        setForm((prev) => ({
+          ...prev,
+          workWith:     prev.workWith.filter(isClassmate),
+          dontWorkWith: prev.dontWorkWith.filter(isClassmate),
+        }));
         setLoad({ classId, userId, settled: true, error: null });
       } catch (err) {
         if (!cancelled) {

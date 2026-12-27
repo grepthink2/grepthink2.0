@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { cssRules } from '@/test/cssRules';
+import { Where } from '@/test/Where';
 import '@features/app/AppView.scss';
 import { ScheduleAgenda, type ScheduleAgendaProps } from '../components/ScheduleAgenda';
 import type { ScheduleItemData, ScheduleKind } from '../scheduleModel';
@@ -33,10 +34,6 @@ const at = (id: string, startsAt: string, over: Partial<ScheduleItemData> = {}):
   endsAt: new Date(new Date(startsAt).getTime() + 30 * 60_000).toISOString(),
   ...over,
 });
-
-function Where() {
-  return <span data-testid="where">{useLocation().pathname}</span>;
-}
 
 /** The agenda with the kind chips on: they hold their own selection, as a page would. */
 function WithChips(props: Omit<ScheduleAgendaProps, 'kinds' | 'onKindsChange'>) {

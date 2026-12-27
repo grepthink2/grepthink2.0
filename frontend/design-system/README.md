@@ -34,7 +34,8 @@ stylesheet to your page (on a canvas, in its `<helmet>`):
   each described in the guide of the component it belongs to.
 - **Lay out your own markup with the tokens.** `tokens.css` declares the `--gt-*` custom properties
   that `tokens.json` lists with their usage; `components/bundle.css` declares the few it cannot hold
-  (including the focus rings, transitions, font stacks and shadows built from other tokens). Use them as in
+  (including the focus rings, transitions, motion's times and curves, font stacks and shadows built from
+  other tokens). Use them as in
   `background: var(--gt-surface)`, `gap: var(--gt-space-md)`, `border-radius: var(--gt-radius-md)`.
   Never write a hex value or a size that a token already names.
 - **Don't restyle the components.** Their classes start with `gt-` (DatePickerField's calendar uses
@@ -77,7 +78,7 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Color:** use `--gt-primary` and `--gt-primary-hover` for main actions, and `--gt-success`
   for solid success fills. Use `--gt-text-link` for links and `--gt-info-text` for other blue text.
   Set the page on `--gt-canvas` and its cards on `--gt-surface`. Reserve gold
-  for achievements, stars and "team set".
+  for achievements, stars and "team set", and for the slug, whose own colour it is.
 - **Type:** Poppins everywhere (400/500/600/700); UI labels default to Medium 500. Scale:
   caption 12 · body 14 · body-lg 16 · h3 20 · h2 24 · h1 32 · display 40; line-heights
   1.2/1.4/1.5/1.7. Fira Code (400/500) for IDs/codes/join codes (`--gt-font-mono`, system mono fallback).
@@ -89,8 +90,7 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Hover states:** shift the background tint with the surface and action tokens. On a raised
   surface, rows use `--gt-fill-hover`.
 - **Press:** slight translateY(0.5px); no shrink effects.
-- **Motion:** 0.2s ease (fast) / 0.3s ease (medium). Popovers slide 6px + fade in 0.15s.
-  Skeleton shimmer 1.4s linear; respects `prefers-reduced-motion`.
+- **Motion:** has a section of its own, below.
 - **Focus:** always-visible 2px accent-blue ring (`--gt-focus-ring`), tight variant for fields.
 - **Layout:** fixed sidebar 256px (64px collapsed; off-canvas drawer < 768px), canvas
   content column, floating messages tab bottom-right (48px clearance). Tables collapse into
@@ -101,6 +101,82 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Transparency/blur:** only the modal scrim (blur 4px) and white-alpha hovers on green.
 - **Corner radii:** 7 / 10 / 20 — note the deliberately odd 7px; never snap it to 8.
 
+## MOTION
+**Slow but steady,** like the banana slug. Motion has one job: show where a thing came from and where it went,
+the same way every time. A card comes to rest on a long, decelerating tail, leaves a step quicker, never
+travels far, never bounces, and never makes anyone wait for it.
+
+These are the rules to design to. The kit does not make every move yet: "Today and still to come", at the end,
+says which.
+
+**Times, curves and distances are tokens.** `--gt-dur-instant`, `--gt-dur-fast`, `--gt-dur-base`,
+`--gt-dur-steady` and `--gt-dur-slow`; `--gt-ease-settle` for arriving, `--gt-ease-leave` for leaving and
+`--gt-ease-glide` for changing size or place on screen; `--gt-travel` and `--gt-travel-sm`; `--gt-stagger-base`.
+Never write a duration of your own. `--gt-transition-fast` and `--gt-transition-medium` are for a control
+changing state (hover, focus, press), which the rest of this section leaves alone, as it does loading (the
+spinner, the skeleton), the cross-fade between routes and the sign-up pages.
+
+**Four moves for a card that opens and closes**
+- **Settle,** for a card over the page (popover, menu, calendar, hover card, listbox, dialog, side sheet,
+  palette, toast): it fades in and travels `--gt-travel` to its place in `--gt-dur-base` on `--gt-ease-settle`,
+  and leaves by fading and travelling `--gt-travel-sm` back in `--gt-dur-fast` on `--gt-ease-leave`. It comes
+  from what it is attached to and goes back the same way: its trigger's side, its edge, from above for the
+  palette, the screen edge for a toast, and from below for a centred dialog.
+- **Fade,** for a label (tooltip, chart tip): opacity alone, linear, `--gt-dur-fast` in and `--gt-dur-instant` out.
+- **Fold,** for content that opens in the flow (a row, a section, a card's body): the row grows to its height
+  while the content fades in and drops `--gt-travel-sm` from the crease, `--gt-dur-base` on `--gt-ease-settle`;
+  the reverse takes `--gt-dur-fast` on `--gt-ease-leave`.
+- **Glide,** for a panel that changes size on screen (the sidebar): `--gt-dur-base` on `--gt-ease-glide`, both ways.
+
+A scrim only fades, `--gt-dur-fast` each way, and its sheet settles inside it. Tabs and segmented controls
+switching a panel do not move, nor do a card's own contents.
+
+**Six more moves**
+- **Stagger,** a list arriving: each item fades in and travels `--gt-travel-sm`, `--gt-dur-base` on
+  `--gt-ease-settle`, in reading order. The first gap is `--gt-stagger-base` and each later gap is half the one
+  before, so thirty items take no longer than three. Once per arrival: never on a sort, a filter, a new page, a
+  refetch or a live update.
+- **Charts:** marks draw in once, on first data, `--gt-dur-slow` on `--gt-ease-glide`: a line along its axis,
+  bars from the baseline in the stagger's order, a pie from its start. Axes, gridlines and legends are there
+  first. Numbers never count up, and nothing draws again on a new range or a resize.
+- **Reorder,** one item a person moves between two places on screen: its neighbours glide, `--gt-dur-steady` on
+  `--gt-ease-glide`, and it settles last, `--gt-dur-slow` on `--gt-ease-settle` after `--gt-stagger-base`, ringed
+  in the accent until it rests. A sort or a filter swaps the list at once.
+- **Real time:** nothing the clock changes jumps. A label it flips crossfades in `--gt-dur-fast`, a place in a
+  list glides as a neighbour does, and a count changes its text with no motion. The clock never takes focus,
+  scrolls the page or raises a toast.
+- **Confirm,** one beat for a finished action: a success toast draws its check once, `--gt-dur-base` on
+  `--gt-ease-settle`, and a label that changes crossfades in place, its button keeping its width.
+- **Whimsy, once:** the slug crosses the foot of a not-found page, an "is not here" state or Home's empty
+  schedule, once per visit. Never beside data, an error, a refusal or a deadline, never in a dialog, and hidden
+  from assistive technology.
+
+**Rules for every move**
+- **Never in the way.** Focus moves in at once. Esc, the × and the scrim work from the first frame. A card that
+  is leaving takes no pointer and no key, and one reopened as it leaves arrives again.
+- **One layer at a time.** A menu inside a dialog takes its own move, and the dialog stays still.
+- **The same by mouse and by keyboard.** An open or close delay is hover intent, not motion: the move starts
+  when it ends.
+- **Only `opacity` and `transform` move,** plus a fold's rows and the sidebar's width. Never further than
+  `--gt-travel`, never from off screen, and no spring, overshoot or scale.
+
+**Reduced motion,** in three tiers. What is essential (a live dot, progress, the spinner) stays, and is said in
+text too. Cards and lists lose their travel and their size changes over time but keep their fades: a list fades
+in together, a chart is there at once, a reorder takes its places at once with its ring. Ambient motion (a pulse,
+the slug) is off. `--gt-motion` is the one switch, `1`, or `0` under `prefers-reduced-motion: reduce`: multiply
+every distance and every size-change duration by it.
+
+**Today and still to come.** The kit's own moves predate these tokens and keep times of their own:
+- **Today:** a Popover (with Menu, InfoPopover, PersonHoverCard and the DatePickerField calendar) fades in over a
+  short slide from its trigger and closes at once. Modal and ConfirmDialog fade with their scrim, both ways, and
+  do not travel. Drawer slides and fades both ways, further than `--gt-travel`. Toast rises in and fades out.
+  Tooltip fades. Controls change state on the two transitions, ProgressBar's fill too. Skeleton shimmers and
+  Spinner turns. Under reduced motion each keeps at most a fade, and the spinner turns more slowly.
+- **Still to come in the kit:** the four card moves at the values above, a leave for Popover, the stagger,
+  charts, reorder, real time, confirm and the slug's crossing. No kit component reads the `--gt-dur-*`,
+  `--gt-ease-*` or `--gt-travel` tokens yet; the landing page is the first to (Marketing surface, below).
+  Nothing reads `--gt-motion`.
+
 ## MARKETING SURFACE (grepthink.com) — deliberate exceptions
 The public landing, showcase and contact pages stay light, including their dialogs. Everything below is
 the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
@@ -108,23 +184,84 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
   Soon band, the dark course band, the projects section, footer.
 - **Color:** the accent gradient `#018156 → #02a06b` is for heading words only (clip-text), never fills.
   Hero: radial green wash + masked halftone dots. Bands alternate white / `#f8faf9`. Live stages are
-  `#f5f8f7`/`#eef5f2` with a green tint + 22px dot grid; coming-soon stages are flat `#fbfbfc` with a
+  `#f5f8f7`/`#eef5f2` with a green tint + 22px dot grid, and are drawn as cut out of the page (a hairline and a
+  slight shade inside the edge); coming-soon stages are flat `#fbfbfc` with a
   1.5px `#d3d8dd` outline and a dashed PREVIEW tag. Dark chrome `#0c1f18` (header, footer);
   the dark band `#0f2a20`, with a green radial and white dots, carries the course section and its call to
-  action on `/`, and is the closing band on `/projects`.
+  action on `/`, and is the closing band on `/projects`. On `/` it has no line at either end: over its first and
+  last 80 to 160px the ground beside it thins out into its green, by way of the band's glow and not of grey.
 - **Eyebrows & badges:** eyebrow text `#016547` on the green tint (6.3:1 — the old `#018156` was ~4.3:1);
   NEW = white on `#018156`; SOON = white on `#8A5200` (never `#B26A00`); amber eyebrow `#8A5200` on `#FEF3C7`.
 - **Floating card shell:** white, 20px radius (hero cards keep 22px), shadow `0 2px 6px rgba(33,43,54,.04),
   0 24px 48px -12px rgba(33,43,54,.18)`, tilt −3…+3° via `rotate`.
 - **Band layout:** 1100px max, `1fr 1.08fr` (stage wider), 48px gap, `clamp(72px, 9vw, 112px)` vertical,
-  `scroll-margin-top` 88px under the fixed header; stages alternate sides; heading `clamp(2rem, 4vw, 2.5rem)`
-  700 −0.02em; lead 16.5px `#637381`; bullets 14.5px with 34px green-50 tiles; band link `#016547`;
-  stage-card meta `#8A8A8A`.
-- **Motion:** reveal once: text up 16px, cards in 24px from their side, 80ms stagger. Nothing floats and
-  nothing loops. Reduced motion renders the final frame.
-- **Hover:** lift −1px (header/contact buttons) or −2px (hero CTA) — the only place transforms are allowed.
+  `scroll-margin-top` 88px under the fixed header; stages alternate sides, except beside the pinned one, where
+  every text is on the left; heading `clamp(2rem, 4vw, 2.5rem)` 700 −0.02em; lead 16.5px `#637381`; bullets
+  14.5px with 34px green-50 tiles; band link `#016547`; stage-card meta `#8A8A8A`.
+- **Motion:** the page keeps its own looks and moves at the grammar's values (Motion, above). A section arrives once,
+  the first time it comes into view: its text as a list does, each part fading in and rising `--gt-travel-sm` on the
+  halving stagger, then its stage's cards, rising `--gt-travel` (the pinned stage, below, fades in where it is while its scenes rise, their
+  cards in place); each takes `--gt-dur-base` on `--gt-ease-settle`. Reduced motion renders every section and scene as its
+  final frame from the first render, which is stricter than the grammar: no text on a public page waits to be shown.
+- **Loops and floats,** on `/` only, and never under reduced motion. A loop plays while its card is on screen and in
+  front, and stops otherwise:
+  - **The hero's board** plays a sprint in twelve seconds, at every width: a task goes to In review, a check fails on
+    another's pull request and sends it back to In progress, the first is merged and goes to Done, and the board
+    crossfades to its start. A move is the grammar's Reorder at twice `--gt-dur-slow`, so its lift and lean can be
+    seen; neighbours glide on `--gt-dur-steady` and counts crossfade.
+  - **The burnup** draws its Completed line, fills under it, holds and starts over, every seven seconds. The
+    Building with AI band's three cards each have one small moment on the same cycle, a beat apart.
+  - **The hero's two cards float** 8px and 10px, over seven and nine seconds. **The header's pill floats** 3px.
+  - **A stage's cards float** once their section has been seen: up 7px and back with a turn of 0.6°, over six and
+    a half to nine seconds, each in its own time. On the pinned stage only the scene shown floats.
+- **The hero's dots** are one field as large as the window, fixed behind the hero. From 768px with motion allowed,
+  they leave their places, pack into the pill's shape and become it as the reader scrolls the first 45% of a
+  window, at most as fast as their own 720ms; scrolling back returns them. The bar's dark ground clears as it
+  takes the pill's shape, so the pill starts empty and the dots fill it: its own surface comes in as they land,
+  and a landed dot is as dark as that surface. The logo and the links are as strong as the ground under them. The grey ground under them goes white
+  in step. Elsewhere the grid and the grey fade and the header morphs in CSS, past the header's threshold.
+- **The sheet of dots,** on `/` from 768px with motion allowed: the dots of a live stage and of the dark band are
+  on a sheet under the page, fixed to the reader's window, and each of those boxes is a window onto it. The box
+  moves with the page and its dots stay where they are on screen. The pinned stage holds still, so there the sheet
+  moves instead, down as the page goes up at about a quarter of its speed (a scroll-driven animation; without
+  scroll timelines the dots hold still with the stage). Nothing a sheet is in may be moved by a transform.
+  Elsewhere the dots are on their boxes.
+- **Scrolling,** on `/`:
+  - **The reader's scrolling is the clock, never the driver.** No snap, no smoothing, no hijack, and the page
+    never scrolls by itself: a link to a section goes there at once. When a change of layout moves the section
+    being read, the page goes with it, so the words stay where they were. The one exception is a window growing
+    from a phone's width: below `768px` nothing follows the reader, so there is no place to keep.
+  - **A section arrives once.** Scrolling back plays nothing in reverse, and coming back plays nothing again.
+  - **A stage that stays on screen changes in whole steps.** From 1080px wide and 640px tall, Observe, Account and
+    Build are three texts, each at least 70% of the window tall, beside one stage pinned under the header. It
+    shows the scene of the text being read, and changes by opacity alone, `--gt-dur-fast`, linear, both ways. A
+    fast scroll ends on the right scene and shows none it skipped. Only the scene shown plays its loop. Three small
+    names under the stage (Progress, Reviews, Connector) mark the scene; they are decoration, as the stage is.
+  - **The hero holds for one more screen,** in the same windows: its board is in front for the first half and a
+    team's TSR graph for the second, and crossing the half swaps the two cards in one move of 800ms, either way:
+    the card that leaves slides aside and fades, and goes under the other while nothing of it shows. Elsewhere nothing is held, and a button under the cards swaps them.
+  - **Only the scrollbar, the hero's dots and the pinned stage's sheet are tied to the scroll position,** frame by
+    frame: the bar and the sheet by `transform` alone, the dots on their canvas.
+  - **Nothing comes from off screen.**
+  - **In a narrower or shorter window, and under reduced motion, nothing is pinned:** the three are ordinary bands,
+    each with its own scene.
+- **The scrollbar,** on `/` from 768px with a mouse or trackpad: the page draws its own at the right edge, one
+  green, `--gt-primary`, on every ground (3.1:1 on the dark band, 3.5:1 on the header and the footer), with round
+  ends and no track. Its place follows the scroll with no easing. Its shape follows the speed: 6px thick and the
+  window's share of the page long (at least 48px) at rest, up to 10px thick and 1.6 times as long at 3,000px a
+  second. The extra length trails behind the end that leads, and goes back on a critically damped spring in about
+  `--gt-dur-slow`. It drags, and its track pages. Hidden from assistive technology, with no tab stop. Under reduced
+  motion it keeps its resting shape.
+  - **It is a banana slug.** Under each end of the bar is a head: a gold capsule outlined in the mark's blue,
+    with two eye stalks (a blue stem with a gold edge, a gold eye with a blue dot). The one at the end that leads
+    slides out ahead of the bar as it moves, fully by 150px a second, and its stalks unfold, fully by 300px a
+    second; it goes back under at rest, so a resting bar is plain green. The stalks lean back with speed and sway
+    with the distance gone, never with time. On a turn one head goes in (`--gt-dur-fast`) and then the other comes
+    out (`--gt-dur-base`). The pointer on the bar brings the head part-way out, and a drag all of it; a faint
+    track shows with the pointer in the strip. Under reduced motion only that still head, fading in. On phones and tablets, in forced colours and in print the browser draws its own.
+- **Hover:** lift −1px (header/contact buttons) or −2px (hero CTA), the only transform a control makes.
 - **Mobile (<768px):** text first, then the band's scene on a fixed 380px canvas, zoomed in steps. The hero's
-  board sits under its buttons.
+  cards sit under its buttons. The browser's own scrollbar, no pinned stage, no hold, and every dot on its own box.
 - **Assistant surfaces:** the Project assistant is told apart from people without a new hue — spark mark
   in a green-50 tile, "Project assistant" label in green-700, dashed green hairline in-app.
 

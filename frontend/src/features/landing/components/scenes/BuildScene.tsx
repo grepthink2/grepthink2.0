@@ -7,10 +7,7 @@ import './BuildScene.scss';
 export default function BuildScene() {
   return (
     <>
-      <StageCard className="build-connector-card" order={0}>
-        <div className="stage-card__head">
-          <span className="stage-card__title">Your assistant</span>
-        </div>
+      <StageCard className="build-connector-card" order={0} title="Your assistant">
         <div className="build-chat">
           <p className="build-chat__line">Sprint 2: 3 stories, 9 tasks. Add them to the board?</p>
           <p className="build-chat__line build-chat__line--student">Approve</p>
@@ -36,10 +33,7 @@ export default function BuildScene() {
         </div>
       </StageCard>
 
-      <StageCard className="build-doc-card" order={2}>
-        <div className="stage-card__head">
-          <span className="stage-card__title">Sprint 2 report · Draft</span>
-        </div>
+      <StageCard className="build-doc-card" order={2} title="Sprint 2 report · Draft">
         <div className="build-doc__line">
           Stories completed <span>from the board</span>
         </div>
