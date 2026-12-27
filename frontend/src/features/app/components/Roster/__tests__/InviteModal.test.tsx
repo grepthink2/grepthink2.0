@@ -1,8 +1,9 @@
 /**
  * The invite composer: the body's token markup (which backend/app/emails/sanitize.py reads), the
- * plain text sent beside it, re-inserting a deleted token, and the per-class draft.
+ * plain text sent beside it, re-inserting a deleted token, links, who it goes to, and the per-class
+ * draft.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import InviteModal, { type InvitePayload } from '../InviteModal';
@@ -128,5 +129,208 @@ describe('InviteModal', () => {
 
     await user.click(sendButton());
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it('forgets a draft that is discarded', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ recipients: [], cc: [], bcc: [], subject: 'Old', body: 'Old' }));
+    renderModal();
+
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+    expect(screen.queryByText('You have a saved draft for this class.')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Subject' })).toHaveValue(`Join ${CLASS_NAME} on GrepThink`);
+  });
+
+  it('writes a list as numbered and bulleted lines in the plain text', async () => {
+    const user = userEvent.setup();
+    const { onSend } = renderModal();
+    const html = '<p>Bring:</p><ol><li>Laptop</li><li>Badge</li></ol><ul><li>Water</li></ul>';
+    editor().innerHTML = html;
+    fireEvent.input(editor());
+    await user.click(sendButton());
+
+    expect(onSend.mock.calls[0][0].body).toBe('Bring:\n1. Laptop\n2. Badge\n• Water\n');
+    expect(onSend.mock.calls[0][0].bodyHtml).toBe(html);
+  });
+});
+
+describe('InviteModal — who it goes to', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('adds a recipient in lower case, once, and refuses a bad address', async () => {
+    const user = userEvent.setup();
+    const { onSend } = renderModal();
+    const box = screen.getByPlaceholderText('Add recipient email');
+
+    await user.type(box, 'Bo@UCSC.edu {Enter}');
+    expect(screen.getByRole('button', { name: 'Remove bo@ucsc.edu' })).toBeInTheDocument();
+    expect(box).toHaveValue('');
+
+    await user.type(box, 'BO@ucsc.edu{Enter}');
+    expect(screen.getByText('Already in the list')).toBeInTheDocument();
+    await user.clear(box);
+    await user.type(box, 'cy@ucsc{Enter}');
+    expect(screen.getByText('Enter a valid email address')).toBeInTheDocument();
+
+    await user.click(sendButton());
+    expect(onSend.mock.calls[0][0].emails).toEqual(['ada@ucsc.edu', 'bo@ucsc.edu']);
+  });
+
+  it('keeps CC and BCC in lists of their own, and drops an address on a click', async () => {
+    const user = userEvent.setup();
+    const { onSend } = renderModal();
+    await user.click(screen.getByRole('button', { name: 'CC' }));
+    await user.click(screen.getByRole('button', { name: 'BCC' }));
+    await user.type(screen.getByPlaceholderText('Add recipient email'), 'bo@ucsc.edu{Enter}');
+    await user.type(screen.getByPlaceholderText('Add CC email'), 'cc@ucsc.edu{Enter}');
+    await user.type(screen.getByPlaceholderText('Add BCC email'), 'bcc@ucsc.edu{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Remove ada@ucsc.edu' }));
+    await user.click(sendButton());
+
+    const { emails, cc, bcc } = onSend.mock.calls[0][0];
+    expect({ emails, cc, bcc }).toEqual({ emails: ['bo@ucsc.edu'], cc: ['cc@ucsc.edu'], bcc: ['bcc@ucsc.edu'] });
+  });
+});
+
+describe('InviteModal — links in the message', () => {
+  beforeEach(() => localStorage.clear());
+
+  const textBox = () => screen.getByRole('textbox', { name: 'Text' });
+  const urlBox = () => screen.getByRole('textbox', { name: 'URL' });
+
+  /** Opens the link panel from the toolbar, which leaves the cursor in its first box. */
+  async function openLinkPanel(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: /^Insert link/ }));
+    await waitFor(() => expect(textBox()).toHaveFocus());
+  }
+
+  async function fillLink(user: ReturnType<typeof userEvent.setup>, text: string, url: string) {
+    await waitFor(() => expect(textBox()).toHaveFocus());
+    await user.clear(textBox());
+    await user.type(textBox(), text);
+    await user.clear(urlBox());
+    await user.type(urlBox(), url);
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+  }
+
+  it('puts a link at the end of a message nobody has clicked into', async () => {
+    const user = userEvent.setup();
+    const { onSend } = renderModal();
+    const before = editor().innerHTML;
+
+    await openLinkPanel(user);
+    await fillLink(user, 'Syllabus', 'https://canvas.ucsc.edu/115c');
+    await user.click(sendButton());
+
+    const { body, bodyHtml } = onSend.mock.calls[0][0];
+    expect(bodyHtml).toBe(`${before} <a href="https://canvas.ucsc.edu/115c">Syllabus</a>`);
+    // Apart from the access code the message ends with.
+    expect(body).toBe(`${defaultBody()} Syllabus`);
+  });
+
+  it('still puts it at the end after the panel was closed once', async () => {
+    const user = userEvent.setup();
+    const { onSend } = renderModal();
+    // A browser puts the cursor at the start of an editor it focuses; jsdom moves nothing.
+    editor().addEventListener('focus', () => window.getSelection()!.setPosition(editor(), 0));
+
+    await openLinkPanel(user);
+    await user.keyboard('{Escape}');
+    await openLinkPanel(user);
+    await fillLink(user, 'Syllabus', 'https://canvas.ucsc.edu/115c');
+    await user.click(sendButton());
+
+    expect(onSend.mock.calls[0][0].body).toBe(`${defaultBody()} Syllabus`);
+  });
+
+  it('puts a space between two links added one after the other', async () => {
+    const user = userEvent.setup();
+    const { onSend } = renderModal();
+    await openLinkPanel(user);
+    await fillLink(user, 'Syllabus', 'https://canvas.ucsc.edu/115c');
+    await openLinkPanel(user);
+    await fillLink(user, 'Zoom', 'https://ucsc.zoom.us/j/1');
+    await user.click(sendButton());
+
+    expect(onSend.mock.calls[0][0].body).toBe(`${defaultBody()} Syllabus Zoom`);
+  });
+
+  it('puts a link at the end of a restored draft, wherever the cursor was before', async () => {
+    const user = userEvent.setup();
+    const draft = { recipients: ['bo@ucsc.edu'], cc: [], bcc: [], subject: 'Old', body: 'See you Monday', bodyHtml: 'See you Monday' };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    const { onSend } = renderModal();
+    window.getSelection()!.setPosition(editor().firstChild!, 'Your '.length);
+    fireEvent.mouseUp(editor());
+    await user.click(screen.getByRole('button', { name: 'Restore draft' }));
+
+    await openLinkPanel(user);
+    await fillLink(user, 'Syllabus', 'https://canvas.ucsc.edu/115c');
+    await user.click(sendButton());
+
+    expect(onSend.mock.calls[0][0].body).toBe('See you Monday Syllabus');
+  });
+
+  it('puts a link over the words selected in the message', async () => {
+    const user = userEvent.setup();
+    const { onSend } = renderModal();
+    const words = editor().firstChild!;
+    window.getSelection()!.setBaseAndExtent(words, 'Your '.length, words, 'Your instructor'.length);
+    fireEvent.mouseUp(editor());
+
+    await openLinkPanel(user);
+    expect(textBox()).toHaveValue('instructor');
+    await fillLink(user, 'professor', 'https://ucsc.edu/prof');
+    await user.click(sendButton());
+
+    const { body, bodyHtml } = onSend.mock.calls[0][0];
+    expect(bodyHtml).toMatch(/^Your <a href="https:\/\/ucsc\.edu\/prof">professor<\/a> has invited you/);
+    expect(body).toBe(defaultBody().replace('instructor', 'professor'));
+  });
+
+  it('changes a link that is clicked, and Remove leaves its text', async () => {
+    const user = userEvent.setup();
+    const { onSend } = renderModal();
+    editor().innerHTML = 'Read the <a href="https://old.example/a">Syllabus</a> first';
+    fireEvent.input(editor());
+
+    await user.click(screen.getByRole('link', { name: 'Syllabus' }));
+    expect(screen.getByText('Edit link')).toBeInTheDocument();
+    expect(textBox()).toHaveValue('Syllabus');
+    expect(urlBox()).toHaveValue('https://old.example/a');
+    await fillLink(user, 'Course plan', 'https://new.example/b');
+    await user.click(sendButton());
+    expect(onSend.mock.calls[0][0]).toMatchObject({
+      body: 'Read the Course plan first',
+      bodyHtml: 'Read the <a href="https://new.example/b">Course plan</a> first',
+    });
+
+    await user.click(screen.getByRole('link', { name: 'Course plan' }));
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(sendButton());
+    expect(onSend.mock.calls[1][0]).toMatchObject({
+      body: 'Read the Course plan first',
+      bodyHtml: 'Read the Course plan first',
+    });
+  });
+
+  it.each([
+    ['the text box', textBox],
+    ['the URL box', urlBox],
+    ['the Apply button', () => screen.getByRole('button', { name: 'Apply' })],
+  ])('closes only the panel on Escape in %s', async (_where, field) => {
+    const user = userEvent.setup();
+    const { onClose } = renderModal();
+    await openLinkPanel(user);
+
+    field().focus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('Add link')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // The next one is the window's.
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
