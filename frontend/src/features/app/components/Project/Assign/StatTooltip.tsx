@@ -26,9 +26,9 @@ const ARROW_INSET = 12;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
 
 /**
- * Puts the bubble over the trigger's middle, or under it when it fits only there, and moves it to stay
- * inside the window on every side. The arrow stays with the trigger. Answers whether any of the
- * trigger is still in the window.
+ * Puts the bubble over the trigger's middle, or under it when it doesn't fit there and there is more
+ * room below, and moves it to stay inside the window on every side. The arrow stays with the trigger.
+ * Answers whether any of the trigger is still in the window.
  */
 function placeBubble(trigger: HTMLElement, bubble: HTMLElement): boolean {
   const box = trigger.getBoundingClientRect();
@@ -115,7 +115,10 @@ const StatTooltip: React.FC<StatTooltipProps> = ({ label, children, underline = 
       setVisible(openAtTouch.current === null || !openAtTouch.current);
       openAtTouch.current = null;
     },
-    onFocus: () => setVisible(true),
+    onFocus: (e) => {
+      // Not the focus a click leaves behind, which comes back each time the window does.
+      if (e.currentTarget.matches(':focus-visible')) setVisible(true);
+    },
     onBlur: () => setVisible(false),
   };
   const className = [

@@ -44,19 +44,19 @@ describe('StatTooltip — where it sits', () => {
     expect(openAt(400, 300)).toEqual({ left: 330, top: 252, arrow: 100, side: 'top' });
   });
 
-  it('stays inside the left and right edges, with the arrow still on the trigger', () => {
+  it('stays inside the left edge, with the arrow still on the trigger', () => {
     expect(openAt(10, 300)).toMatchObject({ left: 8, arrow: 32 }); // the trigger's middle is at 40
   });
 
-  it('stays inside the right edge too', () => {
+  it('stays inside the right edge, with the arrow still on the trigger', () => {
     expect(openAt(930, 300)).toMatchObject({ left: 792, arrow: 168 }); // the middle is at 960
   });
 
-  it('opens under a trigger at the top of the window, and over one at the bottom', () => {
+  it('opens under a trigger at the top of the window', () => {
     expect(openAt(400, 5)).toMatchObject({ top: 33, side: 'bottom' });
   });
 
-  it('opens over a trigger at the bottom', () => {
+  it('opens over a trigger at the bottom of the window', () => {
     expect(openAt(400, 575)).toMatchObject({ top: 527, side: 'top' });
   });
 
@@ -89,6 +89,39 @@ describe('StatTooltip — opening and closing', () => {
     expect(screen.getByText('Roster Count')).toHaveAccessibleDescription('Counts students');
     await user.tab();
     expect(bubble()).not.toBeInTheDocument();
+  });
+
+  /** jsdom calls every focus visible; a browser does not after a click. */
+  const focusVisible = (visible: boolean) => {
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+      return selector === ':focus-visible' ? visible && this === document.activeElement : matches.call(this, selector);
+    });
+  };
+
+  it('closes when the mouse leaves after a click, and stays closed when the window gets its focus back', async () => {
+    focusVisible(false);
+    const user = userEvent.setup();
+    render(<StatTooltip label="Beacon" buttonLabel="1 project">1</StatTooltip>);
+    const button = screen.getByRole('button', { name: '1 project' });
+    await user.click(button);
+    expect(button).toHaveFocus();
+    expect(bubble()).toBeInTheDocument();
+    await user.unhover(button);
+    expect(bubble()).not.toBeInTheDocument();
+    fireEvent.blur(button);
+    fireEvent.focus(button);
+    expect(bubble()).not.toBeInTheDocument();
+  });
+
+  it('keeps the bubble a keyboard opened when a mouse passes over', async () => {
+    focusVisible(true);
+    const user = userEvent.setup();
+    render(<StatTooltip label="Beacon" buttonLabel="1 project">1</StatTooltip>);
+    await user.tab();
+    await user.hover(screen.getByRole('button'));
+    await user.unhover(screen.getByRole('button'));
+    expect(bubble()).toBeInTheDocument();
   });
 
   it('closes on Esc without telling a dialog around it', async () => {

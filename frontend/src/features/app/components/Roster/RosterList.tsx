@@ -211,7 +211,7 @@ const RosterList: React.FC<RosterListProps> = ({
     return (
       <TableSkeleton
         block="roster-list"
-        title={isTaList ? 'TAs' : 'Roster Count'}
+        title={isTaList ? undefined : 'Roster Count'}
         headers={headers}
         rows={10}
         cellWidths={['70%', '85%', '90px', '90px', '50%', '70px']}
@@ -269,7 +269,7 @@ const RosterList: React.FC<RosterListProps> = ({
               Add Student
             </button>
           )}
-      </div>
+        </div>
       )}
 
       {/* Desktop table */}

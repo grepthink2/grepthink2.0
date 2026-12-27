@@ -45,8 +45,11 @@ describe('Dropdown', () => {
     expect(document.getElementById(button().getAttribute('aria-controls')!)).toContainElement(menu());
     expect(row('25')).toHaveAttribute('aria-checked', 'true');
     expect(row('10')).toHaveAttribute('aria-checked', 'false');
+    // Safari does not focus a clicked button: the component has to.
+    button().addEventListener('mousedown', (e) => e.preventDefault());
     await user.click(button());
     expect(menu()).not.toBeInTheDocument();
+    expect(button()).toHaveFocus();
   });
 
   it('picks a row, reports it and gives focus back to the button', async () => {
@@ -199,7 +202,7 @@ describe('Dropdown — inside the window', () => {
     expect(style.top).toBe('auto');
   });
 
-  it('moves in from the right and the left edge', async () => {
+  it('moves in from the right edge', async () => {
     expect((await openAt(310, 100)).left).toBe('-98px'); // ends 8px from the right edge
   });
 

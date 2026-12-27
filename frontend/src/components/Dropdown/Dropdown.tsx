@@ -127,8 +127,12 @@ export function Dropdown<V extends string = string>({
             onClick={(e) => {
               onClick?.(e);
               if (e.defaultPrevented) return;
+              if (open) {
+                close(); // Safari does not focus a button that is clicked
+                return;
+              }
               setTakesFocus(true);
-              setOpen((o) => !o);
+              setOpen(true);
             }}
             onKeyDown={(e) => {
               onKeyDown?.(e);
