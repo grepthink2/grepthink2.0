@@ -33,9 +33,10 @@
     gap: $spacing-lg;
   }
 
-  // The list with the picture of a TSR: under it, and beside it once both fit.
+  // The list with the picture of a TSR: under it, and beside it once both fit. A touch screen keeps
+  // the sidebar open, so it needs more room.
   &__content--with-picture {
-    @media (min-width: 1100px) {
+    @media (min-width: 1200px) and (hover: hover), (min-width: 1400px) {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 300px;
       align-items: start;

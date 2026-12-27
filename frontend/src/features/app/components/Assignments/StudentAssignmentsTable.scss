@@ -146,6 +146,7 @@
   font-family: $primary-font;
   font-size: 0.8125rem;
   font-weight: $font-weight-medium;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color $transition-fast,

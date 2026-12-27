@@ -1,10 +1,9 @@
 import { useId } from 'react';
 import { User } from 'lucide-react';
-import { PREVIEW_MEMBERS } from './previewMembers';
 import './TsrPicture.scss';
 
-const SHARE = `${Math.floor(100 / PREVIEW_MEMBERS.length)}%`;
-const TEAMMATE = PREVIEW_MEMBERS.find((member) => !member.isCurrentUser)!;
+const MEMBERS = ['Team Member 1 (you)', 'Team Member 2', 'Team Member 3', 'Team Member 4'];
+const SHARE = '25%';
 
 const QUESTIONS = [
   { label: 'Went well', prompt: 'What did this person do well this week?' },
@@ -26,13 +25,10 @@ export default function TsrPicture() {
       <div className="tsr-picture__card">
         <h3 className="tsr-picture__heading">Contributions</h3>
         <ul className="tsr-picture__members">
-          {PREVIEW_MEMBERS.map((member) => (
-            <li key={member.id}>
+          {MEMBERS.map((member) => (
+            <li key={member}>
               <div className="tsr-picture__member">
-                <span>
-                  {member.name}
-                  {member.isCurrentUser && ' (you)'}
-                </span>
+                <span>{member}</span>
                 <span>{SHARE}</span>
               </div>
               <div className="tsr-picture__track" aria-hidden="true">
@@ -47,7 +43,7 @@ export default function TsrPicture() {
           <span className="tsr-picture__avatar" aria-hidden="true">
             <User size={16} />
           </span>
-          {TEAMMATE.name}
+          {MEMBERS[1]}
         </div>
         {QUESTIONS.map(({ label, prompt }) => (
           <div key={label} className="tsr-picture__question">

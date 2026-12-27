@@ -171,6 +171,16 @@ describe('Assignments with no team', () => {
     expect(await screen.findByRole('complementary', PICTURE)).toBeInTheDocument();
   });
 
+  it("counts only the student's own teams in this class", async () => {
+    // The class has a team, and the student has one in another class.
+    api.getProjects.mockImplementation(async (classId?: string) => ({
+      projects: classId ? [{ id: 'p1', name: 'Team Kestrel' }] : [{ id: 'p9', name: 'Elsewhere' }],
+    }));
+    renderAssignments();
+    await expectBothRows('Join a team first');
+    expect(await screen.findByRole('complementary', PICTURE)).toBeInTheDocument();
+  });
+
   it('tells a TA that TSRs are for students only, with no picture', async () => {
     viewer.role = 'ta';
     renderAssignments();

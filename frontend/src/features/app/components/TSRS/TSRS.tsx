@@ -11,7 +11,6 @@ import TsrsStepper from './TsrsStepper';
 import ContributionsTab from './ContributionsTab';
 import TeamFeedbackTab from './TeamFeedbackTab';
 import type { TeamFeedbackTabHandle } from './TeamFeedbackTab';
-import { PREVIEW_MEMBERS } from './previewMembers';
 import { isTeamFeedbackComplete } from './teamFeedbackValidation';
 import { isSubmittedLate } from './tsrLateStatus';
 import ScrumMasterTab from './ScrumMasterTab';
@@ -44,6 +43,13 @@ function entriesByEvaluatee(
   }
   return map;
 }
+
+const PREVIEW_MEMBERS: TeamMember[] = [1, 2, 3, 4].map((n) => ({
+  id: `preview-member-${n}`,
+  name: `Team Member ${n}`,
+  role: 'student',
+  isCurrentUser: n === 1,
+}));
 
 interface TSRSProps {
   assignment: TsrsAssignment;
