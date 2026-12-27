@@ -55,9 +55,11 @@ interface TSRSProps {
   assignment: TsrsAssignment;
   /** The school's IANA zone, where the open date starts; Pacific when not given. */
   zone?: string;
+  /** The reader's role in the class, which says why there is no form for someone with no team. */
+  classRole?: 'student' | 'ta';
 }
 
-const TSRS: React.FC<TSRSProps> = ({ assignment, zone }) => {
+const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) => {
   const navigate = useNavigate();
   const { user } = useUser();
   const { isPreviewing } = usePreview();
@@ -355,8 +357,7 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone }) => {
     return (
       <div className="tsrs tsrs--error">
         <p className="tsrs__error-message">
-          No project associated with this assignment. Please navigate here from your Assignments
-          page.
+          {classRole === 'ta' ? 'Students only' : 'Join a team first to fill in this TSR'}
         </p>
       </div>
     );

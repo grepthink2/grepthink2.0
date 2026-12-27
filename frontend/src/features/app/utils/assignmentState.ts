@@ -10,6 +10,9 @@ import type {
   StudentAssignmentStatus,
 } from '../components/Assignments/StudentAssignmentsTable';
 
+/** Why this person cannot fill in a TSR that is open: a student with no team, or a TA. */
+export type StartBlock = Extract<StudentAssignmentAction, 'join_team' | 'students_only'>;
+
 export interface AssignmentState {
   status: StudentAssignmentStatus;
   action: StudentAssignmentAction;
@@ -20,13 +23,14 @@ export interface AssignmentState {
 /**
  * What a student may do with an assignment right now. Open from the start of the open day until
  * the late window when there is one, else the deadline (`due_at`; the Pacific day rule for older
- * backends). Mirrors the server's `_require_window_open`, which is the one that decides.
+ * backends). Mirrors the server's `_require_window_open`, which is the one that decides. Inside that
+ * window, `blocked` says why this person cannot start.
  */
 export function resolveAssignmentState(
   a: AssignmentDates,
   now: Date,
   isSubmitted: boolean,
-  canStart: boolean,
+  blocked: StartBlock | null,
   zone = 'America/Los_Angeles',
 ): AssignmentState {
   const status: StudentAssignmentStatus = isSubmitted ? 'submitted' : 'not_started';
@@ -37,7 +41,7 @@ export function resolveAssignmentState(
 
   if (opens && now < opens) return { status, action: 'opens_later', lateUntil: null };
   if (closes && now >= closes) return { status, action: 'closed', lateUntil: null };
-  if (!canStart) return { status, action: 'closed', lateUntil: null };
+  if (blocked) return { status, action: blocked, lateUntil: null };
   if (isSubmitted) return { status: 'submitted', action: 'edit_submission', lateUntil };
   return { status: 'not_started', action: 'start', lateUntil };
 }
@@ -67,7 +71,7 @@ export function submissionWindowNotice(
     due_at: w.dueAt ?? null,
     accept_until: w.acceptUntil ?? null,
   };
-  const { action } = resolveAssignmentState(dates, now, false, true, zone);
+  const { action } = resolveAssignmentState(dates, now, false, null, zone);
   if (action === 'closed') return 'This assignment is closed';
   const opens = action === 'opens_later' ? assignmentOpensAt(dates, zone) : null;
   return opens ? `This assignment opens ${formatInstant(opens)}` : null;

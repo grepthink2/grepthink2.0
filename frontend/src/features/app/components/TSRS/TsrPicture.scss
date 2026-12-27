@@ -1,0 +1,101 @@
+@use '@styles/index.scss' as *;
+
+// Greyed out by its colours, not by opacity: the quiet text stays readable on every surface.
+.tsr-picture {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  min-width: 0;
+  color: var(--gt-text-tertiary);
+  font-size: $font-size-sm;
+  cursor: default;
+
+  // As tall as the list's own title row, so the two cards start level.
+  &__title {
+    margin: 0;
+    font-size: 1.1rem;
+    line-height: 26px;
+    font-weight: $font-weight-semibold;
+    color: var(--gt-text-tertiary);
+  }
+
+  &__card {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-md;
+    padding: $spacing-md;
+    border: 1px dashed var(--gt-border-strong);
+    border-radius: $border-radius-md;
+    background: var(--gt-surface-muted);
+  }
+
+  &__heading {
+    margin: 0;
+    font-size: $font-size-sm;
+    font-weight: $font-weight-semibold;
+    color: inherit;
+  }
+
+  &__members {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-sm;
+    margin: 0;
+    padding: 0 0 $spacing-md;
+    border-bottom: 1px solid var(--gt-border);
+    list-style: none;
+  }
+
+  &__member {
+    display: flex;
+    justify-content: space-between;
+    gap: $spacing-sm;
+  }
+
+  &__track {
+    height: 6px;
+    margin-top: 4px;
+    border-radius: 3px;
+    background: var(--gt-fill-quiet);
+    overflow: hidden;
+  }
+
+  &__share {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--gt-border-strong);
+  }
+
+  &__teammate {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    font-weight: $font-weight-medium;
+  }
+
+  &__avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--gt-fill-quiet);
+    flex-shrink: 0;
+  }
+
+  &__label {
+    margin: 0 0 4px;
+    font-weight: $font-weight-medium;
+  }
+
+  &__box {
+    min-height: 64px;
+    margin: 0;
+    padding: $spacing-sm;
+    border: 1px solid var(--gt-border);
+    border-radius: $border-radius-sm;
+    background: var(--gt-surface-sunken);
+    box-sizing: border-box;
+  }
+}

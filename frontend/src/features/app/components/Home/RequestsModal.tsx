@@ -14,7 +14,7 @@ import {
 } from '@/features/app/utils/joinRequests';
 import './RequestsModal.scss';
 
-type TabId = 'incoming' | 'outgoing';
+export type RequestsTab = 'incoming' | 'outgoing';
 
 interface RequestRows {
   incoming: IncomingRequestRow[];
@@ -43,6 +43,8 @@ export interface RequestsModalProps {
   onClose: () => void;
   classId: string | undefined;
   onRequestsChanged?: () => void;
+  /** The tab it opens on. @default 'incoming' */
+  initialTab?: RequestsTab;
 }
 
 const RequestsModal: React.FC<RequestsModalProps> = ({
@@ -50,8 +52,9 @@ const RequestsModal: React.FC<RequestsModalProps> = ({
   onClose,
   classId,
   onRequestsChanged,
+  initialTab = 'incoming',
 }) => {
-  const [activeTab, setActiveTab] = useState<TabId>('incoming');
+  const [activeTab, setActiveTab] = useState<RequestsTab>(initialTab);
   const [incoming, setIncoming] = useState<IncomingRequestRow[]>([]);
   const [outgoing, setOutgoing] = useState<OutgoingRequestRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -65,14 +68,14 @@ const RequestsModal: React.FC<RequestsModalProps> = ({
   } | null>(null);
   const [dismissingId, setDismissingId] = useState<string | null>(null);
 
-  // Opening the modal, or switching class while it is open, starts over on the
-  // Incoming tab with a fresh load. That reset happens while rendering; the
+  // Opening the modal, or switching class while it is open, starts over on
+  // `initialTab` with a fresh load. That reset happens while rendering; the
   // effect below only fetches.
   const [prevProps, setPrevProps] = useState({ isOpen: false, classId });
   if (prevProps.isOpen !== isOpen || prevProps.classId !== classId) {
     setPrevProps({ isOpen, classId });
     if (isOpen) {
-      setActiveTab('incoming');
+      setActiveTab(initialTab);
       setActionError(null);
       if (classId) {
         setLoading(true);

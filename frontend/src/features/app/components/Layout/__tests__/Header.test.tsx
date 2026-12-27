@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   ctx: {
     selectedClass: null as Class | null,
     classes: [] as Class[],
+    visibleClasses: [] as Class[],
     setSelectedClass: vi.fn(),
     showSchoolSwitcher: false,
     schools: [] as School[],
@@ -96,6 +97,7 @@ beforeEach(() => {
   state.preview.exitPreview.mockReset();
   state.ctx.selectedClass = taught;
   state.ctx.classes = [taught, assisted];
+  state.ctx.visibleClasses = [taught, assisted];
   state.ctx.showSchoolSwitcher = false;
   state.ctx.schools = [IST, UCSC];
   state.ctx.currentSchool = IST;
@@ -266,6 +268,18 @@ describe('Header — opening a join-request notification', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
     fireEvent.click(await screen.findByText(title));
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(path));
+  });
+
+  it("selects the notice's class before opening its requests", async () => {
+    // A student in Beta, looking at Alpha, is told a team in Beta declined them.
+    state.ctx.setSelectedClass.mockClear();
+    const title = 'Join request declined';
+    state.notifications = [{ ...notice('join_rejected', title), class: { id: 'beta', name: 'Beta' } }];
+    renderAt('/app/dashboard');
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
+    fireEvent.click(await screen.findByText(title));
+    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/app/home'));
+    expect(state.ctx.setSelectedClass).toHaveBeenCalledWith(assisted);
   });
 });
 

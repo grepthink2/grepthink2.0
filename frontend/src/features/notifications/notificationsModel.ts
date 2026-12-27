@@ -137,8 +137,8 @@ export function whereOf(n: ApiNotification): string {
 /* ── Where a row opens ────────────────────────────────────────────────────── */
 
 export type NotificationRoute =
-  /** A page; a class notice names the class to select first (`classId`). */
-  | { kind: 'page'; path: string; state?: { openRequests: true }; classId?: string }
+  /** A page; a notice about one class names the class to select first (`classId`). */
+  | { kind: 'page'; path: string; state?: { openRequests: 'incoming' | 'outgoing' }; classId?: string }
   | { kind: 'settings'; section: 'profile' }
   | null;
 
@@ -162,7 +162,12 @@ export function routeFor(n: ApiNotification): NotificationRoute {
       return mentionRoute(n);
     case 'join_request':
     case 'join_rejected':
-      return { kind: 'page', path: '/app/home', state: { openRequests: true } };
+      return {
+        kind: 'page',
+        path: '/app/home',
+        state: { openRequests: n.type === 'join_request' ? 'incoming' : 'outgoing' },
+        classId: n.class?.id,
+      };
     case 'join_request_unreviewed':
     case 'project_created':
     case 'member_removed':
