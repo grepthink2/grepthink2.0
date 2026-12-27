@@ -433,6 +433,33 @@ def test_feedback_submission_timestamp_is_timezone_aware(db, clock):
     assert db.executes <= 4, db.trace()
 
 
+# ------------------------------------------------------ my own feedback answers
+
+
+def _my_feedback(client, caller, assignment_id=A_FB) -> tuple[int, dict]:
+    res = client.get(
+        f"/api/assignments/{assignment_id}/feedback/me", headers=header_for(sub=caller)
+    )
+    return res.status_code, res.json()
+
+
+def test_a_student_reads_only_their_own_feedback_answers(db, client):
+    rows = db.rows("feedback_submissions")
+    [mine] = rows  # S1's answers to A_FB
+    another_form = "00000000-0000-4000-8000-0000000000e5"
+    rows[:0] = [
+        {**mine, "id": "f-classmate", "student_id": S2, "q4_bugs": "S2's"},
+        {**mine, "id": "f-another-form", "assignment_id": another_form, "q4_bugs": "older"},
+    ]
+    assert _my_feedback(client, S1) == (200, {"submission": mine})
+    assert _my_feedback(client, S3) == (200, {"submission": None})  # S3 has not answered
+
+
+def test_a_tsr_has_no_feedback_answers(db, client):
+    refusal = {"detail": "Assignment is not a feedback assignment"}
+    assert _my_feedback(client, S1, A_TSR) == (400, refusal)
+
+
 # ----------------------------------------------------------- my submissions
 
 

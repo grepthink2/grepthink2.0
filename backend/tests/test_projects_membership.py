@@ -12,10 +12,12 @@ Run against the in-memory FakeSupabase:
 - the six role endpoints no longer leak exception text into the 500 body;
 - each path has an upper bound on Supabase round trips;
 - creating and updating a project take the class instructor to be the class's creator,
-  never an account whose role is ``instructor``.
+  never an account whose role is ``instructor``;
+- withdrawing a request or an invitation deletes that row alone, and only while it waits (or, to
+  dismiss it, once it was denied).
 
-Who may not add, remove, name roles or accept, and the 404 for a missing project, are
-pinned in test_authz_status_policy.py.
+Who may not add, remove, name roles, accept or withdraw, and the 404 for a missing project or
+request, are pinned in test_authz_status_policy.py.
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.projects import controller as projects
-from tests.conftest import make_token
+from tests.conftest import header_for, make_token
 from tests.fake_supabase import FakeSupabase
 
 INSTR = "instr"
@@ -768,6 +770,84 @@ def test_an_acceptance_counts_the_rows_saved_not_the_rows_read(db):
     projects.accept_join_request("r1", INSTR)
     assert len(_members(db, P1)) == 4
     assert _num_members(db, P1) == 4
+
+
+# ------------------------------------------- withdrawing a request or an invitation
+# S4 asked to join P2, was denied and has asked again. S1 invited S4 to P1 twice: S4 declined the
+# first invitation and has not answered the second.
+
+OWN, DENIED, INVITE, DECLINED = (f"00000000-0000-4000-8000-0000000000e{n}" for n in range(1, 5))
+
+
+@pytest.fixture
+def requests_db(db):
+    # The first project in the table is in another class: an invitation's class is its own team's.
+    db.rows("projects").insert(0, {"id": "proj-3", "class_id": OTHER_CLASS, "name": "Omega"})
+    db.rows("project_join_requests").extend(
+        {
+            "id": request_id,
+            "project_id": project_id,
+            "user_id": S4,
+            "request_status": status,
+            "invited_by": invited_by,
+        }
+        for request_id, project_id, status, invited_by in (
+            (OWN, P2, "pending", None),
+            (DENIED, P2, "rejected", None),
+            (DECLINED, P1, "rejected", S1),
+            (INVITE, P1, "pending", S1),
+        )
+    )
+    return db
+
+
+def _withdraw(client, action, caller, request_id):
+    return client.post(
+        f"/api/projects/{action}", json={"request_id": request_id}, headers=header_for(sub=caller)
+    )
+
+
+@pytest.mark.parametrize(
+    ("action", "caller", "request_id", "detail"),
+    [
+        ("dismiss-request", S4, OWN, "Only denied requests can be dismissed"),
+        ("cancel-request", S4, DENIED, "Only pending requests can be cancelled"),
+        ("cancel-request", S4, INVITE, "This is a team's invitation: decline it instead"),
+        ("cancel-invite", INSTR, OWN, "This is not a team invite"),
+        ("cancel-invite", S1, DECLINED, "Only pending invites can be cancelled"),
+    ],
+    ids=[
+        "dismiss a pending request",
+        "cancel a denied request",
+        "cancel an invitation as a request",
+        "cancel a request as an invitation",
+        "cancel a declined invitation",
+    ],
+)
+def test_what_cannot_be_withdrawn_stays(requests_db, client, action, caller, request_id, detail):
+    """Each caller may withdraw such a row: only its kind or its state stands in the way."""
+    res = _withdraw(client, action, caller, request_id)
+    assert (res.status_code, res.json()["detail"]) == (400, detail)
+    assert requests_db.writes() == []
+
+
+@pytest.mark.parametrize(
+    ("action", "caller", "request_id"),
+    [
+        ("dismiss-request", S4, DENIED),
+        ("cancel-request", S4, OWN),
+        ("cancel-invite", S1, INVITE),
+        ("cancel-invite", INSTR, INVITE),
+    ],
+    ids=["dismiss", "cancel", "cancel as the sender", "cancel as the instructor"],
+)
+def test_withdrawing_deletes_that_request_or_invitation_only(
+    requests_db, client, action, caller, request_id
+):
+    res = _withdraw(client, action, caller, request_id)
+    assert (res.status_code, res.json().get("request_id")) == (200, request_id)
+    left = {row["id"] for row in requests_db.rows("project_join_requests")}
+    assert left == {OWN, DENIED, DECLINED, INVITE} - {request_id}
 
 
 # ------------------------------------------------------------------- delete_project
