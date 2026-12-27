@@ -68,8 +68,7 @@ export default function StoryModal({
   const [draftDescription, setDraftDescription] = useState('');
   const [draftCriteria, setDraftCriteria] = useState<string[]>([]);
   const closeRef = useRef<HTMLButtonElement>(null);
-  // A story from a backend older than this client carries no criteria field.
-  const criteria = story.acceptance_criteria ?? [];
+  const criteria = story.acceptance_criteria;
   // A criterion past its soft limit is kept and flagged; Save waits until it fits.
   const canSave = Boolean(draftTitle.trim()) && criteriaFit(draftCriteria);
 

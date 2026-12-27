@@ -53,9 +53,10 @@ vi.mock('@/lib/lazyModal', () => ({
 import MoveInInvite from '../components/MoveInInvite';
 import { isMoveInInviteSettled, settleMoveInInvite } from '../moveInInviteStore';
 
-const NO_COUNTS = { sprint: null, counts: { todo: 0, in_progress: 0, done: 0 }, backlog_stories: 0 };
 const summary = (storyCount: number, connectorReady = true) => ({
-  ...NO_COUNTS,
+  sprint: null,
+  counts: { todo: 0, in_progress: 0, done: 0 },
+  backlog_stories: 0,
   story_count: storyCount,
   connector_ready: connectorReady,
 });
@@ -133,17 +134,6 @@ describe('MoveInInvite', () => {
   it("stays closed when the connector isn't ready, and settles nothing", async () => {
     const project = newProject();
     api.getScrumSummary.mockResolvedValue(summary(1, false));
-    render(invite(project));
-
-    await waitFor(() => expect(api.getScrumSummary).toHaveBeenCalled());
-    await flush();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(isMoveInInviteSettled(project)).toBe(false);
-  });
-
-  it('stays closed when an older backend sends neither field', async () => {
-    const project = newProject();
-    api.getScrumSummary.mockResolvedValue(NO_COUNTS);
     render(invite(project));
 
     await waitFor(() => expect(api.getScrumSummary).toHaveBeenCalled());

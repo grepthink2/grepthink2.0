@@ -1,9 +1,9 @@
 /**
- * What a class membership means to the UI: the `Class` type and its mapping from the API row, the
- * role the UI shows, the schools, and the class switcher's per-school list. Pure helpers for
- * ClassProvider, plus the last-class-per-school storage the school switcher reads.
+ * What a class membership means to the UI: the `Class` type, the role the UI shows, the schools,
+ * and the class switcher's per-school list. Pure helpers for ClassProvider, plus the
+ * last-class-per-school storage the school switcher reads.
  */
-import type { ApiClass, ApiInstitutionSummary, ApiSprintFrequency, ClassRole } from './api';
+import type { ApiInstitutionSummary, ApiSprintFrequency, ClassRole } from './api';
 import type { ClassLifecycleStatus } from './classPreferences';
 
 export type School = ApiInstitutionSummary;
@@ -42,15 +42,6 @@ export interface Class {
   sprint_count?: number | null;
   sprint_frequency?: ApiSprintFrequency | null;
   sprints_start_on?: string | null;
-}
-
-/** API row → Class. An older backend omits `my_role`: a class you created is yours to teach. */
-export function toClass(raw: ApiClass, userId: string | undefined): Class {
-  return {
-    ...raw,
-    my_role: raw.my_role ?? (userId !== undefined && raw.created_by === userId ? 'instructor' : 'student'),
-    institution: raw.institution ?? null,
-  };
 }
 
 /**

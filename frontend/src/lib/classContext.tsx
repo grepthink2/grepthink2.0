@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { api, type ApiClassSprintSchedule, type ClassRole } from './api';
-import { useAuth } from './auth';
 import { usePreview } from './previewContext';
 import {
   loadClassPreferences,
@@ -17,7 +16,6 @@ import {
   rememberClassForSchool,
   reuseUnchangedClasses,
   roleInView,
-  toClass,
   type Class,
   type School,
 } from './classMembership';
@@ -131,8 +129,6 @@ function filterActiveClasses(all: Class[], preferences: ClassPreferenceMap): Cla
 }
 
 export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const { user } = useAuth();
-  const userId = user?.id;
   const { isPreviewing, exitPreview } = usePreview();
   const [classes, setClasses] = useState<Class[]>([]);
   const [selectedClass, setSelectedClassState] = useState<Class | null>(null);
@@ -202,10 +198,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         .then((response) => {
           if (seq <= appliedSeq.current) return;
           appliedSeq.current = seq;
-          const all = reuseUnchangedClasses(
-            classesRef.current,
-            response.classes.map((c) => toClass(c, userId)),
-          );
+          const all = reuseUnchangedClasses(classesRef.current, response.classes);
           classesRef.current = all;
           setClasses(all);
 
@@ -253,7 +246,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       newestLoad.current = load;
       return untilSettled(newestLoad);
     },
-    [selectClass, userId],
+    [selectClass],
   );
 
   const refreshClasses = useCallback(

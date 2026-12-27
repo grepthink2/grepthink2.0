@@ -348,3 +348,9 @@ institution) and `.well-known/grepthink-actions.json`.
 - Several verified school emails per person.
 - School discovery at login, if institutions get their own SSO.
 - Institution admins and instructor vetting.
+
+## Amendments
+
+**2026-12-26, rollout safety.** The web app no longer works out a missing `my_role` from who created the
+class, and no longer reads a 404 from `GET /api/institutions` as no schools. Both covered the deploy that
+introduced them. A 404 is now a list that couldn't load, like any other error.

@@ -402,3 +402,8 @@ Gates before commit: backend `ruff format . && ruff check . && python -m pytest`
    `ArrowUp` opens the same way. Esc, a pick and the selected row return focus to the trigger; a click
    outside hands it back and the browser moves it on; Tab out closes without touching focus; after a
    switch the page refocuses the trigger (D4).
+
+## Amendments
+
+**2026-12-26, D7 (c).** `progress` is required: today's backend sends it for every sprint on the board, so
+the row that showed the dates alone is gone.

@@ -88,7 +88,7 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   done tasks, its burnup opens in hours, and a task needs `estimate_hours` to be anywhere but To do.
   That rule lives in `scrum.controller.move_task` and `update_task` (409 `task_needs_hours`) and in the
   connector's `_Checker`; any new writer of `tasks.status` must keep it. The web client reads the unit
-  from the board payload (`project.progress_unit`; absent means `points`).
+  from the board payload (`project.progress_unit`).
 - **`projects.num_members` is derived.** After any `project_members` write call
   `projects.controller.recount_num_members(client, project_ids)`; never read-modify-write it.
 - **`scrum_master_terms` has one writer.** Only the trigger `project_members_scrum_master_terms`

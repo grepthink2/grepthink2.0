@@ -14,7 +14,7 @@ import {
   useSchoolTimezone,
 } from '../institutions';
 
-const UCSC: ApiInstitution = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc', email_domains: ['ucsc.edu'] };
+const UCSC: ApiInstitution = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc', email_domains: ['ucsc.edu'], timezone: 'America/Los_Angeles' };
 const ISTINYE: ApiInstitution = {
   id: 'istinye',
   name: 'İstinye University',
@@ -90,20 +90,18 @@ describe('useSchoolTimezone', () => {
     await waitFor(() => expect(result.current).toBe('Europe/Istanbul'));
   });
 
-  it('is Pacific for no school, an unknown one, and a school listed without a zone', async () => {
-    api.getInstitutions.mockResolvedValue([UCSC, ISTINYE]); // UCSC as an older backend lists it
+  it('is Pacific for no school and for an unknown one', async () => {
+    api.getInstitutions.mockResolvedValue([UCSC, ISTINYE]);
     const { result } = renderHook(() => ({
       known: useSchoolTimezone('istinye'),
       none: useSchoolTimezone(null),
       unknown: useSchoolTimezone('elsewhere'),
-      unzoned: useSchoolTimezone('ucsc'),
     }));
     await waitFor(() => expect(result.current.known).toBe('Europe/Istanbul'));
     expect(result.current).toEqual({
       known: 'Europe/Istanbul',
       none: 'America/Los_Angeles',
       unknown: 'America/Los_Angeles',
-      unzoned: 'America/Los_Angeles',
     });
   });
 

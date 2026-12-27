@@ -43,7 +43,10 @@ function changesEstimate(task: ApiScrumTask, body: ApiUpdateTaskBody): boolean {
 
 /** `stories` with the ranks `ranks` names (the others as they are), in the board's order. */
 function withRanks(stories: ApiScrumStory[], ranks: Map<string, number | null>): ApiScrumStory[] {
-  return sortStories(stories.map((s) => (ranks.has(s.id) ? { ...s, rank: ranks.get(s.id) } : s)));
+  return sortStories(stories.map((s) => {
+    const rank = ranks.get(s.id);
+    return rank === undefined ? s : { ...s, rank };
+  }));
 }
 
 /**
@@ -220,8 +223,8 @@ export function useScrumBoard(
   const move = useCallback(
     async (taskId: string, to: ApiBoardStatus, saved?: ApiScrumTask): Promise<MoveOutcome> => {
       const current = boardRef.current;
-      const found = current ? findTask(current.stories, taskId) : null;
-      if (!found) return 'failed';
+      const found = current && findTask(current.stories, taskId);
+      if (!current || !found) return 'failed';
       const snapshot = saved ? mergeTaskResponse(found, saved) : found;
       if (snapshot.status === to) return 'unchanged';
       // A blocked task never leaves To do: refused before asking, so the card never moves. The
@@ -234,13 +237,13 @@ export function useScrumBoard(
       }
       // On a board that counts hours, a task without them stays in To do and nothing is sent: the
       // page asks for the estimate first.
-      if (needsHours(snapshot, to, current?.project.progress_unit ?? 'points')) return 'needs_hours';
+      if (needsHours(snapshot, to, current.project.progress_unit)) return 'needs_hours';
 
       // Prefer the board's own member list: it carries the same display name
       // the server will reconcile with, whereas the auth token's metadata is
       // often just an email. Falls back to that when the viewer isn't a member
       // (an instructor or TA viewing a team's board).
-      const mover = (viewerId && current?.members.find((m) => m.user_id === viewerId)?.name)
+      const mover = (viewerId && current.members.find((m) => m.user_id === viewerId)?.name)
         || viewerName;
       setBoard((prev) => (prev ? {
         ...prev,
@@ -400,7 +403,7 @@ export function useScrumBoard(
       const current = boardRef.current;
       if (!projectId || !current) return false;
       const list = sprintId === null ? 'backlog' : 'stories';
-      const before = new Map(current[list].map((s) => [s.id, s.rank ?? null]));
+      const before = new Map(current[list].map((s) => [s.id, s.rank]));
       const ranked = new Map<string, number | null>(storyIds.map((id, i) => [id, i + 1]));
       const loadsAtStart = requestSeq.current;
       const committedAtStart = committedSeq.current;

@@ -1,7 +1,7 @@
 import type { ApiProgressUnit, ApiScrumStory, ApiScrumTask } from '@/lib/api';
 import type { BoardStatus } from '../config/scrumTags';
 
-/** What a board counts progress in: a board payload without one is a points board. */
+/** What a board counts progress in. */
 export type ProgressUnit = ApiProgressUnit;
 
 /** Story rollup shown under a StoryCard — always derived, never stored. */

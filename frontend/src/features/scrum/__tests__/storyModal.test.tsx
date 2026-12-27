@@ -172,6 +172,7 @@ describe('StoryModal — acceptance criteria', () => {
 
   it('offers to add them when there are none, with focus in the first', async () => {
     const p = setup({ acceptance_criteria: [] });
+    expect(screen.queryByRole('list', { name: 'Acceptance criteria' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Add acceptance criteria' }));
 
     const first = screen.getByRole('textbox', { name: 'Criterion 1' });
@@ -179,13 +180,6 @@ describe('StoryModal — acceptance criteria', () => {
     await userEvent.type(first, 'Finds a trail by name');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(p.onUpdateStory).toHaveBeenCalledWith({ acceptance_criteria: ['Finds a trail by name'] });
-  });
-
-  it('reads a story from an older backend, with no criteria field, as one without any', () => {
-    const { acceptance_criteria: _omitted, ...older } = makeStory({ key: 'US-1' });
-    setup(older);
-    expect(screen.queryByRole('list', { name: 'Acceptance criteria' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add acceptance criteria' })).toBeInTheDocument();
   });
 
   it('asks for notes in the description now that the criteria have their own list', async () => {

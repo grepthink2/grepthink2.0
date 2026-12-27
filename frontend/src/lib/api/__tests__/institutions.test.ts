@@ -5,7 +5,7 @@ vi.mock('@/lib/supabaseClient', () => ({ supabase: { auth: {} } }));
 import { institutionsApi } from '../institutions';
 
 const fetchMock = vi.fn();
-const UCSC = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc', email_domains: ['ucsc.edu'] };
+const UCSC = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc', email_domains: ['ucsc.edu'], timezone: 'America/Los_Angeles' };
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -31,13 +31,8 @@ describe('getInstitutions', () => {
     await expect(institutionsApi.getInstitutions()).resolves.toEqual([]);
   });
 
-  it('answers an empty list for a 404: a backend older than the endpoint has no schools', async () => {
-    // A new web client on the backend it replaces, during a deploy.
-    fetchMock.mockResolvedValue(jsonResponse(404, { detail: 'Not Found' }));
-    await expect(institutionsApi.getInstitutions()).resolves.toEqual([]);
-  });
-
   it.each([
+    ['a 404', () => jsonResponse(404, { detail: 'Not Found' })],
     ['a 503', () => jsonResponse(503, { detail: 'Database unavailable', code: 'database_unavailable' })],
     ['a 500', () => jsonResponse(500, { detail: 'Internal server error', code: 'internal_error' })],
     ['a 429 from the rate limiter', () => jsonResponse(429, { error: 'Rate limit exceeded: 60 per 1 minute' })],

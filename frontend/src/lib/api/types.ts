@@ -14,7 +14,7 @@ export interface ApiInstitutionSummary {
 export interface ApiInstitution extends ApiInstitutionSummary {
   email_domains: string[];
   /** The school's IANA time zone, e.g. "Europe/Istanbul". */
-  timezone?: string;
+  timezone: string;
 }
 
 /** How often a class's sprints start: every week, every two weeks, or on the same day each month. */
@@ -37,8 +37,6 @@ export interface ApiClass {
   status?: 'active' | 'complete';
   /** My Classes: live enrollment count from class_enrollments. */
   enrolled_count?: number;
-  /** The caller's role in this class (GET /api/classes). Missing from older backends. */
-  my_role?: ClassRole;
   /** The school the class belongs to; null when unassigned. */
   institution?: ApiInstitutionSummary | null;
   institution_id?: string | null;
@@ -47,14 +45,21 @@ export interface ApiClass {
   /**
    * The class's sprint schedule, which gives every team its "Sprint 1" … "Sprint N": how many
    * sprints (1–20). This and the next two are null until the instructor sets a schedule, and are
-   * missing from a class the caller is enrolled in (only its instructor's rows carry them) and from
-   * older backends.
+   * missing from a class the caller is enrolled in: only its instructor's rows carry them.
    */
   sprint_count?: number | null;
   /** How often the sprints start; null or missing as `sprint_count`. */
   sprint_frequency?: ApiSprintFrequency | null;
   /** The first sprint's first day (YYYY-MM-DD); null or missing as `sprint_count`. */
   sprints_start_on?: string | null;
+}
+
+/** A class of the caller's, as GET /api/classes lists it. */
+export interface ApiMyClass extends ApiClass {
+  /** The caller's role in the class. Only the list says it: the answer to a create, an edit or a join does not. */
+  my_role: ClassRole;
+  /** The school the class belongs to; null when it has none. */
+  institution: ApiInstitutionSummary | null;
 }
 
 /** A class's sprint schedule as PATCH /api/classes/{class_id}/sprints takes it: all three are needed. */
@@ -78,7 +83,7 @@ export interface ApiStudent {
   user_id?: string;
   role: string;
   /** Class-scoped role: 'student' or 'ta'. */
-  enrollment_role?: EnrollmentRole;
+  enrollment_role: EnrollmentRole;
   first_name?: string;
   last_name?: string;
   project_id?: string | null;
@@ -356,8 +361,8 @@ export interface ApiBulkInviteResult {
   results: { email: string; status: string }[];
   enrolled_count: number;
   invited_count: number;
-  /** Invite emails waiting in the outbox. Missing from older backends. */
-  queued_count?: number;
+  /** Invite emails waiting in the outbox. */
+  queued_count: number;
 }
 
 export interface ApiProfile {
@@ -587,8 +592,8 @@ export interface ApiTSR {
 export interface ApiTsrOverviewProject {
   id: string;
   name: string;
-  /** The team's scrum master when the TSR opened; null when it had none. Missing from older backends. */
-  scrum_master_id?: string | null;
+  /** The team's scrum master when the TSR opened; null when it had none. */
+  scrum_master_id: string | null;
 }
 
 /** TSR row returned by GET/PATCH /api/assignments/:id/tsrs */
@@ -622,8 +627,8 @@ export interface ApiTsrOverview {
   entries: ApiAssignmentTsrEntry[];
   /** By project id; a team the TSR expected nothing from has no key. */
   non_submitters_by_project: Record<string, ApiTsrNonSubmitter[]>;
-  /** Whether `checkTsrTexts` is switched on. Missing from older backends: off. */
-  text_checks?: boolean;
+  /** Whether `checkTsrTexts` is switched on. */
+  text_checks: boolean;
 }
 
 /** One team's part of one TSR, as the overview of that TSR gives it. */
@@ -687,7 +692,11 @@ export interface ApiAssignment {
   students_submitted?: number;
   feedback_submitted?: number;
   feedback_total?: number;
-  /** The deadline instant: the first moment after close_date in the school's time zone. Missing from older backends. */
+  /**
+   * The deadline instant: the first moment after close_date in the school's time zone. Null for an
+   * assignment stored without one, which the database allows, and missing from a feedback overview's
+   * assignment; `assignmentDeadline` (lib/dateUtils.ts) then goes by close_date.
+   */
   due_at?: string | null;
   /** Late-submission window; null or missing = the assignment closes at due_at. */
   accept_until?: string | null;
@@ -975,8 +984,8 @@ export interface ApiEmailPreference {
   label: string;
   description: string;
   enabled: boolean;
-  /** Whether GrepThink sends this category's emails yet (its backend setting is on). Missing from older backends. */
-  sending?: boolean;
+  /** Whether GrepThink sends this category's emails yet (its backend setting is on). */
+  sending: boolean;
 }
 
 /**
@@ -1134,18 +1143,14 @@ export interface ApiSprintProgress {
   /** The points of the sprint's done tasks over the points of all its tasks. */
   points_done: number;
   points_total: number;
-  /**
-   * The same in the tasks' whole hours; the board shows the pair in its burnup's unit. Missing
-   * only from a backend older than this client (the two deploy separately).
-   */
-  hours_done?: number;
-  hours_total?: number;
+  /** The same in the tasks' whole hours; the board shows the pair in its burnup's unit. */
+  hours_done: number;
+  hours_total: number;
 }
 
 /** A sprint as the board lists it: with its live progress. */
 export interface ApiScrumBoardSprint extends ApiScrumSprint {
-  /** Missing only from a backend older than this client (the two deploy separately). */
-  progress?: ApiSprintProgress;
+  progress: ApiSprintProgress;
 }
 
 /** A task named from another task's dependencies, or in the board's task index. */
@@ -1183,12 +1188,11 @@ export interface ApiScrumTask {
   comment_count: number;
   /**
    * The tasks this one depends on. Only the board load fills it: single-task responses send []
-   * (`mergeTaskResponse` keeps the board's). Missing only from a backend older than this client
-   * (the two deploy separately).
+   * (`mergeTaskResponse` keeps the board's).
    */
-  depends_on?: ApiTaskRef[];
-  /** The tasks that depend on this one; as `depends_on`, board-only and possibly missing. */
-  blocks?: ApiTaskRef[];
+  depends_on: ApiTaskRef[];
+  /** The tasks that depend on this one; filled by the board load only, as `depends_on`. */
+  blocks: ApiTaskRef[];
 }
 
 export interface ApiScrumStory {
@@ -1213,11 +1217,10 @@ export interface ApiScrumStory {
   /**
    * Its place in its sprint's list or the backlog's, 1 first; null until the team orders it (a new
    * story, or one just moved to another list), and those come last, by key (`utils/storyOrder.ts`).
-   * Like `acceptance_criteria`, missing only from a backend older than this client.
    */
-  rank?: number | null;
-  /** Short statements of what "done" means for the story, in order; at most 20. */
-  acceptance_criteria?: string[];
+  rank: number | null;
+  /** Short statements of what "done" means for the story, in order; at most 20, [] for none. */
+  acceptance_criteria: string[];
   comment_count: number;
   tasks: ApiScrumTask[];
 }
@@ -1243,15 +1246,14 @@ export type ApiProgressUnit = 'points' | 'hours';
  */
 export interface ApiScrumBurnup {
   /**
-   * Points when every task in the sprint has points, else hours, unless the board was asked for
-   * another unit the sprint can draw. Missing only from a backend older than this client (the two
-   * deploy separately), as are `units_available` and `tasks_without_points`.
+   * The unit the board was asked for, else its default: points when every task in the sprint has
+   * points, unless the project counts hours; else hours.
    */
-  unit?: ApiScrumBurnupUnit;
+  unit: ApiScrumBurnupUnit;
   /** The units the sprint can draw: points only when it has tasks and every one has points; hours always. */
-  units_available?: ApiScrumBurnupUnit[];
+  units_available: ApiScrumBurnupUnit[];
   /** The sprint's tasks that have no points, which keep it from a points burnup. */
-  tasks_without_points?: number;
+  tasks_without_points: number;
   /** The selected sprint's burnup; null when there is none. */
   sprint: ApiBurnupSeries | null;
   cumulative: ApiBurnupSeries;
@@ -1266,9 +1268,9 @@ export interface ApiScrumBoard {
     sprint_limit?: number | null;
     /**
      * 'hours': every progress figure counts the estimated hours of done tasks, and a task needs hours
-     * to leave TODO. Missing from a backend older than this client, which means 'points'.
+     * to leave TODO.
      */
-    progress_unit?: ApiProgressUnit;
+    progress_unit: ApiProgressUnit;
   };
   ai_enabled: boolean;
   sprints: ApiScrumBoardSprint[];
@@ -1282,15 +1284,15 @@ export interface ApiScrumBoard {
   access: 'member' | 'staff';
   /**
    * Every task of the project in key order, any sprint or the backlog: the dependency picker's
-   * choices. Missing only from a backend older than this client (the two deploy separately).
+   * choices.
    */
-  task_index?: ApiTaskRef[];
-  /** An assistant can reach the MCP connector. Like the two below, missing from an older backend. */
-  connector_ready?: boolean;
+  task_index: ApiTaskRef[];
+  /** An assistant can reach the MCP connector. */
+  connector_ready: boolean;
   /** The team can still bring its board in, finished work included, through the connector. */
-  import_window_open?: boolean;
+  import_window_open: boolean;
   /** The board holds stories brought in through the connector. */
-  has_imported_stories?: boolean;
+  has_imported_stories: boolean;
 }
 
 /** The project page's sprint card: the sprint the board opens on, its task counts, the backlog size. */
@@ -1300,16 +1302,16 @@ export interface ApiScrumSummary {
   backlog_stories: number;
   /**
    * The stories not archived, in a sprint or the backlog, imported ones included: the student Home's
-   * move-in invitation reads it. Like `connector_ready`, missing from a backend older than this client.
+   * move-in invitation reads it.
    */
-  story_count?: number;
+  story_count: number;
   /** An assistant can reach the MCP connector. */
-  connector_ready?: boolean;
-  /** The project's progress unit; missing (an older backend) means 'points'. */
-  progress_unit?: ApiProgressUnit;
+  connector_ready: boolean;
+  /** The project's progress unit. */
+  progress_unit: ApiProgressUnit;
   /** Estimated hours of the sprint's done tasks, and of all its tasks. */
-  hours_done?: number;
-  hours_total?: number;
+  hours_done: number;
+  hours_total: number;
 }
 
 export interface ApiScrumComment {

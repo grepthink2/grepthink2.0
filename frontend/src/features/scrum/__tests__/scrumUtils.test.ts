@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ApiBoardStatus, ApiScrumTask } from '@/lib/api';
+import type { ApiBoardStatus } from '@/lib/api';
 import { isBacklogStory } from '../utils/backlog';
 import { blockedMessage, blockers, isBlocked } from '../utils/dependencies';
 import { needsHours, parseHours } from '../utils/estimateHours';
@@ -34,12 +34,6 @@ describe('dependencies', () => {
 
   it('never blocks a task already under way', () => {
     expect(isBlocked(makeTask({ status: 'in_progress', depends_on: unfinished }))).toBe(false);
-  });
-
-  it('reads a task from an older backend (no depends_on) as unblocked', () => {
-    const legacy: ApiScrumTask = { ...makeTask(), depends_on: undefined };
-    expect(blockers(legacy)).toEqual([]);
-    expect(isBlocked(legacy)).toBe(false);
   });
 
   it.each([

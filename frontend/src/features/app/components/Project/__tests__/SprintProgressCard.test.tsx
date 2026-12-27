@@ -105,7 +105,7 @@ describe('SprintProgressCard', () => {
     expect(screen.getByRole('progressbar', { name: 'Hours done' })).toHaveAttribute('aria-valuenow', '0');
   });
 
-  it('counts tasks for a summary without a progress unit (an older backend)', async () => {
+  it('fills the bar by tasks on a points project, whose tasks may have hours too', async () => {
     getScrumSummary.mockResolvedValue({ ...activeSummary(), hours_done: 4, hours_total: 10 });
     render(card());
 

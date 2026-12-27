@@ -13,8 +13,8 @@ function keyOrder(key: string): [number, number, string] {
  * `_story_order`): by rank, then the stories nobody has ordered (no rank) by key.
  */
 export function compareStories(a: Ordered, b: Ordered): number {
-  const ra = a.rank ?? null;
-  const rb = b.rank ?? null;
+  const ra = a.rank;
+  const rb = b.rank;
   if (ra === null && rb !== null) return 1;
   if (ra !== null && rb === null) return -1;
   if (ra !== null && rb !== null && ra !== rb) return ra - rb;

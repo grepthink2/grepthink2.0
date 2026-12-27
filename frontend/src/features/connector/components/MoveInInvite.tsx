@@ -53,8 +53,7 @@ export default function MoveInInvite({ projectId, teamName }: { projectId: strin
     api
       .getScrumSummary(projectId)
       .then(({ story_count: stories, connector_ready: ready }) => {
-        // A backend older than this client sends no count, and then nothing opens.
-        if (cancelled || stories === undefined) return;
+        if (cancelled) return;
         if (stories >= MOVE_IN_INVITE_BELOW) {
           settleMoveInInvite(projectId);
           setInvitedProject(null);

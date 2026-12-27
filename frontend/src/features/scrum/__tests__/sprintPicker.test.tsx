@@ -8,15 +8,15 @@ import { makeSprint } from './fixtures';
 const SPRINTS = [
   makeSprint({
     id: 'sp1', name: 'Sprint 1', status: 'planned',
-    progress: { tasks_done: 1, tasks_total: 4, points_done: 3, points_total: 8 },
+    progress: { tasks_done: 1, tasks_total: 4, points_done: 3, points_total: 8, hours_done: 0, hours_total: 0 },
   }),
   makeSprint({
     id: 'sp2', name: 'Sprint 2', status: 'active', starts_at: '2026-08-24', ends_at: '2026-09-06',
-    progress: { tasks_done: 0, tasks_total: 0, points_done: 0, points_total: 13 },
+    progress: { tasks_done: 0, tasks_total: 0, points_done: 0, points_total: 13, hours_done: 0, hours_total: 0 },
   }),
   makeSprint({
     id: 'sp3', name: 'Sprint 3', status: 'completed', starts_at: '2026-09-07', ends_at: '2026-09-20',
-    progress: { tasks_done: 2, tasks_total: 2, points_done: 0, points_total: 0 },
+    progress: { tasks_done: 2, tasks_total: 2, points_done: 0, points_total: 0, hours_done: 0, hours_total: 0 },
   }),
 ];
 
@@ -131,15 +131,6 @@ describe('SprintPicker', () => {
     const second = row('Sprint 2');
     expect(second.querySelector('.sprint-picker__meta')).toHaveTextContent(/^Aug 24 – Sep 6 · 1\/2 tasks$/);
     expect(second.querySelector('.sprint-picker__bar-fill')).toHaveStyle({ width: '0%' });
-  });
-
-  it('lists a sprint by its dates alone when the board has no progress for it (an older backend)', async () => {
-    render(<SprintPicker sprints={[makeSprint({ progress: undefined })]} selectedId="sp1" onSelect={vi.fn()} unit="points" />);
-    await userEvent.click(screen.getByRole('button', { name: 'Sprint: Sprint 1' }));
-
-    const only = row('Sprint 1');
-    expect(only).toHaveTextContent(/Aug 10 – Aug 23$/);
-    expect(only.querySelector('.sprint-picker__bar')).toBeNull();
   });
 
   it('picks another sprint and closes', async () => {

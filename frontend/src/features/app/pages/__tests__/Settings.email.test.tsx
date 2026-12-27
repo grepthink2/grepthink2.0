@@ -31,12 +31,14 @@ const REMINDERS: ApiEmailPreference = {
   label: 'Deadline reminders',
   description: 'Emails before a TSR or another deadline closes.',
   enabled: true,
+  sending: false,
 };
 const DIGESTS: ApiEmailPreference = {
   category: 'digests',
   label: 'Unread message digests',
   description: 'A daily email when messages have been waiting over an hour.',
   enabled: true,
+  sending: false,
 };
 const PROFILE = { id: 'u1', email: 'ann@gmail.com', role: 'student', first_name: 'Ann', last_name: 'Lee' };
 
@@ -45,7 +47,7 @@ const SAVE_FAILED = "Couldn't save that change. Try again.";
 
 const INTRO = 'Choose which emails GrepThink sends you. Class invites and verification codes are always sent.';
 /**
- * The note under the intro while neither category is sending yet (`sending` not true), and while
+ * The note under the intro while neither category is sending yet (`sending` is false), and while
  * the list is loading or could not load. With one category waiting it names only that one, and it
  * goes once both are sending.
  */
