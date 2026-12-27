@@ -24,7 +24,9 @@
 -- 2026-12-10_discord_connections.sql after this file: it would create the old tables again, empty.
 -- Update supabase/schema.sql once it is applied.
 --
--- Applied: DEV —
+-- Applied: DEV — 2026-12-27 (verified by catalog check: the row of each table kept, both tables with RLS on
+--                 and no policies, eleven constraints and six indexes, none named discord_, no grants to anon
+--                 or authenticated)
 --          PROD —
 --
 -- PREFLIGHT (expect the two discord_ tables; on a re-run, the two chat_ tables; on a database that never
