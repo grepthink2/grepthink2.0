@@ -613,6 +613,8 @@ describe('FinalReviewDetail: a note on a student with no score', () => {
     await user.type(box('Note for Ann Lee'), 'Ask about the tests');
     await fill(user, score('Review overall for Bo Ng'), '4');
     expect(screen.getByRole('status')).toHaveTextContent('1 student has a note but no score');
+    expect(score('Review overall for Ann Lee')).toBeInvalid();
+    expect(score('Review overall for Bo Ng')).toBeValid();
     expect(button('Save scores')).toBeDisabled();
 
     // The worksheet can still be saved on its own.
@@ -643,6 +645,10 @@ describe('FinalReviewDetail: a note on a student with no score', () => {
 
     await user.clear(box('Note for Ann Lee'));
     expect(screen.getByRole('status')).toHaveTextContent('1 student has a note but no score');
+    for (const field of ['product', 'team', 'scrum']) {
+      expect(score(`${field} for Ann Lee`)).toBeValid();
+      expect(score(`${field} for Bo Ng`)).toBeInvalid();
+    }
     await fill(user, box('Note for Bo Ng'), ' ');
     expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes');
     expect(button('Save scores')).toBeEnabled();
@@ -652,7 +658,9 @@ describe('FinalReviewDetail: a note on a student with no score', () => {
     // Ann has both TAs' scores, but none from the instructor.
     const user = await open({ scores: allScores().filter((s) => s.role !== 'instructor' || s.student_id !== 'ann') });
     await user.type(box('Note for Ann Lee'), 'Spoke for the team');
+    expect(score('Instructor overall for Ann Lee')).toBeInvalid();
     await user.type(box('Note for Bo Ng'), 'Quiet');
+    expect(score('Instructor overall for Bo Ng')).toBeValid();
     await user.clear(score('scrum for Bo Ng'));
     expect(screen.getByRole('status')).toHaveTextContent(/^1 student incomplete · 1 student has a note but no score$/);
 

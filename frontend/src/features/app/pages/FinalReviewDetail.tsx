@@ -453,8 +453,9 @@ const FinalReviewDetail: React.FC = () => {
 
     // The API keeps a note only beside a score, so a note alone holds the save back instead of being
     // dropped by it. A saved score that was blanked is noteBlockedRoles' case.
-    const noteOnlyCount = d.members.filter(({ user_id: sid }) =>
-      noteRole && !savedRow(noteRole, sid, d) && blank(noteRole, sid) && hasNote(noteRole, sid)).length;
+    const noteOnly = (sid: string) =>
+      !!noteRole && !savedRow(noteRole, sid, d) && blank(noteRole, sid) && hasNote(noteRole, sid);
+    const noteOnlyCount = d.members.filter((m) => noteOnly(m.user_id)).length;
 
     const blockReasons: string[] = [];
     const incompleteHomeCount = homeIncompleteMembers.size;
@@ -467,7 +468,7 @@ const FinalReviewDetail: React.FC = () => {
     if (noteOnlyCount > 0) {
       blockReasons.push(`${noteOnlyCount} ${noteOnlyCount === 1 ? 'student has' : 'students have'} a note but no score`);
     }
-    return { homeIncompleteMembers, noteBlockedRoles, blockReasons };
+    return { homeIncompleteMembers, noteBlockedRoles, noteOnly, blockReasons };
   };
 
   /** Reads the review again, puts what this person typed over it, and builds the per-role upserts from
@@ -692,7 +693,7 @@ const FinalReviewDetail: React.FC = () => {
     return out;
   };
 
-  const { homeIncompleteMembers, noteBlockedRoles, blockReasons } = checkScores(detail, {
+  const { homeIncompleteMembers, noteBlockedRoles, noteOnly, blockReasons } = checkScores(detail, {
     home: homeDraft, review: reviewDraft, instructor: instrDraft,
   });
   const scoresBlocked = blockReasons.length > 0;
@@ -861,7 +862,9 @@ const FinalReviewDetail: React.FC = () => {
                   const p = instrDraft[m.user_id] ?? { overall: '', notes: '' };
                   const extraNotes = otherRoleNotes(m.user_id);
                   const noteDraftValue = noteRole === 'home' ? h.notes : noteRole === 'review' ? r.notes : p.notes;
-                  const homeRowIncomplete = homeIncompleteMembers.has(m.user_id);
+                  // A note without a score marks the viewer's own empty cells, as an incomplete row does.
+                  const scoreMissing = (role: FinalReviewScoreRole) => role === noteRole && noteOnly(m.user_id);
+                  const homeRowIncomplete = homeIncompleteMembers.has(m.user_id) || scoreMissing('home');
                   const rowNoteBlockedRoles = noteBlockedRoles(m.user_id);
                   return (
                     <tr key={m.user_id}>
@@ -903,6 +906,7 @@ const FinalReviewDetail: React.FC = () => {
                       <td>
                         {canEditReview ? (
                           <ScoreInput value={r.overall} label={`Review overall for ${m.name}`} disabled={saving}
+                            invalid={scoreMissing('review')}
                             onChange={(v) => setOverallField('review', m.user_id, 'overall', v)} />
                         ) : (
                           <span className="frd__score-read">{num(savedRow('review', m.user_id)?.overall ?? null) || '–'}</span>
@@ -911,6 +915,7 @@ const FinalReviewDetail: React.FC = () => {
                       <td>
                         {canEditInstructor ? (
                           <ScoreInput value={p.overall} label={`Instructor overall for ${m.name}`} disabled={saving}
+                            invalid={scoreMissing('instructor')}
                             onChange={(v) => setOverallField('instructor', m.user_id, 'overall', v)} />
                         ) : (
                           <span className="frd__score-read">{num(savedRow('instructor', m.user_id)?.overall ?? null) || '–'}</span>
