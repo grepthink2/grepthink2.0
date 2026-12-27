@@ -15,7 +15,7 @@ const thread = vi.hoisted(() => ({
 }));
 vi.mock('../hooks/useConversationMessages', () => ({ useConversationMessages: () => thread }));
 vi.mock('../hooks/useConversations', () => {
-  const inbox = { refetch: vi.fn(), optimisticMarkRead: vi.fn() };
+  const inbox = { refetch: vi.fn(), optimisticMarkRead: vi.fn(), draftOf: () => '', keepDraft: vi.fn() };
   return { useConversations: () => inbox };
 });
 vi.mock('../components/ConversationMenu', () => ({ ConversationMenu: () => null }));

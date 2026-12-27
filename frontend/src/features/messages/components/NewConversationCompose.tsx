@@ -12,7 +12,7 @@ import { MessageComposer } from './MessageComposer';
 export const NewConversationCompose: React.FC = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { refetch: refetchInbox } = useConversations();
+  const { refetch: refetchInbox, draftOf, keepDraft } = useConversations();
 
   const toUserId = params.get('to');
   const toUserName = params.get('name') || 'this user';
@@ -24,6 +24,9 @@ export const NewConversationCompose: React.FC = () => {
       </div>
     );
   }
+
+  // Unsent text is kept by conversation; this one has no id yet.
+  const draftId = `to:${toUserId}`;
 
   const handleSend = async (body: string) => {
     const res = await api.sendMessage({ toUserId, body });
@@ -42,7 +45,12 @@ export const NewConversationCompose: React.FC = () => {
       <div className="messages-thread__scroll messages-thread__empty">
         Send the first message below.
       </div>
-      <MessageComposer onSend={handleSend} />
+      <MessageComposer
+        key={toUserId}
+        initialBody={() => draftOf(draftId)}
+        onBodyChange={(text) => keepDraft(draftId, text)}
+        onSend={handleSend}
+      />
     </div>
   );
 };

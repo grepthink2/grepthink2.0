@@ -11,6 +11,9 @@ interface ConversationsValue {
   error: string | null;
   refetch: () => Promise<void>;
   optimisticMarkRead: (conversationId: string) => void;
+  /** The text typed but not sent in a conversation, '' when there is none. */
+  draftOf: (id: string) => string;
+  keepDraft: (id: string, text: string) => void;
 }
 
 const ConversationsContext = createContext<ConversationsValue | undefined>(undefined);
@@ -53,6 +56,13 @@ export const ConversationsProvider: React.FC<{ children: ReactNode }> = ({ child
     setConversations(prev =>
       prev.map(c => c.id === conversationId ? { ...c, unread_count: 0 } : c),
     );
+  }, []);
+
+  // A ref, so typing doesn't render every reader of the inbox.
+  const drafts = useRef(new Map<string, string>());
+  const draftOf = useCallback((id: string) => drafts.current.get(id) ?? '', []);
+  const keepDraft = useCallback((id: string, text: string) => {
+    drafts.current.set(id, text);
   }, []);
 
   // Monotonic ticket per refetch: only the latest-issued request may commit,
@@ -116,8 +126,8 @@ export const ConversationsProvider: React.FC<{ children: ReactNode }> = ({ child
   }, [userId, refetch]);
 
   const value = useMemo<ConversationsValue>(
-    () => ({ conversations, loading, error, refetch, optimisticMarkRead }),
-    [conversations, loading, error, refetch, optimisticMarkRead],
+    () => ({ conversations, loading, error, refetch, optimisticMarkRead, draftOf, keepDraft }),
+    [conversations, loading, error, refetch, optimisticMarkRead, draftOf, keepDraft],
   );
 
   return <ConversationsContext.Provider value={value}>{children}</ConversationsContext.Provider>;

@@ -59,7 +59,7 @@ export const ConversationThread: React.FC<Props> = ({
     confirmOptimistic,
     dropOptimistic,
   } = useConversationMessages(conversation.id);
-  const { refetch: refetchInbox, optimisticMarkRead } = useConversations();
+  const { refetch: refetchInbox, optimisticMarkRead, draftOf, keepDraft } = useConversations();
   const scrollRef = useRef<HTMLDivElement>(null);
   const topSentinelRef = useRef<HTMLDivElement>(null);
 
@@ -276,6 +276,9 @@ export const ConversationThread: React.FC<Props> = ({
       </div>
 
       <MessageComposer
+        key={conversation.id}
+        initialBody={() => draftOf(conversation.id)}
+        onBodyChange={(text) => keepDraft(conversation.id, text)}
         disabled={!conversation.can_send}
         disabledReason={isGroup
           ? "You're no longer in this team channel."
