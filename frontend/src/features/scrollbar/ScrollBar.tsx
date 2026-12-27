@@ -27,6 +27,9 @@ const NEAR = 32;
 /** How long after a change of page a scroll is the page being put in its place, not the reader, in ms. */
 const ARRIVING = 500;
 
+/** Whether the mouse is near the right edge, and still in the window: a drag is followed past it. */
+const isAtEdge = (x: number) => x >= window.innerWidth - NEAR && x < window.innerWidth;
+
 /** Whether a dialog holds the page still. A script could scroll it all the same. */
 const isLocked = () => getComputedStyle(document.body).overflowY === 'hidden';
 
@@ -71,6 +74,13 @@ function drive(bar: HTMLElement) {
   const hide = () => {
     if (!held && !near) delete bar.dataset.shown;
   };
+  /** Puts the bar away at once, whoever is using it. */
+  const putAway = () => {
+    letGo();
+    near = false;
+    clearTimeout(idle);
+    hide();
+  };
   const hideSoon = () => {
     clearTimeout(idle);
     idle = setTimeout(hide, HIDE_AFTER);
@@ -103,7 +113,8 @@ function drive(bar: HTMLElement) {
     draw();
     if (running) frame = requestAnimationFrame(turn);
   };
-  let arrivingUntil = 0;
+  // A page opened part-way down is put in its place too.
+  let arrivingUntil = performance.now() + ARRIVING;
   const arrive = () => {
     cancelAnimationFrame(frame);
     running = false;
@@ -139,9 +150,7 @@ function drive(bar: HTMLElement) {
   /** Scrolls the page to `top`, or puts the bar away if a dialog has locked it since. Says whether it scrolled. */
   const goTo = (top: number) => {
     if (isLocked()) {
-      letGo();
-      near = false;
-      hide();
+      putAway();
       return false;
     }
     window.scrollTo({ top, behavior: 'instant' });
@@ -169,12 +178,14 @@ function drive(bar: HTMLElement) {
     }
   };
   const onPointerMove = (event: PointerEvent) => {
+    // Let go where the browser could not see it, as outside the window.
+    if (held && !event.buttons) letGo();
     pointer = event.clientY - trackTop;
     if (held) goTo(held.scroll + scrollForDrag(page, pointer - held.pointer));
   };
   // Anywhere on the page: a hidden bar takes no pointer of its own.
   const onAnyMove = (event: PointerEvent) => {
-    const isNear = event.pointerType !== 'touch' && event.clientX >= window.innerWidth - NEAR && !isLocked();
+    const isNear = event.pointerType !== 'touch' && isAtEdge(event.clientX) && !isLocked();
     if (isNear === near) return;
     near = isNear;
     if (near) show();
@@ -194,6 +205,11 @@ function drive(bar: HTMLElement) {
   document.documentElement.addEventListener('pointerleave', onLeaveWindow);
   const observer = globalThis.ResizeObserver && new ResizeObserver(measure);
   observer?.observe(document.body);
+  // A dialog locks the page in body's own style (scrollLock.ts, and the hand-built modals).
+  const locks = new MutationObserver(() => {
+    if ('shown' in bar.dataset && isLocked()) putAway();
+  });
+  locks.observe(document.body, { attributeFilter: ['style'] });
   observer?.observe(bar); // its track is shorter under the preview's banner
   // These go with the element.
   bar.addEventListener('pointerdown', onPointerDown);
@@ -208,6 +224,7 @@ function drive(bar: HTMLElement) {
     window.removeEventListener('pointermove', onAnyMove);
     document.documentElement.removeEventListener('pointerleave', onLeaveWindow);
     observer?.disconnect();
+    locks.disconnect();
     bar.removeEventListener('pointerdown', onPointerDown);
     bar.removeEventListener('pointermove', onPointerMove);
     bar.removeEventListener('pointerup', letGo);

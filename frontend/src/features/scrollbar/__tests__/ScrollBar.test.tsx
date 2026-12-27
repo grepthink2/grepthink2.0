@@ -69,13 +69,14 @@ const scrollAt = (speed: number, count: number) => {
 };
 
 
-function renderBar() {
+function renderBar({ settled = true } = {}) {
   const view = render(
     <MemoryRouter initialEntries={['/one']}>
       <Link to="/two">Another page</Link>
       <ScrollBar />
     </MemoryRouter>,
   );
+  if (settled) wait(500); // past the time a page that opens is put in its place
   const bar = view.container.querySelector<HTMLElement>('.page-scrollbar')!;
   const read = (name: string) => Number(bar.style.getPropertyValue(`--gt-bar-${name}`));
   return { ...view, bar, shape: () => ({ y: read('y'), length: read('length'), thick: read('thick'), speed: read('speed') }) };
@@ -84,7 +85,7 @@ const REST = { length: 100, thick: 6, speed: 0 };
 const press = (bar: HTMLElement, clientY: number, more = {}) =>
   fireEvent.pointerDown(bar, { button: 0, isPrimary: true, pointerId: 1, clientY, ...more });
 const move = (bar: HTMLElement, clientY: number, clientX = WIDTH - 5) =>
-  fireEvent.pointerMove(bar, { pointerId: 1, clientX, clientY });
+  fireEvent.pointerMove(bar, { pointerId: 1, buttons: 1, clientX, clientY });
 /** The mouse somewhere on the page, not on the bar. */
 const point = (clientX: number, more = {}) => fireEvent.pointerMove(document.body, { clientX, clientY: 300, ...more });
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
@@ -322,6 +323,42 @@ describe('when it shows', () => {
     wait(990);
     expect(shown(bar)).toBe(true);
     wait(20);
+    expect(shown(bar)).toBe(false);
+  });
+
+  it('goes at once when a dialog opens, with the mouse still on it', async () => {
+    const { bar } = renderBar();
+    point(WIDTH - 5);
+    document.body.style.overflow = 'hidden';
+    await Promise.resolve(); // observers are told in a microtask
+    expect(shown(bar)).toBe(false);
+  });
+
+  it('does not show for the scroll that puts a reloaded page back in its place', () => {
+    const { bar, shape } = renderBar({ settled: false });
+    scrollTo(2800);
+    expect(shape()).toEqual({ y: 350, ...REST });
+    expect(shown(bar)).toBe(false);
+  });
+
+  it('hides after a drag let go past the edge of the window', () => {
+    const { bar } = renderBar();
+    point(WIDTH - 5);
+    press(bar, 50);
+    move(bar, 60, WIDTH + 80);
+    fireEvent.pointerUp(bar, { pointerId: 1 });
+    wait(1010);
+    expect(shown(bar)).toBe(false);
+  });
+
+  it('lets go at the first move with no button down, when the release was never heard', () => {
+    const { bar } = renderBar();
+    press(bar, 50);
+    point(600);
+    fireEvent.pointerMove(bar, { pointerId: 1, buttons: 0, clientX: 600, clientY: 400 });
+    expect(bar.dataset.held).toBeUndefined();
+    expect(layout.scrollY).toBe(0);
+    wait(1010);
     expect(shown(bar)).toBe(false);
   });
 

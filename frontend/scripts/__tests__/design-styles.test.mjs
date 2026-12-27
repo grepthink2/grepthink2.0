@@ -83,7 +83,7 @@ describe('baseLayer', () => {
   });
 
   it("gives kit scrollers the app's thin bar, in index.css's own values", () => {
-    const [, app] = /\n  \* \{\s*(scrollbar-width[^}]*?)\s*\}/.exec(readFileSync(new URL('../../src/index.css', import.meta.url), 'utf8'));
+    const [, app] = /\n  :where\(body \*\) \{\s*(scrollbar-width[^}]*?)\s*\}/.exec(readFileSync(new URL('../../src/index.css', import.meta.url), 'utf8'));
     expect(layer).toContain(`:where([class^="gt-"], .dpf) * { ${app.replace(/\s+/g, ' ')} }`);
   });
 

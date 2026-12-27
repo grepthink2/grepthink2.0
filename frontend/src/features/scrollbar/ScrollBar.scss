@@ -15,7 +15,7 @@ $full: 10px; // the bar at its thickest, the size its parts are drawn at
   --gt-bar-speed: 0;
 
   position: fixed;
-  // Over the header, which comes before it in the page, and under a dialog's scrim.
+  // Over a page's header, which has the same layer and comes before it, and under a dialog's scrim.
   z-index: var(--gt-z-sidebar);
   top: 0;
   right: 0;

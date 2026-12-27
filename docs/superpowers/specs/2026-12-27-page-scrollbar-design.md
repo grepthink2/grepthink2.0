@@ -1,6 +1,6 @@
 # One scrollbar for every page, out of the way until it is needed
 
-**Date:** 2026-12-27 · **Status:** draft, for the maintainer to agree with the plan · **Branch:** `feat/page-scrollbar`
+**Date:** 2026-12-27 · **Status:** agreed with the maintainer on 2026-12-27 · **Branch:** `feat/page-scrollbar`
 
 ## 1. Why
 
@@ -55,7 +55,7 @@ Other facts the design rests on:
 **Agreed with the maintainer:** when the bar hides and returns, its times, curves and distance; reduced motion; one
 page bar on every route; the shared style for inner scrollers; the four that stay hidden.
 
-**Proposed here, to agree:**
+**Proposed here, and agreed with the plan:**
 
 - **D1. My Classes scrolls with the window.** Its list is the page's own content, so it gets the page's bar. Its
   toolbar stays in view by sticking under the header.
@@ -89,7 +89,7 @@ page bar on every route; the shared style for inner scrollers; the four that sta
 
 ### 4.2 Scrollers inside a page
 
-`scrollbar-width: thin` and `scrollbar-color: var(--gt-border-control) transparent` on every element, with no
+`scrollbar-width: thin` and `scrollbar-color: var(--gt-border-control) transparent` on everything in `body`, with no
 specificity, so a class that hides its bar still wins. The token is at least 3:1 in both themes. In forced colours the
 browser's own style applies. Safari versions without these properties keep their own bar: the older
 `::-webkit-scrollbar` rules would turn a Mac's overlay bars into ones that take room.
@@ -98,9 +98,10 @@ The Design System's bundle gives the kit the same style, so a dialog looks the s
 
 ### 4.3 The first download
 
-The bar stays in its own chunk. The entry gains about 280 bytes of CSS (about 100 gzipped) and a small wrapper. Paid
-for by removing `.student-home__fab`, a rule for a button nothing renders. The files `index.html` loads must total no
-more than today: 695,413 bytes of JS and 128,476 of CSS (207,313 and 23,977 gzipped), with `index.html` at 5,189.
+The bar stays in its own chunk. The entry gains two rules and a small wrapper. The command palette's styles, which every
+visitor downloaded for a dialog that loads on first open, move to the dialog's chunk (`features/search/palette.scss`), and
+four rules nothing used go. The files `index.html` loads must total no more than before: 695,413 bytes of JS, 128,476 of
+CSS and 5,189 of HTML (207,313 and 23,977 gzipped).
 
 ## 5. Checks
 

@@ -86,7 +86,6 @@ function App() {
     <ErrorBoundary>
       <Router>
         <ScrollToTop />
-        <PageScrollBar />
         <Routes>
           {/* Public routes */}
           <Route path="/" element={<LandingPage />} />
@@ -164,6 +163,8 @@ function App() {
             </Route>
           </Route>
         </Routes>
+        {/* After the pages: a public page's header has the bar's layer, and would be drawn over it. */}
+        <PageScrollBar />
       </Router>
     </ErrorBoundary>
   );

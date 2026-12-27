@@ -20,8 +20,20 @@ $my-classes-banner-min-height: 120px;
   -moz-osx-font-smoothing: grayscale;
 }
 
+// The message and the toolbar stay under the app's header while the classes scroll beneath them.
+.my-classes-top {
+  position: sticky;
+  top: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px));
+  z-index: 2;
+  background-color: var(--gt-surface);
+}
+
+// What takes the focus going back up the list stops below them.
+.my-classes-list :is(button, [role='button']) {
+  scroll-margin-top: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px) + 88px);
+}
+
 .my-classes-success {
-  flex-shrink: 0;
   padding: $spacing-sm $spacing-md;
   background-color: var(--gt-success-soft);
   border: 1px solid color-mix(in srgb, var(--gt-success) 30%, transparent);
@@ -32,12 +44,7 @@ $my-classes-banner-min-height: 120px;
   margin: 0 $spacing-lg $spacing-md;
 }
 
-// Stays under the app's header while the classes scroll beneath it.
 .my-classes-toolbar {
-  position: sticky;
-  top: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px));
-  z-index: 2;
-  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

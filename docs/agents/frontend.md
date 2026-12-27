@@ -120,7 +120,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   `--gt-transition-medium` for a control's change of state, and the motion grammar's twelve for everything
   else: five durations (`--gt-dur-*`), three curves (`--gt-ease-*`), two distances (`--gt-travel`,
   `--gt-travel-sm`), the first gap of a stagger (`--gt-stagger-base`) and the reduced-motion switch
-  (`--gt-motion`, which nothing reads yet). The rules for using them are the brand book's Motion section
+  (`--gt-motion`, which the page's scrollbar reads). The rules for using them are the brand book's Motion section
   (`design-system/README.md`), which also says which moves the kit already makes. Switch a drawing or a
   travel off under `prefers-reduced-motion: reduce`.
 - **The landing page asks where the reader is once,** in `useSectionScroll` (`features/landing/scroll/`). It
@@ -133,7 +133,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   size in `components/_header-shape.scss`, never in one stylesheet alone.
 - **The app draws the page's scrollbar,** on every route (`features/scrollbar/`). The window is what scrolls on every
   page but Messages, whose two panes scroll: give a new page no scroller of its own, so it gets the bar. `App.tsx` mounts
-  `PageScrollBar` once; it fetches `ScrollBar`, a chunk of its own, from 768px with a mouse or trackpad and outside
+  `PageScrollBar` once, after the pages, so that it is drawn over their headers; it fetches `ScrollBar`, a chunk of its own, from 768px with a mouse or trackpad and outside
   forced colours. `index.css` hides the browser's bar in the same windows from the first paint, by the same media
   query, so the page is one width with or without a dialog. If the chunk fails, `browser-bar` on `<html>` brings the
   browser's back. WebKit reads `::-webkit-scrollbar` rules when it makes a bar, not when they change, so
@@ -146,7 +146,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
     from the same stylesheet, and has no script of its own.
   - `index.css` ends every transition at once under reduced motion, with `!important`. A fade that should keep its time
     there, as this bar's does, sets `transition-duration` with `!important` too.
-- **Scrollers inside a page share one thin style,** a rule for `*` in `index.css` (the kit's bundle carries it in its
+- **Scrollers inside a page share one thin style,** a rule for everything in `body` in `index.css` (the kit's bundle carries it in its
   base layer). A stylesheet never styles a scrollbar; it may hide one with `scrollbar-width: none`, and
   `scrollStyle.test.ts` lists the four that do.
 - **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a live stage's and

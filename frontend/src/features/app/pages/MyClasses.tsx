@@ -360,44 +360,45 @@ const MyClasses: React.FC = () => {
 
     return (
         <div className="my-classes">
-            {successMessage && (
-                <div className="my-classes-success">
-                    {successMessage}
-                </div>
-            )}
-
-            <div className="my-classes-toolbar">
-                <div className="my-classes-toolbar__filters" role="tablist" aria-label="Filter courses">
-                    {(Object.keys(FILTER_LABELS) as CourseFilter[]).map((key) => (
-                        <button
-                            key={key}
-                            type="button"
-                            role="tab"
-                            aria-selected={courseFilter === key}
-                            className={`create-class-modal__term-button my-classes-toolbar__filter-btn${
-                                courseFilter === key ? ' active' : ''
-                            }`}
-                            onClick={() => setCourseFilter(key)}
-                        >
-                            {FILTER_LABELS[key]}
-                        </button>
-                    ))}
-                </div>
-                {canCreateClasses ? (
-                    <div className="my-classes-toolbar__actions">
-                        {joinClassButton('add-assignment-btn my-classes-toolbar__join-btn')}
-                        <button
-                            type="button"
-                            className="add-assignment-btn projects__add-project-btn my-classes-toolbar__create-btn"
-                            onClick={() => setIsCreateClassOpen(true)}
-                        >
-                            <PlusCircle size={16} aria-hidden />
-                            Create Class
-                        </button>
+            <div className="my-classes-top">
+                {successMessage && (
+                    <div className="my-classes-success">
+                        {successMessage}
                     </div>
-                ) : (
-                    joinClassButton('add-assignment-btn projects__add-project-btn my-classes-toolbar__create-btn')
                 )}
+                <div className="my-classes-toolbar">
+                    <div className="my-classes-toolbar__filters" role="tablist" aria-label="Filter courses">
+                        {(Object.keys(FILTER_LABELS) as CourseFilter[]).map((key) => (
+                            <button
+                                key={key}
+                                type="button"
+                                role="tab"
+                                aria-selected={courseFilter === key}
+                                className={`create-class-modal__term-button my-classes-toolbar__filter-btn${
+                                    courseFilter === key ? ' active' : ''
+                                }`}
+                                onClick={() => setCourseFilter(key)}
+                            >
+                                {FILTER_LABELS[key]}
+                            </button>
+                        ))}
+                    </div>
+                    {canCreateClasses ? (
+                        <div className="my-classes-toolbar__actions">
+                            {joinClassButton('add-assignment-btn my-classes-toolbar__join-btn')}
+                            <button
+                                type="button"
+                                className="add-assignment-btn projects__add-project-btn my-classes-toolbar__create-btn"
+                                onClick={() => setIsCreateClassOpen(true)}
+                            >
+                                <PlusCircle size={16} aria-hidden />
+                                Create Class
+                            </button>
+                        </div>
+                    ) : (
+                        joinClassButton('add-assignment-btn projects__add-project-btn my-classes-toolbar__create-btn')
+                    )}
+                </div>
             </div>
 
             {schoolSections && filteredClasses.length > 0 ? (

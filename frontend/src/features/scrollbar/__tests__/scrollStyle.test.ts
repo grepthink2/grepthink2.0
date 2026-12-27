@@ -31,9 +31,9 @@ describe('scrollers inside a page', () => {
     expect(widths.sort()).toEqual(['RosterList.scss none', 'Sidebar.scss none', 'palette.scss none', 'scheduleAgenda.scss none']);
   });
 
-  it("are thin, in the theme's colours, and leave forced colours to the browser", () => {
+  it("are thin, in the theme's colours, and leave forced colours and the page's own bar to the browser", () => {
     const plain = 'screen and (forced-colors: none)';
-    expect(value('*', 'scrollbar-width', plain)).toBe('thin');
-    expect(value('*', 'scrollbar-color', plain)).toBe('var(--gt-border-control) transparent');
+    expect(value(':where(body *)', 'scrollbar-width', plain)).toBe('thin');
+    expect(value(':where(body *)', 'scrollbar-color', plain)).toBe('var(--gt-border-control) transparent');
   });
 });

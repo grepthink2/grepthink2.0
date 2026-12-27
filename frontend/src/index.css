@@ -97,7 +97,7 @@ button {
 /* Every scroller inside a page: thin, in the theme's colours. It has no specificity, so a class that hides its
    bar outranks it. No `::-webkit-scrollbar` for older Safari: it would make a Mac's overlay bars take room. */
 @media screen and (forced-colors: none) {
-  * {
+  :where(body *) {
     scrollbar-width: thin;
     scrollbar-color: var(--gt-border-control) transparent;
   }

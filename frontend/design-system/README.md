@@ -196,7 +196,7 @@ every distance and every size-change duration by it.
 - **Still to come in the kit:** the four card moves at the values above, a leave for Popover, the stagger,
   charts, reorder, real time, confirm and the slug's crossing. No kit component reads the `--gt-dur-*`,
   `--gt-ease-*` or `--gt-travel` tokens yet; the landing page is the first to (Marketing surface, below).
-  Nothing reads `--gt-motion`.
+  Only the page's scrollbar reads `--gt-motion`.
 
 ## MARKETING SURFACE (grepthink.com) — deliberate exceptions
 The public landing, showcase and contact pages stay light, including their dialogs. Everything below is
