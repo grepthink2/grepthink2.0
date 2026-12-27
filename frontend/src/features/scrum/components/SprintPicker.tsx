@@ -22,7 +22,7 @@ const GUTTER = 24;
 function progressSummary(p: ApiSprintProgress, unit: ApiScrumBurnupUnit): string {
   if (p.tasks_total === 0) return 'No tasks yet';
   const [done, total, name] = unit === 'hours'
-    ? [p.hours_done ?? 0, p.hours_total ?? 0, 'h']
+    ? [p.hours_done, p.hours_total, 'h']
     : [p.points_done, p.points_total, 'pts'];
   const estimates = total > 0 ? ` · ${done}/${total} ${name}` : '';
   return `${p.tasks_done}/${p.tasks_total} tasks${estimates}`;
@@ -161,11 +161,10 @@ export default function SprintPicker({
           className="sprint-picker__menu"
         >
           {sprints.map((s) => {
-            // Without progress (a backend older than this client), the row shows the dates alone.
             const p = s.progress;
-            const percent = !p ? 0
-              : hourly ? percentDone(p.hours_done ?? 0, p.hours_total ?? 0)
-                : percentDone(p.tasks_done, p.tasks_total);
+            const percent = hourly
+              ? percentDone(p.hours_done, p.hours_total)
+              : percentDone(p.tasks_done, p.tasks_total);
             return (
               <MenuItem
                 key={s.id}
@@ -179,16 +178,14 @@ export default function SprintPicker({
                   <span className="sprint-picker__name">{s.name}</span>
                   <SprintStatusPill status={s.status} />
                 </span>
-                <span className="sprint-picker__meta">{sprintDates(s)}{p && ` · ${progressSummary(p, hourly ? 'hours' : unit)}`}</span>
+                <span className="sprint-picker__meta">{`${sprintDates(s)} · ${progressSummary(p, hourly ? 'hours' : unit)}`}</span>
                 {/* Spans only: the row is a <button>. The bar is decorative, as on the story card. */}
-                {p && (
-                  <span className="sprint-picker__progress">
-                    <span className="sprint-picker__bar" aria-hidden="true">
-                      <span className="sprint-picker__bar-fill" style={{ width: `${percent}%` }} />
-                    </span>
-                    {p.tasks_total > 0 && <span className="sprint-picker__pct">{percent}%</span>}
+                <span className="sprint-picker__progress">
+                  <span className="sprint-picker__bar" aria-hidden="true">
+                    <span className="sprint-picker__bar-fill" style={{ width: `${percent}%` }} />
                   </span>
-                )}
+                  {p.tasks_total > 0 && <span className="sprint-picker__pct">{percent}%</span>}
+                </span>
               </MenuItem>
             );
           })}

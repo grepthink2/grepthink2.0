@@ -54,6 +54,8 @@ const STORY: ApiScrumStory = {
   reporter_id: 'u1',
   assignee_id: null,
   archived_at: null,
+  rank: null,
+  acceptance_criteria: [],
   comment_count: 0,
   tasks: [],
 };
@@ -90,7 +92,7 @@ const CLASS: ApiClass = {
 };
 /** Sprint 1's board, its burnup in hours: one of its two tasks has no points. */
 const BOARD: ApiScrumBoard = {
-  project: { id: 'p1', name: 'Trailhead', estimate_scale: 'fibonacci' },
+  project: { id: 'p1', name: 'Trailhead', estimate_scale: 'fibonacci', progress_unit: 'points' },
   ai_enabled: false,
   sprints: [{
     ...SPRINT,
@@ -109,6 +111,9 @@ const BOARD: ApiScrumBoard = {
   members: [],
   access: 'member',
   task_index: [],
+  connector_ready: false,
+  import_window_open: true,
+  has_imported_stories: false,
 };
 const PROJECT: ApiProject = {
   id: 'p1',

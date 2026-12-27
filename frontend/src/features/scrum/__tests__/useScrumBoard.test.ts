@@ -335,8 +335,8 @@ describe('useScrumBoard', () => {
   });
 
   it('ignores a stale load that resolves after a newer one', async () => {
-    const slow = makeBoard({ project: { id: 'p1', name: 'STALE', estimate_scale: 'fibonacci' } });
-    const fresh = makeBoard({ project: { id: 'p1', name: 'FRESH', estimate_scale: 'fibonacci' } });
+    const slow = makeBoard({ project: { id: 'p1', name: 'STALE', estimate_scale: 'fibonacci', progress_unit: 'points' } });
+    const fresh = makeBoard({ project: { id: 'p1', name: 'FRESH', estimate_scale: 'fibonacci', progress_unit: 'points' } });
     let resolveSlow: (b: ApiScrumBoard) => void = () => {};
     vi.mocked(api.getScrumBoard)
       .mockReturnValueOnce(new Promise((res) => { resolveSlow = res; }))
@@ -487,7 +487,7 @@ describe('useScrumBoard dependencies', () => {
 
     act(() => { void result.current.moveTask('b', 'done'); });
     // Before the server answers, GT-2's copy of GT-1 already says Done…
-    expect(task('a').depends_on![0].status).toBe('done');
+    expect(task('a').depends_on[0].status).toBe('done');
     expect(isBlocked(task('a'))).toBe(false);
     // …so GT-2 goes through at once.
     act(() => { void result.current.moveTask('a', 'in_progress'); });
@@ -498,8 +498,8 @@ describe('useScrumBoard dependencies', () => {
     await act(async () => {
       resolveMove(makeTask({ id: 'b', key: 'GT-1', status: 'done' }));
     });
-    expect(task('b').blocks!.map((r) => r.id)).toEqual(['a']);
-    expect(task('a').depends_on![0].status).toBe('done');
+    expect(task('b').blocks.map((r) => r.id)).toEqual(['a']);
+    expect(task('a').depends_on[0].status).toBe('done');
     expect(api.getScrumBoard).toHaveBeenCalledTimes(1);   // patched, never refetched
   });
 
@@ -510,7 +510,7 @@ describe('useScrumBoard dependencies', () => {
 
     await act(async () => { await result.current.moveTask('b', 'done'); });
     expect(task('b').status).toBe('in_progress');
-    expect(task('a').depends_on![0].status).toBe('in_progress');
+    expect(task('a').depends_on[0].status).toBe('in_progress');
     expect(isBlocked(task('a'))).toBe(true);
   });
 
@@ -540,7 +540,7 @@ describe('useScrumBoard dependencies', () => {
 
     await act(async () => { await result.current.updateTask('a', { title: 'x' }); });
     expect(task('a').title).toBe('x');
-    expect(task('a').depends_on!.map((r) => r.id)).toEqual(['b']);
+    expect(task('a').depends_on.map((r) => r.id)).toEqual(['b']);
     expect(task('a').comment_count).toBe(3);
     expect(task('a').moved_by_name).toBe('Tony Wu');
     expect(isBlocked(task('a'))).toBe(true);
@@ -581,8 +581,8 @@ describe('useScrumBoard dependencies', () => {
 describe('useScrumBoard hours rule', () => {
   const TASK_NEEDS_HOURS = 'Add an estimate in hours before moving this task';
   /** One sprint story with t1 in To do: no hours unless given, on a board in `unit`. */
-  const board = (unit: 'points' | 'hours' | undefined, hours: number | null = null) => makeBoard({
-    project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci', ...(unit ? { progress_unit: unit } : {}) },
+  const board = (unit: 'points' | 'hours', hours: number | null = null) => makeBoard({
+    project: { id: 'p1', name: 'GrepThink', estimate_scale: 'fibonacci', progress_unit: unit },
     stories: [makeStory({ tasks: [makeTask({ id: 't1', key: 'GT-1', status: 'todo', estimate_hours: hours })] })],
   });
   const renderBoard = async () => {
@@ -615,8 +615,8 @@ describe('useScrumBoard hours rule', () => {
     expect(api.moveScrumTask).toHaveBeenCalledWith('t1', 'in_progress');
   });
 
-  it.each(['points', undefined] as const)('moves an unestimated task on a %s board', async (unit) => {
-    vi.mocked(api.getScrumBoard).mockResolvedValue(board(unit));
+  it('moves an unestimated task on a points board', async () => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board('points'));
     vi.mocked(api.moveScrumTask).mockResolvedValue(makeTask({ id: 't1', status: 'done' }));
     const { result, task } = await renderBoard();
 

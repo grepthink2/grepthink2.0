@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ApiScrumTask } from '@/lib/api';
 import BacklogRow from '../components/BacklogRow';
 import TagBadge from '../components/TagBadge';
 import StoryCard from '../components/StoryCard';
@@ -173,13 +172,6 @@ describe('TaskCard', () => {
     expect(screen.queryByRole('img', { name: 'No points yet' })).toBeNull();
   });
 
-  it('renders without a chip for a task row from an older backend (no estimate_hours key)', () => {
-    const legacy = { ...makeTask(), estimate_hours: undefined } as unknown as ApiScrumTask;
-    const { container } = render(<TaskCard task={legacy} members={members} />);
-    expect(screen.getByText('Task')).toBeInTheDocument();
-    expect(container.querySelector('.gt-estimate')).toBeNull();
-  });
-
   it('on an hours board, shows a task without hours the dashed "– h" chip and no dashed points chip', () => {
     render(<TaskCard task={makeTask({ points: null })} members={members} onOpen={vi.fn()} progressUnit="hours" />);
     expect(screen.getByRole('img', { name: 'No hours estimate' })).toBeInTheDocument();
@@ -222,12 +214,6 @@ describe('TaskCard', () => {
     const { rerender } = render(<TaskCard task={makeTask({ depends_on: done })} members={members} />);
     expect(screen.queryByText('Blocked')).toBeNull();
     rerender(<TaskCard task={makeTask({ status: 'in_progress', depends_on: unfinished })} members={members} />);
-    expect(screen.queryByText('Blocked')).toBeNull();
-  });
-
-  it('renders a task from an older backend (no dependency lists) with no chip', () => {
-    render(<TaskCard task={{ ...makeTask(), depends_on: undefined, blocks: undefined }} members={members} />);
-    expect(screen.getByText('Task')).toBeInTheDocument();
     expect(screen.queryByText('Blocked')).toBeNull();
   });
 });

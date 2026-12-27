@@ -53,8 +53,8 @@ export function applyOptimisticMove(
  * those stay as the board had them. A move response's `moved_by_name` wins (it is resolved).
  *
  * The name is the one field the server may know less about than we do: a response without
- * `moved_by_name` (an older backend, a no-op move, any field edit) would otherwise blank the name the
- * board shows, and the card would flip to "Unknown" a beat after the drop.
+ * `moved_by_name` (any field edit, or a no-op move of a task with no mover on record) would otherwise
+ * blank the name the board shows, and the card would flip to "Unknown" a beat after the drop.
  */
 export function mergeTaskResponse(boardTask: ApiScrumTask, response: ApiScrumTask): ApiScrumTask {
   return {
@@ -86,8 +86,8 @@ export function syncRefStatus(
   taskId: string,
   status: BoardStatus,
 ): ApiScrumStory[] {
-  const sync = (refs: ApiTaskRef[] | undefined) =>
-    refs?.some((r) => r.id === taskId && r.status !== status)
+  const sync = (refs: ApiTaskRef[]) =>
+    refs.some((r) => r.id === taskId && r.status !== status)
       ? refs.map((r) => (r.id === taskId ? { ...r, status } : r))
       : refs;
   return stories.map((s) => {

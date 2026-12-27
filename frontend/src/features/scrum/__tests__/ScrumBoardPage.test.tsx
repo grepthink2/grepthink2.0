@@ -187,7 +187,7 @@ describe('ScrumBoardPage board view', () => {
     expect(head).toHaveTextContent(/^5h$/);
   });
 
-  it('renders the points labels for a board from an older backend (no progress unit)', async () => {
+  it('renders the points labels for a board that counts points', async () => {
     vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture({
       stories: [makeStory({ id: 's1', key: 'US-1', title: 'Login flow', points: 8, tasks: [
         makeTask({ id: 'b', key: 'T-2', title: 'Wire session', status: 'done', estimate_hours: 5, points: 3 }),
@@ -656,7 +656,6 @@ describe('ScrumBoardPage move-in notice', () => {
     ['the window has closed', { ...INVITED, import_window_open: false }],
     ['the team has already imported', { ...INVITED, has_imported_stories: true }],
     ['the viewer is staff', { ...INVITED, access: 'staff' }],
-    ['the backend is older than this client', {}],
   ])('stays away when %s', async (_why, over) => {
     vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture(over));
     renderAt();
@@ -858,17 +857,6 @@ describe('ScrumBoardPage burnup unit', () => {
     renderAt();
     await userEvent.click(await screen.findByRole('button', { name: 'Sprint: Sprint 1' }));
     expect(screen.getByRole('menuitemradio', { name: /^Sprint 1/ })).toHaveTextContent('3/5 tasks · 12/20 h');
-  });
-
-  it('draws in points with no toggle for a board from an older backend (no unit)', async () => {
-    vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture({
-      burnup: { sprint: series([8, 8], [0, 3]), cumulative: series([], []) },
-    }));
-    const { container } = renderAt('/app/projects/p1/board?view=burnup');
-    await screen.findByText('Cumulative burnup');
-    expect(sprintStat(container)).toHaveTextContent(/^3\/8 pts$/);
-    expect(screen.queryByRole('radiogroup', { name: 'Burnup unit' })).toBeNull();
-    expect(screen.queryByText(new RegExp(`^${NUDGE}`))).toBeNull();
   });
 
   it('shows no points note on an hours board, whose burnup is in hours by default', async () => {
