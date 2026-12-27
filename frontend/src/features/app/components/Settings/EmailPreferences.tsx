@@ -111,7 +111,7 @@ const ALL_COMING_SOON =
  */
 function comingSoonNote(preferences: ApiEmailPreference[] | null): string | null {
   if (!preferences) return ALL_COMING_SOON;
-  const waiting = preferences.filter((p) => p.sending !== true);
+  const waiting = preferences.filter((p) => !p.sending);
   if (waiting.length === 0) return null;
   if (waiting.length === preferences.length) return ALL_COMING_SOON;
   const labels = waiting.map((p) => p.label).join(' and ');

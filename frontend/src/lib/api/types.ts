@@ -984,8 +984,8 @@ export interface ApiEmailPreference {
   label: string;
   description: string;
   enabled: boolean;
-  /** Whether GrepThink sends this category's emails yet (its backend setting is on). Missing from older backends. */
-  sending?: boolean;
+  /** Whether GrepThink sends this category's emails yet (its backend setting is on). */
+  sending: boolean;
 }
 
 /**
