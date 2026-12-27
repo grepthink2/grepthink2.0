@@ -400,40 +400,38 @@ const MyClasses: React.FC = () => {
                 )}
             </div>
 
-            <div className="my-classes-list-scroll">
-                {schoolSections && filteredClasses.length > 0 ? (
-                    schoolSections.map((section) => (
-                        <section key={section.key} className="my-classes-school">
-                            <h2 className="my-classes-school__heading">{section.name}</h2>
-                            <div className="my-classes-list">{section.classes.map(renderCard)}</div>
-                        </section>
-                    ))
-                ) : (
-                    <div className="my-classes-list">
-                        {visibleClasses.length === 0 ? (
-                            <div className="my-classes-empty">
-                                <p>You are not in any classes yet.</p>
-                                {canCreateClasses ? (
-                                    <p>Use &quot;Create Class&quot; above or in the sidebar to add one.</p>
-                                ) : (
-                                    <p>Use &quot;Join Class&quot; above or in the sidebar to join with a course code.</p>
-                                )}
-                            </div>
-                        ) : filteredClasses.length === 0 ? (
-                            <div className="my-classes-empty">
-                                <p>No {FILTER_LABELS[courseFilter].toLowerCase()} courses match this filter.</p>
-                                {canCreateClasses ? (
-                                    <p>Try another filter or create a new class.</p>
-                                ) : (
-                                    <p>Try another filter or join a class.</p>
-                                )}
-                            </div>
-                        ) : (
-                            filteredClasses.map(renderCard)
-                        )}
-                    </div>
-                )}
-            </div>
+            {schoolSections && filteredClasses.length > 0 ? (
+                schoolSections.map((section) => (
+                    <section key={section.key} className="my-classes-school">
+                        <h2 className="my-classes-school__heading">{section.name}</h2>
+                        <div className="my-classes-list">{section.classes.map(renderCard)}</div>
+                    </section>
+                ))
+            ) : (
+                <div className="my-classes-list">
+                    {visibleClasses.length === 0 ? (
+                        <div className="my-classes-empty">
+                            <p>You are not in any classes yet.</p>
+                            {canCreateClasses ? (
+                                <p>Use &quot;Create Class&quot; above or in the sidebar to add one.</p>
+                            ) : (
+                                <p>Use &quot;Join Class&quot; above or in the sidebar to join with a course code.</p>
+                            )}
+                        </div>
+                    ) : filteredClasses.length === 0 ? (
+                        <div className="my-classes-empty">
+                            <p>No {FILTER_LABELS[courseFilter].toLowerCase()} courses match this filter.</p>
+                            {canCreateClasses ? (
+                                <p>Try another filter or create a new class.</p>
+                            ) : (
+                                <p>Try another filter or join a class.</p>
+                            )}
+                        </div>
+                    ) : (
+                        filteredClasses.map(renderCard)
+                    )}
+                </div>
+            )}
 
             {canCreateClasses && (
                 <CreateClassModal isOpen={isCreateClassOpen} onClose={() => setIsCreateClassOpen(false)} />

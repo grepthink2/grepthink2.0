@@ -16,7 +16,21 @@ describe("the browser's own page bar", () => {
   });
 });
 
+// Every stylesheet but index.css, which holds the one style. Without comments, which may name a property.
+const sheets = Object.entries(
+  import.meta.glob<string>('/src/**/*.{scss,css}', { query: '?raw', import: 'default', eager: true }),
+)
+  .filter(([path]) => path !== '/src/index.css')
+  .map(([path, css]) => [path.split('/').pop()!, css.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')] as const);
+
 describe('scrollers inside a page', () => {
+  it('take that style everywhere: a stylesheet may only hide a bar, and only these do', () => {
+    expect(sheets.length).toBeGreaterThan(100);
+    expect(sheets.filter(([, css]) => /scrollbar-color|::-webkit-scrollbar-/.test(css)).map(([name]) => name)).toEqual([]);
+    const widths = sheets.flatMap(([name, css]) => [...css.matchAll(/scrollbar-width:\s*([^;]+)/g)].map((m) => `${name} ${m[1]}`));
+    expect(widths.sort()).toEqual(['RosterList.scss none', 'Sidebar.scss none', 'scheduleAgenda.scss none', 'search.scss none']);
+  });
+
   it("are thin, in the theme's colours, and leave forced colours to the browser", () => {
     const plain = 'screen and (forced-colors: none)';
     expect(value('*', 'scrollbar-width', plain)).toBe('thin');

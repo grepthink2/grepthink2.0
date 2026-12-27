@@ -7,15 +7,11 @@
 
 // Match Browse Projects / ProjectGrid card system (ProjectGrid.scss)
 $my-classes-banner-min-height: 120px;
-$my-classes-app-header-height: 64px;
 
 .my-classes {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  height: calc(100vh - #{$my-classes-app-header-height});
-  max-height: calc(100vh - #{$my-classes-app-header-height});
-  overflow: hidden;
   padding: 0 $spacing-md $spacing-md;
   max-width: 1200px;
   margin: 0;
@@ -36,7 +32,11 @@ $my-classes-app-header-height: 64px;
   margin: 0 $spacing-lg $spacing-md;
 }
 
+// Stays under the app's header while the classes scroll beneath it.
 .my-classes-toolbar {
+  position: sticky;
+  top: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px));
+  z-index: 2;
   flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
@@ -89,13 +89,6 @@ $my-classes-app-header-height: 64px;
     color: var(--gt-primary-hover);
     border-color: var(--gt-primary-hover);
   }
-}
-
-.my-classes-list-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 .my-classes-list {
