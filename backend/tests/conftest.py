@@ -45,12 +45,12 @@ os.environ["TSR_TEXT_CHECKS"] = ""
 # test would otherwise read their tables. Their own tests turn them on (tests/test_outbox_*).
 os.environ["EMAIL_DEADLINE_REMINDERS"] = ""
 os.environ["EMAIL_MESSAGE_DIGESTS"] = ""
-# Discord stays off, as it ships, whatever the .env says: no application and no reminder posts.
-# Its own tests set these on `settings` (tests/test_discord_*).
+# Team chat stays off, as it ships, whatever the .env says: no application and no reminder posts.
+# Its own tests set these on `settings` (tests/test_chat_*).
 os.environ["DISCORD_CLIENT_ID"] = ""
 os.environ["DISCORD_CLIENT_SECRET"] = ""
-os.environ["DISCORD_STATE_SECRET"] = ""
-os.environ["DISCORD_REMINDERS"] = ""
+os.environ["CHAT_STATE_SECRET"] = ""
+os.environ["CHAT_REMINDERS"] = ""
 
 import jwt  # noqa: E402
 import pytest  # noqa: E402

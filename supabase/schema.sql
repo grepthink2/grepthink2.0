@@ -1704,6 +1704,53 @@ CREATE TABLE IF NOT EXISTS "public"."calendar_feeds" (
 ALTER TABLE "public"."calendar_feeds" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."chat_connections" (
+    "project_id" "uuid" NOT NULL,
+    "workspace_id" "text" NOT NULL,
+    "channel_id" "text" NOT NULL,
+    "webhook_id" "text",
+    "webhook_secret" "text" NOT NULL,
+    "connected_by" "uuid",
+    "remind_ta_meetings" boolean DEFAULT true NOT NULL,
+    "remind_team_meetings" boolean DEFAULT true NOT NULL,
+    "remind_final_review" boolean DEFAULT true NOT NULL,
+    "remind_deadlines" boolean DEFAULT true NOT NULL,
+    "remind_sprints" boolean DEFAULT true NOT NULL,
+    "state" "text" DEFAULT 'active'::"text" NOT NULL,
+    "broken_at" timestamp with time zone,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "provider" "text" NOT NULL,
+    CONSTRAINT "chat_connections_provider_valid" CHECK (("provider" = ANY (ARRAY['discord'::"text", 'slack'::"text"]))),
+    CONSTRAINT "chat_connections_state_valid" CHECK (("state" = ANY (ARRAY['active'::"text", 'broken'::"text"])))
+);
+
+
+ALTER TABLE "public"."chat_connections" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."chat_posts" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "project_id" "uuid" NOT NULL,
+    "kind" "text" NOT NULL,
+    "dedupe_key" "text" NOT NULL,
+    "payload" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "due_at" timestamp with time zone NOT NULL,
+    "expires_at" timestamp with time zone NOT NULL,
+    "status" "text" DEFAULT 'pending'::"text" NOT NULL,
+    "locked_until" timestamp with time zone,
+    "attempts" integer DEFAULT 0 NOT NULL,
+    "last_error" "text",
+    "sent_at" timestamp with time zone,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "provider" "text" NOT NULL,
+    CONSTRAINT "chat_posts_kind_valid" CHECK (("kind" = ANY (ARRAY['ta_meeting'::"text", 'meeting'::"text", 'final_review'::"text", 'deadline'::"text", 'sprint'::"text"]))),
+    CONSTRAINT "chat_posts_status_valid" CHECK (("status" = ANY (ARRAY['pending'::"text", 'sending'::"text", 'sent'::"text", 'skipped'::"text", 'failed'::"text"])))
+);
+
+
+ALTER TABLE "public"."chat_posts" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."class_enrollments" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "class_id" "uuid" NOT NULL,
@@ -1817,50 +1864,6 @@ ALTER TABLE ONLY "public"."conversations" REPLICA IDENTITY FULL;
 
 
 ALTER TABLE "public"."conversations" OWNER TO "postgres";
-
-
-CREATE TABLE IF NOT EXISTS "public"."discord_connections" (
-    "project_id" "uuid" NOT NULL,
-    "guild_id" "text" NOT NULL,
-    "channel_id" "text" NOT NULL,
-    "webhook_id" "text" NOT NULL,
-    "webhook_token" "text" NOT NULL,
-    "connected_by" "uuid",
-    "remind_ta_meetings" boolean DEFAULT true NOT NULL,
-    "remind_team_meetings" boolean DEFAULT true NOT NULL,
-    "remind_final_review" boolean DEFAULT true NOT NULL,
-    "remind_deadlines" boolean DEFAULT true NOT NULL,
-    "remind_sprints" boolean DEFAULT true NOT NULL,
-    "state" "text" DEFAULT 'active'::"text" NOT NULL,
-    "broken_at" timestamp with time zone,
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "discord_connections_state_valid" CHECK (("state" = ANY (ARRAY['active'::"text", 'broken'::"text"])))
-);
-
-
-ALTER TABLE "public"."discord_connections" OWNER TO "postgres";
-
-
-CREATE TABLE IF NOT EXISTS "public"."discord_posts" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "project_id" "uuid" NOT NULL,
-    "kind" "text" NOT NULL,
-    "dedupe_key" "text" NOT NULL,
-    "payload" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
-    "due_at" timestamp with time zone NOT NULL,
-    "expires_at" timestamp with time zone NOT NULL,
-    "status" "text" DEFAULT 'pending'::"text" NOT NULL,
-    "locked_until" timestamp with time zone,
-    "attempts" integer DEFAULT 0 NOT NULL,
-    "last_error" "text",
-    "sent_at" timestamp with time zone,
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "discord_posts_kind_valid" CHECK (("kind" = ANY (ARRAY['ta_meeting'::"text", 'meeting'::"text", 'final_review'::"text", 'deadline'::"text", 'sprint'::"text"]))),
-    CONSTRAINT "discord_posts_status_valid" CHECK (("status" = ANY (ARRAY['pending'::"text", 'sending'::"text", 'sent'::"text", 'skipped'::"text", 'failed'::"text"])))
-);
-
-
-ALTER TABLE "public"."discord_posts" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."edu_email_verifications" (
@@ -2617,6 +2620,26 @@ ALTER TABLE ONLY "public"."calendar_feeds"
 
 
 
+ALTER TABLE ONLY "public"."chat_connections"
+    ADD CONSTRAINT "chat_connections_channel_key" UNIQUE ("provider", "workspace_id", "channel_id");
+
+
+
+ALTER TABLE ONLY "public"."chat_connections"
+    ADD CONSTRAINT "chat_connections_pkey" PRIMARY KEY ("project_id", "provider");
+
+
+
+ALTER TABLE ONLY "public"."chat_posts"
+    ADD CONSTRAINT "chat_posts_dedupe_key_key" UNIQUE ("provider", "dedupe_key");
+
+
+
+ALTER TABLE ONLY "public"."chat_posts"
+    ADD CONSTRAINT "chat_posts_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."class_enrollments"
     ADD CONSTRAINT "class_enrollments_class_id_user_id_key" UNIQUE ("class_id", "user_id");
 
@@ -2654,26 +2677,6 @@ ALTER TABLE ONLY "public"."conversations"
 
 ALTER TABLE ONLY "public"."conversations"
     ADD CONSTRAINT "conversations_unique_pair" UNIQUE ("user_a", "user_b");
-
-
-
-ALTER TABLE ONLY "public"."discord_connections"
-    ADD CONSTRAINT "discord_connections_channel_id_key" UNIQUE ("channel_id");
-
-
-
-ALTER TABLE ONLY "public"."discord_connections"
-    ADD CONSTRAINT "discord_connections_pkey" PRIMARY KEY ("project_id");
-
-
-
-ALTER TABLE ONLY "public"."discord_posts"
-    ADD CONSTRAINT "discord_posts_dedupe_key_key" UNIQUE ("dedupe_key");
-
-
-
-ALTER TABLE ONLY "public"."discord_posts"
-    ADD CONSTRAINT "discord_posts_pkey" PRIMARY KEY ("id");
 
 
 
@@ -2992,6 +2995,14 @@ CREATE INDEX "attendance_user_idx" ON "public"."attendance" USING "btree" ("user
 
 
 
+CREATE INDEX "chat_posts_connection_idx" ON "public"."chat_posts" USING "btree" ("project_id", "provider");
+
+
+
+CREATE INDEX "chat_posts_due_idx" ON "public"."chat_posts" USING "btree" ("due_at") WHERE ("status" = ANY (ARRAY['pending'::"text", 'sending'::"text"]));
+
+
+
 CREATE INDEX "class_enrollments_class_id_idx" ON "public"."class_enrollments" USING "btree" ("class_id");
 
 
@@ -3033,14 +3044,6 @@ CREATE INDEX "conversations_user_a_idx" ON "public"."conversations" USING "btree
 
 
 CREATE INDEX "conversations_user_b_idx" ON "public"."conversations" USING "btree" ("user_b");
-
-
-
-CREATE INDEX "discord_posts_due_idx" ON "public"."discord_posts" USING "btree" ("due_at") WHERE ("status" = ANY (ARRAY['pending'::"text", 'sending'::"text"]));
-
-
-
-CREATE INDEX "discord_posts_project_id_idx" ON "public"."discord_posts" USING "btree" ("project_id");
 
 
 
@@ -3540,6 +3543,21 @@ ALTER TABLE ONLY "public"."calendar_feeds"
 
 
 
+ALTER TABLE ONLY "public"."chat_connections"
+    ADD CONSTRAINT "chat_connections_connected_by_fkey" FOREIGN KEY ("connected_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."chat_connections"
+    ADD CONSTRAINT "chat_connections_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."chat_posts"
+    ADD CONSTRAINT "chat_posts_connection_fkey" FOREIGN KEY ("project_id", "provider") REFERENCES "public"."chat_connections"("project_id", "provider") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."class_enrollments"
     ADD CONSTRAINT "class_enrollments_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "public"."classes"("id") ON DELETE CASCADE;
 
@@ -3602,21 +3620,6 @@ ALTER TABLE ONLY "public"."conversations"
 
 ALTER TABLE ONLY "public"."conversations"
     ADD CONSTRAINT "conversations_user_b_fkey" FOREIGN KEY ("user_b") REFERENCES "public"."profiles"("id");
-
-
-
-ALTER TABLE ONLY "public"."discord_connections"
-    ADD CONSTRAINT "discord_connections_connected_by_fkey" FOREIGN KEY ("connected_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
-
-
-
-ALTER TABLE ONLY "public"."discord_connections"
-    ADD CONSTRAINT "discord_connections_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE CASCADE;
-
-
-
-ALTER TABLE ONLY "public"."discord_posts"
-    ADD CONSTRAINT "discord_posts_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "public"."discord_connections"("project_id") ON DELETE CASCADE;
 
 
 
@@ -4128,6 +4131,12 @@ ALTER TABLE "public"."attendance" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."calendar_feeds" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."chat_connections" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."chat_posts" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."class_enrollments" ENABLE ROW LEVEL SECURITY;
 
 
@@ -4162,12 +4171,6 @@ CREATE POLICY "conversations_select_participant" ON "public"."conversations" FOR
    FROM "public"."conversation_participants" "cp"
   WHERE (("cp"."conversation_id" = "conversations"."id") AND ("cp"."user_id" = ( SELECT "auth"."uid"() AS "uid"))))));
 
-
-
-ALTER TABLE "public"."discord_connections" ENABLE ROW LEVEL SECURITY;
-
-
-ALTER TABLE "public"."discord_posts" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."edu_email_verifications" ENABLE ROW LEVEL SECURITY;
@@ -4549,6 +4552,14 @@ GRANT ALL ON TABLE "public"."calendar_feeds" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."chat_connections" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."chat_posts" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."class_enrollments" TO "service_role";
 
 
@@ -4572,14 +4583,6 @@ GRANT ALL ON TABLE "public"."conversation_reads" TO "service_role";
 
 GRANT ALL ON TABLE "public"."conversations" TO "service_role";
 GRANT SELECT ON TABLE "public"."conversations" TO "authenticated";
-
-
-
-GRANT ALL ON TABLE "public"."discord_connections" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."discord_posts" TO "service_role";
 
 
 

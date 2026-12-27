@@ -272,15 +272,15 @@ def dispatch_tick(*, budget_seconds: float) -> dict[str, int | bool]:
     docstring) stops the run (``paused``). Never raises for a single row; a claim that fails is
     raised.
 
-    Before any of that, Discord's reminder steps run (``app.discord.tick``), inside a short budget
+    Before any of that, team chat's reminder steps run (``app.chat.tick``), inside a short budget
     of their own. They do not depend on the outbox, and their failure is logged and stops nothing
     here.
 
     Returns:
         Counts: ``expanded`` (what the producers queued: invite jobs turned into rows, and the
         reminder and digest rows), ``claimed``, ``sent``, ``retried``, ``failed``, ``skipped``
-        (rows), the flag ``paused``, and Discord's ``discord_planned`` (reminders queued) and
-        ``discord_posted`` (messages posted).
+        (rows), the flag ``paused``, and team chat's ``chat_planned`` (reminders queued) and
+        ``chat_posted`` (messages posted).
     """
     deadline = _monotonic() + budget_seconds
     counts: dict[str, int | bool] = {
@@ -291,11 +291,11 @@ def dispatch_tick(*, budget_seconds: float) -> dict[str, int | bool]:
         "failed": 0,
         "skipped": 0,
         "paused": False,
-        "discord_planned": 0,
-        "discord_posted": 0,
+        "chat_planned": 0,
+        "chat_posted": 0,
     }
     client = get_client()
-    counts.update(_discord_steps(client, deadline))
+    counts.update(_chat_steps(client, deadline))
 
     for producer in _producers():
         try:
@@ -334,21 +334,21 @@ def dispatch_tick(*, budget_seconds: float) -> dict[str, int | bool]:
     return counts
 
 
-def _discord_steps(client, deadline: float) -> dict[str, int]:
-    """Discord's reminder steps of a tick (``app.discord.tick.run``): what they queued and posted.
+def _chat_steps(client, deadline: float) -> dict[str, int]:
+    """Team chat's reminder steps of a tick (``app.chat.tick.run``): what they queued and posted.
     Whatever goes wrong in them is logged here, with no row's data, and the tick goes on."""
     # Imported here, not at the top: it imports this module.
-    from app.discord import tick as discord_tick
+    from app.chat import tick as chat_tick
 
     try:
-        return discord_tick.run(client, deadline)
+        return chat_tick.run(client, deadline)
     except DatabaseUnavailableError as err:
         logger.warning(
-            "discord: reminder steps skipped, the database is unavailable | pg_code=%s",
+            "chat: reminder steps skipped, the database is unavailable | pg_code=%s",
             err.pg_code,
         )
     except Exception:
-        logger.exception("discord: reminder steps failed")
+        logger.exception("chat: reminder steps failed")
     return {}
 
 

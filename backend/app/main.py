@@ -24,12 +24,12 @@ from app.assignments.url import team_router as team_tsrs_router
 from app.attendance.url import router as attendance_router
 from app.auth.url import router as auth_router
 from app.calendar_feed.url import router as calendar_feed_router
+from app.chat.url import router as chat_router
 from app.classes.url import router as classes_router
 from app.config import settings
 from app.contact.url import router as contact_router
 from app.core.errors import install_exception_handlers
 from app.core.sentry import SentryFlushMiddleware, TracedFastAPI, init_sentry
-from app.discord.url import router as discord_router
 from app.documents.url import router as documents_router
 from app.health.url import router as health_router
 from app.institutions.url import router as institutions_router
@@ -148,7 +148,7 @@ for router in (
     schedule_router,
     office_hours_router,
     calendar_feed_router,
-    discord_router,
+    chat_router,
     search_router,
     mcp_router,
 ):

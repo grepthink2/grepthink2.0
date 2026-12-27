@@ -26,9 +26,9 @@ vi.mock('@/lib/classContext', () => ({
   useClassRole: () => 'student',
 }));
 vi.mock('@features/messages/components/MessageButton', () => ({ MessageButton: () => null }));
-// The Discord card is a lazy chunk with its own requests: a stand-in says whether the page asks for it.
-vi.mock('@features/discord/DiscordCard', () => ({
-  default: ({ projectId }: { projectId: string }) => <div data-testid="discord-card">{projectId}</div>,
+// The chat card is a lazy chunk with its own requests: a stand-in says whether the page asks for it.
+vi.mock('@features/chat/ChatCard', () => ({
+  default: ({ projectId }: { projectId: string }) => <div data-testid="chat-card">{projectId}</div>,
 }));
 
 import ProjectView from '../ProjectView';
@@ -490,13 +490,13 @@ describe('ProjectView — the team meetings card', () => {
   });
 });
 
-describe('ProjectView — the Discord card', () => {
+describe('ProjectView — the chat card', () => {
   const me = { user_id: 'creator', project_role: 'member', joined_at: '2026-10-01' } as ApiProjectMember;
 
   it('is loaded for a member of the team, below the team meetings card', async () => {
     renderView({ projectMembers: [teammate, me], userRoleOnProject: 'member' });
 
-    const card = await screen.findByTestId('discord-card');
+    const card = await screen.findByTestId('chat-card');
     expect(card).toHaveTextContent('p1');
     expect(card.closest('.project-view__aside')).not.toBeNull();
   });
@@ -504,7 +504,7 @@ describe('ProjectView — the Discord card', () => {
   it('is loaded for a member whose role is not set', async () => {
     renderView({ projectMembers: [{ ...me, project_role: '' }], userRoleOnProject: null });
 
-    expect(await screen.findByTestId('discord-card')).toBeInTheDocument();
+    expect(await screen.findByTestId('chat-card')).toBeInTheDocument();
   });
 
   it('is not rendered for someone who is not on the team', async () => {
@@ -512,13 +512,13 @@ describe('ProjectView — the Discord card', () => {
 
     // The page has settled once the delete button of an abandoned project would have shown or not.
     await act(async () => {});
-    expect(screen.queryByTestId('discord-card')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('chat-card')).not.toBeInTheDocument();
   });
 
   it('is not rendered without a project (the Create Project preview)', async () => {
     renderView({ projectId: undefined, project: null, projectMembers: [me] });
 
     await act(async () => {});
-    expect(screen.queryByTestId('discord-card')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('chat-card')).not.toBeInTheDocument();
   });
 });

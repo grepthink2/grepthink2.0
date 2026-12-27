@@ -109,8 +109,8 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
 - **Sentry scrubs by name and by shape.** With `SENTRY_DSN` set, `app/core/sentry.py` filters,
   in error events and in trace spans alike, the values of env vars whose names look like
   credentials (`KEY`, `SECRET`, `TOKEN`, `PASSWORD`, ...) and anything shaped like an email, IP
-  address, JWT or provider token, the token in a calendar feed's path and the token in a Discord
-  webhook's address. Name new credentials that way, and keep names, grades and
+  address, JWT or provider token, the token in a calendar feed's path and a chat service's webhook
+  address (`app.chat.providers.redact`). Name new credentials that way, and keep names, grades and
   review text out of exception and log messages, and out of span names: nothing can recognise
   those.
 - **Traces are opt-in and delivered before the response completes.** `SENTRY_TRACES_SAMPLE_RATE`
@@ -122,13 +122,13 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   sits on the auth routes, contact, the issue form, `GET /api/institutions`, message sending, the
   `/api/email` dispatch, webhook and unsubscribe routes, the scrum board's PR refresh and AI drafts,
   analytics, the search index, a document's save and finalize, a person's profile, the
-  calendar feed, the check of TSR answers, and starting or finishing a Discord install and its test
+  calendar feed, the check of TSR answers, and starting or finishing a chat install and its test
   message. The scrum board's, the search index's, the documents', the profile's, the TSR check's and
-  Discord's limits are per signed-in user
+  team chat's limits are per signed-in user
   (`key_func=_scrum_rate_key` in `app/scrum/views.py`, `_search_rate_key` in `app/search/views.py`,
   `_assignments_rate_key` in `app/assignments/views.py`,
   `_documents_rate_key` in `app/documents/views.py`, `_profiles_rate_key` in `app/profiles/views.py`,
-  `_discord_rate_key` in `app/discord/views.py`), and the calendar feed's
+  `_chat_rate_key` in `app/chat/views.py`), and the calendar feed's
   per link, by a hash of its token under one shared scope (`_feed_rate_key` in
   `app/calendar_feed/views.py`; slowapi's default scope is the path, which holds the token, and a
   key by the user the token names would let a forged token spend a classmate's bucket): on Vercel every request
@@ -162,13 +162,13 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   marks dropped, who keeps their enrollment) who have not submitted; a digest only lists
   conversations its reader still belongs to and has neither read nor hidden since their newest
   message (`last_message_at`, as the inbox counts); both re-check that when sent.
-- **The dispatch tick also runs Discord's reminders.** `dispatch_tick` calls `app.discord.tick.run`
+- **The dispatch tick also runs team chat's reminders.** `dispatch_tick` calls `app.chat.tick.run`
   first, before the email producers and inside its own `try`: it posts the reminders that are due to
   each team's channel (at most 10 messages), then plans the next ones from the schedule (5 minutes
   after the last run that got through every class), in at most 2 seconds in all, and its counts
-  (`discord_planned`, `discord_posted`) join the tick's answer. It does nothing while
-  `DISCORD_REMINDERS` is off or the Discord application is not set, and its failure never stops email.
-  Details: `docs/agents/discord.md`.
+  (`chat_planned`, `chat_posted`) join the tick's answer. It does nothing while no service is both
+  configured and named in `CHAT_REMINDERS`, and its failure never stops email. Details:
+  `docs/agents/chat.md`.
 - **Every email is rendered by `app.emails`.** `render_email(name, data, recipient_email=...)` returns
   the subject, the plain text and the HTML from a Jinja2 template pair in `app/emails/templates/`
   (`<name>.txt` holds the subject, the preheader, the footer's reason line and the text; `<name>.html`

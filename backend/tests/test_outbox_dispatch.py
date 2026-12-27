@@ -82,9 +82,9 @@ NO_COUNTS = {
     "failed": 0,
     "skipped": 0,
     "paused": False,
-    # Discord's reminder steps run first in every tick; they do nothing while Discord is off.
-    "discord_planned": 0,
-    "discord_posted": 0,
+    # Team chat's reminder steps run first in every tick; they do nothing while no service posts.
+    "chat_planned": 0,
+    "chat_posted": 0,
 }
 
 #: The transport refusing us rather than the email: every other row would fail the same way.
