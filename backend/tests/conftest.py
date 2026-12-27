@@ -23,6 +23,7 @@ import os
 import time
 from collections.abc import Callable
 from datetime import datetime
+from typing import Any
 
 # Set env vars BEFORE importing the app so app.config picks them up.
 os.environ.setdefault("SUPABASE_URL", "https://test.supabase.co")
@@ -62,32 +63,38 @@ TEST_SECRET = os.environ["SUPABASE_JWT_SECRET"]
 
 
 def make_token(
-    sub: str = "user-abc",
+    sub: str | None = "user-abc",
     *,
     expired: bool = False,
-    secret: str | None = None,
+    secret: Any = None,
     email: str | None = None,
-    client_id: str | None = None,
+    algorithm: str = "HS256",
+    kid: str | None = None,
 ) -> str:
-    """Mint an HS256 JWT that mimics Supabase's access token shape.
+    """Mint a JWT that mimics Supabase's access token shape, signed HS256 with the test secret.
 
     ``email`` is the verified address Supabase puts in every email or OAuth user's token;
-    pass it for the endpoints that read it (``/api/create-user``). ``client_id`` makes it a
-    connected app's token, the kind Supabase's OAuth server issues (``/mcp``).
+    pass it for the endpoints that read it (``/api/create-user``). ``sub=None`` leaves the
+    user out. ``algorithm`` and ``secret`` sign it another way: a private key for ES256,
+    ``""`` for an unsigned token. ``kid`` names the signing key in the header.
     """
     now = int(time.time())
     payload = {
-        "sub": sub,
         "iat": now - 60,
         "exp": (now - 120) if expired else (now + 3600),
         "aud": "authenticated",
         "role": "authenticated",
     }
+    if sub is not None:
+        payload["sub"] = sub
     if email is not None:
         payload["email"] = email
-    if client_id is not None:
-        payload["client_id"] = client_id
-    return jwt.encode(payload, secret or TEST_SECRET, algorithm="HS256")
+    return jwt.encode(
+        payload,
+        TEST_SECRET if secret is None else secret,
+        algorithm=algorithm,
+        headers={"kid": kid} if kid else None,
+    )
 
 
 def header_for(email: str | None = None, sub: str = "user-abc") -> dict[str, str]:
