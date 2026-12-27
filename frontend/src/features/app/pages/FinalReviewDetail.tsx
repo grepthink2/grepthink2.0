@@ -23,6 +23,12 @@ import './FinalReviewDetail.scss';
 /** Per-student draft of one scorer role's inputs (strings while typing). */
 type HomeDraft = { product: string; team: string; scrum: string; notes: string };
 type OverallDraft = { overall: string; notes: string };
+/** Every scorer role's drafts, by student. */
+type ScoreDrafts = {
+  home: Record<string, HomeDraft>;
+  review: Record<string, OverallDraft>;
+  instructor: Record<string, OverallDraft>;
+};
 
 /** One "Set all" column — the header input applies once, on demand. */
 type SetAllColumn = 'home-product' | 'home-team' | 'home-scrum' | 'review' | 'instructor';
@@ -57,9 +63,38 @@ const parseScore = (raw: string): number | null => {
   return Math.round(n * 10) / 10;
 };
 
-/** Whether a typed score is the saved one, once both are read the same way ("3.0" is 3). */
-const sameScore = (raw: string, saved: number | null | undefined): boolean =>
-  parseScore(raw) === parseScore(num(saved));
+/** The drafts of a review nobody has typed in yet. */
+const scoreDraftsOf = (d: ApiFinalReviewDetail): ScoreDrafts => {
+  const drafts: ScoreDrafts = { home: {}, review: {}, instructor: {} };
+  for (const { user_id: sid } of d.members) {
+    const row = (role: FinalReviewScoreRole) => d.scores.find((s) => s.role === role && s.student_id === sid);
+    const h = row('home');
+    drafts.home[sid] = { product: num(h?.product), team: num(h?.team), scrum: num(h?.scrum), notes: h?.notes ?? '' };
+    for (const role of ['review', 'instructor'] as const) {
+      drafts[role][sid] = { overall: num(row(role)?.overall), notes: row(role)?.notes ?? '' };
+    }
+  }
+  return drafts;
+};
+
+/** Whether two drafts of a field would be saved the same ("3.0" is 3). */
+const sameField = (field: string, a: string, b: string): boolean =>
+  field === 'notes' ? a.trim() === b.trim() : parseScore(a) === parseScore(b);
+
+const sameRow = (a: Record<string, string>, b: Record<string, string>): boolean =>
+  Object.keys(a).every((field) => sameField(field, a[field], b[field]));
+
+/** One role's fresh rows, with each field this person changed since the page loaded as they typed it. */
+const mergeRows = <T extends Record<string, string>>(
+  fresh: Record<string, T>, loaded: Record<string, T>, typed: Record<string, T>,
+): Record<string, T> =>
+  Object.fromEntries(Object.entries(fresh).map(([sid, row]) => {
+    const merged: Record<string, string> = { ...row };
+    for (const [field, text] of Object.entries(typed[sid] ?? {})) {
+      if (!sameField(field, text, loaded[sid][field])) merged[field] = text;
+    }
+    return [sid, merged as T];
+  }));
 
 /** The review with one role's saved entries in place; a cleared entry's row is gone, as on the server. */
 const withSavedEntries = (
@@ -175,33 +210,25 @@ const FinalReviewDetail: React.FC = () => {
    * something any render reads directly. */
   const columnUndoRef = useRef<Partial<Record<SetAllColumn, Record<string, string>>>>({});
 
+  /** Puts score drafts on the page. An older "Set all" can't be undone over them: its snapshot is of
+   * the scores before. */
+  const showScoreDrafts = useCallback((drafts: ScoreDrafts) => {
+    setHomeDraft(drafts.home);
+    setReviewDraft(drafts.review);
+    setInstrDraft(drafts.instructor);
+    setUndoColumn(null);
+    columnUndoRef.current = {};
+  }, []);
+
   /** Reseeds ONLY the score-side drafts from fresh server data. Split out
    * from seedDrafts so a partial save-all failure can refresh whichever
    * half actually landed without touching the other half's still-unsaved
    * draft/dirty flag (see handleSaveAll). */
   const seedScoreDrafts = useCallback((d: ApiFinalReviewDetail) => {
-    const byRole = (role: FinalReviewScoreRole, sid: string) =>
-      d.scores.find((s) => s.role === role && s.student_id === sid);
-
-    const home: Record<string, HomeDraft> = {};
-    const review: Record<string, OverallDraft> = {};
-    const instr: Record<string, OverallDraft> = {};
-    for (const m of d.members) {
-      const h = byRole('home', m.user_id);
-      const r = byRole('review', m.user_id);
-      const p = byRole('instructor', m.user_id);
-      home[m.user_id] = { product: num(h?.product), team: num(h?.team), scrum: num(h?.scrum), notes: h?.notes ?? '' };
-      review[m.user_id] = { overall: num(r?.overall), notes: r?.notes ?? '' };
-      instr[m.user_id] = { overall: num(p?.overall), notes: p?.notes ?? '' };
-    }
-    setHomeDraft(home);
-    setReviewDraft(review);
-    setInstrDraft(instr);
+    showScoreDrafts(scoreDraftsOf(d));
     setScoresDirty(false);
     setSetAllDraft({});
-    setUndoColumn(null);
-    columnUndoRef.current = {};
-  }, []);
+  }, [showScoreDrafts]);
 
   /** Reseeds ONLY the notes-side drafts from fresh server data (see
    * seedScoreDrafts above). */
@@ -240,18 +267,27 @@ const FinalReviewDetail: React.FC = () => {
     applyDetail(await api.getFinalReviewDetail(projectId));
   }, [projectId, applyDetail]);
 
-  /** Refetches after a save of the notes alone. While a score is being typed, the scores stay as they
-   * were loaded, on screen and in `detail`: a save compares the two, so newer saved scores under older
-   * typed ones would look like changes and be sent back. */
+  /** Puts a fresh read of the scores on the page, under the ones this person has typed. The worksheet
+   * stays as it was loaded, which is what its own save compares with. */
+  const mergeScores = (fresh: ApiFinalReviewDetail, loaded: ApiFinalReviewDetail): ScoreDrafts => {
+    const [now, before] = [scoreDraftsOf(fresh), scoreDraftsOf(loaded)];
+    const drafts: ScoreDrafts = {
+      home: mergeRows(now.home, before.home, homeDraft),
+      review: mergeRows(now.review, before.review, reviewDraft),
+      instructor: mergeRows(now.instructor, before.instructor, instrDraft),
+    };
+    setDetail((prev) => ({ ...fresh, notes: prev?.notes ?? null }));
+    showScoreDrafts(drafts);
+    return drafts;
+  };
+
+  /** Refetches after a save of the notes alone, keeping the scores being typed. */
   const loadNotes = async () => {
-    if (!projectId) return;
+    if (!detail || !projectId) return;
     const d = await api.getFinalReviewDetail(projectId);
-    if (scoresDirty || Object.values(setAllDraft).some((v) => v.trim())) {
-      setDetail((prev) => prev && { ...prev, notes: d.notes });
-      seedNoteDrafts(d);
-    } else {
-      applyDetail(d);
-    }
+    mergeScores(d, detail);
+    setDetail(d);
+    seedNoteDrafts(d);
   };
 
   useEffect(() => {
@@ -379,103 +415,102 @@ const FinalReviewDetail: React.FC = () => {
     return (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1);
   };
 
-  const savedRow = (role: FinalReviewScoreRole, sid: string) =>
-    detail?.scores.find((s) => s.role === role && s.student_id === sid);
+  const savedRow = (role: FinalReviewScoreRole, sid: string, d = detail) =>
+    d?.scores.find((s) => s.role === role && s.student_id === sid);
 
-  /** True when a student's role-defining score(s) are fully blanked, there's
-   * a saved score to clear, AND that role's note (the draft, which is
-   * seeded from the saved value unless the viewer has edited it) is
-   * non-empty. Clearing deletes the WHOLE backend row — including its
-   * `notes` column — so a clear that would silently drop a note is blocked
-   * instead of sent (see the docstring on the backend's
-   * save_final_review_scores). */
-  const clearBlockedByNote = (role: FinalReviewScoreRole, sid: string): boolean => {
-    const saved = savedRow(role, sid);
-    if (role === 'home') {
-      const d = homeDraft[sid];
-      if (!d) return false;
-      const filled = [d.product, d.team, d.scrum].filter((v) => v.trim() !== '').length;
-      const hadSavedScore = !!saved && (saved.product != null || saved.team != null || saved.scrum != null);
-      return filled === 0 && hadSavedScore && d.notes.trim() !== '';
+  /** What holds a scores save back: read from a review and its drafts, so that a save can check the
+   * scores it has just merged as well as the ones on screen. */
+  const checkScores = (d: ApiFinalReviewDetail, drafts: ScoreDrafts) => {
+    // The Meeting TA triple is all-or-nothing: a row with 1–2 of product/team/scrum filled marks its
+    // empty cells invalid at once.
+    const homeIncompleteMembers = new Set(
+      canEditHome
+        ? d.members
+            .filter(({ user_id: sid }) => {
+              const h = drafts.home[sid];
+              const filled = [h.product, h.team, h.scrum].filter((v) => v.trim() !== '').length;
+              return filled > 0 && filled < 3;
+            })
+            .map((m) => m.user_id)
+        : [],
+    );
+
+    const blank = (role: FinalReviewScoreRole, sid: string) =>
+      Object.entries(drafts[role][sid]).every(([field, v]) => field === 'notes' || !v.trim());
+    const hasNote = (role: FinalReviewScoreRole, sid: string) => drafts[role][sid].notes.trim() !== '';
+
+    // Clearing deletes the WHOLE backend row, its note included (see save_final_review_scores), so
+    // blanking a saved row that has a note is blocked instead of sent. Per editable role: an
+    // instructor can trigger this on the TAs' rows too, not only on their own noteRole.
+    const noteBlockedRoles = (sid: string): FinalReviewScoreRole[] =>
+      (['home', 'review', 'instructor'] as const).filter((role) => {
+        if (role === 'home' && !canEditHome) return false;
+        if (role === 'review' && !canEditReview) return false;
+        if (role === 'instructor' && !canEditInstructor) return false;
+        return !!savedRow(role, sid, d) && blank(role, sid) && hasNote(role, sid);
+      });
+    const noteBlockedCount = d.members.filter((m) => noteBlockedRoles(m.user_id).length > 0).length;
+
+    // The API keeps a note only beside a score, so a note alone holds the save back instead of being
+    // dropped by it. A saved score that was blanked is noteBlockedRoles' case.
+    const noteOnlyCount = d.members.filter(({ user_id: sid }) =>
+      noteRole && !savedRow(noteRole, sid, d) && blank(noteRole, sid) && hasNote(noteRole, sid)).length;
+
+    const blockReasons: string[] = [];
+    const incompleteHomeCount = homeIncompleteMembers.size;
+    if (incompleteHomeCount > 0) {
+      blockReasons.push(`${incompleteHomeCount} ${incompleteHomeCount === 1 ? 'student' : 'students'} incomplete`);
     }
-    const draft = role === 'review' ? reviewDraft[sid] : instrDraft[sid];
-    if (!draft) return false;
-    return draft.overall.trim() === '' && saved?.overall != null && draft.notes.trim() !== '';
+    if (noteBlockedCount > 0) {
+      blockReasons.push(`${noteBlockedCount} ${noteBlockedCount === 1 ? 'student' : 'students'} blocked by a note`);
+    }
+    if (noteOnlyCount > 0) {
+      blockReasons.push(`${noteOnlyCount} ${noteOnlyCount === 1 ? 'student has' : 'students have'} a note but no score`);
+    }
+    return { homeIncompleteMembers, noteBlockedRoles, blockReasons };
   };
 
-  /** Builds the score-save jobs from current drafts. Returns null (and sets
-   * actionError) on a validation failure; otherwise an array — possibly
-   * empty — of per-role upserts. A row equal to the saved one is left out:
-   * others score this team at the same time, and sending it would undo what
-   * they saved since this page loaded. Blanking a previously-saved Meeting TA triple
-   * or overall sends explicit nulls so the backend clears that row instead
-   * of silently keeping the old value — UNLESS that would also drop a
-   * non-empty note (clearBlockedByNote), in which case the student is left
-   * out of the entries entirely (their saved row survives unchanged). The
-   * scores save is disabled from the UI while any row is note-blocked
-   * (see scoresBlocked below); this is defense in depth. */
-  const buildScoreJobs = (): { role: FinalReviewScoreRole; entries: FinalReviewScoreEntry[] }[] | null => {
-    if (!detail) return null;
+  /** Reads the review again, puts what this person typed over it, and builds the per-role upserts from
+   * the result, so a row goes out with a colleague's newer scores and note in it. A row equal to the
+   * saved one is left out; a blanked one goes as explicit nulls, which delete it. Returns null when
+   * nothing may be sent: a score is out of range (sets actionError), or the save bar has a reason.
+   * A colleague's save between the read and ours is still lost; only the API could close that gap. */
+  const buildScoreJobs = async (): Promise<{ role: FinalReviewScoreRole; entries: FinalReviewScoreEntry[] }[] | null> => {
+    if (!detail || !projectId) return null;
+    const fresh = await api.getFinalReviewDetail(projectId);
+    const drafts = mergeScores(fresh, detail);
+    if (checkScores(fresh, drafts).blockReasons.length) return null;
+
+    const saved = scoreDraftsOf(fresh);
     const jobs: { role: FinalReviewScoreRole; entries: FinalReviewScoreEntry[] }[] = [];
-    const nameOf = (sid: string) => detail.members.find((m) => m.user_id === sid)?.name ?? 'a student';
 
     if (canEditHome) {
       const entries: FinalReviewScoreEntry[] = [];
-      for (const m of detail.members) {
-        const d = homeDraft[m.user_id];
-        if (!d) continue;
-        const filled = [d.product, d.team, d.scrum].filter((v) => v.trim() !== '').length;
-        if (filled === 0) {
-          // All three blank — only worth an entry if there's a saved score
-          // to clear (explicit null tells the backend to delete the row),
-          // and only if that wouldn't also silently drop a non-empty note.
-          const saved = savedRow('home', m.user_id);
-          const hadSavedScore = !!saved && (saved.product != null || saved.team != null || saved.scrum != null);
-          if (hadSavedScore && d.notes.trim() === '') {
-            entries.push({ student_id: m.user_id, product: null, team: null, scrum: null, notes: null });
-          }
-          continue;
-        }
-        // A partial row (1–2 filled) is normally blocked from reaching save
-        // by the entry-time validation below (incompleteHomeCount disables
-        // the button); the backend still rejects it as defense in depth.
-        const product = parseScore(d.product);
-        const team = parseScore(d.team);
-        const scrum = parseScore(d.scrum);
+      for (const { user_id: sid, name } of fresh.members) {
+        const d = drafts.home[sid];
+        if (sameRow(d, saved.home[sid])) continue;
+        const [product, team, scrum] = [d.product, d.team, d.scrum].map(parseScore);
         if ([product, team, scrum].some((v) => Number.isNaN(v))) {
-          setActionError(`Scores for ${nameOf(m.user_id)} must be between 1.0 and 5.0.`);
+          setActionError(`Scores for ${name ?? 'a student'} must be between 1.0 and 5.0.`);
           return null;
         }
-        const saved = savedRow('home', m.user_id);
-        const unchanged = sameScore(d.product, saved?.product) && sameScore(d.team, saved?.team)
-          && sameScore(d.scrum, saved?.scrum) && d.notes.trim() === (saved?.notes ?? '').trim();
-        if (unchanged) continue;
-        entries.push({ student_id: m.user_id, product, team, scrum, notes: d.notes.trim() || null });
+        entries.push({ student_id: sid, product, team, scrum, notes: d.notes.trim() || null });
       }
       if (entries.length) jobs.push({ role: 'home', entries });
     }
 
     for (const role of ['review', 'instructor'] as const) {
       if (role === 'review' ? !canEditReview : !canEditInstructor) continue;
-      const draft = role === 'review' ? reviewDraft : instrDraft;
       const entries: FinalReviewScoreEntry[] = [];
-      for (const m of detail.members) {
-        const d = draft[m.user_id];
-        if (!d) continue;
-        const saved = savedRow(role, m.user_id);
-        if (d.overall.trim() === '') {
-          if (saved?.overall != null && d.notes.trim() === '') {
-            entries.push({ student_id: m.user_id, overall: null, notes: null });
-          }
-          continue;
-        }
+      for (const { user_id: sid, name } of fresh.members) {
+        const d = drafts[role][sid];
+        if (sameRow(d, saved[role][sid])) continue;
         const overall = parseScore(d.overall);
         if (Number.isNaN(overall)) {
-          setActionError(`Overall for ${nameOf(m.user_id)} must be between 1.0 and 5.0.`);
+          setActionError(`Overall for ${name ?? 'a student'} must be between 1.0 and 5.0.`);
           return null;
         }
-        if (sameScore(d.overall, saved?.overall) && d.notes.trim() === (saved?.notes ?? '').trim()) continue;
-        entries.push({ student_id: m.user_id, overall, notes: d.notes.trim() || null });
+        entries.push({ student_id: sid, overall, notes: d.notes.trim() || null });
       }
       if (entries.length) jobs.push({ role, entries });
     }
@@ -532,14 +567,14 @@ const FinalReviewDetail: React.FC = () => {
   const handleSaveScores = async () => {
     if (!detail || !projectId) return;
     setActionError(null);
-    const jobs = buildScoreJobs();
-    if (jobs === null) return;
-    if (!jobs.length) {
-      setActionError('Nothing to save yet — no score has changed.');
-      return;
-    }
     setSaving(true);
     try {
+      const jobs = await buildScoreJobs();
+      if (jobs === null) return;
+      if (!jobs.length) {
+        setActionError('Nothing to save yet — no score has changed.');
+        return;
+      }
       await runScoreJobs(jobs);
       await loadDetail();
       setSavedFlash('Scores saved');
@@ -568,14 +603,14 @@ const FinalReviewDetail: React.FC = () => {
   const handleSaveAll = async () => {
     if (!detail || !projectId) return;
     setActionError(null);
-    const jobs = buildScoreJobs();
-    if (jobs === null) return;
     setSaving(true);
     // Tracks which half actually reached the server, so a failure partway
     // through only refreshes/resets what's true — never the half that's
     // still just a local draft.
     let scoresSaved = false;
     try {
+      const jobs = await buildScoreJobs();
+      if (jobs === null) return;
       if (jobs.length) {
         await runScoreJobs(jobs);
         scoresSaved = true;
@@ -657,71 +692,16 @@ const FinalReviewDetail: React.FC = () => {
     return out;
   };
 
-  // Entry-time validation for the Meeting TA triple (all-or-nothing): a row
-  // with 1–2 of product/team/scrum filled marks its empty cells invalid
-  // immediately and blocks the scores save, rather than erroring after the
-  // fact at save time.
-  const homeIncompleteMembers = new Set(
-    canEditHome
-      ? detail.members
-          .filter((m) => {
-            const h = homeDraft[m.user_id];
-            if (!h) return false;
-            const filled = [h.product, h.team, h.scrum].filter((v) => v.trim() !== '').length;
-            return filled > 0 && filled < 3;
-          })
-          .map((m) => m.user_id)
-      : [],
-  );
-  const incompleteHomeCount = homeIncompleteMembers.size;
-
-  // A student whose score(s) are blanked-for-clear but whose note (draft or
-  // saved) is still non-empty — clearing would delete that note along with
-  // the row, so the clear is blocked (and the scores save disabled) instead
-  // of silently dropping it. Checked per editable role — a viewer with
-  // instructor access can trigger this on home/review too, not only their
-  // own noteRole (see the per-row message below for why that distinction
-  // matters).
-  const noteBlockedRoles = (sid: string): FinalReviewScoreRole[] =>
-    (['home', 'review', 'instructor'] as const).filter((role) => {
-      if (role === 'home' && !canEditHome) return false;
-      if (role === 'review' && !canEditReview) return false;
-      if (role === 'instructor' && !canEditInstructor) return false;
-      return clearBlockedByNote(role, sid);
-    });
-
-  const noteBlockedMembers = new Set(
-    detail.members.filter((m) => noteBlockedRoles(m.user_id).length > 0).map((m) => m.user_id),
-  );
-  const noteBlockedCount = noteBlockedMembers.size;
-
-  // The API keeps a note only beside a score, so a note alone holds the save back instead of being
-  // dropped by it. A saved score that was blanked is noteBlockedRoles' case.
-  const noteOnlyCount = detail.members.filter(({ user_id: sid }) => {
-    if (!noteRole || savedRow(noteRole, sid)) return false;
-    const h = homeDraft[sid];
-    const o = (noteRole === 'review' ? reviewDraft : instrDraft)[sid];
-    const typed = noteRole === 'home' ? [h?.product, h?.team, h?.scrum] : [o?.overall];
-    const note = noteRole === 'home' ? h?.notes : o?.notes;
-    return !!note?.trim() && typed.every((v) => !v?.trim());
-  }).length;
-  const scoresBlocked = incompleteHomeCount > 0 || noteBlockedCount > 0 || noteOnlyCount > 0;
+  const { homeIncompleteMembers, noteBlockedRoles, blockReasons } = checkScores(detail, {
+    home: homeDraft, review: reviewDraft, instructor: instrDraft,
+  });
+  const scoresBlocked = blockReasons.length > 0;
 
   const canSaveScores = canEditHome || canEditReview || canEditInstructor;
   const showScoresBtn = scoresDirty && canSaveScores;
   const showNotesBtn = notesDirty && canEditNotes;
   const showCombined = showScoresBtn && showNotesBtn && !scoresBlocked;
   const showSavebar = scoresDirty || notesDirty || !!savedFlash;
-  const blockReasons: string[] = [];
-  if (incompleteHomeCount > 0) {
-    blockReasons.push(`${incompleteHomeCount} ${incompleteHomeCount === 1 ? 'student' : 'students'} incomplete`);
-  }
-  if (noteBlockedCount > 0) {
-    blockReasons.push(`${noteBlockedCount} ${noteBlockedCount === 1 ? 'student' : 'students'} blocked by a note`);
-  }
-  if (noteOnlyCount > 0) {
-    blockReasons.push(`${noteOnlyCount} ${noteOnlyCount === 1 ? 'student has' : 'students have'} a note but no score`);
-  }
   const savebarMessage = scoresBlocked
     ? blockReasons.join(' · ')
     : (scoresDirty || notesDirty) ? 'Unsaved changes' : savedFlash;
@@ -1036,7 +1016,7 @@ const FinalReviewDetail: React.FC = () => {
           {undoColumn && (
             <span className="frd__savebar-undo">
               {COLUMN_LABELS[undoColumn]} applied to everyone.
-              <button type="button" className="frd__undo-btn" onClick={undoColumnApply}>Undo</button>
+              <button type="button" className="frd__undo-btn" disabled={saving} onClick={undoColumnApply}>Undo</button>
             </span>
           )}
 

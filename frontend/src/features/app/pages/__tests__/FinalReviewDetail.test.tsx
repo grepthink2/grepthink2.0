@@ -7,6 +7,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiFinalReviewDetail, ApiFinalReviewScoreRow, FinalReviewScoreRole } from '@/lib/api';
+import { deferred } from '@/test/deferred';
 import FinalReviewDetail from '../FinalReviewDetail';
 
 vi.mock('@/lib/api', () => ({
@@ -198,6 +199,153 @@ describe('FinalReviewDetail: a save sends only the rows that changed', () => {
       ['home', [{ student_id: 'ann', product: 2.1, team: 2.2, scrum: 2.3, notes: 'Ann leads standup' }]],
       ['instructor', [{ student_id: 'bo', overall: 5, notes: null }]],
     ]);
+  });
+});
+
+describe("FinalReviewDetail: a save keeps a colleague's newer work on the same row", () => {
+  const withoutAnn = () => allScores().filter((s) => s.role !== 'home' || s.student_id !== 'ann');
+
+  it('changes only the score that was typed', async () => {
+    const user = await open();
+    store(home('ann', [4.1, 2.2, 2.3], 'Ann led the demo'));
+    await fill(user, score('scrum for Ann Lee'), '3');
+    await user.click(button('Save scores'));
+
+    expect(await screen.findByText('Scores saved')).toBeInTheDocument();
+    expect(sentScores()).toEqual([
+      ['home', [{ student_id: 'ann', product: 4.1, team: 2.2, scrum: 3, notes: 'Ann led the demo' }]],
+    ]);
+  });
+
+  it('keeps the typed score when both changed it, and the typed note', async () => {
+    const user = await open({ viewer_role: 'review' });
+    await fill(user, score('Review overall for Ann Lee'), '4');
+    await fill(user, box('Note for Bo Ng'), 'Bo wrote the lexer');
+    store(overall('review', 'ann', 1.2, 'Quiet in the demo'));
+    store(overall('review', 'bo', 1.3, 'Bo was late'));
+    await user.click(button('Save scores'));
+
+    expect(await screen.findByText('Scores saved')).toBeInTheDocument();
+    expect(sentScores()).toEqual([
+      ['review', [
+        { student_id: 'ann', overall: 4, notes: 'Quiet in the demo' },
+        { student_id: 'bo', overall: 1.3, notes: 'Bo wrote the lexer' },
+      ]],
+    ]);
+  });
+
+  it("keeps a TA's note on a row that was empty when the page loaded", async () => {
+    const user = await open({ scores: withoutAnn() });
+    await user.type(score('product for Ann Lee'), '4');
+    await user.type(score('team for Ann Lee'), '4.1');
+    await user.type(score('scrum for Ann Lee'), '4.2');
+    store(home('ann', [1.1, 1.2, 1.3], 'Ann led the demo'));
+    await user.click(button('Save scores'));
+
+    expect(await screen.findByText('Scores saved')).toBeInTheDocument();
+    expect(sentScores()).toEqual([
+      ['home', [{ student_id: 'ann', product: 4, team: 4.1, scrum: 4.2, notes: 'Ann led the demo' }]],
+    ]);
+  });
+
+  it('holds back clearing a row that has a note by now, and shows the row as it is', async () => {
+    const user = await open();
+    await user.clear(score('Review overall for Ann Lee'));
+    await fill(user, score('Instructor overall for Bo Ng'), '5');
+    store(overall('review', 'ann', 2.4, 'Ask about the tests'));
+    store(home('bo', [4.6, 4.7, 4.8]));
+    await user.click(button('Save scores'));
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 student blocked by a note'));
+    expect(screen.getByText('Review: Ask about the tests')).toBeInTheDocument();
+    expect(cells('Ann Lee')).toEqual(['2.1', '2.2', '2.3', '', '2.5', '']);
+    expect(cells('Bo Ng')).toEqual(['4.6', '4.7', '4.8', '3.4', '5', '']);
+    expect(button('Save scores')).toBeDisabled();
+    expect(api.saveFinalReviewScores).not.toHaveBeenCalled();
+  });
+
+  it('holds back a row that is incomplete now that someone cleared it', async () => {
+    const user = await open({ viewer_role: 'home' });
+    await fill(user, score('scrum for Ann Lee'), '3');
+    stored.scores = withoutAnn();
+    await user.click(button('Save scores'));
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 student incomplete'));
+    expect(cells('Ann Lee')).toEqual(['', '', '3', '2.4', '2.5', '']);
+    expect(api.saveFinalReviewScores).not.toHaveBeenCalled();
+  });
+
+  it('holds back a note whose score someone cleared', async () => {
+    const user = await open({ viewer_role: 'review' });
+    await user.type(box('Note for Ann Lee'), 'Quiet');
+    await fill(user, score('Review overall for Bo Ng'), '4');
+    stored.scores = stored.scores.filter((s) => s.role !== 'review' || s.student_id !== 'ann');
+    await user.click(button('Save scores'));
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 student has a note but no score'));
+    expect(cells('Ann Lee')).toEqual(['2.1', '2.2', '2.3', '', '2.5', 'Quiet']);
+    expect(api.saveFinalReviewScores).not.toHaveBeenCalled();
+  });
+
+  it.each(['Save scores', 'Save all'])('sends nothing, and keeps the scores, when %s cannot read the review', async (name) => {
+    const user = await open();
+    await fill(user, score('team for Ann Lee'), '4');
+    if (name === 'Save all') await user.type(box('Closing comments'), 'Strong demo');
+    vi.mocked(api.getFinalReviewDetail).mockRejectedValueOnce(new Error('Failed to fetch final-review detail'));
+    await user.click(button(name));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to fetch final-review detail');
+    await waitFor(() => expect(button(name)).toBeEnabled());
+    expect(cells('Ann Lee')).toEqual(['2.1', '4', '2.3', '2.4', '2.5', '']);
+    expect(api.saveFinalReviewScores).not.toHaveBeenCalled();
+    expect(api.saveFinalReviewNotes).not.toHaveBeenCalled();
+  });
+
+  it('does the same for Save all', async () => {
+    const user = await open({ notes: { content: { code_review: 'To do' }, template_version: 1 } });
+    await fill(user, score('scrum for Ann Lee'), '3');
+    await user.type(box('Closing comments'), 'Strong demo');
+    store(home('ann', [4.1, 2.2, 2.3], 'Ann led the demo'));
+    stored.notes = { content: { code_review: 'Small modules' }, template_version: 1 };
+    await user.click(button('Save all'));
+
+    expect(await screen.findByText('All changes saved')).toBeInTheDocument();
+    expect(sentScores()).toEqual([
+      ['home', [{ student_id: 'ann', product: 4.1, team: 2.2, scrum: 3, notes: 'Ann led the demo' }]],
+    ]);
+    expect(api.saveFinalReviewNotes).toHaveBeenCalledExactlyOnceWith(
+      'proj-1',
+      { code_review: 'Small modules', comments: 'Strong demo' },
+      1,
+    );
+  });
+
+  it('sends no notes either when Save all has to hold the scores back', async () => {
+    const user = await open();
+    await user.clear(score('Review overall for Ann Lee'));
+    await user.type(box('Closing comments'), 'Strong demo');
+    store(overall('review', 'ann', 2.4, 'Ask about the tests'));
+    await user.click(button('Save all'));
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 student blocked by a note'));
+    expect(api.saveFinalReviewScores).not.toHaveBeenCalled();
+    expect(api.saveFinalReviewNotes).not.toHaveBeenCalled();
+    expect(box('Closing comments')).toHaveValue('Strong demo');
+  });
+
+  it('never undoes a "Set all" over newer scores', async () => {
+    const user = await open();
+    await user.type(score('Set all instructor overall'), '1.5{Enter}');
+    const read = deferred<ApiFinalReviewDetail>();
+    vi.mocked(api.getFinalReviewDetail).mockReturnValueOnce(read.promise);
+    await user.click(button('Save scores'));
+    // What is about to be sent was decided at the click.
+    expect(button('Undo')).toBeDisabled();
+
+    vi.mocked(api.saveFinalReviewScores).mockRejectedValueOnce(new Error('Failed to save scores'));
+    read.resolve(structuredClone(stored));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to save scores');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 });
 
@@ -646,6 +794,8 @@ describe('FinalReviewDetail: the worksheet', () => {
     const user = await open();
     if (withScore) await fill(user, score('Instructor overall for Ann Lee'), '4');
     await user.type(box('Closing comments'), 'Strong demo');
+    // Save all reads it for the scores before it does for the notes.
+    if (withScore) vi.mocked(api.getFinalReviewDetail).mockResolvedValueOnce(structuredClone(stored));
     vi.mocked(api.getFinalReviewDetail).mockRejectedValueOnce(new Error('Failed to fetch final-review detail'));
     await user.click(button(name));
 
