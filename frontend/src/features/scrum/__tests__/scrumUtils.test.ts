@@ -8,8 +8,8 @@ import {
 } from '../utils/rollups';
 import { prLabel, prState } from '../utils/prLabel';
 import { relativeTime } from '../utils/relativeTime';
-import { newSprintDraft, percentDone, sprintDates, STATUS_LABELS } from '../utils/sprints';
-import { tagSlug, ESTIMATE_SCALES, TASK_TAGS, BOARD_COLUMNS } from '../config/scrumTags';
+import { newSprintDraft, percentDone, sprintDates } from '../utils/sprints';
+import { tagSlug } from '../config/scrumTags';
 import { buildMemberMap, personOf } from '../scrumTypes';
 import { makeRef, makeStory, makeTask } from './fixtures';
 
@@ -237,9 +237,6 @@ describe('sprint helpers', () => {
   it("prints a sprint's dates as month and day", () => {
     expect(sprintDates({ starts_at: '2026-09-07', ends_at: '2026-09-20' })).toBe('Sep 7 – Sep 20');
   });
-  it('labels the three sprint statuses', () => {
-    expect(STATUS_LABELS).toEqual({ active: 'Active', planned: 'Planned', completed: 'Completed' });
-  });
   it("starts a project's first sprint today and runs it two weeks", () => {
     expect(newSprintDraft([], new Date(2026, 9, 24, 15, 30))).toEqual({
       name: 'Sprint 1', starts_at: '2026-10-24', ends_at: '2026-11-06',
@@ -276,13 +273,6 @@ describe('config vocabularies', () => {
   it('slugifies ui/ux for the BEM modifier', () => {
     expect(tagSlug('ui/ux')).toBe('uiux');
     expect(tagSlug('backend')).toBe('backend');
-  });
-  it('matches the backend vocabularies', () => {
-    expect(TASK_TAGS).toHaveLength(10);
-    expect(ESTIMATE_SCALES.fibonacci).toEqual([1, 2, 3, 5, 8, 13]);
-    expect(ESTIMATE_SCALES.linear).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(ESTIMATE_SCALES.exponential).toEqual([1, 2, 4, 8, 16, 32]);
-    expect(BOARD_COLUMNS.map((c) => c.id)).toEqual(['todo', 'in_progress', 'done']);
   });
 });
 

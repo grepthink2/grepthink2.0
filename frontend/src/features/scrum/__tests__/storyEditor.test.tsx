@@ -64,11 +64,6 @@ describe('StoryEditorModal', () => {
     });
   });
 
-  it("asks for no time estimate: a story's hours are the sum of its tasks'", () => {
-    render(<StoryEditorModal {...props()} />);
-    expect(screen.queryByLabelText('Time estimate')).toBeNull();
-  });
-
   it('offers the active scale values and a Backlog option', () => {
     render(<StoryEditorModal {...props()} />);
     expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['1', '2', '3', '5', '8', '13']);

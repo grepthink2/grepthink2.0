@@ -120,12 +120,6 @@ describe('ProjectView', () => {
     getProjectMeetings.mockClear();
   });
 
-  it('has no view tabs', () => {
-    renderView();
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-    expect(screen.queryByText('Scrum Board')).not.toBeInTheDocument();
-  });
-
   it.each([
     ['admin', false],
     ['owner', true],

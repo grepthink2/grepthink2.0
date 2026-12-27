@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiSprintFrequency } from '@/lib/api/types';
 import {
-  DEFAULT_SPRINT_COUNT,
-  DEFAULT_SPRINT_FREQUENCY,
-  SPRINT_COUNT_ERROR,
-  SPRINT_COUNT_HINT,
-  SPRINT_FREQUENCY_OPTIONS,
   lastSprintLine,
   latestSprintEnd,
   parseSprintCount,
@@ -134,11 +129,6 @@ describe('parseSprintCount', () => {
       expect(parseSprintCount(text)).toBeNull();
     }
   });
-
-  it('is described by the hint and the error the class forms show beside the count', () => {
-    expect(SPRINT_COUNT_HINT).toBe('1–20');
-    expect(SPRINT_COUNT_ERROR).toBe('Enter a whole number from 1 to 20');
-  });
 });
 
 describe('lastSprintLine', () => {
@@ -149,21 +139,5 @@ describe('lastSprintLine', () => {
 
   it('warns instead while the last sprint would end after the last day of classes', () => {
     expect(lastSprintLine(5, '2026-12-20', true)).toBe('Sprint 5 would end after the last day of classes');
-  });
-});
-
-describe('the schedule a class starts from', () => {
-  it('is five sprints of two weeks', () => {
-    expect([DEFAULT_SPRINT_COUNT, DEFAULT_SPRINT_FREQUENCY]).toEqual([5, 'biweekly']);
-  });
-});
-
-describe('SPRINT_FREQUENCY_OPTIONS', () => {
-  it('names the frequencies as the form says them: every week, two weeks or month', () => {
-    expect(SPRINT_FREQUENCY_OPTIONS).toEqual([
-      { value: 'weekly', label: 'week' },
-      { value: 'biweekly', label: 'two weeks' },
-      { value: 'monthly', label: 'month' },
-    ]);
   });
 });

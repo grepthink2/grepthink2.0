@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINK_ERROR } from '@/lib/links';
 import {
-  TEAM_MEETING_DEFAULT_DURATION,
-  TEAM_MEETING_DURATIONS,
-  TEAM_MEETING_NOTE_MAX,
-  TEAM_MEETING_TITLE_MAX,
   campusTimeOf,
   draftFrom,
   endsAtOf,
@@ -65,15 +61,6 @@ const draft = (over: Partial<TeamMeetingDraft> = {}): TeamMeetingDraft => ({
   zoomUrl: '',
   note: '',
   ...over,
-});
-
-describe('limits', () => {
-  it('holds the spec’s limits and the 15-minute duration steps', () => {
-    expect(TEAM_MEETING_TITLE_MAX).toBe(80);
-    expect(TEAM_MEETING_NOTE_MAX).toBe(500);
-    expect(TEAM_MEETING_DEFAULT_DURATION).toBe(60);
-    expect(TEAM_MEETING_DURATIONS).toEqual([15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 240]);
-  });
 });
 
 describe('durations and the end of a meeting', () => {

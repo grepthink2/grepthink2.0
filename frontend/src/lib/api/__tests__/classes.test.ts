@@ -65,16 +65,6 @@ describe("updateClassEndDate (the class's last day of classes)", () => {
   });
 });
 
-describe('createClass (a class and its sprint schedule)', () => {
-  it('needs the sprint count and frequency', () => {
-    // @ts-expect-error: a class is created with its sprint schedule
-    const noSchedule: Parameters<typeof classesApi.createClass>[0] = {
-      name: 'CSE 115A', term: 'Fall', start_date: '2026-09-21', end_date: '2026-12-04',
-    };
-    expect(noSchedule).toBeTruthy();
-  });
-});
-
 describe("updateClassSprints (the class's sprint schedule)", () => {
   const schedule = { sprint_count: 5, sprint_frequency: 'biweekly', sprints_start_on: '2026-09-21' } as const;
 

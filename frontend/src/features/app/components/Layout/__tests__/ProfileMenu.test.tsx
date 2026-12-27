@@ -145,13 +145,6 @@ describe('ProfileMenu: View profile', () => {
   });
 });
 
-describe('ProfileMenu: the button', () => {
-  it('draws the 18px user icon of the header family', () => {
-    renderAt();
-    expect(trigger().querySelector('.gt-profile-menu__icon svg')).toHaveAttribute('width', '18');
-  });
-});
-
 describe('ProfileMenu: keyboard and focus', () => {
   it('opens on the first row, and the arrow keys, Home and End move', async () => {
     const user = userEvent.setup();

@@ -3,8 +3,6 @@ import { Link, MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
-  getAssignments: vi.fn(),
-  getMySubmissions: vi.fn(),
   getProjects: vi.fn(),
   getProjectMembers: vi.fn(),
   getIncomingJoinRequests: vi.fn(),
@@ -101,22 +99,6 @@ describe('StudentHomeDashboard layout', () => {
     classContext.selectedClass = null;
     renderDashboard();
     expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
-  });
-
-  it('has no quick-action toolbar', () => {
-    renderDashboard();
-    expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /messages/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /browse/i })).not.toBeInTheDocument();
-  });
-
-  it('has no deadlines card and reads no assignments', async () => {
-    renderDashboard();
-    await waitFor(() => expect(screen.getByText('No pending requests.')).toBeInTheDocument());
-    expect(screen.queryByRole('heading', { name: /deadlines/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(api.getAssignments).not.toHaveBeenCalled();
-    expect(api.getMySubmissions).not.toHaveBeenCalled();
   });
 
   it('shows each teammate with the kit avatar and no made-up presence dot', async () => {

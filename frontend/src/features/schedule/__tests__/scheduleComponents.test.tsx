@@ -312,6 +312,22 @@ describe('ScheduleItem (compact row)', () => {
     expect(screen.getByRole('img', { name: 'Ro Trinh' })).toHaveAttribute('title', 'Ro Trinh · TA');
   });
 
+  it.each([
+    ['present', 'Present'],
+    ['late', 'Late'],
+    ['absent', 'Absent'],
+    ['unmarked', 'Not marked'],
+  ] as const)('tells a student marked "%s" so in the word "%s"', (attendance, word) => {
+    renderRow(
+      <ScheduleItem
+        item={{ id: 't1', kind: 'ta_meeting', title: 'TA meeting', startsAt: '2026-10-13T22:00:00Z', endsAt: '2026-10-13T22:45:00Z', attendance }}
+        now={NOW}
+        zone={ZONE}
+      />,
+    );
+    expect(screen.getByText(word)).toHaveClass('gt-badge');
+  });
+
   it('gives staff the tally and Mark attendance for a past TA meeting', () => {
     const onMarkAttendance = vi.fn();
     const ta: ScheduleItemData = {

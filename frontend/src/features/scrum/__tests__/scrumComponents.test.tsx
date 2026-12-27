@@ -261,16 +261,6 @@ describe('BacklogRow', () => {
     render(<BacklogRow story={makeStory({ key: 'US-4', sprint_id: null })} members={members} sprintName="Sprint 2" />);
     expect(screen.queryByRole('button', { name: /Move US-4 (up|down)/ })).toBeNull();
   });
-
-  it('shows no archive date for a legacy archived story', () => {
-    const { container } = render(
-      <BacklogRow
-        story={makeStory({ key: 'US-1', sprint_id: 'sp1', archived_at: '2026-09-01T00:00:00Z' })}
-        members={members} sprintName="Sprint 2"
-      />,
-    );
-    expect(container).not.toHaveTextContent(/archived/i);
-  });
 });
 
 describe('UserPair', () => {

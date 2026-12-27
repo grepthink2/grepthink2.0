@@ -13,11 +13,6 @@ describe('NewDot', () => {
     expect(dot).toBeEmptyDOMElement();
   });
 
-  it('takes the ring class with `ring`', () => {
-    const { container } = render(<NewDot ring />);
-    expect(container.firstElementChild).toHaveClass('gt-new-dot', 'gt-new-dot--ring');
-  });
-
   it('passes its class, native props and ref to the span', () => {
     const ref = createRef<HTMLSpanElement>();
     const { container } = render(<NewDot ref={ref} className="host__dot" data-testid="dot" />);

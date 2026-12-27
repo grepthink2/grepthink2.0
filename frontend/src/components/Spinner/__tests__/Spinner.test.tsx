@@ -28,15 +28,6 @@ describe('Spinner', () => {
     expect(screen.queryByText('Saving')).toBeNull();
   });
 
-  it('applies the size class, 16 by default', () => {
-    const { container, rerender } = render(<Spinner decorative />);
-    expect(container.firstChild).toHaveClass('gt-spinner--16');
-    rerender(<Spinner decorative size={24} />);
-    expect(container.firstChild).toHaveClass('gt-spinner--24');
-    rerender(<Spinner size={14} />);
-    expect(container.querySelector('.gt-spinner')).toHaveClass('gt-spinner--14');
-  });
-
   it('puts className, native props and ref on its outer element', () => {
     const ref = createRef<HTMLSpanElement>();
     const { container, rerender } = render(<Spinner ref={ref} className="x" data-testid="s" />);

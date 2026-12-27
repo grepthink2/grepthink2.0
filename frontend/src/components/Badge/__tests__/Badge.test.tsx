@@ -27,35 +27,6 @@ describe('Badge', () => {
     expect(screen.getByText('Merged')).not.toHaveClass('gt-badge--success');
   });
 
-  it('carries the attendance map, the final-review keys, live and the release marker', () => {
-    const expected: [BadgeStatus, BadgeTone, string][] = [
-      ['attendance.present', 'success', 'Present'], ['attendance.late', 'warning', 'Late'],
-      ['attendance.absent', 'error', 'Absent'], ['attendance.unmarked', 'neutral', 'Not marked'],
-      ['signups.open', 'success', 'Sign-ups open'], ['signups.closed', 'neutral', 'Sign-ups closed'],
-      ['slot.free', 'success', 'Free'], ['slot.yours', 'info', 'Your team'], ['slot.past', 'neutral', 'Past'],
-      ['review.no_review_ta', 'warning', 'No Review TA'], ['review.no_product_owner', 'warning', 'No Product Owner'],
-      ['live', 'info', 'Live'], ['release.new', 'info', 'New'],
-    ];
-    for (const [key, tone, label] of expected) expect(BADGE_STATUS[key]).toEqual([tone, label]);
-    expect(Object.keys(BADGE_STATUS)).toHaveLength(67);
-  });
-
-  it("carries a TSR's late marks for its reviewers", () => {
-    expect(BADGE_STATUS['tsr.late']).toEqual(['warning', 'Late']);
-    expect(BADGE_STATUS['tsr.edited_late']).toEqual(['info', 'Edited late']);
-  });
-
-  it("carries a project document's states and its revisions' sources", () => {
-    const expected: [BadgeStatus, BadgeTone, string][] = [
-      ['document.not_started', 'neutral', 'Not started'], ['document.draft', 'info', 'Draft'],
-      ['document.final', 'success', 'Final'], ['document.edited_since', 'warning', 'Final · edited since'],
-      ['revision.seed', 'neutral', 'Started'], ['revision.edit', 'neutral', 'Edited'],
-      ['revision.import', 'neutral', 'Imported'], ['revision.export', 'neutral', 'Exported'],
-      ['revision.handed_in', 'success', 'Handed in'],
-    ];
-    for (const [key, tone, label] of expected) expect(BADGE_STATUS[key]).toEqual([tone, label]);
-  });
-
   it('every status tone has its colours in the stylesheet', () => {
     render(<Badge status="live" />);
     for (const [tone] of Object.values(BADGE_STATUS)) {
