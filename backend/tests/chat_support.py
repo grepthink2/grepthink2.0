@@ -1,16 +1,19 @@
-"""Shared pieces of the Discord tests: ids, a clock, a mocked Discord, connection rows and queued
-posts.
+"""Shared pieces of the chat tests: ids, a clock, a mocked Discord, a stub second service, connection
+rows and queued posts.
 
 Discord is always an ``httpx.MockTransport`` here: no test reaches the network.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import UTC, datetime
 
 import httpx
 
-from app.discord import api
+from app.chat import providers
+from app.chat.providers import discord
+from app.chat.providers.base import Channel, PostResult
 
 INSTR = "10000000-0000-0000-0000-000000000001"
 TA1 = "20000000-0000-0000-0000-000000000001"
@@ -40,13 +43,14 @@ CODE = "an-oauth-code-from-discord"
 
 
 def connection(project_id: str = P1, **fields) -> dict:
-    """A ``discord_connections`` row as the database holds it."""
+    """A ``chat_connections`` row as the database holds it."""
     return {
         "project_id": project_id,
-        "guild_id": GUILD,
+        "provider": "discord",
+        "workspace_id": GUILD,
         "channel_id": CHANNEL,
         "webhook_id": OLD_WEBHOOK_ID,
-        "webhook_token": OLD_WEBHOOK_TOKEN,
+        "webhook_secret": OLD_WEBHOOK_TOKEN,
         "connected_by": MEMBER,
         "remind_ta_meetings": True,
         "remind_team_meetings": True,
@@ -78,11 +82,12 @@ _post_ids = iter(range(1, 10_000))
 
 
 def post(project_id: str = P1, kind: str = "ta_meeting", **columns) -> dict:
-    """A ``discord_posts`` row: P1's TA meeting an hour ahead, due and pending, unless told."""
+    """A ``chat_posts`` row: P1's TA meeting an hour ahead, due and pending, unless told."""
     n = next(_post_ids)
     return {
         "id": f"00000000-0000-0000-0000-{n:012d}",
         "project_id": project_id,
+        "provider": "discord",
         "kind": kind,
         "dedupe_key": f"{kind}:{project_id}:{n}",
         "payload": post_payload(),
@@ -125,7 +130,7 @@ class Discord:
         #: Answers for successive posts, used before ``post``.
         self.posts: list[httpx.Response | Exception] = []
         monkeypatch.setattr(
-            api, "_client", lambda: httpx.Client(transport=httpx.MockTransport(self._handle))
+            discord, "_client", lambda: httpx.Client(transport=httpx.MockTransport(self._handle))
         )
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
@@ -150,3 +155,67 @@ class Discord:
     @property
     def exchanges(self) -> list[httpx.Request]:
         return [r for r in self.requests if r.url.path.endswith("/oauth2/token")]
+
+
+STUB_SECRET = "stub-secret-of-another-service"
+STUB_CHANNEL = Channel(
+    workspace_id="T1", channel_id="C1", webhook_id=None, webhook_secret=STUB_SECRET
+)
+
+
+class StubProvider:
+    """A second chat service, all in memory. It stands where Slack will, and like Slack it gives a
+    webhook no id."""
+
+    name = "slack"
+    label = "Slack"
+    callback_path = "/app/slack/callback"
+    max_lines = 3
+    max_content = 200
+
+    def __init__(self):
+        self.on = True
+        self.channel = STUB_CHANNEL
+        self.result = PostResult("sent", status=200)
+        self.codes: list[str] = []
+        self.posted: list[tuple[str, str]] = []
+        self.forgotten: list[str] = []
+
+    def configured(self) -> bool:
+        return self.on
+
+    def authorize_url(self, state: str) -> str:
+        return f"https://stub.example/install?state={state}"
+
+    def exchange_code(self, code: str) -> Channel:
+        self.codes.append(code)
+        return self.channel
+
+    def channel_url(self, connection: Mapping) -> str:
+        return f"https://stub.example/{connection['workspace_id']}/{connection['channel_id']}"
+
+    def render(self, kind: str, payload: Mapping) -> str:
+        return f"{kind}: {payload.get('title') or payload.get('name')}"
+
+    def post(self, connection: Mapping, content: str) -> PostResult:
+        self.posted.append((connection["webhook_secret"], content))
+        return self.result
+
+    def forget(self, connection: Mapping) -> None:
+        self.forgotten.append(connection["webhook_secret"])
+
+    def redact(self, text: str) -> str:
+        return text.replace(STUB_SECRET, "[Filtered]")
+
+
+def register_stub(monkeypatch) -> StubProvider:
+    """Add the stub to the registry, after Discord, for one test."""
+    stub = StubProvider()
+    monkeypatch.setattr(providers, "_PROVIDERS", {**providers._PROVIDERS, stub.name: stub})
+    monkeypatch.setattr(providers, "ORDER", (*providers.ORDER, stub.name))
+    return stub
+
+
+def stub_connection(project_id: str = P1, **fields) -> dict:
+    """The team's connection to the stub service."""
+    return connection(project_id, provider=StubProvider.name, **STUB_CHANNEL.columns()) | fields

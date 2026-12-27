@@ -5,7 +5,7 @@ got through every class. It pages the active connections, groups them by class, 
 active class builds the connected teams' items with the schedule's builder
 (``app.schedule.controller.team_items``), so a reminder never disagrees with Home or a person's
 calendar. Every reminder whose window is open, or opens in the
-next ``PLAN_AHEAD``, becomes a ``discord_posts`` row; delivery (``app.discord.posts``) posts it.
+next ``PLAN_AHEAD``, becomes a ``chat_posts`` row; delivery (``app.discord.posts``) posts it.
 
 Each reminder has a window, and the first tick inside it posts it; after the window it is dropped:
 
@@ -51,8 +51,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.assignments import deadlines
+from app.chat.controller import TOGGLE_COLUMNS
 from app.core.db import fan_out, paged
-from app.discord.controller import TOGGLE_COLUMNS
 from app.institutions.controller import institution_timezone
 from app.outbox import controller as outbox
 from app.outbox.producing import DAY_ENDS, chunks
@@ -86,7 +86,7 @@ _CONNECTION_COLUMNS = "project_id, " + ", ".join(TOGGLE_COLUMNS.values()) + ", p
 
 @dataclass(frozen=True)
 class Reminder:
-    """One post to queue for one team: a ``discord_posts`` row before it is stored."""
+    """One post to queue for one team: a ``chat_posts`` row before it is stored."""
 
     project_id: str
     kind: str
@@ -241,7 +241,7 @@ def _connections(client) -> list[dict]:
     """Every active connection with its toggles and its team's class."""
     return paged(
         lambda count: (
-            client.table("discord_connections")
+            client.table("chat_connections")
             .select(_CONNECTION_COLUMNS, count=count)
             .eq("state", "active")
             .order("project_id")
@@ -322,7 +322,7 @@ def _revive(client, keys: list[str]) -> int:
     revived = 0
     for some in chunks(keys):
         res = (
-            client.table("discord_posts")
+            client.table("chat_posts")
             .update({"status": "pending", "last_error": None, "locked_until": None})
             .in_("dedupe_key", list(some))
             .eq("status", "skipped")
@@ -373,6 +373,7 @@ def plan_due(client, now: datetime, *, stop_at: float | None = None) -> Planned:
     rows = [
         {
             "project_id": r.project_id,
+            "provider": "discord",
             "kind": r.kind,
             "dedupe_key": r.dedupe_key,
             "payload": r.payload,
@@ -384,8 +385,8 @@ def plan_due(client, now: datetime, *, stop_at: float | None = None) -> Planned:
         for r in found
     ]
     res = (
-        client.table("discord_posts")
-        .upsert(rows, on_conflict="dedupe_key", ignore_duplicates=True)
+        client.table("chat_posts")
+        .upsert(rows, on_conflict="provider,dedupe_key", ignore_duplicates=True)
         .execute()
     )
     inserted = len(res.data or [])

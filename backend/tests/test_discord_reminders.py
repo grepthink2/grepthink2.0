@@ -20,7 +20,7 @@ import pytest
 from app.config import settings
 from app.discord import reminders
 from app.discord.reminders import Reminder
-from tests.discord_support import connection
+from tests.chat_support import connection
 from tests.fake_supabase import FakeSupabase
 
 ZONE = ZoneInfo("Etc/GMT+8")
@@ -365,7 +365,7 @@ def db(monkeypatch):
     fake = FakeSupabase(
         relations={
             ("projects", "project_members"): ("id", "project_id", True),
-            ("discord_connections", "projects"): ("project_id", "id", False),
+            ("chat_connections", "projects"): ("project_id", "id", False),
         },
         classes=[_class()],
         projects=[
@@ -424,15 +424,15 @@ def db(monkeypatch):
                 "ends_at": "2026-11-22",
             }
         ],
-        discord_connections=[connection(P1), connection(P2, channel_id="2200000000000000009")],
-        discord_posts=[],
+        chat_connections=[connection(P1), connection(P2, channel_id="2200000000000000009")],
+        chat_posts=[],
     )
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
     return fake
 
 
 def _keys(db: FakeSupabase) -> set[str]:
-    return {row["dedupe_key"] for row in db.rows("discord_posts")}
+    return {row["dedupe_key"] for row in db.rows("chat_posts")}
 
 
 def _which(db: FakeSupabase) -> set[tuple[str, str]]:
@@ -442,7 +442,7 @@ def _which(db: FakeSupabase) -> set[tuple[str, str]]:
             row["project_id"],
             row["dedupe_key"].split(":", 1)[0] + ":" + row["dedupe_key"].rsplit(":", 1)[1],
         )
-        for row in db.rows("discord_posts")
+        for row in db.rows("chat_posts")
     }
 
 
@@ -451,10 +451,11 @@ def test_plan_queues_what_opens_in_the_next_ten_minutes(db):
     # Thursday's review and Friday's deadline are not open yet, and Beta meets tomorrow.
     assert reminders.plan_due(db, school(2026, 11, 10, 14, 5)).inserted == 1
 
-    [row] = db.rows("discord_posts")
+    [row] = db.rows("chat_posts")
     assert row == {
         "id": row["id"],
         "project_id": P1,
+        "provider": "discord",
         "kind": "ta_meeting",
         "dedupe_key": f"ta_meeting:{P1}:{SLOT1}:2026-11-10T23:00:00+00:00:hour",
         "due_at": "2026-11-10T22:00:00+00:00",
@@ -490,15 +491,13 @@ def test_plan_queues_each_kind_in_its_window(db):
 
     reminders.plan_due(db, school(2026, 11, 13, 12))  # Fri: the TSR closes tonight, for both teams
     assert {(P1, "deadline:morning"), (P2, "deadline:morning")} <= _which(db)
-    assert all(
-        row["project_id"] != P3 for row in db.rows("discord_posts")
-    )  # Gamma is not connected
+    assert all(row["project_id"] != P3 for row in db.rows("chat_posts"))  # Gamma is not connected
     assert DRAFT not in "".join(_keys(db))
 
 
 def test_nothing_is_queued_after_its_window(db):
     assert reminders.plan_due(db, school(2026, 11, 13, 21, 1)).inserted == 0  # Fri, past 9 PM
-    assert db.rows("discord_posts") == []
+    assert db.rows("chat_posts") == []
 
 
 def test_plan_twice_inserts_once(db):
@@ -506,29 +505,29 @@ def test_plan_twice_inserts_once(db):
 
     assert reminders.plan_due(db, now).inserted == 1
     assert reminders.plan_due(db, now + timedelta(minutes=5)).inserted == 0
-    assert len(db.rows("discord_posts")) == 1
+    assert len(db.rows("chat_posts")) == 1
 
 
 def test_plan_skips_archived_classes_broken_connections_and_off_toggles(db):
     now = school(2026, 11, 10, 14, 5)
 
-    db.rows("discord_connections")[0]["remind_ta_meetings"] = False
+    db.rows("chat_connections")[0]["remind_ta_meetings"] = False
     assert reminders.plan_due(db, now).inserted == 0
 
-    db.rows("discord_connections")[0].update(remind_ta_meetings=True, state="broken")
+    db.rows("chat_connections")[0].update(remind_ta_meetings=True, state="broken")
     assert reminders.plan_due(db, now).inserted == 0
 
-    db.rows("discord_connections")[0]["state"] = "active"
+    db.rows("chat_connections")[0]["state"] = "active"
     db.rows("classes")[0]["status"] = "archived"
     assert reminders.plan_due(db, now).inserted == 0
-    assert db.rows("discord_posts") == []
+    assert db.rows("chat_posts") == []
 
     db.rows("classes")[0]["status"] = "active"
     assert reminders.plan_due(db, now).inserted == 1
 
 
 def test_an_off_toggle_drops_only_its_kind(db):
-    db.rows("discord_connections")[0]["remind_deadlines"] = False
+    db.rows("chat_connections")[0]["remind_deadlines"] = False
 
     reminders.plan_due(db, school(2026, 11, 13, 12))
 
@@ -543,18 +542,18 @@ def test_plan_round_trips(db):
     # The connections, their classes, the class's five reads and its teams' sprints, one insert,
     # and one update that puts back what was skipped.
     assert [f"{q['table']}:{q['op']}" for q in db.queries][:2] == [
-        "discord_connections:select",
+        "chat_connections:select",
         "classes:select",
     ]
     assert [f"{q['table']}:{q['op']}" for q in db.queries][-2:] == [
-        "discord_posts:upsert",
-        "discord_posts:update",
+        "chat_posts:upsert",
+        "chat_posts:update",
     ]
     assert db.executes == 2 + 6 + 2
 
 
 def test_plan_with_no_connection_is_one_read(db):
-    db.rows("discord_connections").clear()
+    db.rows("chat_connections").clear()
 
     assert reminders.plan_due(db, school(2026, 11, 10, 14, 5)).inserted == 0
     assert db.executes == 1
@@ -563,7 +562,7 @@ def test_plan_with_no_connection_is_one_read(db):
 def test_plan_with_nothing_due_writes_nothing(db):
     assert reminders.plan_due(db, school(2026, 11, 10, 3)).inserted == 0  # Tue 3 AM
 
-    assert all(q["table"] != "discord_posts" for q in db.queries)
+    assert all(q["table"] != "chat_posts" for q in db.queries)
 
 
 def test_plan_reads_each_class_once_whatever_its_teams(db):
@@ -583,11 +582,11 @@ def test_plan_reads_each_class_once_whatever_its_teams(db):
             "class_id": CLASS2,
         }
     )
-    db.rows("discord_connections").append(connection(P9, channel_id="2200000000000000099"))
+    db.rows("chat_connections").append(connection(P9, channel_id="2200000000000000099"))
 
     assert reminders.plan_due(db, school(2026, 11, 10, 14, 5)).inserted == 2
 
-    assert {row["project_id"] for row in db.rows("discord_posts")} == {P1, P9}
+    assert {row["project_id"] for row in db.rows("chat_posts")} == {P1, P9}
     assert db.executes == 2 + 6 * 2 + 2
 
 
@@ -611,7 +610,7 @@ def _three_classes(db):
                 "class_id": class_id,
             }
         )
-        db.rows("discord_connections").append(connection(team, channel_id=f"220000000000000000{n}"))
+        db.rows("chat_connections").append(connection(team, channel_id=f"220000000000000000{n}"))
 
 
 def _class_of(db: FakeSupabase, row: dict) -> str:
@@ -650,7 +649,7 @@ def test_a_plan_cut_short_keeps_what_it_found_and_says_it_did_not_finish(db, mon
     result = reminders.plan_due(db, school(2026, 11, 10, 14, 5), stop_at=1.5)
 
     assert (result.inserted, result.finished) == (1, False)  # one class, then the time was up
-    assert len(db.rows("discord_posts")) == 1
+    assert len(db.rows("chat_posts")) == 1
 
 
 def test_a_plan_with_time_for_every_class_finishes(db, monkeypatch):
@@ -667,15 +666,15 @@ def test_each_minute_starts_with_another_class_so_every_class_is_planned(db, mon
     first = []
     for minute in range(3):
         _ticking(monkeypatch)
-        before = len(db.rows("discord_posts"))
+        before = len(db.rows("chat_posts"))
         result = reminders.plan_due(db, school(2026, 11, 10, 14, 5 + minute), stop_at=1.5)
         assert result.finished is False
-        new = db.rows("discord_posts")[before:]
+        new = db.rows("chat_posts")[before:]
         first.append(_class_of(db, new[0]) if new else None)
 
     # Each run had time for one class only, and each began with a different one.
     assert sorted(first) == sorted([CLASS, CLASS2, CLASS3])
-    assert {_class_of(db, row) for row in db.rows("discord_posts")} == {CLASS, CLASS2, CLASS3}
+    assert {_class_of(db, row) for row in db.rows("chat_posts")} == {CLASS, CLASS2, CLASS3}
 
 
 def test_the_first_class_follows_the_minute_whichever_process_asks(db, monkeypatch):
@@ -686,14 +685,14 @@ def test_the_first_class_follows_the_minute_whichever_process_asks(db, monkeypat
 
     reminders.plan_due(db, now, stop_at=1.5)
 
-    assert [_class_of(db, row) for row in db.rows("discord_posts")] == [expected]
+    assert [_class_of(db, row) for row in db.rows("chat_posts")] == [expected]
 
 
 # ------------------------------------------------- skipped, then valid again ----
 
 
 def _queued_row(db: FakeSupabase) -> dict:
-    [row] = db.rows("discord_posts")
+    [row] = db.rows("chat_posts")
     return row
 
 
@@ -701,7 +700,7 @@ def test_a_row_skipped_while_broken_is_put_back_once_the_team_reconnects(db):
     now = school(2026, 11, 10, 14, 5)
     reminders.plan_due(db, now)
     # Discord answered 404: the connection broke and its queue was skipped.
-    db.rows("discord_connections")[0]["state"] = "broken"
+    db.rows("chat_connections")[0]["state"] = "broken"
     _queued_row(db).update(
         status="skipped", last_error="connection_broken", locked_until="2026-11-10T22:06:00+00:00"
     )
@@ -709,7 +708,7 @@ def test_a_row_skipped_while_broken_is_put_back_once_the_team_reconnects(db):
     assert reminders.plan_due(db, now + timedelta(minutes=5)).queued == 0  # still broken
     assert _queued_row(db)["status"] == "skipped"
 
-    db.rows("discord_connections")[0]["state"] = "active"  # connected again, inside the window
+    db.rows("chat_connections")[0]["state"] = "active"  # connected again, inside the window
     result = reminders.plan_due(db, now + timedelta(minutes=10))
 
     assert (result.inserted, result.revived, result.queued) == (0, 1, 1)
@@ -720,13 +719,13 @@ def test_a_row_skipped_while_broken_is_put_back_once_the_team_reconnects(db):
 def test_a_row_skipped_for_an_off_toggle_is_put_back_when_it_is_on_again(db):
     now = school(2026, 11, 10, 14, 5)
     reminders.plan_due(db, now)
-    db.rows("discord_connections")[0]["remind_ta_meetings"] = False
+    db.rows("chat_connections")[0]["remind_ta_meetings"] = False
     _queued_row(db).update(status="skipped", last_error="toggle_off")
 
     assert reminders.plan_due(db, now + timedelta(minutes=5)).revived == 0
     assert _queued_row(db)["status"] == "skipped"
 
-    db.rows("discord_connections")[0]["remind_ta_meetings"] = True
+    db.rows("chat_connections")[0]["remind_ta_meetings"] = True
     assert reminders.plan_due(db, now + timedelta(minutes=10)).revived == 1
     assert _queued_row(db)["status"] == "pending"
 
@@ -758,7 +757,7 @@ def test_a_row_skipped_after_its_window_is_not_produced_so_not_put_back(db):
 def test_another_teams_skipped_row_is_left_alone(db):
     now = school(2026, 11, 10, 14, 5)
     reminders.plan_due(db, now)
-    db.rows("discord_posts").append(
+    db.rows("chat_posts").append(
         {
             "id": "other",
             "project_id": P3,
@@ -771,7 +770,7 @@ def test_another_teams_skipped_row_is_left_alone(db):
 
     reminders.plan_due(db, now + timedelta(minutes=5))
 
-    assert db.rows("discord_posts")[-1]["status"] == "skipped"
+    assert db.rows("chat_posts")[-1]["status"] == "skipped"
 
 
 def test_the_keys_to_put_back_are_asked_for_a_hundred_at_a_time(db, monkeypatch):
@@ -787,15 +786,21 @@ def test_the_keys_to_put_back_are_asked_for_a_hundred_at_a_time(db, monkeypatch)
         for n in range(250)
     ]
     monkeypatch.setattr(reminders, "_class_reminders", lambda *_a, **_k: list(found))
-    db.rows("discord_posts").extend(
-        {"id": f"row-{n}", "project_id": P1, "dedupe_key": r.dedupe_key, "status": "skipped"}
+    db.rows("chat_posts").extend(
+        {
+            "id": f"row-{n}",
+            "project_id": P1,
+            "provider": "discord",
+            "dedupe_key": r.dedupe_key,
+            "status": "skipped",
+        }
         for n, r in enumerate(found)
     )
 
     result = reminders.plan_due(db, school(2026, 11, 10, 14, 5))
 
     assert (result.inserted, result.revived) == (0, 250)
-    updates = [q for q in db.queries if q["table"] == "discord_posts" and q["op"] == "update"]
+    updates = [q for q in db.queries if q["table"] == "chat_posts" and q["op"] == "update"]
     assert len(updates) == 3
     assert all(
         len(value) <= 100

@@ -1,7 +1,7 @@
 """Delivering queued Discord posts (``app.discord.posts``): the lines, the claim, the checks made
 again before a post, and what each of Discord's answers does to a row.
 
-Discord is mocked (``tests.discord_support.Discord``). The clock is ``NOW``, passed in; the budget
+Discord is mocked (``tests.chat_support.Discord``). The clock is ``NOW``, passed in; the budget
 clock (``outbox._monotonic``) stands still unless a test moves it.
 """
 
@@ -18,7 +18,7 @@ import pytest
 from app.config import settings
 from app.discord import posts
 from app.outbox import controller as outbox
-from tests.discord_support import (
+from tests.chat_support import (
     APP,
     CLASS,
     NOW,
@@ -69,7 +69,7 @@ def _settings(monkeypatch):
 def db(monkeypatch):
     fake = FakeSupabase(
         relations={
-            ("discord_connections", "projects"): ("project_id", "id", False),
+            ("chat_connections", "projects"): ("project_id", "id", False),
             ("projects", "classes"): ("class_id", "id", False),
         },
         classes=[{"id": CLASS, "status": "active"}],
@@ -99,11 +99,11 @@ def db(monkeypatch):
         ],
         assignments=[{"id": TSR, "status": "publish", "due_at": "2026-11-14T08:00:00+00:00"}],
         sprints=[{"id": SPRINT, "starts_at": "2026-11-09", "ends_at": "2026-11-22"}],
-        discord_connections=[
+        chat_connections=[
             connection(P1),
             connection(P2, channel_id="2200000000000000009", webhook_id="1100000000000000002"),
         ],
-        discord_posts=[],
+        chat_posts=[],
     )
     monkeypatch.setattr("app.core.db.service_client", fake, raising=False)
     return fake
@@ -111,16 +111,21 @@ def db(monkeypatch):
 
 @pytest.fixture
 def discord(monkeypatch) -> Discord:
-    return Discord(monkeypatch)
+    from app.chat.providers import discord as provider
+    from app.discord import api
+
+    mocked = Discord(monkeypatch)
+    monkeypatch.setattr(api, "_client", lambda: provider._client())
+    return mocked
 
 
 def _queue(db: FakeSupabase, *rows: dict) -> list[dict]:
-    db.rows("discord_posts").extend(rows)
+    db.rows("chat_posts").extend(rows)
     return list(rows)
 
 
 def _row(db: FakeSupabase, row: dict) -> dict:
-    return next(r for r in db.rows("discord_posts") if r["id"] == row["id"])
+    return next(r for r in db.rows("chat_posts") if r["id"] == row["id"])
 
 
 def _deliver(db, *, max_posts: int = 10, stop_at: float = 2000.0, now: datetime = NOW) -> int:
@@ -163,7 +168,7 @@ def test_claim_takes_at_most_its_limit(db):
     _queue(db, *(post() for _ in range(5)))
 
     assert len(posts.claim(db, NOW, limit=3)) == 3
-    assert [r["status"] for r in db.rows("discord_posts")].count("sending") == 3
+    assert [r["status"] for r in db.rows("chat_posts")].count("sending") == 3
 
 
 def test_two_claims_hold_a_row_once(db):
@@ -270,7 +275,7 @@ def test_what_still_stands_is_sent_and_costs_one_wave(db):
     assert skip == []
     assert sorted(q["table"] for q in db.queries) == [
         "assignments",
-        "discord_connections",
+        "chat_connections",
         "meetings",
         "sprints",
     ]
@@ -279,7 +284,7 @@ def test_what_still_stands_is_sent_and_costs_one_wave(db):
 def test_only_the_tables_with_rows_are_read(db):
     posts.still_true(db, _queue(db, deadline_post()), NOW)
 
-    assert sorted(q["table"] for q in db.queries) == ["assignments", "discord_connections"]
+    assert sorted(q["table"] for q in db.queries) == ["assignments", "chat_connections"]
 
 
 def _skipped(db, row, change) -> list[dict]:
@@ -293,14 +298,14 @@ def test_moved_meeting_toggle_off_archived_class_deleted_team_are_skipped(db):
         db.rows("meetings")[0]["start_time"] = "16:00:00"
 
     def toggle_off():
-        db.rows("discord_connections")[0]["remind_ta_meetings"] = False
+        db.rows("chat_connections")[0]["remind_ta_meetings"] = False
 
     def archived():
         db.rows("classes")[0]["status"] = "archived"
 
     def team_deleted():  # its connection goes with it
-        db.store["discord_connections"] = [
-            c for c in db.rows("discord_connections") if c["project_id"] != P1
+        db.store["chat_connections"] = [
+            c for c in db.rows("chat_connections") if c["project_id"] != P1
         ]
         db.store["projects"] = [p for p in db.rows("projects") if p["id"] != P1]
 
@@ -361,7 +366,7 @@ def test_moved_meeting_toggle_off_archived_class_deleted_team_are_skipped(db):
             ),
             lambda db: db.rows("sprints")[0].update(starts_at="2026-11-10"),
         ),
-        (lambda: post(), lambda db: db.rows("discord_connections")[0].update(state="broken")),
+        (lambda: post(), lambda db: db.rows("chat_connections")[0].update(state="broken")),
         (lambda: post(expires_at=NOW.isoformat()), lambda db: None),  # its window is over
         (lambda: post(payload={"which": "hour"}), lambda db: None),  # no source to check
     ],
@@ -484,7 +489,7 @@ def test_a_row_with_a_very_long_link_is_still_sent_without_it(db, discord):
 
 def test_a_skipped_row_another_tick_took_meanwhile_is_left_to_it(db, discord, monkeypatch):
     # The toggle is off, so this run would skip the row; another tick claims it first.
-    db.rows("discord_connections")[0]["remind_ta_meetings"] = False
+    db.rows("chat_connections")[0]["remind_ta_meetings"] = False
     [row] = _queue(db, post())
     real_checked = posts._checked
 
@@ -501,7 +506,7 @@ def test_a_skipped_row_another_tick_took_meanwhile_is_left_to_it(db, discord, mo
 
 
 def test_skipped_rows_are_marked_and_not_posted(db, discord):
-    db.rows("discord_connections")[0]["remind_ta_meetings"] = False
+    db.rows("chat_connections")[0]["remind_ta_meetings"] = False
     [row] = _queue(db, post())
 
     assert _deliver(db) == 0
@@ -528,9 +533,9 @@ def test_404_breaks_the_connection_and_skips_its_rows(db, discord):
 
     assert _deliver(db) == 1  # the other team's post still goes
 
-    mine = db.rows("discord_connections")[0]
+    mine = db.rows("chat_connections")[0]
     assert (mine["state"], mine["broken_at"]) == ("broken", NOW.isoformat())
-    assert db.rows("discord_connections")[1]["state"] == "active"
+    assert db.rows("chat_connections")[1]["state"] == "active"
     assert [_row(db, r)["status"] for r in (*held, not_due)] == ["skipped"] * 3
     assert _row(db, other)["status"] == "sent"
 
@@ -595,7 +600,7 @@ def test_400_fails_the_row_with_its_status_and_no_body_text(db, discord):
     stored = _row(db, row)
     assert (stored["status"], stored["last_error"]) == ("failed", "http_400")
     assert "Invalid" not in json.dumps(stored)
-    assert db.rows("discord_connections")[0]["state"] == "active"
+    assert db.rows("chat_connections")[0]["state"] == "active"
 
 
 def test_retry_past_the_window_fails(db, discord):
@@ -663,7 +668,7 @@ def test_delivery_never_claims_a_row_it_does_not_post(db, discord):
 
     def table(name):
         query = real_table(name)
-        if name == "discord_posts":
+        if name == "chat_posts":
             real_update = query.update
 
             def update(payload, **kwargs):
@@ -695,7 +700,7 @@ def _three_teams(db) -> tuple[dict, dict, dict]:
     """A due post for each of three teams, P1's window ending first and P3's last."""
     p3 = "d0000000-0000-0000-0000-000000000003"
     db.rows("projects").append({"id": p3, "class_id": CLASS, "final_review_at": None})
-    db.rows("discord_connections").append(
+    db.rows("chat_connections").append(
         connection(p3, channel_id="2200000000000000033", webhook_id="1100000000000000003")
     )
     first = post()

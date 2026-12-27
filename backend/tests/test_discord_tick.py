@@ -12,7 +12,7 @@ from app.discord import posts, reminders, tick
 from app.discord.reminders import Planned
 from app.outbox import controller as outbox
 from app.outbox import producing
-from tests.discord_support import CLASS, NOW, P1, SLOT, Discord, connection, post
+from tests.chat_support import CLASS, NOW, P1, SLOT, Discord, connection, post
 from tests.fake_supabase import FakeSupabase
 from tests.outbox_support import Clock, claim_function
 
@@ -49,7 +49,7 @@ def clock(monkeypatch) -> Clock:
 def db(monkeypatch, clock):
     fake = FakeSupabase(
         relations={
-            ("discord_connections", "projects"): ("project_id", "id", False),
+            ("chat_connections", "projects"): ("project_id", "id", False),
             ("projects", "classes"): ("class_id", "id", False),
             ("projects", "project_members"): ("id", "project_id", True),
         },
@@ -71,8 +71,8 @@ def db(monkeypatch, clock):
         ],
         assignments=[],
         sprints=[],
-        discord_connections=[connection(P1)],
-        discord_posts=[],
+        chat_connections=[connection(P1)],
+        chat_posts=[],
         email_outbox=[],
         email_suppressions=[],
         email_preferences=[],
@@ -86,7 +86,12 @@ def db(monkeypatch, clock):
 
 @pytest.fixture
 def discord(monkeypatch) -> Discord:
-    return Discord(monkeypatch)
+    from app.chat.providers import discord as provider
+    from app.discord import api
+
+    mocked = Discord(monkeypatch)
+    monkeypatch.setattr(api, "_client", lambda: provider._client())
+    return mocked
 
 
 def _run(db, clock, budget: float = 30.0) -> dict:
@@ -120,7 +125,7 @@ def test_a_tick_delivers_then_plans_each_inside_its_share_of_the_time(
 
 def test_what_one_tick_plans_the_next_tick_posts(db, clock, discord, monkeypatch):
     def plan(client, now, *, stop_at):
-        client.table("discord_posts").insert(post()).execute()
+        client.table("chat_posts").insert(post()).execute()
         return Planned(inserted=1)
 
     monkeypatch.setattr(reminders, "plan_due", plan)
@@ -130,7 +135,7 @@ def test_what_one_tick_plans_the_next_tick_posts(db, clock, discord, monkeypatch
     assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 1}
 
     assert len(discord.made("POST")) == 1
-    assert db.rows("discord_posts")[0]["status"] == "sent"
+    assert db.rows("chat_posts")[0]["status"] == "sent"
 
 
 def test_planning_runs_at_most_every_five_minutes_and_delivery_every_tick(
@@ -257,7 +262,7 @@ def test_over_successive_ticks_every_class_is_planned_and_then_posted(
         }
         for n in (1, 2, 3)
     ]
-    db.store["discord_connections"] = [
+    db.store["chat_connections"] = [
         connection(
             f"d0000000-0000-0000-0000-00000000000{n}",
             channel_id=f"220000000000000000{n}",
@@ -288,10 +293,10 @@ def test_over_successive_ticks_every_class_is_planned_and_then_posted(
 
     # A class a tick for three ticks, each tick planning again because the last was cut short.
     assert planned[:3] == [1, 1, 1]
-    assert {row["project_id"] for row in db.rows("discord_posts")} == {
+    assert {row["project_id"] for row in db.rows("chat_posts")} == {
         f"d0000000-0000-0000-0000-00000000000{n}" for n in (1, 2, 3)
     }
-    assert [row["status"] for row in db.rows("discord_posts")] == ["sent"] * 3
+    assert [row["status"] for row in db.rows("chat_posts")] == ["sent"] * 3
     assert len(discord.made("POST")) == 3
 
 
@@ -318,19 +323,19 @@ def test_the_tick_never_outlasts_the_dispatch_run(db, clock, discord, monkeypatc
 def test_tick_does_nothing_with_the_setting_off(db, clock, discord, monkeypatch, off):
     for name, value in off.items():
         monkeypatch.setattr(settings, name, value)
-    db.rows("discord_posts").append(post())
+    db.rows("chat_posts").append(post())
 
     assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 0}
 
     assert db.executes == 0
     assert discord.requests == []
-    assert db.rows("discord_posts")[0]["status"] == "pending"
+    assert db.rows("chat_posts")[0]["status"] == "pending"
 
 
 @pytest.mark.parametrize(
     "error",
     [
-        DatabaseError(operation="read", target="discord_connections", pg_code="42501"),
+        DatabaseError(operation="read", target="chat_connections", pg_code="42501"),
         DatabaseError(operation="read", target="classes", pg_code="57014"),
         RuntimeError("anything else"),
         pytest.param(ValueError("a bug in the planner"), id="value-error"),
@@ -343,17 +348,17 @@ def test_no_planning_failure_of_any_kind_stops_delivery(
         raise error
 
     monkeypatch.setattr(reminders, "plan_due", broken)
-    db.rows("discord_posts").append(post())
+    db.rows("chat_posts").append(post())
 
     assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 1}
-    assert db.rows("discord_posts")[0]["status"] == "sent"
+    assert db.rows("chat_posts")[0]["status"] == "sent"
     assert any("planning failed" in record.getMessage() for record in caplog.records)
 
 
 @pytest.mark.parametrize(
     "error",
     [
-        DatabaseError(operation="read", target="discord_posts", pg_code="42501"),
+        DatabaseError(operation="read", target="chat_posts", pg_code="42501"),
         RuntimeError("the database went away part of the way through"),
     ],
 )
@@ -377,7 +382,7 @@ def test_a_database_outage_is_a_warning_not_an_error(db, clock, monkeypatch, cap
     from app.core.errors import DatabaseUnavailableError
 
     def outage(*_args, **_kwargs):
-        raise DatabaseUnavailableError(operation="read", target="discord_posts", pg_code="57014")
+        raise DatabaseUnavailableError(operation="read", target="chat_posts", pg_code="57014")
 
     monkeypatch.setattr(posts, "deliver_due", outage)
     monkeypatch.setattr(reminders, "plan_due", outage)
@@ -397,7 +402,7 @@ def _dispatch(budget: float = 30.0) -> dict:
 
 
 def test_the_dispatch_run_answers_the_two_discord_counts(db, clock, discord):
-    db.rows("discord_posts").append(post())
+    db.rows("chat_posts").append(post())
 
     counts = _dispatch()
 
@@ -409,7 +414,7 @@ def test_tick_runs_when_an_email_producer_fails(db, clock, discord, monkeypatch)
         raise ValueError("a bug in a producer")
 
     monkeypatch.setattr(outbox, "_producers", lambda: (broken,))
-    db.rows("discord_posts").append(post())
+    db.rows("chat_posts").append(post())
 
     assert _dispatch()["discord_posted"] == 1
 

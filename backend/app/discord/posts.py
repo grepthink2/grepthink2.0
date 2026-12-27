@@ -49,9 +49,9 @@ from postgrest.types import ReturnMethod
 
 from app.assignments import deadlines
 from app.chat import providers
+from app.chat.controller import TOGGLE_COLUMNS, mark_broken
 from app.core.db import fan_out
 from app.discord import api
-from app.discord.controller import TOGGLE_COLUMNS, mark_broken
 from app.discord.reminders import KIND_TOGGLE
 from app.outbox import controller as outbox
 from app.utils.links import is_http_link
@@ -87,7 +87,7 @@ MAX_LINK_LENGTH = 500
 
 _POST_COLUMNS = "id, project_id, kind, payload, due_at, expires_at, status, locked_until, attempts"
 _CONNECTION_COLUMNS = (
-    "project_id, state, webhook_id, webhook_token, "
+    "project_id, state, webhook_id, webhook_secret, "
     + ", ".join(TOGGLE_COLUMNS.values())
     + ", projects(class_id, final_review_at, classes(status))"
 )
@@ -184,7 +184,7 @@ def line(kind: str, payload: Mapping[str, Any]) -> str:
 def _due_rows(client, now: datetime, limit: int) -> list[dict]:
     """The rows that may be posted now: pending or being sent, due, soonest window end first."""
     return (
-        client.table("discord_posts")
+        client.table("chat_posts")
         .select(_POST_COLUMNS)
         .in_("status", ["pending", "sending"])
         .lte("due_at", now.isoformat())
@@ -226,7 +226,7 @@ def _take(client, rows: list[dict], now: datetime, change: Callable[[dict], dict
 
     def write(fields: dict, stale: bool, ids: list[str]):
         def run() -> list[dict]:
-            query = client.table("discord_posts").update(fields).in_("id", ids)
+            query = client.table("chat_posts").update(fields).in_("id", ids)
             if stale:
                 query = query.eq("status", "sending").lt("locked_until", now.isoformat())
             else:
@@ -355,14 +355,12 @@ def _checked(
         return lambda: (client.table(table).select(columns).in_(column, ids).execute()).data or []
 
     jobs = {
-        "discord_connections": read(
-            "discord_connections", _CONNECTION_COLUMNS, "project_id", project_ids
-        )
+        "chat_connections": read("chat_connections", _CONNECTION_COLUMNS, "project_id", project_ids)
     }
     for table, ids in wanted.items():
         jobs[table] = read(table, _SOURCE_COLUMNS[table], "id", sorted(ids))
     reads = fan_out(jobs)
-    connections = {str(c["project_id"]): c for c in reads.pop("discord_connections")}
+    connections = {str(c["project_id"]): c for c in reads.pop("chat_connections")}
     found = {table: {str(r["id"]): r for r in answered} for table, answered in reads.items()}
 
     send: list[dict] = []
@@ -409,7 +407,7 @@ def _write(client, changes: list[tuple[dict, dict]]) -> None:
         {
             str(n): (
                 lambda fields=fields, ids=ids: (
-                    client.table("discord_posts")
+                    client.table("chat_posts")
                     .update(fields, returning=ReturnMethod.minimal)
                     .in_("id", ids)
                     .execute()
@@ -529,12 +527,14 @@ def deliver_due(client, now: datetime, *, max_posts: int, stop_at: float) -> int
         content, posted, _, _ = _message(held)
         connection = connections[project_id]
         attempted += 1
-        result = api.execute_webhook(connection["webhook_id"], connection["webhook_token"], content)
+        result = api.execute_webhook(
+            connection["webhook_id"], connection["webhook_secret"], content
+        )
         counts[result.outcome] += 1
         if result.outcome == "gone":
             # The webhook must not be used again: the team's rows, these and any others still
             # queued, are skipped with the connection.
-            mark_broken(client, project_id, now)
+            mark_broken(client, "discord", project_id, now)
             continue
         if result.outcome == "sent":
             sent += 1

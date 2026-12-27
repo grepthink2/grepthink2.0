@@ -1,4 +1,4 @@
-"""Request models for a team's Discord connection."""
+"""Request models for a team's chat connections."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ ToggleName = Literal["ta_meetings", "team_meetings", "final_review", "deadlines"
 
 
 class ConnectRequest(BaseModel):
-    """What Discord handed the browser at the end of an install.
+    """What the service handed the browser at the end of an install.
 
     Both are checked by the controller and neither has a shape here: a validation error echoes
     what was sent, and these are credentials while they live.

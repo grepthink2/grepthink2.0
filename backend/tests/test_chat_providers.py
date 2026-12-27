@@ -10,7 +10,7 @@ import pytest
 
 from app.chat import providers
 from app.config import _parse_names, settings
-from tests.discord_support import START
+from tests.chat_support import START
 
 HOSTILE = [
     "**bold** _under_ ~strike~ `code` ||spoiler||",

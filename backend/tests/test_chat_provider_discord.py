@@ -18,7 +18,7 @@ from app.chat.providers.base import Channel, PostResult, ProviderRefused, Provid
 from app.chat.providers.discord import provider
 from app.config import settings
 from app.core.sentry import before_send
-from tests.discord_support import APP, P1, START, ZOOM, post_payload
+from tests.chat_support import APP, P1, START, ZOOM, post_payload
 
 TSR = "a0000000-0000-0000-0000-000000000001"
 START_UNIX = int(datetime.fromisoformat(START).timestamp())  # 1 762 815 600

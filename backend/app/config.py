@@ -190,13 +190,14 @@ class Settings:
     # Team chat (app/chat). CHAT_REMINDERS names the services whose reminders are posted, separated
     # by commas ("discord"): for one it leaves out (the default leaves out all), the dispatch tick
     # plans and posts nothing; a person's own "Send a test message" works either way.
+    # CHAT_STATE_SECRET signs the `state` of an install, whichever the service; unset, a key derived
+    # from SUPABASE_JWT_SECRET is used.
     CHAT_REMINDERS: frozenset[str] = _parse_names(os.environ.get("CHAT_REMINDERS"))
+    CHAT_STATE_SECRET: str = os.environ.get("CHAT_STATE_SECRET", "").strip()
     # The Discord application's client id and secret: with either unset there is no Discord (no
-    # line for it on the team's page, and its routes answer 404). DISCORD_STATE_SECRET signs the
-    # install's `state`; unset, a key derived from SUPABASE_JWT_SECRET is used.
+    # line for it on the team's page, and its routes answer 404).
     DISCORD_CLIENT_ID: str = os.environ.get("DISCORD_CLIENT_ID", "").strip()
     DISCORD_CLIENT_SECRET: str = os.environ.get("DISCORD_CLIENT_SECRET", "").strip()
-    DISCORD_STATE_SECRET: str = os.environ.get("DISCORD_STATE_SECRET", "").strip()
 
     # Public URL of this API (https://api.example.com), for the one-click unsubscribe link in
     # the List-Unsubscribe header. Unset: emails carry only the frontend unsubscribe page link.
