@@ -41,11 +41,24 @@ $steps-height: 44px;
   top: max(#{$mkt-anchor-offset}, calc((100vh - #{$mkt-stage-height}) / 2));
 }
 
+// The stage fades in where it is: a transform would take the sheet of dots with it (_sheet.scss). Its scenes do
+// the rising, in the stage's own time.
+.trio__stage.arrives-last {
+  transform: none;
+}
+
 .trio__scene {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity var(--gt-dur-fast) linear;
+  transform: translateY(var(--gt-travel));
+  transition:
+    opacity var(--gt-dur-fast) linear,
+    transform var(--gt-dur-base) var(--gt-ease-settle) calc(var(--gt-stagger-base) * 2);
+
+  .is-seen > & {
+    transform: none;
+  }
 
   &[data-active] {
     opacity: 1;
@@ -59,23 +72,29 @@ $steps-height: 44px;
   }
 }
 
-// The first time Observe's scene is shown, its burnup draws along its axis, once. The grid and the scope are
-// there first.
-.trio__stage:not(.trio__stage--still) .trio__scene[data-shown] {
-  .observe-burnup__done,
-  .observe-burnup__area {
-    animation: trio-draw var(--gt-dur-slow) var(--gt-ease-glide) var(--gt-dur-base) backwards;
+// A scene plays its moments only while it is the one shown, and only its cards float.
+.trio__scene:not([data-active]) .stage-loop {
+  --loop-state: paused;
+}
+
+.trio__scene:not([data-active]) .stage-card {
+  animation-play-state: paused;
+}
+
+// The stage holds still while its three texts pass, so here the sheet moves instead: down as the page goes up,
+// at about a quarter of its speed. One step of the grid, as many times over as the page is long, so the rate
+// follows the page's length. Where a browser has no scroll timelines the dots hold still while the stage does.
+@supports (animation-timeline: scroll()) {
+  .trio--pinned .spotlight__sheet::before {
+    top: -$mkt-stage-dot-size;
+    animation: trio-sheet-drift linear 66 both;
+    animation-timeline: scroll(root block);
   }
 }
 
-// Past every edge by a tenth, so the line's round ends are never cut.
-@keyframes trio-draw {
-  from {
-    clip-path: inset(-10% 110% -10% -10%);
-  }
-
+@keyframes trio-sheet-drift {
   to {
-    clip-path: inset(-10%);
+    transform: translateY($mkt-stage-dot-size);
   }
 }
 

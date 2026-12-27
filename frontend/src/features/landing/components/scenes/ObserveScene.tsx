@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import StageCard from '../spotlights/StageCard';
+import { useStageLoop } from './useStageLoop';
 import './ObserveScene.scss';
 
 const TEAMS = [
@@ -17,10 +18,11 @@ const TSR_PARTS = [
 
 /** The board's burnup, Analytics' "By team" table and a self-review's submissions, with sample data. */
 export default function ObserveScene() {
+  const [plot, loop] = useStageLoop<SVGSVGElement>();
   return (
     <>
       <StageCard
-        className="observe-burnup-card"
+        className={`observe-burnup-card ${loop}`}
         order={0}
         title="Sprint burnup"
         note={
@@ -29,11 +31,11 @@ export default function ObserveScene() {
           </span>
         }
       >
-        <svg className="observe-burnup__plot" viewBox="0 0 200 86" preserveAspectRatio="none">
+        <svg ref={plot} className="observe-burnup__plot" viewBox="0 0 200 86" preserveAspectRatio="none">
           <path className="observe-burnup__grid" d="M0 21H200M0 43H200M0 64H200" />
           <path className="observe-burnup__area" d="M0 86V78L33 70L66 58L100 44L133 36L166 28V86Z" />
           <path className="observe-burnup__scope" d="M0 26H66V14H200" />
-          <path className="observe-burnup__done" d="M0 78L33 70L66 58L100 44L133 36L166 28" />
+          <path className="observe-burnup__done" pathLength={1} d="M0 78L33 70L66 58L100 44L133 36L166 28" />
         </svg>
         <div className="observe-legend">
           <span className="observe-legend__item observe-legend__item--complete">Completed</span>

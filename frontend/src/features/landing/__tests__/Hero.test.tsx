@@ -1,8 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cssRules } from '@/test/cssRules';
 import Hero from '../components/Hero';
+import { PINNED_QUERY } from '../components/spotlights/Trio';
+import { endIdle, stubIdle } from './stubIdle';
 import { stubMedia } from './stubMedia';
 
 const renderHero = (props: Parameters<typeof Hero>[0] = {}) =>
@@ -12,7 +14,10 @@ const renderHero = (props: Parameters<typeof Hero>[0] = {}) =>
     </MemoryRouter>,
   );
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  endIdle();
+  vi.restoreAllMocks();
+});
 
 describe('Hero', () => {
   it('says what GrepThink is and offers one main action', () => {
@@ -31,123 +36,92 @@ describe('Hero', () => {
     expect(screen.queryByText('For instructors and student teams')).not.toBeInTheDocument();
   });
 
-  it('keeps the board decorative, with the moved task in Done', () => {
+  it('keeps the board decorative', () => {
     const { container } = renderHero();
     const board = container.querySelector('.hero__board');
     expect(board).toHaveAttribute('aria-hidden', 'true');
     expect(board).toHaveAttribute('inert');
-    const counts = Array.from(board!.querySelectorAll('.hero-board__col-head'), (head) => head.textContent);
-    expect(counts).toEqual(['To do2', 'In progress1', 'Done4']);
-    expect(board!.querySelector('.hero-board__col:last-child .hero-board__task')).toHaveTextContent('GT-12Roster APIDone · Jordan · just now');
     expect(container.querySelector('.float-card')).toBeNull();
   });
 
-  it('puts the board after the copy, in the flow, and never hides it', () => {
+  it('puts the cards after the copy, in the flow, and never hides them', () => {
     const { container } = renderHero();
-    expect(container.querySelector('.hero__content')?.nextElementSibling).toHaveClass('hero__board');
-    expect(cssRules('.hero')[0].getPropertyValue('flex-direction')).toBe('column');
-    expect(cssRules('.hero__board')[0].getPropertyValue('position')).toBe('relative');
-    const everywhere = [...cssRules('.hero__board'), ...cssRules('.hero__board', 'width')];
-    expect(everywhere.length).toBeGreaterThan(3);
-    for (const rule of everywhere) expect(rule.getPropertyValue('display')).not.toBe('none');
-  });
-
-  it('zooms the 420px board down in steps so it fits a 320px screen', () => {
-    renderHero();
-    const width = Number.parseFloat(cssRules('.hero__board', 'max-width: 768px')[0].getPropertyValue('width'));
-    expect(width).toBe(420);
-    // Each step's board fits the narrowest screen the next step leaves to it.
-    const steps: Array<[query: string, narrowest: number]> = [
-      ['max-width: 480px', 401],
-      ['max-width: 400px', 360],
-      ['max-width: 359px', 320],
-    ];
-    for (const [query, narrowest] of steps) {
-      const zoom = Number(cssRules('.hero__board', query)[0].getPropertyValue('zoom'));
-      expect(width * zoom).toBeLessThanOrEqual(narrowest);
+    expect(container.querySelector('.hero__content')?.nextElementSibling).toHaveClass('hero-stack');
+    expect(container.querySelector('.hero-stack .hero__board')).not.toBeNull();
+    expect(cssRules('.hero__frame')[0].getPropertyValue('flex-direction')).toBe('column');
+    for (const card of ['.hero__board', '.hero-stack', '.hero-graph']) {
+      expect(cssRules(card)[0].getPropertyValue('position'), card).toBe('relative');
+      const everywhere = [...cssRules(card), ...cssRules(card, 'width')];
+      expect(everywhere.length, card).toBeGreaterThan(1);
+      for (const rule of everywhere) expect(rule.getPropertyValue('display'), card).not.toBe('none');
     }
   });
 
-  it('gives the hero nothing that animates', () => {
+  it('fills the first screen, and leaves its ground to the page', () => {
     renderHero();
-    for (const selector of ['.hero__board', '.hero-board__task', '.hero-board__task--moved']) {
-      expect(cssRules(selector).every((rule) => rule.getPropertyValue('animation') === '')).toBe(true);
-    }
+    expect(cssRules('.hero__frame')[0].getPropertyValue('min-height')).toBe('100svh');
+    expect(cssRules('.hero::before')).toHaveLength(0);
+    for (const rule of [...cssRules('.hero'), ...cssRules('.hero__frame')]) expect(rule.getPropertyValue('background')).toBe('');
   });
+});
 
-  it('plays its move once, on wide screens with motion allowed', () => {
-    renderHero();
-    const [move] = cssRules('.is-seen .hero-board__mover', 'min-width: 768px');
-    expect(move.getPropertyValue('animation')).toContain('var(--gt-dur-slow)');
-    expect(move.getPropertyValue('animation')).not.toContain('infinite');
-    expect(cssRules('.is-seen .hero-board__mover')).toHaveLength(0); // nothing outside the media query
-    expect(cssRules('.is-seen .hero-board__mover', 'min-width: 768px')).toEqual(
-      cssRules('.is-seen .hero-board__mover', 'prefers-reduced-motion: no-preference'),
+describe('Hero, held', () => {
+  const VIEWPORT = 900;
+  let y = 0;
+
+  beforeEach(() => {
+    y = 0;
+    vi.stubGlobal('innerHeight', VIEWPORT);
+    stubIdle();
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => {
+      frame(0);
+      return 1;
+    });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      () => ({ top: -y, height: 2 * VIEWPORT }) as DOMRect,
     );
   });
 
-  it("moves the task as the grammar's Reorder does, every part of it on the tokens", () => {
-    renderHero();
-    const wide = 'min-width: 768px';
-    const animation = (selector: string) => cssRules(selector, wide)[0].getPropertyValue('animation');
-    const mover = animation('.is-seen .hero-board__mover');
-    expect(mover).toContain('var(--gt-dur-slow) var(--gt-ease-settle) calc(var(--gt-dur-slow) + var(--gt-stagger-base))');
-    const neighbours = animation('.is-seen .hero-board__mover ~ .hero-board__task');
-    expect(neighbours).toContain('var(--gt-dur-steady) var(--gt-ease-glide) var(--gt-dur-slow)');
-    for (const crossfade of ['.is-seen .hero-board__count[data-was]::before', '.is-seen .hero-board__count[data-was] > span']) {
-      expect(animation(crossfade), crossfade).toContain('var(--gt-dur-fast)');
-    }
-    // Last, once the task has settled: the line arrives as the accent ring leaves.
-    const settled = 'var(--gt-dur-fast) linear calc(2 * var(--gt-dur-slow) + var(--gt-stagger-base))';
-    expect(animation('.is-seen .hero-board__mover .hero-board__move')).toContain(settled);
-    expect(animation('.is-seen .hero-board__mover::after')).toContain(settled);
-    expect(cssRules('.is-seen .hero-board__mover::after', wide)[0].getPropertyValue('box-shadow')).toContain('var(--gt-accent)');
-  });
+  const scrollTo = (next: number) => {
+    y = next;
+    act(() => void window.dispatchEvent(new Event('scroll')));
+  };
+  const button = (name: string) => screen.findByRole('button', { name }, { timeout: 5000 });
 
-  it('rests on the moved task for everyone else', () => {
+  it('swaps its cards at the half of the hold, and back', async () => {
+    stubMedia({ [PINNED_QUERY]: true });
     const { container } = renderHero();
-    const board = container.querySelector('.hero__board');
-    expect(board?.textContent).toContain('Done · Jordan · just now');
-    // The counts it starts from are for the crossfade alone: text for nobody.
-    expect(Array.from(board!.querySelectorAll('[data-was]'), (count) => [count.getAttribute('data-was'), count.textContent])).toEqual([
-      ['2', '1'],
-      ['3', '4'],
-    ]);
+    const section = container.querySelector('#top')!;
+    expect(section).toHaveClass('hero--held');
+    // The section itself does not stick, so its top is the page's.
+    expect(cssRules('.hero--held .hero__frame', 'min-width: 1080px')[0].getPropertyValue('position')).toBe('sticky');
+    expect(cssRules('.hero--held', 'min-width: 1080px')).toHaveLength(0);
+    expect(cssRules('.hero--held::after', 'min-width: 1080px')[0].getPropertyValue('height')).toBe('100svh');
+
+    await button('Show the TSR graph');
+    scrollTo(449);
+    expect(container.querySelector('.hero-stack__card--graph')).toHaveClass('is-behind');
+    scrollTo(450);
+    expect(container.querySelector('.hero-stack__card--board')).toHaveClass('is-behind');
+    await button('Show the board');
+    scrollTo(449);
+    expect(container.querySelector('.hero-stack__card--graph')).toHaveClass('is-behind');
   });
 
-  it('has nothing left to play once it has played', () => {
+  it('holds nothing and listens to no scrolling where the query does not match', async () => {
+    const media = stubMedia({ [PINNED_QUERY]: false });
+    const listen = vi.spyOn(window, 'addEventListener');
     const { container } = renderHero();
-    expect(container.querySelectorAll('.hero-board__mover')).toHaveLength(1);
-    // jsdom has no AnimationEvent, so React listens for the prefixed name.
-    fireEvent(container.querySelector('.hero-board__move')!, new Event('webkitAnimationEnd', { bubbles: true }));
-    expect(container.querySelector('.hero-board__mover, [data-was]')).toBeNull();
-    expect(container.querySelector('.hero__board')?.textContent).toContain('In progress1');
-    expect(container.querySelector('.hero__board')?.textContent).toContain('Done · Jordan · just now');
-  });
+    expect(container.querySelector('#top')).not.toHaveClass('hero--held');
+    expect(container.querySelector('.hero-stack__marks')).not.toBeNull();
+    expect(listen.mock.calls.filter(([type]) => type === 'scroll')).toHaveLength(0);
+    await button('Show the TSR graph');
+    scrollTo(800);
+    expect(container.querySelector('.hero-stack__card--graph')).toHaveClass('is-behind');
 
-  it('holds no move for later where it does not play', () => {
-    const MOVES = '(min-width: 768px) and (prefers-reduced-motion: no-preference)';
-    const media = stubMedia({ [MOVES]: false });
-    const { container } = renderHero();
-    expect(container.querySelector('.hero-board__mover, [data-was]')).toBeNull();
-    media.set(MOVES, true); // the phone is turned, or the setting is switched off
-    expect(container.querySelector('.hero-board__mover, [data-was]')).toBeNull();
-  });
-
-  it('plays its move where the stylesheet does', () => {
-    stubMedia({ '(min-width: 768px) and (prefers-reduced-motion: no-preference)': true });
-    const { container } = renderHero();
-    expect(container.querySelectorAll('.hero-board__mover')).toHaveLength(1);
-    expect(container.querySelectorAll('[data-was]')).toHaveLength(2);
-  });
-
-  it('is the full-size board wherever the move plays', () => {
-    renderHero();
-    // 768px matches both queries, and the later rule wins.
-    const board = (query: string) => cssRules('.hero__board', query).at(-1)?.getPropertyValue('width');
-    expect(board('min-width: 768px')).toBe(cssRules('.hero__board')[0].getPropertyValue('width'));
-    const columns = (query?: string) => cssRules('.hero-board__cols', query).at(-1)?.getPropertyValue('grid-template-columns');
-    expect(columns('min-width: 768px')).toBe(columns());
-    expect(columns()).toBe('1fr 1.4fr 1.4fr'); // the two columns the task moves between are as wide as each other
+    act(() => media.set(PINNED_QUERY, true)); // the window grows, part-way down
+    expect(container.querySelector('#top')).toHaveClass('hero--held');
+    expect(container.querySelector('.hero-stack__marks')).toBeNull();
+    expect(container.querySelector('.hero-stack__card--board')).toHaveClass('is-behind');
   });
 });

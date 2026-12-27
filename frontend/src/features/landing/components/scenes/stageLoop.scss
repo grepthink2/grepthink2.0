@@ -1,0 +1,10 @@
+// Whether the moments on a stage's cards play or wait where they are (useStageLoop.ts). Each moment's animation
+// reads --loop-state. They start once the cards have arrived.
+
+.stage-loop {
+  --loop-state: paused;
+}
+
+.is-seen .stage-loop--playing {
+  --loop-state: running;
+}

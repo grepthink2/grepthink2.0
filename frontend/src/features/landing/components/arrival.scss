@@ -4,7 +4,7 @@
 //
 // The children of an `arrives` element are the parts of a section, in reading order. The ones that hold a list
 // of their own stay put, and its items arrive. Then come the cards: a stage's, and what is marked `arrives-last`,
-// which is the hero's board and the pinned stage.
+// which is the hero's two cards and the pinned stage.
 
 .arrives > *,
 .spotlight__text > *,

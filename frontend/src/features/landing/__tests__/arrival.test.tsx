@@ -73,18 +73,20 @@ describe('arrival', () => {
     expect(steps).toEqual(['0', '1', '1.5']);
   });
 
-  it('loops nothing', () => {
-    const landing = /hero|spotlight|stage-card|trio|observe|account|build|ai-|landing-rail|course-band|projects-section/;
-    const styleRules = (rules: CSSRuleList): CSSStyleRule[] =>
+  it('loops only where motion is allowed', () => {
+    const landing = /hero|spotlight|stage-|trio|observe|account|build|ai-|landing-|course-band|projects-section/;
+    // Every rule of the page's that repeats an animation, with whether a reader who asked for less motion gets it.
+    const loops = (rules: CSSRuleList, allowed: boolean): [string, boolean][] =>
       Array.from(rules).flatMap((rule) => {
-        const inner = 'cssRules' in rule ? styleRules((rule as CSSGroupingRule).cssRules) : [];
-        return 'selectorText' in rule ? [rule as CSSStyleRule, ...inner] : inner;
+        const inside = allowed || (rule instanceof CSSMediaRule && /prefers-reduced-motion:\s*no-preference/.test(rule.conditionText));
+        const inner = 'cssRules' in rule ? loops((rule as CSSGroupingRule).cssRules, inside) : [];
+        if (!('selectorText' in rule)) return inner;
+        const { selectorText, style } = rule as CSSStyleRule;
+        const repeats = /infinite/.test(style.getPropertyValue('animation') + style.getPropertyValue('animation-iteration-count'));
+        return repeats ? [[selectorText, inside] as [string, boolean], ...inner] : inner;
       });
-    const looping = Array.from(document.styleSheets)
-      .flatMap((sheet) => styleRules(sheet.cssRules))
-      .filter((rule) => landing.test(rule.selectorText))
-      .filter((rule) => /infinite/.test(rule.style.getPropertyValue('animation') + rule.style.getPropertyValue('animation-iteration-count')));
-    expect(looping.map((rule) => rule.selectorText)).toEqual([]);
+    const found = Array.from(document.styleSheets).flatMap((sheet) => loops(sheet.cssRules, false));
+    expect(found.filter(([selector, allowed]) => landing.test(selector) && !allowed).map(([selector]) => selector)).toEqual([]);
   });
 
   it('shows everything at once with reduced motion', () => {

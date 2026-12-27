@@ -1,28 +1,36 @@
 @use '@styles/index.scss' as *;
 @use '@features/landing/landing-tokens' as *;
 
-// The hero's board: beside the copy from 1080px, and under the actions below that. Phones get a fixed
-// 420px canvas, zoomed down in steps so the page never scrolls sideways (320px included).
-
-$col-pad: 6px;
-$col-gap: 10px;
-$task-gap: 7px;
-$board-width: 500px;
-$board-pad: 20px;
-$board-columns: 1fr 1.4fr 1.4fr;
+// The hero's board: beside the copy from 1080px, and under the actions below that. Between 1080px and 1199px it
+// is zoomed down to leave the copy its room; phones get a narrower fixed canvas, zoomed in steps so the page never
+// scrolls sideways (320px included).
+//
+// The tasks lie over the columns, each at the place HeroBoard.tsx gives it: a column, and how many tall tasks
+// (with a pull request), short ones and lines stand above it. Every size below is fixed, so a place is a sum, and
+// a move is one change of `transform` with nothing measured.
 
 .hero__board {
+  --w-todo: 134px;
+  --w-col: 150px;
+  --gap: 8px;
+  --pad: 6px;
+  --h-tall: 78px;
+  --h-short: 53px;
+  --h-note: 23px;
+
   position: relative;
   z-index: 1;
   flex: none;
-  width: $board-width;
-  padding: $board-pad;
+  box-sizing: border-box;
+  width: 644px;
+  padding: 18px;
   border-radius: $mkt-radius-hero-card;
   background: $white;
   box-shadow: $mkt-shadow-float;
   font-family: $primary-font;
   color: $text-dark;
   text-align: left;
+  white-space: nowrap;
   pointer-events: none;
   rotate: 1.5deg;
 }
@@ -31,49 +39,54 @@ $board-columns: 1fr 1.4fr 1.4fr;
   &__head {
     display: flex;
     align-items: baseline;
-    justify-content: space-between;
+    gap: 9px;
     margin-bottom: 14px;
+    font-size: 11.5px;
+    color: $text-tertiary;
   }
 
   &__sprint {
     font-size: 16px;
     font-weight: $font-weight-semibold;
     letter-spacing: -0.01em;
+    color: $text-dark;
   }
 
   &__status {
-    font-size: 12px;
+    margin-left: auto;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--gt-success-soft);
     font-weight: $font-weight-medium;
-    color: $text-tertiary;
+    color: var(--gt-success-text);
   }
 
   &__cols {
+    position: relative;
     display: grid;
-    // In progress and Done share a width, the one the last-move line needs: the task that moves between them
-    // fits both.
-    grid-template-columns: $board-columns;
-    gap: $col-gap;
+    grid-template-columns: var(--w-todo) repeat(3, var(--w-col));
+    gap: var(--gap);
+    // Done at its fullest: a tall task with its line, and three short ones.
+    height: calc(38px + var(--h-tall) + var(--h-note) + 3 * var(--h-short));
   }
 
   &__col {
-    padding: 10px $col-pad 4px;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 9px 9px 0;
     border-radius: 12px;
     background: var(--gt-gray-50);
-  }
-
-  &__col-head {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0 2px 10px;
     font-size: 11.5px;
     font-weight: $font-weight-semibold;
+    line-height: 16px;
     color: $text-secondary;
 
     &::before {
       content: '';
       width: 7px;
       height: 7px;
+      margin-top: 4.5px;
       border-radius: 50%;
       background: var(--gt-gray-400);
     }
@@ -82,175 +95,365 @@ $board-columns: 1fr 1.4fr 1.4fr;
       background: var(--gt-accent);
     }
 
+    &--review::before {
+      background: $mkt-pr-merged;
+    }
+
     &--done::before {
       background: $primary-color;
     }
   }
 
   &__count {
+    position: relative;
     margin-left: auto;
     color: $text-tertiary;
   }
 
-  &__task {
-    margin-bottom: $task-gap;
-    padding: 9px;
-    border-radius: 9px;
-    background: $white;
-    box-shadow: 0 0 0 1px var(--gt-gray-200);
+  &__tasks {
+    position: absolute;
+    inset: 34px 0 0;
+  }
 
-    &--moved {
-      box-shadow:
-        0 0 0 1.5px $primary-color,
-        $mkt-shadow-cta;
+  &__task {
+    position: absolute;
+    left: calc(var(--w-todo) + var(--gap) + var(--pad));
+    width: calc(var(--w-col) - 2 * var(--pad));
+    height: calc(var(--h-short) - 7px);
+    transform: translate(
+      calc((var(--col) - 1) * (var(--w-col) + var(--gap))),
+      calc(var(--tall) * var(--h-tall) + var(--short) * var(--h-short) + var(--notes) * var(--h-note))
+    );
+
+    &--pr {
+      height: calc(var(--h-tall) - 7px);
+    }
+
+    &--todo {
+      left: var(--pad);
+      width: calc(var(--w-todo) - 2 * var(--pad));
+      transform: translateY(calc(var(--short) * var(--h-short)));
     }
   }
 
-  &__key,
-  &__title {
-    display: block;
+  &__card,
+  &__face {
+    position: relative;
+    height: 100%;
+    border-radius: 9px;
+  }
+
+  &__card {
+    isolation: isolate;
+  }
+
+  &__face {
+    box-sizing: border-box;
+    padding: 7px 8px;
+    background: $white;
+    box-shadow: 0 0 0 1px var(--gt-gray-200);
+
+    // What became of its pull request: red once a check fails, green once it is done.
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      opacity: 0;
+    }
   }
 
   &__key {
-    font-family: var(--gt-font-mono);
-    font-size: 10px;
-    color: $text-tertiary;
-  }
-
-  &__title {
-    margin-top: 2px;
-    font-size: 12px;
-    font-weight: $font-weight-medium;
-    line-height: 1.35;
-  }
-
-  &__move {
     display: flex;
     align-items: center;
     gap: 4px;
-    margin-top: 7px;
-    padding-top: 7px;
-    border-top: 1px dashed var(--gt-gray-200);
+    height: 15px;
+    font-family: var(--gt-font-mono);
     font-size: 9.5px;
     color: $text-tertiary;
-    white-space: nowrap;
+
+    b {
+      margin-left: auto;
+      padding: 0 5px;
+      border-radius: 5px;
+      background: var(--gt-success-soft);
+      line-height: 14px;
+      color: var(--gt-success-text);
+    }
+
+    .stage-avatar {
+      width: 15px;
+      height: 15px;
+      box-shadow: none;
+      font: $font-weight-semibold 6.5px $primary-font;
+    }
+  }
+
+  &__title {
+    display: block;
+    margin-top: 2px;
+    font-size: 11.5px;
+    font-weight: $font-weight-medium;
+    line-height: 15px;
+  }
+
+  &__pr {
+    position: relative;
+    display: flex;
+    margin-top: 6px;
+
+    .stage-pr {
+      padding: 0 6px;
+      font-size: 9.5px;
+      line-height: 18px;
+    }
+  }
+
+  &__pr-was {
+    position: absolute;
+    display: flex;
+    opacity: 0;
+  }
+
+  // The line under a task: a slip that slides out from behind it.
+  &__note {
+    position: absolute;
+    z-index: -1;
+    inset: calc(100% - 9px) 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    box-sizing: border-box;
+    height: calc(var(--h-note) + 6px);
+    padding: 9px 8px 0;
+    border-radius: 0 0 9px 9px;
+    background: var(--gt-primary-soft);
+    font-size: 9px;
+    font-weight: $font-weight-medium;
+    color: var(--gt-success-text);
+  }
+
+  .is-failed &__note {
+    background: var(--gt-error-soft);
+    color: var(--gt-error-text);
+  }
+
+  .is-failed &__face::after {
+    box-shadow: 0 0 0 1.5px var(--gt-error-text);
+    opacity: 0.55;
+  }
+
+  .is-merged &__face::after {
+    box-shadow: 0 0 0 1.5px $primary-color;
+    opacity: 1;
   }
 }
 
-@media (max-width: 768px) {
+// A window with just enough room for the copy and the board: the same board, a little smaller.
+@media (min-width: 1080px) and (max-width: 1199px) {
   .hero__board {
-    width: 420px;
-    padding: 16px;
+    zoom: 0.86;
+  }
+}
+
+@media (max-width: 767px) {
+  .hero__board {
+    --w-todo: 90px;
+    --w-col: 124px;
+    --gap: 6px;
+    --pad: 4px;
+
+    width: 500px;
+    padding: 14px 10px 10px;
     rotate: none;
   }
 
-  .hero-board__cols {
-    grid-template-columns: 1fr 1fr 1.35fr;
-    gap: 8px;
+  .hero-board {
+    // The narrow column: its titles take two lines.
+    &__task--todo {
+      --h-short: 68px;
+      white-space: normal;
+    }
+
+    &__face {
+      padding-inline: 6px;
+    }
+
+    &__pr .stage-pr {
+      padding: 0 5px;
+      font-size: 8.5px;
+    }
+
+    &__note {
+      padding-inline: 6px;
+      font-size: 8.5px;
+    }
   }
 }
 
-// The task moves from 768px up, so at 768px the board is the full-size one already.
-@media (min-width: 768px) {
-  .hero__board {
-    width: $board-width;
-    padding: $board-pad;
-    rotate: 1.5deg;
-  }
-
-  .hero-board__cols {
-    grid-template-columns: $board-columns;
-    gap: $col-gap;
-  }
-}
-
-@media (max-width: 480px) {
-  .hero__board {
-    zoom: 0.9;
-  }
-}
-
-@media (max-width: 400px) {
+@media (max-width: 540px) {
   .hero__board {
     zoom: 0.8;
   }
 }
 
-@media (max-width: 359px) {
+@media (max-width: 430px) {
   .hero__board {
-    zoom: 0.7;
+    zoom: 0.73;
   }
 }
 
-// --- The one move ---------------------------------------------------------------------------------
-// Once the hero has arrived, GT-12 goes from In progress to Done, as the motion grammar's Reorder: the tasks
-// under its new place glide down to make room, and it settles last, ringed in the accent until it rests. The
-// two counts crossfade, and its last-move line comes at the end. Everything is drawn at rest and played from
-// where it was, so a browser that plays nothing shows the board as it ends up.
-// Two heights the type above gives: a task's, and the last-move line's.
-$task-height: 51.2px;
-$move-height: 29.25px;
+@media (max-width: 379px) {
+  .hero__board {
+    zoom: 0.67;
+  }
+}
 
-$start: var(--gt-dur-slow);
-$settled: calc(2 * var(--gt-dur-slow) + var(--gt-stagger-base));
+@media (max-width: 359px) {
+  .hero__board {
+    zoom: 0.6;
+  }
+}
 
-@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
-  .is-seen {
-    .hero-board__mover {
-      position: relative;
-      z-index: 1;
-      animation: hero-board-move var(--gt-dur-slow) var(--gt-ease-settle) calc(#{$start} + var(--gt-stagger-base)) both;
+// --- The loop -------------------------------------------------------------------------------------
+// Each step of HeroBoard.tsx is a change of place or of class, and this is how it plays. A move is the motion
+// grammar's Reorder, given twice its time to be watched: the neighbours glide to make room, and the task lifts,
+// leans the way it goes and settles last, ringed in the accent until it rests. Everything is drawn as it ends up
+// and played from where it was, by transform and opacity alone, so where nothing plays nothing is missing.
+$flight: calc(2 * var(--gt-dur-slow));
+$settled: calc(var(--gt-stagger-base) + 2 * var(--gt-dur-slow));
 
-      &::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        border-radius: inherit;
-        box-shadow: 0 0 0 2px var(--gt-accent);
-        animation: hero-board-leave var(--gt-dur-fast) linear $settled both;
-      }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-board {
+    &__task {
+      transition: transform var(--gt-dur-steady) var(--gt-ease-glide);
 
-      ~ .hero-board__task {
-        animation: hero-board-make-room var(--gt-dur-steady) var(--gt-ease-glide) $start both;
-      }
-
-      .hero-board__move {
-        animation: gt-fade-in var(--gt-dur-fast) linear $settled both;
+      &.is-moving {
+        z-index: 1;
+        transition: transform $flight var(--gt-ease-glide) var(--gt-stagger-base);
       }
     }
 
-    .hero-board__count[data-was] {
-      position: relative;
+    &__task.is-moving &__card {
+      animation: hero-board-lift $flight ease-in-out var(--gt-stagger-base);
 
+      &::before {
+        content: '';
+        position: absolute;
+        z-index: 1;
+        inset: 0;
+        border-radius: inherit;
+        box-shadow:
+          0 0 0 2px var(--gt-accent),
+          0 14px 24px -8px rgba(39, 113, 255, 0.5);
+        opacity: 0;
+        animation: hero-board-ring $settled linear;
+      }
+    }
+
+    &__note {
+      animation: hero-board-slip var(--gt-dur-base) var(--gt-ease-settle) var(--gt-dur-steady) backwards;
+    }
+
+    // Its last-move line comes once it has settled.
+    .is-merged &__note {
+      animation-delay: $settled;
+    }
+
+    &__task:is(.is-failed, .is-merged) &__face::after {
+      animation: gt-fade-in var(--gt-dur-fast) linear backwards;
+    }
+
+    .is-failed &__face {
+      animation: hero-board-nudge var(--gt-dur-slow) ease-out;
+    }
+
+    &__pr-was {
+      animation: hero-board-leave var(--gt-dur-fast) linear;
+
+      + .stage-pr {
+        animation: hero-board-beat var(--gt-dur-slow) var(--gt-ease-settle);
+      }
+    }
+
+    &__count[data-was] {
       &::before {
         content: attr(data-was);
         position: absolute;
         right: 0;
-        animation: hero-board-leave var(--gt-dur-fast) linear $start both;
+        opacity: 0;
+        animation: hero-board-leave var(--gt-dur-fast) linear var(--gt-dur-steady) backwards;
       }
 
       > span {
-        animation: gt-fade-in var(--gt-dur-fast) linear $start both;
+        animation: gt-fade-in var(--gt-dur-fast) linear var(--gt-dur-steady) backwards;
+      }
+    }
+
+    // Starting over: the first state fades in over the last, which leaves behind it. What is the same in both
+    // never dims.
+    &__tasks.is-leaving {
+      opacity: 0;
+      animation: hero-board-leave var(--gt-dur-base) linear var(--gt-dur-base) backwards;
+
+      + .hero-board__tasks {
+        animation: gt-fade-in var(--gt-dur-base) linear;
       }
     }
   }
-}
 
-// From the slot under In progress's one task: a column's width to the left, a task down.
-@keyframes hero-board-move {
-  from {
-    transform: translate(calc(-100% - #{2 * $col-pad + $col-gap}), $task-height + $task-gap);
+  .hero-board__task.is-failed {
+    --lean: -2deg;
   }
 }
 
-@keyframes hero-board-make-room {
+@keyframes hero-board-lift {
+  25%,
+  60% {
+    transform: translateY(-7px) rotate(var(--lean, 2deg));
+  }
+  88% {
+    transform: translateY(1px);
+  }
+}
+
+@keyframes hero-board-ring {
+  15%,
+  85% {
+    opacity: 1;
+  }
+}
+
+@keyframes hero-board-slip {
   from {
-    transform: translateY(-($task-height + $move-height + $task-gap));
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes hero-board-nudge {
+  20%,
+  60% {
+    transform: translateX(-2px);
+  }
+  40%,
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes hero-board-beat {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
   }
 }
 
 @keyframes hero-board-leave {
-  to {
-    opacity: 0;
+  from {
+    opacity: 1;
   }
 }

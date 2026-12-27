@@ -1,0 +1,32 @@
+// A sheet of dots that lies under the page. The box that holds one is a window onto it: as the page scrolls, the
+// box moves and the dots stay where they are in the reader's window.
+//
+// The element this is put on is the window: it has the box's place and whatever clips or masks the dots. Its
+// ::before is the sheet, fixed to the reader's window, which a clip or a mask cuts down to the box all the same.
+// A box that is fixed takes a transformed ancestor as its frame instead of the window, so nothing a sheet is in
+// may be moved by a transform.
+//
+// Phones, paper and reduced motion keep the dots on the box. A phone's stage is zoomed, and fixed boxes there
+// were never tried.
+
+$sheet-moves: 'screen and (min-width: 768px) and (prefers-reduced-motion: no-preference)';
+
+@mixin sheet($dot, $size) {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: $dot;
+    background-size: $size $size;
+  }
+
+  @media #{$sheet-moves} {
+    &::before {
+      position: fixed;
+    }
+  }
+}

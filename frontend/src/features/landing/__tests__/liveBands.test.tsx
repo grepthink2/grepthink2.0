@@ -1,9 +1,12 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import AccountSpotlight from '../components/spotlights/AccountSpotlight';
 import BuildSpotlight from '../components/spotlights/BuildSpotlight';
 import ObserveSpotlight from '../components/spotlights/ObserveSpotlight';
+import { arrive, stubObserver } from './stubObserver';
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('the live bands', () => {
   it.each([
@@ -36,5 +39,17 @@ describe('the live bands', () => {
     const { container } = render(<MemoryRouter><BuildSpotlight /></MemoryRouter>);
     expect(container.querySelector('.build-stage')?.textContent).toContain('12 items added');
     expect(container.querySelector('.build-stage')?.textContent).not.toMatch(/Claude|ChatGPT/);
+  });
+  it("plays Observe's burnup, and no other card, while the band's stage is in view", () => {
+    stubObserver();
+    const { container } = render(<MemoryRouter><ObserveSpotlight /></MemoryRouter>);
+    const loops = container.querySelectorAll('.stage-loop');
+    expect(loops).toHaveLength(1);
+    expect(loops[0]).toHaveClass('observe-burnup-card');
+    expect(loops[0]).not.toHaveClass('stage-loop--playing');
+    act(() => arrive('.observe-stage', true));
+    expect(loops[0]).toHaveClass('stage-loop--playing');
+    act(() => arrive('.observe-stage', false));
+    expect(loops[0]).not.toHaveClass('stage-loop--playing');
   });
 });

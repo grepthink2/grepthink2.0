@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentSection, measureSections, placeKept, progressAt } from '../measure';
+import { currentSection, measureSections, placeKept } from '../measure';
 import { staggerStep } from '../stagger';
 
 const page = measureSections([0, 800, 1600, 2400], 800, 3600); // scrolls 2800
@@ -8,7 +8,6 @@ describe('the measure', () => {
   it('starts each section when its top reaches 45% of the viewport', () => {
     expect(page.scrollMax).toBe(2800);
     expect(page.starts).toEqual([0, 440, 1240, 2040]);
-    expect(page.marks.map((mark) => Number(mark.toFixed(3)))).toEqual([0, 0.157, 0.443, 0.729]);
   });
 
   it('names the section the reader is in', () => {
@@ -17,27 +16,15 @@ describe('the measure', () => {
 
   it('makes a section that starts past the end current at the end', () => {
     const short = measureSections([0, 800, 2000], 1000, 2400); // scrolls 1400; the last would start at 1550
-    expect(short.marks[2]).toBe(1);
+    expect(short.starts[2]).toBe(1400);
     expect(currentSection(short, 1398)).toBe(1);
     expect(currentSection(short, 1400)).toBe(2);
   });
 
   it('holds everything at the top on a page that does not scroll', () => {
     const still = measureSections([0, 300, 600], 900, 900);
-    expect(still.marks).toEqual([0, 0, 0]);
+    expect(still.starts).toEqual([0, 0, 0]);
     expect(currentSection(still, 0)).toBe(0);
-    expect(progressAt(still, 0)).toBe(0);
-  });
-
-  it('keeps progress between 0 and 1', () => {
-    expect([-50, 0, 1400, 2800, 2900].map((y) => progressAt(page, y))).toEqual([0, 0, 0.5, 1, 1]);
-  });
-
-  it('puts the end of the trail on a mark just when its section becomes current', () => {
-    page.starts.forEach((start, index) => {
-      expect(progressAt(page, start)).toBeCloseTo(page.marks[index], 10);
-      expect(currentSection(page, start)).toBe(index);
-    });
   });
 
   it('never starts a section before the one above it', () => {
@@ -49,7 +36,7 @@ describe('the measure', () => {
 
   it('measures a page with no section', () => {
     const empty = measureSections([], 800, 3600);
-    expect(empty).toEqual({ starts: [], marks: [], scrollMax: 2800 });
+    expect(empty).toEqual({ starts: [], scrollMax: 2800 });
     expect(currentSection(empty, 500)).toBe(0);
   });
 });

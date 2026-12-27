@@ -21,20 +21,10 @@ export const SECTION_IDS = {
 export type SectionKey = keyof typeof SECTION_IDS;
 export type SectionId = (typeof SECTION_IDS)[SectionKey];
 
-const RAIL_LABELS: Record<SectionKey, string> = {
-  top: 'Top',
-  observe: 'Observe',
-  account: 'Account',
-  build: 'Build',
-  ai: 'Building with AI',
-  course: 'Run the course',
-  projects: 'Projects',
-};
-
-/** The same sections in order, with the name each has on the rail. */
-export const SECTIONS: readonly { key: SectionKey; id: SectionId; label: string }[] = (
-  Object.keys(SECTION_IDS) as SectionKey[]
-).map((key) => ({ key, id: SECTION_IDS[key], label: RAIL_LABELS[key] }));
+/** The same sections, in order. */
+export const SECTIONS: readonly { key: SectionKey; id: SectionId }[] = (Object.keys(SECTION_IDS) as SectionKey[]).map(
+  (key) => ({ key, id: SECTION_IDS[key] }),
+);
 
 export const BAND_BADGES: Record<'observe' | 'account' | 'build' | 'ai', BandBadge> = {
   observe: null,
@@ -51,6 +41,9 @@ export interface Announcement {
 }
 
 export const ANNOUNCEMENT: Announcement | null = null;
+
+/** How far down the page, in pixels, the header's bar becomes its pill. */
+export const SCROLL_THRESHOLD = 64;
 
 /** The line under the hero's actions. */
 export const HERO_NOTE = 'Free to use';
