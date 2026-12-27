@@ -100,10 +100,7 @@
   text-align-last: left;
   flex-shrink: 1;
 
-  &:focus {
-    outline: none;
-  }
-
+  &:focus { @include gt-field-focus; }
 }
 
 // —— Requests ——

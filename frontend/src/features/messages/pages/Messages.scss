@@ -810,7 +810,7 @@
     border-bottom: 1px solid var(--gt-border);
     @include gt-transition(border-color);
 
-    &:focus-within { border-bottom-color: var(--gt-accent); }
+    &:focus-within { @include gt-underline-focus; }
   }
 
   &__icon {

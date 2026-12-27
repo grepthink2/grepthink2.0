@@ -52,16 +52,14 @@
     }
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-primary);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--gt-primary) 12%, transparent);
+      @include gt-field-focus;
     }
 
     &--error {
       border-color: var(--gt-error-icon);
 
       &:focus {
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--gt-error) 12%, transparent);
+        @include gt-field-focus-error;
       }
     }
 
@@ -89,9 +87,7 @@
     }
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-primary);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--gt-primary) 12%, transparent);
+      @include gt-field-focus;
     }
   }
 
@@ -168,8 +164,7 @@
     transition: border-color $transition-fast;
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-primary);
+      @include gt-field-focus;
     }
 
     &:disabled {

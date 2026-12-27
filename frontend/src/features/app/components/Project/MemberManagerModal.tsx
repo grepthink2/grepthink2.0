@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { X, Users, UserPlus, Search, Check, XCircle, Trash2, Mail } from 'lucide-react';
+import { X, Users, UserPlus, Check, XCircle, Trash2, Mail } from 'lucide-react';
 import { api } from '@/lib/api';
 import type {
   ApiProject,
@@ -18,6 +18,7 @@ import {
   getInitials,
   projectRoleLabel,
 } from '@/features/app/utils/memberUtils';
+import { SearchField } from '@/components/SearchField/SearchField';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { MessageButton } from '@features/messages/components/MessageButton';
 
@@ -428,17 +429,14 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
                   {actionError}
                 </p>
               )}
-              <div className="member-manager__search-wrap">
-                <Search size={20} className="member-manager__search-icon" />
-                <input
-                  type="search"
-                  className="member-manager__search"
-                  placeholder="Search by name, email, or skills..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  aria-label="Search members"
-                />
-              </div>
+              <SearchField
+                className="member-manager__search"
+                label="Search members"
+                placeholder="Search by name, email, or skills..."
+                value={searchQuery}
+                onChange={setSearchQuery}
+                fullWidth
+              />
               {loadingStudents ? (
                 <ul className="member-manager__list" aria-busy="true">
                   {Array.from({ length: 4 }).map((_, i) => (

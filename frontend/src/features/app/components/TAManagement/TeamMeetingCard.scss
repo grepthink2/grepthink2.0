@@ -146,8 +146,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   max-width: 100%;
 
   &:focus {
-    outline: none;
-    border-color: var(--gt-accent);
+    @include gt-field-focus;
   }
 }
 

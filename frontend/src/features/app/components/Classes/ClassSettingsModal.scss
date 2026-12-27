@@ -249,12 +249,13 @@
     }
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-accent);
+      @include gt-field-focus;
     }
 
     &[aria-invalid='true'] {
       border-color: var(--gt-error-icon);
+
+      &:focus { @include gt-field-focus-error; }
     }
   }
 

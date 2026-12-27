@@ -79,9 +79,7 @@
     font-family: inherit;
 
     &:focus {
-      outline: none;
-      box-shadow: none; // the underline shows the focus
-      border-bottom-color: var(--gt-primary);
+      @include gt-underline-focus;
     }
 
     &::placeholder {
@@ -319,8 +317,7 @@
     @include gt-transition(border-color);
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-primary);
+      @include gt-field-focus;
     }
 
     &::placeholder {
@@ -354,8 +351,7 @@
     font-family: inherit;
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-primary);
+      @include gt-field-focus;
     }
 
     &::placeholder {

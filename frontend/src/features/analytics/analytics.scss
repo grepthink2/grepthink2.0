@@ -127,7 +127,8 @@
 .gt-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px;
   &__field { display: grid; gap: 4px; min-width: 0; max-width: 100%; font-size: 12px; color: var(--gt-text-tertiary); }
   // A select is as wide as its longest option: with min-width 0 its max-width caps it, so a long class label cannot widen the page.
-  &__select { min-height: 32px; min-width: 0; max-width: 100%; border: 1px solid var(--gt-border); border-radius: var(--gt-radius-sm); padding: 0 10px; font: inherit; font-size: 13px; color: var(--gt-text-primary); background: var(--gt-surface); }
+  &__select { min-height: 32px; min-width: 0; max-width: 100%; border: 1px solid var(--gt-border); border-radius: var(--gt-radius-sm); padding: 0 10px; font: inherit; font-size: 13px; color: var(--gt-text-primary); background: var(--gt-surface);
+    &:focus { @include gt-field-focus; } }
   // The Custom panel hangs from the chip group, not from its chip (the shared Popover's anchor goes static): right-aligned
   // to the group, it stays on screen when Custom wraps to the left edge of a phone. On one line the two edges coincide.
   &__chips { display: flex; flex-wrap: wrap; gap: 8px; position: relative; > .gt-popover-anchor { position: static; } }

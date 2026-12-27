@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 import type { SubmitFeedbackPayload } from '@/lib/api';
 import { useNow } from '@/lib/useNow';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { Textarea } from '@/components/Textarea/Textarea';
 import { submissionWindowNotice } from '@/features/app/utils/assignmentState';
 import { isSubmittedLate } from '@/features/app/components/TSRS/tsrLateStatus';
 import './FeedbackForm.scss';
@@ -206,9 +207,8 @@ const FeedbackForm: React.FC<FeedbackFormProps> = ({ assignment, isSubmitted = f
               <label className="feedback-form__label" htmlFor={key}>
                 {idx + 1}. {label}
               </label>
-              <textarea
+              <Textarea
                 id={key}
-                className="feedback-form__textarea"
                 rows={4}
                 placeholder={placeholder}
                 value={form[key]}

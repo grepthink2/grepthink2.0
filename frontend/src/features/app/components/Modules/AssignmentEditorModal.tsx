@@ -3,6 +3,7 @@ import { parse, isValid } from 'date-fns';
 import { X, FileText, Globe, Trash2 } from 'lucide-react';
 import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
 import { DATETIME_FORMAT } from '@/components/DatePickerField/dateFormats';
+import { Input } from '@/components/Input/Input';
 import { pickerTextToIso, toPickerText } from '@/lib/dateUtils';
 import { useNow } from '@/lib/useNow';
 import { type Assignment, type AssignmentStatus } from './AssignmentList';
@@ -191,11 +192,8 @@ const AssignmentEditorModal: React.FC<AssignmentEditorModalProps> = ({
         <div className="aem__body">
           {/* Assignment Name */}
           <div className="aem__section">
-            <label className="aem__sublabel" htmlFor="aem-name">Assignment Name</label>
-            <input
-              id="aem-name"
-              type="text"
-              className="aem__input"
+            <Input
+              label="Assignment Name"
               placeholder="e.g., Team Status Report 1"
               value={name}
               onChange={e => setName(e.target.value)}
