@@ -8,6 +8,7 @@ import { MessageBubble } from './MessageBubble';
 import { MessageComposer } from './MessageComposer';
 import { ConversationMenu } from './ConversationMenu';
 import { Avatar } from '@/components/Avatar/Avatar';
+import { Button } from '@/components/Button/Button';
 import type { AvatarSize } from '@/components/Avatar/avatarHelpers';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
@@ -52,6 +53,7 @@ export const ConversationThread: React.FC<Props> = ({
     loading,
     loadingOlder,
     hasMore,
+    olderFailed,
     error,
     loadOlder,
     reload,
@@ -108,17 +110,18 @@ export const ConversationThread: React.FC<Props> = ({
     }
   }, [messages.length]);
 
-  // Load older history when the top sentinel scrolls into view.
+  // Load older history when the top sentinel scrolls into view. Not after a failure: the sentinel is
+  // still in view then, so it would ask again at once, without end.
   useEffect(() => {
     const sentinel = topSentinelRef.current;
     const scroller = scrollRef.current;
-    if (!sentinel || !scroller || !hasMore) return;
+    if (!sentinel || !scroller || !hasMore || olderFailed) return;
     const obs = new IntersectionObserver((entries) => {
       if (entries[0].isIntersecting && !loadingOlder) void loadOlder();
     }, { root: scroller, rootMargin: '120px' });
     obs.observe(sentinel);
     return () => obs.disconnect();
-  }, [hasMore, loadingOlder, loadOlder]);
+  }, [hasMore, olderFailed, loadingOlder, loadOlder]);
 
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
@@ -218,6 +221,12 @@ export const ConversationThread: React.FC<Props> = ({
         {hasMore && (
           <div ref={topSentinelRef} className="messages-thread__older">
             {loadingOlder ? 'Loading earlier messages…' : ''}
+            {olderFailed && (
+              <>
+                Couldn't load earlier messages.{' '}
+                <Button variant="ghost" size="sm" onClick={() => void loadOlder()}>Try again</Button>
+              </>
+            )}
           </div>
         )}
         {loading && messages.length === 0 ? (

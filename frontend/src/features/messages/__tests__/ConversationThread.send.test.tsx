@@ -1,6 +1,6 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiConversationSummary, ApiMessage } from '@/lib/api';
 import { deferred } from '@/test/deferred';
 
@@ -25,7 +25,7 @@ const inbox = vi.hoisted(() => {
 vi.mock('../hooks/useConversations', () => ({ useConversations: () => inbox }));
 
 import { ConversationThread } from '../components/ConversationThread';
-import { resetRealtime } from './fakeRealtime';
+import { insertMessage, resetRealtime } from './fakeRealtime';
 
 type Page = { messages: ApiMessage[]; next_cursor: string | null };
 
@@ -53,6 +53,10 @@ beforeEach(() => {
   mocks.getMessages.mockReset().mockImplementation((id: string) => Promise.resolve(pages[id]));
   mocks.sendMessage.mockReset();
   mocks.markConversationRead.mockReset().mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 const box = () => screen.getByPlaceholderText('Send a message...');
@@ -121,5 +125,47 @@ describe('switching conversations', () => {
     expect(box()).toHaveValue('');
     await switchTo(sam);
     expect(box()).toHaveValue('first\nsecond');
+  });
+});
+
+describe('earlier messages', () => {
+  it('asks once for a page that fails, says so, and asks again when told to', async () => {
+    // The top is in view the whole time, as in a short thread.
+    vi.stubGlobal('IntersectionObserver', class {
+      private timer: ReturnType<typeof setTimeout> | undefined;
+      private readonly report: (entries: { isIntersecting: boolean }[]) => void;
+      constructor(report: (entries: { isIntersecting: boolean }[]) => void) {
+        this.report = report;
+      }
+      observe() {
+        this.timer = setTimeout(() => this.report([{ isIntersecting: true }]), 1);
+      }
+      disconnect() {
+        clearTimeout(this.timer);
+      }
+    });
+    pages.c1 = { messages: [message('s1', 'u2', 'Hello from Sam')], next_cursor: '2026-10-11T12:00:00+00:00|s1' };
+    let olderPage: () => Promise<Page> = () => new Promise((_resolve, reject) => {
+      setTimeout(() => reject(new Error('Request failed with status 503')), 5);
+    });
+    const older = () => mocks.getMessages.mock.calls.filter(([, opts]) => opts);
+    mocks.getMessages.mockImplementation((id: string, opts?: { before: string }) =>
+      opts ? olderPage() : Promise.resolve(pages[id]));
+    render(<ConversationThread conversation={sam} />);
+    expect(await screen.findByText("Couldn't load earlier messages.")).toBeInTheDocument();
+
+    const settled = Date.now() + 200;
+    await waitFor(() => expect(Date.now()).toBeGreaterThan(settled));
+    expect(older()).toEqual([['c1', { before: '2026-10-11T12:00:00+00:00|s1' }]]);
+
+    olderPage = () => Promise.resolve({
+      messages: [message('s0', 'me', 'Hello before that', '2026-10-11T11:59:00Z')], next_cursor: null,
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByText('Hello before that');
+    expect(older()).toEqual(Array(2).fill(['c1', { before: '2026-10-11T12:00:00+00:00|s1' }]));
+    expect(screen.getAllByText(/^Hello/).map((el) => el.textContent)).toEqual(['Hello before that', 'Hello from Sam']);
+    expect(screen.queryByText("Couldn't load earlier messages.")).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });

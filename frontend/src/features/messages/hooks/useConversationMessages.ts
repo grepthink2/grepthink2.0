@@ -10,6 +10,8 @@ interface State {
   loading: boolean;
   loadingOlder: boolean;
   hasMore: boolean;
+  /** The last request for an older page failed: loadOlder() asks for it again. */
+  olderFailed: boolean;
   error: string | null;
 }
 
@@ -20,7 +22,7 @@ interface ThreadState extends State {
 
 /** A conversation just opened: empty, and loading unless there is none. */
 function openedThread(id: string | null): ThreadState {
-  return { id, messages: [], loading: id !== null, loadingOlder: false, hasMore: false, error: null };
+  return { id, messages: [], loading: id !== null, loadingOlder: false, hasMore: false, olderFailed: false, error: null };
 }
 
 /**
@@ -64,7 +66,7 @@ export function useConversationMessages(conversationId: string | null) {
           id,
           messages: [...res.messages].reverse(), // newest-first → chronological
           loading: false, loadingOlder: false,
-          hasMore: res.next_cursor != null, error: null,
+          hasMore: res.next_cursor != null, olderFailed: false, error: null,
         }));
       },
       (err: unknown) => {
@@ -78,7 +80,7 @@ export function useConversationMessages(conversationId: string | null) {
     const before = cursor.current;
     if (!conversationId || !before) return;
     const seq = ++requestSeq.current;
-    update(conversationId, prev => prev.loadingOlder ? prev : { ...prev, loadingOlder: true });
+    update(conversationId, prev => prev.loadingOlder ? prev : { ...prev, loadingOlder: true, olderFailed: false });
     try {
       const res = await api.getMessages(conversationId, { before });
       if (cancelled.current || seq !== requestSeq.current) return;
@@ -91,7 +93,7 @@ export function useConversationMessages(conversationId: string | null) {
       }));
     } catch {
       if (cancelled.current || seq !== requestSeq.current) return;
-      update(conversationId, prev => ({ ...prev, loadingOlder: false }));
+      update(conversationId, prev => ({ ...prev, loadingOlder: false, olderFailed: true }));
     }
   }, [conversationId, update]);
 
@@ -156,8 +158,8 @@ export function useConversationMessages(conversationId: string | null) {
     }));
   }, [conversationId, update]);
 
-  const { messages, loading, loadingOlder, hasMore, error } = thread;
+  const { messages, loading, loadingOlder, hasMore, olderFailed, error } = thread;
   return {
-    messages, loading, loadingOlder, hasMore, error, loadOlder, reload, addOptimisticMessage, confirmOptimistic, dropOptimistic,
+    messages, loading, loadingOlder, hasMore, olderFailed, error, loadOlder, reload, addOptimisticMessage, confirmOptimistic, dropOptimistic,
   };
 }

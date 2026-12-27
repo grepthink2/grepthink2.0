@@ -9,7 +9,7 @@ vi.mock('@/lib/api', () => ({ api: { markConversationRead: vi.fn(() => Promise.r
 // An empty thread that has loaded (or failed to: `error`), and an inbox with nothing to refetch;
 // stable across renders.
 const thread = vi.hoisted(() => ({
-  messages: [], loading: false, loadingOlder: false, hasMore: false, error: null as string | null,
+  messages: [], loading: false, loadingOlder: false, hasMore: false, olderFailed: false, error: null as string | null,
   loadOlder: vi.fn(), reload: vi.fn(),
   addOptimisticMessage: vi.fn(), confirmOptimistic: vi.fn(), dropOptimistic: vi.fn(),
 }));
