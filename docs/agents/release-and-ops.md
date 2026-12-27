@@ -5,7 +5,9 @@ Read this before a release, or before running the Supabase, Vercel or Cloudflare
 ## Releases
 
 - **Release notes and the version.** The newest file in `frontend/src/features/releases/notes/` must
-  equal `frontend/package.json`'s `version`, and its format is checked by `releaseNotes.test.ts`. A
+  equal `frontend/package.json`'s `version`, and its format is checked by `releaseNotes.test.ts`.
+  Keep a note to what the reader can now do or no longer runs into, in a sentence or two, and end it with
+  links to its pull requests: `[#468](https://github.com/grepthink2/grepthink2.0/pull/468)`. A
   release is one pull request from `beta` into `main`, and every one is tagged: its "Release version
   and notes" check (required by `main`'s ruleset) fails while `v<version>` is tagged already or the
   notes file is missing. Turn it green with one `release: <version>` commit pushed straight to `beta`
