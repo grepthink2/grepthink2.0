@@ -13,7 +13,7 @@ class CreateTSRRequest(BaseModel):
 
     evaluator_id is derived from the auth token.
     project_id and week identify which project/sprint this belongs to.
-    assignment_id optionally links this TSR to a specific TSR-type assignment.
+    assignment_id is the TSR-type assignment this report is for.
     Scrum Master fields are optional, and only the TSR's scrum master may send them
     (``app.tsr.scrum_master``).
     percent_contribution is a percentage from 0 to 100, the web form's range (else 422).
@@ -28,4 +28,4 @@ class CreateTSRRequest(BaseModel):
     scrum_master_tickets: str | None = None
     scrum_master_assessment: str | None = None
     scrum_master_notes: str | None = None
-    assignment_id: UUID | None = None
+    assignment_id: UUID

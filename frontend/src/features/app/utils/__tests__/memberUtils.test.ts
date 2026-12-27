@@ -1,4 +1,4 @@
-import { emailToDisplayName, getInitials, getMemberCopyEmail, projectRoleLabel } from '../memberUtils';
+import { canUnseatProductOwner, emailToDisplayName, getInitials, getMemberCopyEmail, projectRoleLabel } from '../memberUtils';
 
 describe('emailToDisplayName', () => {
   it('falls back to "Unknown" when email is missing', () => {
@@ -45,6 +45,21 @@ describe('getMemberCopyEmail', () => {
 
   it('returns null when neither is present', () => {
     expect(getMemberCopyEmail({ edu_email: '  ', email: null })).toBeNull();
+  });
+});
+
+describe('canUnseatProductOwner', () => {
+  it('lets the class instructor, whatever their role on the team', () => {
+    for (const role of ['admin', 'member', null, undefined]) expect(canUnseatProductOwner(true, role)).toBe(true);
+  });
+
+  it("lets the team's owner and the Product Owner", () => {
+    expect(canUnseatProductOwner(false, 'owner')).toBe(true);
+    expect(canUnseatProductOwner(false, 'product owner')).toBe(true);
+  });
+
+  it('refuses an admin, a member and someone off the team', () => {
+    for (const role of ['admin', 'member', null, undefined]) expect(canUnseatProductOwner(false, role)).toBe(false);
   });
 });
 

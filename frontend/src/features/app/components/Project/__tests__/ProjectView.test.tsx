@@ -126,6 +126,19 @@ describe('ProjectView', () => {
     expect(screen.queryByText('Scrum Board')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['admin', false],
+    ['owner', true],
+  ])("opens Edit Project for the team's %s with the Product Owner theirs to change: %s", async (role, may) => {
+    const user = userEvent.setup();
+    renderView({ userRoleOnProject: role, projectMembers: [teammate] });
+    await user.click(screen.getByRole('button', { name: 'Edit Project/Roles' }));
+    await user.click(screen.getByRole('tab', { name: 'Team' }));
+    const select = screen.getByRole('combobox', { name: 'Select Product Owner' });
+    if (may) expect(select).toBeEnabled();
+    else expect(select).toBeDisabled();
+  });
+
   it('shows the member count in the header', () => {
     renderView({ teamSize: '4', members: [ana] });
     expect(screen.getByRole('button', { name: /1\/4 members/ })).toBeInTheDocument();

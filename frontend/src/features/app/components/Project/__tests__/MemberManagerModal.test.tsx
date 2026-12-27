@@ -115,6 +115,7 @@ describe('MemberManagerModal — the team and its requests', () => {
   };
 
   afterEach(() => {
+    classRole.current = 'instructor';
     vi.mocked(api.getProjectMembers).mockClear();
     vi.mocked(api.getProjectJoinRequests).mockReset();
     vi.mocked(api.getProjectJoinRequests).mockResolvedValue({ requests: [] });
@@ -169,6 +170,20 @@ describe('MemberManagerModal — the team and its requests', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Accept Ben Okafor' })).toBeNull());
     expect(api.getProjectJoinRequests).toHaveBeenCalledTimes(2);
     expect(api.getProjectMembers).not.toHaveBeenCalled();
+  });
+
+  it("gives an admin no Remove on the Product Owner's row", () => {
+    const me = { user_id: 'me', email: 'me@ucsc.edu', project_role: 'admin' } as ApiProjectMember;
+    const cam = { user_id: 'u-cam', email: 'cam.diaz@ucsc.edu', project_role: 'product owner' } as ApiProjectMember;
+    classRole.current = 'student';
+    const { rerenderWith } = renderModal([me, cam, ben]);
+    expect(screen.queryByRole('button', { name: 'Remove Cam Diaz' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove Ben Okafor' })).toBeInTheDocument();
+
+    classRole.current = 'instructor';
+    rerenderWith([cam, ben]);
+    expect(screen.getByRole('button', { name: 'Remove Cam Diaz' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove Ben Okafor' })).toBeInTheDocument();
   });
 
   it('asks the parent for the team after a remove, without reading it itself', async () => {

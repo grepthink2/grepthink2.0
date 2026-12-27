@@ -12,7 +12,12 @@ import { useClassRole } from '@/lib/classContext';
 import { CLASS_ROLE_LABELS } from '@features/app/config/routePermissions';
 import './MemberManagerModal.scss';
 
-import { emailToDisplayName, getInitials, projectRoleLabel } from '@/features/app/utils/memberUtils';
+import {
+  canUnseatProductOwner,
+  emailToDisplayName,
+  getInitials,
+  projectRoleLabel,
+} from '@/features/app/utils/memberUtils';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { MessageButton } from '@features/messages/components/MessageButton';
 
@@ -65,6 +70,8 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
   const [unsendingId, setUnsendingId] = useState<string | null>(null);
 
   const isInstructor = useClassRole(classId) === 'instructor';
+  const viewerRole = members.find((m) => m.user_id === currentUserId)?.project_role;
+  const canRemoveProductOwner = canUnseatProductOwner(isInstructor, viewerRole);
   const showingAddTab = isOpen && activeTab === 'add';
 
   // Each opening starts with an empty search and no stale error.
@@ -381,6 +388,7 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
                         const roleLabel = projectRoleLabel(m.project_role);
                         const isRemoving = removingMemberId === m.user_id;
                         const isSelfOwner = currentUserId != null && m.user_id === currentUserId && m.project_role === 'owner';
+                        const canRemove = !isSelfOwner && (m.project_role !== 'product owner' || canRemoveProductOwner);
                         return (
                           <li key={m.user_id} className="member-manager__card member-manager__card--member">
                             <div className="member-manager__avatar">{initials}</div>
@@ -390,7 +398,7 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
                             </div>
                             <div className="member-manager__card-right">
                               <span className="member-manager__role-tag">{roleLabel}</span>
-                              {!isSelfOwner && (
+                              {canRemove && (
                                 <button
                                   type="button"
                                   className="member-manager__btn member-manager__btn--remove"

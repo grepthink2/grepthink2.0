@@ -417,6 +417,68 @@ def test_role_endpoint_errors_do_not_leak_exception_text(db, monkeypatch):
         assert "project_members_pkey" not in exc.value.detail
 
 
+# ------------------------------ who may remove or replace a team's Product Owner
+
+
+UNSEATING = {
+    "remove from the team": lambda who: projects.instructor_remove_member(P1, who, S1),
+    "take the role away": lambda who: projects.remove_product_owner(P1, who, S1),
+    "name someone else": lambda who: projects.assign_product_owner(P1, who, S3),
+    "make them scrum master": lambda who: projects.assign_scrum_master(P1, who, S1),
+}
+
+
+def _join(db, uid, role):
+    """Put ``uid`` on P1 as ``role``."""
+    db.rows("project_members")[:] = [
+        m for m in db.rows("project_members") if (m["project_id"], m["user_id"]) != (P1, uid)
+    ]
+    db.rows("project_members").append(
+        {"id": f"x-{uid}", "project_id": P1, "user_id": uid, "role": role}
+    )
+
+
+@pytest.mark.parametrize("action", UNSEATING.values(), ids=UNSEATING.keys())
+def test_an_admin_cannot_unseat_the_product_owner(db, action):
+    _join(db, S2, "admin")
+    _join(db, S3, "member")
+    before = dict(_members(db, P1))
+    with pytest.raises(HTTPException) as exc:
+        action(S2)
+    assert (exc.value.status_code, exc.value.detail) == (403, projects.PRODUCT_OWNER_PROTECTED)
+    assert _members(db, P1) == before
+    assert db.writes() == []
+
+
+@pytest.mark.parametrize("who", [INSTR, S4, S1], ids=["instructor", "owner", "product-owner"])
+@pytest.mark.parametrize("action", UNSEATING.values(), ids=UNSEATING.keys())
+def test_the_instructor_the_owner_and_the_product_owner_may(db, action, who):
+    _join(db, S3, "member")
+    _join(db, S4, "owner")
+    action(who)
+    assert _members(db, P1).get(S1) != "product owner"
+
+
+def test_an_admin_still_names_a_product_owner_when_there_is_none(db):
+    _join(db, S1, "member")
+    _join(db, S2, "admin")
+    projects.assign_product_owner(P1, S2, S1)
+    assert _members(db, P1)[S1] == "product owner"
+
+
+def test_an_admin_naming_the_same_product_owner_changes_nothing(db):
+    _join(db, S2, "admin")
+    assert projects.assign_product_owner(P1, S2, S1)["user_id"] == S1
+    assert _members(db, P1)[S1] == "product owner"
+
+
+def test_an_admin_still_removes_anyone_else(db):
+    _join(db, S2, "admin")
+    _join(db, S3, "member")
+    projects.instructor_remove_member(P1, S2, S3)
+    assert S3 not in _members(db, P1)
+
+
 # ------------------------------------------------ create / update: who is the class instructor
 #
 # The class's creator, whatever their account role: an account can teach one class and be a
@@ -628,6 +690,30 @@ def test_the_product_owner_accepts_a_request_once(db):
     with pytest.raises(HTTPException) as again:
         projects.accept_join_request("r1", S1)
     assert again.value.status_code == 400  # already approved
+
+
+@pytest.mark.parametrize("p1_has_a_scrum_master", [False, True])
+def test_a_request_from_someone_already_on_the_team_is_not_accepted(db, p1_has_a_scrum_master):
+    """The instructor can add someone whose request still waits. Accepting it then would give the
+    Product Owner a second row, and with it a role a team admin may take away."""
+    _join(db, S2, "admin")
+    if p1_has_a_scrum_master:
+        _join(db, S4, "scrum master")
+    db.rows("project_join_requests").append(
+        {
+            "id": "r1",
+            "project_id": P1,
+            "user_id": S1,
+            "request_status": "pending",
+            "invited_by": None,
+        }
+    )
+    before = [dict(m) for m in db.rows("project_members")]
+    with pytest.raises(HTTPException) as exc:
+        projects.accept_join_request("r1", S2)
+    assert (exc.value.status_code, exc.value.detail) == (400, projects.ALREADY_MEMBER_DETAIL)
+    assert db.rows("project_members") == before
+    assert db.writes() == []
 
 
 def test_the_invitee_accepts_a_team_invite(db):

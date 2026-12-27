@@ -42,6 +42,10 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   and `GET /api/profiles/me` re-mirrors the token's email afterwards. See `AUTH.md`.
 - **Match identifiers with `eq`, not `ilike`.** `%` and `_` are wildcards: an `ilike` on a join
   code once let `%` join any class. Validate the shape first, then match exactly.
+- **A team admin can't unseat the Product Owner.** Removing them, taking the role away, naming someone else
+  and making them scrum master are for the class instructor, the team's `owner` and the Product Owner:
+  `_protect_product_owner` in `app/projects/controller.py`. An admin still names one when the team has
+  none. A class TA can still replace the role, by making the Product Owner an admin (`assign_admin`).
 - **Who reads TSR responses is one rule.** `_tsr_overview_scope` in `app/assignments/controller.py`
   decides it for an assignment's overview (`GET /api/assignments/{id}/tsr-overview`), one team's TSRs
   (`GET /api/projects/{id}/tsrs`) and the check of answers (`POST /api/assignments/{id}/tsr-text-checks`):

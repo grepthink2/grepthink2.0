@@ -515,10 +515,11 @@ def test_a_form_has_no_teams_and_three_reads(teams_db):
     teams_db.reset_counter()
     out = assignments.get_assignment(S1, A_FB)
     assert out["teams"] == [] and out["assignment_type"] == "feedback"
-    assert teams_db.trace() == [
+    # The class and the enrollment are read at the same time, in either order.
+    assert sorted(teams_db.trace()) == [
         "assignments:select",
-        "classes:select",
         "class_enrollments:select",
+        "classes:select",
     ]
 
 
@@ -927,27 +928,6 @@ def test_resubmitting_updates_in_place_and_records_an_update(db, clock):
     assert [e["kind"] for e in db.rows("events")] == ["tsr_submitted", "tsr_updated"]
 
 
-def test_a_week_based_submission_does_not_edit_an_assignment_linked_row(db, clock):
-    # Assignment-linked rows store week too (the web client sends week ?? 1). After A_TSR closes,
-    # the same review sent without assignment_id gets its own row instead of editing S2's A_TSR
-    # row in place: only a request naming the assignment is checked against its window.
-    clock(NOW_BEFORE)
-    _forget_s2_reviews(db)
-    tsr_controller.create_tsr(S2, _tsr_request(S1))
-    clock(NOW_AFTER)
-    late = _tsr_request(S1).model_copy(update={"assignment_id": None, "percent_contribution": 90})
-    tsr_controller.create_tsr(S2, late)
-    assert {
-        (r.get("assignment_id"), r["week"], r["percent_contribution"])
-        for r in db.rows("TSRs")
-        if r["evaluator_id"] == S2
-    } == {(A_TSR, 1, 50), (None, 1, 90)}
-    assert [(e["kind"], e["meta"]["assignment_id"]) for e in db.rows("events")] == [
-        ("tsr_submitted", A_TSR),
-        ("tsr_submitted", None),
-    ]
-
-
 # ------------------------------ who may submit a TSR, and who answers its Scrum Master step
 
 
@@ -1003,17 +983,6 @@ def test_the_outgoing_scrum_master_answers_the_tsr_they_ran_after_handing_the_ro
     by_s1 = _tsr_request(S2).model_copy(update={"scrum_master_tickets": "T-9"})
     with pytest.raises(HTTPException) as exc:
         tsr_controller.create_tsr(S1, by_s1)  # the incoming scrum master, on the older TSR
-    assert (exc.value.status_code, exc.value.detail) == (403, NOT_TSR_SCRUM_MASTER)
-
-
-def test_without_an_assignment_only_todays_scrum_master_sends_answers(db, clock):
-    clock(NOW_BEFORE)
-    _forget_s2_reviews(db)
-    weekly = _tsr_request(S1).model_copy(update={"assignment_id": None, "scrum_master_notes": "n"})
-    tsr_controller.create_tsr(S2, weekly)
-    _rotate_p1_to_s1(db, "2026-01-03T18:00:00+00:00")
-    with pytest.raises(HTTPException) as exc:
-        tsr_controller.create_tsr(S2, weekly)
     assert (exc.value.status_code, exc.value.detail) == (403, NOT_TSR_SCRUM_MASTER)
 
 
@@ -1118,6 +1087,18 @@ def test_a_tsr_with_a_contribution_over_100_is_a_422_and_writes_nothing(db, clie
     res = client.post("/api/tsrs", json=body, headers=header_for(f"{S2}@ucsc.edu", sub=S2))
     assert res.status_code == 422
     assert [e["loc"] for e in res.json()["detail"]] == [["body", "percent_contribution"]]
+    assert not [q for q in db.queries if q["op"] != "select"]
+
+
+@pytest.mark.parametrize("sent", [{}, {"assignment_id": None}], ids=["left-out", "null"])
+def test_a_tsr_without_an_assignment_is_refused(db, client, sent):
+    body = _tsr_request(S1).model_dump(mode="json")
+    del body["assignment_id"]
+    res = client.post(
+        "/api/tsrs", json={**body, **sent}, headers=header_for(f"{S2}@ucsc.edu", sub=S2)
+    )
+    assert res.status_code == 422
+    assert [e["loc"] for e in res.json()["detail"]] == [["body", "assignment_id"]]
     assert not [q for q in db.queries if q["op"] != "select"]
 
 
