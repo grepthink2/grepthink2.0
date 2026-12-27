@@ -477,7 +477,7 @@ def project_rank(user_id: str, class_id: UUID) -> list[dict]:
     Instructor view: per-project breadth / depth / strength + ranks.
 
     Definitions match the staffing spreadsheet:
-      * breadth   = number of students that submitted *any* interest
+      * breadth   = number of the class's students that submitted *any* interest
       * depth     = sum of interest_value across all submitters
       * strength  = depth / breadth (0 if no submitters)
       * num_staff = current count of project_members for this project
@@ -499,10 +499,13 @@ def project_rank(user_id: str, class_id: UUID) -> list[dict]:
         {
             "projects": lambda: _list_class_projects(client, class_id),
             "interest": lambda: _list_class_interest_rows(client, class_id),
+            "students": lambda: _list_class_students(client, class_id),
         }
     )
     projects = reads["projects"]
-    interest_rows = reads["interest"]
+    # A form outlives its author's place in the class, and a TA or the instructor may send one.
+    student_ids = {str(s["id"]) for s in reads["students"]}
+    interest_rows = [r for r in reads["interest"] if str(r.get("user_id")) in student_ids]
     members = _project_members_for_class(client, class_id, projects=projects)
 
     member_counts: dict[str, int] = {}

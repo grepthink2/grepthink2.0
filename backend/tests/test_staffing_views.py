@@ -28,6 +28,32 @@ def db(monkeypatch):
     return fake
 
 
+def _enroll(db, uid, first_name="Sam", last_name="Lee", role="student"):
+    db.rows("class_enrollments").append(
+        {"id": f"e-{uid}", "class_id": CLASS, "user_id": uid, "enrollment_role": role}
+    )
+    db.rows("profiles").append(
+        {
+            "id": uid,
+            "email": f"{first_name.lower()}@ucsc.edu",
+            "first_name": first_name,
+            "last_name": last_name,
+        }
+    )
+
+
+def _add_interest(db, project_id, uid, value):
+    db.rows("interest_form").append(
+        {
+            "id": f"{project_id}-{uid}",
+            "class_id": CLASS,
+            "project_id": project_id,
+            "user_id": uid,
+            "interest_value": value,
+        }
+    )
+
+
 def _add_project(db, name, *, class_id=CLASS, team_size=4, members=(), interest=()):
     """A project whose id is ``p-<name>``: ``members`` are ``(user id, role)``, and ``interest`` is
     what each student who ranked it gave it."""
@@ -39,16 +65,9 @@ def _add_project(db, name, *, class_id=CLASS, team_size=4, members=(), interest=
         {"id": f"{pid}-{uid}", "project_id": pid, "user_id": uid, "role": role}
         for uid, role in members
     )
-    db.rows("interest_form").extend(
-        {
-            "id": f"{pid}-i{n}",
-            "class_id": class_id,
-            "project_id": pid,
-            "user_id": f"s{n}",
-            "interest_value": value,
-        }
-        for n, value in enumerate(interest)
-    )
+    for n, value in enumerate(interest):
+        _enroll(db, f"{name}-fan-{n}")
+        _add_interest(db, pid, f"{name}-fan-{n}", value)
 
 
 def _read(client, view, key) -> list[dict]:
@@ -92,6 +111,15 @@ def test_a_rank_adds_the_ranks_by_students_by_total_and_by_average(db, client):
     ]
 
 
+def test_only_the_classs_students_count_towards_a_projects_interest(db, client):
+    _add_project(db, "Alpha", interest=[5])
+    _enroll(db, "ta-1", role="ta")
+    for uid in ("left-the-class", "ta-1", INSTR):
+        _add_interest(db, "p-Alpha", uid, 1)
+    [alpha] = _read(client, "project-rank", "projects")
+    assert (alpha["breadth"], alpha["depth"], alpha["strength"]) == (1, 5, 5.0)
+
+
 def test_a_project_counts_its_own_members_against_its_size(db, client):
     _add_project(db, "Alpha", team_size=5, members=[("s1", "member"), ("s2", "scrum master")])
     _add_project(db, "Beta", team_size=4)
@@ -104,20 +132,6 @@ def test_a_project_counts_its_own_members_against_its_size(db, client):
 
 
 # ---------------------------------------------------------------------- assignments
-
-
-def _enroll(db, uid, first_name, last_name, role="student"):
-    db.rows("class_enrollments").append(
-        {"id": f"e-{uid}", "class_id": CLASS, "user_id": uid, "enrollment_role": role}
-    )
-    db.rows("profiles").append(
-        {
-            "id": uid,
-            "email": f"{first_name.lower()}@ucsc.edu",
-            "first_name": first_name,
-            "last_name": last_name,
-        }
-    )
 
 
 def test_assignments_list_every_student_by_name_with_their_team_or_none(db, client):
