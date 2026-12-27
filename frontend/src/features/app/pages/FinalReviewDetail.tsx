@@ -240,6 +240,20 @@ const FinalReviewDetail: React.FC = () => {
     applyDetail(await api.getFinalReviewDetail(projectId));
   }, [projectId, applyDetail]);
 
+  /** Refetches after a save of the notes alone. While a score is being typed, the scores stay as they
+   * were loaded, on screen and in `detail`: a save compares the two, so newer saved scores under older
+   * typed ones would look like changes and be sent back. */
+  const loadNotes = async () => {
+    if (!projectId) return;
+    const d = await api.getFinalReviewDetail(projectId);
+    if (scoresDirty || Object.values(setAllDraft).some((v) => v.trim())) {
+      setDetail((prev) => prev && { ...prev, notes: d.notes });
+      seedNoteDrafts(d);
+    } else {
+      applyDetail(d);
+    }
+  };
+
   useEffect(() => {
     if (!projectId) return;
     let cancelled = false;
@@ -522,7 +536,7 @@ const FinalReviewDetail: React.FC = () => {
     setSaving(true);
     try {
       await api.saveFinalReviewNotes(projectId, buildNotesContent(), FINAL_REVIEW_TEMPLATE_VERSION);
-      await loadDetail();
+      await loadNotes();
       setSavedFlash('Notes saved');
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to save notes');
@@ -547,14 +561,15 @@ const FinalReviewDetail: React.FC = () => {
         scoresSaved = true;
       }
       await api.saveFinalReviewNotes(projectId, buildNotesContent(), FINAL_REVIEW_TEMPLATE_VERSION);
-      await loadDetail();
       if (scoresSaved) {
+        await loadDetail();
         setSavedFlash('All changes saved');
       } else {
         // scoresDirty was true (that's the only way "Save all" shows at
         // all) but there was nothing meaningful to actually send — say so
         // instead of implying the score edits were part of "All changes
         // saved" when nothing scores-related was ever persisted.
+        await loadNotes();
         setSavedFlash('Notes saved');
         setActionError('Scores: nothing to save yet — no score has changed.');
       }
