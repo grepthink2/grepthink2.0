@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { useConversations } from '../hooks/useConversations';
@@ -15,6 +15,13 @@ export const NewConversationCompose: React.FC = () => {
   const { refetch: refetchInbox, draftOf, keepDraft } = useConversations();
 
   const toUserId = params.get('to');
+  // Who is being written to now, null once this view is closed.
+  const writingTo = useRef<string | null>(null);
+  useEffect(() => {
+    writingTo.current = toUserId;
+    return () => { writingTo.current = null; };
+  }, [toUserId]);
+
   const toUserName = params.get('name') || 'this user';
 
   if (!toUserId) {
@@ -31,6 +38,8 @@ export const NewConversationCompose: React.FC = () => {
   const handleSend = async (body: string) => {
     const res = await api.sendMessage({ toUserId, body });
     await refetchInbox();
+    // Sent, but the sender has moved on: leave them where they are.
+    if (writingTo.current !== toUserId) return;
     navigate(`/app/messages/${res.conversation_id}`, { replace: true, viewTransition: true });
   };
 

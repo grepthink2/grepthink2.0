@@ -85,6 +85,19 @@ describe('NewConversationCompose', () => {
     expect(box()).toHaveValue('for Bo');
   });
 
+  it('stays with the person now being written to when an earlier message is answered', async () => {
+    const answer = deferred<ReturnType<typeof answered>>();
+    sendMessage.mockReturnValueOnce(answer.promise);
+    renderAt(SAM);
+    await userEvent.type(box(), 'Hi Sam{Enter}');
+    await go('Write to Bo');
+    await userEvent.type(box(), 'Hi Bo');
+    await act(async () => answer.resolve(answered('c9')));
+    expect(inbox.refetch).toHaveBeenCalledTimes(1);
+    expect(where()).toHaveTextContent(BO);
+    expect(box()).toHaveValue('Hi Bo');
+  });
+
   it('gives a message that failed back to the person it was for', async () => {
     const answer = deferred<never>();
     sendMessage.mockReturnValueOnce(answer.promise);
