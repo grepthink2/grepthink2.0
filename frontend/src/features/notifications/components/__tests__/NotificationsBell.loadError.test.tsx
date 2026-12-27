@@ -12,7 +12,7 @@ vi.mock('../../hooks/useNotifications', () => ({
     };
   },
 }));
-vi.mock('@/lib/classContext', () => ({ useClass: () => ({ classes: [], setSelectedClass: vi.fn() }) }));
+vi.mock('@/lib/classContext', () => ({ useClass: () => ({ visibleClasses: [], setSelectedClass: vi.fn() }) }));
 // The panel's chunk fails to load, as after a deploy that removed it.
 vi.mock('../../loadNotificationsPanel', () => ({
   loadNotificationsPanel: () => Promise.reject(new Error('Failed to fetch dynamically imported module')),

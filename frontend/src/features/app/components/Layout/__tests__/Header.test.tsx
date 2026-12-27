@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   ctx: {
     selectedClass: null as Class | null,
     classes: [] as Class[],
+    visibleClasses: [] as Class[],
     setSelectedClass: vi.fn(),
     showSchoolSwitcher: false,
     schools: [] as School[],
@@ -96,6 +97,7 @@ beforeEach(() => {
   state.preview.exitPreview.mockReset();
   state.ctx.selectedClass = taught;
   state.ctx.classes = [taught, assisted];
+  state.ctx.visibleClasses = [taught, assisted];
   state.ctx.showSchoolSwitcher = false;
   state.ctx.schools = [IST, UCSC];
   state.ctx.currentSchool = IST;

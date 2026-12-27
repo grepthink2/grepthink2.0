@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
@@ -37,6 +37,9 @@ const openJoinClassModal = vi.fn();
 function renderDashboard(state?: unknown) {
   return render(
     <MemoryRouter initialEntries={[{ pathname: '/', state }]}>
+      <Link to="/" state={{ openRequests: 'outgoing' }}>
+        Open a declined notice
+      </Link>
       <Routes>
         <Route element={<Outlet context={{ openJoinClassModal }} />}>
           <Route path="/" element={<StudentHomeDashboard />} />
@@ -164,6 +167,16 @@ describe('StudentHomeDashboard requests window', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'See All' }));
     expect(selectedTab()).toBe('Incoming');
+    await act(async () => {});
+  });
+
+  it('turns to Outgoing for a notification opened while Incoming is showing', async () => {
+    renderDashboard({ openRequests: 'incoming' });
+    await waitFor(() => expect(screen.getByText('No pending requests.')).toBeInTheDocument());
+    expect(selectedTab()).toBe('Incoming');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Open a declined notice' }));
+    await waitFor(() => expect(selectedTab()).toBe('Outgoing'));
     await act(async () => {});
   });
 });

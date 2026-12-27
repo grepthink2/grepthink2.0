@@ -645,7 +645,9 @@ const StudentHomeDashboard: React.FC = () => {
         </div>
       </div>
 
+      {/* Keyed by its tab: a notice opened while the window is open starts it over on the other side. */}
       <RequestsModal
+        key={requestsTab ?? 'closed'}
         isOpen={requestsTab !== null}
         initialTab={requestsTab ?? undefined}
         onClose={() => setRequestsTab(null)}
