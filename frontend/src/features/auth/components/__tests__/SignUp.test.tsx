@@ -8,9 +8,10 @@ const IST: ApiInstitution = { id: 'ist', name: 'İstinye University', slug: 'ist
 
 const signUp = vi.hoisted(() => vi.fn());
 const resend = vi.hoisted(() => vi.fn());
+const signInWithOAuth = vi.hoisted(() => vi.fn());
 const fetchInstitutions = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabaseClient', () => ({
-  supabase: { auth: { signUp, resend, signInWithOAuth: vi.fn() } },
+  supabase: { auth: { signUp, resend, signInWithOAuth } },
 }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ getToken: vi.fn() }) }));
 vi.mock('@/lib/api', async (importOriginal) => ({
@@ -32,10 +33,15 @@ function renderSignUp() {
   );
 }
 
-async function fillIn(email: string, user = userEvent.setup()) {
+async function fillIn(
+  email: string,
+  user = userEvent.setup(),
+  password = 'long-enough-1',
+  confirmation = password,
+) {
   await user.type(screen.getByLabelText('Email'), email);
-  await user.type(screen.getByLabelText('Password'), 'long-enough-1');
-  await user.type(screen.getByLabelText('Confirm Password'), 'long-enough-1');
+  await user.type(screen.getByLabelText('Password'), password);
+  await user.type(screen.getByLabelText('Confirm Password'), confirmation);
 }
 
 async function signUpWith(email: string) {
@@ -236,5 +242,69 @@ describe('SignUp — email confirmation', () => {
     expect(screen.getByLabelText('Email')).toHaveValue('');
     expect(screen.getByLabelText('Password')).toHaveValue('');
     expect(screen.getByLabelText('Confirm Password')).toHaveValue('');
+  });
+});
+
+describe('SignUp — refused before an account is made', () => {
+  beforeEach(() => {
+    fetchInstitutions.mockResolvedValue([]);
+  });
+
+  it.each([
+    ['two passwords that differ', 'long-enough-1', 'long-enough-2', 'Passwords do not match'],
+    ['seven characters', 'seven-7', 'seven-7', 'Password must be at least 8 characters'],
+  ])('%s', async (_case, password, confirmation, said) => {
+    const user = userEvent.setup();
+    renderSignUp();
+    await fillIn('ann@ucsc.edu', user, password, confirmation);
+    await user.click(screen.getByRole('button', { name: 'Create Account' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(said);
+    expect(signUp).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeEnabled();
+  });
+
+  it('a school email another account holds', async () => {
+    vi.mocked(api.checkEmail).mockResolvedValue({ available: false });
+    renderSignUp();
+    await signUpWith('ann@ucsc.edu');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This school email is already linked to another account.',
+    );
+    expect(signUp).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeEnabled();
+  });
+});
+
+describe('SignUp — Google', () => {
+  const pressGoogle = () =>
+    userEvent.setup().click(screen.getByRole('button', { name: /Sign Up with Google/ }));
+
+  beforeEach(() => {
+    fetchInstitutions.mockResolvedValue([]);
+  });
+
+  it('comes back marked as a sign-up, so a new account can choose its role', async () => {
+    signInWithOAuth.mockResolvedValue({ data: {}, error: null });
+    renderSignUp();
+    await pressGoogle();
+
+    expect(signInWithOAuth).toHaveBeenCalledExactlyOnceWith({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/auth/callback?source=signup` },
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says so when Google sign-up fails', async () => {
+    signInWithOAuth.mockResolvedValue({ data: {}, error: new Error('provider is not enabled') });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderSignUp();
+    await pressGoogle();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Google sign up failed. Please try again.',
+    );
   });
 });
