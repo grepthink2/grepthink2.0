@@ -275,7 +275,8 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
     return null;
   };
 
-  /** Where a link goes when nobody has clicked into the message: after its last word and a space. */
+  /** Where a link or a token goes when nobody has clicked into the message: after its last word and a
+   * space. */
   const endOfMessage = (editor: HTMLDivElement): Range => {
     if (/\S$/.test(domToPlainText(editor))) editor.append(' ');
     const range = document.createRange();
@@ -371,11 +372,21 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
     refreshActiveFormats();
   };
 
+  /** Puts a link or a token at the cursor, over whatever is selected, and the cursor after it. */
+  const insertAtCursor = (content: Node) => {
+    if (!divRef.current) return;
+    const range = savedRangeRef.current ?? endOfMessage(divRef.current);
+    range.deleteContents();
+    range.insertNode(content);
+    range.collapse(false);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+    handleInput();
+  };
+
   const insertToken = (type: typeof TOKEN_SIGNUP | typeof TOKEN_CODE) => {
     const value = type === TOKEN_SIGNUP ? url : courseCode;
-    if (!divRef.current) return;
-    divRef.current.focus();
-
     const span = document.createElement('span');
     span.contentEditable = 'false';
     span.dataset.token = type;
@@ -383,28 +394,13 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
     span.className = 'invite-modal__token';
     span.textContent = value;
 
-    const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0) {
-      const range = sel.getRangeAt(0);
-      if (divRef.current.contains(range.commonAncestorContainer)) {
-        range.deleteContents();
-        range.insertNode(span);
-        range.setStartAfter(span);
-        range.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(range);
-      } else {
-        divRef.current.appendChild(span);
-      }
-    } else {
-      divRef.current.appendChild(span);
-    }
+    const token = document.createDocumentFragment();
+    token.append(span, ' '); // the other token, or the next word, must not run into it
 
-    if (divRef.current) {
-      onChange(domToPlainText(divRef.current));
-      onHtmlChange(divRef.current.innerHTML);
-    }
-    refreshPresence();
+    saveSelection();
+    insertAtCursor(token);
+    // Only now: the browser puts the cursor at the start of an editor nobody has clicked into.
+    divRef.current?.focus();
   };
 
   const handleResizeMouseDown = (e: React.MouseEvent) => {
@@ -436,19 +432,11 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
       editingLinkRef.current.href = href;
       editingLinkRef.current.textContent = text;
       handleInput();
-    } else if (divRef.current) {
-      const range = savedRangeRef.current ?? endOfMessage(divRef.current);
+    } else {
       const a = document.createElement('a');
       a.href = href;
       a.textContent = text;
-      range.deleteContents();
-      range.insertNode(a);
-      range.setStartAfter(a);
-      range.collapse(true);
-      const sel = window.getSelection();
-      sel?.removeAllRanges();
-      sel?.addRange(range);
-      handleInput();
+      insertAtCursor(a);
     }
 
     closeLinkPanel();
