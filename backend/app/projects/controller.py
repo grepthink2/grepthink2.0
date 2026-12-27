@@ -986,7 +986,8 @@ def accept_join_request(request_id: UUID, reviewer_id: str) -> dict:
     - **Team invite** (``invited_by`` set): only the invitee (``user_id`` on the row) may accept.
 
     The user joining must still be enrolled in the project's class (400 otherwise): an enrollment
-    can end while a request or invite waits. It is read alongside the class's projects.
+    can end while a request or invite waits. It is read alongside the class's projects. Someone
+    already on the team is 400 :data:`ALREADY_MEMBER_DETAIL`, and the request stays pending.
 
     Returns the new membership as saved, ``{project_id, user_id, role}``: ``scrum master`` when
     the team had none, else ``member``.
@@ -1064,6 +1065,12 @@ def accept_join_request(request_id: UUID, reviewer_id: str) -> dict:
                 .in_("project_id", [str(p["id"]) for p in class_projects] or [pid])
                 .execute()
             ).data or []
+            # The instructor can add someone whose request still waits. A second row for them
+            # would hide the role they hold, the Product Owner's included.
+            if any(
+                str(m["project_id"]) == pid and str(m["user_id"]) == new_user for m in class_members
+            ):
+                raise HTTPException(status_code=400, detail=ALREADY_MEMBER_DETAIL)
             # The joining user leaves any other project they are in within the same
             # class now, on acceptance (a pending request never moves anyone), and
             # that project's product owner is told.
@@ -1454,8 +1461,9 @@ def _protect_product_owner(
     """403 when the change takes the Product Owner role from someone in ``unseated`` and the
     requester may not: only the class instructor, the team's owner and the Product Owner may.
 
-    Whatever lets a team admin take that role from someone calls this first. ``roles`` is
-    ``{user_id: role}`` before the change. No round trip.
+    Whatever lets a team admin take that role from someone calls this first. (``assign_admin``
+    doesn't: it is open to a class TA, not to a team admin.) ``roles`` is ``{user_id: role}``
+    before the change. No round trip.
     """
     if is_instructor or roles.get(str(requester_id)) in (ROLE_OWNER, ROLE_PRODUCT_OWNER):
         return

@@ -140,7 +140,7 @@
     {
       "id": "accept_join_request", "title": "Accept a join request or a team invitation", "role": "owner|product owner|admin|instructor|student",
       "method": "POST", "endpoint": "/api/projects/accept-request", "params": {"request_id": "uuid!", "user_id": "uuid!"},
-      "note": "A student's request is accepted by the class instructor or the team's owner, Product Owner or admin; a team invitation by the student invited. Answers the new membership {project_id, user_id, role}: role is 'scrum master' when the team had none, else 'member'. 400 'User is not enrolled in this class' when the student's enrollment ended after the request or invitation."
+      "note": "A student's request is accepted by the class instructor or the team's owner, Product Owner or admin; a team invitation by the student invited. Answers the new membership {project_id, user_id, role}: role is 'scrum master' when the team had none, else 'member'. 400 'User is not enrolled in this class' when the student's enrollment ended after the request or invitation, and 400 'This user is already a member of this project' when they joined the team another way meanwhile."
     },
     {
       "id": "reject_join_request", "title": "Reject a join request", "role": "owner|product owner|admin|instructor",
@@ -159,7 +159,7 @@
     {
       "id": "remove_project_member", "title": "Remove a project member", "role": "owner|product owner|admin|instructor",
       "method": "DELETE", "endpoint": "/api/projects/{project_id}/members/{user_id}",
-      "note": "The class instructor or the team's owner, Product Owner or admin removes anyone; any member may also remove themselves (leave the team). Everyone else 403. An admin can't remove or replace the team's Product Owner (403)."
+      "note": "The class instructor or the team's owner, Product Owner or admin removes anyone, except that an admin can't remove the Product Owner (403); any member may also remove themselves (leave the team). Everyone else 403."
     },
     {
       "id": "assign_product_owner", "title": "Assign product owner", "role": "owner|product owner|admin|instructor",
@@ -173,7 +173,7 @@
     {
       "id": "assign_scrum_master", "title": "Assign scrum master", "role": "owner|product owner|admin|instructor",
       "method": "POST", "endpoint": "/api/projects/{project_id}/assign-scrum-master", "params": {"user_id": "uuid!"},
-      "note": "An admin can't remove or replace the team's Product Owner (403)."
+      "note": "An admin can't make the Product Owner the scrum master, which would replace their role (403)."
     },
     {
       "id": "assign_admin", "title": "Assign admin", "role": "instructor|ta",

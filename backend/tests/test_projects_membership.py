@@ -692,6 +692,30 @@ def test_the_product_owner_accepts_a_request_once(db):
     assert again.value.status_code == 400  # already approved
 
 
+@pytest.mark.parametrize("p1_has_a_scrum_master", [False, True])
+def test_a_request_from_someone_already_on_the_team_is_not_accepted(db, p1_has_a_scrum_master):
+    """The instructor can add someone whose request still waits. Accepting it then would give the
+    Product Owner a second row, and with it a role a team admin may take away."""
+    _join(db, S2, "admin")
+    if p1_has_a_scrum_master:
+        _join(db, S4, "scrum master")
+    db.rows("project_join_requests").append(
+        {
+            "id": "r1",
+            "project_id": P1,
+            "user_id": S1,
+            "request_status": "pending",
+            "invited_by": None,
+        }
+    )
+    before = [dict(m) for m in db.rows("project_members")]
+    with pytest.raises(HTTPException) as exc:
+        projects.accept_join_request("r1", S2)
+    assert (exc.value.status_code, exc.value.detail) == (400, projects.ALREADY_MEMBER_DETAIL)
+    assert db.rows("project_members") == before
+    assert db.writes() == []
+
+
 def test_the_invitee_accepts_a_team_invite(db):
     db.rows("project_join_requests").append(
         {"id": "r2", "project_id": P1, "user_id": S4, "request_status": "pending", "invited_by": S1}
