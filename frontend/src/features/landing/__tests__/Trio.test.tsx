@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cssRules } from '@/test/cssRules';
+import sheetSource from '../components/_sheet.scss?raw';
 import Trio, { PINNED_QUERY } from '../components/spotlights/Trio';
 import { arrive, stubObserver } from './stubObserver';
 import { stubMedia } from './stubMedia';
@@ -149,19 +150,20 @@ describe('Trio, pinned', () => {
     const { container } = renderTrio({ current: 0 });
     expect(container.querySelectorAll('.trio__stage > .spotlight__sheet')).toHaveLength(1);
     expect(container.querySelector('.trio__stage')?.firstElementChild).toHaveClass('spotlight__sheet');
-    const timelines = 'animation-timeline: scroll()';
-    const [sheet] = cssRules('.trio--pinned .spotlight__sheet::before', timelines);
-    expect(sheet.getPropertyValue('animation-name')).toBe('trio-sheet-drift');
-    expect(sheet.getPropertyValue('animation-timing-function')).toBe('linear');
-    expect(Number(sheet.getPropertyValue('animation-iteration-count'))).toBeGreaterThan(1);
+    // One rule for this stage and the preview's, only where there are scroll timelines and motion is allowed.
+    const drifting = ':is(.trio__stage, .spotlight__stage--preview) .spotlight__sheet::before';
+    const [sheet] = cssRules(drifting, 'animation-timeline: scroll()');
+    expect(cssRules(drifting, 'prefers-reduced-motion: no-preference')[0]).toBe(sheet);
+    // jsdom drops a shorthand that has a variable in it, so this one is read from the source.
+    expect(sheetSource).toContain('animation: sheet-drift linear var(--sheet-steps, 66) both;');
     expect(sheet.getPropertyValue('animation-timeline')).toMatch(/^scroll\(root( block)?\)$/);
     // One step of the grid, with the sheet a step taller so that the window stays covered.
     expect(sheet.getPropertyValue('top')).toBe('-22px');
     const drift = Array.from(document.styleSheets)
       .flatMap((styles) => Array.from(styles.cssRules))
-      .find((rule) => rule instanceof CSSKeyframesRule && rule.name === 'trio-sheet-drift') as CSSKeyframesRule;
+      .find((rule) => rule instanceof CSSKeyframesRule && rule.name === 'sheet-drift') as CSSKeyframesRule;
     expect(drift.cssText).toContain('translateY(22px)');
-    expect(cssRules('.trio--pinned .spotlight__sheet::before')).toHaveLength(0);
+    expect(cssRules(drifting)).toHaveLength(0);
   });
 
   it('gives each text most of a screen, and holds the stage under the header', () => {

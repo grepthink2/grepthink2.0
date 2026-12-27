@@ -185,7 +185,7 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
 - **Color:** the accent gradient `#018156 → #02a06b` is for heading words only (clip-text), never fills.
   Hero: radial green wash + masked halftone dots. Bands alternate white / `#f8faf9`. Live stages are
   `#f5f8f7`/`#eef5f2` with a green tint + 22px dot grid, and are drawn as cut out of the page (a hairline and a
-  slight shade inside the edge); coming-soon stages are flat `#fbfbfc` with a
+  slight shade inside the edge); coming-soon stages are flat `#fbfbfc` with the same dots, a
   1.5px `#d3d8dd` outline and a dashed PREVIEW tag. Dark chrome `#0c1f18` (header, footer);
   the dark band `#0f2a20`, with a green radial and white dots, carries the course section and its call to
   action on `/`, and is the closing band on `/projects`. On `/` it has no line at either end: over its first and
@@ -220,17 +220,18 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
   takes the pill's shape, so the pill starts empty and the dots fill it: its own surface comes in as they land,
   and a landed dot is as dark as that surface. The logo and the links are as strong as the ground under them. The grey ground under them goes white
   in step. Elsewhere the grid and the grey fade and the header morphs in CSS, past the header's threshold.
-- **The sheet of dots,** on `/` from 768px with motion allowed: the dots of a live stage and of the dark band are
+- **The sheet of dots,** on `/` from 768px with motion allowed: the dots of a stage and of the dark band are
   on a sheet under the page, fixed to the reader's window, and each of those boxes is a window onto it. The box
-  moves with the page and its dots stay where they are on screen. The pinned stage holds still, so there the sheet
-  moves instead, down as the page goes up at about a quarter of its speed (a scroll-driven animation; without
-  scroll timelines the dots hold still with the stage). Nothing a sheet is in may be moved by a transform.
-  Elsewhere the dots are on their boxes.
+  moves with the page and its dots stay where they are on screen. Under the pinned stage and the
+  coming-soon stage the sheet itself moves, down as the page goes up at about a quarter of its speed (a
+  scroll-driven animation; without scroll timelines the sheet holds still). Nothing a sheet is in may be moved by
+  a transform. Elsewhere the dots are on their boxes; on a phone the coming-soon stage's move down its box, at the
+  same rate.
 - **Scrolling,** on `/`:
   - **The reader's scrolling is the clock, never the driver.** No snap, no smoothing, no hijack, and the page
     never scrolls by itself: a link to a section goes there at once. When a change of layout moves the section
     being read, the page goes with it, so the words stay where they were. The one exception is a window growing
-    from a phone's width: below `768px` nothing follows the reader, so there is no place to keep.
+    from a phone's width: below `768px` no layout follows the reader, so there is no place to keep.
   - **A section arrives once.** Scrolling back plays nothing in reverse, and coming back plays nothing again.
   - **A stage that stays on screen changes in whole steps.** From 1080px wide and 640px tall, Observe, Account and
     Build are three texts, each at least 70% of the window tall, beside one stage pinned under the header. It
@@ -240,8 +241,8 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
   - **The hero holds for one more screen,** in the same windows: its board is in front for the first half and a
     team's TSR graph for the second, and crossing the half swaps the two cards in one move of 800ms, either way:
     the card that leaves slides aside and fades, and goes under the other while nothing of it shows. Elsewhere nothing is held, and a button under the cards swaps them.
-  - **Only the scrollbar, the hero's dots and the pinned stage's sheet are tied to the scroll position,** frame by
-    frame: the bar and the sheet by `transform` alone, the dots on their canvas.
+  - **Only the scrollbar, the hero's dots and the sheet of the pinned and coming-soon stages are tied to the
+    scroll position,** frame by frame: the bar and the sheet by `transform` alone, the dots on their canvas.
   - **Nothing comes from off screen.**
   - **In a narrower or shorter window, and under reduced motion, nothing is pinned:** the three are ordinary bands,
     each with its own scene.

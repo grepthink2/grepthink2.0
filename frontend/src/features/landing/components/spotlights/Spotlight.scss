@@ -225,6 +225,8 @@ $avatar-purple: #7d3c98;
         top: 16px;
         left: 18px;
         padding: 3px 9px;
+        // Its own ground, so that no dot runs through the word.
+        background: inherit;
         border: 1.5px dashed $mkt-preview-tag-border;
         border-radius: 999px;
         font-family: $primary-font;
@@ -237,21 +239,28 @@ $avatar-purple: #7d3c98;
     }
   }
 
-  // A live stage's dots (_sheet.scss): the stage is cut out of the page, and they are on the sheet under it.
+  // A stage's dots (_sheet.scss): the stage is cut out of the page, and they are on the sheet under it.
   &__sheet {
-    @include sheet(radial-gradient(circle, $mkt-stage-dot 1.2px, transparent 1.5px), $mkt-stage-dot-size);
-
     // The dots run to the stage's edge, which is what cuts them off.
     clip-path: inset(0 round $mkt-stage-radius);
+
+    @include sheet(radial-gradient(circle, $mkt-stage-dot 1.2px, transparent 1.5px), $mkt-stage-dot-size);
   }
 
-  // The tint leans toward the text; a stage on a tinted band sits a shade darker.
+  // The pinned stage and the preview are windows onto one sheet that moves.
+  :is(.trio__stage, &__stage--preview) &__sheet {
+    @include sheet-drift($mkt-stage-dot-size);
+  }
+
+  // The tint leans toward the text.
   &--text-right &__stage--live {
     background-image: $mkt-stage-tint-mirror;
   }
+}
 
-  &--tinted &__stage--live {
-    background-color: $mkt-stage-alt-bg;
+@keyframes sheet-drift {
+  to {
+    transform: translateY($mkt-stage-dot-size);
   }
 }
 
@@ -447,6 +456,7 @@ $stage-phone-width: 380px;
   .spotlight__stage {
     justify-self: center;
     width: $stage-phone-width;
+    --sheet-steps: 100;
   }
 }
 

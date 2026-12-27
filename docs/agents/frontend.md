@@ -140,7 +140,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   sets it back) after the class goes on and after it comes off. Not run in Safari yet: the review brief is
   `docs/superpowers/handoffs/2026-12-26-scroll-across-browsers/`. What is drawn on the bar reads `--gt-bar-speed`, `data-direction` and `data-held` from its root:
   the slug's head does, from the same stylesheet, and has no script of its own.
-- **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a live stage's and
+- **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a stage's and
   the course band's). Its holder cuts it down to the box with a clip or a mask, which reach a fixed box where
   `overflow` does not. A transform on anything a sheet is in makes that thing the sheet's frame, and the dots jump:
   move what is beside or inside the sheet's holder, never the holder or what it is in.

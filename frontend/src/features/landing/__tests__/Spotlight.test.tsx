@@ -63,12 +63,23 @@ describe('Spotlight', () => {
     expect(stage).toHaveAttribute('inert');
   });
 
-  it("puts a live stage's dots on a sheet under the page, and none on a preview's", () => {
+  it("puts a stage's dots on a sheet under its cards, a preview's too", () => {
     renderBand();
     const stage = screen.getByTestId('stage-child').parentElement!;
     expect(stage.firstElementChild).toHaveClass('spotlight__sheet');
     renderBand({ id: 'later', stage: 'preview', children: <div data-testid="preview-child" /> });
-    expect(screen.getByTestId('preview-child').parentElement?.querySelector('.spotlight__sheet')).toBeNull();
+    const preview = screen.getByTestId('preview-child').parentElement!;
+    expect(preview).toHaveClass('spotlight__stage--preview');
+    expect(preview.firstElementChild).toHaveClass('spotlight__sheet');
+  });
+
+  it("gives the preview's tag a ground of its own, over the dots", () => {
+    expect(cssRules('.spotlight__stage--preview::after')[0].getPropertyValue('background')).toBe('inherit');
+  });
+
+  it("moves the preview's dots faster on a phone, whose page is longer", () => {
+    const steps = cssRules('.spotlight__stage', 'max-width: 767px')[0].getPropertyValue('--sheet-steps');
+    expect(Number(steps)).toBeGreaterThan(66);
   });
 
   it('fixes the sheet to the window past a phone, on a screen, where motion is allowed', () => {
