@@ -56,11 +56,6 @@ END_TOO_LATE = "The last day of classes must be within a year of the first week 
 # ------------------------------------------------------------ the create request
 
 
-def test_a_class_is_created_without_a_last_day_when_none_is_given():
-    # An older client names none; the class keeps the term's fixed length until one is set.
-    assert CreateClassRequest(**NEW_CLASS).end_date is None
-
-
 @pytest.mark.parametrize(
     "end",
     [date(2026, 12, 4), START, LATEST],

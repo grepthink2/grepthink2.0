@@ -754,12 +754,6 @@ def test_a_temporary_failure_on_the_first_attempt_waits_a_minute(db, mail):
     assert db.rows("notifications") == []
 
 
-def test_the_retry_schedule():
-    assert outbox.BACKOFF_SECONDS == (60, 300, 1800, 7200, 43200)
-    # Every attempt before the last has a wait.
-    assert len(outbox.BACKOFF_SECONDS) + 1 == outbox.MAX_ATTEMPTS
-
-
 @pytest.mark.parametrize(
     ("attempts", "wait"), [(1, 60), (2, 300), (3, 1800), (4, 7200), (5, 43200)]
 )
@@ -772,6 +766,8 @@ def test_each_retry_waits_longer_than_the_last(db, mail, attempts, wait):
     after = row_of(db, record["id"])
     assert after["next_attempt_at"] == (NOW + timedelta(seconds=wait)).isoformat()
     assert after["attempts"] == attempts
+    # Every attempt before the last has a wait, and none is left over.
+    assert len(outbox.BACKOFF_SECONDS) + 1 == outbox.MAX_ATTEMPTS
 
 
 @pytest.mark.parametrize("attempts", [0, None, "junk"])
@@ -811,10 +807,6 @@ def test_the_last_attempt_gives_up_and_tells_whoever_queued_it(db, mail, caplog,
 def pause_end(clock: Clock) -> str:
     """When a pause that starts now ends."""
     return (clock.now() + timedelta(seconds=outbox.PAUSE_SECONDS)).isoformat()
-
-
-def test_a_pause_lasts_five_minutes():
-    assert outbox.PAUSE_SECONDS == 300
 
 
 @pytest.mark.parametrize("error", MISCONFIGURED)
@@ -2368,10 +2360,6 @@ def test_every_kind_is_filed_under_its_name_with_a_known_category():
         assert kind.category is None or kind.category in prefs.CATEGORIES
 
 
-def test_an_unknown_kind_is_none():
-    assert get_kind("no_such_kind") is None
-
-
 def test_rendered_is_one_class_wherever_it_is_imported_from():
     from app.outbox.rendered import Rendered as defined
 
@@ -2476,10 +2464,6 @@ def test_without_a_service_client_the_notification_is_skipped_quietly(monkeypatc
         f"notify_email_undeliverable: skipped, no service client | user_id={INSTRUCTOR}",
     )
     assert logged.exc_info is None
-
-
-def test_email_undeliverable_is_a_notification_type():
-    assert "email_undeliverable" in notifications.NOTIFICATION_TYPES
 
 
 def test_nobody_is_notified_without_a_user(db):

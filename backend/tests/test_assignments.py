@@ -243,7 +243,8 @@ def test_self_review_edit_names_both_sides(db, clock):
 def test_editing_a_tsr_entry_answers_the_entry(db, client):
     # The route takes UUIDs, so this edit is of a copy of t-s2 under one.
     tsr_id = "00000000-0000-4000-8000-0000000000f1"
-    db.rows("TSRs").append(dict(next(r for r in db.rows("TSRs") if r["id"] == "t-s2"), id=tsr_id))
+    stored = next(r for r in db.rows("TSRs") if r["id"] == "t-s2")
+    db.rows("TSRs").append(dict(stored, id=tsr_id, percent_contribution=37))
     res = client.patch(
         f"/api/assignments/{A_TSR}/tsrs/{tsr_id}",
         headers=header_for(f"{INSTR}@ucsc.edu", sub=INSTR),
@@ -252,6 +253,7 @@ def test_editing_a_tsr_entry_answers_the_entry(db, client):
     assert res.status_code == 200
     body = res.json()  # the entry itself, not wrapped in {message, tsr}
     assert (body["tsr_id"], body["positive_feedback"]) == (tsr_id, "edited")
+    assert body["percent_contribution"] == 37  # left out of the edit, so kept
     assert not {"message", "tsr"} & set(body)
 
 
@@ -1076,10 +1078,6 @@ def test_percent_contribution_outside_0_to_100_is_refused(percent):
         CreateTSRRequest.model_validate(body)
     with pytest.raises(ValidationError):
         UpdateTSREntryRequest(percent_contribution=percent)
-
-
-def test_an_edit_may_leave_percent_contribution_out():
-    assert UpdateTSREntryRequest(positive_feedback="ok").percent_contribution is None
 
 
 def test_a_tsr_with_a_contribution_over_100_is_a_422_and_writes_nothing(db, client):

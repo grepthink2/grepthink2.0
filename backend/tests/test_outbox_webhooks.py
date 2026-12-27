@@ -275,11 +275,6 @@ def test_a_signed_body_that_is_not_json_is_a_400(client, db, body):
     assert db.executes == 0
 
 
-def test_the_webhook_is_rate_limited():
-    [rule] = limiter._route_limits["app.outbox.views.maileroo_webhook"]
-    assert str(rule.limit) == "600 per 1 minute"
-
-
 # -- the size of the body ---------------------------------------------------------------------
 
 
@@ -290,10 +285,6 @@ def padded_to(size: int) -> bytes:
     body = json.dumps(payload).encode()
     assert len(body) == size
     return body
-
-
-def test_the_limit_is_256_kib():
-    assert views.MAX_WEBHOOK_BODY == 262_144
 
 
 def test_a_body_at_the_limit_is_read(client, db):

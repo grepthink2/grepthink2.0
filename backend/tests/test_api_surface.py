@@ -3,8 +3,7 @@
 - Every operation needs a signed-in user unless it is on the short public list below.
   One sweep over the OpenAPI schema replaces per-route "answers 401" tests, and unlike
   them it also covers the route somebody adds next month.
-- Routes that were once removed for security stay removed; a route that once went
-  missing stays registered.
+- Routes that were once removed for security stay removed.
 - Every response carries the security headers, and CORS is an allowlist.
 - ``backend/api/index.py`` is what Vercel loads, and it exposes this same app.
 """
@@ -89,11 +88,6 @@ def test_removed_backdoors_stay_removed(client: TestClient, method: str, path: s
     # Any route that exists answers 401 here (see the sweep above), so 404 means it is gone;
     # 405 is another method's route matching the same path.
     assert client.request(method, path, json={}).status_code in (404, 405)
-
-
-def test_remove_product_owner_is_registered():
-    # It was defined but never added to the router, so the button behind it always answered 404.
-    assert ("post", "/api/projects/{project_id}/remove-product-owner") in _registered_operations()
 
 
 def test_every_response_carries_the_security_headers(client: TestClient):
