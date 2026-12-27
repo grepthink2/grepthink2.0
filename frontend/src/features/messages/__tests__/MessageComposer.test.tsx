@@ -24,4 +24,21 @@ describe('MessageComposer', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledWith('one\ntwo\nthree'));
     await waitFor(() => expect(input.style.height).toBe('20px'));
   });
+
+  const emoji = String.fromCodePoint(0x1f600);
+  it.each([
+    ['holds back spaces and line breaks only', '  \n  ', false],
+    ['sends 1,024 characters, an emoji counting as one', 'a'.repeat(1023) + emoji, true],
+    ['holds back 1,025 characters', 'a'.repeat(1024) + emoji, false],
+  ])('%s', async (_what, text, sends) => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(<MessageComposer onSend={onSend} />);
+    const input = screen.getByPlaceholderText('Send a message...');
+    fireEvent.change(input, { target: { value: text } });
+    const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Send' });
+    expect(send.disabled).toBe(!sends);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(send).toHaveTextContent(/^Send$/));
+    expect(onSend.mock.calls).toEqual(sends ? [[text]] : []);
+  });
 });

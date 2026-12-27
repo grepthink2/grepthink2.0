@@ -77,6 +77,12 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   is selected and the page holds itself to the class's students and TAs. `/app/settings/<section>` (an
   email's "Email settings") is a lazy route that goes Home and calls `openSettings`: lazy, so the shell
   is already listening when it asks. `/app/settings` alone opens Settings on Profile.
+- **Everything under `/app` belongs to one person.** `ProtectedRoute` keys it by the user's id, so another
+  account signing in from another tab starts the app afresh, and a page needn't clear its own state for
+  that. A renewed token changes nothing. What outlives a visit in `localStorage` still has to carry the
+  user's id in its key when it holds someone's answers (`Interest/draftStorage.ts`).
+- **Unsent messages stay with their conversation.** `useConversations` keeps the text by conversation
+  (`draftOf`, `keepDraft`), in memory, and `MessageComposer` is keyed by it.
 - **The entry chunk stays lean.** Every `/app` page except Home is a `lazy()` route in
   `frontend/src/App.tsx`, heavy modals (Settings among them) go through `lib/lazyModal.ts`, and the
   shell (`AppView`, `Header`, `Sidebar`) imports no page and no Markdown renderer statically: whatever
@@ -133,8 +139,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   size in `components/_header-shape.scss`, never in one stylesheet alone.
 - **The app draws the page's scrollbar,** on every route (`features/scrollbar/`). The window is what scrolls on every
   page but Messages, whose two panes scroll: give a new page no scroller of its own, so it gets the bar. `App.tsx` mounts
-  `PageScrollBar` once, after the pages, so that it is drawn over their headers; it fetches `ScrollBar`, a chunk of its own, from 768px with a mouse or trackpad and outside
-  forced colours. `index.css` hides the browser's bar in the same windows from the first paint, by the same media
+  `PageScrollBar` once, after the pages, so that it is drawn over their headers; it fetches `ScrollBar`, a chunk of
+  its own, from 768px with a mouse or trackpad and outside forced colours. `index.css` hides the browser's bar in the same windows from the first paint, by the same media
   query, so the page is one width with or without a dialog. If the chunk fails, `browser-bar` on `<html>` brings the
   browser's back. WebKit reads `::-webkit-scrollbar` rules when it makes a bar, not when they change, so
   `remakeBrowserBar` has it make the bar again whenever they start or stop applying.
@@ -146,10 +152,10 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
     from the same stylesheet, and has no script of its own.
   - `index.css` ends every transition at once under reduced motion, with `!important`. A fade that should keep its time
     there, as this bar's does, sets `transition-duration` with `!important` too.
-- **Scrollers inside a page share one thin style,** a rule for everything in `body` in `index.css` (the kit's bundle carries it in its
-  base layer). A stylesheet never styles a scrollbar; it may hide one with `scrollbar-width: none`, and
+- **Scrollers inside a page share one thin style,** a rule for everything in `body` in `index.css` (the kit's
+  bundle carries it in its base layer). A stylesheet never styles a scrollbar; it may hide one with `scrollbar-width: none`, and
   `scrollStyle.test.ts` lists the four that do.
-- **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a live stage's and
+- **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a stage's and
   the course band's). Its holder cuts it down to the box with a clip or a mask, which reach a fixed box where
   `overflow` does not. A transform on anything a sheet is in makes that thing the sheet's frame, and the dots jump:
   move what is beside or inside the sheet's holder, never the holder or what it is in.
@@ -316,6 +322,8 @@ team" and TA Review both render `TsrViewer`, and `useTsrAddress` keeps the team 
   `deferred` is a promise the test settles (for what happens while a request is open), and
   `jsonResponse` is what `fetch` answers. `findBy…` and `waitFor` wait up to 4 seconds (`setup.ts`), so
   a busy machine doesn't fail a test.
+- `features/messages/__tests__/fakeRealtime.ts` stands in for Supabase's live connection: a test sends a
+  row or a status through it, and only the channels whose filter fits receive it.
 - Vitest keeps compiled modules on disk (`frontend/node_modules/.vitest-cache`), and that cache misses
   a change to a Sass partial: a stylesheet that `@use`s the partial keeps its old CSS. After changing a
   partial, run `npx vitest --clearCache` in `frontend/` before trusting a test that reads styles. CI

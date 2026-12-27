@@ -30,3 +30,21 @@ $sheet-moves: 'screen and (min-width: 768px) and (prefers-reduced-motion: no-pre
     }
   }
 }
+
+// The sheet itself moves too: down as the page goes up, at about a quarter of its speed. It goes one step of the
+// grid, as many times over as the page is long, so the rate follows the page's length: --sheet-steps is for a
+// page much longer than the desktop's. Where the sheet is on its box, it moves down the box at that rate.
+//
+// With reduced motion, or in a browser with no scroll timelines, the sheet holds still. The stylesheet that
+// includes this has the keyframes, `sheet-drift`: one step of the grid, by transform.
+@mixin sheet-drift($size) {
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+      &::before {
+        top: -$size;
+        animation: sheet-drift linear var(--sheet-steps, 66) both;
+        animation-timeline: scroll(root);
+      }
+    }
+  }
+}
