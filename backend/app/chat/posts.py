@@ -1,10 +1,10 @@
-"""Delivering a team's queued Discord posts.
+"""Delivering the queued chat posts.
 
-Every dispatch tick calls ``deliver_due`` (``app.discord.tick``). It reads the rows that are due,
-soonest window end first, checks each again, and posts each team's rows as one message, a line
-per reminder. A team's rows are claimed just before its post and their outcome is written right
-after it, so a failure part of the way through leaves the teams already posted as they are, and
-a row is never claimed without being posted.
+Every dispatch tick calls ``deliver_due`` (``app.chat.tick``). It reads the rows that are due at the
+services that post, soonest window end first, checks each again, and posts each connection's rows (a
+team at one service) as one message, a line per reminder. A connection's rows are claimed just
+before its post and their outcome is written right after it, so a failure part of the way through
+leaves the connections already posted as they are, and a row is never claimed without being posted.
 
 **Claiming.** Several ticks can run at once, so a row is claimed before it is posted: one
 conditional update moves it from ``pending`` to ``sending`` with a lease (``LEASE``), and only the
@@ -15,58 +15,48 @@ answer never came back is therefore tried again, so a reminder can, rarely, appe
 better than one that never appears. A skip is written the same conditional way, so a row another
 tick has taken meanwhile is left to that tick.
 
-**A post is true when sent** (``still_true``): the setting is on, the row's window is still
-open, the team's connection is active and the kind's toggle on, the class is still active, and
-the row its ``source`` names still holds the fields the reminder was planned from. Anything else
-is ``skipped``. A moved meeting has a new key and gets a new reminder from the planner, which
-also puts a skipped row back once it is valid again (``app.discord.reminders``).
+**A post is true when sent** (``still_true``): the row's service is set up and named in
+``CHAT_REMINDERS``, the row's window is still open, the team's connection is active and the kind's
+toggle on, the class is still active, and the row its ``source`` names still holds the fields the
+reminder was planned from. Anything else is ``skipped``. A moved meeting has a new key and gets a
+new reminder from the planner, which also puts a skipped row back once it is valid again
+(``app.chat.reminders``).
 
-**What Discord answers** decides the row: 2xx ``sent``; 404 breaks the connection and skips every
-row still queued for the team (a webhook that answers 404 must not be used again); 429, a 5xx or
-no answer goes back to ``pending`` for a later tick (after the ``Retry-After``, a minute at
-least), up to ``MAX_ATTEMPTS`` and only while the window is open; any other 4xx is ``failed``
-with its status code, never Discord's words.
+**What the service answers** (the provider's ``PostResult``) decides the row: ``sent``; ``gone``
+breaks that one connection and skips every row still queued for it (its webhook must not be used
+again), and the team's other service goes on; ``retry`` goes back to ``pending`` for a later tick
+(after the wait it asked for, a minute at least), up to ``MAX_ATTEMPTS`` and only while the window
+is open; ``failed`` is ``failed`` with its status code, never the service's words.
 
-**Text a person typed** (a meeting's title, a room, a sprint's or an assignment's name) reaches
-the channel as plain text: its Markdown is made literal, it is one line, and it is cut
-(``escape``). A link is the label's target, never printed, and only when it passes the check a
-link gets when it is saved (``app.utils.links``) and is no longer than ``MAX_LINK_LENGTH``. No
-line names a person.
+What a line says, and how what a person typed is made plain text, is the provider's (``render``).
 
-Logs name ids, counts and status codes: never a webhook's token, a title or a room.
+Logs name ids, counts and status codes: never a webhook's secret, a title or a room.
 """
 
 from __future__ import annotations
 
 import logging
-import re
-import unicodedata
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
-from typing import Any
 
 from postgrest.types import ReturnMethod
 
 from app.assignments import deadlines
 from app.chat import providers
 from app.chat.controller import TOGGLE_COLUMNS, mark_broken
+from app.chat.providers.base import PostResult, Provider
+from app.chat.reminders import KIND_TOGGLE
 from app.core.db import fan_out
-from app.discord import api
-from app.discord.reminders import KIND_TOGGLE
 from app.outbox import controller as outbox
-from app.utils.links import is_http_link
 
 logger = logging.getLogger(__name__)
 
 __all__ = [
     "LEASE",
     "MAX_ATTEMPTS",
-    "MAX_LINES",
     "RETRY_FLOOR",
     "claim",
     "deliver_due",
-    "escape",
-    "line",
     "mark_broken",
     "still_true",
 ]
@@ -75,117 +65,34 @@ __all__ = [
 LEASE = timedelta(seconds=60)
 #: How many times a row is tried before it is ``failed``.
 MAX_ATTEMPTS = 5
-#: The most reminders one message carries; a team's others wait for a later tick.
-MAX_LINES = 10
 #: The least a row waits before it is tried again, whatever ``Retry-After`` says.
 RETRY_FLOOR = timedelta(seconds=60)
-#: Discord's limit on a message's content.
-MAX_CONTENT = 2000
-#: The longest address a line links to. A stored link may be far longer (a class's review link has
-#: no limit of its own), and one that long would take the line past ``MAX_CONTENT``.
-MAX_LINK_LENGTH = 500
 
-_POST_COLUMNS = "id, project_id, kind, payload, due_at, expires_at, status, locked_until, attempts"
+_POST_COLUMNS = (
+    "id, project_id, provider, kind, payload, due_at, expires_at, status, locked_until, attempts"
+)
 _CONNECTION_COLUMNS = (
-    "project_id, state, webhook_id, webhook_secret, "
+    "project_id, provider, state, webhook_id, webhook_secret, "
     + ", ".join(TOGGLE_COLUMNS.values())
     + ", projects(class_id, final_review_at, classes(status))"
 )
-_SEPARATOR = " · "
-#: Every character Discord reads as markup inside a line.
-_MARKUP = re.compile(r"([\\*_~`|\[\]()<>#])")
-_SPACES = re.compile(r"\s+")
-#: What a link's address must not hold to sit inside ``[label](address)``.
-_BREAKS_A_LINK = re.compile(r"[<>()\s]")
-#: Control, format, surrogate and private-use characters: invisible, or they reorder the line.
-_INVISIBLE = frozenset({"Cc", "Cf", "Cs", "Co"})
-
-
-# -------------------------------------------------------------------- lines ----
-
-
-def escape(text: object, limit: int = 100) -> str:
-    """``text`` as Discord shows it literally: one line, its Markdown and mention markup escaped,
-    invisible characters dropped, and cut to ``limit`` characters as a reader counts them."""
-    if text is None:
-        return ""
-    plain = "".join(
-        " " if ch.isspace() else ch
-        for ch in str(text)
-        if ch.isspace() or unicodedata.category(ch) not in _INVISIBLE
-    )
-    plain = _SPACES.sub(" ", plain).strip()
-    if len(plain) > limit:
-        plain = plain[: max(limit - 1, 0)].rstrip() + "…"
-    return _MARKUP.sub(r"\\\1", plain)
-
-
-def _unix(value: object) -> int | None:
-    """A stored instant as Unix seconds, for Discord's timestamp markup; ``None`` if it is none."""
-    if not isinstance(value, str):
-        return None
-    try:
-        parsed = deadlines.parse_ts(value)
-    except ValueError:
-        return None
-    return int(parsed.timestamp()) if parsed is not None else None
-
-
-def _link(label: str, url: object) -> str | None:
-    """``[label](url)`` when ``url`` is a full link, short enough for a line, that cannot break
-    out of the brackets."""
-    if not is_http_link(url) or len(str(url)) > MAX_LINK_LENGTH or _BREAKS_A_LINK.search(str(url)):
-        return None
-    return f"[{label}]({url})"
-
-
-def line(kind: str, payload: Mapping[str, Any]) -> str:
-    """One reminder as a line of a post, or ``""`` when the payload cannot be shown."""
-    if kind in ("ta_meeting", "meeting", "final_review"):
-        start = _unix(payload.get("starts_at"))
-        if start is None:
-            return ""
-        if payload.get("which") == "day":
-            parts = [f"**Final review** <t:{start}:F>"]
-        else:
-            title = escape(payload.get("title")) or "Meeting"
-            parts = [f"**{title}** <t:{start}:R>", f"<t:{start}:t>"]
-        room = escape(payload.get("location"))
-        if room:
-            parts.append(room)
-        parts.append(_link("Join on Zoom", payload.get("zoom_url")))
-        parts.append(_link("Open in GrepThink", payload.get("link")))
-        return _SEPARATOR.join(part for part in parts if part)
-    if kind == "deadline":
-        closes = _unix(payload.get("closes_at"))
-        if closes is None:
-            return ""
-        shown = closes - 60  # one minute before it closes, as the app shows a deadline
-        title = escape(payload.get("title")) or "Assignment"
-        parts = [
-            f"**{title}** closes <t:{shown}:R>",
-            f"<t:{shown}:t>",
-            _link("Open in GrepThink", payload.get("link")),
-        ]
-        return _SEPARATOR.join(part for part in parts if part)
-    if kind == "sprint":
-        words = {"start": "starts today", "end": "ends today"}.get(payload.get("edge"))
-        if words is None:
-            return ""
-        name = escape(payload.get("name")) or "Sprint"
-        parts = [f"**{name}** {words}", _link("Open the board", payload.get("link"))]
-        return _SEPARATOR.join(part for part in parts if part)
-    return ""
 
 
 # -------------------------------------------------------------------- claim ----
 
 
+def _key(row: Mapping) -> tuple[str, str]:
+    """The connection a row belongs to: its team, and the service."""
+    return str(row["project_id"]), row["provider"]
+
+
 def _due_rows(client, now: datetime, limit: int) -> list[dict]:
-    """The rows that may be posted now: pending or being sent, due, soonest window end first."""
+    """The rows that may be posted now: pending or being sent, due, soonest window end first. Only
+    those of the services that post: another's wait where they are, and take no place here."""
     return (
         client.table("chat_posts")
         .select(_POST_COLUMNS)
+        .in_("provider", [provider.name for provider in providers.posting()])
         .in_("status", ["pending", "sending"])
         .lte("due_at", now.isoformat())
         .order("expires_at")
@@ -335,14 +242,15 @@ _SOURCE_COLUMNS = {
 
 def _checked(
     client, rows: list[dict], now: datetime
-) -> tuple[list[dict], list[tuple[dict, str]], dict[str, dict]]:
+) -> tuple[list[dict], list[tuple[dict, str]], dict[tuple[str, str], dict]]:
     """``(send, skip, connections)``: the rows that are still true, the others each with why,
-    and the teams' connections by project id. One wave: the connections, and a read per table
+    and the connections by ``_key``. One wave: the connections, and a read per table
     that has rows."""
-    if not providers.sending("discord"):
-        return [], [(row, "reminders_off") for row in rows], {}
+    on = {provider.name for provider in providers.posting()}
+    off = [(row, "reminders_off") for row in rows if row["provider"] not in on]
+    rows = [row for row in rows if row["provider"] in on]
     if not rows:
-        return [], [], {}
+        return [], off, {}
     project_ids = sorted({str(r["project_id"]) for r in rows})
     wanted: dict[str, set[str]] = {}
     for row in rows:
@@ -360,13 +268,13 @@ def _checked(
     for table, ids in wanted.items():
         jobs[table] = read(table, _SOURCE_COLUMNS[table], "id", sorted(ids))
     reads = fan_out(jobs)
-    connections = {str(c["project_id"]): c for c in reads.pop("chat_connections")}
+    connections = {_key(c): c for c in reads.pop("chat_connections")}
     found = {table: {str(r["id"]): r for r in answered} for table, answered in reads.items()}
 
     send: list[dict] = []
-    skip: list[tuple[dict, str]] = []
+    skip = off
     for row in rows:
-        connection = connections.get(str(row["project_id"]))
+        connection = connections.get(_key(row))
         expires = deadlines.parse_ts(row.get("expires_at"))
         toggle = TOGGLE_COLUMNS.get(KIND_TOGGLE.get(row.get("kind"), ""))
         project = (connection or {}).get("projects") or {}
@@ -418,8 +326,8 @@ def _write(client, changes: list[tuple[dict, dict]]) -> None:
     )
 
 
-def _after(row: dict, result: api.PostResult, now: datetime) -> dict:
-    """What a posted row becomes, by Discord's answer (``gone`` is the whole team's: see
+def _after(row: dict, result: PostResult, now: datetime) -> dict:
+    """What a posted row becomes, by the service's answer (``gone`` is the whole connection's: see
     ``deliver_due``)."""
     if result.outcome == "sent":
         return {"status": "sent", "sent_at": now.isoformat(), "locked_until": None}
@@ -440,22 +348,24 @@ def _after(row: dict, result: api.PostResult, now: datetime) -> dict:
     }
 
 
-def _message(rows: list[dict]) -> tuple[str, list[dict], list[dict], list[dict]]:
-    """``(content, posted, waiting, unshowable)`` for one team's rows: at most ``MAX_LINES``
-    lines and ``MAX_CONTENT`` characters in the message; the rest wait for a later tick. A row
-    whose payload gives no line can never be posted."""
+def _message(
+    provider: Provider, rows: list[dict]
+) -> tuple[str, list[dict], list[dict], list[dict]]:
+    """``(content, posted, waiting, unshowable)`` for one connection's rows: at most the provider's
+    ``max_lines`` and ``max_content`` in the message; the rest wait for a later tick. A row whose
+    payload gives no line can never be posted."""
     lines: list[str] = []
     posted: list[dict] = []
     waiting: list[dict] = []
     unshowable: list[dict] = []
     length = 0
     for row in rows:
-        text = line(row.get("kind"), row.get("payload") or {})
-        if not text or len(text) > MAX_CONTENT:
+        text = provider.render(row.get("kind"), row.get("payload") or {})
+        if not text or len(text) > provider.max_content:
             unshowable.append(row)
             continue
         longer = length + len(text) + (1 if lines else 0)
-        if len(lines) >= MAX_LINES or longer > MAX_CONTENT:
+        if len(lines) >= provider.max_lines or longer > provider.max_content:
             waiting.append(row)
             continue
         lines.append(text)
@@ -467,16 +377,18 @@ def _message(rows: list[dict]) -> tuple[str, list[dict], list[dict], list[dict]]
 def deliver_due(client, now: datetime, *, max_posts: int, stop_at: float) -> int:
     """Post the reminders that are due; returns how many messages were sent.
 
-    One message per team, a line per reminder, the team whose window ends soonest first. Nothing
-    is read once the budget clock (``outbox._monotonic``) has reached ``stop_at``, and no team is
-    started after it or after ``max_posts`` messages. A team's rows are claimed just before its
+    One message per connection, a line per reminder, the one whose window ends soonest first.
+    Nothing is read once the budget clock (``outbox._monotonic``) has reached ``stop_at``, and none is
+    started after it or after ``max_posts`` messages. A connection's rows are claimed just before its
     post, so what this run does not post is never claimed, and written right after it, so a
-    failure later in the run (which stops it) leaves that team as it is. With nothing due this is
+    failure later in the run (which stops it) leaves that one as it is. With nothing due this is
     one read.
     """
-    if max_posts <= 0 or outbox._monotonic() >= stop_at:
+    services = providers.posting()
+    if not services or max_posts <= 0 or outbox._monotonic() >= stop_at:
         return 0
-    rows = _claimable(_due_rows(client, now, max_posts * MAX_LINES), now)
+    most_lines = max(provider.max_lines for provider in services)
+    rows = _claimable(_due_rows(client, now, max_posts * most_lines), now)
     if not rows:
         return 0
 
@@ -499,17 +411,18 @@ def deliver_due(client, now: datetime, *, max_posts: int, stop_at: float) -> int
             },
         )
 
-    by_team: dict[str, list[dict]] = {}
-    for row in send:  # in the read's order: the team whose window ends soonest goes first
-        by_team.setdefault(str(row["project_id"]), []).append(row)
+    queued: dict[tuple[str, str], list[dict]] = {}
+    for row in send:  # in the read's order: the connection whose window ends soonest goes first
+        queued.setdefault(_key(row), []).append(row)
 
     sent = attempted = 0
     counts = {"sent": 0, "gone": 0, "retry": 0, "failed": 0}
-    for project_id, team_rows in by_team.items():
+    for (project_id, service), its_rows in queued.items():
         if attempted >= max_posts or outbox._monotonic() >= stop_at:
             break
+        provider = providers.get(service)
         # The lines that fit one message; the others wait, unclaimed, for a later tick.
-        _, chosen, _waiting, unshowable = _message(team_rows)
+        _, chosen, _waiting, unshowable = _message(provider, its_rows)
         if unshowable:
             _take(
                 client,
@@ -524,25 +437,23 @@ def deliver_due(client, now: datetime, *, max_posts: int, stop_at: float) -> int
         held = _hold(client, chosen, now)
         if not held:
             continue
-        content, posted, _, _ = _message(held)
-        connection = connections[project_id]
+        content, posted, _, _ = _message(provider, held)
         attempted += 1
-        result = api.execute_webhook(
-            connection["webhook_id"], connection["webhook_secret"], content
-        )
+        result = provider.post(connections[project_id, service], content)
         counts[result.outcome] += 1
         if result.outcome == "gone":
-            # The webhook must not be used again: the team's rows, these and any others still
-            # queued, are skipped with the connection.
-            mark_broken(client, "discord", project_id, now)
+            # The webhook must not be used again: the connection's rows, these and any others
+            # still queued, are skipped with it.
+            mark_broken(client, service, project_id, now)
             continue
         if result.outcome == "sent":
             sent += 1
-        # Written before the next team is posted. If this fails the run stops here: the rows stay
+        # Written before the next one is posted. If this fails the run stops here: the rows stay
         # claimed, and the tick that takes them after their lease counts the lost try.
         _write(client, [(row, _after(row, result, now)) for row in posted])
     logger.info(
-        "discord: delivered | due=%d skipped=%d spent=%d sent=%d gone=%d retry=%d failed=%d",
+        "chat: delivered | services=%s due=%d skipped=%d spent=%d sent=%d gone=%d retry=%d failed=%d",
+        ",".join(provider.name for provider in services),
         len(rows),
         len(skip),
         len(spent),

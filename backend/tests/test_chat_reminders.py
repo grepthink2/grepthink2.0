@@ -1,4 +1,4 @@
-"""Planning a team's Discord reminders from its schedule (``app.discord.reminders``).
+"""Planning a team's chat reminders from its schedule (``app.chat.reminders``).
 
 One class at a school on UTC-8 (``Etc/GMT+8``, a fixed offset). The clock is pinned by passing
 ``now``; the week is Mon Nov 9 to Sun Nov 15, 2026.
@@ -17,10 +17,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from app.chat import reminders
+from app.chat.reminders import Reminder
 from app.config import settings
-from app.discord import reminders
-from app.discord.reminders import Reminder
-from tests.chat_support import connection
+from tests.chat_support import connection, register_stub, stub_connection
 from tests.fake_supabase import FakeSupabase
 
 ZONE = ZoneInfo("Etc/GMT+8")
@@ -54,6 +54,9 @@ def _settings(monkeypatch):
     row = {"id": SCHOOL, "name": "Test U", "timezone": "Etc/GMT+8", "email_domains": []}
     monkeypatch.setattr(institutions, "_cache", (float("inf"), [row]))
     monkeypatch.setattr(settings, "FRONTEND_URL", APP)
+    monkeypatch.setattr(settings, "DISCORD_CLIENT_ID", "client-123")
+    monkeypatch.setattr(settings, "DISCORD_CLIENT_SECRET", "client-secret-456")
+    monkeypatch.setattr(settings, "CHAT_REMINDERS", frozenset({"discord"}))
 
 
 def _meeting_item(kind="ta_meeting", start=utc(2026, 11, 10, 23), **fields) -> dict:
@@ -785,7 +788,9 @@ def test_the_keys_to_put_back_are_asked_for_a_hundred_at_a_time(db, monkeypatch)
         )
         for n in range(250)
     ]
-    monkeypatch.setattr(reminders, "_class_reminders", lambda *_a, **_k: list(found))
+    monkeypatch.setattr(
+        reminders, "_class_reminders", lambda *_a, **_k: [("discord", r) for r in found]
+    )
     db.rows("chat_posts").extend(
         {
             "id": f"row-{n}",
@@ -808,3 +813,83 @@ def test_the_keys_to_put_back_are_asked_for_a_hundred_at_a_time(db, monkeypatch)
         for column, _op, value in q["filters"]
         if column == "dedupe_key"
     )
+
+
+# ------------------------------------------------------------ two services ----
+
+
+@pytest.fixture
+def stub(monkeypatch):
+    monkeypatch.setattr(settings, "CHAT_REMINDERS", frozenset({"discord", "slack"}))
+    return register_stub(monkeypatch)
+
+
+def _by_service(db: FakeSupabase) -> list[tuple[str, str]]:
+    return sorted((row["provider"], row["project_id"]) for row in db.rows("chat_posts"))
+
+
+def test_a_team_on_two_services_gets_each_reminder_once_for_each(db, stub):
+    db.rows("chat_connections").append(stub_connection(P1))
+    now = school(2026, 11, 10, 14, 5)
+
+    assert reminders.plan_due(db, now).inserted == 2
+    assert reminders.plan_due(db, now + timedelta(minutes=5)).queued == 0
+
+    assert _by_service(db) == [("discord", P1), ("slack", P1)]
+    assert len(_keys(db)) == 1  # one reminder, one key, a row for each service
+
+
+def test_a_second_service_adds_no_read_to_a_class(db, stub):
+    now = school(2026, 11, 10, 14, 5)
+    reminders.plan_due(db, now)
+    alone = [q["table"] for q in db.queries if q["op"] == "select"]
+
+    db.rows("chat_posts").clear()
+    db.reset_counter()
+    db.rows("chat_connections").append(stub_connection(P1))
+    reminders.plan_due(db, now)
+
+    assert [q["table"] for q in db.queries if q["op"] == "select"] == alone
+
+
+def test_a_toggle_belongs_to_one_service(db, stub):
+    db.rows("chat_connections").append(stub_connection(P1, remind_ta_meetings=False))
+
+    reminders.plan_due(db, school(2026, 11, 10, 14, 5))
+
+    assert _by_service(db) == [("discord", P1)]
+
+
+@pytest.mark.parametrize("why", ["not named", "not configured"])
+def test_a_service_that_does_not_post_is_not_planned_and_the_other_is(db, stub, monkeypatch, why):
+    db.rows("chat_connections").append(stub_connection(P1))
+    if why == "not named":
+        monkeypatch.setattr(settings, "CHAT_REMINDERS", frozenset({"discord"}))
+    else:
+        stub.on = False
+
+    reminders.plan_due(db, school(2026, 11, 10, 14, 5))
+
+    assert _by_service(db) == [("discord", P1)]
+
+
+def test_with_no_service_posting_nothing_is_read(db, monkeypatch):
+    monkeypatch.setattr(settings, "CHAT_REMINDERS", frozenset())
+
+    assert reminders.plan_due(db, school(2026, 11, 10, 14, 5)) == reminders.Planned()
+    assert db.executes == 0
+
+
+def test_a_skipped_row_is_put_back_for_its_own_service_only(db, stub):
+    db.rows("chat_connections").append(stub_connection(P1))
+    now = school(2026, 11, 10, 14, 5)
+    reminders.plan_due(db, now)
+    for row in db.rows("chat_posts"):
+        row.update(status="skipped", last_error="connection_broken")
+    db.rows("chat_connections")[0]["state"] = "broken"  # Discord's; the other is active again
+
+    assert reminders.plan_due(db, now + timedelta(minutes=5)).revived == 1
+    assert {r["provider"]: r["status"] for r in db.rows("chat_posts")} == {
+        "discord": "skipped",
+        "slack": "pending",
+    }

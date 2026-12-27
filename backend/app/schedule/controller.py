@@ -49,7 +49,7 @@ The builder (``class_items``, or ``class_reads`` then ``build_items``) serves an
 already holds a class row and a lens, over any range, and for fewer kinds: the calendar feed
 (``app/calendar_feed``) builds its events from it, so Home and a person's calendar never disagree.
 ``team_items`` asks the same builder for the items of named teams, as a member gets them but with
-no people and no attendance read: the Discord reminders (``app/discord``) are planned from it.
+no people and no attendance read: the chat reminders (``app/chat``) are planned from it.
 """
 
 from __future__ import annotations
@@ -640,7 +640,7 @@ def team_items(
 ) -> list[dict]:
     """The items of exactly those teams over ``[lo, hi)``, as a member of each gets them.
 
-    For a job that acts for a team and no person (the Discord reminders): ``reads`` is
+    For a job that acts for a team and no person (the chat reminders): ``reads`` is
     ``class_reads``'s results, and one more request at most reads the teams' sprints. No attendance
     and no people are read, so a meeting's ``host`` is ``None`` and a review has no ``reviewers``.
     Every item has its ``project_id`` and ``source``, the stored fields it was built from:

@@ -1,4 +1,4 @@
-"""The Discord steps of the dispatch tick (``app.discord.tick``), and that neither they nor the
+"""Team chat's steps of the dispatch tick (``app.chat.tick``), and that neither they nor the
 email producers can stop the other."""
 
 from __future__ import annotations
@@ -6,13 +6,13 @@ from __future__ import annotations
 import httpx
 import pytest
 
+from app.chat import posts, reminders, tick
+from app.chat.reminders import Planned
 from app.config import settings
 from app.core.errors import DatabaseError
-from app.discord import posts, reminders, tick
-from app.discord.reminders import Planned
 from app.outbox import controller as outbox
 from app.outbox import producing
-from tests.chat_support import CLASS, NOW, P1, SLOT, Discord, connection, post
+from tests.chat_support import CLASS, NOW, P1, SLOT, Discord, connection, post, register_stub
 from tests.fake_supabase import FakeSupabase
 from tests.outbox_support import Clock, claim_function
 
@@ -86,12 +86,7 @@ def db(monkeypatch, clock):
 
 @pytest.fixture
 def discord(monkeypatch) -> Discord:
-    from app.chat.providers import discord as provider
-    from app.discord import api
-
-    mocked = Discord(monkeypatch)
-    monkeypatch.setattr(api, "_client", lambda: provider._client())
-    return mocked
+    return Discord(monkeypatch)
 
 
 def _run(db, clock, budget: float = 30.0) -> dict:
@@ -114,7 +109,7 @@ def test_a_tick_delivers_then_plans_each_inside_its_share_of_the_time(
     monkeypatch.setattr(posts, "deliver_due", deliver)
     monkeypatch.setattr(reminders, "plan_due", plan)
 
-    assert _run(db, clock) == {"discord_planned": 4, "discord_posted": 2}
+    assert _run(db, clock) == {"chat_planned": 4, "chat_posted": 2}
 
     # Delivery first, with half of the steps' two seconds; planning until the two are up.
     assert order == [
@@ -130,9 +125,9 @@ def test_what_one_tick_plans_the_next_tick_posts(db, clock, discord, monkeypatch
 
     monkeypatch.setattr(reminders, "plan_due", plan)
 
-    assert _run(db, clock) == {"discord_planned": 1, "discord_posted": 0}
+    assert _run(db, clock) == {"chat_planned": 1, "chat_posted": 0}
     clock.mono += 60
-    assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 1}
+    assert _run(db, clock) == {"chat_planned": 0, "chat_posted": 1}
 
     assert len(discord.made("POST")) == 1
     assert db.rows("chat_posts")[0]["status"] == "sent"
@@ -288,7 +283,7 @@ def test_over_successive_ticks_every_class_is_planned_and_then_posted(
     for minute in range(4):
         at = NOW_UTC.replace(minute=NOW_UTC.minute + minute)
         monkeypatch.setattr("app.assignments.deadlines.now_utc", lambda at=at: at)
-        planned.append(_run(db, clock)["discord_planned"])
+        planned.append(_run(db, clock)["chat_planned"])
         clock.mono += 60
 
     # A class a tick for three ticks, each tick planning again because the last was cut short.
@@ -325,7 +320,7 @@ def test_tick_does_nothing_with_the_setting_off(db, clock, discord, monkeypatch,
         monkeypatch.setattr(settings, name, value)
     db.rows("chat_posts").append(post())
 
-    assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 0}
+    assert _run(db, clock) == {"chat_planned": 0, "chat_posted": 0}
 
     assert db.executes == 0
     assert discord.requests == []
@@ -350,7 +345,7 @@ def test_no_planning_failure_of_any_kind_stops_delivery(
     monkeypatch.setattr(reminders, "plan_due", broken)
     db.rows("chat_posts").append(post())
 
-    assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 1}
+    assert _run(db, clock) == {"chat_planned": 0, "chat_posted": 1}
     assert db.rows("chat_posts")[0]["status"] == "sent"
     assert any("planning failed" in record.getMessage() for record in caplog.records)
 
@@ -373,7 +368,7 @@ def test_a_delivery_failure_does_not_stop_planning(db, clock, monkeypatch, caplo
 
     monkeypatch.setattr(posts, "deliver_due", broken)
 
-    assert _run(db, clock) == {"discord_planned": 2, "discord_posted": 0}
+    assert _run(db, clock) == {"chat_planned": 2, "chat_posted": 0}
     assert planned == [1]
     assert any("delivery failed" in r.getMessage() for r in caplog.records)
 
@@ -387,8 +382,8 @@ def test_a_database_outage_is_a_warning_not_an_error(db, clock, monkeypatch, cap
     monkeypatch.setattr(posts, "deliver_due", outage)
     monkeypatch.setattr(reminders, "plan_due", outage)
 
-    assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 0}
-    assert [r.levelname for r in caplog.records if r.name == "app.discord.tick"] == [
+    assert _run(db, clock) == {"chat_planned": 0, "chat_posted": 0}
+    assert [r.levelname for r in caplog.records if r.name == "app.chat.tick"] == [
         "WARNING",
         "WARNING",
     ]
@@ -401,12 +396,12 @@ def _dispatch(budget: float = 30.0) -> dict:
     return outbox.dispatch_tick(budget_seconds=budget)
 
 
-def test_the_dispatch_run_answers_the_two_discord_counts(db, clock, discord):
+def test_the_dispatch_run_answers_the_two_chat_counts(db, clock, discord):
     db.rows("chat_posts").append(post())
 
     counts = _dispatch()
 
-    assert (counts["discord_planned"], counts["discord_posted"]) == (0, 1)
+    assert (counts["chat_planned"], counts["chat_posted"]) == (0, 1)
 
 
 def test_tick_runs_when_an_email_producer_fails(db, clock, discord, monkeypatch):
@@ -416,12 +411,12 @@ def test_tick_runs_when_an_email_producer_fails(db, clock, discord, monkeypatch)
     monkeypatch.setattr(outbox, "_producers", lambda: (broken,))
     db.rows("chat_posts").append(post())
 
-    assert _dispatch()["discord_posted"] == 1
+    assert _dispatch()["chat_posted"] == 1
 
 
 def test_tick_failure_does_not_stop_email(db, clock, discord, monkeypatch, caplog):
     def broken(client, deadline):
-        raise RuntimeError("Discord's steps broke")
+        raise RuntimeError("Chat's steps broke")
 
     monkeypatch.setattr(tick, "run", broken)
     ran = []
@@ -436,13 +431,13 @@ def test_tick_failure_does_not_stop_email(db, clock, discord, monkeypatch, caplo
 
     assert ran == [1030.0]
     assert counts["expanded"] == 3
-    assert (counts["discord_planned"], counts["discord_posted"]) == (0, 0)
-    [logged] = [r for r in caplog.records if "discord" in r.getMessage()]
+    assert (counts["chat_planned"], counts["chat_posted"]) == (0, 0)
+    [logged] = [r for r in caplog.records if "chat" in r.getMessage()]
     assert logged.levelname == "ERROR"
 
 
 def test_a_slow_discord_cannot_take_the_email_budget(db, clock, discord, monkeypatch):
-    # Discord's steps end at their own two seconds; email keeps the rest of the run's thirty.
+    # Chat's steps end at their own two seconds; email keeps the rest of the run's thirty.
     stops = []
     monkeypatch.setattr(
         reminders, "plan_due", lambda *a, stop_at, **k: stops.append(stop_at) or Planned()
@@ -457,13 +452,13 @@ def test_a_slow_discord_cannot_take_the_email_budget(db, clock, discord, monkeyp
     assert deadlines == [1030.0]
 
 
-def test_with_discord_off_a_dispatch_run_reads_nothing_of_it(db, clock, monkeypatch):
+def test_with_no_service_named_a_dispatch_run_reads_nothing_of_it(db, clock, monkeypatch):
     monkeypatch.setattr(settings, "CHAT_REMINDERS", frozenset())
 
     counts = _dispatch()
 
-    assert (counts["discord_planned"], counts["discord_posted"]) == (0, 0)
-    assert all(not q["table"].startswith("discord") for q in db.queries)
+    assert (counts["chat_planned"], counts["chat_posted"]) == (0, 0)
+    assert all(not q["table"].startswith("chat") for q in db.queries)
 
 
 def test_a_real_plan_and_delivery_post_one_message(db, clock, discord, fixed_school):
@@ -490,9 +485,9 @@ def test_a_real_plan_and_delivery_post_one_message(db, clock, discord, fixed_sch
     )
     # The school is on UTC-8: Tue Nov 10, 3 PM there is 23:00 UTC, and NOW is 22:05. The row one
     # tick plans, the next tick posts.
-    assert _run(db, clock) == {"discord_planned": 1, "discord_posted": 0}
+    assert _run(db, clock) == {"chat_planned": 1, "chat_posted": 0}
     clock.mono += 60
-    assert _run(db, clock) == {"discord_planned": 0, "discord_posted": 1}
+    assert _run(db, clock) == {"chat_planned": 0, "chat_posted": 1}
 
     [request] = discord.made("POST")
     content = httpx.Response(200, content=request.content).json()["content"]
@@ -500,3 +495,17 @@ def test_a_real_plan_and_delivery_post_one_message(db, clock, discord, fixed_sch
     assert "E2-506" in content
     assert "Join on Zoom" not in content  # the stored link is not a link
     assert "[Open in GrepThink](https://app.example.org/app/projects/" in content
+
+
+def test_one_service_is_enough_for_the_steps_to_run(db, clock, discord, monkeypatch):
+    stub = register_stub(monkeypatch)
+    monkeypatch.setattr(settings, "CHAT_REMINDERS", frozenset({"slack"}))
+    ran = []
+    monkeypatch.setattr(posts, "deliver_due", lambda *a, **k: ran.append(1) or 0)
+    monkeypatch.setattr(reminders, "plan_due", lambda *a, **k: Planned())
+
+    _run(db, clock)
+    stub.on = False  # and now neither posts
+    _run(db, clock)
+
+    assert ran == [1]

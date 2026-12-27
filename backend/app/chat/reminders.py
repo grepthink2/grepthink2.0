@@ -1,11 +1,12 @@
-"""Planning a team's Discord reminders from its schedule.
+"""Planning a team's chat reminders from its schedule.
 
-The dispatch tick calls ``plan_due`` (``app.discord.tick``) five minutes after the last run that
-got through every class. It pages the active connections, groups them by class, and for each
-active class builds the connected teams' items with the schedule's builder
+The dispatch tick calls ``plan_due`` (``app.chat.tick``) five minutes after the last run that got
+through every class. It pages the active connections of the services that post, groups them by
+class, and for each active class builds the connected teams' items with the schedule's builder
 (``app.schedule.controller.team_items``), so a reminder never disagrees with Home or a person's
-calendar. Every reminder whose window is open, or opens in the
-next ``PLAN_AHEAD``, becomes a ``chat_posts`` row; delivery (``app.discord.posts``) posts it.
+calendar. Every reminder whose window is open, or opens in the next ``PLAN_AHEAD``, becomes a
+``chat_posts`` row for each service the team is connected to with that kind's toggle on; delivery
+(``app.chat.posts``) posts it. A class's items are built once, however many services its teams have.
 
 Each reminder has a window, and the first tick inside it posts it; after the window it is dropped:
 
@@ -24,11 +25,11 @@ deadline                        morning    9:00 AM school time on the  9:00 PM t
                                            before 11:00 AM)
 ==============================  =========  ==========================  ===========================
 
-A row's ``dedupe_key`` names the team, the item, the instant it is about and which reminder, so
-planning twice queues once and a moved meeting, review or deadline gets a new reminder. A row
-that delivery skipped (the connection broke, the toggle was off, the class was closed) is put back
-to ``pending`` by the first run that produces its key again, so reconnecting inside a window still
-gets that window's reminder.
+A row's ``dedupe_key`` names the team, the item, the instant it is about and which reminder, and is
+unique for each service, so planning twice queues once and a moved meeting, review or deadline gets
+a new reminder. A row that delivery skipped (the connection broke, the toggle was off, the class was
+closed) is put back to ``pending`` by the first run that produces its key again, so reconnecting
+inside a window still gets that window's reminder.
 
 The classes are planned in turn, starting one further along each minute, and a run cut short by
 its time says so: the tick plans again at the next minute instead of waiting five. Its
@@ -51,6 +52,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.assignments import deadlines
+from app.chat import providers
 from app.chat.controller import TOGGLE_COLUMNS
 from app.core.db import fan_out, paged
 from app.institutions.controller import institution_timezone
@@ -81,12 +83,15 @@ KIND_TOGGLE = {
 }
 
 _MEETING_KINDS = frozenset({"ta_meeting", "meeting", "final_review"})
-_CONNECTION_COLUMNS = "project_id, " + ", ".join(TOGGLE_COLUMNS.values()) + ", projects(class_id)"
+_CONNECTION_COLUMNS = (
+    "project_id, provider, " + ", ".join(TOGGLE_COLUMNS.values()) + ", projects(class_id)"
+)
 
 
 @dataclass(frozen=True)
 class Reminder:
-    """One post to queue for one team: a ``chat_posts`` row before it is stored."""
+    """One thing to remind one team of: a ``chat_posts`` row for each of its services, before they
+    are stored."""
 
     project_id: str
     kind: str
@@ -237,14 +242,16 @@ def open_now(reminders: Iterable[Reminder], now: datetime) -> list[Reminder]:
     return [r for r in reminders if r.due_at <= now + PLAN_AHEAD and r.expires_at > now]
 
 
-def _connections(client) -> list[dict]:
-    """Every active connection with its toggles and its team's class."""
+def _connections(client, services: list[str]) -> list[dict]:
+    """Every active connection to ``services`` with its toggles and its team's class."""
     return paged(
         lambda count: (
             client.table("chat_connections")
             .select(_CONNECTION_COLUMNS, count=count)
             .eq("state", "active")
+            .in_("provider", services)
             .order("project_id")
+            .order("provider")
         )
     )
 
@@ -264,27 +271,31 @@ def _active_classes(client, class_ids: list[str]) -> list[dict]:
 
 def _class_reminders(
     client, class_row: dict, connections: list[dict], now: datetime
-) -> list[Reminder]:
-    """The reminders to queue now for one class's connected teams, their off toggles dropped."""
+) -> list[tuple[str, Reminder]]:
+    """The reminders to queue now for one class's connected teams, each with a service to post it
+    to: one per service the team is connected to with the kind's toggle on."""
     class_id = str(class_row["id"])
     lo, hi = now, now + LOOK_AHEAD
     reads = fan_out(
         schedule.class_reads(client, class_id, lo, hi, schedule.TEAM_KINDS | {"deadline"})
     )
     zone = institution_timezone(class_row.get("institution_id"))
-    project_ids = sorted(str(c["project_id"]) for c in connections)
+    project_ids = sorted({str(c["project_id"]) for c in connections})
     found: list[Reminder] = []
     for item in schedule.team_items(client, class_row, project_ids, lo, hi, reads):
         found += item_reminders(item, zone)
     for assignment in reads.get("assignments", []):
         found += deadline_reminders(assignment, project_ids, zone, now)
-    on = {
-        (str(c["project_id"]), kind)
-        for c in connections
-        for kind, toggle in KIND_TOGGLE.items()
-        if c.get(TOGGLE_COLUMNS[toggle]) is not False
-    }
-    return [r for r in open_now(found, now) if (r.project_id, r.kind) in on]
+    services: dict[tuple[str, str], list[str]] = {}
+    for c in connections:
+        for kind, toggle in KIND_TOGGLE.items():
+            if c.get(TOGGLE_COLUMNS[toggle]) is not False:
+                services.setdefault((str(c["project_id"]), kind), []).append(c["provider"])
+    return [
+        (service, r)
+        for r in open_now(found, now)
+        for service in services.get((r.project_id, r.kind), [])
+    ]
 
 
 @dataclass(frozen=True)
@@ -311,8 +322,9 @@ def _in_turn(classes: list[dict], now: datetime) -> list[dict]:
     return ordered[first:] + ordered[:first]
 
 
-def _revive(client, keys: list[str]) -> int:
-    """Put back to ``pending`` the rows among ``keys`` that are ``skipped``; returns how many.
+def _revive(client, service: str, keys: list[str]) -> int:
+    """Put back to ``pending`` the rows of ``service`` among ``keys`` that are ``skipped``; returns
+    how many.
 
     A row is skipped when its team's connection broke, its toggle was off or its class was closed.
     The keys are the ones this run produced, so each is valid again now (the connection active,
@@ -324,6 +336,7 @@ def _revive(client, keys: list[str]) -> int:
         res = (
             client.table("chat_posts")
             .update({"status": "pending", "last_error": None, "locked_until": None})
+            .eq("provider", service)
             .in_("dedupe_key", list(some))
             .eq("status", "skipped")
             .execute()
@@ -340,14 +353,17 @@ def plan_due(client, now: datetime, *, stop_at: float | None = None) -> Planned:
     class was planned.
 
     Round trips: the connections (paged), their classes, then per active class its five reads
-    and its teams' sprints, one insert for everything, and an update per hundred keys. The classes
-    are taken in turn (``_in_turn``). Nothing is read once the clock (``outbox._monotonic``) has
+    and its teams' sprints, one insert for everything, and an update per service and
+    hundred keys. A second service adds no read to a class. The classes are taken in turn (``_in_turn``). Nothing is read once the clock (``outbox._monotonic``) has
     passed ``stop_at``, and no class is started after it: what was found by then is still queued,
     and the run answers that it did not finish.
     """
     if stop_at is not None and outbox._monotonic() >= stop_at:
         return Planned(finished=False)
-    connections = _connections(client)
+    services = [provider.name for provider in providers.posting()]
+    if not services:
+        return Planned()
+    connections = _connections(client, services)
     if not connections:
         return Planned()
     by_class: dict[str, list[dict]] = {}
@@ -357,12 +373,12 @@ def plan_due(client, now: datetime, *, stop_at: float | None = None) -> Planned:
             by_class.setdefault(str(class_id), []).append(row)
     classes = _in_turn(_active_classes(client, sorted(by_class)), now)
 
-    found: list[Reminder] = []
+    found: list[tuple[str, Reminder]] = []
     planned = 0
     for class_row in classes:
         if stop_at is not None and outbox._monotonic() >= stop_at:
             logger.warning(
-                "discord: planning ran out of time | classes=%d planned=%d", len(classes), planned
+                "chat: planning ran out of time | classes=%d planned=%d", len(classes), planned
             )
             break
         found += _class_reminders(client, class_row, by_class[str(class_row["id"])], now)
@@ -373,7 +389,7 @@ def plan_due(client, now: datetime, *, stop_at: float | None = None) -> Planned:
     rows = [
         {
             "project_id": r.project_id,
-            "provider": "discord",
+            "provider": service,
             "kind": r.kind,
             "dedupe_key": r.dedupe_key,
             "payload": r.payload,
@@ -382,7 +398,7 @@ def plan_due(client, now: datetime, *, stop_at: float | None = None) -> Planned:
             "status": "pending",
             "attempts": 0,
         }
-        for r in found
+        for service, r in found
     ]
     res = (
         client.table("chat_posts")
@@ -390,10 +406,14 @@ def plan_due(client, now: datetime, *, stop_at: float | None = None) -> Planned:
         .execute()
     )
     inserted = len(res.data or [])
-    revived = _revive(client, [r.dedupe_key for r in found])
+    revived = sum(
+        _revive(client, name, [r.dedupe_key for service, r in found if service == name])
+        for name in services
+    )
     if inserted or revived:
         logger.info(
-            "discord: queued | classes=%d teams=%d inserted=%d revived=%d",
+            "chat: queued | services=%s classes=%d connections=%d inserted=%d revived=%d",
+            ",".join(services),
             planned,
             len(connections),
             inserted,

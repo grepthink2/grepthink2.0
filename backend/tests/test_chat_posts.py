@@ -1,5 +1,5 @@
-"""Delivering queued Discord posts (``app.discord.posts``): the lines, the claim, the checks made
-again before a post, and what each of Discord's answers does to a row.
+"""Delivering queued chat posts (``app.chat.posts``): the claim, the checks made
+again before a post, and what each answer does to a row.
 
 Discord is mocked (``tests.chat_support.Discord``). The clock is ``NOW``, passed in; the budget
 clock (``outbox._monotonic``) stands still unless a test moves it.
@@ -15,8 +15,10 @@ from datetime import datetime, timedelta
 import httpx
 import pytest
 
+from app.chat import posts
+from app.chat.providers.base import PostResult
+from app.chat.providers.discord import provider
 from app.config import settings
-from app.discord import posts
 from app.outbox import controller as outbox
 from tests.chat_support import (
     APP,
@@ -28,11 +30,14 @@ from tests.chat_support import (
     P2,
     SLOT,
     START,
+    STUB_SECRET,
     ZOOM,
     Discord,
     connection,
     post,
     post_payload,
+    register_stub,
+    stub_connection,
 )
 from tests.fake_supabase import FakeSupabase
 
@@ -111,12 +116,7 @@ def db(monkeypatch):
 
 @pytest.fixture
 def discord(monkeypatch) -> Discord:
-    from app.chat.providers import discord as provider
-    from app.discord import api
-
-    mocked = Discord(monkeypatch)
-    monkeypatch.setattr(api, "_client", lambda: provider._client())
-    return mocked
+    return Discord(monkeypatch)
 
 
 def _queue(db: FakeSupabase, *rows: dict) -> list[dict]:
@@ -409,7 +409,7 @@ def test_a_due_post_is_sent_and_marked(db, discord):
 
     [request] = discord.made("POST")
     assert request.url.path == f"/api/v10/webhooks/{OLD_WEBHOOK_ID}/{OLD_WEBHOOK_TOKEN}"
-    assert _content(request) == posts.line("ta_meeting", post_payload())
+    assert _content(request) == provider.render("ta_meeting", post_payload())
     stored = _row(db, row)
     assert (stored["status"], stored["sent_at"], stored["locked_until"]) == (
         "sent",
@@ -444,7 +444,7 @@ def test_one_message_per_team_and_the_eleventh_line_waits(db, discord):
     assert _deliver(db) == 2
 
     by_path = {r.url.path.rsplit("/", 2)[1]: _content(r) for r in discord.made("POST")}
-    assert len(by_path[OLD_WEBHOOK_ID].split("\n")) == posts.MAX_LINES == 10
+    assert len(by_path[OLD_WEBHOOK_ID].split("\n")) == provider.max_lines == 10
     assert len(by_path["1100000000000000002"].split("\n")) == 2
     statuses = [_row(db, r)["status"] for r in mine]
     assert statuses.count("sent") == 10
@@ -806,3 +806,87 @@ def test_delivery_logs_ids_and_statuses_only(db, discord, caplog):
     logged = "\n".join(record.getMessage() for record in caplog.records)
     for private in (OLD_WEBHOOK_TOKEN, "Secret planning", "Room 9", "TSR 4", ZOOM):
         assert private not in logged
+
+
+# ------------------------------------------------------------ two services ----
+
+
+@pytest.fixture
+def stub(db, monkeypatch):
+    """P1 is on the stub service too, and both services post."""
+    monkeypatch.setattr(settings, "CHAT_REMINDERS", frozenset({"discord", "slack"}))
+    db.rows("chat_connections").append(stub_connection(P1))
+    return register_stub(monkeypatch)
+
+
+def test_each_service_gets_its_own_message_in_its_own_words(db, discord, stub):
+    _queue(db, post(), post(provider="slack"))
+
+    assert _deliver(db) == 2
+
+    assert _content(discord.made("POST")[0]) == provider.render("ta_meeting", post_payload())
+    assert stub.posted == [(STUB_SECRET, "ta_meeting: TA meeting")]
+    assert {r["status"] for r in db.rows("chat_posts")} == {"sent"}
+
+
+def test_a_message_holds_what_its_own_service_allows(db, discord, stub):
+    _queue(db, *(post() for _ in range(5)), *(post(provider="slack") for _ in range(5)))
+
+    assert _deliver(db) == 2
+
+    assert len(_content(discord.made("POST")[0]).split("\n")) == 5
+    assert len(stub.posted[0][1].split("\n")) == stub.max_lines == 3
+
+
+def test_one_service_breaking_leaves_the_others_rows_and_connection(db, discord, stub):
+    stub.result = PostResult("gone", status=404)
+    mine = _queue(db, post(), post(due_at="2026-11-10T22:30:00+00:00"))
+    theirs = _queue(
+        db, post(provider="slack"), post(provider="slack", due_at="2026-11-10T22:30:00+00:00")
+    )
+
+    assert _deliver(db) == 1
+
+    assert [_row(db, r)["status"] for r in mine] == ["sent", "pending"]
+    assert [_row(db, r)["status"] for r in theirs] == ["skipped", "skipped"]
+    states = {(c["project_id"], c["provider"]): c["state"] for c in db.rows("chat_connections")}
+    assert states == {
+        (P1, "discord"): "active",
+        (P2, "discord"): "active",
+        (P1, "slack"): "broken",
+    }
+
+
+def test_a_service_switched_off_posts_nothing_and_its_rows_wait(db, discord, stub, monkeypatch):
+    monkeypatch.setattr(settings, "CHAT_REMINDERS", frozenset({"discord"}))
+    [mine] = _queue(db, post())
+    [theirs] = _queue(db, post(provider="slack"))
+
+    assert _deliver(db) == 1
+
+    assert stub.posted == []
+    assert (_row(db, mine)["status"], _row(db, theirs)["status"]) == ("sent", "pending")
+
+
+def test_a_row_whose_service_went_off_is_not_true_any_more(db, stub):
+    rows = _queue(db, post(), post(provider="slack"))
+    stub.on = False
+
+    send, skip = posts.still_true(db, rows, NOW)
+
+    assert ([r["provider"] for r in send], [r["provider"] for r in skip]) == (
+        ["discord"],
+        ["slack"],
+    )
+
+
+def test_a_teams_connection_to_one_service_does_not_stand_for_the_other(db, stub):
+    db.store["chat_connections"] = [stub_connection(P1)]
+    rows = _queue(db, post(), post(provider="slack"))
+
+    send, skip = posts.still_true(db, rows, NOW)
+
+    assert ([r["provider"] for r in send], [r["provider"] for r in skip]) == (
+        ["slack"],
+        ["discord"],
+    )

@@ -1,11 +1,12 @@
-"""Discord's two steps of the dispatch tick: deliver what is due, then plan the reminders.
+"""Team chat's two steps of the dispatch tick: deliver what is due, then plan the reminders.
 
 ``app.outbox.controller.dispatch_tick`` calls ``run`` first, before the email producers, and adds
 its counts to the tick's answer. The steps run whatever the email producers do, and nothing that
 goes wrong here stops email.
 
-* Nothing at all while the Discord application is not set or ``CHAT_REMINDERS`` does not name Discord: no
-  read, and rows still queued stay where they are until their window passes.
+* Nothing at all while no service is both set up and named in ``CHAT_REMINDERS``: no read. A service
+  that is not has nothing planned or posted, and its rows still queued stay where they are until
+  their window passes.
 * Deliver first (``posts.deliver_due``), every tick, at most ``TICK_POSTS`` messages and within
   half of ``TICK_SECONDS``: what is already queued goes out before anything new is looked for.
 * Then plan (``reminders.plan_due``), until ``TICK_SECONDS`` are up, when the last run that got
@@ -22,9 +23,8 @@ from __future__ import annotations
 import logging
 
 from app.assignments import deadlines
-from app.chat import providers
+from app.chat import posts, providers, reminders
 from app.core.errors import DatabaseUnavailableError
-from app.discord import api, posts, reminders
 from app.outbox import controller as outbox
 from app.outbox import producing
 
@@ -52,18 +52,18 @@ def _report(step: str, error: Exception) -> None:
     else as an error, with no row's data."""
     if isinstance(error, DatabaseUnavailableError):
         logger.warning(
-            "discord: %s skipped, the database is unavailable | pg_code=%s", step, error.pg_code
+            "chat: %s skipped, the database is unavailable | pg_code=%s", step, error.pg_code
         )
     else:
-        logger.error("discord: %s failed", step, exc_info=error)
+        logger.error("chat: %s failed", step, exc_info=error)
 
 
 def run(client, tick_deadline: float) -> dict[str, int]:
-    """Deliver, then plan; answers ``{"discord_planned": n, "discord_posted": n}``: the rows
+    """Deliver, then plan; answers ``{"chat_planned": n, "chat_posted": n}``: the rows
     queued (inserted, or put back after a skip) and the messages posted. ``tick_deadline`` is the
     dispatch run's, on the ``outbox._monotonic`` clock. Never raises."""
-    counts = {"discord_planned": 0, "discord_posted": 0}
-    if not api.configured() or not providers.sending("discord"):
+    counts = {"chat_planned": 0, "chat_posted": 0}
+    if not providers.posting():
         return counts
     start = outbox._monotonic()
     deliver_by = min(tick_deadline, start + TICK_SECONDS / 2)
@@ -71,7 +71,7 @@ def run(client, tick_deadline: float) -> dict[str, int]:
     now = deadlines.now_utc()
 
     try:
-        counts["discord_posted"] = posts.deliver_due(
+        counts["chat_posted"] = posts.deliver_due(
             client, now, max_posts=TICK_POSTS, stop_at=deliver_by
         )
     except Exception as error:
@@ -83,7 +83,7 @@ def run(client, tick_deadline: float) -> dict[str, int]:
         except Exception as error:
             _report("planning", error)
         else:
-            counts["discord_planned"] = planned.queued
+            counts["chat_planned"] = planned.queued
             if planned.finished:
                 _planned["at"] = outbox._monotonic()
     return counts
