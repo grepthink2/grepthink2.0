@@ -1,4 +1,5 @@
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cssRules } from '@/test/cssRules';
 import ScrollBar from '../ScrollBar';
@@ -6,19 +7,20 @@ import { stubMedia } from '@features/landing/__tests__/stubMedia';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 const FRAME = 16; // the fake clock's
+const WIDTH = 1200;
 
 // A window 800px tall on a document of 6400px: it scrolls 5600px, and the bar is 100px of an 800px track.
-const layout = { viewport: 800, content: 6400, scrollY: 0, width: 1200, room: 15 };
+const layout = { viewport: 800, content: 6400, scrollY: 0, top: 0 };
 let resized: Array<() => void> = [];
 const html = document.documentElement;
 
 beforeEach(() => {
-  Object.assign(layout, { viewport: 800, content: 6400, scrollY: 0, width: 1200, room: 15 });
+  Object.assign(layout, { viewport: 800, content: 6400, scrollY: 0, top: 0 });
   resized = [];
   vi.useFakeTimers({
     toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'],
   });
-  vi.stubGlobal('innerWidth', layout.width);
+  vi.stubGlobal('innerWidth', WIDTH);
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -33,13 +35,17 @@ beforeEach(() => {
   );
   vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => layout.scrollY);
   vi.spyOn(html, 'clientHeight', 'get').mockImplementation(() => layout.viewport);
-  vi.spyOn(html, 'clientWidth', 'get').mockImplementation(() => layout.width - layout.room);
   vi.spyOn(html, 'scrollHeight', 'get').mockImplementation(() => layout.content);
   vi.stubGlobal('scrollTo', vi.fn(({ top }: { top: number }) => scrollTo(top)));
   Element.prototype.setPointerCapture = vi.fn();
+  // The bar's own box, which is its track.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+    () => ({ top: layout.top, height: layout.viewport - layout.top }) as DOMRect,
+  );
 });
 
 afterEach(() => {
+  document.body.style.overflow = '';
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -62,8 +68,14 @@ const scrollAt = (speed: number, count: number) => {
   }
 };
 
+
 function renderBar() {
-  const view = render(<ScrollBar />);
+  const view = render(
+    <MemoryRouter initialEntries={['/one']}>
+      <Link to="/two">Another page</Link>
+      <ScrollBar />
+    </MemoryRouter>,
+  );
   const bar = view.container.querySelector<HTMLElement>('.page-scrollbar')!;
   const read = (name: string) => Number(bar.style.getPropertyValue(`--gt-bar-${name}`));
   return { ...view, bar, shape: () => ({ y: read('y'), length: read('length'), thick: read('thick'), speed: read('speed') }) };
@@ -71,7 +83,13 @@ function renderBar() {
 const REST = { length: 100, thick: 6, speed: 0 };
 const press = (bar: HTMLElement, clientY: number, more = {}) =>
   fireEvent.pointerDown(bar, { button: 0, isPrimary: true, pointerId: 1, clientY, ...more });
-const move = (bar: HTMLElement, clientY: number) => fireEvent.pointerMove(bar, { pointerId: 1, clientY });
+const move = (bar: HTMLElement, clientY: number, clientX = WIDTH - 5) =>
+  fireEvent.pointerMove(bar, { pointerId: 1, clientX, clientY });
+/** The mouse somewhere on the page, not on the bar. */
+const point = (clientX: number, more = {}) => fireEvent.pointerMove(document.body, { clientX, clientY: 300, ...more });
+const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+const openAnotherPage = () => fireEvent.click(screen.getByText('Another page'));
+const shown = (bar: HTMLElement) => 'shown' in bar.dataset;
 
 describe('its place', () => {
   it('is right before any scroll, on a page opened part-way down', () => {
@@ -105,10 +123,10 @@ describe('its place', () => {
   it('is not there on a page that does not scroll', () => {
     layout.content = 800;
     const { bar } = renderBar();
-    expect(bar).not.toBeVisible();
+    expect(bar.hidden).toBe(true);
     layout.content = 1600;
     act(() => resized.forEach((callback) => callback()));
-    expect(bar).toBeVisible();
+    expect(bar.hidden).toBe(false);
   });
 });
 
@@ -146,9 +164,11 @@ describe('its shape', () => {
     expect(vi.getTimerCount()).toBe(0);
     scrollTo(300);
     scrollTo(600);
-    expect(vi.getTimerCount()).toBe(1);
+    expect(vi.getTimerCount()).toBe(2); // the frame, and the wait to hide
     frames(60);
     expect(shape().speed).toBe(0);
+    expect(vi.getTimerCount()).toBe(1);
+    wait(1000);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -159,7 +179,7 @@ describe('its shape', () => {
     expect(shape()).toEqual({ y: expect.any(Number), ...REST });
     expect(shape().y).toBeCloseTo((layout.scrollY / 5600) * 700, 1);
     expect(bar.dataset.direction).toBe('down');
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(1); // the wait to hide
   });
 
   it('goes to rest at once when reduced motion is switched on', () => {
@@ -222,7 +242,6 @@ describe('the pointer', () => {
     expect(layout.scrollY).toBe(1400);
     act(() => void vi.advanceTimersByTime(3000));
     expect(layout.scrollY).toBe(2800); // the bar is from 350 to 450
-    expect(vi.getTimerCount()).toBe(0);
   });
 
   it.each([
@@ -243,6 +262,160 @@ describe('the pointer', () => {
     expect(bar.querySelectorAll('[tabindex], a, button')).toHaveLength(0);
     expect(bar).not.toHaveAttribute('tabindex');
     expect(bar).toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
+describe('when it shows', () => {
+  it('is hidden until the page scrolls, and again a second after the last scroll', () => {
+    const { bar } = renderBar();
+    expect(shown(bar)).toBe(false);
+    scrollTo(300);
+    expect(shown(bar)).toBe(true);
+    wait(900);
+    scrollTo(600);
+    wait(990);
+    expect(shown(bar)).toBe(true);
+    wait(20);
+    expect(shown(bar)).toBe(false);
+  });
+
+  it('shows for a mouse in the last 32px of the window, for as long as it stays', () => {
+    const { bar } = renderBar();
+    point(WIDTH - 33);
+    expect(shown(bar)).toBe(false);
+    point(WIDTH - 32);
+    expect(shown(bar)).toBe(true);
+    wait(5000);
+    expect(shown(bar)).toBe(true);
+    point(600);
+    wait(990);
+    expect(shown(bar)).toBe(true);
+    wait(20);
+    expect(shown(bar)).toBe(false);
+  });
+
+  it('takes no notice of a finger there', () => {
+    const { bar } = renderBar();
+    point(WIDTH - 5, { pointerType: 'touch' });
+    expect(shown(bar)).toBe(false);
+  });
+
+  it('hides once the mouse leaves the window from it', () => {
+    const { bar } = renderBar();
+    point(WIDTH - 5);
+    fireEvent.pointerLeave(html);
+    wait(1010);
+    expect(shown(bar)).toBe(false);
+  });
+
+  it('stays while it is held, and hides a second after it is let go far from the edge', () => {
+    const { bar } = renderBar();
+    point(WIDTH - 5);
+    press(bar, 50);
+    move(bar, 60, 100);
+    fireEvent.pointerLeave(html);
+    wait(5000);
+    expect(shown(bar)).toBe(true);
+    fireEvent.pointerUp(bar, { pointerId: 1, clientX: 100 });
+    wait(990);
+    expect(shown(bar)).toBe(true);
+    wait(20);
+    expect(shown(bar)).toBe(false);
+  });
+
+  it('neither shows nor moves the page behind a dialog that locks it', () => {
+    const { bar } = renderBar();
+    document.body.style.overflow = 'hidden';
+    point(WIDTH - 5);
+    expect(shown(bar)).toBe(false);
+    document.body.style.overflow = '';
+    point(WIDTH - 5);
+    expect(shown(bar)).toBe(true);
+    // Opened by keyboard while the mouse is on the bar.
+    document.body.style.overflow = 'hidden';
+    press(bar, 700);
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(shown(bar)).toBe(false);
+  });
+
+  it('lets go of a page that locks while the bar is held', () => {
+    const { bar } = renderBar();
+    press(bar, 50);
+    document.body.style.overflow = 'hidden';
+    move(bar, 400);
+    expect(layout.scrollY).toBe(0);
+    expect(bar.dataset.held).toBeUndefined();
+  });
+
+  it('measures the page again as it comes back', () => {
+    const { bar, shape } = renderBar();
+    layout.content = 8000; // and nothing told it
+    point(WIDTH - 5);
+    expect(shape().length).toBe(80);
+    layout.content = 800;
+    point(600);
+    wait(1010);
+    point(WIDTH - 5);
+    expect(bar.hidden).toBe(true);
+  });
+
+  it('follows a change of page without showing or stretching, and then shows as ever', () => {
+    layout.scrollY = 2800;
+    const { bar, shape } = renderBar();
+    openAnotherPage();
+    scrollTo(0);
+    frames(2);
+    expect(shape()).toEqual({ y: 0, ...REST });
+    expect(shown(bar)).toBe(false);
+    wait(510);
+    scrollTo(300);
+    expect(shown(bar)).toBe(true);
+  });
+
+  it('goes with the page it was showing on', () => {
+    const { bar } = renderBar();
+    scrollTo(2800);
+    frames();
+    openAnotherPage();
+    expect(shown(bar)).toBe(false);
+  });
+
+  it('starts its track below what covers the top of the window', () => {
+    layout.top = 44;
+    const { bar, shape } = renderBar();
+    expect(shape().length).toBe(94.5);
+    press(bar, 44 + 100); // just past the bar's end
+    expect(layout.scrollY).toBe(700);
+    const [track] = cssRules('html:has(.app-view--previewing) .page-scrollbar');
+    expect(track.getPropertyValue('top')).toBe('44px');
+  });
+
+  it('leaves to the right quicker than it arrives, and takes no pointer while hidden', () => {
+    renderBar();
+    const [hidden] = cssRules('.page-scrollbar').filter((rule) => rule.getPropertyValue('opacity'));
+    expect(hidden.getPropertyValue('opacity')).toBe('0');
+    expect(hidden.getPropertyValue('pointer-events')).toBe('none');
+    expect(hidden.getPropertyValue('transform')).toBe('translateX(calc(var(--gt-travel-sm) * var(--gt-motion)))');
+    expect(hidden.getPropertyValue('transition')).toBe('opacity var(--gt-dur-fast) var(--gt-ease-leave), transform var(--gt-dur-fast) var(--gt-ease-leave)');
+    const [on] = cssRules('.page-scrollbar[data-shown]');
+    expect(on.getPropertyValue('opacity')).toBe('1');
+    expect(on.getPropertyValue('pointer-events')).toBe('auto');
+    expect(on.getPropertyValue('transform')).toBe('none');
+    expect(on.getPropertyValue('transition')).toBe('opacity var(--gt-dur-base) var(--gt-ease-settle), transform var(--gt-dur-base) var(--gt-ease-settle)');
+  });
+
+  it("keeps its fades under reduced motion, past the app's switch that ends every transition", () => {
+    renderBar();
+    for (const [selector, time] of [
+      ['.page-scrollbar', '--gt-dur-fast'],
+      ['.page-scrollbar[data-shown]', '--gt-dur-base'],
+      ['.page-scrollbar::before', '--gt-dur-fast'],
+      ['.page-slug-end', '--gt-dur-fast'],
+    ]) {
+      const [rule] = cssRules(selector, REDUCED).filter((style) => style.getPropertyValue('transition-duration'));
+      expect(rule.getPropertyValue('transition-duration'), selector).toBe(`var(${time})`);
+      expect(rule.getPropertyPriority('transition-duration'), selector).toBe('important');
+    }
   });
 });
 

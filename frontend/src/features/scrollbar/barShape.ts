@@ -16,10 +16,11 @@ const STIFFNESS = 6.64 / 0.4;
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-/** The heights the bar is drawn from, in px: the window's, which is its track, and the whole document's. */
+/** The heights the bar is drawn from, in px: the window's, the whole document's, and the bar's own track's. */
 export interface PageHeights {
   viewport: number;
   content: number;
+  track: number;
 }
 
 export interface Bar {
@@ -33,8 +34,8 @@ export interface Bar {
 export const scrollMaxOf = ({ viewport, content }: PageHeights) => Math.max(0, content - viewport);
 
 /** The window's share of the document, along the track. */
-export const restLength = ({ viewport, content }: PageHeights) =>
-  Math.min(viewport, Math.max(MIN_LENGTH, viewport ** 2 / Math.max(content, viewport, 1)));
+export const restLength = ({ viewport, content, track }: PageHeights) =>
+  Math.min(track, Math.max(MIN_LENGTH, (track * viewport) / Math.max(content, viewport, 1)));
 
 /**
  * The bar for a scroll position and a pull: -1 (full speed up) to 1 (full speed down), 0 at rest. The end that
@@ -44,16 +45,16 @@ export function barAt(page: PageHeights, scrollY: number, pull: number): Bar {
   const speed = Math.min(1, Math.abs(pull));
   const scrollMax = scrollMaxOf(page);
   const rest = restLength(page);
-  const top = scrollMax ? clamp(scrollY / scrollMax, 0, 1) * (page.viewport - rest) : 0;
+  const top = scrollMax ? clamp(scrollY / scrollMax, 0, 1) * (page.track - rest) : 0;
   const extra = rest * (FULL_STRETCH - 1) * speed;
   const start = pull > 0 ? Math.max(0, top - extra) : top;
-  const end = pull < 0 ? Math.min(page.viewport, top + rest + extra) : top + rest;
+  const end = pull < 0 ? Math.min(page.track, top + rest + extra) : top + rest;
   return { y: start, length: end - start, thickness: REST_THICKNESS + (FULL_THICKNESS - REST_THICKNESS) * speed };
 }
 
 /** How far the page scrolls when the bar is dragged this far. */
 export function scrollForDrag(page: PageHeights, distance: number): number {
-  const travel = page.viewport - restLength(page);
+  const travel = page.track - restLength(page);
   return travel > 0 ? (distance * scrollMaxOf(page)) / travel : 0;
 }
 

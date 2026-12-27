@@ -1,9 +1,9 @@
-// The landing page's own scrollbar. ScrollBar.tsx writes its place and shape on the root at each frame, as plain
+// The page's own scrollbar. ScrollBar.tsx writes its place and shape on the root at each frame, as plain
 // numbers of px, and the bar follows them by transform alone, with no transition. The slug's head, further down,
 // follows the same numbers, and has transitions only for a turn and for the pointer.
 //
-// It is one green on every ground it crosses: --gt-primary is 4.9:1 on white, 3.5:1 on the header and the footer
-// (#0c1f18) and 3.1:1 on the course band (#0f2a20).
+// It is one green on every ground it crosses: in light, --gt-primary is 4.9:1 on white, and on the landing page
+// 3.5:1 on the header and the footer (#0c1f18) and 3.1:1 on the course band (#0f2a20); in dark, 5.0:1 on a card.
 
 $track: 14px;
 $full: 10px; // the bar at its thickest, the size its parts are drawn at
@@ -23,6 +23,22 @@ $full: 10px; // the bar at its thickest, the size its parts are drawn at
   width: $track;
   user-select: none;
   touch-action: none;
+  // Out of sight, and out of the way of what is under it, until data-shown.
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(calc(var(--gt-travel-sm) * var(--gt-motion)));
+  transition:
+    opacity var(--gt-dur-fast) var(--gt-ease-leave),
+    transform var(--gt-dur-fast) var(--gt-ease-leave);
+
+  &[data-shown] {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+    transition:
+      opacity var(--gt-dur-base) var(--gt-ease-settle),
+      transform var(--gt-dur-base) var(--gt-ease-settle);
+  }
 
   // Two round ends and what is between them, so that a stretched bar keeps its ends round.
   &__thumb {
@@ -272,9 +288,24 @@ $full: 10px; // the bar at its thickest, the size its parts are drawn at
     scale(clamp(0, calc(var(--stalk-out) * 2), 1));
 }
 
-// Reduced motion: the bar keeps its shape, so its speed is 0 and nothing comes out as it moves. Under the pointer
-// or a drag a still head fades in at the leading end.
+// "View class as student" has a banner across the top of the window, over the bar: its height in AppView.scss.
+html:has(.app-view--previewing) .page-scrollbar {
+  top: 44px;
+}
+
+// Reduced motion: the bar fades and does not travel (--gt-motion is 0). The app ends every transition at once
+// there (index.css, `!important`), so the fades take their times back the same way. The bar keeps its shape, so its
+// speed is 0 and nothing comes out as it moves. Under the pointer or a drag a still head fades in at the leading end.
 @media (prefers-reduced-motion: reduce) {
+  .page-scrollbar,
+  .page-scrollbar::before {
+    transition-duration: var(--gt-dur-fast) !important;
+  }
+
+  .page-scrollbar[data-shown] {
+    transition-duration: var(--gt-dur-base) !important;
+  }
+
   .page-scrollbar__thumb,
   .page-scrollbar__thumb:hover,
   .page-scrollbar[data-held] .page-scrollbar__thumb,
@@ -285,6 +316,7 @@ $full: 10px; // the bar at its thickest, the size its parts are drawn at
   .page-slug-end {
     opacity: 0;
     transition: opacity var(--gt-dur-fast) linear;
+    transition-duration: var(--gt-dur-fast) !important;
   }
 
   .page-scrollbar__thumb:hover .page-slug-end,
