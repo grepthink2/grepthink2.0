@@ -3,7 +3,7 @@
  * plain text sent beside it, re-inserting a deleted token, links, who it goes to, and the per-class
  * draft.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import InviteModal, { type InvitePayload } from '../InviteModal';
@@ -17,7 +17,7 @@ const defaultBody = () =>
   `1. Create your student account: ${signupUrl()}\n` +
   `2. After signing up, join the class with access code: ${CODE}`;
 
-function renderModal(isOpen = true) {
+function renderModal({ isOpen = true, isSending = false } = {}) {
   const onSend = vi.fn<(payload: InvitePayload) => void>();
   const onClose = vi.fn();
   const props = {
@@ -26,7 +26,7 @@ function renderModal(isOpen = true) {
     initialEmails: ['ada@ucsc.edu'],
     className: CLASS_NAME,
     courseCode: CODE,
-    isSending: false,
+    isSending,
   };
   const view = render(<InviteModal {...props} isOpen={isOpen} />);
   const setOpen = (open: boolean) => view.rerender(<InviteModal {...props} isOpen={open} />);
@@ -140,6 +140,19 @@ describe('InviteModal', () => {
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
     expect(screen.queryByText('You have a saved draft for this class.')).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Subject' })).toHaveValue(`Join ${CLASS_NAME} on GrepThink`);
+  });
+
+  it('closes on Escape, but not while the invitations are being sent', async () => {
+    const user = userEvent.setup();
+    const { onClose } = renderModal();
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    const sending = renderModal({ isSending: true });
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(sending.onClose).not.toHaveBeenCalled();
   });
 
   it('writes a list as numbered and bulleted lines in the plain text', async () => {

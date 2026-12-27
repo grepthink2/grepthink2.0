@@ -653,6 +653,8 @@ const InviteModal: React.FC<InviteModalProps> = ({
   }, [isOpen, initialEmails, className, courseCode, applyContent]);
 
   const handleClose = useCallback(() => {
+    // Only this window shows that a send failed, so it stays until the answer.
+    if (isSending) return;
     const { recipients: r, cc: c, bcc: b, subject: s, body: bd, bodyHtml: bh } = stateRef.current;
     const defS = defaultSubject(className);
     const defB = defaultBody(className, courseCode);
@@ -667,7 +669,7 @@ const InviteModal: React.FC<InviteModalProps> = ({
       setHasDraft(true);
     }
     onClose();
-  }, [onClose, className, courseCode, initialEmails]);
+  }, [isSending, onClose, className, courseCode, initialEmails]);
 
   const restoreDraft = () => {
     const draft = loadDraft(courseCode);
