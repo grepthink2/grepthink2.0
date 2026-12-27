@@ -592,8 +592,8 @@ export interface ApiTSR {
 export interface ApiTsrOverviewProject {
   id: string;
   name: string;
-  /** The team's scrum master when the TSR opened; null when it had none. Missing from older backends. */
-  scrum_master_id?: string | null;
+  /** The team's scrum master when the TSR opened; null when it had none. */
+  scrum_master_id: string | null;
 }
 
 /** TSR row returned by GET/PATCH /api/assignments/:id/tsrs */
@@ -627,8 +627,8 @@ export interface ApiTsrOverview {
   entries: ApiAssignmentTsrEntry[];
   /** By project id; a team the TSR expected nothing from has no key. */
   non_submitters_by_project: Record<string, ApiTsrNonSubmitter[]>;
-  /** Whether `checkTsrTexts` is switched on. Missing from older backends: off. */
-  text_checks?: boolean;
+  /** Whether `checkTsrTexts` is switched on. */
+  text_checks: boolean;
 }
 
 /** One team's part of one TSR, as the overview of that TSR gives it. */
@@ -692,7 +692,11 @@ export interface ApiAssignment {
   students_submitted?: number;
   feedback_submitted?: number;
   feedback_total?: number;
-  /** The deadline instant: the first moment after close_date in the school's time zone. Missing from older backends. */
+  /**
+   * The deadline instant: the first moment after close_date in the school's time zone. Null for an
+   * assignment stored without one, which the database allows, and missing from a feedback overview's
+   * assignment; `assignmentDeadline` (lib/dateUtils.ts) then goes by close_date.
+   */
   due_at?: string | null;
   /** Late-submission window; null or missing = the assignment closes at due_at. */
   accept_until?: string | null;

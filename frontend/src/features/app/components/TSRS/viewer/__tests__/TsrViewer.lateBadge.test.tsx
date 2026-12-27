@@ -66,9 +66,10 @@ async function show() {
 async function renderView(assignment: ApiAssignment = ASSIGNMENT) {
   api.getAssignmentTsrOverview.mockResolvedValue({
     assignment,
-    projects: [{ id: 'p1', name: 'Trailhead' }],
+    projects: [{ id: 'p1', name: 'Trailhead', scrum_master_id: null }],
     entries: ENTRIES,
     non_submitters_by_project: {},
+    text_checks: false,
   });
   await show();
 }

@@ -59,6 +59,7 @@ async function renderView(scrumMasterId: string | null) {
     projects: [{ id: 'p1', name: 'Trailhead', scrum_master_id: scrumMasterId }],
     entries: [entry(ADA, BEN), entry(BEN, ADA)],
     non_submitters_by_project: {},
+    text_checks: false,
   });
   await show();
 }

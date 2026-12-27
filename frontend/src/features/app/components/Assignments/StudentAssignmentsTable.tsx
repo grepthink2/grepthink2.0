@@ -23,9 +23,9 @@ export interface StudentAssignment {
   name: string;
   /** Display string for the table, e.g. "Jan 12, 2026" */
   dueDate: string;
-  /** The deadline instant (the close date, yyyy-MM-dd, from older backends), for sorting. */
+  /** The deadline instant, or the close date (yyyy-MM-dd) of an assignment stored without one, for sorting. */
   dueDateIso: string;
-  /** The deadline instant from the backend; null from older backends. */
+  /** The deadline instant from the backend; null for an assignment stored without one. */
   dueAt?: string | null;
   /** The open date (YYYY-MM-DD) and the late window's end, for the form's window check. */
   openDate?: string;

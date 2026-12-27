@@ -22,8 +22,9 @@ export interface AssignmentState {
 
 /**
  * What a student may do with an assignment right now. Open from the start of the open day until
- * the late window when there is one, else the deadline (`due_at`; the Pacific day rule for older
- * backends). Mirrors the server's `_require_window_open`, which is the one that decides. Inside that
+ * the late window when there is one, else the deadline (`due_at`). Mirrors the server's
+ * `_require_window_open`, which is the one that decides. An assignment stored without a `due_at` is
+ * shown closing at 11:59 PM Pacific on its close date, though the server never closes it. Inside the
  * window, `blocked` says why this person cannot start.
  */
 export function resolveAssignmentState(
