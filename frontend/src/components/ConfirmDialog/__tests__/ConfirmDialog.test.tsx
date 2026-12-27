@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { cssRules } from '@/test/cssRules';
+import { deferred } from '@/test/deferred';
 import { Modal } from '@/components/Modal/Modal';
 import { ConfirmDialog, InlineConfirm, type ConfirmDialogProps } from '../ConfirmDialog';
 
@@ -10,17 +11,6 @@ const DEFAULT_ERROR = 'That didn’t work. Try again.';
 
 /** The dialog moves focus in a moment after it opens: let that moment pass. */
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-
-/** A promise the test settles. */
-function deferred() {
-  let resolve!: () => void;
-  let reject!: (e: Error) => void;
-  const promise = new Promise<void>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
 
 /** A ConfirmDialog whose caller keeps it open until onCancel, or until onConfirm finishes. */
 function Asking(props: Partial<ConfirmDialogProps> & { onDone?: () => void }) {

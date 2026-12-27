@@ -249,6 +249,7 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
   useEffect(() => {
     if (!divRef.current) return;
     setShowLinkPanel(false);
+    savedRangeRef.current = null; // it pointed into the message this one replaces
     divRef.current.innerHTML = htmlContentRef.current;
     refreshPresence();
   }, [resetSignal, refreshPresence]);
@@ -274,6 +275,16 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
     return null;
   };
 
+  /** Where a link or a token goes when nobody has clicked into the message: after its last word and a
+   * space. */
+  const endOfMessage = (editor: HTMLDivElement): Range => {
+    if (/\S$/.test(domToPlainText(editor))) editor.append(' ');
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    return range;
+  };
+
   const closeLinkPanel = () => {
     setShowLinkPanel(false);
     setLinkText('');
@@ -281,6 +292,13 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
     editingLinkRef.current = null;
     setIsEditingLink(false);
     divRef.current?.focus();
+    // The browser puts the cursor at the start of an editor nobody has clicked into. Put it at the
+    // end, where the next link then goes.
+    if (divRef.current && !savedRangeRef.current) {
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(endOfMessage(divRef.current));
+    }
   };
 
   const openLinkPanel = () => {
@@ -354,11 +372,21 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
     refreshActiveFormats();
   };
 
+  /** Puts a link or a token at the cursor, over whatever is selected, and the cursor after it. */
+  const insertAtCursor = (content: Node) => {
+    if (!divRef.current) return;
+    const range = savedRangeRef.current ?? endOfMessage(divRef.current);
+    range.deleteContents();
+    range.insertNode(content);
+    range.collapse(false);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+    handleInput();
+  };
+
   const insertToken = (type: typeof TOKEN_SIGNUP | typeof TOKEN_CODE) => {
     const value = type === TOKEN_SIGNUP ? url : courseCode;
-    if (!divRef.current) return;
-    divRef.current.focus();
-
     const span = document.createElement('span');
     span.contentEditable = 'false';
     span.dataset.token = type;
@@ -366,28 +394,13 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
     span.className = 'invite-modal__token';
     span.textContent = value;
 
-    const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0) {
-      const range = sel.getRangeAt(0);
-      if (divRef.current.contains(range.commonAncestorContainer)) {
-        range.deleteContents();
-        range.insertNode(span);
-        range.setStartAfter(span);
-        range.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(range);
-      } else {
-        divRef.current.appendChild(span);
-      }
-    } else {
-      divRef.current.appendChild(span);
-    }
+    const token = document.createDocumentFragment();
+    token.append(span, ' '); // the other token, or the next word, must not run into it
 
-    if (divRef.current) {
-      onChange(domToPlainText(divRef.current));
-      onHtmlChange(divRef.current.innerHTML);
-    }
-    refreshPresence();
+    saveSelection();
+    insertAtCursor(token);
+    // Only now: the browser puts the cursor at the start of an editor nobody has clicked into.
+    divRef.current?.focus();
   };
 
   const handleResizeMouseDown = (e: React.MouseEvent) => {
@@ -419,19 +432,11 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
       editingLinkRef.current.href = href;
       editingLinkRef.current.textContent = text;
       handleInput();
-    } else if (savedRangeRef.current) {
-      const range = savedRangeRef.current;
+    } else {
       const a = document.createElement('a');
       a.href = href;
       a.textContent = text;
-      range.deleteContents();
-      range.insertNode(a);
-      range.setStartAfter(a);
-      range.collapse(true);
-      const sel = window.getSelection();
-      sel?.removeAllRanges();
-      sel?.addRange(range);
-      handleInput();
+      insertAtCursor(a);
     }
 
     closeLinkPanel();
@@ -498,7 +503,11 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
         />
 
         {showLinkPanel && (
-          <div className="invite-modal__link-panel">
+          // Escape closes the panel alone: the window's own listener is on the document.
+          <div
+            className="invite-modal__link-panel"
+            onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeLinkPanel(); } }}
+          >
             <div className="invite-modal__link-panel-header">
               <span className="invite-modal__link-panel-title">
                 {isEditingLink ? 'Edit link' : 'Add link'}
@@ -517,10 +526,7 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
                   placeholder="Link text"
                   value={linkText}
                   onChange={(e) => setLinkText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') { e.preventDefault(); applyLink(); }
-                    if (e.key === 'Escape') closeLinkPanel();
-                  }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } }}
                 />
               </label>
               <label className="invite-modal__link-field">
@@ -531,10 +537,7 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
                   placeholder="https://..."
                   value={linkUrl}
                   onChange={(e) => setLinkUrl(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') { e.preventDefault(); applyLink(); }
-                    if (e.key === 'Escape') closeLinkPanel();
-                  }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } }}
                 />
               </label>
             </div>
@@ -638,6 +641,8 @@ const InviteModal: React.FC<InviteModalProps> = ({
   }, [isOpen, initialEmails, className, courseCode, applyContent]);
 
   const handleClose = useCallback(() => {
+    // Only this window shows that a send failed, so it stays until the answer.
+    if (isSending) return;
     const { recipients: r, cc: c, bcc: b, subject: s, body: bd, bodyHtml: bh } = stateRef.current;
     const defS = defaultSubject(className);
     const defB = defaultBody(className, courseCode);
@@ -652,7 +657,7 @@ const InviteModal: React.FC<InviteModalProps> = ({
       setHasDraft(true);
     }
     onClose();
-  }, [onClose, className, courseCode, initialEmails]);
+  }, [isSending, onClose, className, courseCode, initialEmails]);
 
   const restoreDraft = () => {
     const draft = loadDraft(courseCode);

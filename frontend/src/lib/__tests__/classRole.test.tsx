@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiMyClass } from '@/lib/api';
+import { deferred } from '@/test/deferred';
 
 const api = vi.hoisted(() => ({
   getClasses: vi.fn(),
@@ -23,16 +24,6 @@ const IST = { id: 'ist', name: 'İstinye University', slug: 'istinye' };
 
 function cls(id: string, extra: Partial<ApiMyClass> & Pick<ApiMyClass, 'my_role'>): ApiMyClass {
   return { id, name: id, created_by: 'someone', created_at: '2026-01-01', status: 'active', institution: null, ...extra };
-}
-
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {};
-  let reject: (reason: unknown) => void = () => {};
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
 }
 
 /** A failed load logs; keep the expected error out of the test output. */

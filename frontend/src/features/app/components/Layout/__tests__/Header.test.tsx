@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiNotification } from '@/lib/api';
 import { cssRules } from '@/test/cssRules';
 import type { Class, ClassRole, School } from '@/lib/classContext';
+import { Where } from '@/test/Where';
 
 const state = vi.hoisted(() => ({
   role: 'instructor' as ClassRole | null | undefined,
@@ -64,10 +65,6 @@ function cls(id: string, name: string, my_role: ClassRole, institution: School):
 
 const taught = cls('alpha', 'Alpha', 'instructor', IST);
 const assisted = cls('beta', 'Beta', 'ta', UCSC);
-
-function Where() {
-  return <output data-testid="path">{useLocation().pathname}</output>;
-}
 
 function renderAt(path: string) {
   return render(
@@ -151,7 +148,7 @@ describe('Header', () => {
     expect(openProfileMenu()).toEqual(['View class as student', 'Settings', "What's new", 'Log Out']);
     fireEvent.click(screen.getByRole('menuitem', { name: 'View class as student' }));
     expect(state.preview.enterPreview).toHaveBeenCalled();
-    expect(screen.getByTestId('path').textContent).toBe('/app/home');
+    expect(screen.getByTestId('where').textContent).toBe('/app/home');
   });
 
   it('does not offer the preview in a class you TA', () => {
@@ -170,7 +167,7 @@ describe('Header', () => {
     openProfileMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Instructor view' }));
     expect(state.preview.exitPreview).toHaveBeenCalled();
-    expect(screen.getByTestId('path').textContent).toBe('/app/home');
+    expect(screen.getByTestId('where').textContent).toBe('/app/home');
   });
 
   it('shows the class details in a class you teach', () => {
@@ -267,7 +264,7 @@ describe('Header — opening a join-request notification', () => {
     renderAt('/app/dashboard');
     fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
     fireEvent.click(await screen.findByText(title));
-    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(path));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(path));
   });
 
   it("selects the notice's class before opening its requests", async () => {
@@ -278,7 +275,7 @@ describe('Header — opening a join-request notification', () => {
     renderAt('/app/dashboard');
     fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
     fireEvent.click(await screen.findByText(title));
-    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/app/home'));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/app/home'));
     expect(state.ctx.setSelectedClass).toHaveBeenCalledWith(assisted);
   });
 });
@@ -305,7 +302,7 @@ describe('Header — a document finalized', () => {
     renderAt('/app/dashboard');
     fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
     fireEvent.click(await screen.findByText('Document finalized'));
-    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/app/documents/d1'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/documents/d1'));
   });
 });
 
@@ -333,7 +330,7 @@ describe('Header — a late window opened', () => {
     renderAt('/app/dashboard');
     fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
     fireEvent.click(await screen.findByText('Late submissions open for TSR 3'));
-    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/app/assignments'));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/app/assignments'));
     expect(state.ctx.setSelectedClass).toHaveBeenCalledWith(assisted);
   });
 
@@ -363,7 +360,7 @@ describe('Header — a late window opened', () => {
     // act flushes React's queued work, and the work that work queues, until none is left.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await act(async () => {});
-    expect(screen.getByTestId('path').textContent).toBe('/app/dashboard');
+    expect(screen.getByTestId('where').textContent).toBe('/app/dashboard');
     expect(state.ctx.setSelectedClass).not.toHaveBeenCalled();
   });
 });

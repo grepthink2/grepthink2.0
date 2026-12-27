@@ -1,18 +1,14 @@
 import { StrictMode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/client';
+import { Where } from '@/test/Where';
 
 const chatApi = vi.hoisted(() => ({ connectChat: vi.fn() }));
 vi.mock('@/lib/api/chat', () => ({ chatApi }));
 
 import ChatCallback from '../ChatCallback';
-
-function Where() {
-  const location = useLocation();
-  return <p data-testid="where">{location.pathname + location.search}</p>;
-}
 
 function open(search: string, { strict = false, service = 'discord' } = {}) {
   const tree = (

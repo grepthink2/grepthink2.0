@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { jsonResponse } from '@/test/jsonResponse';
 
 const getSession = vi.hoisted(() => vi.fn());
 const getUser = vi.hoisted(() => vi.fn());
@@ -8,13 +9,6 @@ import { projectsApi } from '../projects';
 import type { ApiJoinRequestRow, ApiProjectMembership } from '../types';
 
 const fetchMock = vi.fn();
-
-function jsonResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 const invitation: ApiJoinRequestRow = {
   id: 'req-1',

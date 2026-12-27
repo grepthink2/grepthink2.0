@@ -87,8 +87,6 @@ const ContributionsTab: React.FC<ContributionsTabProps> = ({
 }) => {
   // Local display value per member while editing (allows empty, backspace, 3 digits max)
   const [inputDisplay, setInputDisplay] = React.useState<Record<string, string>>({});
-  // Track the last slider value to detect increases even during fast dragging
-  const lastSliderValue = React.useRef<Record<string, number>>({});
 
   /** Sync number input displays to a new contribution map (e.g. after redistribution). Skip the input being edited (skipId). */
   const syncInputDisplay = (nextContributions: ContributionMap, skipId: string | null) => {
@@ -104,16 +102,14 @@ const ContributionsTab: React.FC<ContributionsTabProps> = ({
 
   const handleSlider = (id: string, val: number) => {
     const currentTotal = Object.values(contributions).reduce((s, v) => s + v, 0);
-    const prevVal = lastSliderValue.current[id] ?? contributions[id] ?? 0;
-    
+    const prevVal = contributions[id] ?? 0;
+
     // If total is 100% and trying to increase, block it
     if (currentTotal >= 100 && val > prevVal) {
       return;
     }
-    
-    lastSliderValue.current[id] = val;
-    const actualPrevVal = contributions[id] ?? 0;
-    const newTotal = currentTotal - actualPrevVal + val;
+
+    const newTotal = currentTotal - prevVal + val;
     const wouldExceed = newTotal > 100;
     if (wouldExceed) {
       const next = redistributeProportionally(contributions, members, id, val);

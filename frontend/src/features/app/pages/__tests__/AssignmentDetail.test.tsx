@@ -2,9 +2,10 @@
 import type { ComponentProps } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAssignmentDetail } from '@/lib/api';
+import { Where } from '@/test/Where';
 
 interface FakeClass {
   id: string;
@@ -106,16 +107,12 @@ const TSR: ApiAssignmentDetail = {
   ],
 };
 
-function Elsewhere() {
-  return <output data-testid="elsewhere">{useLocation().pathname}</output>;
-}
-
 function renderAt(entry: string | { pathname: string; state?: unknown }) {
   return render(
     <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/app/assignments/:assignmentId" element={<AssignmentDetail />} />
-        <Route path="*" element={<Elsewhere />} />
+        <Route path="*" element={<Where />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -227,7 +224,7 @@ describe('AssignmentDetail', () => {
     vi.mocked(api.getAssignment).mockResolvedValue({ ...TSR, assignment_type: type, teams: [] });
     renderAt('/app/assignments/a-tsr');
 
-    expect(await screen.findByTestId('elsewhere')).toHaveTextContent(path);
+    expect(await screen.findByTestId('where')).toHaveTextContent(path);
     expect(store.picks).toEqual([HOME.id]); // in its class, so that view opens
   });
 
