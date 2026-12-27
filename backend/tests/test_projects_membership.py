@@ -812,7 +812,7 @@ def _withdraw(client, action, caller, request_id):
     [
         ("dismiss-request", S4, OWN, "Only denied requests can be dismissed"),
         ("cancel-request", S4, DENIED, "Only pending requests can be cancelled"),
-        ("cancel-request", S4, INVITE, "Use cancel-invite to cancel a team invitation"),
+        ("cancel-request", S4, INVITE, "This is a team's invitation: decline it instead"),
         ("cancel-invite", INSTR, OWN, "This is not a team invite"),
         ("cancel-invite", S1, DECLINED, "Only pending invites can be cancelled"),
     ],

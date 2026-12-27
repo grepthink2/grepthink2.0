@@ -1288,7 +1288,7 @@ def cancel_my_join_request(request_id: UUID, user_id: str) -> dict:
 
         if row.get("invited_by"):
             raise HTTPException(
-                status_code=400, detail="Use cancel-invite to cancel a team invitation"
+                status_code=400, detail="This is a team's invitation: decline it instead"
             )
 
         if row["request_status"] != "pending":
