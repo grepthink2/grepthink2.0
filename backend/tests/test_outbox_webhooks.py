@@ -275,11 +275,6 @@ def test_a_signed_body_that_is_not_json_is_a_400(client, db, body):
     assert db.executes == 0
 
 
-def test_the_webhook_is_rate_limited():
-    [rule] = limiter._route_limits["app.outbox.views.maileroo_webhook"]
-    assert str(rule.limit) == "600 per 1 minute"
-
-
 # -- the size of the body ---------------------------------------------------------------------
 
 
@@ -290,10 +285,6 @@ def padded_to(size: int) -> bytes:
     body = json.dumps(payload).encode()
     assert len(body) == size
     return body
-
-
-def test_the_limit_is_256_kib():
-    assert views.MAX_WEBHOOK_BODY == 262_144
 
 
 def test_a_body_at_the_limit_is_read(client, db):
@@ -672,12 +663,14 @@ def test_a_long_reason_is_cut_to_500_characters(client, db):
 
 
 @pytest.mark.parametrize(
-    "to", ["Student <Student@UCSC.edu>", '"One, Student" <student@ucsc.edu>', "<student@ucsc.edu>"]
+    "to", ["Class TA <TA@UCSC.edu>", '"TA, Class" <ta@ucsc.edu>', "<ta@ucsc.edu>"]
 )
 def test_an_address_with_a_display_name_is_read_as_the_address(client, db, to):
+    # A second email under the same reference: an event that names no address is about both.
+    db.rows("email_outbox").append(sent_row("ta@ucsc.edu"))
     assert post(client, failed(to)).status_code == 200
-    assert outbox_row(db)["status"] == "bounced"
-    assert suppressions(db) == {STUDENT: ("bounced", BOUNCE)}
+    assert [row["status"] for row in db.rows("email_outbox")] == ["sent", "bounced"]
+    assert suppressions(db) == {"ta@ucsc.edu": ("bounced", BOUNCE)}
 
 
 @pytest.mark.parametrize("to", ["not an address", "a@ucsc.edu, b@ucsc.edu", ""])

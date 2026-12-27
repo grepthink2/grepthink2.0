@@ -251,3 +251,18 @@ Each is left as it is unless the maintainer says otherwise.
 same. `_profile` has 18 different versions in 22 files, so only the group of four identical ones
 merges. The outbox `mail` fixture stays in its files: a test file would have to import it, and ruff
 then flags every test that takes it as a redefinition (F811).
+
+**2026-12-26, weak tests (adds to section 5.3).** Tests that repeat a constant, a class name or another
+test go, and so do tests that a removed feature is still gone. A test stays when it is the only one to
+notice a real mistake, a changed default included. The maintainer accepted two exceptions: wording and
+numbers that only ever change on purpose (badge labels, refusal sentences, how long a pause lasts), and
+pure looks (a colour, an icon's size). Five tests that check that two sides match now read both files
+instead of a typed copy.
+
+**2026-12-26, an older backend (adds to section 5.1).** The web app stops tolerating a backend older
+than itself: a field that today's backend always sends is required, and its fallback goes with its test.
+A field that can be missing or null for another reason keeps its handling. The cost, which the maintainer
+accepted: a page can break if the backend is rolled back to before one of those fields.
+
+**2026-12-26, the landing page (adds to section 7).** Its animation tests wait for pull request 475, then
+follow the same rule as the other style tests.

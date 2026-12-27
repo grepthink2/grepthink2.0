@@ -21,6 +21,7 @@ from app.config import settings
 from app.core.errors import DatabaseError, DatabaseUnavailableError
 from app.outbox import preferences as prefs
 from tests.fake_supabase import FakeSupabase
+from tests.source_support import check_strings
 
 USER = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
 OTHER_USER = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
@@ -499,8 +500,7 @@ def test_suppress_refuses_a_reason_the_table_would_reject(reason):
 
 
 def test_the_reasons_are_the_ones_of_the_tables_check_constraint():
-    # 2026-09-30_email_preferences.sql: CHECK (reason IN ('bounced', 'rejected', 'complained'))
-    assert {"bounced", "rejected", "complained"} == prefs.SUPPRESSION_REASONS
+    assert set(check_strings("email_suppressions_reason_check")) == prefs.SUPPRESSION_REASONS
 
 
 @FAILURES

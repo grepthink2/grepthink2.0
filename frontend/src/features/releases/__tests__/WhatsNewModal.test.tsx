@@ -95,12 +95,6 @@ describe('WhatsNewModal', () => {
     expect(await screen.findByText('Feed since never, dark')).toBeInTheDocument();
   });
 
-  it('keeps the light look with tone="light"', () => {
-    deferredFeed();
-    render(<WhatsNewModal open onClose={vi.fn()} tone="light" lastSeen={null} />);
-    expect(screen.getByRole('dialog', { name: "What's new" })).not.toHaveClass('gt-modal--dark');
-  });
-
   it('starts on the feed, a named scroll region that is in the Tab cycle with the ×', async () => {
     deferredFeed();
     const user = userEvent.setup();

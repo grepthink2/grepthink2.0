@@ -1,26 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/client';
-import { TOGGLES, forgetConnectingTeam, problemOf, recallConnectingTeam, rememberConnectingTeam } from '../discordModel';
+import { forgetConnectingTeam, problemOf, recallConnectingTeam, rememberConnectingTeam } from '../discordModel';
 
 afterEach(() => {
   vi.restoreAllMocks();
   window.sessionStorage.clear();
-});
-
-describe('TOGGLES', () => {
-  it('names the five reminder kinds and when each is posted', () => {
-    expect(TOGGLES).toEqual([
-      { key: 'ta_meetings', label: 'TA meetings', when: '1 hour before' },
-      { key: 'team_meetings', label: 'Team meetings', when: '1 hour before' },
-      { key: 'final_review', label: 'Final review', when: 'The day before, and 1 hour before' },
-      {
-        key: 'deadlines',
-        label: 'Deadlines',
-        when: '9 AM campus time on the last day, or the day before for one closing before 11 AM',
-      },
-      { key: 'sprints', label: 'Sprint start and end', when: '9 AM that day' },
-    ]);
-  });
 });
 
 describe('the team an install was started for', () => {

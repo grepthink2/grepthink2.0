@@ -85,8 +85,8 @@ window posts it; after the window it is dropped. "School time" is the class's sc
 
 The team page's card repeats the Due column, in short, under each toggle: `TOGGLES` in
 `frontend/src/features/discord/discordModel.ts`. A change to a time here, or to `REMIND_AT` or
-`MIN_NOTICE` behind `remind_from`, changes that copy too (and its two tests,
-`__tests__/discordModel.test.ts` and `__tests__/DiscordCard.test.tsx`).
+`MIN_NOTICE` behind `remind_from`, changes that copy too (and its test,
+`__tests__/DiscordCard.test.tsx`).
 
 - A deadline is every published assignment of the class that has opened and has a `due_at`, whatever
   its type, for every connected team, **whoever has submitted**: the job reads no submissions, so no

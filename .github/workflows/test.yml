@@ -58,12 +58,21 @@ jobs:
           # (design-system/), the release notes the app ships (src/features/releases/notes/), and
           # what pytest compares: the generated Auth email templates' README.md
           # (supabase/email-templates/) and the golden documents (backend/tests/fixtures/).
-          files=$(git diff --name-only "$range" | awk '!/\.md$/ || /^(frontend\/(src\/components|design-system|src\/features\/releases\/notes)|supabase\/email-templates|backend\/tests\/fixtures)\//' || true)
+          # --no-renames lists a moved file under its old name too.
+          files=$(git diff --no-renames --name-only "$range" | awk '!/\.md$/ || /^(frontend\/(src\/components|design-system|src\/features\/releases\/notes)|supabase\/email-templates|backend\/tests\/fixtures)\//' || true)
           printf 'Changed files:\n%s\n' "$files"
           if printf '%s\n' "$files" | grep -qE '^\.github/workflows/test\.yml$'; then both; fi
           fe=false; be=false
           printf '%s\n' "$files" | grep -qE '^(frontend/|design/_ds_manifest\.json$|\.nvmrc$)' && fe=true
           printf '%s\n' "$files" | grep -qE '^(backend/|supabase/|frontend/public/\.well-known/|frontend/src/lib/api/)' && be=true
+          # The other frontend files pytest reads, to hold both sides to the same values: what the
+          # emails take from the design system and give back to it, the link cases, and the limits,
+          # choices and messages in three feature files.
+          pytest_reads='src/styles/tokens/|src/components/Button/Button\.scss$|src/assets/grepthink-mark\.svg$'
+          pytest_reads="$pytest_reads"'|public/email/|design-system/emails/'
+          pytest_reads="$pytest_reads"'|src/lib/__tests__/fixtures/external-tasks-url-cases\.json$'
+          pytest_reads="$pytest_reads"'|src/features/(scrum/config/scrumTags|app/components/TeamMeetings/teamMeetingsModel|documents/utils/checks)\.ts$'
+          printf '%s\n' "$files" | grep -qE "^frontend/($pytest_reads)" && be=true
           # The backend job's API drift check reads every request in frontend/src, so a frontend
           # change that adds, removes or edits an API call needs it too.
           if [ "$be" = false ] && [ -n "$(git diff --name-only -G 'apiRequest|apiUpload|/api/' "$range" -- frontend/src)" ]; then

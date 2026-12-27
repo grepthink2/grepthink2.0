@@ -172,11 +172,6 @@ describe('FilterChipGroup', () => {
     expect(onChange).toHaveBeenCalledWith(['review']);
   });
 
-  it('count renders on its chip', () => {
-    render(<Kinds />);
-    expect(screen.getByText('3')).toHaveClass('gt-filter-chip__count');
-  });
-
   it('passes className, native props and ref to the group, and keeps its role and name to itself', () => {
     const ref = createRef<HTMLDivElement>();
     render(<FilterChipGroup ariaLabel="Kinds" options={KINDS} value={[]} className="x" data-key="g" ref={ref} />);

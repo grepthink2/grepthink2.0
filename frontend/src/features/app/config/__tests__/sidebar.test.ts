@@ -133,17 +133,6 @@ describe('buildSidebarConfig', () => {
     expect(sidebar(true, null)).toEqual([INSTRUCTOR_MAIN, INSTRUCTOR_CLASSES, FOOTER]);
   });
 
-  it('has no Schedule item for any role: the week is on Home', () => {
-    for (const canCreateClasses of [true, false]) {
-      for (const classRole of ['instructor', 'ta', 'student', null] as const) {
-        const items = buildSidebarConfig({ canCreateClasses, classRole }).flatMap((section) =>
-          section.groups.flatMap((group) => group.items),
-        );
-        expect(items.filter((item) => item.label === 'Schedule' || item.path === '/app/schedule')).toEqual([]);
-      }
-    }
-  });
-
   it('gives no two items of one sidebar the same icon', () => {
     for (const canCreateClasses of [true, false]) {
       for (const classRole of ['instructor', 'ta', 'student'] as const) {

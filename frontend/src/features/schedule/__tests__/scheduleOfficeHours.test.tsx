@@ -11,7 +11,6 @@ import { useSchedule } from '../hooks/useSchedule';
 import { toScheduleItem } from '../scheduleApi';
 import { announceScheduleChanged } from '../scheduleChanged';
 import type { ScheduleItemData } from '../scheduleModel';
-import { AGENDA_KINDS } from '../scheduleWeek';
 
 /** Campus: UTC-8 all year. A viewer far away: UTC+5 all year. Fixed offsets, no DST data. */
 const CAMPUS = 'Etc/GMT+8';
@@ -76,10 +75,6 @@ describe('office hours from GET /api/schedule', () => {
 
   it('keeps a called-off week, marked cancelled', () => {
     expect(toScheduleItem('student', officeHours({ status: 'cancelled' })).status).toBe('cancelled');
-  });
-
-  it('is a kind the agenda can filter by', () => {
-    expect(AGENDA_KINDS).toContain('office_hours');
   });
 });
 

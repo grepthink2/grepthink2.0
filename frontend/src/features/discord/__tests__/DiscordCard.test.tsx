@@ -210,6 +210,18 @@ describe('DiscordCard — connected', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['TA meetings', { ta_meetings: false }],
+    ['Team meetings', { team_meetings: false }],
+    ['Final review', { final_review: false }],
+    ['Sprint start and end', { sprints: true }], // off in this answer
+  ])('saves the "%s" toggle as its own kind', async (label, change) => {
+    discordApi.updateDiscordToggles.mockResolvedValue(CONNECTED);
+    const { user } = show();
+    await user.click(await screen.findByRole('switch', { name: label }));
+    expect(discordApi.updateDiscordToggles).toHaveBeenCalledWith('p1', change);
+  });
+
   it('puts a toggle back and says so when the save fails', async () => {
     discordApi.updateDiscordToggles.mockRejectedValue(failure(500, 'Internal server error'));
     const { user } = show();

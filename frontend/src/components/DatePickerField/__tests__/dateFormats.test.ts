@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DATE_ONLY_FORMAT, DATETIME_FORMAT, formatClock, parseDateValue } from '../dateFormats';
+import { formatClock, parseDateValue } from '../dateFormats';
 
 describe('dateFormats', () => {
-  it('names the two value formats', () => {
-    expect(DATE_ONLY_FORMAT).toBe('yyyy-MM-dd');
-    expect(DATETIME_FORMAT).toBe('yyyy-MM-dd HH:mm');
-  });
-
   it('reads a date value as a local day with no time', () => {
     const parsed = parseDateValue('2026-10-20');
     expect(parsed?.time).toBe('');

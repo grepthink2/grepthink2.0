@@ -4,7 +4,7 @@ const getSession = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabaseClient', () => ({ supabase: { auth: { getSession } } }));
 
 import { scrumApi } from '../scrum';
-import type { ApiScrumBurnupUnit, ApiUpdateSprintBody } from '../types';
+import type { ApiScrumBurnupUnit } from '../types';
 
 const fetchMock = vi.fn();
 
@@ -62,13 +62,5 @@ describe('setStoryOrder', () => {
     expect(url).toBe('/api/projects/p1/scrum/stories/order');
     expect(init.method).toBe('PUT');
     expect(JSON.parse(init.body)).toEqual({ sprint_id: sprintId, story_ids: ['s2', 's1'] });
-  });
-});
-
-describe('updateSprint', () => {
-  it("takes no status, which follows the sprint's dates", () => {
-    // @ts-expect-error: a sprint's status follows its dates
-    const body: ApiUpdateSprintBody = { name: 'Sprint 1', status: 'active' };
-    expect(body).toBeTruthy();
   });
 });
