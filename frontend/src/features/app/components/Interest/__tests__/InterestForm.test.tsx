@@ -12,11 +12,12 @@ const api = vi.hoisted(() => ({
   getMyInterestSubmission: vi.fn(),
   submitInterestForm: vi.fn(),
 }));
+const me = vi.hoisted(() => ({ id: 'me' as string | null }));
 vi.mock('@/lib/api', () => ({ api }));
-vi.mock('@/lib/auth', () => ({ useUser: () => ({ user: { id: 'me' } }) }));
+vi.mock('@/lib/auth', () => ({ useUser: () => ({ user: me.id ? { id: me.id } : null }) }));
 
 import InterestForm from '../InterestForm';
-import { saveDraft } from '../draftStorage';
+import { loadDraft, saveDraft } from '../draftStorage';
 import type { InterestFormState, ProjectSlots } from '../interestTypes';
 
 const enrolled = (id: string, role: ApiStudent['enrollment_role'] = 'student'): ApiStudent => ({
@@ -33,7 +34,7 @@ const SAVED = { workWith: ['tara', 'casey'], dontWorkWith: ['drew', 'lee'] };
 
 function saveAsDraft(changes: Partial<InterestFormState> = {}) {
   const people = (ids: string[]) => ids.map((id) => ({ id, name: id }));
-  saveDraft('a1', {
+  saveDraft('me', 'a1', {
     projectSlots: PROJECTS.map((id) => ({ projectId: id, projectName: id, reasoning: 'Maps' })) as ProjectSlots,
     previousProject: 'Trailhead',
     previousProjectLink: '',
@@ -68,7 +69,9 @@ function saveAsSubmission(changes: Partial<ApiStaffingSubmission> = {}) {
   api.getMyInterestSubmission.mockResolvedValue({ submission });
 }
 
-const DRAFT_KEY = 'interest-form-draft-a1';
+const DRAFT_KEY = 'interest-form-draft-me-a1';
+/** Where drafts were kept before they had an owner. */
+const OLD_KEY = 'interest-form-draft-a1';
 
 function renderForm() {
   render(
@@ -82,6 +85,7 @@ function renderForm() {
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
+  me.id = 'me';
   api.getClassProjects.mockResolvedValue({ projects: PROJECTS.map((id) => ({ id, name: id })) });
   api.getClassStudents.mockResolvedValue({
     students: [enrolled('me'), enrolled('casey'), enrolled('tara', 'ta'), enrolled('drew')],
@@ -395,4 +399,38 @@ it('offers classmates again when a second name is typed after a pick', async () 
 
   await user.keyboard('dre');
   expect(screen.getByRole('button', { name: /^drew@/ })).toBeInTheDocument();
+});
+
+it('keeps the drafts of two students on one browser apart', async () => {
+  const user = renderForm();
+  await user.type(await screen.findByPlaceholderText(/^Feel free to share/), 'Evenings only');
+
+  cleanup();
+  me.id = 'casey';
+  renderForm();
+  expect(await screen.findByPlaceholderText(/^Feel free to share/)).toHaveValue('');
+
+  cleanup();
+  me.id = 'me';
+  renderForm();
+  expect(await screen.findByPlaceholderText(/^Feel free to share/)).toHaveValue('Evenings only');
+});
+
+it('neither shows nor keeps a draft from before drafts had an owner', async () => {
+  saveAsDraft({ notes: 'Evenings only' });
+  localStorage.setItem(OLD_KEY, localStorage.getItem(DRAFT_KEY)!);
+  localStorage.removeItem(DRAFT_KEY);
+  renderForm();
+  await submitButton();
+  expect(notes()).toHaveValue('');
+  expect(localStorage.getItem(OLD_KEY)).toBeNull();
+});
+
+it('neither reads nor saves a draft without a signed-in student', async () => {
+  saveDraft(undefined, 'a1', { notes: 'Evenings only' } as InterestFormState);
+  expect(localStorage).toHaveLength(0);
+
+  saveAsDraft({ notes: 'Evenings only' });
+  localStorage.setItem('interest-form-draft-undefined-a1', localStorage.getItem(DRAFT_KEY)!);
+  expect(loadDraft(undefined, 'a1')).toBeNull();
 });

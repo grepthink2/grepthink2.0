@@ -11,7 +11,7 @@ import type {
   ProjectChoice,
   ProjectSlots,
 } from './interestTypes';
-import { clearDraft, loadDraft, saveDraft } from './draftStorage';
+import { clearDraft, dropUnownedDraft, loadDraft, saveDraft } from './draftStorage';
 import ProjectInterestsSection from './sections/ProjectInterestsSection';
 import PreviousProjectSection from './sections/PreviousProjectSection';
 import TeamPreferencesSection from './sections/TeamPreferencesSection';
@@ -86,7 +86,7 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
   const userId = user?.id;
 
   const [form, setForm] = useState<InterestFormState>(
-    () => loadDraft(assignment.id) ?? defaultForm(),
+    () => loadDraft(userId, assignment.id) ?? defaultForm(),
   );
   const [submitted, setSubmitted]       = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -175,8 +175,12 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
 
   // Auto-save draft on every change so refreshes don't lose work.
   useEffect(() => {
-    saveDraft(assignment.id, form);
-  }, [form, assignment.id]);
+    saveDraft(userId, assignment.id, form);
+  }, [form, userId, assignment.id]);
+
+  useEffect(() => {
+    dropUnownedDraft(assignment.id);
+  }, [assignment.id]);
 
   // ── Project slot handlers ───────────────────────────────────────
   const handleSlotSelect = useCallback((index: number, choice: ProjectChoice) => {
@@ -264,7 +268,7 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
 
     try {
       await api.submitInterestForm(classId, payload);
-      clearDraft(assignment.id);
+      clearDraft(userId, assignment.id);
       setSubmitted(true);
     } catch (err) {
       setSubmitError(
