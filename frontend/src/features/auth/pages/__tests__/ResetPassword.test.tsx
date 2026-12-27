@@ -55,6 +55,7 @@ describe('ResetPassword', () => {
 
     expect(await screen.findByText(NO_SESSION)).toBeInTheDocument();
     expect(submit()).toBeDisabled();
+    expect(screen.getByLabelText('New Password')).toBeDisabled();
 
     const [listener] = supabase.auth.onAuthStateChange.mock.calls[0] as [AuthListener];
     act(() => listener('PASSWORD_RECOVERY', SESSION));
@@ -64,13 +65,26 @@ describe('ResetPassword', () => {
     expect(screen.queryByText(NO_SESSION)).not.toBeInTheDocument();
   });
 
-  it('sends nothing when the two passwords differ', async () => {
+  it('sends nothing while the two passwords differ, and saves once they are the same', async () => {
     renderPage();
     await enter('correct-horse-1', 'correct-horse-2');
 
     expect(await screen.findByText('Passwords do not match')).toBeInTheDocument();
     expect(supabase.auth.updateUser).not.toHaveBeenCalled();
     expect(supabase.auth.signOut).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByLabelText('Confirm Password'), '{Backspace}1');
+    expect(screen.queryByText('Passwords do not match')).not.toBeInTheDocument();
+    await userEvent.click(submit());
+    expect(supabase.auth.updateUser).toHaveBeenCalledExactlyOnceWith({ password: 'correct-horse-1' });
+  });
+
+  it('leads back to the login page from a link that no longer works', async () => {
+    supabase.auth.getSession.mockResolvedValue({ data: { session: null } });
+    renderPage();
+    await screen.findByText(NO_SESSION);
+    await userEvent.click(screen.getByRole('button', { name: 'Return to Login' }));
+    expect(screen.getByText('the login page')).toBeInTheDocument();
   });
 
   it('saves the password, then signs out, then goes to the login page', async () => {
