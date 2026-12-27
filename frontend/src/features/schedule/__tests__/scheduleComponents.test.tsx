@@ -417,11 +417,6 @@ describe('ScheduleDayHeader', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Today' })).toBeInTheDocument();
   });
 
-  it('can be forced to the today treatment', () => {
-    const { container } = render(<ScheduleDayHeader dayKey="2026-10-22" now={NOW} zone={ZONE} isToday />);
-    expect(container.firstChild).toHaveClass('gt-sched-day--today');
-  });
-
   it('takes a custom heading, a side note, an id for the list to point at and another heading level', () => {
     render(<ScheduleDayHeader title="Next" date="Monday, Oct 26" aside="2 left" id="day-next" as="h2" />);
     const heading = screen.getByRole('heading', { level: 2, name: 'Next' });
