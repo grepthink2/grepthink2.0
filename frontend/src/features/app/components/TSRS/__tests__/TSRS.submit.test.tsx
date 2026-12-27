@@ -76,6 +76,8 @@ function writeScrumAnswers() {
   }
 }
 
+const EDITING = 'You are editing your previous submission. Save to update your answers.';
+
 /** The answers as the API takes them, the same for a new TSR and a changed one. */
 const answers = (p: Person) => ({
   percent_contribution: p.share,
@@ -150,6 +152,7 @@ describe('submitting a TSR', () => {
 
     const [ben, ...others] = TEAM;
     press('Edit');
+    expect(screen.getByText(EDITING)).toBeInTheDocument();
     write(toImprove(ben), 'Ben, second thoughts');
     press('Submit');
 
@@ -190,6 +193,19 @@ describe('submitting a TSR', () => {
     expectNothingSent();
   });
 
+  it('holds the scrum master at the feedback step while an answer is missing', async () => {
+    const cai = TEAM[2];
+    await renderForm({ scrumMasterId: 'me' });
+    writeShares();
+    press('Next');
+    writeFeedback();
+    write(wentWell(cai), ' ');
+    press('Scrum Master');
+
+    await waitFor(() => expect(wentWell(cai)).toHaveFocus());
+    expect(screen.queryAllByPlaceholderText(TICKETS)).toEqual([]);
+  });
+
   it('saves when the scrum master goes straight to their step over feedback already given', async () => {
     api.getMyAssignmentTsrs.mockResolvedValue({
       tsrs: TEAM.map((p) => ({ ...saved(p), ...scrumAnswers(p) })),
@@ -219,9 +235,7 @@ describe('submitting a TSR', () => {
     api.getMyAssignmentTsrs.mockResolvedValue({ tsrs: [saved(me), saved(cai, 0), saved(ben, 60)] });
     await renderForm();
 
-    expect(
-      screen.getByText('You are editing your previous submission. Save to update your answers.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText(EDITING)).toBeInTheDocument();
     expect([ben, me, cai].map((p) => (share(p) as HTMLInputElement).value)).toEqual(['60', '40', '0']);
     write(share(dee), '7'); // the others, 100% without her, make room in proportion
     press('Next');
@@ -240,6 +254,35 @@ describe('submitting a TSR', () => {
       ['a1', 'tsr-Cai', { ...answers(cai), percent_contribution: 0 }],
     ]);
     expect(api.createProjectTsr.mock.calls).toEqual([created({ ...dee, share: 7 })]);
+  });
+
+  it("starts afresh on a new team, whatever was sent from the student's last one", async () => {
+    api.getMyAssignmentTsrs.mockResolvedValue({
+      tsrs: TEAM.map((p) => ({ ...saved(p, 25), project_id: 'p-last', positive_feedback: 'From the last team' })),
+    });
+    await renderForm();
+    expect(screen.queryByText(EDITING)).not.toBeInTheDocument();
+    writeShares();
+    press('Next');
+    for (const p of TEAM) expect(wentWell(p)).toHaveValue('');
+    writeFeedback();
+    press('Submit');
+
+    expect(await screen.findByText('Submission Received')).toBeInTheDocument();
+    expect(api.createProjectTsr.mock.calls).toEqual(TEAM.map((p) => created(p)));
+    expect(api.updateAssignmentTsr).not.toHaveBeenCalled();
+  });
+
+  it("shows the API's message and no form when the team cannot be read", async () => {
+    api.getProjectMembers.mockRejectedValue(new Error('Not a member of this project'));
+    render(
+      <MemoryRouter>
+        <TSRS assignment={ASSIGNMENT} />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Not a member of this project')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
   it.each([
