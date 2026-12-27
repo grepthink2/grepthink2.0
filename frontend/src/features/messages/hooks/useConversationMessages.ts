@@ -139,22 +139,22 @@ export function useConversationMessages(conversationId: string | null) {
   }, [conversationId, loadInitial, update]);
 
   const addOptimisticMessage = useCallback((msg: ApiMessage) => {
-    setThread(prev => ({ ...prev, messages: [...prev.messages, msg] }));
-  }, []);
+    update(conversationId, prev => ({ ...prev, messages: [...prev.messages, msg] }));
+  }, [conversationId, update]);
 
   const confirmOptimistic = useCallback((tempId: string, real: ApiMessage) => {
-    setThread(prev => ({
+    update(conversationId, prev => ({
       ...prev,
       messages: reconcileOptimistic(prev.messages, tempId, real),
     }));
-  }, []);
+  }, [conversationId, update]);
 
   const dropOptimistic = useCallback((tempId: string) => {
-    setThread(prev => ({
+    update(conversationId, prev => ({
       ...prev,
       messages: prev.messages.filter(m => m.id !== tempId),
     }));
-  }, []);
+  }, [conversationId, update]);
 
   const { messages, loading, loadingOlder, hasMore, error } = thread;
   return {
