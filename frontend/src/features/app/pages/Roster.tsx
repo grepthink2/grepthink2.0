@@ -85,19 +85,28 @@ const Roster: React.FC = () => {
     }
   }, []);
 
-  /** Reloads the roster in place (no loading state) after a change. */
-  const reloadRoster = useCallback(async (classId: string) => {
-    setError(null);
+  const classId = selectedClass?.id ?? null;
+  // The class on screen now, for a reload that answers after another one was opened.
+  const openClassId = useRef(classId);
+  useEffect(() => {
+    openClassId.current = classId;
+  }, [classId]);
+
+  /** Reloads the roster in place (no loading state) after a change, if its class is still open. */
+  const reloadRoster = useCallback(async (changedClassId: string) => {
+    let rows: UiStudent[] = [];
+    let failure: string | null = null;
     try {
-      const { students: rows } = await api.getClassRoster(classId);
-      setStudents(rows.map(mapApiRosterStudent));
+      const roster = await api.getClassRoster(changedClassId);
+      rows = roster.students.map(mapApiRosterStudent);
     } catch (err) {
-      setStudents([]);
-      setError(err instanceof Error ? err.message : 'Failed to load roster');
+      failure = err instanceof Error ? err.message : 'Failed to load roster';
     }
+    if (openClassId.current !== changedClassId) return;
+    setStudents(rows);
+    setError(failure);
   }, []);
 
-  const classId = selectedClass?.id ?? null;
   /** The class whose roster request last settled. */
   const [loadedClassId, setLoadedClassId] = useState<string | null>(null);
   const loading = classId !== null && loadedClassId !== classId;
