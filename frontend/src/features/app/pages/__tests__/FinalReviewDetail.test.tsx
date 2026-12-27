@@ -68,8 +68,7 @@ function store(row: ApiFinalReviewScoreRow) {
   ];
 }
 
-async function open(overrides: Partial<ApiFinalReviewDetail> = {}): Promise<UserEvent> {
-  stored = review(overrides);
+function renderPage() {
   render(
     <MemoryRouter initialEntries={['/reviews/proj-1']}>
       <Routes>
@@ -77,6 +76,11 @@ async function open(overrides: Partial<ApiFinalReviewDetail> = {}): Promise<User
       </Routes>
     </MemoryRouter>,
   );
+}
+
+async function open(overrides: Partial<ApiFinalReviewDetail> = {}): Promise<UserEvent> {
+  stored = review(overrides);
+  renderPage();
   await screen.findByRole('heading', { name: 'Team Alpha' });
   return userEvent.setup();
 }
@@ -263,5 +267,276 @@ describe('FinalReviewDetail: saving the notes leaves the scores being typed', ()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Scores: nothing to save yet');
     expect(box('Note for Ann Lee')).toHaveValue('Ask about the tests');
+  });
+});
+
+describe('FinalReviewDetail: who may type what', () => {
+  const HOME = ['product for Ann Lee', 'team for Ann Lee', 'scrum for Ann Lee', 'product for Bo Ng', 'team for Bo Ng', 'scrum for Bo Ng'];
+  const names = (role: string) => screen.queryAllByRole(role).map((el) => el.getAttribute('aria-label') ?? '');
+  const students = () => names('spinbutton').filter((name) => !name.startsWith('Set all'));
+  const setAll = () => names('spinbutton').filter((name) => name.startsWith('Set all'));
+  const notes = { content: { project_scope: 'A campus map', member_contributions: { ann: 'The API', bo: 'The UI' } }, template_version: 1 };
+
+  it('gives the Meeting TA the three meeting scores and their own note', async () => {
+    await open({ viewer_role: 'home', notes });
+    expect(students()).toEqual(HOME);
+    expect(setAll()).toEqual(['Set all product', 'Set all team', 'Set all scrum']);
+    expect(cells('Ann Lee')).toEqual(['2.1', '2.2', '2.3', '2.4', '2.5', 'Ann leads standup']);
+    expect(cells('Bo Ng')).toEqual(['3.1', '3.2', '3.3', '3.4', '3.5', '']);
+    expect(screen.getByText('Review: Bo wrote the parser')).toBeInTheDocument();
+    // Their two notes are the only text they can type; the worksheet is there to read.
+    expect(names('textbox')).toEqual(['Note for Ann Lee', 'Note for Bo Ng']);
+    expect(screen.getByText('A campus map')).toBeInTheDocument();
+  });
+
+  it('gives the Review TA the review overall, their own note and the worksheet', async () => {
+    await open({ viewer_role: 'review', notes });
+    expect(students()).toEqual(['Review overall for Ann Lee', 'Review overall for Bo Ng']);
+    expect(setAll()).toEqual(['Set all review overall']);
+    expect(cells('Ann Lee')).toEqual(['2.1', '2.2', '2.3', '2.4', '2.5', '']);
+    expect(cells('Bo Ng')).toEqual(['3.1', '3.2', '3.3', '3.4', '3.5', 'Bo wrote the parser']);
+    expect(screen.getByText('Meeting: Ann leads standup')).toBeInTheDocument();
+    expect(box('Project scope')).toHaveValue('A campus map');
+    expect(box('Ann Lee')).toHaveValue('The API');
+    expect(box('Bo Ng')).toHaveValue('The UI');
+  });
+
+  it('gives the instructor every score and the worksheet', async () => {
+    await open({ notes });
+    expect(students()).toEqual([
+      ...HOME.slice(0, 3), 'Review overall for Ann Lee', 'Instructor overall for Ann Lee',
+      ...HOME.slice(3), 'Review overall for Bo Ng', 'Instructor overall for Bo Ng',
+    ]);
+    expect(setAll()).toHaveLength(5);
+    expect(cells('Ann Lee')).toEqual(['2.1', '2.2', '2.3', '2.4', '2.5', '']);
+    expect(cells('Bo Ng')).toEqual(['3.1', '3.2', '3.3', '3.4', '3.5', '']);
+    expect(box('Project scope')).toHaveValue('A campus map');
+    expect(box('Bo Ng')).toHaveValue('The UI');
+  });
+
+  it('lets any other TA read it all and type nothing', async () => {
+    await open({ viewer_role: 'ta', notes });
+    expect(screen.queryAllByRole('spinbutton')).toEqual([]);
+    expect(screen.queryAllByRole('textbox')).toEqual([]);
+    expect(cells('Ann Lee')).toEqual(['2.1', '2.2', '2.3', '2.4', '2.5']);
+    expect(cells('Bo Ng')).toEqual(['3.1', '3.2', '3.3', '3.4', '3.5']);
+    expect(screen.getByText('Meeting: Ann leads standup')).toBeInTheDocument();
+    expect(screen.getByText('Review: Bo wrote the parser')).toBeInTheDocument();
+    expect(screen.getByText('A campus map')).toBeInTheDocument();
+    expect(screen.getByText('The API')).toBeInTheDocument();
+  });
+});
+
+describe('FinalReviewDetail: what a score may be', () => {
+  it('holds back a meeting row until all three scores are in', async () => {
+    const user = await open({ viewer_role: 'home', scores: [] });
+    await user.type(score('team for Bo Ng'), '4');
+    expect(screen.getByRole('status')).toHaveTextContent('1 student incomplete');
+    expect(score('product for Bo Ng')).toBeInvalid();
+    expect(score('team for Bo Ng')).toBeValid();
+    expect(score('scrum for Bo Ng')).toBeInvalid();
+    expect(score('product for Ann Lee')).toBeValid();
+    expect(button('Save scores')).toBeDisabled();
+
+    await user.type(score('product for Bo Ng'), '3');
+    expect(screen.getByRole('status')).toHaveTextContent('1 student incomplete');
+    expect(score('scrum for Bo Ng')).toBeInvalid();
+    expect(button('Save scores')).toBeDisabled();
+
+    await user.type(score('scrum for Bo Ng'), '2');
+    expect(score('scrum for Bo Ng')).toBeValid();
+    expect(button('Save scores')).toBeEnabled();
+  });
+
+  it.each([
+    ['scrum for Ann Lee', '6', 'Scores for Ann Lee must be between 1.0 and 5.0.'],
+    ['Instructor overall for Bo Ng', '0.9', 'Overall for Bo Ng must be between 1.0 and 5.0.'],
+  ])('sends nothing when %s is %s', async (name, value, message) => {
+    const user = await open();
+    // A good score beside the bad one waits too.
+    await fill(user, score('Review overall for Ann Lee'), '4');
+    await fill(user, score(name), value);
+    await user.click(button('Save scores'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(api.saveFinalReviewScores).not.toHaveBeenCalled();
+    expect(score(name)).toHaveValue(Number(value));
+  });
+
+  it('rounds to a tenth', async () => {
+    const user = await open();
+    await fill(user, score('product for Bo Ng'), '4.26');
+    await fill(user, score('Review overall for Ann Lee'), '1.84');
+    await user.click(button('Save scores'));
+
+    expect(await screen.findByText('Scores saved')).toBeInTheDocument();
+    expect(sentScores()).toEqual([
+      ['home', [{ student_id: 'bo', product: 4.3, team: 3.2, scrum: 3.3, notes: null }]],
+      ['review', [{ student_id: 'ann', overall: 1.8, notes: null }]],
+    ]);
+  });
+});
+
+describe('FinalReviewDetail: Set all', () => {
+  it.each([
+    ['product', 'product for Ann Lee', 0, 'Product'],
+    ['team', 'team for Ann Lee', 1, 'Team'],
+    ['scrum', 'scrum for Ann Lee', 2, 'Scrum'],
+    ['review overall', 'Review overall for Ann Lee', 3, 'Review overall'],
+    ['instructor overall', 'Instructor overall for Ann Lee', 4, 'Instructor overall'],
+  ])('fills the %s column on Apply, and Undo puts back what each student had', async (column, annsInput, at, label) => {
+    const user = await open();
+    await fill(user, score(annsInput), '4.9');
+    const ann = cells('Ann Lee');
+    const bo = cells('Bo Ng');
+    const withScore = (row: string[]) => row.map((cell, i) => (i === at ? '1.5' : cell));
+
+    await user.type(score(`Set all ${column}`), '1.5');
+    expect(cells('Bo Ng')).toEqual(bo);
+    await user.click(button(`Apply to ${column} column`));
+    expect(cells('Ann Lee')).toEqual(withScore(ann));
+    expect(cells('Bo Ng')).toEqual(withScore(bo));
+    expect(screen.getByText(`${label} applied to everyone.`)).toBeInTheDocument();
+
+    await user.click(button('Undo'));
+    expect(cells('Ann Lee')).toEqual(ann);
+    expect(cells('Bo Ng')).toEqual(bo);
+    expect(ann[at]).toBe('4.9');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('takes Undo away once a score in that column is edited, not one in another', async () => {
+    const user = await open();
+    await user.type(score('Set all team'), '1.5{Enter}');
+    await fill(user, score('product for Ann Lee'), '4');
+    expect(button('Undo')).toBeInTheDocument();
+    await fill(user, score('team for Bo Ng'), '4');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+
+    await user.type(score('Set all review overall'), '1.6{Enter}');
+    await fill(user, score('Instructor overall for Ann Lee'), '4');
+    expect(button('Undo')).toBeInTheDocument();
+    await fill(user, score('Review overall for Bo Ng'), '4');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+});
+
+describe('FinalReviewDetail: clearing a saved score', () => {
+  it('sends nulls for the row that was cleared', async () => {
+    const user = await open();
+    for (const field of ['product', 'team', 'scrum']) await user.clear(score(`${field} for Bo Ng`));
+    await user.clear(score('Review overall for Ann Lee'));
+    await user.click(button('Save scores'));
+
+    expect(await screen.findByText('Scores saved')).toBeInTheDocument();
+    expect(sentScores()).toEqual([
+      ['home', [{ student_id: 'bo', product: null, team: null, scrum: null, notes: null }]],
+      ['review', [{ student_id: 'ann', overall: null, notes: null }]],
+    ]);
+  });
+
+  it('is blocked by a note on the row until the note goes too', async () => {
+    const user = await open({ viewer_role: 'home' });
+    for (const field of ['product', 'team', 'scrum']) await user.clear(score(`${field} for Ann Lee`));
+    expect(screen.getByRole('status')).toHaveTextContent('1 student blocked by a note');
+    expect(screen.getByText('Clear blocked: remove or save the note first')).toBeInTheDocument();
+    expect(button('Save scores')).toBeDisabled();
+
+    await user.clear(box('Note for Ann Lee'));
+    await user.click(button('Save scores'));
+    expect(await screen.findByText('Scores saved')).toBeInTheDocument();
+    expect(sentScores()).toEqual([
+      ['home', [{ student_id: 'ann', product: null, team: null, scrum: null, notes: null }]],
+    ]);
+  });
+
+  it('tells an instructor whose note is in the way', async () => {
+    const user = await open();
+    await user.clear(score('Review overall for Bo Ng'));
+    expect(screen.getByRole('status')).toHaveTextContent('1 student blocked by a note');
+    expect(
+      screen.getByText("A Review TA note exists on this row — its scores can't be cleared from here."),
+    ).toBeInTheDocument();
+    expect(button('Save scores')).toBeDisabled();
+
+    await fill(user, score('Review overall for Bo Ng'), '3.4');
+    for (const field of ['product', 'team', 'scrum']) await user.clear(score(`${field} for Ann Lee`));
+    expect(
+      screen.getByText("A Meeting TA note exists on this row — its scores can't be cleared from here."),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('FinalReviewDetail: Save all', () => {
+  it('sends the scores, then the notes', async () => {
+    const user = await open();
+    await fill(user, score('Instructor overall for Ann Lee'), '4');
+    await user.type(box('Closing comments'), 'Strong demo');
+    await user.click(button('Save all'));
+
+    expect(await screen.findByText('All changes saved')).toBeInTheDocument();
+    expect(sentScores()).toEqual([['instructor', [{ student_id: 'ann', overall: 4, notes: null }]]]);
+    expect(api.saveFinalReviewNotes).toHaveBeenCalledExactlyOnceWith('proj-1', { comments: 'Strong demo' }, 1);
+    expect(vi.mocked(api.saveFinalReviewScores).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(api.saveFinalReviewNotes).mock.invocationCallOrder[0],
+    );
+  });
+
+  it('keeps the typed notes, and offers only them again, when just the notes fail', async () => {
+    const user = await open();
+    vi.mocked(api.saveFinalReviewNotes).mockRejectedValueOnce(new Error('Notes content must be an object'));
+    await fill(user, score('Instructor overall for Ann Lee'), '4');
+    await user.type(box('Closing comments'), 'Strong demo');
+    await user.click(button('Save all'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Notes content must be an object');
+    await waitFor(() => expect(button('Save notes')).toBeEnabled());
+    expect(screen.queryByRole('button', { name: 'Save scores' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save all' })).toBeNull();
+    expect(box('Closing comments')).toHaveValue('Strong demo');
+    expect(cells('Ann Lee')).toEqual(['2.1', '2.2', '2.3', '2.4', '4', '']);
+  });
+});
+
+describe('FinalReviewDetail: the worksheet', () => {
+  it('is sent trimmed, whole, with each contribution under its student', async () => {
+    const user = await open({
+      viewer_role: 'review',
+      notes: {
+        content: {
+          project_scope: 'A campus map',
+          demo: 'Login failed twice',
+          rubric_2025: 'From an older worksheet',
+          member_contributions: { ann: 'The API', bo: 'The UI' },
+        },
+        template_version: 1,
+      },
+    });
+    await user.clear(box('Demo walkthrough'));
+    await user.type(box('Code review'), '  Small modules  ');
+    await fill(user, box('Ann Lee'), ' The parser ');
+    await user.click(button('Save notes'));
+
+    expect(await screen.findByText('Notes saved')).toBeInTheDocument();
+    expect(api.saveFinalReviewNotes).toHaveBeenCalledExactlyOnceWith(
+      'proj-1',
+      {
+        project_scope: 'A campus map',
+        code_review: 'Small modules',
+        rubric_2025: 'From an older worksheet',
+        member_contributions: { ann: 'The parser', bo: 'The UI' },
+      },
+      1,
+    );
+    expect(api.saveFinalReviewScores).not.toHaveBeenCalled();
+  });
+});
+
+describe('FinalReviewDetail: a load that fails', () => {
+  it("says so, with the API's message", async () => {
+    vi.mocked(api.getFinalReviewDetail).mockRejectedValue(new Error('Project not found'));
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Unable to load' })).toBeInTheDocument();
+    expect(screen.getByText('Project not found')).toBeInTheDocument();
   });
 });
