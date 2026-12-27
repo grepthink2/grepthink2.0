@@ -1,0 +1,140 @@
+// The team page's chat card. It sits in the page's aside among cards the page draws itself
+// (.project-view__card), so the kit Card takes their edge, padding and title size here.
+// The settings dialog's own layout is at the end. Tokens only, so no @use.
+
+.chat-card {
+  border: 1px solid var(--gt-border);
+  min-width: 0;
+
+  .gt-card__header {
+    align-items: center;
+    flex-wrap: wrap;
+    padding: var(--gt-space-lg) var(--gt-space-lg) var(--gt-space-sm);
+    border-bottom: none;
+  }
+
+  .gt-card__title {
+    margin: 0;
+    font-size: var(--gt-text-body-lg);
+    letter-spacing: 0;
+  }
+
+  .gt-card__body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--gt-space-md);
+    padding: var(--gt-space-sm) var(--gt-space-lg) var(--gt-space-lg);
+  }
+
+  &__services {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gt-space-sm);
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  // The mark, the name and the state on one line; the note about sending wraps under them.
+  &__service {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gt-space-xs) var(--gt-space-sm);
+    font-size: var(--gt-text-body);
+  }
+
+  &__name {
+    color: var(--gt-text-primary);
+    font-weight: 600;
+  }
+
+  &__status {
+    color: var(--gt-text-secondary);
+
+    &--broken {
+      color: var(--gt-warning-text);
+    }
+  }
+
+  &__quiet {
+    flex-basis: 100%;
+    color: var(--gt-text-tertiary);
+    font-size: var(--gt-text-caption);
+  }
+}
+
+@media (max-width: 768px) {
+  .chat-card {
+    .gt-card__header {
+      padding: var(--gt-space-md) var(--gt-space-md) var(--gt-space-sm);
+    }
+
+    .gt-card__body {
+      padding: var(--gt-space-sm) var(--gt-space-md) var(--gt-space-md);
+    }
+  }
+}
+
+// The settings dialog. A service's panel holds the reminders, then the test message beside the
+// channel's link, then disconnecting on its own under a hairline.
+.chat-settings {
+  &__title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gt-space-xs);
+  }
+
+  &__panel {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--gt-space-md);
+
+    // Takes focus only from code, when the control that had it is gone.
+    &:focus {
+      outline: none;
+    }
+  }
+
+  &__text {
+    margin: 0;
+    color: var(--gt-text-secondary);
+    font-size: var(--gt-text-body);
+  }
+
+  &__quiet {
+    margin: 0;
+    color: var(--gt-text-tertiary);
+    font-size: var(--gt-text-caption);
+  }
+
+  &__toggles {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gt-space-sm);
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gt-space-sm);
+  }
+
+  &__disconnect {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--gt-space-sm);
+    width: 100%;
+    padding-top: var(--gt-space-md);
+    border-top: 1px solid var(--gt-border);
+  }
+}
