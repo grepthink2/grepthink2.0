@@ -80,6 +80,28 @@ export default function ProviderPanel({
   const [disconnecting, setDisconnecting] = useState(false);
   const [disconnectError, setDisconnectError] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const disconnectRef = useRef<HTMLButtonElement>(null);
+  /** Set by the question's Cancel: focus goes back to Disconnect once that is shown again. */
+  const cancelled = useRef(false);
+
+  const broken = connection.connected && connection.state === 'broken';
+  const active = connection.connected && !broken;
+  const view = active ? 'active' : broken ? 'broken' : 'none';
+
+  useEffect(() => {
+    if (confirming || !cancelled.current) return;
+    cancelled.current = false;
+    disconnectRef.current?.focus();
+  }, [confirming]);
+
+  // The panel changed to another state and took the focused control with it (the test button of a
+  // connection that turned out broken, the answer to Disconnect): keep focus inside the dialog.
+  const shown = useRef(view);
+  useEffect(() => {
+    if (shown.current === view) return;
+    shown.current = view;
+    if (!document.activeElement || document.activeElement === document.body) panelRef.current?.focus();
+  }, [view]);
 
   const flip = async (key: ChatToggle, on: boolean) => {
     // Shown at once. Each save names one toggle, so a failure puts back only its own.
@@ -123,12 +145,8 @@ export default function ProviderPanel({
     setConfirming(false);
     setConnectError(null);
     onChange((c) => ({ ...c, connected: false, state: null, channel_url: null, connected_at: null }));
-    // The button that had focus goes with the question: keep focus inside the dialog.
-    panelRef.current?.focus();
   };
 
-  const broken = connection.connected && connection.state === 'broken';
-  const active = connection.connected && !broken;
   const connect = <ConnectButton projectId={projectId} provider={provider} onFailed={setConnectError} />;
 
   return (
@@ -192,12 +210,13 @@ export default function ProviderPanel({
               busy={disconnecting}
               onConfirm={() => void disconnect()}
               onCancel={() => {
+                cancelled.current = true;
                 setConfirming(false);
                 setDisconnectError(null);
               }}
             />
           ) : (
-            <Button variant="danger-ghost" size="sm" onClick={() => setConfirming(true)}>
+            <Button variant="danger-ghost" size="sm" ref={disconnectRef} onClick={() => setConfirming(true)}>
               Disconnect
             </Button>
           )}

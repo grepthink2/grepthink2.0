@@ -353,10 +353,11 @@ def plan_due(client, now: datetime, *, stop_at: float | None = None) -> Planned:
     class was planned.
 
     Round trips: the connections (paged), their classes, then per active class its five reads
-    and its teams' sprints, one insert for everything, and an update per service and
-    hundred keys. A second service adds no read to a class. The classes are taken in turn (``_in_turn``). Nothing is read once the clock (``outbox._monotonic``) has
-    passed ``stop_at``, and no class is started after it: what was found by then is still queued,
-    and the run answers that it did not finish.
+    and its teams' sprints, one insert for everything, and an update per service and hundred keys.
+    A second service adds no read to a class. The classes are taken in turn (``_in_turn``).
+    Nothing is read once the clock (``outbox._monotonic``) has passed ``stop_at``, and no class is
+    started after it: what was found by then is still queued, and the run answers that it did not
+    finish.
     """
     if stop_at is not None and outbox._monotonic() >= stop_at:
         return Planned(finished=False)

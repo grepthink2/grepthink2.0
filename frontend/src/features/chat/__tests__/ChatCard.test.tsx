@@ -375,6 +375,24 @@ describe('ProviderPanel — connected', () => {
     expect(within(dialog).getByRole('tab', { name: 'Slack' })).toHaveAttribute('aria-selected', 'true');
     expect(within(dialog).getByRole('button', { name: 'Connect Slack' })).toBeInTheDocument();
     expect(line('Slack')).toHaveTextContent('Needs reconnecting');
+    expect(within(dialog).getByRole('tabpanel', { name: 'Slack' })).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('keeps the dialog and what it shows when the connections cannot be read again', async () => {
+    chatApi.sendChatTest.mockRejectedValue(failure(409, BROKEN_TEXT));
+    const { user, dialog } = await manage(CONNECTED);
+    chatApi.getChatConnections.mockRejectedValue(failure(500, 'Internal server error'));
+
+    await user.click(within(dialog).getByRole('button', { name: 'Send a test message' }));
+
+    expect(await screen.findByText("Couldn't refresh chat reminders. Try again.")).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBe(dialog); // the same one, never closed and opened again
+    expect(within(dialog).getAllByRole('switch')).toHaveLength(5);
+    expect(screen.queryByText("Couldn't load chat reminders.")).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(line('Discord')).toHaveTextContent('4 of 5 reminders are on.');
   });
 });
 
@@ -414,15 +432,16 @@ describe.each([
     return { ...utils, question: within(utils.dialog).getByRole('group', QUESTION) };
   }
 
-  it('asks in a row, with no second dialog, and does nothing on Cancel', async () => {
+  it.each(['Cancel', 'Esc'])('asks in a row, with no second dialog, and does nothing on %s', async (way) => {
     const { user, dialog, question } = await ask();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 
-    await user.click(within(question).getByRole('button', { name: 'Cancel' }));
+    if (way === 'Esc') await user.keyboard('{Escape}');
+    else await user.click(within(question).getByRole('button', { name: 'Cancel' }));
 
     expect(within(dialog).queryByRole('group', QUESTION)).not.toBeInTheDocument();
     expect(chatApi.disconnectChat).not.toHaveBeenCalled();
-    expect(within(dialog).getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Disconnect' })).toHaveFocus();
   });
 
   it('forgets the question when the dialog is closed and opened again', async () => {
@@ -468,7 +487,21 @@ describe.each([
 });
 
 describe('ChatCard — another team', () => {
-  it('reads the new team, closes the dialog and drops the old answer', async () => {
+  it("keeps the new team's answer when the old team's comes after it", async () => {
+    let late: (value: { connections: ApiChatConnection[] }) => void = () => {};
+    chatApi.getChatConnections.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    const { rerender } = render(<ChatCard projectId="p1" />);
+    answers({ ...NOT_CONNECTED, project_id: 'p2' });
+
+    rerender(<ChatCard projectId="p2" />);
+    expect(await screen.findByText('Not connected')).toBeInTheDocument();
+
+    await act(async () => late({ connections: [CONNECTED] }));
+    expect(screen.getByText('Not connected')).toBeInTheDocument();
+    expect(screen.queryByText('4 of 5 reminders are on.')).not.toBeInTheDocument();
+  });
+
+  it("reads the new team, closes the dialog, and leaves it alone when the old team's save fails late", async () => {
     let fail: (reason: unknown) => void = () => {};
     chatApi.updateChatToggles.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
     const { user, rerender } = await manage(CONNECTED);

@@ -1,6 +1,6 @@
 # Team chat: one core, Discord and Slack as providers
 
-Date: 2026-12-27. Status: proposed, for the maintainer to read.
+Date: 2026-12-27. Status: agreed 2026-12-27.
 
 Builds on `2026-12-10-discord-integration-design.md`, which stays the record of the reminder rules
 (the windows, the claim, "a post is true when sent", what a person typed). This spec changes where
@@ -50,9 +50,10 @@ Ports and adapters, with the provider chosen from a registry by its stored name.
   and a name in it that is not a provider is logged once at start and ignored. It replaces
   `DISCORD_REMINDERS`, and `CHAT_STATE_SECRET` replaces `DISCORD_STATE_SECRET`; the old names are
   removed from every environment, not read as fallbacks.
-- `providers.get(name)` and `providers.configured()` are the only way the core reaches one. Adding a
-  third service is a new provider file, its settings, its name in the tables' `provider` check, a
-  logo and a callback route. No rule is copied.
+- The registry's functions are the only way the core reaches one: `providers.get(name)`,
+  `configured()`, `sending(name)` (named in `CHAT_REMINDERS`), `posting()` (configured and named) and
+  `redact(text)` (every service's secrets taken out). Adding a third service is a new provider file, its
+  settings, its name in the tables' `provider` check, a logo and a callback route. No rule is copied.
 - Escaping what a person typed is the provider's, since it depends on the markup, but the core's
   tests run one shared set of hostile titles through every provider's `render` and assert that none
   can ping, link or break the line.

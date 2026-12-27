@@ -17,8 +17,9 @@ interface Returned {
 
 /**
  * `/app/<service>/callback`: where a chat service returns the browser after its install screen; the
- * route says which. It hands the `code` and `state` to the API, which names the team it connected, and goes to that team's page.
- * A person who cancelled, a reloaded page or a refusal gets one line and a link back.
+ * route says which. It hands the `code` and `state` to the API, which names the team it connected, and
+ * goes to that team's page. A person who cancelled, a reloaded page or a refusal gets one line and a
+ * link back.
  *
  * The address is read once and its query is then taken out of it, so the code and the state do not
  * stay in the address bar or in the history, and a reload sends nothing. The request is made once

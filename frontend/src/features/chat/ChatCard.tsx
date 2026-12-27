@@ -12,6 +12,7 @@ import { PROVIDERS, firstTab, knownConnections, remindersSummary } from './chatM
 import './Chat.scss';
 
 const TITLE = 'Chat reminders';
+const REFRESH_FAILED = "Couldn't refresh chat reminders. Try again.";
 
 type Load =
   | { status: 'loading' }
@@ -61,6 +62,12 @@ export default function ChatCard({ projectId }: { projectId: string }) {
     setOpen(false);
   }
 
+  // Whether there is something to keep when a later read fails.
+  const ready = useRef(false);
+  useEffect(() => {
+    ready.current = load.status === 'ready';
+  }, [load.status]);
+
   // Only the newest read may commit, so a slow answer for the previous team is dropped.
   const readSeq = useRef(0);
   useEffect(() => {
@@ -73,9 +80,11 @@ export default function ChatCard({ projectId }: { projectId: string }) {
       .catch((err: unknown) => {
         if (seq !== readSeq.current) return;
         const gone = err instanceof ApiError && (err.status === 404 || err.status === 403);
-        setLoad({ status: gone ? 'hidden' : 'error' });
+        // Read again and not answered: what is on the page stays, the open dialog with it.
+        if (!gone && ready.current) push('error', REFRESH_FAILED);
+        else setLoad({ status: gone ? 'hidden' : 'error' });
       });
-  }, [projectId, attempt]);
+  }, [projectId, attempt, push]);
 
   if (load.status === 'loading' || load.status === 'hidden') return null;
 
