@@ -1,8 +1,8 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cssRules } from '@/test/cssRules';
-import ScrollBar from '../components/ScrollBar';
-import { stubMedia } from './stubMedia';
+import ScrollBar from '../ScrollBar';
+import { stubMedia } from '@features/landing/__tests__/stubMedia';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 const FRAME = 16; // the fake clock's
@@ -64,7 +64,7 @@ const scrollAt = (speed: number, count: number) => {
 
 function renderBar() {
   const view = render(<ScrollBar />);
-  const bar = view.container.querySelector<HTMLElement>('.landing-scrollbar')!;
+  const bar = view.container.querySelector<HTMLElement>('.page-scrollbar')!;
   const read = (name: string) => Number(bar.style.getPropertyValue(`--gt-bar-${name}`));
   return { ...view, bar, shape: () => ({ y: read('y'), length: read('length'), thick: read('thick'), speed: read('speed') }) };
 }
@@ -247,57 +247,10 @@ describe('the pointer', () => {
 });
 
 describe("the browser's own bar", () => {
-  it('is invisible and keeps its room while this one is there', () => {
-    const { unmount } = renderBar();
-    expect(html).toHaveClass('landing-own-scrollbar');
-    expect(html.style.getPropertyValue('--gt-bar-room')).toBe('15px');
-    unmount();
-    expect(html).not.toHaveClass('landing-own-scrollbar');
-    expect(html.style.getPropertyValue('--gt-bar-room')).toBe('');
-  });
-
-  it('takes no room where it overlays the page', () => {
-    layout.room = 0;
-    renderBar();
-    expect(html.style.getPropertyValue('--gt-bar-room')).toBe('0px');
-    expect(html).toHaveClass('landing-own-scrollbar--overlaid');
-    const [gone] = cssRules('html.landing-own-scrollbar--overlaid::-webkit-scrollbar', 'screen and (forced-colors: none)');
-    expect(gone.getPropertyValue('display')).toBe('none');
-  });
-
-  it('keeps the room of a bar that takes some, and has the browser make its bar again each way', () => {
-    // Safari reads the rules for the page's bar only when it makes one.
-    const seen: string[] = [];
-    const height = vi.spyOn(html, 'offsetHeight', 'get').mockImplementation(() => {
-      seen.push(`${html.style.overflow}|${html.classList.contains('landing-own-scrollbar')}`);
-      return 0;
-    });
-    const { unmount } = renderBar();
-    expect(html).not.toHaveClass('landing-own-scrollbar--overlaid');
-    expect(seen).toEqual(['hidden|true']);
-    expect(html.style.overflow).toBe('');
-    unmount();
-    expect(seen).toEqual(['hidden|true', 'hidden|false']);
-    expect(html.style.overflow).toBe('');
-    expect(html.className).toBe('');
-    height.mockRestore();
-  });
-
-  it('is hidden on a screen only, and one way for each browser', () => {
-    renderBar();
-    const [bar] = cssRules('html.landing-own-scrollbar::-webkit-scrollbar', 'screen and (forced-colors: none)');
-    expect(bar.getPropertyValue('width')).toBe('var(--gt-bar-room)');
-    const css = Array.from(document.querySelectorAll('style'), (el) => el.textContent).join('\n');
-    expect(css).toMatch(/@supports not selector\(::-webkit-scrollbar\)\s*{\s*html\.landing-own-scrollbar\s*{\s*scrollbar-color: transparent transparent/);
-    // The property is inherited, so the body hands every other scroller, a dialog's among them, its own bar back.
-    expect(css).toMatch(/html\.landing-own-scrollbar body\s*{\s*scrollbar-color: auto/);
-    expect(css.match(/scrollbar-color/g)).toHaveLength(2);
-  });
-
   it('comes back in print and in forced colours, where this one is not drawn', () => {
     renderBar();
-    expect(cssRules('.landing-scrollbar', 'print')[0].getPropertyValue('display')).toBe('none');
-    expect(cssRules('.landing-scrollbar', 'forced-colors: active')[0].getPropertyValue('display')).toBe('none');
+    expect(cssRules('.page-scrollbar', 'print')[0].getPropertyValue('display')).toBe('none');
+    expect(cssRules('.page-scrollbar', 'forced-colors: active')[0].getPropertyValue('display')).toBe('none');
   });
 });
 
@@ -326,17 +279,17 @@ describe('what it leaves behind', () => {
 describe('its drawing', () => {
   it('has a point at the end that leads, drawn under the green', () => {
     renderBar();
-    const [head] = cssRules('.landing-scrollbar__head');
+    const [head] = cssRules('.page-scrollbar__head');
     expect(head.getPropertyValue('transform')).toContain('--gt-bar-length');
     expect(head.getPropertyValue('z-index')).toBe('-1');
-    expect(cssRules('.landing-scrollbar[data-direction=up] .landing-scrollbar__head')[0].getPropertyValue('transform')).toBe('none');
+    expect(cssRules('.page-scrollbar[data-direction=up] .page-scrollbar__head')[0].getPropertyValue('transform')).toBe('none');
   });
 
   it('moves by transform alone, with no easing of its own', () => {
     renderBar();
     for (const part of ['__thumb', '__thumb::before', '__thumb::after', '__body', '__head']) {
       const all = (property: string) =>
-        cssRules(`.landing-scrollbar${part}`)
+        cssRules(`.page-scrollbar${part}`)
           .map((rule) => rule.getPropertyValue(property))
           .join('');
       expect(all('transform'), part).toContain('--gt-bar-');
@@ -349,8 +302,8 @@ describe('its drawing', () => {
 });
 
 describe('its slug', () => {
-  const out = '.landing-scrollbar[data-direction=down] .landing-slug-end--bottom .landing-slug';
-  const outUp = '.landing-scrollbar[data-direction=up] .landing-slug-end--top .landing-slug';
+  const out = '.page-scrollbar[data-direction=down] .page-slug-end--bottom .page-slug';
+  const outUp = '.page-scrollbar[data-direction=up] .page-slug-end--top .page-slug';
   const value = (selector: string, property: string, condition?: string) =>
     cssRules(selector, condition)
       .map((rule) => rule.getPropertyValue(property))
@@ -358,22 +311,22 @@ describe('its slug', () => {
 
   it('has a head with two eye stalks at each end of the bar', () => {
     const { bar } = renderBar();
-    const ends = bar.querySelectorAll('.landing-scrollbar__head > .landing-slug-end');
+    const ends = bar.querySelectorAll('.page-scrollbar__head > .page-slug-end');
     expect(Array.from(ends, (end) => end.className)).toEqual([
-      'landing-slug-end landing-slug-end--top',
-      'landing-slug-end landing-slug-end--bottom',
+      'page-slug-end page-slug-end--top',
+      'page-slug-end page-slug-end--bottom',
     ]);
     for (const end of ends) {
-      expect(end.querySelectorAll('.landing-slug__head')).toHaveLength(1);
-      expect(end.querySelectorAll('.landing-slug__stalk')).toHaveLength(2);
-      expect(end.querySelectorAll('.landing-slug__stalk > .landing-slug__stem + .landing-slug__eye')).toHaveLength(2);
+      expect(end.querySelectorAll('.page-slug__head')).toHaveLength(1);
+      expect(end.querySelectorAll('.page-slug__stalk')).toHaveLength(2);
+      expect(end.querySelectorAll('.page-slug__stalk > .page-slug__stem + .page-slug__eye')).toHaveLength(2);
     }
   });
 
   it('lets out only the head at the end that leads, after the other has gone in', () => {
     renderBar();
-    expect(value('.landing-slug', '--gt-slug-gate')).toBe('0');
-    expect(value('.landing-slug', 'transition')).toBe('--gt-slug-gate var(--gt-dur-fast) var(--gt-ease-leave)');
+    expect(value('.page-slug', '--gt-slug-gate')).toBe('0');
+    expect(value('.page-slug', 'transition')).toBe('--gt-slug-gate var(--gt-dur-fast) var(--gt-ease-leave)');
     for (const selector of [out, outUp]) {
       expect(value(selector, '--gt-slug-gate'), selector).toBe('1');
       expect(value(selector, 'transition'), selector).toBe(
@@ -381,57 +334,57 @@ describe('its slug', () => {
       );
     }
     // Each stays with its own end of the bar, whichever end the head's point is at.
-    expect(value('.landing-scrollbar[data-direction=down] .landing-slug-end--top', 'transform')).toContain('--gt-bar-length) * -1px');
-    expect(value('.landing-scrollbar[data-direction=up] .landing-slug-end--bottom', 'transform')).toContain('--gt-bar-length) * 1px');
+    expect(value('.page-scrollbar[data-direction=down] .page-slug-end--top', 'transform')).toContain('--gt-bar-length) * -1px');
+    expect(value('.page-scrollbar[data-direction=up] .page-slug-end--bottom', 'transform')).toContain('--gt-bar-length) * 1px');
   });
 
   it('comes out with the speed, and no further than the gate and the pointer allow', () => {
     renderBar();
-    const head = value('.landing-slug', '--head-out');
+    const head = value('.page-slug', '--head-out');
     expect(head).toContain('var(--gt-bar-speed) * 20');
     expect(head).toContain('var(--gt-slug-floor)');
     expect(head).toMatch(/^min\(.*var\(--gt-slug-gate\)\)$/);
-    expect(value('.landing-slug', '--stalk-out')).toContain('(var(--gt-bar-speed) - 0.02) * 12.5');
-    expect(value('.landing-slug__lead', 'transform')).toBe('translateY(calc(var(--head-out) * 10.5px))');
+    expect(value('.page-slug', '--stalk-out')).toContain('(var(--gt-bar-speed) - 0.02) * 12.5');
+    expect(value('.page-slug__lead', 'transform')).toBe('translateY(calc(var(--head-out) * 10.5px))');
     // Not drawn while it is tucked under the bar.
-    expect(value('.landing-slug__head', 'opacity')).toBe('clamp(0, var(--head-out) * 6, 1)');
+    expect(value('.page-slug__head', 'opacity')).toBe('clamp(0, var(--head-out) * 6, 1)');
   });
 
   it('is gold, outlined and stalked in the blue of the mark', () => {
     renderBar();
-    expect(value('.landing-slug__head', 'background')).toBe('var(--gt-gold)');
-    expect(value('.landing-slug__head', 'box-shadow')).toContain('var(--gt-ucsc-blue)');
-    expect(value('.landing-slug__stem', 'background')).toBe('var(--gt-ucsc-blue)');
-    expect(value('.landing-slug__stem', 'box-shadow')).toContain('var(--gt-gold)');
+    expect(value('.page-slug__head', 'background')).toBe('var(--gt-gold)');
+    expect(value('.page-slug__head', 'box-shadow')).toContain('var(--gt-ucsc-blue)');
+    expect(value('.page-slug__stem', 'background')).toBe('var(--gt-ucsc-blue)');
+    expect(value('.page-slug__stem', 'box-shadow')).toContain('var(--gt-gold)');
   });
 
   it('holds its head part of the way out under the pointer, and all of it while held', () => {
     renderBar();
-    expect(value('.landing-scrollbar__thumb', '--gt-slug-floor')).toBe('0');
-    expect(value('.landing-scrollbar__thumb:hover', '--gt-slug-floor')).toBe('0.45');
-    expect(value('.landing-scrollbar[data-held] .landing-scrollbar__thumb', '--gt-slug-floor')).toBe('1');
+    expect(value('.page-scrollbar__thumb', '--gt-slug-floor')).toBe('0');
+    expect(value('.page-scrollbar__thumb:hover', '--gt-slug-floor')).toBe('0.45');
+    expect(value('.page-scrollbar[data-held] .page-scrollbar__thumb', '--gt-slug-floor')).toBe('1');
   });
 
   it('shows a track only under the pointer or while held', () => {
     renderBar();
-    expect(value('.landing-scrollbar::before', 'opacity')).toBe('0');
-    expect(value('.landing-scrollbar:hover::before', 'opacity')).toBe('0.16');
-    expect(value('.landing-scrollbar[data-held]::before', 'opacity')).toBe('0.16');
+    expect(value('.page-scrollbar::before', 'opacity')).toBe('0');
+    expect(value('.page-scrollbar:hover::before', 'opacity')).toBe('0.16');
+    expect(value('.page-scrollbar[data-held]::before', 'opacity')).toBe('0.16');
   });
 
   it('sways with how far the bar has gone, never with time', () => {
     renderBar();
-    expect(value('.landing-slug', '--sway')).toBe('calc(var(--gt-bar-y) * 0.3)');
+    expect(value('.page-slug', '--sway')).toBe('calc(var(--gt-bar-y) * 0.3)');
     for (const part of ['', '-end', '__lead', '__head', '__stalk', '__stem', '__eye']) {
-      expect(value(`.landing-slug${part}`, 'animation'), part).toBe('');
+      expect(value(`.page-slug${part}`, 'animation'), part).toBe('');
     }
   });
 
   it('only fades in, under the pointer or a drag, with reduced motion', () => {
     renderBar();
-    expect(value('.landing-scrollbar .landing-slug-end .landing-slug', 'transition', REDUCED)).toBe('none');
-    expect(value('.landing-slug-end', 'opacity', REDUCED)).toBe('0');
-    expect(value('.landing-scrollbar__thumb:hover .landing-slug-end', 'opacity', REDUCED)).toBe('1');
-    expect(value('.landing-scrollbar[data-held] .landing-slug-end', 'opacity', REDUCED)).toBe('1');
+    expect(value('.page-scrollbar .page-slug-end .page-slug', 'transition', REDUCED)).toBe('none');
+    expect(value('.page-slug-end', 'opacity', REDUCED)).toBe('0');
+    expect(value('.page-scrollbar__thumb:hover .page-slug-end', 'opacity', REDUCED)).toBe('1');
+    expect(value('.page-scrollbar[data-held] .page-slug-end', 'opacity', REDUCED)).toBe('1');
   });
 });

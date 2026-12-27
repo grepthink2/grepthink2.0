@@ -9,13 +9,9 @@ import {
   scrollMaxOf,
   stepSpring,
   type PageHeights,
-} from '../scroll/barShape';
-import { useMediaQuery } from '../scroll/useMediaQuery';
+} from './barShape';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import './ScrollBar.scss';
-
-/** On `<html>` while this bar is there (ScrollBar.scss). */
-const STAND_IN = 'landing-own-scrollbar';
-const ROOM = '--gt-bar-room';
 
 /** A frame's length in seconds, for the first one after a rest, which has none before it to count from. */
 const ONE_FRAME = 1 / 60;
@@ -23,36 +19,6 @@ const ONE_FRAME = 1 / 60;
 /** How long the track is held before it pages again, and then between pages, in ms. */
 const REPEAT_AFTER = 400;
 const REPEAT_EVERY = 100;
-
-/** On `<html>` as well, where the browser's bar overlays the page and so takes no room. */
-const OVERLAID = 'landing-own-scrollbar--overlaid';
-
-/**
- * Has the browser make the page's scrollbar again. WebKit reads a scroller's `::-webkit-scrollbar` rules when it
- * makes the bar and not when they change, so a class added later hides nothing in Safari until then. Nothing is
- * painted in between.
- */
-function remakeBrowserBar(html: HTMLElement) {
-  const { overflow } = html.style;
-  html.style.overflow = 'hidden';
-  void html.offsetHeight;
-  html.style.overflow = overflow;
-}
-
-/** Makes the browser's own bar invisible and keeps the room it was taking, which is none for one that overlays the page. */
-function hideBrowserBar() {
-  const html = document.documentElement;
-  const room = window.innerWidth - html.clientWidth;
-  html.style.setProperty(ROOM, `${room}px`);
-  html.classList.add(STAND_IN);
-  html.classList.toggle(OVERLAID, room === 0);
-  remakeBrowserBar(html);
-  return () => {
-    html.classList.remove(STAND_IN, OVERLAID);
-    html.style.removeProperty(ROOM);
-    remakeBrowserBar(html);
-  };
-}
 
 /**
  * Draws the bar from the page's scrolling, and scrolls the page from the bar. Each scroll starts one frame loop,
@@ -174,17 +140,17 @@ function drive(bar: HTMLElement, still: boolean) {
 /** A banana slug's head and its two eye stalks, tucked under one end of the bar until that end leads. */
 function SlugHead({ end }: { end: 'top' | 'bottom' }) {
   return (
-    <span className={`landing-slug-end landing-slug-end--${end}`}>
-      <span className="landing-slug">
-        <span className="landing-slug__lead">
-          <span className="landing-slug__head" />
-          <span className="landing-slug__stalk">
-            <i className="landing-slug__stem" />
-            <i className="landing-slug__eye" />
+    <span className={`page-slug-end page-slug-end--${end}`}>
+      <span className="page-slug">
+        <span className="page-slug__lead">
+          <span className="page-slug__head" />
+          <span className="page-slug__stalk">
+            <i className="page-slug__stem" />
+            <i className="page-slug__eye" />
           </span>
-          <span className="landing-slug__stalk landing-slug__stalk--r">
-            <i className="landing-slug__stem" />
-            <i className="landing-slug__eye" />
+          <span className="page-slug__stalk page-slug__stalk--r">
+            <i className="page-slug__stem" />
+            <i className="page-slug__eye" />
           </span>
         </span>
       </span>
@@ -198,21 +164,20 @@ function SlugHead({ end }: { end: 'top' | 'bottom' }) {
  * and keyboard scrolling stay the browser's, so it takes no focus and is hidden from assistive technology.
  *
  * On its root, for what is drawn on it: `--gt-bar-speed` (0 to 1), `data-direction` (`down` or `up`, the last
- * way it went) and `data-held` while it is dragged. `.landing-scrollbar__head` is at the end that leads, and
+ * way it went) and `data-held` while it is dragged. `.page-scrollbar__head` is at the end that leads, and
  * holds a slug's head for each end of the bar: the one at the leading end comes out as the bar moves.
  */
 export default function ScrollBar() {
   const root = useRef<HTMLDivElement>(null);
   const still = useMediaQuery('(prefers-reduced-motion: reduce)');
 
-  useLayoutEffect(hideBrowserBar, []);
   useLayoutEffect(() => (root.current ? drive(root.current, still) : undefined), [still]);
 
   return (
-    <div ref={root} className="landing-scrollbar" data-direction="down" aria-hidden="true">
-      <div className="landing-scrollbar__thumb">
-        <span className="landing-scrollbar__body" />
-        <span className="landing-scrollbar__head">
+    <div ref={root} className="page-scrollbar" data-direction="down" aria-hidden="true">
+      <div className="page-scrollbar__thumb">
+        <span className="page-scrollbar__body" />
+        <span className="page-scrollbar__head">
           <SlugHead end="top" />
           <SlugHead end="bottom" />
         </span>

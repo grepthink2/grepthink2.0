@@ -3,6 +3,7 @@ import { Suspense, lazy } from 'react';
 import './App.scss';
 
 import ScrollToTop from '@/lib/ScrollToTop';
+import { PageScrollBar } from '@features/scrollbar/PageScrollBar';
 import LandingPage from '@features/landing/LandingPage';
 import AppView from '@/features/app/AppView';
 import { ProtectedRoute } from '@/features/auth/components/ProtectedRoute';
@@ -84,6 +85,7 @@ function App() {
     <ErrorBoundary>
       <Router>
         <ScrollToTop />
+        <PageScrollBar />
         <Routes>
           {/* Public routes */}
           <Route path="/" element={<LandingPage />} />

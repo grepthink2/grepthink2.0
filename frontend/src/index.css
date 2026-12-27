@@ -94,6 +94,26 @@ button {
   animation-timing-function: ease;
 }
 
+/* Every scroller inside a page: thin, in the theme's colours. It has no specificity, so a class that hides its
+   bar outranks it. No `::-webkit-scrollbar` for older Safari: it would make a Mac's overlay bars take room. */
+@media screen and (forced-colors: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--gt-border-control) transparent;
+  }
+}
+
+/* The page's own scroller, where features/scrollbar draws its bar: the browser's takes no room, so the page is
+   one width whether it is long, short or behind a dialog. The windows are OWN_BAR's in PageScrollBar.tsx. */
+@media screen and (min-width: 768px) and (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  html:not(.browser-bar) {
+    scrollbar-width: none;
+  }
+  html:not(.browser-bar)::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Reduced-motion kill switch for CSS animations/transitions. JS-timed UI delays
    (modal close timers) are per-component concerns — see plan part 2. */
 @media (prefers-reduced-motion: reduce) {
