@@ -50,6 +50,8 @@ export const NewConversationSearch: React.FC = () => {
         }
       } catch (err) {
         if (!cancelled) {
+          // Not the last search's people: Enter would write to one of them.
+          setContacts([]);
           setError((err as Error).message);
           setLoading(false);
         }
