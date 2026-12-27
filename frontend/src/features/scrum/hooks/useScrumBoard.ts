@@ -103,9 +103,9 @@ export function useScrumBoard(
   /** The sprint the newest load asked for (null: the server's pick), which may not be on screen yet. */
   const requestedSprint = useRef<string | null>(null);
   /**
-   * The burnup unit asked for; null = the server's default (points when every task in the sprint has
-   * them, else hours). A ref like `sprintRef`, not state: `load` reads it, and a `load` that changed
-   * with it would rerun the mount effect below.
+   * The burnup unit asked for; null = the server's default (hours on a project that counts hours;
+   * otherwise points when every task in the sprint has them, else hours). A ref like `sprintRef`, not
+   * state: `load` reads it, and a `load` that changed with it would rerun the mount effect below.
    */
   const unitRef = useRef<ApiScrumBurnupUnit | null>(null);
 
@@ -116,11 +116,21 @@ export function useScrumBoard(
       if (!projectId) return Promise.resolve();
       const seq = ++requestSeq.current;
       requestedSprint.current = sprintId;
+      const unit = unitRef.current;
+      const fetchBoard = (named: ApiScrumBurnupUnit | null) =>
+        api.getScrumBoard(projectId, sprintId ?? undefined, named ?? undefined);
       // A promise chain, as classContext's loader: state changes only in its
       // callbacks, which react-hooks/set-state-in-effect accepts for the mount
       // effect below (it does not for an async function's catch/finally).
-      return api
-        .getScrumBoard(projectId, sprintId ?? undefined, unitRef.current ?? undefined)
+      return fetchBoard(unit)
+        .catch((err: unknown) => {
+          // The sprint can no longer draw points (a teammate has just added a task without them):
+          // the board opens in its default unit instead of failing, and later reloads ask for that.
+          // A newer request may have picked a unit since; that choice stays.
+          if (unit !== 'points' || !(err instanceof ApiError) || err.status !== 422) throw err;
+          if (seq === requestSeq.current) unitRef.current = null;
+          return fetchBoard(null);
+        })
         .then((next) => {
           if (seq < committedSeq.current) return; // a newer load already won
           committedSeq.current = seq;
@@ -189,8 +199,7 @@ export function useScrumBoard(
 
   const selectSprint = useCallback(
     (sprintId: string) => {
-      // Each sprint opens in its own default unit (points when every one of its tasks has them), not
-      // in the one picked for the last sprint.
+      // Each sprint opens in its own default unit, not in the one picked for the last sprint.
       unitRef.current = null;
       setLoading(true); // a sprint switch shows the spinner; background refreshes don't
       return load(sprintId);
@@ -200,14 +209,16 @@ export function useScrumBoard(
 
   /**
    * Redraw the burnup in `unit`: the shown sprint reloads as on a sprint switch, skeleton included.
-   * Points goes as the server's default, not by name. It is the default whenever the sprint can draw
-   * it, which is the only time the board offers it, and a named unit the sprint can no longer draw
-   * (a teammate has just added a task without points) would fail the whole load with a 422. Hours can
-   * always be drawn.
+   * Background reloads keep the unit; another sprint opens in its own default. Points goes by name
+   * only on a project that counts hours, where the server's default is hours. On a project that counts
+   * points it is the default whenever the sprint can draw it, which is the only time the board offers
+   * it, so no unit is sent. The server answers 422 to points the sprint can no longer draw, and `load`
+   * then falls back to the default. Hours can always be drawn.
    */
   const setBurnupUnit = useCallback(
     (unit: ApiScrumBurnupUnit) => {
-      unitRef.current = unit === 'hours' ? 'hours' : null;
+      const countsHours = boardRef.current?.project.progress_unit === 'hours';
+      unitRef.current = unit === 'hours' || countsHours ? unit : null;
       setLoading(true);
       return load(sprintRef.current);
     },
