@@ -27,6 +27,15 @@ describe('Badge', () => {
     expect(screen.getByText('Merged')).not.toHaveClass('gt-badge--success');
   });
 
+  it.each([
+    ['form.draft', 'info', 'Draft'],
+    ['form.published', 'success', 'Published'],
+    ['form.changed', 'warning', 'Published, with changes'],
+  ] as const)('%s is %s, "%s"', (status, tone, label) => {
+    render(<Badge status={status} />);
+    expect(screen.getByText(label)).toHaveClass(`gt-badge--${tone}`);
+  });
+
   it('every status tone has its colours in the stylesheet', () => {
     render(<Badge status="live" />);
     for (const [tone] of Object.values(BADGE_STATUS)) {
