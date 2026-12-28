@@ -1,0 +1,1515 @@
+{
+  "about": "One class (CSE 115B, Winter 2027, UC Santa Cruz) with a team for the editor to borrow, the templates, the evidence sources and a case per situation. Every name is invented. Shapes are provisional (brief section 12). Pick a case with the demo bar.",
+  "class": {
+    "id": "c-1",
+    "name": "CSE 115B",
+    "term": "Winter 2027",
+    "institution": "UC Santa Cruz",
+    "teams": 12
+  },
+  "instructor": {
+    "user_id": "u-10",
+    "name": "Ines Navarro"
+  },
+  "limits": {
+    "blocks_max": 60,
+    "question_max": 200,
+    "markdown_max": 2000,
+    "options_min": 2,
+    "options_max": 12,
+    "option_max": 80,
+    "number_steps": [
+      1,
+      0.5,
+      0.1
+    ]
+  },
+  "markdown_allowed": [
+    "bold",
+    "italics",
+    "inline code",
+    "links (http and https)",
+    "paragraphs"
+  ],
+  "block_kinds": [
+    {
+      "kind": "section",
+      "label": "Section",
+      "about": "A heading that groups the blocks under it"
+    },
+    {
+      "kind": "short_answer",
+      "label": "Short answer",
+      "about": "One line of text"
+    },
+    {
+      "kind": "long_answer",
+      "label": "Long answer",
+      "about": "A paragraph or more"
+    },
+    {
+      "kind": "number",
+      "label": "Number",
+      "about": "A value in a range you set, such as a score or hours"
+    },
+    {
+      "kind": "choice",
+      "label": "Choice",
+      "about": "Pick one, or several, from your options"
+    },
+    {
+      "kind": "text",
+      "label": "Text",
+      "about": "Your own words, with nothing to answer"
+    },
+    {
+      "kind": "evidence",
+      "label": "From GrepThink",
+      "about": "What GrepThink already holds about the team"
+    }
+  ],
+  "asked": [
+    {
+      "value": "once",
+      "label": "Once"
+    },
+    {
+      "value": "each_member",
+      "label": "For each team member"
+    }
+  ],
+  "answered_by": [
+    {
+      "value": "meeting_ta",
+      "label": "Meeting TA"
+    },
+    {
+      "value": "review_ta",
+      "label": "Review TA"
+    },
+    {
+      "value": "instructor",
+      "label": "Instructor"
+    }
+  ],
+  "filled_in_by": [
+    {
+      "value": "each_student",
+      "label": "Each student"
+    },
+    {
+      "value": "team",
+      "label": "One per team"
+    }
+  ],
+  "preview_team": {
+    "project": {
+      "id": "p-1",
+      "name": "Tidepool",
+      "sponsor": "Kelp Labs"
+    },
+    "review_at": "2027-03-16T21:00:00Z",
+    "meeting_ta": {
+      "user_id": "u-20",
+      "name": "Priya Raman"
+    },
+    "review_ta": {
+      "user_id": "u-21",
+      "name": "Daniel Osei"
+    },
+    "members": [
+      {
+        "user_id": "u-1",
+        "name": "Rhea Castellanos",
+        "role": "product owner"
+      },
+      {
+        "user_id": "u-2",
+        "name": "Jonah Whitfield",
+        "role": "scrum master"
+      },
+      {
+        "user_id": "u-3",
+        "name": "Mei Okafor",
+        "role": "member"
+      },
+      {
+        "user_id": "u-4",
+        "name": "Tomas Lindqvist",
+        "role": "member"
+      }
+    ]
+  },
+  "other_teams": [
+    {
+      "id": "p-2",
+      "name": "Driftwood",
+      "members": 5
+    },
+    {
+      "id": "p-3",
+      "name": "Low Tide",
+      "members": 3
+    }
+  ],
+  "templates": {
+    "final_review": [
+      {
+        "id": "tpl-worksheet",
+        "from": "grepthink",
+        "title": "Final review worksheet",
+        "about": "Today's form: the five scores and the Review TA's worksheet",
+        "sections": 9,
+        "questions": 22
+      },
+      {
+        "id": "tpl-own-115a",
+        "from": "own",
+        "title": "Final review form",
+        "class": "CSE 115A · Fall 2026",
+        "sections": 9,
+        "questions": 24
+      },
+      {
+        "id": "tpl-blank",
+        "from": "blank",
+        "title": "Blank",
+        "sections": 0,
+        "questions": 0
+      }
+    ],
+    "assignment": [
+      {
+        "id": "tpl-checkin",
+        "from": "grepthink",
+        "title": "Sponsor check-in",
+        "about": "A weekly pulse on a sponsored project",
+        "sections": 1,
+        "questions": 6
+      },
+      {
+        "id": "tpl-retro",
+        "from": "grepthink",
+        "title": "Sprint retrospective",
+        "about": "What went well, what to improve, one action each",
+        "sections": 2,
+        "questions": 5
+      },
+      {
+        "id": "tpl-proposal",
+        "from": "grepthink",
+        "title": "Project proposal",
+        "about": "The problem, the users, the first release",
+        "sections": 3,
+        "questions": 8
+      },
+      {
+        "id": "tpl-own-midquarter",
+        "from": "own",
+        "title": "Mid-quarter check-in",
+        "class": "CSE 115A · Fall 2026",
+        "sections": 1,
+        "questions": 6
+      },
+      {
+        "id": "tpl-blank",
+        "from": "blank",
+        "title": "Blank",
+        "sections": 0,
+        "questions": 0
+      }
+    ]
+  },
+  "evidence_sources": {
+    "sprint_report": {
+      "label": "Sprint report",
+      "with_data": {
+        "state": "finalized",
+        "line": "Sprint 4 · finalized Mar 9",
+        "open": "Open the report"
+      },
+      "empty": {
+        "state": "none",
+        "line": "No sprint report yet"
+      }
+    },
+    "release_summary": {
+      "label": "Release summary",
+      "with_data": {
+        "state": "draft",
+        "line": "Draft · last edited Mar 11",
+        "open": "Open the summary"
+      },
+      "empty": {
+        "state": "none",
+        "line": "No release summary yet"
+      }
+    },
+    "test_report": {
+      "label": "Test plan and report",
+      "with_data": {
+        "state": "finalized",
+        "line": "Finalized Mar 10 · 14 of 16 tests passed",
+        "open": "Open the report"
+      },
+      "empty": {
+        "state": "none",
+        "line": "No test plan yet"
+      }
+    },
+    "burnup": {
+      "label": "Burnup",
+      "with_data": {
+        "state": "data",
+        "line": "Sprint 4 · 38 of 42 hours done",
+        "scope_hours": 42,
+        "done_by_day": [
+          0,
+          3,
+          7,
+          7,
+          12,
+          18,
+          21,
+          26,
+          31,
+          34,
+          38
+        ]
+      },
+      "empty": {
+        "state": "none",
+        "line": "No sprint has started"
+      }
+    },
+    "attendance": {
+      "label": "TA meeting attendance",
+      "with_data": {
+        "state": "data",
+        "line": "9 meetings",
+        "by_member": [
+          {
+            "user_id": "u-1",
+            "present": 9
+          },
+          {
+            "user_id": "u-2",
+            "present": 8
+          },
+          {
+            "user_id": "u-3",
+            "present": 9
+          },
+          {
+            "user_id": "u-4",
+            "present": 6
+          }
+        ]
+      },
+      "empty": {
+        "state": "none",
+        "line": "No meetings recorded"
+      }
+    },
+    "repositories": {
+      "label": "Repositories",
+      "with_data": {
+        "state": "data",
+        "line": "1 repository",
+        "repos": [
+          {
+            "url": "https://github.com/example/tidepool"
+          }
+        ]
+      },
+      "empty": {
+        "state": "none",
+        "line": "No repository linked"
+      }
+    }
+  },
+  "cases": {
+    "review_form_default": {
+      "about": "Just started from 'Final review worksheet': today's form exactly, untouched.",
+      "form": {
+        "id": "f-1",
+        "use": "final_review",
+        "title": "Final review form",
+        "class": "c-1",
+        "started_from": "tpl-worksheet",
+        "status": "draft",
+        "version": 0,
+        "has_unpublished_changes": false,
+        "answers": {
+          "teams_answered": 0,
+          "teams_total": 12
+        },
+        "blocks": [
+          {
+            "id": "s-scores",
+            "kind": "section",
+            "title": "Scores",
+            "intro_md": "1.0 to 5.0, in steps of 0.1."
+          },
+          {
+            "id": "b-product",
+            "kind": "number",
+            "question": "Product",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "each_member",
+            "answered_by": [
+              "meeting_ta"
+            ],
+            "min": 1.0,
+            "max": 5.0,
+            "step": 0.1,
+            "unit": ""
+          },
+          {
+            "id": "b-team",
+            "kind": "number",
+            "question": "Team",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "each_member",
+            "answered_by": [
+              "meeting_ta"
+            ],
+            "min": 1.0,
+            "max": 5.0,
+            "step": 0.1,
+            "unit": ""
+          },
+          {
+            "id": "b-scrum",
+            "kind": "number",
+            "question": "Scrum",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "each_member",
+            "answered_by": [
+              "meeting_ta"
+            ],
+            "min": 1.0,
+            "max": 5.0,
+            "step": 0.1,
+            "unit": ""
+          },
+          {
+            "id": "b-overall",
+            "kind": "number",
+            "question": "Overall",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "each_member",
+            "answered_by": [
+              "review_ta",
+              "instructor"
+            ],
+            "min": 1.0,
+            "max": 5.0,
+            "step": 0.1,
+            "unit": ""
+          },
+          {
+            "id": "b-score-note",
+            "kind": "short_answer",
+            "question": "Note",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "each_member",
+            "answered_by": [
+              "meeting_ta",
+              "review_ta",
+              "instructor"
+            ],
+            "placeholder": "Optional note"
+          },
+          {
+            "id": "s-scope",
+            "kind": "section",
+            "title": "Scope",
+            "intro_md": ""
+          },
+          {
+            "id": "b-project-scope",
+            "kind": "long_answer",
+            "question": "Project scope",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "What the product is, MVP boundaries, special features…"
+          },
+          {
+            "id": "s-demo",
+            "kind": "section",
+            "title": "Demo",
+            "intro_md": ""
+          },
+          {
+            "id": "b-demo",
+            "kind": "long_answer",
+            "question": "Demo walkthrough",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "What was shown, what worked, gaps vs. real-world usage…"
+          },
+          {
+            "id": "s-code",
+            "kind": "section",
+            "title": "Code",
+            "intro_md": ""
+          },
+          {
+            "id": "b-code-review",
+            "kind": "long_answer",
+            "question": "Code review",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Architecture, organization, readability, docs…"
+          },
+          {
+            "id": "b-testing",
+            "kind": "long_answer",
+            "question": "Testing & CI/CD",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Unit / integration / e2e coverage, manual testing, pipelines…"
+          },
+          {
+            "id": "s-team",
+            "kind": "section",
+            "title": "Team",
+            "intro_md": "Contributions as presented during the review."
+          },
+          {
+            "id": "b-contrib-overview",
+            "kind": "long_answer",
+            "question": "Overall contributions",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "How balanced was the work? Anything notable?"
+          },
+          {
+            "id": "b-contrib-member",
+            "kind": "long_answer",
+            "question": "Contribution",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "each_member",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "What did they build / own?"
+          },
+          {
+            "id": "s-scrum",
+            "kind": "section",
+            "title": "Scrum Process",
+            "intro_md": "Plans, reports, and working agreements."
+          },
+          {
+            "id": "b-process-overview",
+            "kind": "long_answer",
+            "question": "Scrum documents overview",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Overall state of the docs — burnup charts, consistency…"
+          },
+          {
+            "id": "b-style-guides",
+            "kind": "long_answer",
+            "question": "Style guide(s)",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Present? Followed?"
+          },
+          {
+            "id": "b-dod",
+            "kind": "long_answer",
+            "question": "Definition of Done",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Present? Actually used?"
+          },
+          {
+            "id": "b-release-plan",
+            "kind": "long_answer",
+            "question": "Release Plan",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Quality, iteration, story points…"
+          },
+          {
+            "id": "b-sprint-plan",
+            "kind": "long_answer",
+            "question": "Sprint Plan",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Task breakdown, estimates…"
+          },
+          {
+            "id": "b-sprint-report",
+            "kind": "long_answer",
+            "question": "Sprint Report",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Retro quality, burnup charts, actions…"
+          },
+          {
+            "id": "s-release-docs",
+            "kind": "section",
+            "title": "Release Documents",
+            "intro_md": ""
+          },
+          {
+            "id": "b-test-plan-report",
+            "kind": "long_answer",
+            "question": "Test Plan & Report",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Present? One test per story?"
+          },
+          {
+            "id": "b-release-summary",
+            "kind": "long_answer",
+            "question": "Release Summary",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Present? Accurate?"
+          },
+          {
+            "id": "s-discussion",
+            "kind": "section",
+            "title": "Discussion",
+            "intro_md": ""
+          },
+          {
+            "id": "b-discussion",
+            "kind": "long_answer",
+            "question": "Discussion with the team",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Understanding of the codebase, reflections…"
+          },
+          {
+            "id": "b-ai-tools",
+            "kind": "long_answer",
+            "question": "Use of AI tools",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Which tools, how rigorously (rules/skills, review discipline)…"
+          },
+          {
+            "id": "s-comments",
+            "kind": "section",
+            "title": "Comments",
+            "intro_md": ""
+          },
+          {
+            "id": "b-comments",
+            "kind": "long_answer",
+            "question": "Closing comments",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Anything else worth recording…"
+          }
+        ]
+      }
+    },
+    "review_form_115b_draft": {
+      "about": "The instructor's draft for sponsored projects: a Sponsor section, guidelines in Markdown, notes for the team and From GrepThink blocks. Never published.",
+      "form": {
+        "id": "f-1",
+        "use": "final_review",
+        "title": "Final review form",
+        "class": "c-1",
+        "started_from": "tpl-worksheet",
+        "status": "draft",
+        "version": 0,
+        "has_unpublished_changes": false,
+        "answers": {
+          "teams_answered": 0,
+          "teams_total": 12
+        },
+        "team_page_on": true,
+        "blocks": [
+          {
+            "id": "s-scores",
+            "kind": "section",
+            "title": "Scores",
+            "intro_md": "1.0 to 5.0, in steps of 0.1."
+          },
+          {
+            "id": "b-product",
+            "kind": "number",
+            "question": "Product",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "each_member",
+            "answered_by": [
+              "meeting_ta"
+            ],
+            "min": 1.0,
+            "max": 5.0,
+            "step": 0.1,
+            "unit": ""
+          },
+          {
+            "id": "b-team",
+            "kind": "number",
+            "question": "Team",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "each_member",
+            "answered_by": [
+              "meeting_ta"
+            ],
+            "min": 1.0,
+            "max": 5.0,
+            "step": 0.1,
+            "unit": ""
+          },
+          {
+            "id": "b-scrum",
+            "kind": "number",
+            "question": "Scrum",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "each_member",
+            "answered_by": [
+              "meeting_ta"
+            ],
+            "min": 1.0,
+            "max": 5.0,
+            "step": 0.1,
+            "unit": ""
+          },
+          {
+            "id": "b-overall",
+            "kind": "number",
+            "question": "Overall",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "each_member",
+            "answered_by": [
+              "review_ta",
+              "instructor"
+            ],
+            "min": 1.0,
+            "max": 5.0,
+            "step": 0.1,
+            "unit": ""
+          },
+          {
+            "id": "b-score-note",
+            "kind": "short_answer",
+            "question": "Note",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "each_member",
+            "answered_by": [
+              "meeting_ta",
+              "review_ta",
+              "instructor"
+            ],
+            "placeholder": "Optional note"
+          },
+          {
+            "id": "s-scope",
+            "kind": "section",
+            "title": "Scope",
+            "intro_md": ""
+          },
+          {
+            "id": "b-project-scope",
+            "kind": "long_answer",
+            "question": "Project scope",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "What the product is, MVP boundaries, special features…"
+          },
+          {
+            "id": "s-demo",
+            "kind": "section",
+            "title": "Demo",
+            "intro_md": ""
+          },
+          {
+            "id": "b-demo",
+            "kind": "long_answer",
+            "question": "Demo walkthrough",
+            "guidelines_md": "",
+            "team_note_md": "Demo from the **deployed** product, not from a laptop's `localhost`.",
+            "required": true,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "What was shown, what worked, gaps vs. real-world usage…"
+          },
+          {
+            "id": "s-code",
+            "kind": "section",
+            "title": "Code",
+            "intro_md": ""
+          },
+          {
+            "id": "b-code-review",
+            "kind": "long_answer",
+            "question": "Code review",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Architecture, organization, readability, docs…"
+          },
+          {
+            "id": "e-repos",
+            "kind": "evidence",
+            "source": "repositories"
+          },
+          {
+            "id": "b-testing",
+            "kind": "long_answer",
+            "question": "Testing & CI/CD",
+            "guidelines_md": "Look for **one test per story**; the suite is usually in `tests/`. The bar is in the [testing guide](https://example.edu/cse115b/testing).",
+            "team_note_md": "Have your test suite *running* before the review starts, and be ready to open the test for any story we name.",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Unit / integration / e2e coverage, manual testing, pipelines…"
+          },
+          {
+            "id": "s-team",
+            "kind": "section",
+            "title": "Team",
+            "intro_md": "Contributions as presented during the review."
+          },
+          {
+            "id": "b-contrib-overview",
+            "kind": "long_answer",
+            "question": "Overall contributions",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "How balanced was the work? Anything notable?"
+          },
+          {
+            "id": "b-contrib-member",
+            "kind": "long_answer",
+            "question": "Contribution",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "each_member",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "What did they build / own?"
+          },
+          {
+            "id": "s-sponsor",
+            "kind": "section",
+            "title": "Sponsor",
+            "intro_md": "Sponsored projects only. Ask the sponsor's contact **before** the review if they cannot attend."
+          },
+          {
+            "id": "t-sponsor",
+            "kind": "text",
+            "body_md": "The sponsor's acceptance criteria are in the team's *release summary*. Read them first."
+          },
+          {
+            "id": "e-release-summary",
+            "kind": "evidence",
+            "source": "release_summary"
+          },
+          {
+            "id": "b-sponsor-criteria",
+            "kind": "choice",
+            "question": "Did the product meet the sponsor's acceptance criteria?",
+            "guidelines_md": "Judge against the criteria the sponsor **signed off** in sprint 1, not the latest wish list.",
+            "team_note_md": "Bring the sponsor's signed acceptance criteria and be ready to show each one working.",
+            "required": true,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "multiple": false,
+            "options": [
+              {
+                "id": "o-yes",
+                "label": "Yes"
+              },
+              {
+                "id": "o-partly",
+                "label": "Partly"
+              },
+              {
+                "id": "o-no",
+                "label": "No"
+              }
+            ]
+          },
+          {
+            "id": "b-sponsor-satisfaction",
+            "kind": "number",
+            "question": "Sponsor satisfaction",
+            "guidelines_md": "From the sponsor's own feedback. Leave it empty if the sponsor did not answer.",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "instructor"
+            ],
+            "min": 1,
+            "max": 5,
+            "step": 1,
+            "unit": ""
+          },
+          {
+            "id": "b-sponsor-member",
+            "kind": "short_answer",
+            "question": "Role with the sponsor",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "each_member",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Main contact, demoed to them, wrote the weekly update…"
+          },
+          {
+            "id": "s-scrum",
+            "kind": "section",
+            "title": "Scrum Process",
+            "intro_md": "Plans, reports, and working agreements."
+          },
+          {
+            "id": "b-process-overview",
+            "kind": "long_answer",
+            "question": "Scrum documents overview",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Overall state of the docs — burnup charts, consistency…"
+          },
+          {
+            "id": "e-burnup",
+            "kind": "evidence",
+            "source": "burnup"
+          },
+          {
+            "id": "b-style-guides",
+            "kind": "long_answer",
+            "question": "Style guide(s)",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Present? Followed?"
+          },
+          {
+            "id": "b-dod",
+            "kind": "long_answer",
+            "question": "Definition of Done",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Present? Actually used?"
+          },
+          {
+            "id": "b-release-plan",
+            "kind": "long_answer",
+            "question": "Release Plan",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Quality, iteration, story points…"
+          },
+          {
+            "id": "b-sprint-plan",
+            "kind": "long_answer",
+            "question": "Sprint Plan",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Task breakdown, estimates…"
+          },
+          {
+            "id": "b-sprint-report",
+            "kind": "long_answer",
+            "question": "Sprint Report",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Retro quality, burnup charts, actions…"
+          },
+          {
+            "id": "e-sprint-report",
+            "kind": "evidence",
+            "source": "sprint_report"
+          },
+          {
+            "id": "s-release-docs",
+            "kind": "section",
+            "title": "Release Documents",
+            "intro_md": ""
+          },
+          {
+            "id": "b-test-plan-report",
+            "kind": "long_answer",
+            "question": "Test Plan & Report",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Present? One test per story?"
+          },
+          {
+            "id": "e-test-report",
+            "kind": "evidence",
+            "source": "test_report"
+          },
+          {
+            "id": "b-release-summary",
+            "kind": "long_answer",
+            "question": "Release Summary",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Present? Accurate?"
+          },
+          {
+            "id": "s-discussion",
+            "kind": "section",
+            "title": "Discussion",
+            "intro_md": ""
+          },
+          {
+            "id": "b-discussion",
+            "kind": "long_answer",
+            "question": "Discussion with the team",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Understanding of the codebase, reflections…"
+          },
+          {
+            "id": "e-attendance",
+            "kind": "evidence",
+            "source": "attendance"
+          },
+          {
+            "id": "b-ai-tools",
+            "kind": "long_answer",
+            "question": "Use of AI tools",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Which tools, how rigorously (rules/skills, review discipline)…"
+          },
+          {
+            "id": "s-comments",
+            "kind": "section",
+            "title": "Comments",
+            "intro_md": ""
+          },
+          {
+            "id": "b-comments",
+            "kind": "long_answer",
+            "question": "Closing comments",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": "Anything else worth recording…"
+          }
+        ]
+      },
+      "open_block": "b-sponsor-criteria"
+    },
+    "review_form_published_with_answers": {
+      "about": "Published, 5 of 12 teams reviewed, and then edited again. The changes are not published yet; three of them touch answers already given. Its blocks are those of the case named in blocks_from, without the block that changes marks removed.",
+      "form": {
+        "id": "f-1",
+        "use": "final_review",
+        "title": "Final review form",
+        "class": "c-1",
+        "started_from": "tpl-worksheet",
+        "status": "published",
+        "version": 1,
+        "published_at": "2027-03-08T18:00:00Z",
+        "has_unpublished_changes": true,
+        "answers": {
+          "teams_answered": 5,
+          "teams_total": 12
+        },
+        "team_page_on": true,
+        "blocks_from": "review_form_115b_draft"
+      },
+      "answers_by_block": {
+        "b-product": 5,
+        "b-team": 5,
+        "b-scrum": 5,
+        "b-overall": 5,
+        "b-demo": 5,
+        "b-testing": 5,
+        "b-ai-tools": 4,
+        "b-sponsor-criteria": 5,
+        "b-sponsor-satisfaction": 2
+      },
+      "changes": [
+        {
+          "change": "added",
+          "block": "b-sponsor-member"
+        },
+        {
+          "change": "reworded",
+          "block": "b-testing",
+          "was": "Testing"
+        },
+        {
+          "change": "removed",
+          "block": "b-ai-tools",
+          "teams_answered": 4,
+          "was": {
+            "kind": "long_answer",
+            "question": "Use of AI tools",
+            "section": "Discussion"
+          }
+        },
+        {
+          "change": "range",
+          "block": "b-sponsor-satisfaction",
+          "teams_answered": 2,
+          "was": {
+            "min": 1,
+            "max": 10,
+            "step": 1
+          }
+        },
+        {
+          "change": "options",
+          "block": "b-sponsor-criteria",
+          "teams_answered": 5,
+          "was": [
+            "Yes",
+            "No"
+          ]
+        }
+      ]
+    },
+    "assignment_sponsor_checkin": {
+      "about": "A custom assignment, filled in by each student. No answered_by, no note for the team.",
+      "assignment": {
+        "id": "a-7",
+        "title": "Sponsor check-in, week 3",
+        "status": "draft",
+        "open_date": "2027-01-18",
+        "close_date": "2027-01-24"
+      },
+      "form": {
+        "id": "f-2",
+        "use": "assignment",
+        "title": "Sponsor check-in, week 3",
+        "class": "c-1",
+        "started_from": "tpl-checkin",
+        "status": "draft",
+        "version": 0,
+        "has_unpublished_changes": false,
+        "filled_in_by": "each_student",
+        "answers": {
+          "teams_answered": 0,
+          "teams_total": 12
+        },
+        "blocks": [
+          {
+            "id": "t-intro",
+            "kind": "text",
+            "body_md": "Answer for **this week** only. Your sponsor never sees this form; your TA and instructor do."
+          },
+          {
+            "id": "c-last-met",
+            "kind": "short_answer",
+            "question": "When did your team last meet the sponsor?",
+            "guidelines_md": "A date is enough, for example *Jan 21*.",
+            "required": true,
+            "asked": "once",
+            "placeholder": "Jan 21"
+          },
+          {
+            "id": "c-hours",
+            "kind": "number",
+            "question": "Hours you worked on the project this week",
+            "guidelines_md": "",
+            "required": true,
+            "asked": "once",
+            "min": 0,
+            "max": 40,
+            "step": 0.5,
+            "unit": "h"
+          },
+          {
+            "id": "c-clarity",
+            "kind": "choice",
+            "question": "How clear are the sponsor's requirements right now?",
+            "guidelines_md": "",
+            "required": true,
+            "asked": "once",
+            "multiple": false,
+            "options": [
+              {
+                "id": "o-clear",
+                "label": "Clear"
+              },
+              {
+                "id": "o-mostly",
+                "label": "Mostly clear"
+              },
+              {
+                "id": "o-unclear",
+                "label": "Unclear"
+              },
+              {
+                "id": "o-untold",
+                "label": "We have not been told"
+              }
+            ]
+          },
+          {
+            "id": "c-blockers",
+            "kind": "choice",
+            "question": "What is slowing the team down?",
+            "guidelines_md": "Pick every one that applies.",
+            "required": false,
+            "asked": "once",
+            "multiple": true,
+            "options": [
+              {
+                "id": "o-access",
+                "label": "Access to the sponsor's systems"
+              },
+              {
+                "id": "o-replies",
+                "label": "Slow replies from the sponsor"
+              },
+              {
+                "id": "o-scope",
+                "label": "Changing scope"
+              },
+              {
+                "id": "o-none",
+                "label": "Nothing this week"
+              }
+            ]
+          },
+          {
+            "id": "c-asked",
+            "kind": "long_answer",
+            "question": "What did the sponsor ask for or change this week?",
+            "guidelines_md": "Name the story if there is one, for example `US-14`, or link the [thread](https://example.com/thread).",
+            "required": false,
+            "asked": "once",
+            "placeholder": "New requests, changed priorities, feedback on the last demo…"
+          },
+          {
+            "id": "s-teammates",
+            "kind": "section",
+            "title": "Your teammates",
+            "intro_md": ""
+          },
+          {
+            "id": "c-teammate",
+            "kind": "short_answer",
+            "question": "One thing this teammate did for the sponsor this week",
+            "guidelines_md": "",
+            "required": false,
+            "asked": "each_member",
+            "placeholder": "Ran the demo, answered their questions…"
+          }
+        ]
+      }
+    },
+    "draft_with_errors": {
+      "about": "Publish was pressed on a draft with four errors (brief section 8).",
+      "form": {
+        "id": "f-3",
+        "use": "final_review",
+        "title": "Final review form",
+        "class": "c-1",
+        "started_from": "tpl-blank",
+        "status": "draft",
+        "version": 0,
+        "has_unpublished_changes": false,
+        "answers": {
+          "teams_answered": 0,
+          "teams_total": 12
+        },
+        "blocks": [
+          {
+            "id": "s-product",
+            "kind": "section",
+            "title": "Product",
+            "intro_md": ""
+          },
+          {
+            "id": "x-empty",
+            "kind": "long_answer",
+            "question": "",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "placeholder": ""
+          },
+          {
+            "id": "x-range",
+            "kind": "number",
+            "question": "Polish",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "min": 5,
+            "max": 1,
+            "step": 1,
+            "unit": ""
+          },
+          {
+            "id": "x-one",
+            "kind": "choice",
+            "question": "Deployed?",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "multiple": false,
+            "options": [
+              {
+                "id": "o-1",
+                "label": "Yes"
+              }
+            ]
+          },
+          {
+            "id": "x-same",
+            "kind": "choice",
+            "question": "Who presented?",
+            "guidelines_md": "",
+            "team_note_md": "",
+            "required": false,
+            "asked": "once",
+            "answered_by": [
+              "review_ta"
+            ],
+            "multiple": true,
+            "options": [
+              {
+                "id": "o-1",
+                "label": "Everyone"
+              },
+              {
+                "id": "o-2",
+                "label": "everyone"
+              }
+            ]
+          }
+        ]
+      },
+      "errors": [
+        {
+          "block": "x-empty",
+          "message": "Write the question"
+        },
+        {
+          "block": "x-range",
+          "message": "The lowest value must be below the highest"
+        },
+        {
+          "block": "x-one",
+          "message": "Add at least two options"
+        },
+        {
+          "block": "x-same",
+          "message": "Two options are the same"
+        }
+      ]
+    },
+    "blank": {
+      "about": "Started from Blank.",
+      "form": {
+        "id": "f-4",
+        "use": "assignment",
+        "title": "Untitled form",
+        "class": "c-1",
+        "started_from": "tpl-blank",
+        "status": "draft",
+        "version": 0,
+        "has_unpublished_changes": false,
+        "filled_in_by": "team",
+        "answers": {
+          "teams_answered": 0,
+          "teams_total": 12
+        },
+        "blocks": []
+      }
+    }
+  }
+}
