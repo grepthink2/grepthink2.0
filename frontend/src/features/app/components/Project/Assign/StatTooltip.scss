@@ -48,7 +48,9 @@
   color: var(--gt-text-primary);
   overflow-wrap: anywhere;
   pointer-events: none;
-  animation: stat-tooltip-in 0.1s ease;
+  @include gt-fade;
+
+  &--leaving { @include gt-fade-leave; }
 
   &::after {
     content: '';
@@ -73,12 +75,4 @@
     border-bottom: none;
     transform: translate(-50%, 4px) rotate(45deg);
   }
-}
-
-@keyframes stat-tooltip-in {
-  from { opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .stat-tooltip { animation: none; }
 }

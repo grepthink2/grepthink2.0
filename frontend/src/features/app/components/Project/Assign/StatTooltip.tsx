@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePresence } from '@/components/hooks/usePresence';
 import './StatTooltip.scss';
 
 interface StatTooltipProps {
@@ -54,12 +55,13 @@ function placeBubble(trigger: HTMLElement, bubble: HTMLElement): boolean {
  *
  * It opens while a mouse is over the trigger, on keyboard focus, and on a tap, and a second tap, a press
  * elsewhere, Esc or leaving closes it. Esc is taken ahead of every other listener, so a dialog around
- * it stays open. It follows the trigger while the page scrolls.
+ * it stays open. It follows the trigger while the page scrolls. It fades in and out, as the kit's Tooltip does.
  */
 const StatTooltip: React.FC<StatTooltipProps> = ({ label, children, underline = false, focusable = true, buttonLabel }) => {
   const [visible, setVisible] = useState(false);
   const triggerRef = useRef<HTMLElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
+  const { mounted, leaving } = usePresence(visible, bubbleRef);
   /** For the click a tap ends in: whether the bubble was open when the finger came down. Null for a mouse or a key. */
   const openAtTouch = useRef<boolean | null>(null);
   const id = useId();
@@ -128,8 +130,8 @@ const StatTooltip: React.FC<StatTooltipProps> = ({ label, children, underline = 
   ].filter(Boolean).join(' ');
   const describedBy = visible && (isButton || focusable) ? id : undefined;
 
-  const bubble = visible && createPortal(
-    <div ref={bubbleRef} className="stat-tooltip" role="tooltip" id={id}>
+  const bubble = mounted && createPortal(
+    <div ref={bubbleRef} className={`stat-tooltip${leaving ? ' stat-tooltip--leaving' : ''}`} role="tooltip" id={id}>
       {label}
     </div>,
     document.body,

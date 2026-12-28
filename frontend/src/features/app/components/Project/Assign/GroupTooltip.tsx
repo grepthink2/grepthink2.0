@@ -1,6 +1,6 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React from 'react';
 import type { Student } from './assignTypes';
+import StatTooltip from './StatTooltip';
 import './GroupTooltip.scss';
 
 interface GroupTooltipProps {
@@ -12,59 +12,26 @@ interface GroupTooltipProps {
   children: React.ReactNode;
 }
 
-/**
- * Hover tooltip listing every member of a student's group. Rendered via a
- * portal so it's never clipped by scroll containers or overflow ancestors.
- */
-const GroupTooltip: React.FC<GroupTooltipProps> = ({
-  members,
-  selfId,
-  children,
-}) => {
-  const [visible, setVisible] = useState(false);
-  const [coords, setCoords] = useState({ top: 0, left: 0 });
-  const triggerRef = useRef<HTMLSpanElement>(null);
-
-  useLayoutEffect(() => {
-    if (!visible || !triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    setCoords({
-      top: rect.top,
-      left: rect.left + rect.width / 2,
-    });
-  }, [visible]);
-
-  return (
-    <span
-      ref={triggerRef}
-      className="group-tooltip__trigger"
-      onMouseEnter={() => setVisible(true)}
-      onMouseLeave={() => setVisible(false)}
-    >
-      {children}
-      {visible &&
-        createPortal(
-          <div
-            className="group-tooltip"
-            style={{ top: coords.top, left: coords.left }}
-            role="tooltip"
-          >
-            <div className="group-tooltip__title">Group</div>
-            {members.map((m) => (
-              <div
-                key={m.id}
-                className={`group-tooltip__member${
-                  m.id === selfId ? ' group-tooltip__member--self' : ''
-                }`}
-              >
-                {m.name}
-              </div>
-            ))}
-          </div>,
-          document.body,
-        )}
-    </span>
-  );
-};
+/** The tooltip on a student's team badge: every member of their group. */
+const GroupTooltip: React.FC<GroupTooltipProps> = ({ members, selfId, children }) => (
+  <StatTooltip
+    focusable={false}
+    label={
+      <>
+        <span className="group-tooltip__title">Group</span>
+        {members.map((m) => (
+          <React.Fragment key={m.id}>
+            {' '}
+            <span className={`group-tooltip__member${m.id === selfId ? ' group-tooltip__member--self' : ''}`}>
+              {m.name}
+            </span>
+          </React.Fragment>
+        ))}
+      </>
+    }
+  >
+    {children}
+  </StatTooltip>
+);
 
 export default GroupTooltip;
