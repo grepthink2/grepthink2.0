@@ -291,6 +291,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: $spacing-md;
     flex: 1 1 auto;
   }
 
@@ -300,6 +301,7 @@
     gap: 0.5rem;
     font-size: 0.875rem;
     color: var(--gt-text-secondary);
+    white-space: nowrap;
   }
 
   &__spots-dot {

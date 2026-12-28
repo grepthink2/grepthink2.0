@@ -308,8 +308,9 @@
     padding: var(--gt-space-md);
   }
 
+  // The card's small button is a phone's 44px here.
   .project-view__chat-space {
-    height: 103px;
+    height: 115px;
   }
 
   .project-view__header-content {
