@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { X, Users, UserPlus, Check, XCircle, Trash2, Mail } from 'lucide-react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Users, UserPlus, Check, XCircle, Trash2, Mail } from 'lucide-react';
 import { api } from '@/lib/api';
 import type {
   ApiProject,
@@ -18,8 +18,17 @@ import {
   getInitials,
   projectRoleLabel,
 } from '@/features/app/utils/memberUtils';
+import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
+import { Fold, FoldList } from '@/components/Fold/Fold';
+import { settled } from '@/components/hooks/motion';
+import { useReorder } from '@/components/hooks/useReorder';
+import { useStagger } from '@/components/hooks/useStagger';
+import { Modal } from '@/components/Modal/Modal';
 import { SearchField } from '@/components/SearchField/SearchField';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
+import { TabPanel, Tabs } from '@/components/Tabs/Tabs';
 import { MessageButton } from '@features/messages/components/MessageButton';
 
 /** Their role in this class (Student or TA), not the account role: an account that may create
@@ -36,9 +45,29 @@ export interface MemberManagerModalProps {
   project: ApiProject;
   /** The team, from the parent. The modal shows this list and never reads the members itself. */
   initialMembers: ApiProjectMember[];
-  /** Called after an accept, a remove or an add, so the parent can reload the team it passes in. */
-  onMembersChange?: () => void;
+  /**
+   * Called after an accept, a remove or an add, so the parent can reload the team it passes in. While the
+   * promise it returns is pending, the row that asked stays as it is.
+   */
+  onMembersChange?: () => void | Promise<unknown>;
 }
+
+/** The class list of the Add Members tab, and the opening of the dialog it was read in. */
+interface Roster {
+  opening: number;
+  students: ApiStudent[];
+}
+
+/** What an Add Members button can say. Together they hold its width. */
+const ADD_LABEL = <><UserPlus size={16} />Add</>;
+const INVITE_LABEL = <><UserPlus size={16} />Invite</>;
+const ADDING_LABEL = <><UserPlus size={16} />Adding...</>;
+const ADDED_LABEL = <><Check size={16} />Added</>;
+const INVITED_LABEL = <><Mail size={16} />Invited</>;
+const UNSEND_LABEL = <><XCircle size={16} />Unsend</>;
+const CANCELLING_LABEL = 'Cancelling…';
+const INSTRUCTOR_LABELS = [ADD_LABEL, ADDING_LABEL, ADDED_LABEL];
+const MANAGER_LABELS = [INVITE_LABEL, ADDING_LABEL, ADDED_LABEL, INVITED_LABEL, UNSEND_LABEL, CANCELLING_LABEL];
 
 type TabId = 'current' | 'add';
 
@@ -55,15 +84,13 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
   const currentUserId = user?.id ?? null;
   const [activeTab, setActiveTab] = useState<TabId>('current');
   const [requests, setRequests] = useState<ApiProjectJoinRequest[]>([]);
-  const [classStudents, setClassStudents] = useState<ApiStudent[]>([]);
+  const [roster, setRoster] = useState<Roster | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [loadingStudents, setLoadingStudents] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [invitingId, setInvitingId] = useState<string | null>(null);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [decliningId, setDecliningId] = useState<string | null>(null);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
-  const [exitingRequestIds, setExitingRequestIds] = useState<Set<string>>(new Set());
   /** userId → requestId for pending team invites (non-instructor flow) */
   const [invitedMap, setInvitedMap] = useState<Record<string, string>>({});
   /** userId being hovered in the Invited button (to show Unsend) */
@@ -74,29 +101,46 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
   const viewerRole = members.find((m) => m.user_id === currentUserId)?.project_role;
   const canRemoveProductOwner = canUnseatProductOwner(isInstructor, viewerRole);
   const showingAddTab = isOpen && activeTab === 'add';
+  const tabsId = useId();
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const teamRef = useRef<HTMLDivElement>(null);
+  const rosterRef = useRef<HTMLUListElement>(null);
 
   // Each opening starts with an empty search and no stale error.
-  const [openedWith, setOpenedWith] = useState({ isOpen, projectId });
+  const [openedWith, setOpenedWith] = useState({ isOpen, projectId, opening: 0 });
+  const { opening } = openedWith;
   if (openedWith.isOpen !== isOpen || openedWith.projectId !== projectId) {
-    setOpenedWith({ isOpen, projectId });
+    setOpenedWith({ isOpen, projectId, opening: opening + 1 });
     if (isOpen) {
       setActionError(null);
       setSearchQuery('');
     }
   }
 
-  // The Add tab reloads the class roster whenever it comes into view or its
-  // inputs change while shown; the skeleton stays up until that request settles.
-  const [addTabInputs, setAddTabInputs] = useState({ showingAddTab, classId, projectId, isInstructor });
-  if (
-    addTabInputs.showingAddTab !== showingAddTab ||
-    addTabInputs.classId !== classId ||
-    addTabInputs.projectId !== projectId ||
-    addTabInputs.isInstructor !== isInstructor
-  ) {
-    setAddTabInputs({ showingAddTab, classId, projectId, isInstructor });
-    if (showingAddTab) setLoadingStudents(true);
+  // The skeleton stands in for the class once per opening: back on the tab, the list is there while it
+  // is read again. The list arrives once, too, and a search is not an arrival.
+  const students = roster?.opening === opening ? roster.students : null;
+  useStagger(rosterRef, students !== null, { arrivalKey: String(roster?.opening) });
+
+  const memberIds = useMemo(() => new Set(members.map((m) => m.user_id)), [members]);
+  // Someone whose request was accepted is in the team as soon as the parent has read it again, and in the
+  // same update no longer among the requests: they glide from one list to the other.
+  const shownRequests = requests.filter((r) => !r.user_id || !memberIds.has(r.user_id));
+  const [team, setTeam] = useState<{ members: ApiProjectMember[]; joined: string | null; joins: number }>(
+    { members, joined: null, joins: 0 },
+  );
+  if (team.members !== members) {
+    const joined = requests.find(
+      ({ user_id: id }) => id && memberIds.has(id) && !team.members.some((m) => m.user_id === id),
+    )?.user_id ?? null;
+    setTeam({ members, joined, joins: team.joins + (joined ? 1 : 0) });
   }
+  // A person who glides neither folds out of the one list nor into the other: both start afresh with this key.
+  const joinKey = String(team.joins);
+  useReorder(teamRef, {
+    order: [...shownRequests.map((r) => r.request_id), '|', ...members.map((m) => m.user_id)].join(' '),
+    moved: team.joined,
+  });
 
   const teamSize = typeof project.team_size === 'number' && Number.isFinite(project.team_size)
     ? project.team_size
@@ -107,83 +151,75 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
     ? `${currentCount}/${teamSize} members • ${spotsRemaining} spots available`
     : `${currentCount} members`;
 
-  const fetchRequests = async () => {
+  // What the list shows stays when a read after a decision fails.
+  const refetchRequests = async () => {
     try {
       const res = await api.getProjectJoinRequests(projectId);
       setRequests(res.requests ?? []);
     } catch {
-      setRequests([]);
+      // the requests left on screen are still the last ones known
     }
   };
 
-  // The join requests load on each opening, and again once a decided request's card has left
-  // (handleRequestCardAnimationEnd). The members come from the parent, which reloads them after
-  // a change, so a new member list loads nothing here.
+  // The join requests load on each opening, and again after a decision. The members come from the
+  // parent, which reloads them after a change, so a new member list loads nothing here.
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
-    api
-      .getProjectJoinRequests(projectId)
-      .then((res) => {
-        if (active) setRequests(res.requests ?? []);
-      })
-      .catch(() => {
-        if (active) setRequests([]);
-      });
+    const load = async () => {
+      let found: ApiProjectJoinRequest[] = [];
+      try {
+        found = (await api.getProjectJoinRequests(projectId)).requests ?? [];
+      } catch {
+        // no requests to show
+      }
+      // A quick answer waits for the dialog to come to rest, so that one thing moves at a time.
+      if (sheetRef.current) await settled(sheetRef.current);
+      if (active) setRequests(found);
+    };
+    void load();
     return () => {
       active = false;
     };
   }, [isOpen, projectId]);
 
+  // The class and the invitations already out, together: an "Invite" never turns into "Invited" by itself.
   useEffect(() => {
     if (!showingAddTab) return;
-    api
-      .getClassStudents(classId)
-      .then((res) => setClassStudents(res.students ?? []))
-      .catch(() => setClassStudents([]))
-      .finally(() => setLoadingStudents(false));
-    if (!isInstructor) {
-      api.getProjectPendingInvites(projectId).then(({ invites }) => {
-        const map: Record<string, string> = {};
-        for (const inv of invites) {
-          map[inv.user_id] = inv.request_id;
-        }
-        setInvitedMap(map);
-      }).catch(() => {/* keep existing map */});
-    }
-  }, [showingAddTab, classId, projectId, isInstructor]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    let active = true;
+    const load = async () => {
+      const [found, invites] = await Promise.all([
+        api.getClassStudents(classId).then((res) => res.students ?? [], () => null),
+        isInstructor ? null : api.getProjectPendingInvites(projectId).then((res) => res.invites, () => null),
+      ]);
+      if (!active) return;
+      setRoster((prev) => {
+        if (found) return { opening, students: found };
+        return prev?.opening === opening ? prev : { opening, students: [] };
+      });
+      if (invites) setInvitedMap(Object.fromEntries(invites.map((inv) => [inv.user_id, inv.request_id])));
     };
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [isOpen, onClose]);
-
-  const memberIds = useMemo(() => new Set(members.map((m) => m.user_id)), [members]);
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [showingAddTab, opening, classId, projectId, isInstructor]);
 
   const filteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return classStudents.filter((s) => {
+    return (students ?? []).filter((s) => {
       if (!q) return true;
       const email = (s.email ?? '').toLowerCase();
       const role = classRoleLabel(s).toLowerCase();
       const name = emailToDisplayName(s.email).toLowerCase();
       return name.includes(q) || email.includes(q) || role.includes(q);
     });
-  }, [classStudents, searchQuery]);
+  }, [students, searchQuery]);
 
-  const handleRequestCardAnimationEnd = (requestId: string) => {
-    setExitingRequestIds((prev) => {
-      if (!prev.has(requestId)) return prev;
-      const next = new Set(prev);
-      next.delete(requestId);
-      return next;
-    });
+  /** A decided request leaves the list, which is then read again. */
+  const dropRequest = (requestId: string) => {
     setRequests((prev) => prev.filter((r) => r.request_id !== requestId));
-    fetchRequests();
+    void refetchRequests();
   };
 
   const handleAccept = async (requestId: string) => {
@@ -191,8 +227,9 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
     setAcceptingId(requestId);
     try {
       await api.acceptProjectJoinRequest(requestId);
-      setExitingRequestIds((prev) => new Set(prev).add(requestId));
-      onMembersChange?.();
+      // The card waits for the team that has the person in it.
+      await onMembersChange?.();
+      dropRequest(requestId);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to accept request');
     } finally {
@@ -205,7 +242,7 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
     setDecliningId(requestId);
     try {
       await api.rejectProjectJoinRequest(requestId);
-      setExitingRequestIds((prev) => new Set(prev).add(requestId));
+      dropRequest(requestId);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to decline request');
     } finally {
@@ -218,7 +255,7 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
     setRemovingMemberId(userId);
     try {
       await api.removeProjectMember(projectId, userId);
-      onMembersChange?.();
+      await onMembersChange?.();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to remove member');
     } finally {
@@ -229,6 +266,7 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
   const handleInvite = async (userId: string) => {
     setActionError(null);
     setInvitingId(userId);
+    setUnsendHoverId(null); // the pointer that invited has not come to unsend
     try {
       const res = await api.addProjectMember(projectId, { user_id: userId, role: 'member' });
       // An owner, Product Owner or admin gets the invitation back (it names who invited them);
@@ -236,7 +274,7 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
       if ('invited_by' in res) {
         setInvitedMap((prev) => ({ ...prev, [userId]: res.id }));
       } else {
-        onMembersChange?.();
+        await onMembersChange?.();
       }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to add member');
@@ -248,6 +286,7 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
   const handleUnsend = async (userId: string) => {
     const requestId = invitedMap[userId];
     if (!requestId || unsendingId) return;
+    setActionError(null);
     setUnsendingId(userId);
     try {
       await api.cancelTeamInvite(requestId);
@@ -264,294 +303,283 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
+  const changeTab = (tab: TabId) => {
+    setActiveTab(tab);
+    setActionError(null); // it was about the other tab
+  };
+
+  const requestCard = (req: ApiProjectJoinRequest) => {
+    const name = emailToDisplayName(req.email);
+    const isAccepting = acceptingId === req.request_id;
+    const isDeclining = decliningId === req.request_id;
+    return (
+      <div className="member-manager__row">
+        <div
+          className="member-manager__card member-manager__card--request"
+          data-reorder-id={req.user_id ?? req.request_id}
+        >
+          <div className="member-manager__avatar">{getInitials(name, req.email ?? '')}</div>
+          <div className="member-manager__card-main">
+            <span className="member-manager__name">{name}</span>
+            <span className="member-manager__email">{req.email}</span>
+            {req.message && (
+              <p className="member-manager__request-note">
+                &ldquo;{req.message}&rdquo;
+              </p>
+            )}
+          </div>
+          <div className="member-manager__card-actions">
+            <div className="member-manager__request-decision">
+              <button
+                type="button"
+                className="member-manager__btn member-manager__btn--accept"
+                onClick={() => handleAccept(req.request_id)}
+                disabled={isAccepting || isDeclining}
+                aria-label={`Accept ${name}`}
+              >
+                <Check size={16} />
+                {isAccepting ? 'Accepting...' : 'Accept'}
+              </button>
+              <button
+                type="button"
+                className="member-manager__btn member-manager__btn--decline"
+                onClick={() => handleDecline(req.request_id)}
+                disabled={isAccepting || isDeclining}
+                aria-label={`Decline ${name}`}
+              >
+                <XCircle size={16} />
+                {isDeclining ? 'Declining...' : 'Decline'}
+              </button>
+            </div>
+            {req.user_id && (
+              <div className="member-manager__request-message">
+                <MessageButton
+                  toUserId={req.user_id}
+                  toUserName={name}
+                  className="member-manager__btn member-manager__btn--message"
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const memberCard = (m: ApiProjectMember) => {
+    const name = emailToDisplayName(m.email);
+    const isRemoving = removingMemberId === m.user_id;
+    const isSelfOwner = currentUserId != null && m.user_id === currentUserId && m.project_role === 'owner';
+    const canRemove = !isSelfOwner && (m.project_role !== 'product owner' || canRemoveProductOwner);
+    return (
+      <div className="member-manager__row">
+        <div className="member-manager__card member-manager__card--member" data-reorder-id={m.user_id}>
+          <div className="member-manager__avatar">{getInitials(name, m.email ?? '')}</div>
+          <div className="member-manager__card-main">
+            <span className="member-manager__name">{name}</span>
+            <span className="member-manager__email">{m.email}</span>
+          </div>
+          <div className="member-manager__card-right">
+            <span className="member-manager__role-tag">{projectRoleLabel(m.project_role)}</span>
+            {canRemove && (
+              <button
+                type="button"
+                className="member-manager__btn member-manager__btn--remove"
+                onClick={() => handleRemoveMember(m.user_id)}
+                disabled={isRemoving}
+                aria-label={`Remove ${name}`}
+                title="Remove member"
+              >
+                <Trash2 size={16} />
+                {isRemoving ? 'Removing...' : 'Remove'}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  /**
+   * One button for every state, so the focus on it is never lost: `aria-disabled` where a press does
+   * nothing for the moment, `disabled` only where one never could.
+   */
+  const addButton = (studentId: string, name: string) => {
+    const isAlreadyMember = memberIds.has(studentId);
+    const isInviting = invitingId === studentId;
+    const isInvited = !isInstructor && Boolean(invitedMap[studentId]);
+    const isUnsending = unsendingId === studentId;
+    const isHoveringUnsend = unsendHoverId === studentId;
+    const canInvite = spotsRemaining > 0 && !isAlreadyMember && !isInvited;
+
+    let look = 'invite';
+    let label: React.ReactNode = isInstructor ? ADD_LABEL : INVITE_LABEL;
+    let spoken = `${isInstructor ? 'Add' : 'Invite'} ${name}`;
+    let press: (() => void) | undefined = () => void handleInvite(studentId);
+    if (isAlreadyMember) {
+      look = 'added';
+      label = ADDED_LABEL;
+      spoken = `${name} is already on the team`;
+      press = undefined;
+    } else if (isInvited) {
+      look = isHoveringUnsend ? 'invited member-manager__btn--unsend' : 'invited';
+      label = isUnsending ? CANCELLING_LABEL : isHoveringUnsend ? UNSEND_LABEL : INVITED_LABEL;
+      spoken = isHoveringUnsend ? `Cancel invite for ${name}` : `${name} has been invited`;
+      press = isUnsending ? undefined : () => void handleUnsend(studentId);
+    } else if (isInviting) {
+      label = ADDING_LABEL;
+      spoken = `Adding... ${name}`;
+      press = undefined;
+    }
+    return (
+      <button
+        type="button"
+        className={`member-manager__btn member-manager__btn--${look}`}
+        onClick={press}
+        disabled={!isAlreadyMember && !isInvited && !isInviting && !canInvite}
+        aria-disabled={press ? undefined : true}
+        onMouseEnter={() => setUnsendHoverId(studentId)}
+        onMouseLeave={() => setUnsendHoverId(null)}
+        aria-label={spoken}
+      >
+        {/* Busy and hovered are the same label's own words, which change at once. */}
+        <SwapLabel
+          name={isAlreadyMember ? 'added' : isInvited ? 'invited' : 'add'}
+          widest={isInstructor ? INSTRUCTOR_LABELS : MANAGER_LABELS}
+        >
+          {label}
+        </SwapLabel>
+      </button>
+    );
+  };
 
   return (
-    <div className="member-manager-backdrop" onClick={onClose}>
-      <div className="member-manager" onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          className="member-manager__close"
-          onClick={onClose}
-          aria-label="Close"
-        >
-          <X size={24} />
-        </button>
-
-        <header className="member-manager__header">
-          <h2 className="member-manager__title">Team Management</h2>
-          <p className="member-manager__summary">{summaryText}</p>
-        </header>
-
-        <div className="member-manager__tabs">
-          <button
-            type="button"
-            className={`member-manager__tab ${activeTab === 'current' ? 'member-manager__tab--active' : ''}`}
-            onClick={() => setActiveTab('current')}
-          >
-            <Users size={18} />
-            <span>Current Members ({currentCount})</span>
-          </button>
-          <button
-            type="button"
-            className={`member-manager__tab ${activeTab === 'add' ? 'member-manager__tab--active' : ''}`}
-            onClick={() => setActiveTab('add')}
-          >
-            <UserPlus size={18} />
-            <span>Add Members</span>
-          </button>
-        </div>
-
-        <div className="member-manager__body">
-          {activeTab === 'current' && (
-            <>
-              {actionError && (
-                <p className="member-manager__error" role="alert">
-                  {actionError}
-                </p>
-              )}
-              {requests.length > 0 && (
-                <section className="member-manager__section">
-                  <h3 className="member-manager__section-title">Project Requests</h3>
-                  <ul className="member-manager__list">
-                    {requests.map((req) => {
-                      const name = emailToDisplayName(req.email);
-                      const initials = getInitials(name, req.email ?? '');
-                      const isAccepting = acceptingId === req.request_id;
-                      const isDeclining = decliningId === req.request_id;
-                      const isExiting = exitingRequestIds.has(req.request_id);
-                      return (
-                        <li
-                          key={req.request_id}
-                          className={`member-manager__card member-manager__card--request${isExiting ? ' member-manager__card--exiting' : ''}`}
-                          onAnimationEnd={isExiting ? () => handleRequestCardAnimationEnd(req.request_id) : undefined}
-                        >
-                          <div className="member-manager__avatar">{initials}</div>
-                          <div className="member-manager__card-main">
-                            <span className="member-manager__name">{name}</span>
-                            <span className="member-manager__email">{req.email}</span>
-                            {req.message && (
-                              <p className="member-manager__request-note">
-                                &ldquo;{req.message}&rdquo;
-                              </p>
-                            )}
-                          </div>
-                          <div className="member-manager__card-actions">
-                            <div className="member-manager__request-decision">
-                              <button
-                                type="button"
-                                className="member-manager__btn member-manager__btn--accept"
-                                onClick={() => handleAccept(req.request_id)}
-                                disabled={isAccepting || isDeclining}
-                                aria-label={`Accept ${name}`}
-                              >
-                                <Check size={16} />
-                                {isAccepting ? 'Accepting...' : 'Accept'}
-                              </button>
-                              <button
-                                type="button"
-                                className="member-manager__btn member-manager__btn--decline"
-                                onClick={() => handleDecline(req.request_id)}
-                                disabled={isAccepting || isDeclining}
-                                aria-label={`Decline ${name}`}
-                              >
-                                <XCircle size={16} />
-                                {isDeclining ? 'Declining...' : 'Decline'}
-                              </button>
-                            </div>
-                            {req.user_id && (
-                              <div className="member-manager__request-message">
-                                <MessageButton
-                                  toUserId={req.user_id}
-                                  toUserName={name}
-                                  className="member-manager__btn member-manager__btn--message"
-                                />
-                              </div>
-                            )}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              )}
-              <section className="member-manager__section">
-                <h3 className="member-manager__section-title">
-                  {requests.length > 0 ? 'Current Members' : 'Members'}
-                </h3>
-                  <ul className="member-manager__list">
-                    {members.length === 0 ? (
-                      <li className="member-manager__empty">No members yet.</li>
-                    ) : (
-                      members.map((m) => {
-                        const name = emailToDisplayName(m.email);
-                        const initials = getInitials(name, m.email ?? '');
-                        const roleLabel = projectRoleLabel(m.project_role);
-                        const isRemoving = removingMemberId === m.user_id;
-                        const isSelfOwner = currentUserId != null && m.user_id === currentUserId && m.project_role === 'owner';
-                        const canRemove = !isSelfOwner && (m.project_role !== 'product owner' || canRemoveProductOwner);
-                        return (
-                          <li key={m.user_id} className="member-manager__card member-manager__card--member">
-                            <div className="member-manager__avatar">{initials}</div>
-                            <div className="member-manager__card-main">
-                              <span className="member-manager__name">{name}</span>
-                              <span className="member-manager__email">{m.email}</span>
-                            </div>
-                            <div className="member-manager__card-right">
-                              <span className="member-manager__role-tag">{roleLabel}</span>
-                              {canRemove && (
-                                <button
-                                  type="button"
-                                  className="member-manager__btn member-manager__btn--remove"
-                                  onClick={() => handleRemoveMember(m.user_id)}
-                                  disabled={isRemoving}
-                                  aria-label={`Remove ${name}`}
-                                  title="Remove member"
-                                >
-                                  <Trash2 size={16} />
-                                  {isRemoving ? 'Removing...' : 'Remove'}
-                                </button>
-                              )}
-                            </div>
-                          </li>
-                        );
-                      })
-                    )}
-                  </ul>
-              </section>
-            </>
-          )}
-
-          {activeTab === 'add' && (
-            <>
-              {actionError && (
-                <p className="member-manager__error" role="alert">
-                  {actionError}
-                </p>
-              )}
-              <SearchField
-                className="member-manager__search"
-                label="Search members"
-                placeholder="Search by name, email, or skills..."
-                value={searchQuery}
-                onChange={setSearchQuery}
-                fullWidth
-              />
-              {loadingStudents ? (
-                <ul className="member-manager__list" aria-busy="true">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <li key={i} className="member-manager__card">
-                      <div className="member-manager__avatar member-manager__avatar--grey">
-                        <Skeleton circle height={40} />
-                      </div>
-                      <div className="member-manager__card-main">
-                        <Skeleton width="45%" height={13} />
-                        <Skeleton width="60%" height={11} style={{ marginTop: 4 }} />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <ul className="member-manager__list">
-                  {filteredStudents.length === 0 ? (
-                    <li className="member-manager__empty">
-                      {classStudents.length === 0
-                        ? 'No students in this class.'
-                        : 'No matches for your search.'}
-                    </li>
-                  ) : (
-                    filteredStudents.map((s) => {
-                      const studentId = s.id;
-                      const name = emailToDisplayName(s.email);
-                      const initials = getInitials(name, s.email ?? '');
-                      const isAlreadyMember = memberIds.has(studentId);
-                      const isInviting = invitingId === studentId;
-                      const isInvited = !isInstructor && Boolean(invitedMap[studentId]);
-                      const isUnsending = unsendingId === studentId;
-                      const isHoveringUnsend = unsendHoverId === studentId;
-                      const canInvite = spotsRemaining > 0 && !isAlreadyMember && !isInvited;
-                      const actionLabel = isInviting ? 'Adding...' : isInstructor ? 'Add' : 'Invite';
-                      const roleLabel = classRoleLabel(s);
-                      return (
-                        <li key={studentId} className="member-manager__card">
-                          <div className="member-manager__avatar member-manager__avatar--grey">
-                            {initials}
-                          </div>
-                          <div className="member-manager__card-main">
-                            <span className="member-manager__name">{name}</span>
-                            <span className="member-manager__email">{s.email}</span>
-                            {roleLabel && (
-                              <div className="member-manager__skills">
-                                <span className="member-manager__skill-tag">{roleLabel}</span>
-                              </div>
-                            )}
-                          </div>
-                          {isAlreadyMember ? (
-                            <span className="member-manager__btn member-manager__btn--added" aria-label={`${name} is already on the team`}>
-                              <Check size={16} />
-                              Added
-                            </span>
-                          ) : isInvited ? (
-                            <button
-                              type="button"
-                              className={`member-manager__btn member-manager__btn--invited${isHoveringUnsend ? ' member-manager__btn--unsend' : ''}`}
-                              onClick={() => void handleUnsend(studentId)}
-                              disabled={isUnsending}
-                              onMouseEnter={() => setUnsendHoverId(studentId)}
-                              onMouseLeave={() => setUnsendHoverId(null)}
-                              aria-label={isHoveringUnsend ? `Cancel invite for ${name}` : `${name} has been invited`}
-                            >
-                              {isUnsending ? (
-                                'Cancelling…'
-                              ) : isHoveringUnsend ? (
-                                <>
-                                  <XCircle size={16} />
-                                  Unsend
-                                </>
-                              ) : (
-                                <>
-                                  <Mail size={16} />
-                                  Invited
-                                </>
-                              )}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="member-manager__btn member-manager__btn--invite"
-                              onClick={() => handleInvite(studentId)}
-                              disabled={!canInvite || isInviting}
-                              aria-label={`${actionLabel} ${name}`}
-                            >
-                              <UserPlus size={16} />
-                              {actionLabel}
-                            </button>
-                          )}
-                        </li>
-                      );
-                    })
-                  )}
-                </ul>
-              )}
-            </>
-          )}
-        </div>
-
-        <footer className="member-manager__footer">
+    <Modal
+      ref={sheetRef}
+      open={isOpen}
+      onClose={onClose}
+      className="member-manager"
+      title="Team Management"
+      subtitle={summaryText}
+      glideKey={activeTab === 'add' && !students ? 'add-loading' : activeTab}
+      tabs={
+        <>
+          <Tabs
+            idBase={tabsId}
+            ariaLabel="Team management sections"
+            activation="manual"
+            tabs={[
+              { value: 'current', label: 'Current Members', icon: <Users size={16} />, count: currentCount },
+              { value: 'add', label: 'Add Members', icon: <UserPlus size={16} /> },
+            ]}
+            value={activeTab}
+            onChange={changeTab}
+          />
+          {/* In the pinned head, so it is in view however far the list has scrolled. */}
+          <Alert tone="error" className="member-manager__error" open={actionError !== null}>
+            {actionError}
+          </Alert>
+        </>
+      }
+      footer={
+        <div className="member-manager__footer">
           <span className="member-manager__spots">
             <span className="member-manager__spots-dot" aria-hidden />
             {spotsRemaining} spots remaining
           </span>
-          <button
-            type="button"
-            className="member-manager__done"
-            onClick={onClose}
-          >
-            Done
-          </button>
-        </footer>
-      </div>
-    </div>
+          <Button onClick={onClose}>Done</Button>
+        </div>
+      }
+    >
+      <TabPanel idBase={tabsId} value="current" active={activeTab === 'current'}>
+        <div ref={teamRef}>
+          <Fold key={joinKey} open={shownRequests.length > 0}>
+            <section className="member-manager__section member-manager__section--requests">
+              <h3 className="member-manager__section-title">Project Requests</h3>
+              <FoldList
+                className="member-manager__list"
+                items={shownRequests}
+                itemKey={(req) => req.request_id}
+                renderItem={requestCard}
+              />
+            </section>
+          </Fold>
+          <section className="member-manager__section">
+            <h3 className="member-manager__section-title" data-reorder-id="members-title">
+              {shownRequests.length > 0 ? 'Current Members' : 'Members'}
+            </h3>
+            <FoldList
+              className="member-manager__list"
+              items={members}
+              itemKey={(m) => m.user_id}
+              renderItem={memberCard}
+              resetKey={joinKey}
+              empty={<p className="member-manager__empty">No members yet.</p>}
+            />
+          </section>
+        </div>
+      </TabPanel>
+
+      <TabPanel idBase={tabsId} value="add" active={activeTab === 'add'}>
+        <SearchField
+          className="member-manager__search"
+          label="Search members"
+          placeholder="Search by name, email, or skills..."
+          value={searchQuery}
+          onChange={setSearchQuery}
+          fullWidth
+        />
+        {!students ? (
+          <ul className="member-manager__list" aria-busy="true">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <li key={i} className="member-manager__row">
+                <div className="member-manager__card">
+                  <div className="member-manager__avatar member-manager__avatar--grey">
+                    <Skeleton circle height={40} />
+                  </div>
+                  <div className="member-manager__card-main">
+                    <Skeleton width="45%" height={13} />
+                    <Skeleton width="60%" height={11} style={{ marginTop: 4 }} />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul ref={rosterRef} className="member-manager__list">
+            {filteredStudents.length === 0 ? (
+              <li className="member-manager__empty">
+                {students.length === 0 ? 'No students in this class.' : 'No matches for your search.'}
+              </li>
+            ) : (
+              filteredStudents.map((s) => {
+                const name = emailToDisplayName(s.email);
+                const roleLabel = classRoleLabel(s);
+                return (
+                  <li key={s.id} className="member-manager__row">
+                    <div className="member-manager__card">
+                      <div className="member-manager__avatar member-manager__avatar--grey">
+                        {getInitials(name, s.email ?? '')}
+                      </div>
+                      <div className="member-manager__card-main">
+                        <span className="member-manager__name">{name}</span>
+                        <span className="member-manager__email">{s.email}</span>
+                        {roleLabel && (
+                          <div className="member-manager__skills">
+                            <span className="member-manager__skill-tag">{roleLabel}</span>
+                          </div>
+                        )}
+                      </div>
+                      {addButton(s.id, name)}
+                    </div>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        )}
+      </TabPanel>
+    </Modal>
   );
 };
 

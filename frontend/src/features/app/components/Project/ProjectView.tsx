@@ -249,8 +249,8 @@ interface ProjectViewProps {
   project?: ApiProject | null;
   /** Raw project members from API. Required when classId is set. */
   projectMembers?: ApiProjectMember[];
-  /** Called after member/request changes so parent can refetch. */
-  onMembersChange?: () => void;
+  /** Called after member/request changes so parent can refetch. The promise settles once it has. */
+  onMembersChange?: () => void | Promise<unknown>;
   /**
    * The reads that failed in the parent's latest load: the members, the TAs, or a reload of the
    * project itself. The page says so, with a Try again that calls `onRetryLoad`, and shows no

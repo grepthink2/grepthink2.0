@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
+import { stubMotion } from '@/test/motion';
 import type { ApiProject, ApiProjectJoinRequest, ApiProjectMember, ApiStudent } from '@/lib/api';
 
 const students = vi.hoisted((): ApiStudent[] => [
@@ -35,7 +36,7 @@ describe('MemberManagerModal — Add Members', () => {
     render(
       <MemberManagerModal isOpen onClose={() => {}} projectId="p1" classId="c1" project={project} initialMembers={[]} />,
     );
-    await user.click(screen.getByRole('button', { name: /add members/i }));
+    await user.click(screen.getByRole('tab', { name: /add members/i }));
 
     const card = (email: string) => screen.getByText(email).closest('li') as HTMLElement;
     expect(await screen.findByText('prof.lee@ucsc.edu')).toBeInTheDocument();
@@ -68,7 +69,7 @@ describe('MemberManagerModal — adding and inviting', () => {
     render(
       <MemberManagerModal isOpen onClose={() => {}} projectId="p1" classId="c1" project={project} initialMembers={[]} />,
     );
-    await user.click(screen.getByRole('button', { name: /add members/i }));
+    await user.click(screen.getByRole('tab', { name: /add members/i }));
     await user.click(await screen.findByRole('button', { name: 'Invite Kim Ta' }));
 
     expect(api.addProjectMember).toHaveBeenCalledWith('p1', { user_id: 'u2', role: 'member' });
@@ -92,7 +93,7 @@ describe('MemberManagerModal — adding and inviting', () => {
         onMembersChange={onMembersChange}
       />,
     );
-    await user.click(screen.getByRole('button', { name: /add members/i }));
+    await user.click(screen.getByRole('tab', { name: /add members/i }));
     await user.click(await screen.findByRole('button', { name: 'Add Kim Ta' }));
 
     await waitFor(() => expect(onMembersChange).toHaveBeenCalled());
@@ -153,22 +154,23 @@ describe('MemberManagerModal — the team and its requests', () => {
     const { onMembersChange, rerenderWith } = renderModal([ana]);
 
     const accept = await screen.findByRole('button', { name: 'Accept Ben Okafor' });
-    expect(screen.getByText('Current Members (1)')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Current Members 1' })).toBeInTheDocument();
+    // The card stays until the parent has the team with the person in it.
+    let teamRead = () => {};
+    onMembersChange.mockReturnValue(new Promise<void>((resolve) => { teamRead = resolve; }));
+    vi.mocked(api.getProjectJoinRequests).mockResolvedValue({ requests: [] });
     await user.click(accept);
     await waitFor(() => expect(onMembersChange).toHaveBeenCalledTimes(1));
     expect(api.acceptProjectJoinRequest).toHaveBeenCalledWith('r1');
-
-    // The parent hands over the team it reloaded: shown as is, with nothing read again.
-    rerenderWith([ana, ben]);
-    expect(screen.getByText('Current Members (2)')).toBeInTheDocument();
+    expect(accept).toBeInTheDocument();
     expect(api.getProjectJoinRequests).toHaveBeenCalledTimes(1);
 
-    // Once the accepted card has left, the requests load once more.
-    vi.mocked(api.getProjectJoinRequests).mockResolvedValue({ requests: [] });
-    // jsdom has no AnimationEvent, so React listens for the prefixed name.
-    fireEvent(accept.closest('li') as HTMLElement, new Event('webkitAnimationEnd', { bubbles: true }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Accept Ben Okafor' })).toBeNull());
-    expect(api.getProjectJoinRequests).toHaveBeenCalledTimes(2);
+    // The parent hands over the team it reloaded: shown as is, and the requests load once more.
+    rerenderWith([ana, ben]);
+    expect(screen.getByRole('tab', { name: 'Current Members 2' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept Ben Okafor' })).toBeNull();
+    teamRead();
+    await waitFor(() => expect(api.getProjectJoinRequests).toHaveBeenCalledTimes(2));
     expect(api.getProjectMembers).not.toHaveBeenCalled();
   });
 
@@ -198,5 +200,67 @@ describe('MemberManagerModal — the team and its requests', () => {
     expect(screen.queryByText('ben.okafor@ucsc.edu')).toBeNull();
     expect(api.getProjectMembers).not.toHaveBeenCalled();
     expect(api.getProjectJoinRequests).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the card and says why when the team has filled up meanwhile', async () => {
+    vi.mocked(api.getProjectJoinRequests).mockResolvedValue({ requests: [request] });
+    vi.mocked(api.acceptProjectJoinRequest).mockRejectedValueOnce(new Error('This team is full'));
+    const user = userEvent.setup();
+    const { onMembersChange } = renderModal([ana]);
+
+    await user.click(await screen.findByRole('button', { name: 'Accept Ben Okafor' }));
+    expect(await screen.findByText('This team is full')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Accept Ben Okafor' })).toBeEnabled();
+    expect(onMembersChange).not.toHaveBeenCalled();
+    expect(api.getProjectJoinRequests).toHaveBeenCalledTimes(1);
+
+    // The error was about this tab's request, so it does not follow to the other tab.
+    await user.click(screen.getByRole('tab', { name: /add members/i }));
+    expect(screen.queryByText('This team is full')).toBeNull();
+  });
+
+  describe('with motion', () => {
+    let motion: ReturnType<typeof stubMotion>;
+    beforeEach(() => {
+      motion = stubMotion();
+    });
+    afterEach(() => motion.restore());
+
+    it('glides an accepted person from the requests into the team', async () => {
+      vi.mocked(api.getProjectJoinRequests).mockResolvedValue({ requests: [request] });
+      // jsdom lays nothing out: the card sits higher among the requests than in the team.
+      const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const top = this.classList.contains('member-manager__card--request') ? 100 : 300;
+        return new DOMRect(0, top, 400, 60);
+      });
+      const drawn = vi.spyOn(Element.prototype, 'getClientRects')
+        .mockReturnValue([new DOMRect(0, 0, 400, 60)] as unknown as DOMRectList);
+      try {
+        const { rerenderWith } = renderModal([ana]);
+        await waitFor(() => expect(api.getProjectJoinRequests).toHaveBeenCalled());
+        await motion.finish(); // the sheet comes to rest, then the requests unfold
+        await screen.findByRole('button', { name: 'Accept Ben Okafor' });
+        await motion.finish();
+
+        const before = motion.played.length;
+        rerenderWith([ana, ben]);
+        // One of them at a time: the request is gone the moment the member is there.
+        expect(screen.getAllByText('ben.okafor@ucsc.edu')).toHaveLength(1);
+        const card = screen.getByText('ben.okafor@ucsc.edu').closest('[data-reorder-id]');
+        expect(card).toHaveClass('member-manager__card--member');
+        expect(motion.played.slice(before).some((played) => played.el === card)).toBe(true);
+      } finally {
+        rect.mockRestore();
+        drawn.mockRestore();
+      }
+    });
+
+    it('folds a removed member out, out of reach while leaving', async () => {
+      const { rerenderWith } = renderModal([ana, ben]);
+      rerenderWith([ana]);
+      expect(screen.getByText('ben.okafor@ucsc.edu').closest('[inert]')).not.toBeNull();
+      await motion.finish();
+      expect(screen.queryByText('ben.okafor@ucsc.edu')).toBeNull();
+    });
   });
 });

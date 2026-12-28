@@ -1,125 +1,11 @@
 @use '@styles/index.scss' as *;
 
-// The active tab's faint black lift is left as raw rgba: no --gt-shadow-*
-// token is that shadow, and it is the same in both themes.
-
-.member-manager-backdrop {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: var(--gt-scrim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
-  backdrop-filter: blur(4px);
-}
-
+// The sheet, header, ×, tabs and footer rule are the shared Modal's and Tabs'; `.member-manager` is this
+// feature's class on the sheet, and the rules below lay out what goes inside.
 .member-manager {
-  background: var(--gt-surface-raised);
-  border-radius: $border-radius-md;
-  padding: $spacing-lg;
-  max-width: 560px;
-  width: 90%;
-  max-height: 85vh;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  box-shadow: var(--gt-shadow-modal);
-  font-family: $primary-font;
-
-  &__close {
-    position: absolute;
-    top: $spacing-md;
-    right: $spacing-md;
-    background: transparent;
-    border: none;
-    color: var(--gt-text-secondary);
-    cursor: pointer;
-    padding: 0.25rem;
-    border-radius: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background-color $transition-fast;
-
-    &:hover {
-      background-color: var(--gt-fill-quiet);
-      color: var(--gt-text-primary);
-    }
-  }
-
-  &__header {
-    margin-bottom: $spacing-md;
-    padding-right: 2rem;
-  }
-
-  &__title {
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: var(--gt-text-primary);
-    margin: 0 0 $spacing-xs 0;
-  }
-
-  &__summary {
-    font-size: 0.875rem;
-    color: var(--gt-text-secondary);
-    margin: 0;
-  }
-
-  &__tabs {
-    display: flex;
-    gap: 0;
-    padding: 4px;
-    margin-bottom: $spacing-md;
-    background: var(--gt-fill-quiet);
-    border-radius: $border-radius-sm;
-  }
-
-  &__tab {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    padding: 0.75rem 1rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--gt-text-secondary);
-    background: transparent;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: color $transition-fast, background $transition-fast;
-
-    &:hover:not(.member-manager__tab--active) {
-      color: var(--gt-text-primary);
-    }
-
-    &--active {
-      color: var(--gt-text-primary);
-      background: var(--gt-fill-selected);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-
-      &:focus-visible {
-        outline: none;
-        box-shadow: var(--gt-focus-ring), 0 1px 2px rgba(0, 0, 0, 0.06);
-      }
-    }
-  }
-
-  &__body {
-    flex: 1;
-    overflow-y: auto;
-    min-height: 0;
-  }
-
+  // The gap to the tabs folds with the error.
   &__error {
-    font-size: $font-size-base;
-    color: var(--gt-error-text);
-    margin: 0 0 $spacing-sm 0;
+    margin-top: $spacing-sm;
   }
 
   &__section {
@@ -128,6 +14,12 @@
     &:last-child {
       margin-bottom: 0;
     }
+  }
+
+  // Inside a fold, which is all it sits beside: its gap to the members goes with it.
+  &__section--requests {
+    margin-bottom: 0;
+    padding-bottom: $spacing-lg;
   }
 
   &__section-title {
@@ -139,11 +31,13 @@
 
   &__list {
     list-style: none;
-    margin: 0;
+    margin: 0 0 (-$spacing-sm);
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: $spacing-sm;
+  }
+
+  // The space between cards is each row's own, so it folds with the row.
+  &__row {
+    padding-bottom: $spacing-sm;
   }
 
   &__card {
@@ -195,14 +89,10 @@
         }
       }
 
-      &:hover .member-manager__btn--remove {
+      &:hover .member-manager__btn--remove,
+      .member-manager__btn--remove:focus-visible {
         opacity: 1;
       }
-    }
-
-    &--exiting {
-      animation: member-manager-card-exit 0.35s ease-out forwards;
-      pointer-events: none;
     }
   }
 
@@ -335,7 +225,7 @@
       background: var(--gt-primary);
       color: var(--gt-on-primary);
 
-      &:hover:not(:disabled) {
+      &:hover:not(:disabled, [aria-disabled='true']) {
         background: var(--gt-primary-hover);
       }
     }
@@ -344,7 +234,6 @@
       background: color-mix(in srgb, var(--gt-primary) 15%, transparent);
       color: var(--gt-primary-hover);
       cursor: default;
-      pointer-events: none;
     }
 
     &--invited {
@@ -353,14 +242,9 @@
       cursor: pointer;
       transition: background-color $transition-fast, color $transition-fast;
 
-      &:hover:not(:disabled) {
+      &:hover {
         background: var(--gt-error-soft);
         color: var(--gt-error-text);
-      }
-
-      &:disabled {
-        opacity: 0.7;
-        cursor: not-allowed;
       }
     }
 
@@ -381,14 +265,15 @@
       }
     }
 
-    &:disabled {
+    &:disabled,
+    &[aria-disabled='true']:not(.member-manager__btn--added) {
       opacity: 0.7;
       cursor: not-allowed;
     }
   }
 
   // 2px in from the scrolling body's edges, which would cut the field's focus ring off.
-  &__body &__search {
+  .member-manager__search {
     width: calc(100% - 4px);
     margin: 2px 2px $spacing-md;
   }
@@ -406,10 +291,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-top: $spacing-md;
-    margin-top: $spacing-md;
-    border-top: 1px solid var(--gt-border);
-    flex-shrink: 0;
+    flex: 1 1 auto;
   }
 
   &__spots {
@@ -425,33 +307,5 @@
     height: 8px;
     border-radius: 50%;
     background: var(--gt-primary);
-  }
-
-  &__done {
-    padding: 0.75rem 1.5rem;
-    background: var(--gt-text-primary);
-    color: var(--gt-text-inverse);
-    border: none;
-    border-radius: $border-radius-sm;
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color $transition-fast;
-    font-family: inherit;
-
-    &:hover {
-      background: var(--gt-text-secondary);
-    }
-  }
-}
-
-@keyframes member-manager-card-exit {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(-20px);
   }
 }
