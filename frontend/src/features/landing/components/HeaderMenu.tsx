@@ -4,6 +4,7 @@ import { Menu as MenuIcon, X } from 'lucide-react';
 import { Menu, MenuItem } from '@/components/Menu/Menu';
 import { NewDot } from '@/components/NewDot/NewDot';
 import { Popover } from '@/components/Popover/Popover';
+import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import { WhatsNewModal } from '@features/releases/components/WhatsNewModal';
 import { preloadReleaseFeed } from '@features/releases/loadReleaseFeed';
 import { openWhatsNew } from '@features/releases/seenStore';
@@ -82,6 +83,7 @@ export default function HeaderMenu() {
     setWhatsNew({ open: true, lastSeen });
   };
 
+  const Icon = menuOpen ? X : MenuIcon;
   const button = (
     <button
       ref={buttonRef}
@@ -95,8 +97,10 @@ export default function HeaderMenu() {
       onClick={toggle}
     >
       <span className="landing-header__menu-icon">
-        {menuOpen ? <X size={20} aria-hidden="true" /> : <MenuIcon size={20} aria-hidden="true" />}
-        {unseen && !menuOpen && <NewDot ring />}
+        <SwapLabel name={menuOpen ? 'close' : 'menu'}>
+          <Icon size={20} aria-hidden="true" />
+          {unseen && !menuOpen && <NewDot ring />}
+        </SwapLabel>
       </span>
     </button>
   );

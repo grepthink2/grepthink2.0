@@ -112,7 +112,6 @@ $mkt-shadow-cta-hover: 0 12px 30px rgba(1, 129, 86, 0.34);
 $mkt-shadow-announce: 0 0 0 1px rgba(1, 129, 86, 0.25), 0 6px 16px -8px rgba(1, 129, 86, 0.45);
 
 // ── Motion (a control's hover, and the header; everything else moves on the grammar's --gt-* tokens)
-$mkt-morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1); // header bar → pill
 $mkt-lift: -1px; // header / contact button hover
 $mkt-lift-lg: -2px; // hero CTA hover
 

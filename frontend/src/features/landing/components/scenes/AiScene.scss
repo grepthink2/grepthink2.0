@@ -189,7 +189,7 @@ $beat: 0.6s;
 
 @media (prefers-reduced-motion: no-preference) {
   .stage-loop .ai-plan__item--gap .stage-pill {
-    --from: scale(0.8);
+    --from: translateY(var(--gt-travel-sm));
     @include moment(ai-arrive, 0);
   }
 
