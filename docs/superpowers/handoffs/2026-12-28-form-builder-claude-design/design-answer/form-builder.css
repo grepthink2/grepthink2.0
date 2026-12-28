@@ -1,0 +1,216 @@
+/* ============================================================
+   GrepThink · Form builder, mockup round, 2026-12-28
+   Proposed for the kit:  .gt-markdown-field   .gt-evidence
+   Feature:               .gt-fb-*   (the editor, its preview, the start page)
+   Tokens only (var(--gt-*)). No kit block is re-declared.
+   ============================================================ */
+.gt-fb { --gt-fb-margin: 60px; display: flex; flex-direction: column; gap: 16px; max-width: 1120px; margin: 0 auto; font-family: var(--gt-font-sans); color: var(--gt-text-primary); }
+.gt-fb-label { display: block; font-size: 12px; line-height: 18px; font-weight: var(--gt-weight-semibold); color: var(--gt-text-tertiary); }
+.gt-fb-what { font-size: 12px; line-height: 18px; font-weight: var(--gt-weight-regular); letter-spacing: 0; color: var(--gt-text-tertiary); }
+.gt-fb-hint { margin: 4px 0 0; font-size: 12px; line-height: 18px; color: var(--gt-text-tertiary); }
+.gt-fb-error, .gt-fb-mark { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-size: 12px; line-height: 18px; color: var(--gt-text-tertiary); }
+.gt-fb-error, .gt-fb-mark--error { color: var(--gt-error-text); font-weight: var(--gt-weight-medium); }
+.gt-fb-person { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 20px; white-space: nowrap; }
+.gt-fb-md, .gt-fb-md .gt-md { font-size: 13px; line-height: 20px; color: var(--gt-text-secondary); }
+
+/* ───────── page head ───────── */
+.gt-fb-head { position: sticky; top: 64px; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: end; padding: 14px 4px 12px; margin: 0 -4px; background: var(--gt-canvas); border-bottom: 1px solid var(--gt-border); }
+.gt-fb-head__name h2 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 22px; line-height: 30px; font-weight: var(--gt-weight-semibold); letter-spacing: var(--gt-tracking-tight); }
+.gt-fb-head__name p { margin: 0; font-size: 13px; color: var(--gt-text-tertiary); }
+.gt-fb-head__name .gt-field { max-width: 420px; }
+.gt-fb-head__bar { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.gt-fb-head__status { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; }
+.gt-fb-head__acts { display: flex; align-items: center; gap: 8px; }
+.gt-fb-head__assignment { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; font-size: 13px; color: var(--gt-text-secondary); }
+.gt-fb-head__assignment > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* ───────── the editor ───────── */
+.gt-fb-editor { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0 12px; align-items: start; }
+.gt-fb-rail { position: sticky; top: 172px; display: flex; flex-direction: column; gap: 20px; max-height: calc(100vh - 190px); overflow-y: auto; padding: 4px 4px 12px; margin-left: -4px; }
+/* green words need a white ground; the rail stands on the grey canvas */
+.gt-fb-rail .gt-button--ghost { color: var(--gt-text-secondary); }
+.gt-fb-outline { margin: 4px 0; padding: 0; list-style: none; }
+.gt-fb-outline__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 174px; text-align: left; }
+.gt-fb-outline .gt-button { justify-content: flex-start; padding: 0 10px; color: var(--gt-text-secondary); font-weight: var(--gt-weight-regular); }
+.gt-fb-outline__here .gt-button { background: var(--gt-fill-quiet); color: var(--gt-text-primary); font-weight: var(--gt-weight-semibold); }
+.gt-fb-outline__here .gt-fb-what { color: var(--gt-text-secondary); }
+.gt-fb-outline__name { overflow: hidden; text-overflow: ellipsis; }
+.gt-fb-side { display: flex; flex-direction: column; gap: 18px; }
+.gt-fb-side .gt-fb-label { margin-bottom: 4px; }
+.gt-fb-side .gt-button--ghost { margin-left: -14px; }
+.gt-fb-load { margin: 0; font-size: 13px; line-height: 22px; }
+.gt-fb-load > div { display: flex; justify-content: space-between; gap: 8px; }
+.gt-fb-load dt { color: var(--gt-text-secondary); } .gt-fb-load dd { margin: 0; font-variant-numeric: tabular-nums; }
+.gt-fb-narrow { display: none; gap: 8px; margin-bottom: 12px; }
+.gt-fb-narrow__panel { width: 240px; max-height: 60vh; overflow-y: auto; }
+.gt-fb-form { min-width: 0; padding-left: var(--gt-fb-margin); }
+
+/* a Section is a sheet, and its blocks are on it; what moves them stands in the margin, off the sheet */
+.gt-fb-section { position: relative; margin-bottom: 20px; padding: 10px; border-radius: var(--gt-radius-md); background: var(--gt-surface); box-shadow: var(--gt-shadow-card); scroll-margin-top: 170px; }
+/* the scores: on the form, and not to be edited, so on the canvas's own ground */
+.gt-fb-scores { background: none; box-shadow: none; border: 1px solid var(--gt-border-strong); }
+.gt-fb-scores .gt-fb-sheet { background: var(--gt-surface); border-radius: var(--gt-radius-sm); margin: 8px 0 0; padding: 0 0 4px; overflow: hidden; }
+.gt-fb-scores__head { display: flex; align-items: flex-start; gap: 8px; padding: 2px 4px; } .gt-fb-scores__head > div { flex: 1; min-width: 0; }
+.gt-fb-scores__head h3 { margin: 0; font-size: 15px; line-height: 26px; font-weight: var(--gt-weight-semibold); } .gt-fb-scores__head p { margin: 0; }
+.gt-fb-row { position: relative; scroll-margin-top: 180px; }
+.gt-fb-margin { position: absolute; top: 8px; left: calc(-1 * var(--gt-fb-margin) - 10px); opacity: 0; transition: opacity var(--gt-dur-instant) linear; }
+.gt-fb-block__more, .gt-fb-between .gt-button { opacity: 0; transition: opacity var(--gt-dur-instant) linear; }
+.gt-fb-row:hover > .gt-fb-margin, .gt-fb-row:focus-within > .gt-fb-margin, .gt-fb-block:hover .gt-fb-block__more, .gt-fb-block:focus-within .gt-fb-block__more,
+.gt-fb-between:hover .gt-button, .gt-fb-between:focus-within .gt-button, .gt-fb-between--held .gt-button { opacity: 1; }
+.gt-fb-fold { position: absolute; z-index: 2; top: 13px; left: 4px; }
+.gt-fb-row--head .gt-fb-block:not(.gt-fb-block--open) .gt-card__header { padding-left: 38px; }
+.gt-fb-row--head .gt-fb-block__reads { padding-left: 24px; }
+.gt-fb-folded { margin: 0; padding: 0 14px 10px 38px; }
+.gt-fb-section__end { display: flex; padding: 0 0 4px; }
+.gt-fb-end { padding: 4px 0 60px; }
+.gt-fb-full { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--gt-text-secondary); }
+.gt-fb-empty { padding: 40px 24px; border: 1px dashed var(--gt-border-strong); border-radius: var(--gt-radius-md); text-align: center; }
+.gt-fb-empty p { margin: 0 0 12px; color: var(--gt-text-secondary); }
+
+/* between two blocks: nothing until it is wanted, and always there for the keyboard */
+.gt-fb-between { position: relative; z-index: 2; display: flex; justify-content: center; height: 12px; align-items: center; }
+.gt-fb-between .gt-button { min-height: 26px; background: var(--gt-surface-raised); box-shadow: 0 0 0 1px var(--gt-border); }
+.gt-fb-between .gt-button:focus-visible { box-shadow: var(--gt-focus-ring); }
+.gt-fb-kinds__name { display: block; } .gt-fb-kinds__about { display: block; font-size: 12px; line-height: 17px; color: var(--gt-text-tertiary); white-space: normal; }
+/* the kit's rows are one line high; these say what each kind is for (a kit request in NOTES) */
+.gt-fb-kinds { width: 330px; } .gt-fb-kinds [role="menuitem"] { height: auto; min-height: 44px; line-height: 19px; padding-top: 5px; padding-bottom: 5px; text-align: left; }
+
+/* ───────── a block at rest: the kit's Card with its frame let go of until you point at it ───────── */
+.gt-fb-block:not(.gt-fb-block--open):not(:hover):not(.gt-fb-block--error) { border-color: transparent; }
+.gt-fb-block--error { border-color: var(--gt-error-icon); }
+.gt-fb-block .gt-card__header { padding-bottom: 0; }
+.gt-fb-block > .gt-card__header { flex-wrap: wrap; row-gap: 2px; }
+.gt-fb-block > .gt-card__header .gt-card__heading { flex: 1 1 300px; }
+.gt-fb-block > .gt-card__body { padding-top: 6px; }
+.gt-fb-block--section > .gt-card__body { padding-bottom: 4px; }
+.gt-fb-block--section .gt-card__title { font-size: 18px; line-height: 26px; letter-spacing: var(--gt-tracking-tight); }
+.gt-fb-block--text .gt-card__title, .gt-fb-block--evidence .gt-card__title { font-size: 12px; line-height: 18px; color: var(--gt-text-tertiary); }
+.gt-fb-block--evidence > .gt-card__header { padding-top: 2px; }
+.gt-fb-block--text .gt-card__subtitle, .gt-fb-block--evidence .gt-card__subtitle { display: none; }
+.gt-fb-blank { color: var(--gt-text-tertiary); font-style: italic; }
+.gt-fb-block__reads { display: flex; flex-direction: column; gap: 8px; }
+.gt-fb-note { display: flex; gap: 10px; padding: 8px 12px; border-radius: var(--gt-radius-sm); background: var(--gt-info-soft); color: var(--gt-info-text); }
+.gt-fb-note > svg { flex: none; margin-top: 2px; }
+.gt-fb-note .gt-fb-label, .gt-fb-note .gt-md { color: inherit; }
+.gt-fb-members { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+.gt-fb-members li { display: flex; flex-direction: column; gap: 4px; }
+.gt-fb-several { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.gt-fb-number { max-width: 180px; }
+.gt-fb-checks { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+
+/* ───────── asked of each member, side by side ───────── */
+.gt-fb-sheet { padding: 4px 4px 10px; }
+.gt-fb-sheet__head { display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
+.gt-fb-table { position: relative; overflow: clip; }
+.gt-fb-col__head { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+.gt-fb-col__head .gt-button { min-height: 28px; margin-left: -8px; padding: 0 8px; color: var(--gt-text-primary); font-weight: var(--gt-weight-semibold); }
+.gt-fb-col__head .gt-button[aria-pressed="true"] { color: var(--gt-primary-hover); }
+.gt-fb-col .gt-field { min-width: 56px; } .gt-fb-col--short_answer .gt-field { min-width: 120px; }
+.gt-fb-table .gt-fb-col--open { background: var(--gt-primary-soft); }
+.gt-fb-table .gt-fb-col { padding-left: 6px; padding-right: 6px; } .gt-fb-table th.gt-fb-col { vertical-align: top; }
+
+/* ───────── a block open ───────── */
+.gt-fb-open { display: flex; flex-direction: column; gap: 16px; }
+.gt-fb-open__bar { display: flex; align-items: center; gap: 6px; }
+.gt-fb-open__kind { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-size: 12px; font-weight: var(--gt-weight-semibold); color: var(--gt-text-secondary); }
+.gt-fb-block--open > .gt-card__body { padding-top: 10px; }
+.gt-fb-question textarea { field-sizing: content; min-height: 0; resize: none; font-size: 15px; font-weight: var(--gt-weight-semibold); }
+.gt-fb-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--gt-border); font-size: 13px; color: var(--gt-text-secondary); }
+.gt-fb-sentence__who { font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
+.gt-fb-sentence > :last-child:not(:only-child) { margin-left: auto; }
+.gt-fb-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 12px; border: 1px dashed var(--gt-border-strong); border-radius: var(--gt-radius-sm); font-size: 13px; color: var(--gt-text-secondary); }
+.gt-fb-offer > span { display: inline-flex; align-items: center; gap: 8px; }
+.gt-fb-note--edit { display: block; padding: 10px 12px; }
+.gt-fb-note--none { padding: 0; margin-left: -14px; background: none; }
+.gt-fb-placeholder textarea { field-sizing: content; min-height: 62px; }
+.gt-fb-note--edit .gt-field__label, .gt-fb-note--edit .gt-field__help, .gt-fb-note--edit .gt-icon-button, .gt-fb-note--edit .gt-fb-label { color: var(--gt-info-text); }
+.gt-fb-note--edit .gt-button { color: var(--gt-info-text); }
+.gt-fb-note--edit .gt-md { color: var(--gt-text-primary); }
+.gt-fb-range { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.gt-fb-options__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.gt-fb-options ol { display: flex; flex-direction: column; gap: 6px; margin: 0 0 6px; padding: 0; list-style: none; }
+.gt-fb-options li { display: flex; align-items: flex-start; gap: 6px; } .gt-fb-options li .gt-field { flex: 1; } .gt-fb-options li > .gt-order, .gt-fb-options li > .gt-icon-tip { margin-top: 6px; }
+.gt-fb-gone { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0; padding: 10px 14px; border-radius: var(--gt-radius-sm); background: var(--gt-fill-quiet); font-size: 13px; line-height: 20px; color: var(--gt-text-secondary); }
+.gt-fb-gone > span { display: flex; gap: 8px; } .gt-fb-gone svg { flex: none; margin-top: 2px; }
+
+/* ───────── moving ───────── */
+.gt-fb-row--lifted > .gt-fb-block, .gt-fb-section--lifted { border-style: dashed; border-color: var(--gt-border-strong); opacity: 0.55; }
+.gt-fb-landing { position: absolute; z-index: 4; top: -7px; left: 0; right: 0; height: 2px; background: var(--gt-primary); pointer-events: none; }
+.gt-fb-end { position: relative; } .gt-fb-end .gt-fb-landing { top: -12px; }
+.gt-fb-landing span { position: absolute; top: -11px; left: 12px; padding: 2px 10px; border-radius: 6px; background: var(--gt-primary); color: var(--gt-on-primary); font-size: 12px; line-height: 20px; font-weight: var(--gt-weight-medium); }
+
+/* ───────── Markdown field (proposed for the kit) ───────── */
+.gt-markdown-field { position: relative; display: flex; flex-direction: column; }
+.gt-markdown-field__marks { position: absolute; z-index: 1; top: -5px; right: 0; display: flex; gap: 2px; }
+.gt-markdown-field__link { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 260px; } .gt-markdown-field__link .gt-field { width: 100%; }
+.gt-markdown-field__reads { margin-top: 6px; padding-left: 12px; border-left: 2px solid var(--gt-border-strong); font-size: 13px; }
+.gt-markdown-field textarea { field-sizing: content; min-height: 62px; max-height: 260px; }
+
+/* ───────── Evidence (proposed for the kit) ───────── */
+.gt-evidence { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: var(--gt-radius-sm); background: var(--gt-surface-sunken); }
+.gt-evidence__icon { display: inline-flex; flex: none; margin-top: 1px; color: var(--gt-text-secondary); }
+.gt-evidence__what { flex: 1; min-width: 0; }
+.gt-evidence__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.gt-evidence__name { font-size: 13px; line-height: 20px; font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
+.gt-evidence__line { font-size: 13px; line-height: 20px; color: var(--gt-text-secondary); overflow-wrap: anywhere; }
+.gt-evidence__people { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.gt-evidence__people li { display: inline-flex; align-items: center; gap: 6px; } .gt-evidence__people strong { font-weight: var(--gt-weight-medium); }
+.gt-fb-burnup { display: block; width: 100%; max-width: 260px; height: 50px; margin-top: 6px; }
+
+/* ───────── preview ───────── */
+.gt-fb-preview { display: flex; flex-direction: column; gap: 16px; max-width: 800px; width: 100%; margin: 0 auto; padding-bottom: 60px; }
+.gt-fb-preview__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.gt-fb-paper { display: flex; flex-direction: column; gap: 20px; }
+.gt-fb-paper h2, .gt-fb-guide h2 { margin: 0; font-size: 18px; line-height: 26px; font-weight: var(--gt-weight-semibold); }
+.gt-fb-paper h3 { margin: 0 0 4px; font-size: 14px; line-height: 20px; font-weight: var(--gt-weight-semibold); }
+.gt-fb-paper__block { display: flex; flex-direction: column; gap: 6px; } .gt-fb-paper > .gt-fb-what { margin: 0; }
+.gt-fb-guide { display: flex; flex-direction: column; gap: 20px; } .gt-fb-guide header p { margin: 4px 0 0; color: var(--gt-text-secondary); } .gt-fb-guide > p { margin: 0; }
+.gt-fb-guide h3 { margin: 0 0 8px; font-size: 12px; line-height: 18px; color: var(--gt-text-tertiary); font-weight: var(--gt-weight-semibold); }
+.gt-fb-guide__item + .gt-fb-guide__item { margin-top: 14px; } .gt-fb-guide h4 { margin: 0 0 2px; font-size: 15px; line-height: 22px; font-weight: var(--gt-weight-semibold); }
+.gt-fb-guide .gt-md { font-size: 14px; line-height: 22px; }
+
+/* ───────── where a form starts ───────── */
+.gt-fb-start { display: flex; flex-direction: column; gap: 24px; max-width: 680px; margin: 0 auto; }
+.gt-fb-start h2 { margin: 0; font-size: 22px; line-height: 30px; font-weight: var(--gt-weight-semibold); } .gt-fb-start header p { margin: 4px 0 0; color: var(--gt-text-secondary); }
+.gt-fb-start ul { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
+.gt-fb-start__entry > .gt-card__body:empty { display: none; }
+.gt-fb-start__about { font-size: 13px; line-height: 20px; color: var(--gt-text-secondary); } .gt-fb-start__about strong { font-weight: var(--gt-weight-medium); } .gt-fb-start__names { display: block; color: var(--gt-text-tertiary); }
+.gt-fb-paste { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.gt-fb-paste ul { gap: 2px; } .gt-fb-paste li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; line-height: 20px; }
+.gt-fb-paste li > span:first-child { min-width: 0; }
+.gt-fb-paste--section { margin-top: 6px; font-weight: var(--gt-weight-semibold); } .gt-fb-paste--leave > span:first-child { text-decoration: line-through; color: var(--gt-text-tertiary); }
+.gt-fb-paste__foot { grid-column: 1 / -1; display: flex; justify-content: space-between; }
+.gt-fb-tell { display: flex; flex-direction: column; gap: 8px; } .gt-fb-tell__list { display: flex; flex-direction: column; gap: 4px; padding-left: 12px; border-left: 2px solid var(--gt-border); }
+
+/* ───────── narrower: the rail folds into two buttons ───────── */
+@media (max-width: 1099px) {
+  .gt-fb-editor { grid-template-columns: minmax(0, 1fr); } .gt-fb-between { justify-content: flex-start; padding-left: 14px; } .gt-fb-rail { display: none; } .gt-fb-narrow { display: flex; }
+}
+@media (max-width: 767px) {
+  .gt-fb-scores__head { flex-wrap: wrap; } .gt-fb-scores__head > div { flex: 1 1 calc(100% - 60px); } .gt-fb-scores__head > .gt-badge { margin-left: 52px; }
+  .gt-fb { --gt-fb-margin: 0px; }
+  /* the name scrolls away; Edit, Preview and Publish stay */
+  .gt-fb { gap: 10px; } .gt-fb-head, .gt-fb-head__bar { display: contents; } .gt-fb-head__name p { display: none; }
+  .gt-fb-head__status { justify-content: flex-start; order: 0; }
+  .gt-fb-head__acts { position: sticky; top: 64px; z-index: 5; flex-wrap: wrap; margin: 0 -16px; padding: 8px 16px; background: var(--gt-canvas); border-bottom: 1px solid var(--gt-border); }
+  .gt-fb-head__acts > .gt-segmented { flex: 1 1 150px; width: auto; }
+  .gt-fb-narrow .gt-button { min-width: 0; }
+  .gt-fb-section { padding: 4px; margin-left: -8px; margin-right: -8px; }
+  .gt-fb-section, .gt-fb-row { scroll-margin-top: 140px; }
+  /* with no pointer to come near, a block at rest shows only the form; its buttons come when it is opened */
+  .gt-fb-margin, .gt-fb-block__more { display: none; }
+  .gt-fb-row--head .gt-fb-block:not(.gt-fb-block--open) .gt-card__header { padding-left: 46px; } .gt-fb-fold { top: 2px; left: 0; } .gt-fb-row--head .gt-fb-block__reads { padding-left: 32px; } .gt-fb-folded { padding-left: 46px; }
+  .gt-fb-between { display: none; } .gt-fb-between--held { display: flex; justify-content: flex-start; height: auto; } .gt-fb-between .gt-button { min-height: 44px; }
+  .gt-fb-open__bar { flex-wrap: wrap; } .gt-fb-open__kind { display: none; } .gt-fb-open__bar > .gt-order { margin-right: auto; }
+  .gt-fb-col__head .gt-button { min-height: 44px; min-width: 44px; }
+  .gt-fb-range { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gt-markdown-field__marks { position: static; order: -1; } .gt-fb-gone { flex-direction: column; align-items: flex-start; }
+  .gt-fb-sheet { padding: 4px 6px 10px; } .gt-evidence { flex-wrap: wrap; }
+  .gt-fb-table th:first-child, .gt-fb-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--gt-surface); }
+  .gt-fb-paste { grid-template-columns: minmax(0, 1fr); } .gt-fb-options li { gap: 2px; } .gt-fb-options li > .gt-order, .gt-fb-options li > .gt-icon-tip { margin-top: 0; }
+  .gt-fb-kinds { width: 300px; } .gt-fb-preview__bar > .gt-segmented { width: 100%; }
+}
+@media (hover: none) { .gt-fb-block__more, .gt-fb-margin, .gt-fb-between .gt-button { opacity: 1; } }
+/* what opens settles in; nothing else moves on its own */
+.gt-fb-open { animation: gt-fb-in var(--gt-dur-base) var(--gt-ease-settle); }
+@keyframes gt-fb-in { from { opacity: 0; translate: 0 calc(-1 * var(--gt-travel-sm) * var(--gt-motion)); } }
