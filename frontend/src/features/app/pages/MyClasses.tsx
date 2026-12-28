@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useEffectEvent, type HTMLAttributes, type KeyboardEvent } from 'react';
-import { ArrowRight, Copy, GraduationCap, LogOut, Pencil, PlusCircle } from 'lucide-react';
+import { ArrowRight, Copy, GraduationCap, ListFilter, LogOut, Pencil, PlusCircle } from 'lucide-react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import type { AppOutletContext } from '@/features/app/appOutletContext';
 import { useClass, type Class, type ClassRole } from '@/lib/classContext';
@@ -9,11 +9,13 @@ import { useAuth } from '@/lib/auth';
 import { usePreview } from '@/lib/previewContext';
 import { api } from '@/lib/api';
 import { lazyModal } from '@/lib/lazyModal';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { CLASS_ROLE_LABELS, classLandingPath } from '@features/app/config/routePermissions';
 import ClassSettingsModal from '@features/app/components/Classes/ClassSettingsModal';
 import { useBriefly } from '@features/app/components/Classes/useBriefly';
 import { useLeavingItems } from '@features/app/components/Classes/useLeavingItems';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
+import { Dropdown } from '@/components/Dropdown/Dropdown';
 import { IconButton } from '@/components/IconButton/IconButton';
 import { DrawnCheck, SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import { ToastStack } from '@/components/Toast/Toast';
@@ -49,6 +51,11 @@ const FILTER_LABELS: Record<CourseFilter, string> = {
     active: 'Active',
     complete: 'Completed',
 };
+const FILTERS = Object.keys(FILTER_LABELS) as CourseFilter[];
+const FILTER_OPTIONS = FILTERS.map((value) => ({ value, label: FILTER_LABELS[value] }));
+
+/** Where MyClasses.scss narrows the toolbar to one row, and the filter becomes a menu. */
+const PHONE_QUERY = '(max-width: 767px)';
 
 function classHeroStyle(cls: Class): React.CSSProperties {
     if (cls.image_url) {
@@ -152,6 +159,7 @@ const MyClasses: React.FC = () => {
     const canCreateClasses = accountCanCreateClasses && !isPreviewing;
     const navigate = useNavigate();
     const { openJoinClassModal } = useOutletContext<AppOutletContext>();
+    const isPhone = useMediaQuery(PHONE_QUERY);
     const [copiedId, setCopiedId] = useBriefly<string>(2000);
     const [courseFilter, setCourseFilter] = useState<CourseFilter>('all');
     const [isCreateClassOpen, setIsCreateClassOpen] = useState(false);
@@ -395,22 +403,32 @@ const MyClasses: React.FC = () => {
         <div className="my-classes">
             <div className="my-classes-top">
                 <div className="my-classes-toolbar">
-                    <div className="my-classes-toolbar__filters" role="tablist" aria-label="Filter courses">
-                        {(Object.keys(FILTER_LABELS) as CourseFilter[]).map((key) => (
-                            <button
-                                key={key}
-                                type="button"
-                                role="tab"
-                                aria-selected={courseFilter === key}
-                                className={`create-class-modal__term-button my-classes-toolbar__filter-btn${
-                                    courseFilter === key ? ' active' : ''
-                                }`}
-                                onClick={() => setCourseFilter(key)}
-                            >
-                                {FILTER_LABELS[key]}
-                            </button>
-                        ))}
-                    </div>
+                    {isPhone ? (
+                        <Dropdown
+                            label="Filter courses"
+                            icon={<ListFilter size={15} />}
+                            value={courseFilter}
+                            onChange={setCourseFilter}
+                            options={FILTER_OPTIONS}
+                        />
+                    ) : (
+                        <div className="my-classes-toolbar__filters" role="tablist" aria-label="Filter courses">
+                            {FILTERS.map((key) => (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={courseFilter === key}
+                                    className={`create-class-modal__term-button my-classes-toolbar__filter-btn${
+                                        courseFilter === key ? ' active' : ''
+                                    }`}
+                                    onClick={() => setCourseFilter(key)}
+                                >
+                                    {FILTER_LABELS[key]}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     {canCreateClasses ? (
                         <div className="my-classes-toolbar__actions">
                             {joinClassButton('add-assignment-btn my-classes-toolbar__join-btn')}

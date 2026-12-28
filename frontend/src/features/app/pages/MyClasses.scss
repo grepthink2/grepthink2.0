@@ -432,3 +432,51 @@ $my-classes-banner-min-height: 120px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+// Phones: the filter is a menu, so it and the buttons share one row, and the page has one narrow gutter.
+@media (max-width: 767px) {
+  .my-classes {
+    padding: 0 0 $spacing-md;
+  }
+
+  .my-classes-toolbar {
+    gap: $spacing-sm;
+    padding: $spacing-sm $spacing-md;
+
+    .add-assignment-btn {
+      min-height: 44px;
+      padding: 0 12px;
+      font-size: 13px;
+
+      svg {
+        display: none;
+      }
+    }
+  }
+
+  .my-classes-list {
+    gap: $spacing-md;
+    padding: $spacing-sm $spacing-md $spacing-lg;
+  }
+
+  .my-classes-school {
+    padding-top: $spacing-md;
+  }
+
+  .my-classes-school__heading {
+    padding: 0 $spacing-md;
+  }
+}
+
+// "Completed" with its icon and both buttons need 394px in one row.
+@media (max-width: 399px) {
+  .my-classes-toolbar {
+    .gt-dropdown__icon {
+      display: none;
+    }
+
+    .add-assignment-btn {
+      padding: 0 8px;
+    }
+  }
+}

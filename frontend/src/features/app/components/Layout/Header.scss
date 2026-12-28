@@ -203,7 +203,10 @@ $app-header-text: var(--gt-text-secondary);
     flex: 1 1 auto;
   }
 
-  .app-header__page-title {
+  // Under .app-header, as the desktop size is, so this one wins.
+  .app-header .app-header__page-title {
+    padding-left: 0;
+    font-size: 18px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
