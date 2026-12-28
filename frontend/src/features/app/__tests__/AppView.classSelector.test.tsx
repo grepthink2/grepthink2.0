@@ -1,10 +1,12 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The shell's pieces, down to what this test reads: whether the phone drawer is open.
 vi.mock('@features/app/components/Layout/Sidebar', () => ({
-  default: ({ mobileOpen }: { mobileOpen?: boolean }) => <nav aria-label="Sidebar" data-mobile-open={String(Boolean(mobileOpen))} />,
+  default: ({ mobileOpen, mobileLeaving, rootRef }: { mobileOpen?: boolean; mobileLeaving?: boolean; rootRef?: React.Ref<HTMLElement> }) => (
+    <nav ref={rootRef} aria-label="Sidebar" data-mobile-open={String(Boolean(mobileOpen))} data-mobile-leaving={String(Boolean(mobileLeaving))} />
+  ),
 }));
 vi.mock('@features/app/components/Layout/Header', () => ({ default: () => null }));
 vi.mock('@features/app/components/Layout/PreviewBanner', () => ({ default: () => null }));
@@ -15,12 +17,16 @@ vi.mock('@features/app/pages/Settings', () => ({ default: () => null }));
 vi.mock('@features/messages/components/MessageWidget', () => ({ MessageWidget: () => null }));
 vi.mock('@features/search/components/CommandPalette', () => ({ CommandPalette: () => null }));
 vi.mock('@features/search/hooks/useSearchIndex', () => ({ useSearchIndex: () => ({ refresh: vi.fn() }) }));
-vi.mock('@/lib/classContext', () => ({ ClassProvider: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+vi.mock('@/lib/classContext', () => ({
+  ClassProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  useClass: () => ({ selectedClass: null }),
+}));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'me' }, loading: false }) }));
 vi.mock('@/lib/previewContext', () => ({ usePreview: () => ({ isPreviewing: false }) }));
 
 import AppView from '../AppView';
 import { openClassSelector } from '@/lib/openClassSelector';
+import { stubMotion } from '@/test/motion';
 
 const drawerOpen = () => screen.getByRole('navigation', { name: 'Sidebar' }).getAttribute('data-mobile-open');
 
@@ -47,5 +53,26 @@ describe('AppView — a page asking for the class selector', () => {
     render(<MemoryRouter><AppView /></MemoryRouter>);
     act(() => openClassSelector());
     expect(drawerOpen()).toBe('false');
+  });
+
+  it('the backdrop leaves with the drawer', async () => {
+    const motion = stubMotion();
+    try {
+      onScreen(true);
+      render(<MemoryRouter><AppView /></MemoryRouter>);
+      act(() => openClassSelector());
+      const backdrop = document.querySelector('.app-nav-backdrop')!;
+      const drawer = screen.getByRole('navigation', { name: 'Sidebar' });
+      fireEvent.click(backdrop);
+      expect(backdrop).toHaveClass('app-nav-backdrop--leaving');
+      expect(drawer).toHaveAttribute('data-mobile-leaving', 'true');
+      expect(drawer).toHaveAttribute('inert');
+      await motion.finish();
+      expect(backdrop).not.toBeInTheDocument();
+      expect(drawer).toHaveAttribute('data-mobile-leaving', 'false');
+      expect(drawer).not.toHaveAttribute('inert');
+    } finally {
+      motion.restore();
+    }
   });
 });

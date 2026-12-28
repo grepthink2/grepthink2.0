@@ -30,7 +30,10 @@ vi.mock('@features/messages/hooks/useUnreadTotal', () => ({ useUnreadTotal: () =
 vi.mock('@features/messages/components/MessageWidgetPanel', () => {
   throw new TypeError('Failed to fetch dynamically imported module: /assets/MessageWidgetPanel-old.js');
 });
-vi.mock('@/lib/classContext', () => ({ ClassProvider: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+vi.mock('@/lib/classContext', () => ({
+  ClassProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  useClass: () => ({ selectedClass: null }),
+}));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'me' }, loading: false }) }));
 vi.mock('@/lib/previewContext', () => ({ usePreview: () => ({ isPreviewing: false }) }));
 

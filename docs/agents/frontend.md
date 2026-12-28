@@ -160,6 +160,19 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
     old places while rendering the new `order`, so the order must be in the state of the component that calls it, or
     above. Measure from a root whose top left corner stays put: one that shrinks from the top hides the move.
   - `ToastStack` draws into `<body>`: look for a toast with `screen`, not in the render's container.
+- **A page gets its arrival from the shell,** and does nothing for it: `usePageArrival` (called in `AppView`) plays it on
+  the children of `<main>` but the header, as the address commits. `arrivalFor` (`features/app/pageArrival.ts`) decides
+  which, from the two paths, the router's navigation type and where the last press was: a fade from the sidebar, the
+  header or a dialog; from the right for a press in the page that goes deeper; nothing for Back, a breadcrumb, a link up,
+  a redirect (`replace`) or a change of `?…` or `#…` alone.
+  - A path is as deep as its parts under `/app`, so a new page needs an entry only when its path does not say how it
+    relates to the others. `pageOf` there lists the paths that are one page, whose tabs or panes have addresses: Modules
+    and `modules/tsr/…`, TA Review and `ta-review/<assignment>` (Final Reviews is a page beside it), and Messages. Add a
+    new one there.
+  - Use `navigate(…, { replace: true })` for a redirect, or the page it leads to arrives a second time.
+  - A row of a menu that switches the class carries `data-switches-class`: the page then fades though its address stays.
+  - Never leave a `transform`, a `translate` or an animation that fills forwards on a page's root: it becomes the frame
+    of everything `position: fixed` in the page. The arrival itself fills backwards only.
 - **The slug crosses the foot of a page once per visit.** Put the kit's `Slug` last in a `position: relative` box with
   24px free at its foot, and give it the router's `location.key` as `visit`. It remembers the visits it has begun, in
   memory, so a skeleton or a refetch does not start it again; leaving the page and coming Back does. Under reduced motion
