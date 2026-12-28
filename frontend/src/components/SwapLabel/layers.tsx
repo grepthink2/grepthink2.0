@@ -17,6 +17,8 @@ function Layer({ as: Tag, on, added, id, onGone, children }: LayerProps) {
   const ref = useRef<HTMLElement | null>(null);
   const { mounted, leaving } = usePresence(on, ref);
   const held = useHeld(on ? children : null);
+  // Its arrival is over: a class that stayed would play it again each time the label is moved in the page.
+  const [arrived, setArrived] = useState(false);
   const gone = useEffectEvent(onGone);
   useLayoutEffect(() => {
     if (!mounted) gone();
@@ -29,7 +31,10 @@ function Layer({ as: Tag, on, added, id, onGone, children }: LayerProps) {
       }}
       id={on ? id : undefined}
       aria-hidden={on ? undefined : true}
-      className={['gt-swap__layer', leaving ? 'gt-swap__layer--out' : added ? 'gt-swap__layer--in' : ''].filter(Boolean).join(' ')}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget && on) setArrived(true);
+      }}
+      className={['gt-swap__layer', leaving ? 'gt-swap__layer--out' : added && !arrived ? 'gt-swap__layer--in' : ''].filter(Boolean).join(' ')}
     >
       {on ? children : held}
     </Tag>
