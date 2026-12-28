@@ -6,6 +6,7 @@ import { Badge } from '@/components/Badge/Badge';
 import { Menu, MenuGroup, MenuItem, MenuSeparator } from '@/components/Menu/Menu';
 import { NewDot } from '@/components/NewDot/NewDot';
 import { Popover } from '@/components/Popover/Popover';
+import { useHeld } from '@/components/hooks/usePresence';
 import { useAuth } from '@/lib/auth';
 import { useClass } from '@/lib/classContext';
 import { usePreview } from '@/lib/previewContext';
@@ -47,6 +48,19 @@ export default function ProfileMenu({ avatarUrl, onOpenSettings }: ProfileMenuPr
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [whatsNew, setWhatsNew] = useState<{ open: boolean; lastSeen: string | null }>({ open: false, lastSeen: null });
+  // What the menu shows. It stays as it was while the menu leaves: a pick can change the school, start or end the
+  // preview, or read the release notes.
+  const shown = useHeld(
+    menuOpen
+      ? {
+          schools: showSchoolSwitcher ? schools : null,
+          schoolId: currentSchool?.id,
+          teaches: selectedClass?.my_role === 'instructor',
+          isPreviewing,
+          unseen,
+        }
+      : null,
+  );
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const descriptionId = useId();
@@ -153,14 +167,15 @@ export default function ProfileMenu({ avatarUrl, onOpenSettings }: ProfileMenuPr
     <div className="gt-profile-menu" ref={wrapRef}>
       <Popover open={menuOpen} onClose={close} anchor={button} placement="bottom" align="end" padded={false}>
         <Menu ariaLabel="Profile" autoFocus onClose={close} onBlur={onMenuBlur}>
-          {showSchoolSwitcher && (
+          {shown?.schools && (
             <>
               <MenuGroup label="School">
-                {schools.map((school) => (
+                {shown.schools.map((school) => (
                   <MenuItem
                     key={school.id}
                     radio
-                    checked={school.id === currentSchool?.id}
+                    checked={school.id === shown.schoolId}
+                    data-switches-class=""
                     onSelect={pick(() => pickSchool(school.id))}
                   >
                     {school.name}
@@ -171,9 +186,9 @@ export default function ProfileMenu({ avatarUrl, onOpenSettings }: ProfileMenuPr
             </>
           )}
           {/* Only in a class you own: the class's own role, which preview does not change. */}
-          {selectedClass?.my_role === 'instructor' && (
+          {shown?.teaches && (
             <MenuItem icon={<Eye size={16} aria-hidden="true" />} onSelect={pick(togglePreview)}>
-              {isPreviewing ? 'Instructor view' : 'View class as student'}
+              {shown.isPreviewing ? 'Instructor view' : 'View class as student'}
             </MenuItem>
           )}
           {user && (
@@ -186,8 +201,8 @@ export default function ProfileMenu({ avatarUrl, onOpenSettings }: ProfileMenuPr
           </MenuItem>
           <MenuItem
             icon={<Info size={16} aria-hidden="true" />}
-            trailing={unseen ? <Badge status="release.new" size="sm" aria-hidden="true" /> : undefined}
-            aria-describedby={unseen ? descriptionId : undefined}
+            trailing={shown?.unseen ? <Badge status="release.new" size="sm" aria-hidden="true" /> : undefined}
+            aria-describedby={shown?.unseen ? descriptionId : undefined}
             onSelect={pick(openNotes)}
           >
             What&apos;s new

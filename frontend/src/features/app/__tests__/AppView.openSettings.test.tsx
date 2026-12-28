@@ -29,7 +29,10 @@ vi.mock('@features/app/pages/Settings', () => ({
 vi.mock('@features/messages/components/MessageWidget', () => ({ MessageWidget: () => null }));
 vi.mock('@features/search/components/CommandPalette', () => ({ CommandPalette: () => null }));
 vi.mock('@features/search/hooks/useSearchIndex', () => ({ useSearchIndex: () => ({ refresh: vi.fn() }) }));
-vi.mock('@/lib/classContext', () => ({ ClassProvider: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
+vi.mock('@/lib/classContext', () => ({
+  ClassProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  useClass: () => ({ selectedClass: null }),
+}));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'me' }, loading: false }) }));
 vi.mock('@/lib/previewContext', () => ({ usePreview: () => ({ isPreviewing: false }) }));
 

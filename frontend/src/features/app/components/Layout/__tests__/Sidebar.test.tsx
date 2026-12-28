@@ -2,12 +2,14 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Class, ClassRole } from '@/lib/classContext';
+import { stubMotion } from '@/test/motion';
 import { Where } from '@/test/Where';
 
 const state = vi.hoisted(() => ({
   canCreateClasses: true,
   previewing: false,
   role: 'instructor' as ClassRole | null | undefined,
+  unread: 0,
   ctx: {
     sidebarClasses: [] as Class[],
     selectedClass: null as Class | null,
@@ -21,7 +23,7 @@ vi.mock('@/lib/classContext', () => ({
   useClass: () => state.ctx,
   useSelectedClassRole: () => state.role,
 }));
-vi.mock('@features/messages/hooks/useUnreadTotal', () => ({ useUnreadTotal: () => 0 }));
+vi.mock('@features/messages/hooks/useUnreadTotal', () => ({ useUnreadTotal: () => state.unread }));
 
 import { openClassSelector } from '@/lib/openClassSelector';
 import Sidebar from '../Sidebar';
@@ -79,6 +81,7 @@ beforeEach(() => {
   state.canCreateClasses = true;
   state.previewing = false;
   state.role = 'instructor';
+  state.unread = 0;
   state.ctx.sidebarClasses = [taught, assisted];
   state.ctx.selectedClass = taught;
   state.ctx.showSchoolSwitcher = false;
@@ -160,7 +163,7 @@ describe('Sidebar', () => {
     act(() => openClassSelector());
     expect(selector).toHaveAttribute('aria-expanded', 'true');
     expect(selector).toHaveFocus();
-    expect(screen.getByRole('button', { name: /^Alpha/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitemradio', { name: /^Alpha/ })).toBeInTheDocument();
     expect(document.querySelector('.sidebar')).toHaveAttribute('data-expanded', 'true');
   });
 
@@ -406,5 +409,92 @@ describe('the rail', () => {
     } finally {
       window.matchMedia = desktop;
     }
+  });
+});
+
+describe('the class menu leaving', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => motion.restore());
+
+  const isExpanded = () => document.querySelector('.sidebar')?.getAttribute('data-expanded') === 'true';
+  const menu = () => document.querySelector('.class-selector-menu');
+
+  it('holds the rail open, and shows what it showed, until it has gone', async () => {
+    const { rerender } = render(<MemoryRouter><Sidebar /></MemoryRouter>);
+    openClassSwitcher();
+    fireEvent.click(screen.getByText('Beta'));
+    state.ctx.selectedClass = assisted;
+    state.ctx.sidebarClasses = [assisted];
+    rerender(<MemoryRouter><Sidebar /></MemoryRouter>);
+
+    expect(menu()).toHaveAttribute('inert');
+    expect(isExpanded()).toBe(true);
+    const rows = Array.from(menu()!.querySelectorAll('[role="menuitemradio"]'));
+    expect(rows.map((row) => row.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+
+    await motion.finish();
+    expect(menu()).toBeNull();
+    expect(isExpanded()).toBe(false);
+  });
+
+  it('holds the direction the phone drawer leaves in', () => {
+    render(<MemoryRouter><Sidebar mobileLeaving /></MemoryRouter>);
+    expect(document.querySelector('.sidebar')).toHaveClass('mobile-open', 'mobile-leaving');
+  });
+
+  it('marks its rows as switching the class, which fades the page', () => {
+    renderAt('/app/home');
+    openClassSwitcher();
+    expect(screen.getByRole('menuitemradio', { name: /^Beta/ }).closest('[data-switches-class]')).not.toBeNull();
+  });
+
+  it('opens on the current class, and closes when Tab leaves it', () => {
+    renderAt('/app/home');
+    openClassSwitcher();
+    expect(screen.getByRole('menuitemradio', { name: /^Alpha/ })).toHaveFocus();
+    act(() => screen.getByRole('button', { name: 'Home' }).focus());
+    expect(menu()).toHaveAttribute('inert');
+  });
+
+  it('a class picked with the mouse does not hold the rail when focus comes back to the tab', async () => {
+    renderAt('/app/home');
+    const selector = screen.getByRole('button', { name: /^Alpha/ });
+    fireEvent.pointerDown(selector);
+    openClassSwitcher();
+    fireEvent.click(screen.getByText('Beta'));
+    await motion.finish();
+    expect(selector).toHaveFocus();
+    fireEvent.keyDown(selector, { key: 'Control', ctrlKey: true });
+    fireEvent.focus(selector);
+    expect(isExpanded()).toBe(false);
+  });
+
+  it('closes on Esc, with focus from a row back on its button', async () => {
+    renderAt('/app/home');
+    const selector = screen.getByRole('button', { name: /^Alpha/ });
+    openClassSwitcher();
+    screen.getByRole('menuitemradio', { name: /^Beta/ }).focus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(selector).toHaveFocus();
+    expect(selector).toHaveAttribute('aria-expanded', 'false');
+    await motion.finish();
+    expect(menu()).toBeNull();
+  });
+});
+
+describe('the unread count', () => {
+  it('is read once, though the rail and the open row each have their own', () => {
+    state.unread = 3;
+    renderAt('/app/home');
+    expect(screen.getByRole('button', { name: /Messages\s*3 unread$/ })).toBeInTheDocument();
+    expect(document.querySelectorAll('.sidebar-item__count')).toHaveLength(2);
+  });
+
+  it('is not there with nothing unread', () => {
+    renderAt('/app/home');
+    expect(document.querySelector('.sidebar-item__count')).toBeNull();
   });
 });
