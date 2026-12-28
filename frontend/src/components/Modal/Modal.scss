@@ -60,7 +60,8 @@
 /* ── Phones + reduced motion ──────────────────────────────── */
 @media (max-width: 767px) {
   .gt-modal-backdrop { padding: 12px; }
-  .gt-modal { max-height: calc(100vh - 24px); }
+  /* dvh: vh ignores a phone browser's URL bar, which pushed a tall sheet's head and foot out of view */
+  .gt-modal { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
   .gt-modal__head { padding: 16px 56px 0 16px; }
   .gt-modal__body { padding: 14px 16px 16px; }
   .gt-modal__footer { padding: 12px 16px; }
