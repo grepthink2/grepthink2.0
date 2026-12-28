@@ -54,7 +54,7 @@ A list whose items fold in and out as `items` changes. A removed item stays in i
 - `items`, `itemKey` and `renderItem`: the space between rows goes inside what `renderItem` returns.
 - `resetKey`: a new value swaps the whole list at once. Give it whatever a sort, a filter, a page or another class changes.
 - `empty`: shows in the list's place once the last item has folded, so the two never stand together.
-- `as`: `ul` (the default), `ol` or `div`. `className` goes on the list, `itemClassName` on each row.
+- `as`: `ul` (the default), `ol` or `div`. `className` goes on the list, `itemClassName` on each row, `aria-labelledby` names the list by its heading.
 
 Render it once its data is there, with the skeleton in its place until then. A list that is rendered empty and then filled folds in its rows as if they had just been added.
 
