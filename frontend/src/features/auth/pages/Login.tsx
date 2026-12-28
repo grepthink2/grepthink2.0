@@ -23,20 +23,17 @@ const Login: React.FC = () => {
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? '/app';
 
-  // Surface errors forwarded in the URL (e.g. from AuthCallback when a new
-  // Google user tries to sign in without having signed up first).
-  const urlError = React.useMemo(() => {
-    const message = new URLSearchParams(location.search).get('error');
-    return message ? { message } : null;
-  }, [location.search]);
-  
   // State to manage form inputs
   const [formData, setFormData] = React.useState({
     email: '',
     password: ''
   });
-  // State for error handling and loading
-  const [error, setError] = React.useState<FormFailure | null>(null);
+  // It starts as the error forwarded in the URL, if any (e.g. from AuthCallback when a new
+  // Google user tries to sign in without having signed up first).
+  const [error, setError] = React.useState<FormFailure | null>(() => {
+    const message = new URLSearchParams(location.search).get('error');
+    return message ? { message } : null;
+  });
   const [isLoading, setIsLoading] = React.useState(false);
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
@@ -118,7 +115,7 @@ const Login: React.FC = () => {
           <p className="subtext">Login to your account</p>
 
           {/* Login Form */}
-          <FormError failure={error ?? urlError} />
+          <FormError failure={error} />
           <form onSubmit={handleSubmit} className="loginForm">
             <Input
               label="Email"

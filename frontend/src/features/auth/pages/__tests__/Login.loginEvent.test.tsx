@@ -99,10 +99,12 @@ describe('Login — a refused sign-in', () => {
     expect(second).not.toBe(first);
   });
 
-  it('shows over the error the address brought', async () => {
+  it('takes the place of the error the address brought, which does not come back', async () => {
     renderLogin('/login?error=No+account+found');
     expect(screen.getByRole('alert')).toHaveTextContent('No account found');
     await signIn();
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Invalid login credentials'));
+    await userEvent.type(screen.getByLabelText('Password'), 'x');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

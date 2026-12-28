@@ -57,7 +57,7 @@ describe('Header', () => {
   it('keeps its own morph', () => {
     renderHeader();
     for (const [part, property] of [['.landing-header', 'padding'], ['.landing-header__inner', 'max-width'], ['.landing-header__logo img', 'height']]) {
-      const [morph, rule] = cssRules(part);
+      const [rule, morph] = cssRules(part);
       expect(rule.getPropertyValue('transition-property'), part).toContain(property);
       expect(morph.getPropertyValue('transition-duration'), part).toBe('var(--gt-dur-slow)');
       expect(morph.getPropertyValue('transition-timing-function'), part).toBe('var(--gt-ease-glide)');
