@@ -145,6 +145,8 @@ const TAReview: React.FC = () => {
   const [lateWindow, setLateWindow] = useState<LateWindow | null>(null);
   const [lateWindowOpen, setLateWindowOpen] = useState(false);
   const { sheetRef, after } = useAfterDialog(lateWindowOpen);
+  /** What the form has just saved, until the page shows it: the form can open again before that. */
+  const [saved, setSaved] = useState<ApiAssignment | null>(null);
   const current = classId !== null && targets?.classId === classId ? targets : null;
   const loading = classId !== null && current === null;
   const error = current?.error ?? null;
@@ -252,7 +254,7 @@ const TAReview: React.FC = () => {
           size="sm"
           variant="outline"
           onClick={() => {
-            setLateWindow({ assignment, onSaved });
+            setLateWindow({ assignment: saved?.id === assignment.id ? saved : assignment, onSaved });
             setLateWindowOpen(true);
           }}
         >
@@ -320,7 +322,13 @@ const TAReview: React.FC = () => {
           assignment={lateWindow.assignment}
           schoolZone={schoolZone}
           onClose={() => setLateWindowOpen(false)}
-          onSaved={(updated) => after(() => lateWindow.onSaved(updated))}
+          onSaved={(updated) => {
+            setSaved(updated);
+            after(() => {
+              lateWindow.onSaved(updated);
+              setSaved(null);
+            });
+          }}
           sheetRef={sheetRef}
         />
       )}

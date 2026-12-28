@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { Clock, Video, Plus, Users, CircleCheck, Minus, ChevronDown, ChevronUp } from 'lucide-react';
 import { getInitials } from '@features/app/utils/memberUtils';
 import { Fold } from '@/components/Fold/Fold';
@@ -111,6 +111,15 @@ const TeamMeetingCard: React.FC<TeamMeetingCardProps> = ({
   const hasZoom = !!item.zoomUrl;
   const isStudentView = ownStatus !== undefined;
 
+  // A control that goes hands the keyboard to the one that takes its place.
+  const zoomRef = useRef<HTMLSpanElement>(null);
+  const chevronRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!document.activeElement?.closest('[inert]') || !zoomRef.current?.contains(document.activeElement)) return;
+    const controls = Array.from(zoomRef.current.querySelectorAll<HTMLElement>('a, button'));
+    controls.find((el) => !el.closest('[inert]'))?.focus();
+  }, [hasZoom]);
+
   return (
     <div className={`ta-card ${expanded ? 'ta-card--expanded' : ''}`}>
       <div className="ta-card__header">
@@ -131,6 +140,7 @@ const TeamMeetingCard: React.FC<TeamMeetingCardProps> = ({
         </span>
         {expandable && (
           <button
+            ref={chevronRef}
             type="button"
             className="ta-card__chevron"
             onClick={onToggleExpand}
@@ -203,7 +213,7 @@ const TeamMeetingCard: React.FC<TeamMeetingCardProps> = ({
 
       <div className="ta-card__actions">
         {editable ? (
-          <span className="ta-card__zoom">
+          <span className="ta-card__zoom" ref={zoomRef}>
             <SwapLabel name={hasZoom ? 'join' : 'add'} widest={ZOOM_WIDTHS}>
               {hasZoom ? (
                 <a className="ta-card__btn ta-card__btn--join" href={item.zoomUrl!} target="_blank" rel="noreferrer">
@@ -227,7 +237,11 @@ const TeamMeetingCard: React.FC<TeamMeetingCardProps> = ({
         )}
         {expandable && (
           <Fade open={!expanded}>
-            <button type="button" className="ta-card__btn ta-card__btn--checkin" onClick={onToggleExpand}>
+            <button
+              type="button"
+              className="ta-card__btn ta-card__btn--checkin"
+              onClick={() => { chevronRef.current?.focus(); onToggleExpand?.(); }}
+            >
               <Users size={16} /> Check-in
             </button>
           </Fade>

@@ -78,6 +78,7 @@ describe('Final Reviews: the Review TA’s seat', () => {
   it('crossfades from the button to your name, and the button can no longer be pressed', async () => {
     vi.mocked(api.setReviewTA).mockImplementation(async () => {
       stored.teams[0].review_ta = { user_id: 'me', name: 'Raj' };
+      stored.my_review_count = 1;
       return ok;
     });
     const user = await open();
@@ -87,6 +88,7 @@ describe('Final Reviews: the Review TA’s seat', () => {
     expect(row('A').getByText('Sign up to review').closest('[inert]')).not.toBeNull();
     await motion.finish();
     expect(row('A').queryByText('Sign up to review')).toBeNull();
+    expect(screen.getByTestId('my-review-count')).toHaveTextContent('You’re reviewing 1 team');
     // The other seat never moved.
     expect(row('B').getByRole('button', { name: 'Sign up to review' })).toBeEnabled();
   });

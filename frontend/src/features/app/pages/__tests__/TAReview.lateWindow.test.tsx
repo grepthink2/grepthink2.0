@@ -431,4 +431,22 @@ describe('TA Review — the window line changes in sight', () => {
     await motion.finish();
     expect(windowLine().textContent).toBe(`Deadline ${formatDeadline(TSR3)} · ${until}`);
   });
+
+  it('opens again as it leaves with the window just saved', async () => {
+    const user = userEvent.setup();
+    serve();
+    const saved = { ...TSR3, accept_until: new Date(2026, 10, 20, 17, 0).toISOString() };
+    vi.mocked(api.setAssignmentLateWindow).mockResolvedValue(saved);
+    keepMounted.now = true;
+    await renderPage();
+    await openForm(user);
+    await motion.finish();
+    await pickTime(user, new Date(2026, 10, 20), '17:00');
+    await motion.finish();
+    await user.click(within(formDialog()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByText('Accept late submissions')?.closest('[inert]')).not.toBeNull());
+    await user.click(screen.getByRole('button', { name: OPEN_FORM }));
+    expect(within(formDialog()).getByRole('button', { name: 'Remove late window' })).toBeInTheDocument();
+    expect(within(formDialog()).getByRole('button', { name: /^Accept late submissions until/ })).toHaveAccessibleName(/5:00 PM$/);
+  });
 });

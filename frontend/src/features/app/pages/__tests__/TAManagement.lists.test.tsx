@@ -1,5 +1,5 @@
 /** TA Management: a person moves from one list to the other, and removing a TA asks first. */
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClassTA, ApiStudent } from '@/lib/api';
@@ -15,6 +15,7 @@ vi.mock('@/lib/api', () => ({
     getClassTAs: vi.fn(),
     promoteToTA: vi.fn(),
     demoteTA: vi.fn(),
+    setTALateWindowPermission: vi.fn(),
     assignProjectTA: vi.fn(),
   },
 }));
@@ -178,6 +179,28 @@ describe('TA Management: a promotion and a removal in flight', () => {
   });
 });
 
+describe('TA Management: a late-window switch flipped while the lists are read again', () => {
+  it('keeps the new value: the load that may have read the old one is replaced', async () => {
+    const { user } = await open();
+    const stale = deferred<{ tas: ApiClassTA[] }>();
+    vi.mocked(api.getClassTAs).mockReturnValueOnce(stale.promise);
+    await user.click(make('Ann'));
+    await waitFor(() => expect(api.getClassTAs).toHaveBeenCalledTimes(2));
+
+    vi.mocked(api.getClassTAs).mockResolvedValue({
+      tas: [{ ...ta(PEOPLE[0]), can_extend_deadlines: true }, ta(PEOPLE[1])],
+    });
+    vi.mocked(api.setTALateWindowPermission).mockResolvedValue({ user_id: 'u1', can_extend_deadlines: true });
+    const flip = () => within(row('Tara')).getByRole('switch');
+    await user.click(flip());
+    await waitFor(() => expect(flip()).toBeChecked());
+    await act(async () => stale.resolve({ tas: [ta(PEOPLE[0]), ta(PEOPLE[1])] }));
+    await waitFor(() => expect(isTa('Ann')).toBe(true));
+    expect(flip()).toBeChecked();
+    expect(flip()).toBeEnabled();
+  });
+});
+
 describe('TA Management: removing a TA asks first', () => {
   it('says what goes with them, and Cancel and Escape remove nobody', async () => {
     const { user } = await open();
@@ -216,6 +239,7 @@ describe('TA Management: removing a TA asks first', () => {
     await waitFor(() => expect(isTa('Tara')).toBe(false));
     expect(dialog()).toBeNull();
     expect(row('Tara')).toHaveClass('gt-moved');
+    expect(make('Tara')).toHaveFocus();
   });
 
   it('stays open with the reason when it is refused, and can be tried again', async () => {

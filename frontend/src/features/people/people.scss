@@ -374,6 +374,11 @@
     background: var(--gt-surface-muted);
   }
 
+  // A colour, not a movement: it keeps its fade past the app-wide cut in index.css.
+  @media (prefers-reduced-motion: reduce) {
+    transition: background-color var(--gt-transition-fast) !important;
+  }
+
   &:focus-visible {
     outline: none;
     box-shadow: inset var(--gt-focus-ring-tight);

@@ -1,5 +1,5 @@
 /** TA Meetings as it changes: another week, a check-in, a second weekly meeting, a new Zoom link. */
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiTAMeetingSchedule } from '@/lib/api';
@@ -96,8 +96,7 @@ describe('TA Meetings: the week changes', () => {
     expect(api.getTAMeetingSchedule).toHaveBeenLastCalledWith('c1', 3, undefined);
     third.resolve(scheduleOf(3));
     await screen.findByText(/^Week 3/);
-    second.resolve(scheduleOf(2));
-    await Promise.resolve();
+    await act(async () => second.resolve(scheduleOf(2)));
     expect(screen.getByText(/^Week 3/)).toBeInTheDocument();
   });
 
@@ -153,6 +152,7 @@ describe('TA Meetings: a check-in folds', () => {
     const checkIns = () => screen.queryAllByRole('button', { name: 'Check-in' }).filter((el) => !el.closest('[inert]'));
     await user.click(checkIns()[0]);
     expect(checkIns()).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Collapse' })).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Collapse' }));
     expect(checkIns()).toHaveLength(2);
   });
@@ -189,6 +189,8 @@ describe('TA Meetings: a new Zoom link', () => {
     await waitFor(() => expect(screen.getByLabelText('Zoom meeting URL').closest('[inert]')).not.toBeNull());
     expect(screen.queryByRole('link', { name: 'Join Zoom' })).toBeNull();
     await motion.finish();
-    expect(screen.getByRole('link', { name: 'Join Zoom' })).toHaveAttribute('href', 'https://ucsc.zoom.us/j/2');
+    const join = screen.getByRole('link', { name: 'Join Zoom' });
+    expect(join).toHaveAttribute('href', 'https://ucsc.zoom.us/j/2');
+    expect(join).toHaveFocus();
   });
 });

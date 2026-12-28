@@ -301,8 +301,10 @@ const FinalReviews: React.FC = () => {
           <span className="ta-page__subtitle">End-of-quarter team reviews</span>
           {isTa && (
             <span className="fr-badge" data-testid="my-review-count">
-              You&rsquo;re reviewing {schedule.my_review_count}{' '}
-              {schedule.my_review_count === 1 ? 'team' : 'teams'}
+              <SwapLabel name={String(schedule.my_review_count)}>
+                You&rsquo;re reviewing {schedule.my_review_count}{' '}
+                {schedule.my_review_count === 1 ? 'team' : 'teams'}
+              </SwapLabel>
             </span>
           )}
         </div>

@@ -51,6 +51,8 @@ const TAManagement: React.FC = () => {
   const error = loading ? null : (loaded?.error ?? null);
   /** Whom the last promotion or removal moves to the other list, until a load has shown it. */
   const movedRef = useRef<string | null>(null);
+  /** The number of the load that last settled, for an answer that comes between two renders. */
+  const settledLoad = useRef(-1);
 
   const isBusy = (id: string): boolean => {
     const waitsFor = work.busy[id];
@@ -84,10 +86,12 @@ const TAManagement: React.FC = () => {
         setTas(tasRes.tas ?? []);
         const moved = movedRef.current;
         movedRef.current = null;
+        settledLoad.current = loadCount;
         setLoaded({ classId, count: loadCount, error: null, moved });
       })
       .catch((err) => {
         if (cancelled) return;
+        settledLoad.current = loadCount;
         setLoaded({
           classId,
           count: loadCount,
@@ -132,16 +136,29 @@ const TAManagement: React.FC = () => {
     resetKey: `${shownClassId ?? ''}|${search}`,
   });
 
+  // The button pressed went with the old row: the keyboard goes on from the new one.
+  const movedId = loaded?.moved;
+  useEffect(() => {
+    if (!movedId || document.activeElement !== document.body) return;
+    const rows = Array.from(listsRef.current?.querySelectorAll<HTMLElement>('[data-reorder-id]') ?? []);
+    rows.find((row) => row.dataset.reorderId === movedId)?.querySelector('button')?.focus({ preventScroll: true });
+  }, [movedId]);
+
   const startWork = (id: string) => {
     setWork((now) => ({ ...now, busy: { ...now.busy, [id]: 'saving' } }));
     setActionError(null);
   };
-  /** The change has been answered. With `reload`, the lists are read again, and the person waits for them. */
-  const endWork = (id: string, reload: boolean) =>
+  /**
+   * The change has been answered. With `reload`, the lists are read again, and the person waits for them. So they are
+   * when a load is under way: it may have read this person before the change.
+   */
+  const endWork = (id: string, reload: boolean) => {
+    const settled = settledLoad.current;
     setWork(({ count, busy }) => {
-      if (reload) return { count: count + 1, busy: { ...busy, [id]: count + 1 } };
+      if (reload || settled < count) return { count: count + 1, busy: { ...busy, [id]: count + 1 } };
       return { count, busy: Object.fromEntries(Object.entries(busy).filter(([other]) => other !== id)) };
     });
+  };
 
   const runAction = async (
     id: string,
