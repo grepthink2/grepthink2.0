@@ -252,6 +252,8 @@
 .gt-board__drag { cursor: grab; border-radius: var(--gt-radius-sm); /* the ring's, around the card it holds */ }
 .gt-board__drag:active { cursor: grabbing; }
 .gt-board__drag--ghost { opacity: 0.4; }
+/* A task moved under a dialog: the ring a glide gives, until the dialog has left. */
+.gt-board__drag--moved { outline: 2px solid var(--gt-accent); outline-offset: -2px; }
 .gt-board__empty {
   display: flex;
   align-items: center;
@@ -403,8 +405,8 @@
   border-bottom: 1px solid var(--gt-border);
   font-family: var(--gt-font-sans);
 }
-/* Each row is in a folding item of the list (FoldList). */
-.gt-fold:last-child > .gt-fold__content > .gt-backlog-row { border-bottom: none; }
+/* Each row is in an item of the list. */
+li:last-child .gt-backlog-row { border-bottom: none; }
 .gt-backlog-row:hover { background: var(--gt-surface-muted); }
 .gt-backlog-row__key { font-family: var(--gt-font-mono); font-size: 10.5px; font-weight: 500; color: var(--gt-text-tertiary); flex-shrink: 0; }
 .gt-backlog-row__title {

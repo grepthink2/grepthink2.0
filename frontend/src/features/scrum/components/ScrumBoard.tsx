@@ -113,7 +113,7 @@ export default function ScrumBoard({
                   key={t.id}
                   data-reorder-id={t.id}
                   draggable={canWrite}
-                  className={['gt-board__drag', dragId === t.id && 'gt-board__drag--ghost', ringed === t.id && 'gt-moved']
+                  className={['gt-board__drag', dragId === t.id && 'gt-board__drag--ghost', ringed === t.id && 'gt-board__drag--moved']
                     .filter(Boolean).join(' ')}
                   onDragStart={(e) => {
                     e.dataTransfer.setData('text/plain', t.id);

@@ -80,7 +80,7 @@ const card = (id: string) => document.querySelector<HTMLElement>(`[data-reorder-
 const glides = () => Object.fromEntries(motion.played
   .filter(({ el }) => el instanceof HTMLElement && el.dataset.reorderId)
   .map(({ el, frames }) => [(el as HTMLElement).dataset.reorderId, frames[0]?.translate]));
-const ringed = () => [...document.querySelectorAll<HTMLElement>('.gt-moved')].map((el) => el.dataset.reorderId);
+const ringed = () => [...document.querySelectorAll<HTMLElement>('.gt-moved, .gt-board__drag--moved')].map((el) => el.dataset.reorderId);
 const refetch = () => act(async () => { fireEvent.focus(window); });
 
 function drag(id: string, to: string) {
