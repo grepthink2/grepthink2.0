@@ -1,6 +1,7 @@
 /** A dropdown whose list can be searched: the viewer's Team, TSR and Member menus. */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
+import { Popover } from '@/components/Popover/Popover';
 import './SearchDropdown.scss';
 
 export interface DropdownOption {
@@ -67,15 +68,6 @@ export function SearchDropdown({
     if (open) (searchRef.current ?? listRef.current)?.focus();
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const pressOutside = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', pressOutside);
-    return () => document.removeEventListener('mousedown', pressOutside);
-  }, [open]);
-
   const toggle = () => {
     if (open) {
       setOpen(false);
@@ -86,10 +78,10 @@ export function SearchDropdown({
     setHighlighted(Math.max(options.findIndex((o) => o.id === value), 0));
     onOpen?.();
   };
-  /** Closes from the keyboard or a choice, so the focus goes back to where it came from. */
+  /** The focus goes back to where it came from. After a press outside, the browser then moves it to what was pressed. */
   const close = () => {
     setOpen(false);
-    triggerRef.current?.focus();
+    triggerRef.current?.focus({ preventScroll: true });
   };
   const choose = (id: string) => {
     close();
@@ -106,101 +98,99 @@ export function SearchDropdown({
     } else return;
     e.preventDefault();
   };
-  const rootKeys = (e: KeyboardEvent) => {
-    if (!open || e.key !== 'Escape' || e.nativeEvent.isComposing || e.keyCode === 229) return;
-    // This Esc is the menu's: what is picked in a graph stays.
-    e.stopPropagation();
-    close();
-  };
 
   return (
     <div
       ref={rootRef}
       className={['tsrv-dd', open ? 'tsrv-dd--open' : '', disabled ? 'tsrv-dd--disabled' : ''].filter(Boolean).join(' ')}
-      onKeyDown={rootKeys}
       onBlur={(e) => {
-        // Tabbing out closes it. A press on nothing focusable (relatedTarget null) is the listener's above.
+        // Tabbing out closes it. A press outside, and Esc, are the Popover's.
         if (e.relatedTarget && !rootRef.current?.contains(e.relatedTarget)) setOpen(false);
       }}
     >
-      <button
-        ref={triggerRef}
-        type="button"
-        className="tsrv-dd__trigger"
-        onClick={toggle}
-        disabled={disabled}
-        aria-label={`${label}: ${name ?? placeholder}`}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-      >
-        <span className={`tsrv-dd__value${name === undefined ? ' tsrv-dd__value--none' : ''}`}>{name ?? placeholder}</span>
-        <ChevronDown size={15} className="tsrv-dd__chevron" aria-hidden="true" />
-      </button>
-
-      {open && (
-        <div className="tsrv-dd__popover">
-          {searchable && (
-            <div className="tsrv-dd__search-row">
-              <Search size={14} className="tsrv-dd__search-icon" aria-hidden="true" />
-              <input
-                ref={searchRef}
-                type="text"
-                className="tsrv-dd__search"
-                placeholder="Search…"
-                aria-label={`Search ${label}`}
-                role="combobox"
-                aria-expanded="true"
-                aria-autocomplete="list"
-                aria-controls={listId}
-                aria-activedescendant={results.length > 0 ? optionId(highlighted) : undefined}
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setHighlighted(0);
-                }}
-                onKeyDown={listKeys}
-              />
-            </div>
-          )}
-          {filter && <div className="tsrv-dd__filter">{filter}</div>}
-          {message && <div className="tsrv-dd__message">{message}</div>}
-          {results.length === 0 && (
-            <p className="tsrv-dd__empty" role="status">{options.length === 0 ? emptyText : 'No results'}</p>
-          )}
-          <ul
-            ref={listRef}
-            id={listId}
-            className="tsrv-dd__list"
-            role="listbox"
-            aria-label={label}
-            tabIndex={-1}
-            hidden={results.length === 0}
-            aria-activedescendant={!searchable && results.length > 0 ? optionId(highlighted) : undefined}
-            onKeyDown={searchable ? undefined : listKeys}
+      <Popover
+        open={open}
+        onClose={close}
+        size="sm"
+        padded={false}
+        className="tsrv-dd__popover"
+        anchor={
+          <button
+            ref={triggerRef}
+            type="button"
+            className="tsrv-dd__trigger"
+            onClick={toggle}
+            disabled={disabled}
+            aria-label={`${label}: ${name ?? placeholder}`}
+            aria-haspopup="listbox"
+            aria-expanded={open}
           >
-            {results.map((o, index) => (
-              <li
-                key={o.id}
-                id={optionId(index)}
-                data-index={index}
-                role="option"
-                aria-selected={o.id === value}
-                className={[
-                  'tsrv-dd__item',
-                  o.id === value ? 'tsrv-dd__item--active' : '',
-                  index === highlighted ? 'tsrv-dd__item--highlighted' : '',
-                ].filter(Boolean).join(' ')}
-                onClick={() => choose(o.id)}
-                onMouseEnter={() => setHighlighted(index)}
-              >
-                <span className="tsrv-dd__item-name">{o.name}</span>
-                {/* The space keeps the two lines apart in the option's name. */}
-                {o.sub && <> <span className="tsrv-dd__item-sub">{o.sub}</span></>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+            <span className={`tsrv-dd__value${name === undefined ? ' tsrv-dd__value--none' : ''}`}>{name ?? placeholder}</span>
+            <ChevronDown size={15} className="tsrv-dd__chevron" aria-hidden="true" />
+          </button>
+        }
+      >
+        {searchable && (
+          <div className="tsrv-dd__search-row">
+            <Search size={14} className="tsrv-dd__search-icon" aria-hidden="true" />
+            <input
+              ref={searchRef}
+              type="text"
+              className="tsrv-dd__search"
+              placeholder="Search…"
+              aria-label={`Search ${label}`}
+              role="combobox"
+              aria-expanded="true"
+              aria-autocomplete="list"
+              aria-controls={listId}
+              aria-activedescendant={results.length > 0 ? optionId(highlighted) : undefined}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setHighlighted(0);
+              }}
+              onKeyDown={listKeys}
+            />
+          </div>
+        )}
+        {filter && <div className="tsrv-dd__filter">{filter}</div>}
+        {message && <div className="tsrv-dd__message">{message}</div>}
+        {results.length === 0 && (
+          <p className="tsrv-dd__empty" role="status">{options.length === 0 ? emptyText : 'No results'}</p>
+        )}
+        <ul
+          ref={listRef}
+          id={listId}
+          className="tsrv-dd__list"
+          role="listbox"
+          aria-label={label}
+          tabIndex={-1}
+          hidden={results.length === 0}
+          aria-activedescendant={!searchable && results.length > 0 ? optionId(highlighted) : undefined}
+          onKeyDown={searchable ? undefined : listKeys}
+        >
+          {results.map((o, index) => (
+            <li
+              key={o.id}
+              id={optionId(index)}
+              data-index={index}
+              role="option"
+              aria-selected={o.id === value}
+              className={[
+                'tsrv-dd__item',
+                o.id === value ? 'tsrv-dd__item--active' : '',
+                index === highlighted ? 'tsrv-dd__item--highlighted' : '',
+              ].filter(Boolean).join(' ')}
+              onClick={() => choose(o.id)}
+              onMouseEnter={() => setHighlighted(index)}
+            >
+              <span className="tsrv-dd__item-name">{o.name}</span>
+              {/* The space keeps the two lines apart in the option's name. */}
+              {o.sub && <> <span className="tsrv-dd__item-sub">{o.sub}</span></>}
+            </li>
+          ))}
+        </ul>
+      </Popover>
     </div>
   );
 }

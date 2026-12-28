@@ -54,10 +54,8 @@ const TeamFeedbackTab = forwardRef<TeamFeedbackTabHandle, TeamFeedbackTabProps>(
       const firstKey = emptyKeys[0];
       const el = fieldRefs.current[firstKey];
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setTimeout(() => {
-          el.focus();
-        }, 500);
+        el.scrollIntoView({ block: 'center' });
+        el.focus({ preventScroll: true });
       }
       return false;
     }

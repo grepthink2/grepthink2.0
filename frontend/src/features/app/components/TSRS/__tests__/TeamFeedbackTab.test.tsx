@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import TeamFeedbackTab from '../TeamFeedbackTab';
 
@@ -22,6 +22,25 @@ describe('TeamFeedbackTab', () => {
     expect(screen.getByText('Owner')).toBeInTheDocument();
     expect(screen.getByText('Scrum Master')).toBeInTheDocument();
     expect(screen.getByText('Admin')).toBeInTheDocument();
+  });
+
+  it('goes to the first blank answer at once', () => {
+    Element.prototype.scrollIntoView = vi.fn(); // jsdom has none
+    const onNext = vi.fn();
+    render(
+      <TeamFeedbackTab
+        members={[{ id: 'u-ana', name: 'Ana', role: 'owner', isCurrentUser: true }]}
+        feedback={{ 'u-ana': { contribution: 'Led the demo', improvement: ' ' } }}
+        onFeedbackChange={vi.fn()}
+        onBack={vi.fn()}
+        onNext={onNext}
+        isFinalStep={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('textbox', { name: /^To improve/ })).toHaveFocus();
+    expect(vi.mocked(Element.prototype.scrollIntoView)).toHaveBeenCalledExactlyOnceWith({ block: 'center' });
+    expect(onNext).not.toHaveBeenCalled();
   });
 
   it('asks about each person what went well and what to improve', () => {

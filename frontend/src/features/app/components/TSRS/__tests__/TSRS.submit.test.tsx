@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAssignmentTsrEntry } from '@/lib/api';
 import { deferred } from '@/test/deferred';
+import { stubMotion } from '@/test/motion';
 
 const api = vi.hoisted(() => ({
   getProjectMembers: vi.fn(),
@@ -389,6 +390,37 @@ describe('submitting a TSR', () => {
     press('Submit');
     expect(await screen.findByText('Submission Received')).toBeInTheDocument();
     expect(api.createProjectTsr.mock.calls).toEqual(TEAM.map((p) => created(p)));
+  });
+
+  it('folds the error in as an alert, and out again with its words, and then draws the check', async () => {
+    const motion = stubMotion();
+    try {
+      await renderForm();
+      writeShares();
+      press('Next');
+      writeFeedback();
+      const answer = api.createProjectTsr.getMockImplementation()!;
+      api.createProjectTsr.mockRejectedValue(new Error('Too late'));
+      press('Submit');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Too late');
+      expect(screen.getByRole('alert').closest('.gt-fold')).toHaveAttribute('data-folding');
+      await motion.finish();
+
+      const answered = deferred<void>();
+      api.createProjectTsr.mockImplementation(async (...sent: unknown[]) => {
+        await answered.promise;
+        return answer(...sent);
+      });
+      press('Submit');
+      expect(screen.getByText('Too late').closest('.gt-fold')).toHaveClass('gt-fold--shut');
+      await motion.finish();
+      expect(screen.queryByText('Too late')).not.toBeInTheDocument();
+      answered.resolve();
+      expect(await screen.findByText('Submission Received')).toBeInTheDocument();
+      expect(document.querySelector('.tsrs__submitted-icon .gt-drawn-check')).toHaveClass('gt-drawn-check--draws');
+    } finally {
+      motion.restore();
+    }
   });
 
   it('shows an instructor previewing with no team four sample members, and sends nothing', async () => {

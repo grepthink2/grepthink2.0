@@ -132,7 +132,7 @@
   color: var(--gt-text-primary);
   resize: vertical;
   outline: none;
-  @include gt-transition(border-color);
+  @include gt-transition(border-color, background-color);
   box-sizing: border-box;
   line-height: 1.5;
 
@@ -153,28 +153,8 @@
   &--error {
     border-color: var(--gt-error-icon);
     background-color: var(--gt-error-soft);
-    animation: scrum-master-tab__shake 0.4s ease-in-out;
 
     &:focus { @include gt-field-focus-error; }
-  }
-}
-
-@keyframes scrum-master-tab__shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20% {
-    transform: translateX(-6px);
-  }
-  40% {
-    transform: translateX(6px);
-  }
-  60% {
-    transform: translateX(-4px);
-  }
-  80% {
-    transform: translateX(4px);
   }
 }
 

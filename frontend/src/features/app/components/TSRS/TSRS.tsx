@@ -1,6 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { Alert } from '@/components/Alert/Alert';
+import { Fold } from '@/components/Fold/Fold';
+import { DrawnCheck } from '@/components/SwapLabel/SwapLabel';
 import { api } from '@/lib/api';
 import type { ApiAssignmentTsrEntry } from '@/lib/api';
 import { useUser } from '@/lib/auth';
@@ -384,7 +387,7 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
   if (submitted) {
     return (
       <div className="tsrs__submitted">
-        <div className="tsrs__submitted-icon">✓</div>
+        <div className="tsrs__submitted-icon"><DrawnCheck size={32} /></div>
         <h3 className="tsrs__submitted-title">Submission Received</h3>
         <p className="tsrs__submitted-sub">
           Your team status report for <strong>{assignment.name}</strong> has been submitted.
@@ -419,14 +422,18 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
 
       {submittedLate && <p className="tsrs__late-note">Submitted after the deadline</p>}
 
-      {windowNotice && <p className="tsrs__window-notice">{windowNotice}</p>}
-
-      <TsrsStepper
-        activeTab={activeTab}
-        completedSteps={completedSteps}
-        onTabClick={validateAndNavigate}
-        showScrumMaster={isScrumMaster}
-      />
+      {/* One box, so that the gap under the notice folds with it. */}
+      <div>
+        <Fold open={windowNotice !== null}>
+          <div className="tsrs__window-notice"><Alert tone="warning">{windowNotice}</Alert></div>
+        </Fold>
+        <TsrsStepper
+          activeTab={activeTab}
+          completedSteps={completedSteps}
+          onTabClick={validateAndNavigate}
+          showScrumMaster={isScrumMaster}
+        />
+      </div>
 
       <div className="tsrs__body">
         {activeTab === 'contributions' && (
@@ -485,9 +492,11 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
             submitDisabled={windowNotice !== null}
           />
         )}
-      </div>
 
-      {submitError && <p className="tsrs__submit-error">{submitError}</p>}
+        <Fold open={submitError !== null}>
+          <div className="tsrs__submit-error"><Alert tone="error">{submitError}</Alert></div>
+        </Fold>
+      </div>
 
       {isSubmitting && (
         <div className="tsrs__submitting-overlay">

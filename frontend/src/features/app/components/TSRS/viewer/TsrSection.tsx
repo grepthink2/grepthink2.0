@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { Badge } from '@/components/Badge/Badge';
+import { Fold } from '@/components/Fold/Fold';
 import type { ApiAssignment } from '@/lib/api';
 import { lateCount, sharedCount, type TsrPart } from './model';
 import { dayOf, missingNames } from './words';
@@ -46,8 +47,11 @@ export function TsrSection({ tsr, part, unopened = false, open, onToggle, childr
   );
   const toggle = () => {
     onToggle!();
-    // Closed from a header stuck to the top, the section ends far above: bring its header back into view.
-    if (open) requestAnimationFrame(() => root.current?.scrollIntoView({ block: 'nearest' }));
+    // Closed from a header stuck to the top, the section folds up far above. Its top goes where the header is stuck, in
+    // the frame that starts the fold, so the header stays where it was pressed.
+    const section = root.current!;
+    const stuckAt = Number.parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+    if (open && section.getBoundingClientRect().top < stuckAt) section.scrollIntoView({ block: 'start' });
   };
   return (
     <section ref={root} className={`tsr-section${open ? ' tsr-section--open' : ''}`}>
@@ -58,7 +62,9 @@ export function TsrSection({ tsr, part, unopened = false, open, onToggle, childr
           <span className="tsr-section__line">{summary}</span>
         )}
       </h3>
-      {open && <div className="tsr-section__body">{children}</div>}
+      <Fold open={open}>
+        <div className="tsr-section__body">{children}</div>
+      </Fold>
     </section>
   );
 }
