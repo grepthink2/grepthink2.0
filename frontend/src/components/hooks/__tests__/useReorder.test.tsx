@@ -27,7 +27,8 @@ function Board({ columns, moved, resetKey, inert, shown = true }: Props) {
       {columns.map((ids, i) => (
         <ul key={i}>
           {ids.split('').map((id) => (
-            <li key={id} inert={id === inert}><div data-reorder-id={id}>{id}</div></li>
+            // An attribute, not a prop: React 18 does not know `inert`.
+            <li key={id} ref={(el) => { el?.toggleAttribute('inert', id === inert); }}><div data-reorder-id={id}>{id}</div></li>
           ))}
         </ul>
       ))}
