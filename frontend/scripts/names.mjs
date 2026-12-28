@@ -151,6 +151,12 @@ export const NAMES_ALLOWLIST = [
       'Dropdown was added to the kit after the design manifest was frozen, so no export there names it.',
   },
   {
+    path: 'src/components/Slug',
+    reason:
+      'Slug was added to the kit after the design manifest was frozen, so no export there names it. Its drawing is ' +
+      'design/assets/slug.svg.',
+  },
+  {
     path: 'src/components/ErrorBoundary',
     reason: 'The error boundary App.tsx puts around the routes has no design counterpart.',
   },
