@@ -119,53 +119,55 @@ export default function EditableList<T>({
   return (
     <div className={editable ? 'document-list' : 'document-list document-list--read'} ref={rootRef}>
       <span id={labelId} hidden>{label}</span>
-      <FoldList
-        as="ol"
-        className="document-list__items"
-        aria-labelledby={labelId}
-        items={items}
-        itemKey={itemKey}
-        empty={<p className="document-list__empty">{emptyText}</p>}
-        renderItem={(item) => {
-          const i = items.indexOf(item);
-          const name = itemName(item, i);
-          const key = itemKey(item);
-          return (
-            <div className="document-list__row">
-              <div className="document-list__item" data-item-key={key} data-reorder-id={key}>
-                <div className="document-list__body">{renderItem(item, i)}</div>
-                {editable && (
-                  <span className="document-list__controls">
-                    <IconButton
-                      size="sm"
-                      ariaLabel={`Move ${name} up`}
-                      tooltip="Move up"
-                      data-move="up"
-                      disabled={i === 0}
-                      onClick={() => move(i, 'up')}
-                    >
-                      <ChevronUp size={14} />
-                    </IconButton>
-                    <IconButton
-                      size="sm"
-                      ariaLabel={`Move ${name} down`}
-                      tooltip="Move down"
-                      data-move="down"
-                      disabled={i === items.length - 1}
-                      onClick={() => move(i, 'down')}
-                    >
-                      <ChevronDown size={14} />
-                    </IconButton>
-                    <IconButton size="sm" ariaLabel={`Remove ${name}`} tooltip="Remove" onClick={() => remove(i)}>
-                      <X size={14} />
-                    </IconButton>
-                  </span>
-                )}
+      <div className="document-list__rows">
+        <FoldList
+          as="ol"
+          className="document-list__items"
+          aria-labelledby={labelId}
+          items={items}
+          itemKey={itemKey}
+          empty={<p className="document-list__empty">{emptyText}</p>}
+          renderItem={(item) => {
+            const i = items.indexOf(item);
+            const name = itemName(item, i);
+            const key = itemKey(item);
+            return (
+              <div className="document-list__row">
+                <div className="document-list__item" data-item-key={key} data-reorder-id={key}>
+                  <div className="document-list__body">{renderItem(item, i)}</div>
+                  {editable && (
+                    <span className="document-list__controls">
+                      <IconButton
+                        size="sm"
+                        ariaLabel={`Move ${name} up`}
+                        tooltip="Move up"
+                        data-move="up"
+                        disabled={i === 0}
+                        onClick={() => move(i, 'up')}
+                      >
+                        <ChevronUp size={14} />
+                      </IconButton>
+                      <IconButton
+                        size="sm"
+                        ariaLabel={`Move ${name} down`}
+                        tooltip="Move down"
+                        data-move="down"
+                        disabled={i === items.length - 1}
+                        onClick={() => move(i, 'down')}
+                      >
+                        <ChevronDown size={14} />
+                      </IconButton>
+                      <IconButton size="sm" ariaLabel={`Remove ${name}`} tooltip="Remove" onClick={() => remove(i)}>
+                        <X size={14} />
+                      </IconButton>
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        }}
-      />
+            );
+          }}
+        />
+      </div>
       {editable && (
         <div className="document-list__foot" ref={footRef}>
           {newItem && (

@@ -26,31 +26,33 @@ export default function ChecksPanel({ checks }: ChecksPanelProps) {
             : `${blocking} blocking · ${checks.length - blocking} ${checks.length - blocking === 1 ? 'warning' : 'warnings'}`}
         </span>
       </h2>
-      <FoldList
-        className="document-checks__list"
-        items={checks}
-        itemKey={(check) => check.id}
-        empty={(
-          <p className="document-checks__ok">
-            <CircleCheck size={15} aria-hidden="true" />
-            Every check passes: the document can be handed in.
-          </p>
-        )}
-        renderItem={(check) => {
-          const blocks = check.severity === 'blocking';
-          const Icon = blocks ? CircleAlert : TriangleAlert;
-          return (
-            <div className={`document-checks__item document-checks__item--${check.severity}`}>
-              <Icon size={15} aria-hidden="true" />
-              <span>
-                <strong className="document-checks__severity">{blocks ? 'Blocks finalize:' : 'Warning:'}</strong>
-                {' '}
-                {check.message}
-              </span>
-            </div>
-          );
-        }}
-      />
+      <div className="document-checks__lines">
+        <FoldList
+          className="document-checks__list"
+          items={checks}
+          itemKey={(check) => check.id}
+          empty={(
+            <p className="document-checks__ok">
+              <CircleCheck size={15} aria-hidden="true" />
+              Every check passes: the document can be handed in.
+            </p>
+          )}
+          renderItem={(check) => {
+            const blocks = check.severity === 'blocking';
+            const Icon = blocks ? CircleAlert : TriangleAlert;
+            return (
+              <div className={`document-checks__item document-checks__item--${check.severity}`}>
+                <Icon size={15} aria-hidden="true" />
+                <span>
+                  <strong className="document-checks__severity">{blocks ? 'Blocks finalize:' : 'Warning:'}</strong>
+                  {' '}
+                  {check.message}
+                </span>
+              </div>
+            );
+          }}
+        />
+      </div>
     </section>
   );
 }
