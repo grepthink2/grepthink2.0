@@ -83,6 +83,13 @@ describe('Fold', () => {
       expect(onLeft).toHaveBeenCalledTimes(1);
     });
 
+    it('clips until it is out of the page, after its animation has ended too', () => {
+      const { rerender } = render(<Fold open>Words</Fold>);
+      rerender(<Fold open={false}>Words</Fold>);
+      expect(fold()).toHaveClass('gt-fold--shut');
+      expect(cssRules('.gt-fold--shut').some((rule) => rule.getPropertyValue('overflow') === 'clip')).toBe(true);
+    });
+
     it('opened again as it leaves, turns round: the same element, whole again, and it has not left', async () => {
       const onLeft = vi.fn();
       const { rerender } = render(<Fold open onLeft={onLeft}>Words</Fold>);
