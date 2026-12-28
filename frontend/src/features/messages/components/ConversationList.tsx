@@ -78,6 +78,7 @@ export const ConversationList: React.FC<Props> = ({
   const swapKey = `${loadCount}:${searchQuery}`;
   useReorder(rowsRef, { order: filtered.map((c) => c.id).join('|'), resetKey: swapKey });
 
+  const places = new Map(filtered.map((c, i) => [c.id, i]));
   const renderRow = (c: ApiConversationSummary) => {
     const isActive = c.id === activeId;
     const isChannel = c.type !== 'dm';
@@ -91,10 +92,13 @@ export const ConversationList: React.FC<Props> = ({
     // be, so a long label never squeezes the team name on the first row.
     const chipInPreview = c.type === 'team_ta' || c.type === 'team_instructor';
     const time = formatRelativeTime(c.last_message_at, now);
-    const unread = c.unread_count;
+    // The open one is being read: a message that comes in it is not counted here, not even for a moment.
+    const unread = isActive ? 0 : c.unread_count;
     return (
       <div
         data-reorder-id={c.id}
+        // Over the rows under it: the one that glides to the top passes in front of the others.
+        style={{ zIndex: filtered.length - (places.get(c.id) ?? 0) }}
         className={[
           'messages-list__item',
           isActive ? 'messages-list__item--active' : '',

@@ -118,6 +118,12 @@ describe('the unread count', () => {
   });
 });
 
+it('counts nothing on the conversation that is open: a message there is read as it comes', () => {
+  render(<ConversationList conversations={[dm('c1', 'Sam Lee', 1), dm('c2', 'Bo Park', 1)]} loading={false} activeId="c1" />);
+  expect(within(row('Sam Lee')).queryByText('1 unread')).toBeNull();
+  expect(within(row('Bo Park')).getByText('1 unread')).toBeInTheDocument();
+});
+
 describe('the search in the header', () => {
   it('fades over the title and the pencil with focus in it at once, and swaps the rows with no move', async () => {
     layOutRows();

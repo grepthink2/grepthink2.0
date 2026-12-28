@@ -192,6 +192,7 @@
     overflow-y: auto;
     flex: 1;
     min-height: 0;
+    isolation: isolate; // the rows' order over each other is their own
   }
 
   &__item {
@@ -204,6 +205,7 @@
     @include gt-transition(background-color);
     position: relative;
     outline: none;
+    background: var(--gt-surface); // its list's own: rows that glide past each other do not show through
 
     /* The raised panel's hover, kept on the Messages page too; the menu button below matches it. */
     &:hover,
@@ -699,6 +701,8 @@
       background: var(--gt-surface-raised);
     }
 
+    .messages-list__item:not(:hover, :focus-visible) { background: var(--gt-surface-raised); }
+
     /* This file loads after the tab's, so its display: flex would win over the frame's phone rule. */
     @media (max-width: 767px) {
       display: none;
@@ -787,8 +791,8 @@
 
   /* The kit's Popover. Its results scroll up to its edge, inside its corners. */
   &__panel {
-    width: 300px;
-    overflow: hidden;
+    width: 280px; // the list pane is 320px, and clips what passes its edge
+    overflow: clip;
   }
 
   &__input-row {
@@ -809,6 +813,7 @@
 
   &__input {
     flex: 1;
+    min-width: 0;
     border: none;
     outline: none;
     font-family: inherit;
