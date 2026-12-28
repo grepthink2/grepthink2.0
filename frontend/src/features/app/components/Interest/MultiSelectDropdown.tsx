@@ -67,7 +67,7 @@ const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
             placeholder={isAtMax ? `Max ${maxItems} selected` : placeholder}
             value={query}
             disabled={isAtMax}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
             onFocus={() => { if (!isAtMax) setOpen(true); }}
           />
           <ChevronDown size={15} className={`if-chevron${open ? ' if-chevron--open' : ''}`} />

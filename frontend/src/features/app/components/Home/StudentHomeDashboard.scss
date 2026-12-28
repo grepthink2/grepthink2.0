@@ -1,7 +1,7 @@
 @use '@styles/index.scss' as *;
 
-// The `&--purple` badge's fill and the round add button's shadow are left as raw
-// rgba: no --gt-* token has their light value. The team picker's arrow is an
+// The `&--purple` badge's fill is left as raw rgba: no --gt-* token has its light
+// value. The team picker's arrow is an
 // image, which cannot read a token, so its green stroke is written out.
 
 .student-home {
@@ -343,11 +343,6 @@
   line-height: 1.5;
 }
 
-.student-home__loading {
-  color: var(--gt-text-tertiary);
-  font-size: $font-size-base;
-}
-
 // —— Mobile polish ——
 @media (max-width: 600px) {
   .student-home {
@@ -356,38 +351,5 @@
 
   .student-home__card {
     padding: $spacing-md;
-  }
-}
-
-// Floating help
-.student-home__fab {
-  position: fixed;
-  right: $spacing-lg;
-  bottom: $spacing-lg;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: none;
-  background: var(--gt-surface-inverse);
-  color: var(--gt-text-inverse);
-  font-size: 22px;
-  font-weight: $font-weight-semibold;
-  cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
-  z-index: $z-index-dropdown;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform $transition-fast, background-color $transition-fast;
-
-  &:hover {
-    background: var(--gt-text-secondary);
-    transform: scale(1.04);
-  }
-
-  &:focus-visible {
-    // Layered ring (A3 idiom): keep the resting elevation under the global
-    // ring so the shadow doesn't eclipse it (dead outline removed).
-    box-shadow: var(--gt-focus-ring), 0 4px 14px rgba(0, 0, 0, 0.2);
   }
 }

@@ -146,6 +146,11 @@ export const NAMES_ALLOWLIST = [
       'OrderControls was added to the kit after the design manifest was frozen, so no export there names it.',
   },
   {
+    path: 'src/components/Dropdown',
+    reason:
+      'Dropdown was added to the kit after the design manifest was frozen, so no export there names it.',
+  },
+  {
     path: 'src/components/ErrorBoundary',
     reason: 'The error boundary App.tsx puts around the routes has no design counterpart.',
   },

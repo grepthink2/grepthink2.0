@@ -1,6 +1,7 @@
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useId, useRef } from 'react';
 import { useClass, useSelectedClassRole } from '@/lib/classContext';
 import { api, ApiError, type ApiSkippedRosterRow } from '@/lib/api';
+import { TabPanel, Tabs } from '@/components/Tabs/Tabs';
 import ControlBar from '@features/app/components/Roster/ControlBar';
 import RosterList from '@features/app/components/Roster/RosterList';
 import PieCharts from '@features/app/components/Roster/PieCharts';
@@ -16,6 +17,7 @@ import {
   mapApiRosterStudent,
   rosterTas,
   type FilterOption,
+  type RosterTab,
   type UiStudent,
 } from '@features/app/components/Roster/rosterTypes';
 import './Roster.scss';
@@ -51,6 +53,8 @@ function inviteErrorMessage(err: unknown): string {
 const Roster: React.FC = () => {
   const { selectedClass } = useClass();
   const classRole = useSelectedClassRole();
+  const tabsId = useId();
+  const [tab, setTab] = useState<RosterTab>('students');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterOption>('all');
   const [students, setStudents] = useState<UiStudent[]>([]);
@@ -116,11 +120,12 @@ const Roster: React.FC = () => {
   const [loadedClassId, setLoadedClassId] = useState<string | null>(null);
   const loading = classId !== null && loadedClassId !== classId;
 
-  // A newly selected class starts with a clear search, filter and error, and without the last class's
+  // A newly selected class starts on its students, with a clear search, filter and error, and without the last class's
   // message. Invitations that can still be unsent keep theirs, which holds the button.
   const [prevClassId, setPrevClassId] = useState(classId);
   if (prevClassId !== classId) {
     setPrevClassId(classId);
+    setTab('students');
     setSearch('');
     setFilter('all');
     setError(null);
@@ -156,21 +161,29 @@ const Roster: React.FC = () => {
     };
   }, []);
 
-  // TAs have their own list, without a course status. The filters narrow the student list, so the
-  // TA list shows under All Students only. The search narrows the students alone: the TA list
-  // always shows in full.
+  // TAs have their own tab, without a course status. The search is shared and narrows the open list;
+  // the status filter narrows the students alone.
+  const allStudents = useMemo(() => countableStudents(students), [students]);
+  const allTas = useMemo(() => rosterTas(students), [students]);
   const filteredStudents = useMemo(
-    () => applySearch(applyFilter(countableStudents(students), filter), search),
-    [students, filter, search],
+    () => applySearch(applyFilter(allStudents, filter), search),
+    [allStudents, filter, search],
   );
-  const filteredTas = useMemo(
-    () => (filter === 'all' ? rosterTas(students) : []),
-    [students, filter],
-  );
+  const filteredTas = useMemo(() => applySearch(allTas, search), [allTas, search]);
   // A new search or filter takes the student list back to its first page.
   const pageResetKey = `${filter}|${search}`;
-  // While another class loads, `students` still holds the last class's rows.
-  const showTaList = !loading && filteredTas.length > 0;
+
+  // The whole class whatever the search says, and dropped students left out, as in Roster Count. None
+  // while another class loads (`students` still holds the last one's rows) or after a failed read.
+  const tabs = useMemo(() => {
+    const known = !loading && !error;
+    const enrolled = allStudents.filter((s) => s.classStatus !== 'dropped').length;
+    const countOf = (n: number, one: string) => (known ? { count: n, countLabel: `${n} ${n === 1 ? one : `${one}s`}` } : {});
+    return [
+      { value: 'students' as const, label: 'Students', ...countOf(enrolled, 'student') },
+      { value: 'tas' as const, label: 'TAs', ...countOf(allTas.length, 'TA') },
+    ];
+  }, [allStudents, allTas, loading, error]);
 
   // None while another class loads: the last class's students must not be invited to it.
   const bulkInviteEmails = useMemo(
@@ -323,55 +336,25 @@ const Roster: React.FC = () => {
   }
 
   // Students and TAs get the read-only roster; the class instructor manages it.
-  if (classRole !== 'instructor') {
-    return (
-      <div className="roster">
-        <ControlBar
-          search={search}
-          onSearchChange={setSearch}
-          filter={filter}
-          onFilterChange={setFilter}
-        />
-        <div className="roster__lists">
-          <RosterList
-            key={selectedClass.id}
-            students={filteredStudents}
-            classLabel={selectedClass.name}
-            loading={loading}
-            error={error}
-            showActions={false}
-            pageResetKey={pageResetKey}
-          />
-          {showTaList && (
-            <RosterList
-              key={`${selectedClass.id}-tas`}
-              group="tas"
-              students={filteredTas}
-              classLabel={selectedClass.name}
-              loading={false}
-              error={null}
-              showActions={false}
-            />
-          )}
-        </div>
-      </div>
-    );
-  }
+  const canManage = classRole === 'instructor';
 
   return (
     <div className="roster">
+      <Tabs className="roster__tabs" ariaLabel="Roster" idBase={tabsId} tabs={tabs} value={tab} onChange={setTab} />
       <ControlBar
+        tab={tab}
         search={search}
         onSearchChange={setSearch}
         filter={filter}
         onFilterChange={setFilter}
-        notRegisteredCount={bulkInviteEmails.length}
-        onInviteAll={handleInviteAll}
-        onRosterFileSelected={handleUploadRoster}
-        onShowTimeline={() => setTimelineOpen(true)}
-        inviteAllLoading={false}
+        {...(canManage && {
+          notRegisteredCount: bulkInviteEmails.length,
+          onInviteAll: handleInviteAll,
+          onRosterFileSelected: handleUploadRoster,
+          onShowTimeline: () => setTimelineOpen(true),
+        })}
       />
-      {actionMessage && (
+      {canManage && actionMessage && (
         <div
           className={`roster__action-message roster__action-message--${actionMessage.type}`}
           role="alert"
@@ -399,71 +382,85 @@ const Roster: React.FC = () => {
           </button>
         </div>
       )}
-      {skipped?.classId === selectedClass.id && (
+      {canManage && skipped?.classId === selectedClass.id && (
         <SkippedRosterRows rows={skipped.rows} onDismiss={() => setSkipped(null)} className="roster__skipped" />
       )}
       <div className="roster__layout">
-        <div className="roster__main roster__lists">
-          <RosterList
-            key={selectedClass.id}
-            students={filteredStudents}
-            classLabel={selectedClass.name}
-            loading={loading}
-            error={error}
-            showActions
-            pageResetKey={pageResetKey}
-            onInvite={handleInvite}
-            onRemove={handleRemove}
-            onDeleteManual={handleDeleteManual}
-            onAddStudent={() => {
-              setAddStudentError(null);
-              setAddStudentModalOpen(true);
-            }}
-          />
-          {showTaList && (
+        {/* Both lists stay mounted, so each keeps its page and its sort while the other is open. */}
+        <div className="roster__main">
+          <TabPanel idBase={tabsId} value="students" active={tab === 'students'} keepMounted focusable={false}>
             <RosterList
-              key={`${selectedClass.id}-tas`}
+              key={selectedClass.id}
+              students={filteredStudents}
+              classLabel={selectedClass.name}
+              loading={loading}
+              error={error}
+              showActions={canManage}
+              pageResetKey={pageResetKey}
+              {...(canManage && {
+                onInvite: handleInvite,
+                onRemove: handleRemove,
+                onDeleteManual: handleDeleteManual,
+                onAddStudent: () => {
+                  setAddStudentError(null);
+                  setAddStudentModalOpen(true);
+                },
+              })}
+            />
+          </TabPanel>
+          <TabPanel idBase={tabsId} value="tas" active={tab === 'tas'} keepMounted focusable={filteredTas.length === 0}>
+            <RosterList
+              key={selectedClass.id}
               group="tas"
               students={filteredTas}
+              noTas={allTas.length === 0}
               classLabel={selectedClass.name}
-              loading={false}
-              error={null}
-              showActions
-              onInvite={handleInvite}
-              onRemove={handleRemove}
-              onDeleteManual={handleDeleteManual}
+              loading={loading}
+              error={error}
+              showActions={canManage}
+              {...(canManage && {
+                onInvite: handleInvite,
+                onRemove: handleRemove,
+                onDeleteManual: handleDeleteManual,
+              })}
             />
-          )}
+          </TabPanel>
         </div>
-        <div className="roster__sidebar">
-          <PieCharts students={students} />
-        </div>
+        {canManage && (
+          <div className="roster__sidebar">
+            <PieCharts students={students} />
+          </div>
+        )}
       </div>
 
-      <InviteModal
-        isOpen={inviteModal !== null}
-        onClose={() => setInviteModal(null)}
-        onSend={handleModalSend}
-        initialEmails={inviteModal?.initialEmails ?? []}
-        className={selectedClass.name}
-        courseCode={selectedClass.course_code ?? ''}
-        isSending={isSendingInvite}
-        errorMessage={modalError}
-      />
+      {canManage && (
+        <>
+          <InviteModal
+            isOpen={inviteModal !== null}
+            onClose={() => setInviteModal(null)}
+            onSend={handleModalSend}
+            initialEmails={inviteModal?.initialEmails ?? []}
+            className={selectedClass.name}
+            courseCode={selectedClass.course_code ?? ''}
+            isSending={isSendingInvite}
+            errorMessage={modalError}
+          />
 
-      <AddStudentModal
-        isOpen={addStudentModalOpen}
-        onClose={() => setAddStudentModalOpen(false)}
-        onSubmit={handleAddStudent}
-        isSubmitting={isAddingStudent}
-        errorMessage={addStudentError}
-      />
+          <AddStudentModal
+            isOpen={addStudentModalOpen}
+            onClose={() => setAddStudentModalOpen(false)}
+            onSubmit={handleAddStudent}
+            isSubmitting={isAddingStudent}
+            errorMessage={addStudentError}
+          />
 
-      <RosterTimelineModal
-        isOpen={timelineOpen}
-        onClose={() => setTimelineOpen(false)}
-        classId={selectedClass.id}
-      />
+          <RosterTimelineModal
+            isOpen={timelineOpen}
+            onClose={() => setTimelineOpen(false)}
+            classId={selectedClass.id}
+          />
+        </>
+      )}
     </div>
   );
 };

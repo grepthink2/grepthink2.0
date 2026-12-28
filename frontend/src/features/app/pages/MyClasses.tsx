@@ -360,80 +360,79 @@ const MyClasses: React.FC = () => {
 
     return (
         <div className="my-classes">
-            {successMessage && (
-                <div className="my-classes-success">
-                    {successMessage}
+            <div className="my-classes-top">
+                {successMessage && (
+                    <div className="my-classes-success">
+                        {successMessage}
+                    </div>
+                )}
+                <div className="my-classes-toolbar">
+                    <div className="my-classes-toolbar__filters" role="tablist" aria-label="Filter courses">
+                        {(Object.keys(FILTER_LABELS) as CourseFilter[]).map((key) => (
+                            <button
+                                key={key}
+                                type="button"
+                                role="tab"
+                                aria-selected={courseFilter === key}
+                                className={`create-class-modal__term-button my-classes-toolbar__filter-btn${
+                                    courseFilter === key ? ' active' : ''
+                                }`}
+                                onClick={() => setCourseFilter(key)}
+                            >
+                                {FILTER_LABELS[key]}
+                            </button>
+                        ))}
+                    </div>
+                    {canCreateClasses ? (
+                        <div className="my-classes-toolbar__actions">
+                            {joinClassButton('add-assignment-btn my-classes-toolbar__join-btn')}
+                            <button
+                                type="button"
+                                className="add-assignment-btn projects__add-project-btn my-classes-toolbar__create-btn"
+                                onClick={() => setIsCreateClassOpen(true)}
+                            >
+                                <PlusCircle size={16} aria-hidden />
+                                Create Class
+                            </button>
+                        </div>
+                    ) : (
+                        joinClassButton('add-assignment-btn projects__add-project-btn my-classes-toolbar__create-btn')
+                    )}
+                </div>
+            </div>
+
+            {schoolSections && filteredClasses.length > 0 ? (
+                schoolSections.map((section) => (
+                    <section key={section.key} className="my-classes-school">
+                        <h2 className="my-classes-school__heading">{section.name}</h2>
+                        <div className="my-classes-list">{section.classes.map(renderCard)}</div>
+                    </section>
+                ))
+            ) : (
+                <div className="my-classes-list">
+                    {visibleClasses.length === 0 ? (
+                        <div className="my-classes-empty">
+                            <p>You are not in any classes yet.</p>
+                            {canCreateClasses ? (
+                                <p>Use &quot;Create Class&quot; above or in the sidebar to add one.</p>
+                            ) : (
+                                <p>Use &quot;Join Class&quot; above or in the sidebar to join with a course code.</p>
+                            )}
+                        </div>
+                    ) : filteredClasses.length === 0 ? (
+                        <div className="my-classes-empty">
+                            <p>No {FILTER_LABELS[courseFilter].toLowerCase()} courses match this filter.</p>
+                            {canCreateClasses ? (
+                                <p>Try another filter or create a new class.</p>
+                            ) : (
+                                <p>Try another filter or join a class.</p>
+                            )}
+                        </div>
+                    ) : (
+                        filteredClasses.map(renderCard)
+                    )}
                 </div>
             )}
-
-            <div className="my-classes-toolbar">
-                <div className="my-classes-toolbar__filters" role="tablist" aria-label="Filter courses">
-                    {(Object.keys(FILTER_LABELS) as CourseFilter[]).map((key) => (
-                        <button
-                            key={key}
-                            type="button"
-                            role="tab"
-                            aria-selected={courseFilter === key}
-                            className={`create-class-modal__term-button my-classes-toolbar__filter-btn${
-                                courseFilter === key ? ' active' : ''
-                            }`}
-                            onClick={() => setCourseFilter(key)}
-                        >
-                            {FILTER_LABELS[key]}
-                        </button>
-                    ))}
-                </div>
-                {canCreateClasses ? (
-                    <div className="my-classes-toolbar__actions">
-                        {joinClassButton('add-assignment-btn my-classes-toolbar__join-btn')}
-                        <button
-                            type="button"
-                            className="add-assignment-btn projects__add-project-btn my-classes-toolbar__create-btn"
-                            onClick={() => setIsCreateClassOpen(true)}
-                        >
-                            <PlusCircle size={16} aria-hidden />
-                            Create Class
-                        </button>
-                    </div>
-                ) : (
-                    joinClassButton('add-assignment-btn projects__add-project-btn my-classes-toolbar__create-btn')
-                )}
-            </div>
-
-            <div className="my-classes-list-scroll">
-                {schoolSections && filteredClasses.length > 0 ? (
-                    schoolSections.map((section) => (
-                        <section key={section.key} className="my-classes-school">
-                            <h2 className="my-classes-school__heading">{section.name}</h2>
-                            <div className="my-classes-list">{section.classes.map(renderCard)}</div>
-                        </section>
-                    ))
-                ) : (
-                    <div className="my-classes-list">
-                        {visibleClasses.length === 0 ? (
-                            <div className="my-classes-empty">
-                                <p>You are not in any classes yet.</p>
-                                {canCreateClasses ? (
-                                    <p>Use &quot;Create Class&quot; above or in the sidebar to add one.</p>
-                                ) : (
-                                    <p>Use &quot;Join Class&quot; above or in the sidebar to join with a course code.</p>
-                                )}
-                            </div>
-                        ) : filteredClasses.length === 0 ? (
-                            <div className="my-classes-empty">
-                                <p>No {FILTER_LABELS[courseFilter].toLowerCase()} courses match this filter.</p>
-                                {canCreateClasses ? (
-                                    <p>Try another filter or create a new class.</p>
-                                ) : (
-                                    <p>Try another filter or join a class.</p>
-                                )}
-                            </div>
-                        ) : (
-                            filteredClasses.map(renderCard)
-                        )}
-                    </div>
-                )}
-            </div>
 
             {canCreateClasses && (
                 <CreateClassModal isOpen={isCreateClassOpen} onClose={() => setIsCreateClassOpen(false)} />

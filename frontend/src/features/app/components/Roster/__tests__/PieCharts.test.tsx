@@ -14,6 +14,7 @@ function student(classStatus: ClassStatus, grepthinkStatus: GrepthinkStatus): Ui
     grepthinkStatus,
     isTa: false,
     projects: [],
+    taProjects: [],
   };
 }
 

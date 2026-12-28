@@ -6,7 +6,7 @@ import type { SearchIndexState } from '../hooks/useSearchIndex';
 // import when the header's search trigger is hovered or focused.
 const PaletteDialog = lazy(() => import('./PaletteDialog'));
 
-/** The exit animation's length (search.scss `gt-palette-out`). */
+/** The exit animation's length (palette.scss `gt-palette-out`). */
 const CLOSE_MS = 150;
 
 export interface CommandPaletteProps {

@@ -53,6 +53,10 @@ Read this before changing attendance, TA assignment, team meetings, final review
   a team's time moves with its slot in one transaction. Never update it directly.
   `classes.review_period_open` ("Sign-ups open") is the one switch for team booking and TA
   reviewer sign-up, and a TA self-appoints as Review TA only once the team holds a slot.
+- **Three people save the same final review.** The Meeting TA, the Review TA and the instructor often have
+  it open at once, and the API takes a student's whole row and the whole worksheet. `FinalReviewDetail`
+  reads the review again before each save and changes only what this person changed. Save through
+  those functions, never straight from what the page loaded.
 - **Deadlines are instants.** `assignments.due_at` (first moment after `close_date` in the school's
   zone, derived by the backend) is the deadline; `accept_until` is a late window. A TA the instructor
   has granted `can_extend_deadlines` may set it too, on TSR assignments, through

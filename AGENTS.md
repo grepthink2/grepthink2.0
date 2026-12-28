@@ -184,6 +184,8 @@ frontend/src/
                       # (ChatCallback, /app/discord/callback, lazy) and chatModel.ts (services, toggles, the way back)
   features/releases/  # release notes: notes/<version>.md (the newest = package.json's version), parser, version,
                       # seenStore + useWhatsNew (the per-browser dot), WhatsNewModal (its feed is a lazy chunk)
+  features/scrollbar/ # the page's own scrollbar on every route: PageScrollBar (which windows get it, in the entry chunk),
+                      # ScrollBar (the bar and its slug, a lazy chunk) and barShape.ts
   features/schedule/  # schedule model + rows; Home's schedule card, the week from today (HomeScheduleCard lazy-loads
                       # HomeSchedule and ScheduleAgenda, so the entry chunk has none of it); /app/schedule redirects to Home
   lib/api.ts          # facade: assembles `api` from lib/api/<domain>.ts and re-exports types

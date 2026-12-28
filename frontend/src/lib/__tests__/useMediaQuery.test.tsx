@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useMediaQuery } from '../useMediaQuery';
-import { stubMedia } from '../../__tests__/stubMedia';
+import { stubMedia } from '@features/landing/__tests__/stubMedia';
 
 afterEach(() => {
   vi.unstubAllGlobals();

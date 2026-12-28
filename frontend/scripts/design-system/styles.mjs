@@ -261,6 +261,7 @@ export function baseLayer(selectors, rootValues = readRootValues()) {
   return [
     "/* Base layer: what the app's index.css gives every element, here for kit elements only, with no specificity. */",
     `${sizing.join(',\n')} { box-sizing: border-box; }`,
+    `${kit}, ${kit} * { scrollbar-width: thin; scrollbar-color: var(--gt-border-control) transparent; }`,
     `:where(${kit}:not(${kit} *)) { font-family: var(--gt-font-sans); line-height: ${rootValues.lineHeight}; color: ${rootValues.color}; }`,
   ].join('\n');
 }

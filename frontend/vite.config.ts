@@ -94,13 +94,13 @@ export default defineConfig(({ mode }) => {
         // text-summary for the terminal, html to browse locally, lcov for Codecov,
         // json-summary for the CI job summary.
         reporter: ['text-summary', 'html', 'lcov', 'json-summary'],
-        // 86.5% lines, 81.9% branches on 2026-12-27. Raise these as coverage grows; never
+        // 91.4% lines, 86.2% branches on 2026-12-27. Raise these as coverage grows; never
         // lower them to get a build through.
         thresholds: {
-          lines: 84,
-          statements: 83,
-          branches: 79,
-          functions: 79,
+          lines: 89,
+          statements: 88,
+          branches: 84,
+          functions: 84,
           // The shared components (all of src/components/ together) keep their own floor, which
           // only goes up too.
           'src/components/**': { lines: 97, statements: 97, branches: 96, functions: 97 },

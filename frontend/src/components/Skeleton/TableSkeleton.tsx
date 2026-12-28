@@ -4,8 +4,8 @@ import { Skeleton } from './Skeleton';
 interface TableSkeletonProps {
   /** BEM root shared by the real table, e.g. 'roster-list', 'assignment-list'. */
   block: string;
-  /** Header title kept visible above the table (e.g. 'Student Count'). */
-  title: string;
+  /** Header title kept visible above the table (e.g. 'Student Count'); left out for a table without one. */
+  title?: string;
   /** Column header labels — kept visible so the table reads as structured. */
   headers: string[];
   /** Number of placeholder rows. */
@@ -28,9 +28,11 @@ export const TableSkeleton: React.FC<TableSkeletonProps> = ({
   cellWidths,
 }) => (
   <div className={block} aria-busy="true">
-    <div className={`${block}__header`}>
-      <h2 className={`${block}__title`}>{title}</h2>
-    </div>
+    {title && (
+      <div className={`${block}__header`}>
+        <h2 className={`${block}__title`}>{title}</h2>
+      </div>
+    )}
     <div className={`${block}__table-card`}>
       <div className={`${block}__table-wrapper`}>
         <table className={`${block}__table`}>

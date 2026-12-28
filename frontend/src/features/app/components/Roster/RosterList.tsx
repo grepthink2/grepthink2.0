@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { UserMinus, Mail, Loader2, UserPlus, Trash2 } from 'lucide-react';
-import type { UiStudent, ClassStatus, GrepthinkStatus } from './rosterTypes';
+import { GraduationCap, UserMinus, Mail, Loader2, UserPlus, Trash2 } from 'lucide-react';
+import type { UiStudent, ClassStatus, GrepthinkStatus, RosterTab } from './rosterTypes';
 import { countableStudents } from './rosterTypes';
 import { TableSkeleton } from '@/components/Skeleton/TableSkeleton';
 import StatTooltip from '@features/app/components/Project/Assign/StatTooltip';
@@ -8,7 +8,8 @@ import { SortableHeader } from '@/components/Table/SortableHeader';
 import { useTableSort, type SortAccessors } from '@/components/Table/useTableSort';
 import { Pagination } from '@/components/Pagination/Pagination';
 import { PAGE_SIZE_OPTIONS, usePagination } from '@/components/Pagination/usePagination';
-import { Select } from '@/components/Select/Select';
+import { Dropdown } from '@/components/Dropdown/Dropdown';
+import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { PersonLink } from '@/components/PersonLink/PersonLink';
 import { roleLine, teamLine } from '@features/people/peopleModel';
 import './RosterList.scss';
@@ -25,8 +26,13 @@ interface RosterListProps {
   invitingEmails?: Set<string>;
   onAddStudent?: () => void;
   onDeleteManual?: (student: UiStudent) => void;
-  /** Which part of the roster this lists. The TA list has no Course Status column. */
-  group?: 'students' | 'tas';
+  /**
+   * Which part of the roster this lists. The TA list has no heading (its tab names it), no Course
+   * Status column, and counts each TA's meeting teams under Projects.
+   */
+  group?: RosterTab;
+  /** The TA list: the class has no TAs at all, rather than none that match the search. */
+  noTas?: boolean;
   /**
    * The student list pages; the TA list always shows in full. A change of this key (the search or
    * the filter) goes back to page 1, as a change of sort does.
@@ -34,7 +40,7 @@ interface RosterListProps {
   pageResetKey?: string;
 }
 
-const PAGE_SIZE_SELECT_OPTIONS = PAGE_SIZE_OPTIONS.map((n) => ({ value: String(n), label: String(n) }));
+const PAGE_SIZE_CHOICES = PAGE_SIZE_OPTIONS.map((n) => ({ value: String(n), label: String(n) }));
 
 /**
  * A row's name. Someone with an account in the class leads to their page, with their role and
@@ -50,6 +56,29 @@ function StudentName({ student, classLabel }: { student: UiStudent; classLabel: 
         teamLine: teamLine(student.projects[0]),
       }}
     />
+  );
+}
+
+/** A TA's number of meeting teams; hovering, focusing or tapping it lists them by name. */
+function TaProjects({ names }: { names: string[] }) {
+  if (names.length === 0) return <span className="roster-list__no-projects">—</span>;
+  return (
+    <StatTooltip
+      buttonLabel={`${names.length} ${names.length === 1 ? 'project' : 'projects'}`}
+      label={
+        <span className="roster-list__ta-projects">
+          {names.map((name, i) => (
+            // Two teams of a class may share a name.
+            <span key={`${name}-${i}`} className="roster-list__project-tag">
+              {name}
+              {i < names.length - 1 && <span className="gt-visually-hidden">, </span>}
+            </span>
+          ))}
+        </span>
+      }
+    >
+      <span className="roster-list__project-tag roster-list__project-tag--count">{names.length}</span>
+    </StatTooltip>
   );
 }
 
@@ -106,6 +135,11 @@ const SORT_ACCESSORS: SortAccessors<UiStudent, RosterSortKey> = {
   projects: (s) => s.projects.join(', '),
 };
 
+const TA_SORT_ACCESSORS: SortAccessors<UiStudent, RosterSortKey> = {
+  ...SORT_ACCESSORS,
+  projects: (s) => s.taProjects.length,
+};
+
 /** Shared empty default instead of a new Set on every render. */
 const NO_INVITING_EMAILS = new Set<string>();
 
@@ -121,12 +155,13 @@ const RosterList: React.FC<RosterListProps> = ({
   onAddStudent,
   onDeleteManual,
   group = 'students',
+  noTas = false,
   pageResetKey = '',
 }) => {
   const isTaList = group === 'tas';
   const { sortedRows: sortedStudents, sort, toggleSort } = useTableSort<UiStudent, RosterSortKey>(
     students,
-    SORT_ACCESSORS,
+    isTaList ? TA_SORT_ACCESSORS : SORT_ACCESSORS,
     { key: 'name', direction: 'asc' },
   );
   const paging = usePagination(sortedStudents, {
@@ -161,23 +196,22 @@ const RosterList: React.FC<RosterListProps> = ({
     setContextMenu(null);
   };
 
-  // The roster total leaves out TAs and dropped students; the TA list counts its rows.
-  const count = isTaList
-    ? students.length
-    : countableStudents(students).filter((s) => s.classStatus !== 'dropped').length;
-  const title = isTaList ? (
-    'TAs'
-  ) : (
+  // The roster total leaves out dropped students.
+  const count = countableStudents(students).filter((s) => s.classStatus !== 'dropped').length;
+  const title = (
     <StatTooltip label="Counts all non-dropped students in the uploaded roster" underline>Roster Count</StatTooltip>
   );
+  const nothingMatches = isTaList ? 'No TAs match the search.' : 'No students match the current filter.';
 
   if (loading) {
-    const headers = ['Name', 'Email', 'Course Status', 'GrepThink Status', 'Projects'];
+    const headers = isTaList
+      ? ['Name', 'Email', 'GrepThink Status', 'Projects']
+      : ['Name', 'Email', 'Course Status', 'GrepThink Status', 'Projects'];
     if (showActions) headers.push('Actions');
     return (
       <TableSkeleton
         block="roster-list"
-        title="Roster Count"
+        title={isTaList ? undefined : 'Roster Count'}
         headers={headers}
         rows={10}
         cellWidths={['70%', '85%', '90px', '90px', '50%', '70px']}
@@ -188,9 +222,11 @@ const RosterList: React.FC<RosterListProps> = ({
   if (error) {
     return (
       <div className="roster-list">
-        <div className="roster-list__header">
-          <h2 className="roster-list__title">{title}</h2>
-        </div>
+        {!isTaList && (
+          <div className="roster-list__header">
+            <h2 className="roster-list__title">{title}</h2>
+          </div>
+        )}
         <div className="roster-list__table-card">
           <div className="roster-list__table-wrapper">
             <div className="roster-list__empty-state">Error: {error}</div>
@@ -200,29 +236,48 @@ const RosterList: React.FC<RosterListProps> = ({
     );
   }
 
+  if (isTaList && noTas) {
+    return (
+      <div className="roster-list">
+        <EmptyState
+          variant="card"
+          titleAs="h2"
+          className="roster-list__no-tas"
+          icon={<GraduationCap size={18} aria-hidden="true" />}
+          title="No TAs yet"
+          description={showActions
+            ? 'Promote a student in TA Management, and they show here with the projects they meet.'
+            : 'When this class has TAs, they show here.'}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="roster-list">
-      <div className="roster-list__header">
-        <h2 className="roster-list__title">{title}</h2>
-        <span className="roster-list__count-badge">{count}</span>
-        {onAddStudent && (
-          <button
-            className="roster-list__add-student-btn"
-            onClick={onAddStudent}
-            type="button"
-          >
-            <UserPlus size={14} />
-            Add Student
-          </button>
-        )}
-      </div>
+      {!isTaList && (
+        <div className="roster-list__header">
+          <h2 className="roster-list__title">{title}</h2>
+          <span className="roster-list__count-badge">{count}</span>
+          {onAddStudent && (
+            <button
+              className="roster-list__add-student-btn"
+              onClick={onAddStudent}
+              type="button"
+            >
+              <UserPlus size={14} />
+              Add Student
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Desktop table */}
       <div className="roster-list__table-card">
         <div className="roster-list__table-wrapper">
           {students.length === 0 ? (
             <div className="roster-list__empty-state">
-              No students match the current filter.
+              {nothingMatches}
             </div>
           ) : (
             <table
@@ -270,7 +325,9 @@ const RosterList: React.FC<RosterListProps> = ({
                     </td>
                     <td>
                       <div className="roster-list__projects-wrap">
-                        {student.projects.length === 0 ? (
+                        {isTaList ? (
+                          <TaProjects names={student.taProjects} />
+                        ) : student.projects.length === 0 ? (
                           <span className="roster-list__no-projects">—</span>
                         ) : (
                           student.projects.map((p) => (
@@ -322,7 +379,7 @@ const RosterList: React.FC<RosterListProps> = ({
       {/* Mobile cards — proper div structure avoids CSS grid/td browser quirks */}
       <div className="roster-list__mobile-cards">
         {students.length === 0 ? (
-          <div className="roster-list__empty-state">No students match the current filter.</div>
+          <div className="roster-list__empty-state">{nothingMatches}</div>
         ) : (
           visibleStudents.map((student) => (
             <div
@@ -350,7 +407,12 @@ const RosterList: React.FC<RosterListProps> = ({
                   </span>
                 </div>
               </div>
-              {student.projects.length > 0 && (
+              {isTaList && (
+                <div className="roster-list__mobile-card-projects">
+                  Projects <TaProjects names={student.taProjects} />
+                </div>
+              )}
+              {!isTaList && student.projects.length > 0 && (
                 <div className="roster-list__projects-wrap roster-list__projects-wrap--mobile">
                   {student.projects.map((p) => (
                     <span key={p} className="roster-list__project-tag">{p}</span>
@@ -398,13 +460,12 @@ const RosterList: React.FC<RosterListProps> = ({
           </p>
           <div className="roster-list__pager-size">
             <span className="roster-list__pager-size-label" aria-hidden="true">Rows per page</span>
-            <Select
+            <Dropdown
               label="Rows per page"
-              hideLabel
               compact
               value={String(paging.pageSize)}
-              options={PAGE_SIZE_SELECT_OPTIONS}
-              onChange={(e) => paging.setPageSize(Number(e.target.value))}
+              options={PAGE_SIZE_CHOICES}
+              onChange={(size) => paging.setPageSize(Number(size))}
             />
           </div>
           <Pagination

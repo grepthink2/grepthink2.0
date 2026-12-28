@@ -63,6 +63,11 @@
       "note": "Answers {inserted_count, matched_count, removed_from_teams, skipped_rows: [{row, name}]}. A row with no email is not added; skipped_rows lists each by its line in the file, with the student's name or null."
     },
     {
+      "id": "get_class_roster", "title": "Read the class roster, students and TAs", "role": "student|ta|instructor",
+      "method": "GET", "endpoint": "/api/classes/{class_id}/roster", "uiRoute": "/app/roster",
+      "note": "The class instructor and anyone enrolled in the class. Answers {students: [...], uploaded_at}. A row with enrollment_role 'ta' is a TA: ta_projects names the teams they are the meeting TA of (empty for everyone else; a Review TA's teams are not listed). projects names the teams a person is a member of."
+    },
+    {
       "id": "roster_timeline", "title": "Enrollment and team-join timeline for roster students", "role": "instructor",
       "method": "GET", "endpoint": "/api/classes/{class_id}/roster/timeline", "uiRoute": "/app/roster"
     },

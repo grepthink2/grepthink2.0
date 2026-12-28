@@ -10,6 +10,7 @@ function makeStudent(overrides: Partial<UiStudent> = {}): UiStudent {
     grepthinkStatus: 'registered',
     isTa: false,
     projects: [],
+    taProjects: [],
     ...overrides,
   };
 }

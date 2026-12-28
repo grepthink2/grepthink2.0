@@ -36,22 +36,6 @@ $health-orange-light: var(--gt-warning-soft);
   max-height: 290px;
   overflow-y: auto;
   flex-shrink: 0;
-
-  &::-webkit-scrollbar {
-    width: 4px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background-color: var(--gt-border-strong);
-    border-radius: 4px;
-  }
-
-  scrollbar-width: thin;
-  scrollbar-color: var(--gt-border-strong) transparent;
 }
 
 // ── Health cards ───────────────────────────────────────────────

@@ -262,6 +262,7 @@ def _row(
         "grepthink_status": "registered" if registered else "not_registered",
         "enrollment_role": role,
         "projects": projs,
+        "ta_projects": [],
         "roster_entry_id": entry,
     }
 
@@ -413,6 +414,42 @@ def test_roster(db, caller, extra):
     assert out["uploaded_at"] == "2026-01-07T00:00:00+00:00"  # manual rows count too
     assert out["students"] == EXPECTED_ROSTER
     assert db.executes <= 4 + extra, db.trace()
+
+
+def _set_meeting_tas(db, **by_project):
+    for project in db.rows("projects"):
+        project["assigned_ta_id"] = by_project.get(project["name"])
+
+
+def _ta_projects():
+    return {s["id"]: s["ta_projects"] for s in roster(INSTR)["students"]}
+
+
+@pytest.mark.parametrize(("caller", "extra"), CALLERS)
+def test_roster_lists_a_tas_meeting_teams_apart_from_their_own(db, caller, extra):
+    _set_meeting_tas(db, Alpha=TA1, Gamma=TA1)
+    next(p for p in db.rows("projects") if p["id"] == P1)["name"] = "zeta"
+
+    rows = {s["id"]: s for s in roster(caller)["students"]}
+    assert db.executes <= 4 + extra, db.trace()  # no round trip of its own
+    assert rows[TA1]["ta_projects"] == ["Gamma", "zeta"]  # by name, whatever the case
+    assert rows[TA1]["projects"] == []
+    assert rows[TA1]["project"] == ""  # the export's column stays the member's team
+    assert rows[S1]["ta_projects"] == []
+    assert rows[S1]["projects"] == ["zeta"]
+
+
+def test_roster_gives_a_ta_on_the_official_list_their_meeting_teams(db):
+    _set_meeting_tas(db, Alpha=TA1)
+    db.rows("roster_entries").append(_roster("r-ta", "ta1@ucsc.edu", "enrolled", TA1, None))
+
+    assert _ta_projects()[TA1] == ["Alpha"]
+
+
+def test_only_a_ta_has_meeting_teams(db):
+    _set_meeting_tas(db, Beta=S1)  # a student, whatever the project still says
+
+    assert not any(_ta_projects().values())
 
 
 @pytest.mark.parametrize(("caller", "extra"), CALLERS)

@@ -81,23 +81,6 @@ $steps-height: 44px;
   animation-play-state: paused;
 }
 
-// The stage holds still while its three texts pass, so here the sheet moves instead: down as the page goes up,
-// at about a quarter of its speed. One step of the grid, as many times over as the page is long, so the rate
-// follows the page's length. Where a browser has no scroll timelines the dots hold still while the stage does.
-@supports (animation-timeline: scroll()) {
-  .trio--pinned .spotlight__sheet::before {
-    top: -$mkt-stage-dot-size;
-    animation: trio-sheet-drift linear 66 both;
-    animation-timeline: scroll(root block);
-  }
-}
-
-@keyframes trio-sheet-drift {
-  to {
-    transform: translateY($mkt-stage-dot-size);
-  }
-}
-
 .trio__steps {
   position: absolute;
   inset: 100% 0 auto;

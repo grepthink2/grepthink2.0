@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
  * login to return to (a Google sign-in does not: `lib/returnTo.ts` remembers only the consent page).
  * A session whose profile has no role yet (a Google signup that has not chosen one):
  * redirects to /select, because every role-gated endpoint would refuse them in here.
+ * Another account in the same tab starts the whole app afresh, so nothing of the last one stays.
  */
 export const ProtectedRoute: React.FC = () => {
   const { session, loading, needsRole } = useAuth();
@@ -30,5 +31,6 @@ export const ProtectedRoute: React.FC = () => {
     return <Navigate to="/select" replace />;
   }
 
-  return <Outlet />;
+  // By the person, not the session: a renewed token must not empty a half-written form.
+  return <Outlet key={session.user.id} />;
 };
