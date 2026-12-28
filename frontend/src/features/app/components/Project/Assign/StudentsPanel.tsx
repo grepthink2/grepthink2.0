@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState, type RefObject } from 'react';
 import { Search, Network } from 'lucide-react';
 import type { AssignProject, Student, StudentViewMode } from './assignTypes';
 import StudentListItem from './StudentListItem';
@@ -17,6 +17,10 @@ function matchesSearch(student: Student, query: string): boolean {
 }
 
 interface StudentsPanelProps {
+  /** The list, for its arrival. */
+  listRef: RefObject<HTMLDivElement | null>;
+  /** Students on their way back from a seat, whose card is not over their row yet. */
+  returningIds: Set<string>;
   students: Student[];
   assignedStudentIds: Set<string>;
   /** Maps an assigned student's id to the project they're currently in. */
@@ -32,6 +36,8 @@ interface StudentsPanelProps {
 }
 
 const StudentsPanel: React.FC<StudentsPanelProps> = ({
+  listRef,
+  returningIds,
   students,
   assignedStudentIds,
   studentProjectMap,
@@ -116,6 +122,7 @@ const StudentsPanel: React.FC<StudentsPanelProps> = ({
           </div>
 
           <div
+            ref={listRef}
             className={`students-panel__list${
               dragOver ? ' students-panel__list--drag-over' : ''
             }`}
@@ -150,6 +157,7 @@ const StudentsPanel: React.FC<StudentsPanelProps> = ({
                   studentProjectMap={studentProjectMap}
                   focusedProjectHasOpenSeat={focusedProjectHasOpenSeat}
                   assignedStudentIds={assignedStudentIds}
+                  returningIds={returningIds}
                 />
               );
             })}

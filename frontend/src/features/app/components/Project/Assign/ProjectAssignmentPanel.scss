@@ -26,9 +26,6 @@
 }
 
 .assignment-panel__slots {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-sm;
   padding: 2px;
   border: 1.5px dashed transparent;
   border-radius: $border-radius-sm;
@@ -38,6 +35,15 @@
     border-color: var(--gt-primary);
     background: $assign-primary-soft-bg;
   }
+}
+
+// The space between two seats is inside them, half in each, so that it folds with a seat.
+.assignment-panel__seats {
+  margin-block: calc($spacing-sm / -2);
+}
+
+.assignment-panel__seat {
+  padding-block: calc($spacing-sm / 2);
 }
 
 .assignment-panel__empty {
