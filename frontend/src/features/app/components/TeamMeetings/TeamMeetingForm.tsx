@@ -92,12 +92,13 @@ export function TeamMeetingForm({
   const locationRef = useRef<HTMLInputElement>(null);
   const zoomUrlRef = useRef<HTMLInputElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    titleRef.current?.focus();
-  }, []);
 
   const nowD = useNow(30000, now);
   const creating = mode === 'create';
+  // The form for a new meeting unfolds from nothing: scrolling waits until it has its height, which its Fold sees to.
+  useEffect(() => {
+    titleRef.current?.focus({ preventScroll: creating });
+  }, [creating]);
   const differs = zoneDiffers(vz, schoolZone, nowD);
   const campus = differs ? campusTimeOf(draft.date, draft.time, vz, schoolZone) : null;
   const timeHelp = campus ? `${campus} on campus` : null;

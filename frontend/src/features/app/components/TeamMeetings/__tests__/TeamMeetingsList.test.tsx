@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ApiProject, ApiProjectMember } from '@/lib/api';
+import { stubMotion } from '@/test/motion';
 
 // Edit Project's Save Changes calls the API; nothing else here does.
 const updateProject = vi.hoisted(() => vi.fn());
@@ -475,7 +476,7 @@ describe('TeamMeetingsList — the Meetings tab', () => {
     expect(screen.getByText('2 upcoming · 1 past')).toBeInTheDocument();
     const [first, second] = within(screen.getAllByRole('list')[0]).getAllByRole('listitem');
     expect(first).toHaveTextContent('Standup');
-    expect(first).toHaveAttribute('aria-current', 'true');
+    expect(first.querySelector('.gt-tm-row')).toHaveAttribute('aria-current', 'true');
     expect(within(first).getByText('Live')).toBeInTheDocument();
     expect(second).toHaveTextContent('Sprint 3 planning');
     expect(second).toHaveTextContent('Thu, Oct 22');
@@ -491,14 +492,14 @@ describe('TeamMeetingsList — the Meetings tab', () => {
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const pastList = document.getElementById(toggle.getAttribute('aria-controls')!)!;
-    expect(within(pastList).getByText('Kickoff').closest('li')).toHaveClass('gt-tm-row--past');
+    expect(within(pastList).getByText('Kickoff').closest('.gt-tm-row')).toHaveClass('gt-tm-row--past');
   });
 
   it('marks the live meeting with the blue Live badge, in the row’s head', () => {
     renderManage({ meetings: [live] });
     const badge = within(screen.getByRole('listitem')).getByText('Live');
     expect(badge).toHaveClass('gt-badge', 'gt-badge--info');
-    expect(badge.parentElement).toHaveClass('gt-tm-row__head');
+    expect(badge.closest('.gt-tm-row__head')).not.toBeNull();
   });
 
   it('says No upcoming meetings when only past ones exist', () => {
@@ -1000,5 +1001,132 @@ describe('TeamMeetingsList in the Edit Project modal', () => {
       await user.click(screen.getByRole('button', { name: 'Edit Sprint 3 planning' }));
       expect(done()).toBeEnabled();
     });
+  });
+});
+
+describe('TeamMeetingsList — with motion', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => {
+    motion.restore();
+    vi.restoreAllMocks();
+  });
+
+  const demo = meeting({ id: 'm2', title: 'Demo', startsAt: '2026-10-23T22:00:00Z' });
+  /** The layer or fold an element is leaving in, or null for one that is there. */
+  const leaving = (el: Element | null | undefined) => el?.closest('[inert]') ?? null;
+  const move = async (user: ReturnType<typeof userEvent.setup>, title: string, date: string) => {
+    await user.click(screen.getByRole('button', { name: `Edit ${title}` }));
+    fireEvent.change(dateInput(), { target: { value: date } });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  };
+
+  it('fades the row out under its form, and has the row’s Edit back from the first frame', async () => {
+    const user = userEvent.setup();
+    renderManage({ meetings: [meeting()] });
+    await user.click(screen.getByRole('button', { name: 'Edit Sprint 3 planning' }));
+    const row = screen.getByText('Sprint 3 planning');
+    expect(leaving(row)).toHaveClass('gt-tm-fade--over');
+    expect(titleBox()).toHaveFocus();
+    await motion.finish();
+    expect(row).not.toBeInTheDocument();
+
+    const form = screen.getByRole('form', { name: 'Edit meeting' });
+    await user.type(titleBox(), ' 2');
+    await user.keyboard('{Escape}');
+    expect(leaving(form)).not.toBeNull();
+    const edit = screen.getAllByRole('button', { name: 'Edit Sprint 3 planning' }).find((b) => !leaving(b));
+    expect(edit).toHaveFocus();
+
+    // Opened again before the old form is gone, it starts from the meeting, not from the dropped draft.
+    await user.click(edit!);
+    const boxes = screen.getAllByRole('textbox', { name: 'Title' }).filter((b) => !leaving(b));
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0]).toHaveValue('Sprint 3 planning');
+  });
+
+  it('folds the row into its delete question, with Cancel focused and Esc working at once', async () => {
+    const user = userEvent.setup();
+    renderManage({ meetings: [meeting()] });
+    await user.click(screen.getByRole('button', { name: 'Delete Sprint 3 planning' }));
+    expect(leaving(screen.getByText('Sprint 3 planning'))).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(leaving(screen.getByRole('group'))).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Delete Sprint 3 planning' })).toHaveFocus();
+    await motion.finish();
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+  });
+
+  it('folds a deleted meeting out before No team meetings yet is all there is', async () => {
+    const user = userEvent.setup();
+    render(<StatefulList initial={[meeting()]} />);
+    await user.click(screen.getByRole('button', { name: 'Delete Sprint 3 planning' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(leaving(screen.getByText(/^Delete 'Sprint 3 planning'/))).not.toBeNull());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add meeting' })).toHaveFocus());
+    await motion.finish();
+    expect(screen.queryByText(/Sprint 3 planning/)).not.toBeInTheDocument();
+    expect(screen.getByText('No team meetings yet')).toBeInTheDocument();
+  });
+
+  it('glides a meeting to the place of its new time, ringed, and its neighbour past it', async () => {
+    // jsdom lays nothing out: each row is as far down as its place in the list.
+    vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 400, 44)] as unknown as DOMRectList);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const at = [...document.querySelectorAll('[data-reorder-id]')].indexOf(this);
+      return new DOMRect(0, Math.max(at, 0) * 44, 400, 44);
+    });
+    const user = userEvent.setup();
+    render(<StatefulList initial={[meeting(), demo]} />);
+    await move(user, 'Sprint 3 planning', '2026-10-24');
+
+    const place = (id: string) => document.querySelector(`[data-reorder-id="up:${id}"]`)!;
+    await waitFor(() => expect(place('m1')).toHaveClass('gt-moved'));
+    const glides = motion.played.filter(({ frames }) => frames.some((frame) => 'translate' in frame));
+    expect(glides.map(({ el }) => el)).toEqual(expect.arrayContaining([place('m1'), place('m2')]));
+    expect(place('m2')).not.toHaveClass('gt-moved');
+  });
+
+  it('folds a meeting edited into the past out of the list while Past is closed, and focuses Add meeting', async () => {
+    const user = userEvent.setup();
+    render(<StatefulList initial={[meeting(), demo]} />);
+    await move(user, 'Sprint 3 planning', '2026-10-13');
+
+    expect(await screen.findByRole('button', { name: 'Past (1)' })).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add meeting' })).toHaveFocus());
+    await motion.finish();
+    expect(screen.queryByText('Sprint 3 planning')).not.toBeInTheDocument();
+    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    expect(screen.getByText('Demo')).toBeInTheDocument();
+  });
+
+  it('arrives once, whatever the clock and later answers do', async () => {
+    const props = { variant: 'manage', canManage: true, zone: ZONE, schoolZone: ZONE } as const;
+    const arrivals = () => motion.played.filter(({ el }) => el.matches('.gt-tm__list > li')).length;
+    const { rerender } = render(<TeamMeetingsList {...props} now={NOW} status="loading" />);
+    rerender(<TeamMeetingsList {...props} now={NOW} meetings={[meeting(), demo]} />);
+    expect(arrivals()).toBe(2);
+    rerender(<TeamMeetingsList {...props} now={new Date('2026-10-20T22:13:00Z')} meetings={[meeting(), demo]} />);
+    rerender(<TeamMeetingsList {...props} now={NOW} status="loading" />);
+    rerender(<TeamMeetingsList {...props} now={NOW} meetings={[meeting(), demo]} />);
+    expect(arrivals()).toBe(2);
+  });
+
+  it('fades the Live badge in when the clock reaches the meeting, and folds the row when it is over', async () => {
+    const at = (time: string) => (
+      <TeamMeetingsList variant="manage" now={new Date(`2026-10-22T${time}Z`)} zone={ZONE} schoolZone={ZONE} meetings={[meeting(), demo]} />
+    );
+    const { rerender } = render(at('21:59:00'));
+    rerender(at('22:00:00'));
+    expect(screen.getByText('Live').closest('.gt-tm-fade')).toHaveClass('gt-tm-fade--in');
+
+    rerender(at('23:00:00'));
+    expect(screen.getByText('1 upcoming · 1 past')).toBeInTheDocument();
+    expect(leaving(screen.getByText('Sprint 3 planning'))).not.toBeNull();
+    await motion.finish();
+    expect(screen.queryByText('Sprint 3 planning')).not.toBeInTheDocument();
   });
 });
