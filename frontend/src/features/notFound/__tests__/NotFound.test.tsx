@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '@/test/deferred';
 import { jsonResponse } from '@/test/jsonResponse';
 
 type AuthListener = (event: string, session: unknown) => void;
@@ -8,6 +9,8 @@ type AuthListener = (event: string, session: unknown) => void;
 const session = { access_token: 'token', user: { id: 'maya', email: 'maya@example.edu', user_metadata: { role: 'student' } } };
 const auth = vi.hoisted(() => ({
   session: null as unknown,
+  /** Settles when the stored session has been read. */
+  read: Promise.resolve() as Promise<unknown>,
   listener: null as null | ((event: string, session: unknown) => void),
 }));
 
@@ -16,7 +19,7 @@ vi.mock('@/lib/supabaseClient', () => {
   return {
     supabase: {
       auth: {
-        getSession: () => Promise.resolve({ data: { session: auth.session } }),
+        getSession: () => auth.read.then(() => ({ data: { session: auth.session } })),
         onAuthStateChange: (listener: AuthListener) => {
           auth.listener = listener;
           return { data: { subscription: { unsubscribe: () => {} } } };
@@ -59,6 +62,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  auth.read = Promise.resolve();
+  delete document.documentElement.dataset.theme;
   window.localStorage.clear();
   window.history.replaceState(null, '', '/');
 });
@@ -77,6 +82,24 @@ describe('an address the app does not have', () => {
     open('/nowhere', { signedIn: true });
     expect(await screen.findByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/app/home');
     expect(screen.queryByRole('link', { name: 'Go to the start page' })).toBeNull();
+  });
+
+  it('offers no way out until it knows whether the reader is signed in', async () => {
+    const reading = deferred<void>();
+    auth.read = reading.promise;
+    open('/nowhere', { signedIn: true });
+    const main = within((await screen.findByRole('heading', heading)).closest('main')!);
+    expect(main.queryByRole('link')).toBeNull();
+    reading.resolve();
+    expect(await main.findByRole('link')).toHaveAccessibleName('Go to Home');
+  });
+
+  it('is light outside the app, whatever the theme', async () => {
+    document.documentElement.dataset.theme = 'dark';
+    const { container } = open('/nowhere', { signedIn: false });
+    await screen.findByRole('heading', heading);
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(container.querySelector('.not-found-page')).toHaveAttribute('data-theme', 'light');
   });
 
   it('shows inside the shell under /app, and asks search engines to leave it out until the reader goes Home', async () => {
