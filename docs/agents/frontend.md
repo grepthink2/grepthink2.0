@@ -127,26 +127,35 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   `--gt-transition-medium` for a control's change of state, and the motion grammar's twelve for everything
   else: five durations (`--gt-dur-*`), three curves (`--gt-ease-*`), two distances (`--gt-travel`,
   `--gt-travel-sm`), the first gap of a stagger (`--gt-stagger-base`) and the reduced-motion switch
-  (`--gt-motion`, which nothing reads yet). The rules for using them are the brand book's Motion section
+  (`--gt-motion`, which the page's scrollbar reads). The rules for using them are the brand book's Motion section
   (`design-system/README.md`), which also says which moves the kit already makes. Switch a drawing or a
   travel off under `prefers-reduced-motion: reduce`.
 - **The landing page asks where the reader is once,** in `useSectionScroll` (`features/landing/scroll/`). It
   says which section the reader is in, and keeps the reader's place when a change of layout moves that section.
-  Take the current section from it, and add no second listener for it. The header, the page's scrollbar, the
+  Take the current section from it, and add no second listener for it. The header, the
   hero's hold (`scroll/useHold.ts`) and the dots (`components/DotField.tsx`) each have a listener of their own.
   The rules they serve are the brand book's "Marketing surface" section.
 - **`DotField` (a lazy chunk) draws the landing header** while `data-drawn` is on it: the attribute turns the
   header's CSS morph and the CSS dot grid off, so the two never drive it at once. Change the bar's or the pill's
   size in `components/_header-shape.scss`, never in one stylesheet alone.
-- **The page at `/` draws its own scrollbar** (`components/ScrollBar.tsx`, its shape in `scroll/barShape.ts`), a
-  chunk fetched only where `LandingPage`'s media query holds. While it is mounted, a class on `<html>` makes the
-  browser's bar invisible and keeps the width measured just before, so nothing shifts. Chromium and Safari take
-  `::-webkit-scrollbar` and Firefox `scrollbar-color`. Never set both for one browser: Chromium ignores the first
-  beside the second. WebKit reads those rules when it makes a scroller's bar, not when they change, so
-  `hideBrowserBar` has the browser make the bar again (it sets `overflow: hidden` on `<html>`, reads a size and
-  sets it back) after the class goes on and after it comes off. Not run in Safari yet: the review brief is
-  `docs/superpowers/handoffs/2026-12-26-scroll-across-browsers/`. What is drawn on the bar reads `--gt-bar-speed`, `data-direction` and `data-held` from its root:
-  the slug's head does, from the same stylesheet, and has no script of its own.
+- **The app draws the page's scrollbar,** on every route (`features/scrollbar/`). The window is what scrolls on every
+  page but Messages, whose two panes scroll: give a new page no scroller of its own, so it gets the bar. `App.tsx` mounts
+  `PageScrollBar` once, after the pages, so that it is drawn over their headers; it fetches `ScrollBar`, a chunk of
+  its own, from 768px with a mouse or trackpad and outside forced colours. `index.css` hides the browser's bar in the same windows from the first paint, by the same media
+  query, so the page is one width with or without a dialog. If the chunk fails, `browser-bar` on `<html>` brings the
+  browser's back. WebKit reads `::-webkit-scrollbar` rules when it makes a bar, not when they change, so
+  `remakeBrowserBar` has it make the bar again whenever they start or stop applying.
+  - The bar is out of sight, and takes no pointer, until `data-shown`: while the page scrolls, while it is held, with
+    the mouse in the last 32px of the window, and for a second after. It stays away while `body` has `overflow:
+    hidden` (a dialog's lock), because a script can scroll a locked page. For half a second after a change of path a
+    scroll is the page being put in its place, and does not show it.
+  - What is drawn on it reads `--gt-bar-speed`, `data-direction` and `data-held` from its root: the slug's head does,
+    from the same stylesheet, and has no script of its own.
+  - `index.css` ends every transition at once under reduced motion, with `!important`. A fade that should keep its time
+    there, as this bar's does, sets `transition-duration` with `!important` too.
+- **Scrollers inside a page share one thin style,** a rule for everything in `body` in `index.css` (the kit's
+  bundle carries it in its base layer). A stylesheet never styles a scrollbar; it may hide one with `scrollbar-width: none`, and
+  `scrollStyle.test.ts` lists the four that do.
 - **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a stage's and
   the course band's). Its holder cuts it down to the box with a clip or a mask, which reach a fixed box where
   `overflow` does not. A transform on anything a sheet is in makes that thing the sheet's frame, and the dots jump:

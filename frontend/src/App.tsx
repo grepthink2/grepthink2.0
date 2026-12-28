@@ -14,6 +14,8 @@ import { NotificationsProvider } from '@features/notifications/hooks/useNotifica
 import { PreviewProvider } from '@/lib/previewContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
 import { ScheduleRedirect } from '@features/schedule/components/ScheduleRedirect';
+// Last: earlier, the bundler splits a helper out of the entry into one more file for every visitor.
+import { PageScrollBar } from '@features/scrollbar/PageScrollBar';
 
 // Every /app page except Home is code-split with React.lazy, so the entry
 // chunk every visitor downloads holds the shell, the landing page and the
@@ -161,6 +163,8 @@ function App() {
             </Route>
           </Route>
         </Routes>
+        {/* After the pages: a public page's header has the bar's layer, and would be drawn over it. */}
+        <PageScrollBar />
       </Router>
     </ErrorBoundary>
   );

@@ -18,6 +18,7 @@ import { Kbd } from './Kbd';
 import { ResultGroup, ResultRow } from './ResultRow';
 import { SearchPagination } from './SearchPagination';
 import '../search.scss';
+import '../palette.scss';
 
 export interface PaletteDialogProps {
   closing: boolean;

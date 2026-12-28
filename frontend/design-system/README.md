@@ -160,6 +160,27 @@ switching a panel do not move, nor do a card's own contents.
 - **Only `opacity` and `transform` move,** plus a fold's rows and the sidebar's width. Never further than
   `--gt-travel`, never from off screen, and no spring, overshoot or scale.
 
+**The page's scrollbar,** on every page from 768px with a mouse or trackpad: GrepThink draws its own at the right edge,
+in `--gt-primary`, with round ends.
+- **It is out of sight until it is needed.** About a second after the last scroll it leaves: it fades and slides
+  `--gt-travel-sm` right, `--gt-dur-fast` on `--gt-ease-leave`. It comes back the same way, `--gt-dur-base` on
+  `--gt-ease-settle`, when the page scrolls or the mouse nears the right edge, and stays while it is held or the mouse
+  is there. A page that has just opened does not show it. It takes no room, so nothing important sits in a page's last `14px`.
+- **Its place follows the scroll** with no easing, and its shape the speed: `6px` thick and the window's share of the
+  page long (at least `48px`) at rest, up to `10px` thick and 1.6 times as long at 3,000px a second. The extra length
+  trails behind the end that leads, and goes back on a critically damped spring in about `--gt-dur-slow`: the one spring
+  in the system. It drags, and its track pages. Hidden from assistive technology, with no tab stop.
+- **It is a banana slug.** Under each end is a head: a gold capsule outlined in the mark's blue, with two eye stalks (a
+  blue stem with a gold edge, a gold eye with a blue dot). The one at the end that leads slides out ahead of the bar as
+  it moves, fully by 150px a second, and its stalks unfold, fully by 300px a second; it goes back under at rest. The
+  stalks lean back with speed and sway with the distance gone, never with time. On a turn one head goes in
+  (`--gt-dur-fast`) and then the other comes out (`--gt-dur-base`). The pointer on the bar brings the head part-way
+  out, and a drag all of it; a faint track shows with the pointer in the strip.
+- **Under reduced motion** it fades without sliding and keeps its resting shape, and only a still head fades in, under
+  the pointer or a drag. On phones and tablets, in forced colours and in print the browser draws its own.
+- **Scrollers inside a page** (dialogs, tables, message threads, menus) keep the browser's bar, thin, in
+  `--gt-border-control` on no track.
+
 **Reduced motion,** in three tiers. What is essential (a live dot, progress, the spinner) stays, and is said in
 text too. Cards and lists lose their travel and their size changes over time but keep their fades: a list fades
 in together, a chart is there at once, a reorder takes its places at once with its ring. Ambient motion (a pulse,
@@ -175,7 +196,7 @@ every distance and every size-change duration by it.
 - **Still to come in the kit:** the four card moves at the values above, a leave for Popover, the stagger,
   charts, reorder, real time, confirm and the slug's crossing. No kit component reads the `--gt-dur-*`,
   `--gt-ease-*` or `--gt-travel` tokens yet; the landing page is the first to (Marketing surface, below).
-  Nothing reads `--gt-motion`.
+  Only the page's scrollbar reads `--gt-motion`.
 
 ## MARKETING SURFACE (grepthink.com) — deliberate exceptions
 The public landing, showcase and contact pages stay light, including their dialogs. Everything below is
@@ -246,20 +267,8 @@ the `--gt-mkt-*` tokens and **never crosses into the signed-in app**.
   - **Nothing comes from off screen.**
   - **In a narrower or shorter window, and under reduced motion, nothing is pinned:** the three are ordinary bands,
     each with its own scene.
-- **The scrollbar,** on `/` from 768px with a mouse or trackpad: the page draws its own at the right edge, one
-  green, `--gt-primary`, on every ground (3.1:1 on the dark band, 3.5:1 on the header and the footer), with round
-  ends and no track. Its place follows the scroll with no easing. Its shape follows the speed: 6px thick and the
-  window's share of the page long (at least 48px) at rest, up to 10px thick and 1.6 times as long at 3,000px a
-  second. The extra length trails behind the end that leads, and goes back on a critically damped spring in about
-  `--gt-dur-slow`. It drags, and its track pages. Hidden from assistive technology, with no tab stop. Under reduced
-  motion it keeps its resting shape.
-  - **It is a banana slug.** Under each end of the bar is a head: a gold capsule outlined in the mark's blue,
-    with two eye stalks (a blue stem with a gold edge, a gold eye with a blue dot). The one at the end that leads
-    slides out ahead of the bar as it moves, fully by 150px a second, and its stalks unfold, fully by 300px a
-    second; it goes back under at rest, so a resting bar is plain green. The stalks lean back with speed and sway
-    with the distance gone, never with time. On a turn one head goes in (`--gt-dur-fast`) and then the other comes
-    out (`--gt-dur-base`). The pointer on the bar brings the head part-way out, and a drag all of it; a faint
-    track shows with the pointer in the strip. Under reduced motion only that still head, fading in. On phones and tablets, in forced colours and in print the browser draws its own.
+- **The scrollbar** is the app's own (Motion): the same bar, and one green on every ground here (3.1:1 on the dark
+  band, 3.5:1 on the header and the footer).
 - **Hover:** lift −1px (header/contact buttons) or −2px (hero CTA), the only transform a control makes.
 - **Mobile (<768px):** text first, then the band's scene on a fixed 380px canvas, zoomed in steps. The hero's
   cards sit under its buttons. The browser's own scrollbar, no pinned stage, no hold, and every dot on its own box.

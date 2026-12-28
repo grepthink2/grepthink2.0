@@ -7,15 +7,11 @@
 
 // Match Browse Projects / ProjectGrid card system (ProjectGrid.scss)
 $my-classes-banner-min-height: 120px;
-$my-classes-app-header-height: 64px;
 
 .my-classes {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  height: calc(100vh - #{$my-classes-app-header-height});
-  max-height: calc(100vh - #{$my-classes-app-header-height});
-  overflow: hidden;
   padding: 0 $spacing-md $spacing-md;
   max-width: 1200px;
   margin: 0;
@@ -24,8 +20,20 @@ $my-classes-app-header-height: 64px;
   -moz-osx-font-smoothing: grayscale;
 }
 
+// The message and the toolbar stay under the app's header while the classes scroll beneath them.
+.my-classes-top {
+  position: sticky;
+  top: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px));
+  z-index: 2;
+  background-color: var(--gt-surface);
+}
+
+// What takes the focus going back up the list stops below them.
+.my-classes-list :is(button, [role='button']) {
+  scroll-margin-top: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px) + 88px);
+}
+
 .my-classes-success {
-  flex-shrink: 0;
   padding: $spacing-sm $spacing-md;
   background-color: var(--gt-success-soft);
   border: 1px solid color-mix(in srgb, var(--gt-success) 30%, transparent);
@@ -37,7 +45,6 @@ $my-classes-app-header-height: 64px;
 }
 
 .my-classes-toolbar {
-  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -89,13 +96,6 @@ $my-classes-app-header-height: 64px;
     color: var(--gt-primary-hover);
     border-color: var(--gt-primary-hover);
   }
-}
-
-.my-classes-list-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 .my-classes-list {

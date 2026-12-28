@@ -13,7 +13,7 @@ import {
 } from '../barShape';
 
 // A document eight windows tall: it scrolls 5600px, and the bar is 100px of an 800px track.
-const page = { viewport: 800, content: 6400 };
+const page = { viewport: 800, content: 6400, track: 800 };
 
 describe('the bar at rest', () => {
   it("is the window's share of the document", () => {
@@ -23,14 +23,14 @@ describe('the bar at rest', () => {
   });
 
   it('is never shorter than 48px, nor longer than its track', () => {
-    expect(restLength({ viewport: 800, content: 80000 })).toBe(48);
-    expect(restLength({ viewport: 30, content: 80000 })).toBe(30);
-    expect(restLength({ viewport: 800, content: 500 })).toBe(800);
+    expect(restLength({ viewport: 800, content: 80000, track: 800 })).toBe(48);
+    expect(restLength({ viewport: 30, content: 80000, track: 30 })).toBe(30);
+    expect(restLength({ viewport: 800, content: 500, track: 800 })).toBe(800);
   });
 
   it('goes from one end of its track to the other with the scroll', () => {
     expect([0, 1400, 2800, 5600].map((y) => barAt(page, y, 0).y)).toEqual([0, 175, 350, 700]);
-    const long = { viewport: 800, content: 80000 };
+    const long = { viewport: 800, content: 80000, track: 800 };
     expect(barAt(long, scrollMaxOf(long), 0)).toEqual({ y: 752, length: 48, thickness: 6 });
   });
 
@@ -40,9 +40,22 @@ describe('the bar at rest', () => {
   });
 
   it('fills the track of a page that does not scroll', () => {
-    const short = { viewport: 800, content: 800 };
+    const short = { viewport: 800, content: 800, track: 800 };
     expect(barAt(short, 0, 0)).toEqual({ y: 0, length: 800, thickness: 6 });
     expect(scrollForDrag(short, 50)).toBe(0);
+  });
+});
+
+describe('a track shorter than the window', () => {
+  const under = { viewport: 800, content: 6400, track: 756 };
+
+  it('holds the whole bar, and moves the whole page', () => {
+    expect(restLength(under)).toBe(94.5);
+    const { y, length } = barAt(under, 5600, 0);
+    expect(y + length).toBe(756);
+    expect(scrollForDrag(under, 756 - 94.5)).toBe(5600);
+    const up = barAt(under, 5500, -1);
+    expect(up.y + up.length).toBe(756);
   });
 });
 
