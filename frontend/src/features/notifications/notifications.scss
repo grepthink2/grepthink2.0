@@ -9,6 +9,13 @@
 .gt-notifications__title { margin: 0; font-size: var(--gt-text-body-lg); font-weight: var(--gt-weight-semibold); line-height: var(--gt-leading-tight); color: var(--gt-text-primary); }
 .gt-notifications__views { flex-shrink: 0; padding: 6px 16px 12px; border-bottom: 1px solid var(--gt-border-subtle); }
 .gt-notifications__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 8px; }
+/* Unread's list and "You're all caught up" lie over each other while Mark all read fades between them. The one that
+   leaves takes no height, and stays where it was scrolled to. */
+.gt-notifications__body { position: relative; }
+.gt-notifications__body > .gt-swap__layer { display: block; }
+.gt-notifications__body > .gt-swap__layer--out { position: absolute; top: calc(-1 * var(--gt-notifications-scrolled)); left: 0; right: 0; }
+/* a row that arrives pushes the ones under the pointer down slowly; one that leaves keeps the kit's time */
+.gt-notifications__fold:not(.gt-fold--shut) { transition-duration: var(--gt-dur-steady); transition-timing-function: var(--gt-ease-glide); }
 .gt-notifications__day {
   position: sticky; top: 0; z-index: 1; margin: 0; padding: 10px 16px 4px; background: var(--gt-surface-raised);
   font-size: 11px; font-weight: var(--gt-weight-semibold); line-height: var(--gt-leading-snug); letter-spacing: var(--gt-tracking-wide);
@@ -28,22 +35,25 @@
 /* ── A row ───────────────────────────────────────────────── */
 .gt-notif { position: relative; display: flex; align-items: flex-start; border-radius: var(--gt-radius-sm); transition: background-color var(--gt-transition-fast); }
 .gt-notif:hover { background: var(--gt-fill-hover); }
-.gt-notif__dot { position: absolute; left: 7px; top: 17px; }
+.gt-notif__dot { position: absolute; left: 7px; top: 17px; display: flex; }
 .gt-notif__main {
   flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 10px 6px 10px 20px;
   border: 0; border-radius: var(--gt-radius-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .gt-notif__main:focus-visible { outline: none; box-shadow: inset var(--gt-focus-ring-tight); }
 .gt-notif__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.gt-notif__title, .gt-notif__body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.gt-notif__title { font-size: var(--gt-text-body); font-weight: var(--gt-weight-medium); line-height: var(--gt-leading-snug); color: var(--gt-text-secondary); }
-.gt-notif--unread .gt-notif__title { font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
-.gt-notif__body { font-size: 13px; line-height: 1.45; color: var(--gt-text-secondary); }
+.gt-notif__words, .gt-notif__body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.gt-notif__title { font-size: var(--gt-text-body); line-height: var(--gt-leading-snug); }
+.gt-notif__title .gt-swap { display: grid; justify-items: start; }
+.gt-notif__words { font-weight: var(--gt-weight-medium); color: var(--gt-text-secondary); }
+.gt-notif__words--unread { font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
+.gt-notif__body { font-size: 13px; line-height: 1.45; color: var(--gt-text-secondary); transition: color var(--gt-dur-fast) linear; }
 .gt-notif--read .gt-notif__body { color: var(--gt-text-tertiary); }
 .gt-notif__meta { display: flex; align-items: baseline; gap: 5px; min-width: 0; margin-top: 2px; font-size: var(--gt-text-caption); line-height: var(--gt-leading-snug); color: var(--gt-text-tertiary); }
 .gt-notif__where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gt-notif__sep, .gt-notif__time { flex-shrink: 0; white-space: nowrap; }
-.gt-notif__actions { flex-shrink: 0; display: inline-flex; padding: 8px 4px 0 0; }
+/* as wide once its button has gone */
+.gt-notif__actions { flex-shrink: 0; display: inline-flex; box-sizing: border-box; min-width: 32px; padding: 8px 4px 0 0; }
 
 /* The kind tile: the icon says the kind, the tint only groups kinds. */
 .gt-notif-kind { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 32px; height: 32px; border-radius: var(--gt-radius-sm); }
@@ -70,7 +80,7 @@
   .gt-notifications__views .gt-segmented .gt-segmented__option { min-height: 44px; }
   .gt-notif__main { min-height: 44px; padding-top: 12px; padding-bottom: 12px; }
   .gt-notif__dot { top: 19px; }
-  .gt-notif__actions { padding: 6px 0 0; }
+  .gt-notif__actions { min-width: 44px; padding: 6px 0 0; }
   .gt-notifications__head { padding-right: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {

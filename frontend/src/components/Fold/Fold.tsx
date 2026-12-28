@@ -99,6 +99,8 @@ export interface FoldListProps<T> {
   as?: 'ul' | 'ol' | 'div';
   className?: string;
   itemClassName?: string;
+  /** The id of the heading that names the list. */
+  'aria-labelledby'?: string;
 }
 
 interface Row {
@@ -135,7 +137,7 @@ function merge(rows: readonly Row[], keys: readonly string[]): Row[] {
  * there at once, and so is a change of more than 20 items. Render it once its data is there, so that the first load is not an arrival of every row.
  */
 export function FoldList<T>({
-  items, itemKey, renderItem, resetKey, empty, as: Tag = 'ul', className, itemClassName,
+  items, itemKey, renderItem, resetKey, empty, as: Tag = 'ul', className, itemClassName, 'aria-labelledby': labelledBy,
 }: FoldListProps<T>): ReactNode {
   const keys = items.map(itemKey);
   const [list, setList] = useState(() => ({
@@ -151,7 +153,7 @@ export function FoldList<T>({
   const byKey = new Map(items.map((item, i) => [keys[i], item]));
   const drop = (key: string) => setList((now) => ({ ...now, rows: now.rows.filter((row) => row.open || row.key !== key) }));
   return (
-    <Tag className={className}>
+    <Tag className={className} aria-labelledby={labelledBy}>
       {list.rows.map((row) => (
         <Fold
           key={row.key}

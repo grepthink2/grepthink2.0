@@ -1,143 +1,11 @@
 @use '@styles/index.scss' as *;
 
-// The `&--purple` badge's fill further down and the active tab's small shadow
-// are left as raw rgba: no --gt-* token has their light value.
-
-.requests-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background-color: var(--gt-scrim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
-  backdrop-filter: blur(4px);
-  padding: $spacing-md;
-}
+// The `&--purple` badge's fill further down is left as raw rgba: no --gt-* token has its light value.
 
 .requests-modal {
-  background: var(--gt-surface-raised);
-  border-radius: $border-radius-md;
-  width: min(640px, 100%);
-  max-height: 85vh;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  box-shadow: var(--gt-shadow-modal);
-  font-family: $primary-font;
-
-  &__close {
-    position: absolute;
-    top: $spacing-md;
-    right: $spacing-md;
-    background: transparent;
-    border: none;
-    color: var(--gt-text-secondary);
-    cursor: pointer;
-    padding: 0.25rem;
-    border-radius: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background-color $transition-fast;
-
-    &:hover:not(:disabled) {
-      background-color: var(--gt-fill-quiet);
-      color: var(--gt-text-primary);
-    }
-
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-  }
-
-  &__header {
-    padding: $spacing-lg $spacing-lg $spacing-md;
-    padding-right: 3rem;
-    border-bottom: 1px solid color-mix(in srgb, var(--gt-border) 60%, transparent);
-  }
-
-  &__title {
-    margin: 0 0 $spacing-xs;
-    font-size: 1.35rem;
-    font-weight: $font-weight-semibold;
-    color: var(--gt-text-primary);
-  }
-
-  &__subtitle {
-    margin: 0;
-    font-size: $font-size-sm;
-    color: var(--gt-text-secondary);
-    line-height: 1.45;
-  }
-
-  &__tabs {
-    display: flex;
-    gap: 0;
-    padding: 4px;
-    margin: $spacing-md $spacing-lg 0;
-    background: var(--gt-surface-sunken); // a well, not the quiet fill: the green tab counts need the darker base
-    border-radius: $border-radius-sm;
-  }
-
-  &__tab {
-    flex: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 12px;
-    border: none;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--gt-text-secondary);
-    font-family: $primary-font;
-    font-size: $font-size-sm;
-    font-weight: $font-weight-semibold;
-    cursor: pointer;
-    transition: background-color $transition-fast, color $transition-fast;
-
-    &--active {
-      background: var(--gt-fill-selected);
-      color: var(--gt-text-primary);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-
-      &:focus-visible {
-        outline: none;
-        box-shadow: var(--gt-focus-ring), 0 1px 3px rgba(0, 0, 0, 0.08);
-      }
-    }
-  }
-
-  &__tab-count {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--gt-primary) 12%, transparent);
-    color: var(--gt-primary-text);
-    font-size: 11px;
-    font-weight: $font-weight-semibold;
-  }
-
+  // The space above an error is its own, so it folds with it.
   &__error {
-    margin: $spacing-md $spacing-lg 0;
-    padding: $spacing-sm $spacing-md;
-    border-radius: $border-radius-sm;
-    background: color-mix(in srgb, var(--gt-error) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--gt-error) 25%, transparent);
-    color: var(--gt-error-text);
-    font-size: $font-size-sm;
-  }
-
-  &__body {
-    flex: 1;
-    overflow-y: auto;
-    padding: $spacing-md $spacing-lg $spacing-lg;
+    margin-top: $spacing-md;
   }
 
   &__loading,
@@ -156,22 +24,19 @@
     width: 100%;
   }
 
-  &__spinner,
-  &__btn-spinner {
-    animation: requests-modal-spin 0.65s linear infinite;
-  }
-
   &__list {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: $spacing-md;
   }
+
+  // The space under a card is its own, so it folds with the card. The box around takes the last one's back.
+  &__rows { margin-bottom: -$spacing-md; }
+  &__rows &__empty { padding-bottom: $spacing-md; }
 
   &__card {
     display: flex;
+    margin-bottom: $spacing-md;
     gap: $spacing-md;
     align-items: flex-start;
     border: 1px solid var(--gt-border);
@@ -265,53 +130,11 @@
 
   &__actions {
     display: flex;
+    flex-wrap: wrap;
     gap: $spacing-sm;
     margin-top: $spacing-md;
   }
 
-  &__btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 8px 18px;
-    border: none;
-    border-radius: $border-radius-sm;
-    font-family: $primary-font;
-    font-size: $font-size-base;
-    font-weight: $font-weight-semibold;
-    cursor: pointer;
-    transition: background-color $transition-fast, opacity $transition-fast;
-
-    &:disabled {
-      cursor: not-allowed;
-      opacity: 0.85;
-    }
-
-    &--accept {
-      background: var(--gt-primary);
-      color: var(--gt-on-primary);
-
-      &:hover:not(:disabled) {
-        background: var(--gt-primary-hover);
-      }
-
-    }
-
-    &--decline {
-      background: var(--gt-error);
-      color: var(--gt-on-fill);
-
-      &:hover:not(:disabled) {
-        opacity: 0.92;
-      }
-
-    }
-  }
-}
-
-@keyframes requests-modal-spin {
-  to {
-    transform: rotate(360deg);
-  }
+  // Each button keeps room for its longer busy label, and the two share a phone's width.
+  &__actions .gt-button { padding-inline: 8px; }
 }

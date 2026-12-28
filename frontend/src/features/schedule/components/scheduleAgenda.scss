@@ -6,7 +6,7 @@
 
 /* ── The week's days ──────────────────────────────────────── */
 .gt-sched--agenda .gt-sched__days { background: var(--gt-surface); border-radius: var(--gt-radius-md); box-shadow: var(--gt-shadow-card); overflow: clip; }
-.gt-sched--agenda .gt-sched__day + .gt-sched__day { border-top: 1px solid var(--gt-border); }
+.gt-sched--agenda .gt-sched__day-list > li + li .gt-sched__day { border-top: 1px solid var(--gt-border); }
 /* The window scrolls, under the app's sticky header (AppView.scss): day headings stick below it, and a
    day scrolled to (`?day=`) stops below it. */
 .gt-sched--agenda .gt-sched__day { padding-bottom: 6px; scroll-margin-top: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px)); }
@@ -14,7 +14,7 @@
 .gt-sched-day__empty { margin: 0; padding: 8px 16px 12px; font-size: 12.5px; color: var(--gt-text-tertiary); }
 
 /* ── Agenda rows ──────────────────────────────────────────── */
-.gt-sched--agenda .gt-sched-item + .gt-sched-item { border-top: 1px solid var(--gt-border-subtle); }
+.gt-sched-item--ruled { border-top: 1px solid var(--gt-border-subtle); }
 .gt-sched-item__people { display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap; font-size: 12px; color: var(--gt-text-secondary); }
 .gt-sched-item__person { display: inline-flex; align-items: center; gap: 6px; }
 .gt-sched-item__person-role { color: var(--gt-text-tertiary); }
@@ -31,11 +31,14 @@
 
 /* ── Phone (< 768px) ──────────────────────────────────────── */
 @media (max-width: 767px) {
-  .gt-sched--agenda .gt-sched-item { grid-template-columns: 64px 24px minmax(0, 1fr); row-gap: 8px; padding: 10px 12px; }
+  .gt-sched--agenda .gt-sched-item { grid-template-columns: 64px 24px minmax(0, 1fr); padding: 10px 12px; }
   .gt-sched--agenda .gt-sched-item__range { display: none; }
   .gt-sched--agenda .gt-sched-item__start { display: block; font-size: 12.5px; }
   .gt-sched--agenda .gt-sched-item__tile { width: 24px; height: 24px; }
-  .gt-sched--agenda .gt-sched-item__actions { grid-column: 2 / -1; justify-self: stretch; }
+  /* the line of actions folds with the space above it */
+  .gt-sched--agenda .gt-sched-item__fold { grid-column: 2 / -1; }
+  .gt-sched--agenda .gt-sched-item__actions { flex-wrap: wrap; padding-top: 8px; justify-self: stretch; }
+  .gt-sched--agenda .gt-sched-item__actions > .gt-swap { flex: 1 0 auto; justify-items: stretch; }
   .gt-sched--agenda .gt-sched-item__action { flex: 1; min-height: 44px; }
   .gt-sched--agenda .gt-sched__now { grid-template-columns: 64px 1fr; padding: 2px 12px; }
   .gt-sched--agenda .gt-sched-day, .gt-sched--agenda .gt-sched-divider, .gt-sched--agenda .gt-sched__skeleton, .gt-sched--agenda .gt-sched-day__empty { padding-left: 12px; padding-right: 12px; }

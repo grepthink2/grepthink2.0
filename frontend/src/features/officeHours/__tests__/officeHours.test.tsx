@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiOfficeHours } from '@/lib/api';
+import { stubMotion } from '@/test/motion';
 import { onScheduleChanged } from '@features/schedule/scheduleChanged';
 
 const api = vi.hoisted(() => ({
@@ -295,5 +296,87 @@ describe('the instructor’s view', () => {
     const confirm = screen.getByRole('alertdialog');
     await userEvent.click(within(confirm).getByRole('button', { name: 'Remove' }));
     expect(await within(confirm).findByText('That didn’t work. Try again.', { exact: false })).toBeInTheDocument();
+  });
+});
+
+describe('the office hours dialog’s motion', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+    api.listOfficeHours.mockResolvedValue({ office_hours: [mine(), theirs()] });
+  });
+  afterEach(() => motion.restore());
+  const modal = (isOpen: boolean) => (
+    <OfficeHoursModal open={isOpen} onClose={() => {}} classId="c1" schoolZone={CAMPUS} role="instructor" now={NOW} zone={CAMPUS} />
+  );
+  const yours = () => screen.findByRole('region', { name: 'Yours' });
+
+  it('leaves on the view it was on, and opens on the list', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(modal(true));
+    await user.click(within(await yours()).getByRole('button', { name: 'Edit' }));
+    rerender(modal(false));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveAttribute('inert');
+    expect(within(dialog).getByRole('heading', { name: 'Edit office hours' })).toBeInTheDocument();
+    await motion.finish();
+    expect(dialog).not.toBeInTheDocument();
+    rerender(modal(true));
+    expect(screen.getByRole('heading', { name: 'Your office hours' })).toBeInTheDocument();
+    expect(await yours()).toBeInTheDocument();
+    await waitFor(() => expect(api.listOfficeHours).toHaveBeenCalledTimes(2));
+  });
+
+  it('folds a deleted slot away as the question leaves with its words', async () => {
+    api.deleteOfficeHours.mockResolvedValue({});
+    const user = userEvent.setup();
+    render(modal(true));
+    const row = within(await yours()).getByRole('listitem');
+    await user.click(within(row).getByRole('button', { name: 'Delete' }));
+    const question = await screen.findByRole('alertdialog');
+    await user.click(within(question).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(question).toHaveAttribute('inert'));
+    expect(within(question).getByRole('heading', { name: 'Delete these office hours?' })).toBeInTheDocument();
+    expect(row).toHaveTextContent('BE 312');
+    expect(row.querySelector('.gt-oh-row')?.closest('[inert]')).not.toBeNull();
+    await motion.finish();
+    expect(row).not.toBeInTheDocument();
+    expect(question).not.toBeInTheDocument();
+    expect(within(await yours()).getByText(/haven’t posted office hours/)).toBeInTheDocument();
+  });
+
+  it('folds an added slot in, and nothing the list opened with', async () => {
+    api.createOfficeHours.mockResolvedValue(mine({ id: 'oh-new', location: 'Room 9' }));
+    const user = userEvent.setup();
+    render(modal(true));
+    await user.click(within(await yours()).getByRole('button', { name: 'Add office hours' }));
+    await user.type(screen.getByLabelText(/^Room/), 'Room 9');
+    await user.type(screen.getByLabelText('Starts at'), '13:00');
+    await user.click(screen.getByRole('button', { name: 'Add office hours' }));
+    const place = await screen.findByText('Room 9');
+    expect(place.closest('li')).toHaveAttribute('data-folding');
+    expect(screen.getByText('BE 312').closest('li')).not.toHaveAttribute('data-folding');
+  });
+
+  it('folds the new day’s line and a refusal in and out', async () => {
+    api.updateOfficeHours.mockRejectedValueOnce(new HttpError(422, 'Add a room or a Zoom link')).mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    render(modal(true));
+    await user.click(within(await yours()).getByRole('button', { name: 'Edit' }));
+    await user.selectOptions(screen.getByLabelText('Day'), 'friday');
+    const line = screen.getByText('A new day clears the dates you cancelled.');
+    expect(line.closest('.gt-fold')).toHaveAttribute('data-folding');
+    await user.selectOptions(screen.getByLabelText('Day'), 'monday');
+    expect(line.closest('[inert]')).not.toBeNull();
+    await motion.finish();
+    expect(line).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Day'), 'friday');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const alert = await screen.findByRole('alert');
+    const words = alert.textContent;
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(alert.closest('[inert]')).not.toBeNull();
+    expect(alert).toHaveTextContent(words ?? '');
   });
 });

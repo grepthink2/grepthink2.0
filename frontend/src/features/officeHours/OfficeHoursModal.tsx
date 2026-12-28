@@ -3,6 +3,8 @@ import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { Checkbox } from '@/components/Checkbox/Checkbox';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
+import { Fold, FoldList } from '@/components/Fold/Fold';
+import { useHeld } from '@/components/hooks/usePresence';
 import { Input } from '@/components/Input/Input';
 import { Modal } from '@/components/Modal/Modal';
 import { Select } from '@/components/Select/Select';
@@ -60,8 +62,9 @@ const LIST: View = { kind: 'list' };
 /**
  * "Your office hours": the caller's weekly slots, an add/edit form, Delete with a confirm, and per slot
  * "Cancel dates", a checklist of its upcoming meetings saved in one request. The instructor also sees
- * the TAs' slots and may remove one. Each save updates the list in place and tells the Home week to
- * load again. Loaded through lib/lazyModal.ts from OfficeHoursButton.
+ * the TAs' slots and may remove one. Each save updates the list in place (a new slot folds in, a deleted
+ * one folds away) and tells the Home week to load again. Every opening starts on the list; closing
+ * changes nothing, so the dialog leaves as it was. Loaded through lib/lazyModal.ts from OfficeHoursButton.
  */
 export default function OfficeHoursModal({ open, onClose, classId, schoolZone, role, now: fixedNow, zone }: OfficeHoursModalProps) {
   const now = useNow(60000, fixedNow);
@@ -71,27 +74,32 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
   const [view, setView] = useState<View>(LIST);
   const [removing, setRemoving] = useState<ApiOfficeHours | null>(null);
   const [busy, setBusy] = useState(false);
-  const key = open ? `${classId} ${attempt}` : null;
+  // The slot in question; the question keeps its words while it leaves.
+  const asked = useHeld(removing);
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setView(LIST);
+      setAttempt(attempt + 1);
+    }
+  }
+  const key = `${classId} ${attempt}`;
 
   useEffect(() => {
-    if (!key) return undefined;
+    if (!open) return undefined;
     let live = true;
     api.listOfficeHours(classId).then(
       (res) => { if (live) setLoaded({ key, slots: res.office_hours }); },
       () => { if (live) setLoaded({ key, slots: null }); },
     );
     return () => { live = false; };
-  }, [key, classId]);
+  }, [open, key, classId]);
 
   // The last list stays on screen while it loads again; a failure with nothing to show is an error.
   const slots = loaded?.slots ?? null;
   const settled = loaded?.key === key;
   const status = slots ? 'ready' : settled ? 'error' : 'loading';
-
-  const close = () => {
-    setView(LIST);
-    onClose();
-  };
 
   const saved = (slot: ApiOfficeHours) => {
     setLoaded((prev) => {
@@ -113,7 +121,7 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
   const theirs = role === 'instructor' ? (slots ?? []).filter((s) => !s.host?.you) : [];
   const atCap = mine.length >= MAX_SLOTS;
 
-  let body;
+  let body: ReactNode = null;
   let footer;
   let title = 'Your office hours';
   if (view.kind === 'form') {
@@ -160,74 +168,78 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
       </>
     );
   } else {
-    footer = <Button variant="outline" onClick={close}>Done</Button>;
-    if (status === 'loading') {
-      body = <div className="gt-oh__state"><Spinner label="Loading office hours" /></div>;
-    } else if (status === 'error') {
-      body = (
-        <Alert tone="error" title="Couldn’t load office hours" actions={<Button size="sm" variant="outline" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>}>
-          Check your connection and try again.
-        </Alert>
-      );
-    } else {
-      body = (
-        <div className="gt-oh">
-          <section className="gt-oh__section" aria-labelledby="gt-oh-mine">
-            <div className="gt-oh__head">
-              <h3 id="gt-oh-mine" className="gt-oh__title">Yours</h3>
-              <Button size="sm" variant="outline" disabled={atCap} onClick={() => setView({ kind: 'form', slot: null })}>
-                Add office hours
-              </Button>
-            </div>
-            <p className="gt-oh__hint">
-              Everyone in the class sees them on their schedule, every week through the end of the term.
-            </p>
-            {atCap && <p className="gt-oh__hint">You can post at most {MAX_SLOTS} office hours in a class.</p>}
-            {mine.length === 0 ? (
-              <p className="gt-oh__empty">You haven’t posted office hours in this class yet.</p>
-            ) : (
-              <ul className="gt-oh__list">
-                {mine.map((slot) => (
-                  <SlotRow key={slot.id} slot={slot} zone={vz} schoolZone={schoolZone} now={now}>
-                    <Button size="sm" variant="ghost" onClick={() => setView({ kind: 'form', slot })}>Edit</Button>
-                    <Button size="sm" variant="ghost" onClick={() => setView({ kind: 'dates', slot })}>Cancel dates</Button>
-                    <Button size="sm" variant="danger-ghost" onClick={() => setRemoving(slot)}>Delete</Button>
-                  </SlotRow>
-                ))}
-              </ul>
-            )}
-          </section>
-          {role === 'instructor' && (
-            <section className="gt-oh__section" aria-labelledby="gt-oh-tas">
-              <h3 id="gt-oh-tas" className="gt-oh__title">TAs’ office hours</h3>
-              {theirs.length === 0 ? (
-                <p className="gt-oh__empty">No TA has posted office hours yet.</p>
-              ) : (
-                <ul className="gt-oh__list">
-                  {theirs.map((slot) => (
-                    <SlotRow key={slot.id} slot={slot} zone={vz} schoolZone={schoolZone} now={now} showHost>
-                      <Button size="sm" variant="danger-ghost" onClick={() => setRemoving(slot)}>Remove</Button>
-                    </SlotRow>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-        </div>
-      );
-    }
+    footer = <Button variant="outline" onClick={onClose}>Done</Button>;
   }
 
-  const removingOwn = removing?.host?.you ?? false;
+  let list;
+  if (status === 'loading') {
+    list = <div className="gt-oh__state"><Spinner label="Loading office hours" /></div>;
+  } else if (status === 'error') {
+    list = (
+      <Alert tone="error" title="Couldn’t load office hours" actions={<Button size="sm" variant="outline" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>}>
+        Check your connection and try again.
+      </Alert>
+    );
+  } else {
+    list = (
+      <div className="gt-oh">
+        <section className="gt-oh__section" aria-labelledby="gt-oh-mine">
+          <div className="gt-oh__head">
+            <h3 id="gt-oh-mine" className="gt-oh__title">Yours</h3>
+            <Button size="sm" variant="outline" disabled={atCap} onClick={() => setView({ kind: 'form', slot: null })}>
+              Add office hours
+            </Button>
+          </div>
+          <p className="gt-oh__hint">
+            Everyone in the class sees them on their schedule, every week through the end of the term.
+          </p>
+          {atCap && <p className="gt-oh__hint">You can post at most {MAX_SLOTS} office hours in a class.</p>}
+          <FoldList
+            className="gt-oh__list"
+            items={mine}
+            itemKey={(slot) => slot.id}
+            empty={<p className="gt-oh__empty">You haven’t posted office hours in this class yet.</p>}
+            renderItem={(slot) => (
+              <SlotRow slot={slot} zone={vz} schoolZone={schoolZone} now={now}>
+                <Button size="sm" variant="ghost" onClick={() => setView({ kind: 'form', slot })}>Edit</Button>
+                <Button size="sm" variant="ghost" onClick={() => setView({ kind: 'dates', slot })}>Cancel dates</Button>
+                <Button size="sm" variant="danger-ghost" onClick={() => setRemoving(slot)}>Delete</Button>
+              </SlotRow>
+            )}
+          />
+        </section>
+        {role === 'instructor' && (
+          <section className="gt-oh__section" aria-labelledby="gt-oh-tas">
+            <h3 id="gt-oh-tas" className="gt-oh__title">TAs’ office hours</h3>
+            <FoldList
+              className="gt-oh__list"
+              items={theirs}
+              itemKey={(slot) => slot.id}
+              empty={<p className="gt-oh__empty">No TA has posted office hours yet.</p>}
+              renderItem={(slot) => (
+                <SlotRow slot={slot} zone={vz} schoolZone={schoolZone} now={now} showHost>
+                  <Button size="sm" variant="danger-ghost" onClick={() => setRemoving(slot)}>Remove</Button>
+                </SlotRow>
+              )}
+            />
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  const removingOwn = asked?.host?.you ?? false;
   return (
     <>
-      <Modal open={open} onClose={close} closeDisabled={busy} title={title} subtitle={view.kind === 'list' ? undefined : viewSubtitle(view, vz, schoolZone, now)} footer={footer}>
+      <Modal open={open} onClose={onClose} closeDisabled={busy} title={title} subtitle={view.kind === 'list' ? undefined : viewSubtitle(view, vz, schoolZone, now)} footer={footer}>
+        {/* Under the form and the dates too, unseen: a slot added there folds in as the list comes back. */}
+        <div hidden={view.kind !== 'list'}>{list}</div>
         {body}
       </Modal>
       <ConfirmDialog
         open={removing !== null}
         destructive
-        title={removingOwn ? 'Delete these office hours?' : `Remove ${removing?.host?.name ?? 'this TA'}’s office hours?`}
+        title={removingOwn ? 'Delete these office hours?' : `Remove ${asked?.host?.name ?? 'this TA'}’s office hours?`}
         message="Every week of them leaves the class’s schedule."
         confirmLabel={removingOwn ? 'Delete' : 'Remove'}
         busyLabel={removingOwn ? 'Deleting…' : 'Removing…'}
@@ -263,7 +275,7 @@ function SlotRow({
   const when = slotWhen(slot, zone, schoolZone, now);
   const called = slot.cancelled_days.length;
   return (
-    <li className="gt-oh-row">
+    <div className="gt-oh-row">
       <div className="gt-oh-row__main">
         {showHost && slot.host && <span className="gt-oh-row__host">{slot.host.name}</span>}
         <span className="gt-oh-row__when">
@@ -279,7 +291,7 @@ function SlotRow({
         )}
       </div>
       <div className="gt-oh-row__actions">{children}</div>
-    </li>
+    </div>
   );
 }
 
@@ -328,32 +340,35 @@ function SlotForm({
   const campus = zoneLabel(schoolZone, now);
   return (
     <form id="gt-oh-form" className="gt-oh-form" noValidate onSubmit={(e) => void submit(e)}>
-      {problem && <Alert tone="error">{problem}</Alert>}
-      <div className="gt-oh-form__row">
-        <Select
-          label="Day"
-          value={form.day}
-          onChange={(e) => set('day', e.target.value as ApiWeekday)}
-          options={WEEKDAYS.map((d) => ({ value: d.value, label: d.label }))}
-        />
-        <Input
-          label="Starts at"
-          type="time"
-          value={form.start}
-          onChange={(e) => set('start', e.target.value)}
-          helperText={`Campus time (${campus})`}
-          error={errors.start}
-        />
-        <Select
-          label="Length"
-          value={String(form.duration)}
-          onChange={(e) => set('duration', Number(e.target.value))}
-          options={DURATIONS.map((m) => ({ value: String(m), label: fmtLength(m) }))}
-        />
+      {/* One box, so that the space beside a line that folds is the line's own. */}
+      <div>
+        <Alert tone="error" open={problem !== null} className="gt-oh-form__problem">{problem}</Alert>
+        <div className="gt-oh-form__row">
+          <Select
+            label="Day"
+            value={form.day}
+            onChange={(e) => set('day', e.target.value as ApiWeekday)}
+            options={WEEKDAYS.map((d) => ({ value: d.value, label: d.label }))}
+          />
+          <Input
+            label="Starts at"
+            type="time"
+            value={form.start}
+            onChange={(e) => set('start', e.target.value)}
+            helperText={`Campus time (${campus})`}
+            error={errors.start}
+          />
+          <Select
+            label="Length"
+            value={String(form.duration)}
+            onChange={(e) => set('duration', Number(e.target.value))}
+            options={DURATIONS.map((m) => ({ value: String(m), label: fmtLength(m) }))}
+          />
+        </div>
+        <Fold open={slot !== null && form.day !== slot.day_of_week && slot.cancelled_days.length > 0}>
+          <p className="gt-oh__hint gt-oh-form__clears">A new day clears the dates you cancelled.</p>
+        </Fold>
       </div>
-      {slot && form.day !== slot.day_of_week && slot.cancelled_days.length > 0 && (
-        <p className="gt-oh__hint">A new day clears the dates you cancelled.</p>
-      )}
       <Input
         label="Room"
         optional
@@ -427,8 +442,10 @@ function CancelDates({
   }
   return (
     <form id="gt-oh-dates" className="gt-oh-dates" onSubmit={(e) => void submit(e)}>
-      {problem && <Alert tone="error">{problem}</Alert>}
-      <p className="gt-oh__hint">Tick the weeks you can’t hold them. Students see those weeks as cancelled.</p>
+      <div>
+        <Alert tone="error" open={problem !== null} className="gt-oh-dates__problem">{problem}</Alert>
+        <p className="gt-oh__hint">Tick the weeks you can’t hold them. Students see those weeks as cancelled.</p>
+      </div>
       {when.campus && <p className="gt-oh__hint">Times in your zone; campus time is {when.campus}.</p>}
       <fieldset className="gt-oh-dates__list">
         <legend className="gt-oh__sr">Cancelled weeks</legend>

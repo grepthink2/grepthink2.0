@@ -285,7 +285,7 @@ export function entriesFor(
     if (group) group.push(n);
     else groups.set(key, [n]);
   }
-  return Array.from(groups, ([key, items]) => entryOf(items, items.length > 1 ? key : items[0].id));
+  return Array.from(groups, ([key, items]) => entryOf(items, key));
 }
 
 export interface NotificationSection {

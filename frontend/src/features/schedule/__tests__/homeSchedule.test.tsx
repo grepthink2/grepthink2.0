@@ -220,8 +220,8 @@ describe('HomeSchedule', () => {
     renderHome();
     const today = await screen.findByRole('list', { name: 'Today' });
     const rows = within(today).getAllByRole('listitem');
-    expect(rows.map((r) => r.getAttribute('aria-label') ?? r.querySelector('.gt-sched-item__title')?.textContent)).toEqual([
-      'Standup', 'Now, 3:12 PM', 'Review',
+    expect(rows.map((r) => (r.querySelector('.gt-sched-item__title, .gt-sched__now'))?.textContent)).toEqual([
+      'Standup', 'Now · 3:12 PM', 'Review',
     ]);
     expect(within(rows[2]).getByRole('link', { name: 'Join Zoom' })).toBeInTheDocument();
   });

@@ -150,6 +150,11 @@ describe('FoldList', () => {
     expect(screen.queryByRole('list')).toBeNull();
   });
 
+  it('is named by the heading it is given', () => {
+    render(<><h3 id="day">Today</h3>{list('a', { 'aria-labelledby': 'day' })}</>);
+    expect(screen.getByRole('list', { name: 'Today' })).toBeInTheDocument();
+  });
+
   it('draws divs in a div', () => {
     render(list('a', { as: 'div' }));
     expect(row('a').tagName).toBe('DIV');

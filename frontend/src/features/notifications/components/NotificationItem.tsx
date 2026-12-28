@@ -1,10 +1,11 @@
-import { lazy, Suspense, useId, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useId, useState, type KeyboardEvent } from 'react';
 import {
   AtSign, Bell, CalendarClock, Check, ClipboardList, FileCheck, FolderPlus, MailX, MessageSquareText, UserMinus,
   Shield, UserPen, UserPlus, UserRoundSearch, UserX, type LucideIcon,
 } from 'lucide-react';
 import { IconButton } from '@/components/IconButton/IconButton';
 import { NewDot } from '@/components/NewDot/NewDot';
+import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import { formatFull, formatWhen, kindOf, type NotificationEntry, type NotificationIconKey } from '../notificationsModel';
 
 // The Markdown parser is a chunk of its own: a message's text shows as written until it loads, then
@@ -62,11 +63,15 @@ interface NotificationItemProps {
  * One row of the notifications panel: a notification, or in All a conversation's messages of one day.
  * The row is a button that opens it, named "<kind>, unread: <title>" and described by the body and
  * the "where · when" line. An unread row has the blue dot, a semibold title and Mark read; a read row
- * is quieter and has no button. Focus is roving: the panel owns it, and finds rows by `data-row`.
+ * is quieter and has no button. One that turns read on show fades from the one look to the other, and keeps
+ * the button's room so that its words do not wrap again. Focus is roving: the panel owns it, and finds rows by `data-row`.
  */
 export function NotificationItem({ entry, index, active, now, timeZone, onOpen, onMarkRead, onKeyDown }: NotificationItemProps) {
   const id = useId();
   const kind = kindOf(entry.type);
+  const [hadAction, setHadAction] = useState(entry.unread);
+  if (entry.unread && !hadAction) setHadAction(true);
+  const state = entry.unread ? 'unread' : 'read';
   const className = ['gt-notif', entry.unread ? 'gt-notif--unread' : 'gt-notif--read', entry.grouped ? 'gt-notif--group' : '']
     .filter(Boolean)
     .join(' ');
@@ -78,8 +83,8 @@ export function NotificationItem({ entry, index, active, now, timeZone, onOpen, 
     entry.body
   );
   return (
-    <li className={className} data-row={index}>
-      {entry.unread && <NewDot className="gt-notif__dot" />}
+    <div className={className} data-row={index}>
+      <span className="gt-notif__dot"><SwapLabel name={state}>{entry.unread && <NewDot />}</SwapLabel></span>
       <button
         type="button"
         className="gt-notif__main"
@@ -93,7 +98,7 @@ export function NotificationItem({ entry, index, active, now, timeZone, onOpen, 
         <span className="gt-notif__text">
           <span className="gt-notif__title" id={`${id}-t`}>
             <span className="gt-visually-hidden">{`${kind.label}${entry.unread ? ', unread' : ''}:`}</span>{' '}
-            {entry.title}
+            <SwapLabel name={state}><span className={`gt-notif__words gt-notif__words--${state}`}>{entry.title}</span></SwapLabel>
           </span>
           {entry.body && (
             <span className="gt-notif__body" id={`${id}-b`}>
@@ -110,20 +115,24 @@ export function NotificationItem({ entry, index, active, now, timeZone, onOpen, 
           </span>
         </span>
       </button>
-      {entry.unread && (
+      {hadAction && (
         <span className="gt-notif__actions">
-          <IconButton
-            size="sm"
-            ariaLabel="Mark read"
-            tooltipSide="left"
-            tabIndex={active ? 0 : -1}
-            onClick={() => onMarkRead(entry)}
-            onKeyDown={(event) => onKeyDown(event, index)}
-          >
-            <Check size={16} />
-          </IconButton>
+          <SwapLabel name={state}>
+            {entry.unread && (
+              <IconButton
+                size="sm"
+                ariaLabel="Mark read"
+                tooltipSide="left"
+                tabIndex={active ? 0 : -1}
+                onClick={() => onMarkRead(entry)}
+                onKeyDown={(event) => onKeyDown(event, index)}
+              >
+                <Check size={16} />
+              </IconButton>
+            )}
+          </SwapLabel>
         </span>
       )}
-    </li>
+    </div>
   );
 }

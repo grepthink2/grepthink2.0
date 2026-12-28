@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { useCallback, useState } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { stubMotion } from '@/test/motion';
 import { Where } from '@/test/Where';
 import { CommandPalette } from '../components/CommandPalette';
 import type { SearchIndexState } from '../hooks/useSearchIndex';
@@ -83,6 +84,60 @@ beforeEach(() => {
   state.ctx.setSelectedClass.mockReset();
 });
 
+describe('CommandPalette — motion', () => {
+  const start = () => {
+    const motion = stubMotion();
+    onTestFinished(() => motion.restore());
+    return motion;
+  };
+
+  it('goes inert as it closes, with the page’s focus and scroll back at once, and is gone once it has left', async () => {
+    const motion = start();
+    renderPalette(indexOf(), false);
+    const trigger = screen.getByRole('button', { name: 'trigger' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    await waitFor(() => expect(input()).toHaveFocus());
+    expect(document.body.style.overflow).toBe('hidden');
+    fireEvent.change(input(), { target: { value: 'ros' } });
+
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(dialog()).toHaveAttribute('inert');
+    expect(input()).toHaveValue('ros');
+    expect(trigger).toHaveFocus();
+    expect(document.body.style.overflow).not.toBe('hidden');
+    // An Esc is the page's again.
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
+    await motion.finish();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens clean on a ⌘K pressed while it leaves, and gives focus back to where it was at the end', async () => {
+    const motion = start();
+    renderPalette(indexOf(), false);
+    const trigger = screen.getByRole('button', { name: 'trigger' });
+    trigger.focus();
+    chord();
+    await waitFor(() => expect(input()).toHaveFocus());
+    fireEvent.change(input(), { target: { value: 'ros' } });
+    chord();
+    expect(dialog()).toHaveAttribute('inert');
+    chord();
+    expect(dialog()).not.toHaveAttribute('inert');
+    expect(input()).toHaveValue('');
+    await waitFor(() => expect(input()).toHaveFocus());
+    await motion.finish();
+    expect(dialog()).not.toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('hidden');
+
+    chord();
+    expect(trigger).toHaveFocus();
+    await motion.finish();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.body.style.overflow).not.toBe('hidden');
+  });
+});
+
 describe('CommandPalette — opening and closing', () => {
   it('opens on ⌘K, warms the index, focuses the input, and closes on a second press', async () => {
     const index = indexOf();
@@ -133,8 +188,7 @@ describe('CommandPalette — opening and closing', () => {
     await waitFor(() => expect(input()).toHaveFocus());
     fireEvent.keyDown(input(), { key: 'Escape' });
     await closed();
-    // The close runs from a timer, so the effect cleanup that restores focus follows the dialog's removal.
-    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(trigger).toHaveFocus();
   });
 
   it('keeps focus in the dialog after "See all", a chip, or a click on panel text, so Esc still closes', async () => {
@@ -370,6 +424,8 @@ describe('CommandPalette — searching', () => {
   });
 
   it('keeps the list still while the exit animation plays', async () => {
+    const motion = stubMotion();
+    onTestFinished(() => motion.restore());
     const user = userEvent.setup();
     renderPalette();
     await user.type(input(), 'ros');
@@ -379,6 +435,7 @@ describe('CommandPalette — searching', () => {
       expect.stringContaining('Rosa Trinh'),
       expect.stringContaining('Roster Radar'),
     ]);
+    await motion.finish();
     await closed();
   });
 
@@ -408,10 +465,10 @@ describe('CommandPalette — index states', () => {
     );
     fireEvent.change(input(), { target: { value: 'ros' } });
     expect(screen.getByLabelText('Loading results')).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Searching' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Searching');
 
     rerender(<MemoryRouter><Host index={indexOf({ status: 'refetching' })} initialOpen /></MemoryRouter>);
-    expect(screen.getByRole('status', { name: 'Searching' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Searching');
     expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
 
     const index = indexOf({ items: [], status: 'error' });
