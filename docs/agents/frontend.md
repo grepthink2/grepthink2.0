@@ -120,7 +120,9 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   stylesheets outside landing cannot use `[data-theme]` selectors. Put theme-specific values
   in the token files.
 - **`src/lib/theme.ts` owns the preference.** Settings → General applies System, Light or Dark
-  immediately with `useThemeMode()`. System is the default and follows the device's colour scheme.
+  immediately with `useThemeMode()`. A pick that changes the theme on screen wipes down the window in a view
+  transition (`src/styles/theme-wipe.css`); the system, another tab and a held light page change it at once.
+  System is the default and follows the device's colour scheme.
   The boot script in `index.html` resolves `localStorage['gt-theme']` before styles load and sets
   `data-theme` on `<html>` and the `theme-color` meta tag. `startThemeSync()` keeps both current
   when the system setting or another tab changes. The theme blocks set `color-scheme` for native controls.
