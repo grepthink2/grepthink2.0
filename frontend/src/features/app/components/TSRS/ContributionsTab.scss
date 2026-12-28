@@ -56,14 +56,8 @@
 
 .contributions-tab__member {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.contributions-tab__member-name {
-  font-size: $font-size-base;
-  font-weight: $font-weight-medium;
-  color: var(--gt-text-primary);
+  align-items: flex-end;
+  gap: $spacing-sm;
 }
 
 .contributions-tab__you-label {
@@ -71,60 +65,22 @@
   font-weight: $font-weight-medium;
 }
 
-.contributions-tab__slider-row {
-  display: flex;
-  align-items: center;
-  gap: $spacing-sm;
-}
-
-// Custom range slider
+// The number box beside the slider shows the value.
 .contributions-tab__slider {
   flex: 1;
-  -webkit-appearance: none;
-  appearance: none;
-  height: 5px;
-  border-radius: 10px;
-  background: var(--gt-border);
-  outline: none;
-  cursor: pointer;
 
-  &::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--thumb-color, var(--gt-primary));
-    cursor: pointer;
-    // Crisp small shadow for a circular slider thumb — doesn't fit any
-    // --gt-shadow-* role (too tight for card, too strong for hairline);
-    // left as raw rgba.
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-    @include gt-transition(transform);
-
-    &:hover {
-      transform: scale(1.15);
-    }
-  }
-
-  &::-moz-range-thumb {
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    border: none;
-    background: var(--thumb-color, var(--gt-primary));
-    cursor: pointer;
-    // Crisp small shadow for a circular slider thumb — doesn't fit any
-    // --gt-shadow-* role (too tight for card, too strong for hairline);
-    // left as raw rgba.
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-  }
+  .gt-slider__value { display: none; }
+  .gt-field__label { color: var(--gt-text-primary); }
 }
 
+// As tall as the slider's control, so the two share a middle.
 .contributions-tab__input-group {
   display: flex;
   align-items: center;
   gap: 3px;
+  height: 24px;
+
+  @media (max-width: 767px) { height: 44px; }
 }
 
 .contributions-tab__number-input {
@@ -159,21 +115,23 @@
 }
 
 // ── Remaining / error indicators ───────────────────────────────
-.contributions-tab__remaining {
+.contributions-tab__note {
+  padding: 4px 0;
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;
+
+  .gt-swap { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
+}
+
+.contributions-tab__remaining {
   color: var(--gt-text-tertiary);
-  padding: 4px 0;
 }
 
 .contributions-tab__error {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: $font-size-sm;
-  font-weight: $font-weight-medium;
   color: var(--gt-error-text);
-  padding: 4px 0;
 
   svg {
     flex-shrink: 0;

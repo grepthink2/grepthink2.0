@@ -167,6 +167,10 @@ export const NAMES_ALLOWLIST = [
       'design/assets/slug.svg.',
   },
   {
+    path: 'src/components/PieChart',
+    reason: "The design has the pie only inside its PieChartCard, so no export there names the kit's own.",
+  },
+  {
     path: 'src/components/ErrorBoundary',
     reason: 'The error boundary App.tsx puts around the routes has no design counterpart.',
   },
@@ -259,10 +263,10 @@ export const NAMES_ALLOWLIST = [
   {
     design: 'PieChartCard',
     status: 'different name',
-    keeps: 'PieCharts',
+    keeps: 'PieChart',
     reason:
-      "The design's SVG stand-in for recharts. The roster's PieCharts, the stats' " +
-      'ProjectMembershipChart and the TSR ContributionsTab draw their pies with recharts.',
+      "The design's card holds a title, a pie and a legend. The kit's PieChart is the pie alone: the roster's " +
+      "PieCharts, the stats' ProjectMembershipChart and the TSR ContributionsTab each keep their card and legend.",
   },
   {
     design: 'BarChartCard',

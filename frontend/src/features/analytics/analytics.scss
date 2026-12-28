@@ -17,7 +17,7 @@
 .gt-analytics__tiles { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .gt-analytics__footnote { font-size: 12px; color: var(--gt-text-tertiary); }
 .gt-chart-card__body > * + * { margin-top: 12px; } // a body's parts stand apart (the line's legend and the split bar below it)
-.gt-analytics__error { margin: 0; padding: 8px 12px; border-radius: var(--gt-radius-md); background: var(--gt-error-soft); color: var(--gt-error-text); font-size: 13px; }
+.gt-analytics__failure { padding-top: 20px; }
 .gt-analytics__header { display: flex; align-items: center; gap: 12px; }
 .gt-analytics__title { margin: 0; font-size: 20px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; color: var(--gt-text-primary); }
 .gt-analytics__badge { font-size: 12px; padding: 2px 10px; border-radius: var(--gt-radius-md); background: var(--gt-surface-muted); color: var(--gt-text-secondary); }
@@ -39,8 +39,9 @@
   &__title { margin: 0; font-size: 14px; font-weight: 600; color: var(--gt-text-primary); }
   &__subtitle { margin: 4px 0 0; font-size: 12px; color: var(--gt-text-tertiary); }
   &__actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  &__body { position: relative; min-width: 0; transition: opacity 0.2s ease; }
-  &[data-state='refetching'] &__body { opacity: 0.6; }
+  &__body { position: relative; min-width: 0; transition: opacity var(--gt-dur-fast) linear; }
+  // A quick answer shows no sign: the dim waits first.
+  &[data-state='refetching'] &__body { opacity: 0.6; transition-delay: var(--gt-dur-slow); }
   &__error { background: var(--gt-error-soft); color: var(--gt-error-text); border-radius: var(--gt-radius-sm); padding: 10px 12px; font-size: 13px; }
   &__foot { font-size: 12px; color: var(--gt-text-tertiary); border-top: 1px solid var(--gt-border); padding-top: 10px; }
 }
@@ -65,11 +66,17 @@
 
 // A chart may set --tip-shift on its wrapper (the anchor's share of the width, negated) so the box stays inside the chart; centred by default.
 .gt-chart-tip { position: absolute; z-index: 2; pointer-events: none; transform: translate(var(--tip-shift, -50%), calc(-100% - 10px)); background: var(--gt-surface-raised); border: 1px solid var(--gt-border); border-radius: var(--gt-radius-sm); box-shadow: var(--gt-shadow-hover); padding: 8px 10px; font-size: 12px; width: max-content; min-width: 140px;
+  @include gt-fade;
+  &--leaving { @include gt-fade-leave; }
   &__title { font-weight: 600; color: var(--gt-text-primary); margin-bottom: 4px; }
   &__row { display: flex; align-items: center; gap: 6px; }
   &__key { width: 10px; height: 3px; border-radius: 2px; background: var(--series); }
   &__label { color: var(--gt-text-tertiary); flex: 1; }
   &__value { color: var(--gt-text-primary); font-weight: 600; font-variant-numeric: tabular-nums; } }
+
+// The marks of a chart that has not been reached yet (utils/useDrawIn.ts, which uncovers them).
+// By opacity, so a screen reader still finds the split bar, whose name is on the marks themselves.
+[data-undrawn] .gt-draw { opacity: 0; }
 
 .gt-line { position: relative; width: 100%;
   &__svg { width: 100%; height: auto; display: block; } // focus: the house ring (index.css `[tabindex]:focus-visible`, 2px accent)
@@ -137,9 +144,11 @@
     &--active { background: var(--gt-primary); border-color: var(--gt-primary); color: var(--gt-on-primary); }
     &:disabled { opacity: 0.5; cursor: not-allowed; } }
   &__custom { display: grid; gap: 10px; min-width: 260px; }
-  // The reason a draft cannot be applied sits left of Apply; empty, it takes no room and Apply keeps the right edge.
-  &__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  &__reason { flex: 1; min-width: 0; margin: 0; font-size: 12px; color: var(--gt-error-text); }
+  // The reason a draft cannot be applied sits left of Apply; empty, it takes no room and Apply keeps the right edge. One
+  // line of it is as tall as Apply, and a longer one opens downward.
+  &__foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  &__reason { flex: 1; min-width: 0; font-size: 12px; line-height: 16px; color: var(--gt-error-text); }
+  &__reason-text { margin: 0; padding: 8px 0; }
   &__apply { flex: none; height: 32px; padding: 0 14px; border-radius: var(--gt-radius-sm); border: 0; background: var(--gt-primary); color: var(--gt-on-primary); font: inherit; cursor: pointer;
     &:hover:not(:disabled) { background: var(--gt-primary-hover); }
     &:disabled { opacity: 0.5; cursor: not-allowed; } } }
@@ -183,5 +192,3 @@
   .gt-table .gt-table__row--folded th { font-weight: var(--gt-weight-regular); }
   .gt-table__info { display: inline-flex; margin-left: 5px; vertical-align: middle; color: var(--gt-text-tertiary); }
 }
-
-@media (prefers-reduced-motion: reduce) { .gt-analytics *, .gt-chart-card * { transition: none !important; } }

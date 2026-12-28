@@ -182,7 +182,7 @@ describe('useAnalyticsDashboard', () => {
     expect(result.current.error).toBeNull();
   });
 
-  it('reports refetching and holds the previous payload while a load is in flight: on mount, after a filter change, on refresh and on the interval', async () => {
+  it('reports refetching and holds the previous payload while a load a person asked for is in flight: on mount, after a filter change and on refresh, never on the interval', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let settle!: (p: ApiAnalyticsDashboard) => void;
     getAnalyticsDashboard.mockImplementation(() => new Promise((res) => { settle = res; }));
@@ -200,8 +200,14 @@ describe('useAnalyticsDashboard', () => {
     act(() => result.current.refresh());
     await inFlightThenSettled(2, 3);
     act(() => { vi.advanceTimersByTime(60_000); });
-    await inFlightThenSettled(3, 4);
     expect(getAnalyticsDashboard).toHaveBeenCalledTimes(4);
+    expect(result.current.refetching).toBe(false);
+    await act(async () => settle(payload(4)));
+    expect(result.current.data?.overview.messages).toBe(4);
+    // Asked for while the clock's own request is on its way.
+    act(() => { vi.advanceTimersByTime(60_000); });
+    act(() => result.current.refresh());
+    await inFlightThenSettled(4, 5);
   });
 
   it('exposes the status of a refused request and clears it on the next success', async () => {

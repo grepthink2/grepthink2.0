@@ -3,7 +3,8 @@
  * section. What is picked, pointed at and open (a contact card, a tooltip) is kept here.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { settled, whenOnScreen } from '@/components/hooks/motion';
+import { settled } from '@/components/hooks/motion';
+import { whenOnScreen } from '@/components/hooks/whenOnScreen';
 import { SegmentedControl } from '@/components/SegmentedControl/SegmentedControl';
 import { useMeasuredWidth } from '@features/analytics/utils/useMeasuredWidth';
 import type { ProjectMember } from '@features/app/components/Project/projectMembers';

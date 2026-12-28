@@ -3,7 +3,8 @@ import { cssRules } from '@/test/cssRules';
 import { stubMotion } from '@/test/motion';
 import '@/index.css';
 import '@/components/Popover/Popover.scss';
-import { canAnimate, motionTokens, play, settled, whenOnScreen } from '../motion';
+import { canAnimate, motionTokens, play, settled } from '../motion';
+import { whenOnScreen } from '../whenOnScreen';
 
 let stub: ReturnType<typeof stubMotion> | undefined;
 afterEach(() => {

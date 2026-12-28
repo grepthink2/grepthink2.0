@@ -15,7 +15,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   dialogs (Modal, with a dark tone for the landing page, Drawer, ConfirmDialog with InlineConfirm), Alert,
   EmptyState with NoClassSelected, InfoPopover, Badge (with a small size), CountBadge, UnreadBadge, NewDot
   (the blue "something new" dot, never the red unread count), Tag, FilterChip with FilterChipGroup, Avatar
-  with AvatarGroup, Card, StatCard, ProgressBar, Stepper, Tabs with TabPanel, SegmentedControl,
+  with AvatarGroup, Card, StatCard, ProgressBar, PieChart, Stepper, Tabs with TabPanel, SegmentedControl,
   Pagination with `usePagination`, Table with
   SortableHeader and `useTableSort`, Popover, Menu (with MenuGroup and a `trailing` slot on MenuItem),
   Tooltip, Toast, Skeleton, Markdown, PersonLink with PersonHoverCard, OrderControls, Fold with FoldList,
@@ -164,6 +164,9 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
     first render does not play. Its `arrivalKey` is the class of the rows on show, not of the selection. `useReorder(ref, { order, moved })` glides `[data-reorder-id]` elements; it reads the
     old places while rendering the new `order`, so the order must be in the state of the component that calls it, or
     above. Measure from a root whose top left corner stays put: one that shrinks from the top hides the move.
+  - A chart draws once, on its first data and on screen: `PieChart` by itself, a page's own SVG marks as
+    `features/analytics/utils/useDrawIn.ts` does (a clip over each mark; the page remembers what has drawn, so a table
+    toggle does not replay it). Show a skeleton until the first answer, or the drawing is spent on zeros.
   - `ToastStack` draws into `<body>`: look for a toast with `screen`, not in the render's container.
 - **A page gets its arrival from the shell,** and does nothing for it: `usePageArrival` (called in `AppView`) plays it on
   the children of `<main>` but the header, as the address commits. `arrivalFor` (`features/app/pageArrival.ts`) decides

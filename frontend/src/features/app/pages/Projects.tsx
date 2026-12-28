@@ -168,6 +168,7 @@ const Projects: React.FC = () => {
             inProject={membershipStats.inProject}
             registeredNoProject={membershipStats.registeredNoProject}
             notRegistered={membershipStats.notRegistered}
+            loading={loading}
           />
           {/* <ProjectHealth projects={projectHealth} /> */}
           <div className="project-health">

@@ -78,7 +78,7 @@ export function ModulesAssignments({ classId, active, onChanged }: {
   onChanged: () => void;
 }) {
   const navigate = useNavigate();
-  const { turnInRate, refetch: refetchTurnInStats } = useClassTurnInStats(classId);
+  const { turnInRate, loading: turnInLoading, refetch: refetchTurnInStats } = useClassTurnInStats(classId);
   /** The last list read, and the assignment whose edit it was read after. null until the first one is in. */
   const [list, setList] = useState<{ assignments: Assignment[]; moved: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -243,7 +243,7 @@ export function ModulesAssignments({ classId, active, onChanged }: {
 
         {/* ── Right ── */}
         <div className="modules__stats">
-          <AssignmentTurnInRate data={turnInRate} />
+          <AssignmentTurnInRate data={turnInRate} loading={turnInLoading} />
           <div className="project-health">
             <h3 className="project-health__heading">Project Health</h3>
             <div className="project-health__coming-soon">

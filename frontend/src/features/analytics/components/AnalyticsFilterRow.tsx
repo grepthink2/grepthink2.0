@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { Fold } from '@/components/Fold/Fold';
 import { Popover } from '@/components/Popover/Popover';
 import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
 import type { AnalyticsRangePreset } from '@/lib/api/types';
@@ -133,7 +134,9 @@ export function AnalyticsFilterRow({ institutions, institutionId, classes, class
             <DatePickerField label="To" value={to} onChange={setTo} disabledBefore={from ? new Date(`${from}T00:00:00`) : undefined} />
             <div className="gt-filter__foot">
               {/* Always present, so a reason that appears is announced. */}
-              <p className="gt-filter__reason" role="status">{problem}</p>
+              <div className="gt-filter__reason" role="status">
+                <Fold open={problem !== null}><p className="gt-filter__reason-text">{problem}</p></Fold>
+              </div>
               <button type="button" className="gt-filter__apply" onClick={apply} disabled={!canApply}>Apply</button>
             </div>
           </div>

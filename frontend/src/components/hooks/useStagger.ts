@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { canAnimate, motionTokens, nearWindow, play, whenOnScreen } from './motion';
+import { canAnimate, motionTokens, nearWindow, play } from './motion';
+import { whenOnScreen } from './whenOnScreen';
 
 /**
  * Plays a list's arrival once: when `ready` first turns true and the list is on screen.

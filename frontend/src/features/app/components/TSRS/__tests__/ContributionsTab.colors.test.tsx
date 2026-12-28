@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ContributionsTab from '../ContributionsTab';
 import type { ContributionMap, TeamMember } from '../tsrsTypes';
@@ -43,17 +43,13 @@ describe('ContributionsTab colours', () => {
 
   it('gives each slider thumb the same token as its legend dot', () => {
     const { container } = renderTab();
-    const sliders = Array.from(container.querySelectorAll<HTMLElement>('.contributions-tab__slider'));
-    expect(sliders.map((slider) => slider.style.getPropertyValue('--thumb-color'))).toEqual(EXPECTED);
+    const sliders = Array.from(container.querySelectorAll<HTMLElement>('.contributions-tab__slider .gt-slider__control'));
+    expect(sliders.map((slider) => slider.style.getPropertyValue('--gt-slider-accent'))).toEqual(EXPECTED);
   });
 
-  it("separates the slices with the theme's surface, not Recharts' own white", async () => {
-    const { container } = renderTab({ 'u-0': 40, 'u-1': 35, 'u-2': 25 });
-
-    await waitFor(() => expect(container.querySelectorAll('.recharts-sector')).toHaveLength(3));
-    const strokes = Array.from(container.querySelectorAll('.recharts-sector')).map((s) =>
-      s.getAttribute('stroke'),
-    );
-    expect(new Set(strokes)).toEqual(new Set(['var(--gt-surface)']));
+  it('gives each slice its member’s colour, whoever has no share', () => {
+    const { container } = renderTab({ 'u-0': 40, 'u-1': 0, 'u-2': 60 });
+    const slices = Array.from(container.querySelectorAll('.gt-pie__slice'));
+    expect(slices.map((slice) => slice.getAttribute('fill'))).toEqual([EXPECTED[0], EXPECTED[2]]);
   });
 });

@@ -1,10 +1,5 @@
 @use '@styles/index.scss' as *;
 
-$bar-green: var(--gt-primary);
-// Same bespoke amber as AssignmentList.scss's $bar-orange / ProjectList.scss's
-// --neutral sentiment color — no close --gt-* equivalent.
-$bar-orange: #e6a817;
-
 .turn-in-card {
   background: var(--gt-canvas);
   border-radius: $border-radius-md;
@@ -60,7 +55,7 @@ $bar-orange: #e6a817;
   }
 
   &--orange {
-    color: $bar-orange;
+    color: var(--gt-warning-icon);
   }
 }
 
@@ -69,26 +64,11 @@ $bar-orange: #e6a817;
   color: var(--gt-text-primary);
 }
 
-.turn-in-bar {
-  height: 6px;
-  background-color: var(--gt-border);
-  border-radius: 10px;
-  overflow: hidden;
+.turn-in-card__bar {
   margin-top: 4px;
 
-  &--green .turn-in-bar__fill {
-    background-color: $bar-green;
-  }
-
-  &--orange .turn-in-bar__fill {
-    background-color: $bar-orange;
-  }
-}
-
-.turn-in-bar__fill {
-  height: 100%;
-  border-radius: 10px;
-  @include gt-transition-medium(width);
+  // The card is the canvas grey, which is the track's own.
+  .gt-progress__track { background-color: var(--gt-border); }
 }
 
 .turn-in-card__divider {

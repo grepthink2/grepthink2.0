@@ -1,49 +1,20 @@
-import React, { useMemo } from 'react';
-import { PieChart, Pie, Cell, Tooltip } from 'recharts';
+import React from 'react';
+import { PieChart } from '@/components/PieChart/PieChart';
+import { Skeleton } from '@/components/Skeleton/Skeleton';
 import '@features/app/components/Roster/PieCharts.scss';
 
-// Chart palette: token strings, so the slices (Recharts `Cell` fills, an SVG
-// `fill`) and the legend and tooltip dots follow the theme. Nothing here parses
-// the colour in script.
+// Chart palette: token strings, so the slices and the legend and tip dots follow
+// the theme. Nothing here parses the colour in script.
 const IN_PROJECT_COLOR = 'var(--gt-chart-1)';
 const REGISTERED_NO_PROJECT_COLOR = 'var(--gt-chart-4)';
 const NOT_REGISTERED_COLOR = 'var(--gt-chart-context)';
-
-interface ChartEntry {
-  name: string;
-  value: number;
-  color: string;
-}
-
-interface SlicePayloadItem {
-  name?: string;
-  value?: number;
-  payload?: ChartEntry;
-}
-
-const SliceTooltip = ({
-  active,
-  payload,
-}: {
-  active?: boolean;
-  payload?: SlicePayloadItem[];
-}) => {
-  if (!active || !payload?.length) return null;
-  const item = payload[0];
-  const dotColor = item.payload?.color;
-  return (
-    <div className="pie-charts__tooltip">
-      <span className="pie-charts__tooltip-dot" style={{ backgroundColor: dotColor }} />
-      <span className="pie-charts__tooltip-name">{item.name}</span>
-      <span className="pie-charts__tooltip-value">{item.value}</span>
-    </div>
-  );
-};
 
 export interface ProjectMembershipChartProps {
   inProject: number;
   registeredNoProject: number;
   notRegistered: number;
+  /** The counts' first answer has not come: their zeros are not data. @default false */
+  loading?: boolean;
 }
 
 const LEGEND_ENTRIES = [
@@ -64,44 +35,29 @@ const ProjectMembershipChart: React.FC<ProjectMembershipChartProps> = ({
   inProject,
   registeredNoProject,
   notRegistered,
+  loading = false,
 }) => {
-  // Memoised on the three counts so chartData below can list it as a dependency.
-  const counts = useMemo<Record<string, number>>(
-    () => ({ inProject, registeredNoProject, notRegistered }),
-    [inProject, registeredNoProject, notRegistered],
-  );
+  const counts = { inProject, registeredNoProject, notRegistered };
   const total = inProject + registeredNoProject + notRegistered;
-
-  const chartData: ChartEntry[] = useMemo(
-    () =>
-      LEGEND_ENTRIES.map((e) => ({ name: e.name, value: counts[e.key], color: e.color })).filter(
-        (entry) => entry.value > 0,
-      ),
-    [counts],
-  );
+  // Once an answer is on screen it stays there while another class loads.
+  const [known, setKnown] = React.useState(!loading);
+  if (!loading && !known) setKnown(true);
 
   return (
-    <div className="pie-charts__card">
+    <div className="pie-charts__card" aria-busy={!known}>
       <h3 className="pie-charts__card-title">Project Assignment</h3>
 
       <div className="pie-charts__chart-wrapper">
-        <PieChart width={200} height={200}>
-          {/* The gaps between slices are the card's own colour; Recharts draws them white otherwise. */}
-          <Pie
-            data={chartData}
-            cx={100}
-            cy={100}
-            outerRadius={90}
-            dataKey="value"
-            labelLine={false}
-            stroke="var(--gt-surface)"
-          >
-            {chartData.map((entry, idx) => (
-              <Cell key={idx} fill={entry.color} />
-            ))}
-          </Pie>
-          <Tooltip content={<SliceTooltip />} />
-        </PieChart>
+        {known ? (
+          <PieChart
+            label="Project Assignment"
+            slices={LEGEND_ENTRIES.map((e) => ({ key: e.key, label: e.name, value: counts[e.key], color: e.color }))}
+            size={200}
+            tooltip
+          />
+        ) : (
+          <Skeleton circle height={180} style={{ margin: 10 }} />
+        )}
       </div>
 
       <div className="pie-charts__legend">
@@ -115,7 +71,7 @@ const ProjectMembershipChart: React.FC<ProjectMembershipChartProps> = ({
               <span className="pie-charts__legend-name">{entry.name}</span>
             </div>
             <span className="pie-charts__legend-count">
-              {counts[entry.key]}
+              {known ? counts[entry.key] : <Skeleton width={40} height={14} />}
               <span className="pie-charts__legend-pct">
                 {total > 0 ? ` (${Math.round((counts[entry.key] / total) * 100)}%)` : ''}
               </span>

@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
-import { canAnimate, motionTokens, settled, whenOnScreen } from '@/components/hooks/motion';
+import { canAnimate, motionTokens, settled } from '@/components/hooks/motion';
+import { whenOnScreen } from '@/components/hooks/whenOnScreen';
 
 /**
  * Whether a table row has been seen and its arrival is over, for a bar in it that draws after that and not along with

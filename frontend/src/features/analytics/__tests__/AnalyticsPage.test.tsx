@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/client';
+import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
 import type { ApiAnalyticsDashboard, ApiAnalyticsScope } from '@/lib/api/types';
 import { breakdownColumns } from '../components/BreakdownTable';
 import { dateLabel } from '../utils/analyticsFormat';
@@ -271,7 +273,7 @@ describe('AnalyticsPage', () => {
     expect(screen.getAllByText('This card could not load.')).toHaveLength(4); // every chart card
     expect(screen.getAllByText('Could not load')).toHaveLength(5); // every tile ("—" with the hint)
     // An alert's name never comes from its text, so the page's strip is found by its words: no previous figures to keep.
-    expect(screen.getByText('The latest request failed: institution does not exist.')).toHaveAttribute('role', 'alert');
+    expect(screen.getByRole('alert')).toHaveTextContent('The latest request failed: institution does not exist.');
     expect(screen.getAllByRole('alert')).toHaveLength(1); // the cards' errors are statuses: one alert, not five
     screen.getAllByText('This card could not load.').forEach((node) => expect(node).toHaveAttribute('role', 'status'));
   });
@@ -297,7 +299,7 @@ describe('AnalyticsPage', () => {
       .mockRejectedValueOnce(unavailable())
       .mockImplementationOnce(() => new Promise((res) => { answerScope = res; }));
     const { container } = renderPage('/app/analytics');
-    await waitFor(() => expect(screen.getByText('The latest request failed (HTTP 503).')).toHaveAttribute('role', 'alert'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The latest request failed (HTTP 503).');
     expect(screen.getAllByText('This card could not load.')).toHaveLength(4);
     expect(screen.getAllByText('Could not load')).toHaveLength(5);
     expect(getAnalyticsDashboard).not.toHaveBeenCalled();
@@ -310,7 +312,7 @@ describe('AnalyticsPage', () => {
   it('says the server could not be reached when the scope request gets no answer', async () => {
     getAnalyticsScope.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     renderPage('/app/analytics');
-    expect(await screen.findByText('The server could not be reached.')).toHaveAttribute('role', 'alert');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The server could not be reached.');
   });
   it('is busy while the scope loads from the sidebar link', () => {
     getAnalyticsScope.mockReturnValue(new Promise(() => {}));
@@ -357,5 +359,83 @@ describe('AnalyticsPage', () => {
     renderPage('/app/analytics');
     expect(await screen.findByText('Analytics appears once you teach a class.')).toBeInTheDocument();
     expect(screen.queryByText('Analytics is available to instructors and maintainers.')).toBeNull();
+  });
+});
+
+describe('AnalyticsPage motion', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+    getAnalyticsScope.mockResolvedValue(SCOPE);
+    getAnalyticsDashboard.mockResolvedValue(DASHBOARD);
+  });
+  afterEach(() => {
+    cleanup();
+    motion.restore();
+    vi.useRealTimers();
+  });
+  const drawnIn = (selector: string) => motion.played.filter(({ el }) => el.matches('.gt-draw') && el.closest(selector)).length;
+  const drawings = () => motion.played.filter(({ el }) => el.matches('.gt-draw')).length;
+  const loaded = async () => { expect(await screen.findByText(/1,284 messages/)).toBeInTheDocument(); };
+
+  it('draws every chart once: the line and the split bar whole, the others mark by mark', async () => {
+    renderPage();
+    await loaded();
+    expect(drawnIn('.gt-line')).toBe(1);
+    expect(drawnIn('.gt-split')).toBe(1);
+    expect(drawnIn('.gt-stack')).toBe(DASHBOARD.scrum.by_sprint.length);
+    expect(drawnIn('.gt-cols')).toBe(DASHBOARD.scrum.chars.filter((c) => c.ordinal !== null).length);
+    expect(drawnIn('.gt-trend__panel')).toBe(DASHBOARD.trends.panels.length);
+  });
+
+  it('draws nothing again on a new range, a new unit, or a table and back', async () => {
+    renderPage();
+    await loaded();
+    const before = drawings();
+    const lines = () => Array.from(document.querySelectorAll('.gt-trend__svg path'), (path) => path.getAttribute('d')).join();
+    const was = lines();
+    getAnalyticsDashboard.mockResolvedValue({
+      ...DASHBOARD,
+      trends: { ...DASHBOARD.trends, panels: DASHBOARD.trends.panels.map((panel) => ({ ...panel, current: panel.current.slice(1) })) },
+    });
+    await userEvent.click(screen.getByRole('radio', { name: '7d' }));
+    await waitFor(() => expect(lines()).not.toBe(was));
+    for (const name of ['Conversations as a table', 'Board as a table', 'Trends as a table']) {
+      await userEvent.click(screen.getByRole('button', { name }));
+      await userEvent.click(screen.getByRole('button', { name }));
+    }
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Compare with previous range' }));
+    expect(document.querySelectorAll('.gt-line__svg, .gt-stack__row, .gt-trend__svg').length).toBeGreaterThan(2);
+    expect(drawings()).toBe(before);
+  });
+
+  it('shows no sign of the minute’s poll, and one for a refresh a person asks for, once it takes a moment', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { container } = renderPage();
+    await loaded();
+    getAnalyticsDashboard.mockReturnValue(new Promise(() => {}));
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(getAnalyticsDashboard).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('[data-state="refetching"]')).toBeNull();
+    expect(container.querySelector('.gt-analytics')).toHaveAttribute('aria-busy', 'false');
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(container.querySelectorAll('[data-state="refetching"]')).toHaveLength(4);
+    expect(cssRules(".gt-chart-card[data-state='refetching'] .gt-chart-card__body").concat(cssRules('.gt-chart-card[data-state=refetching] .gt-chart-card__body'))[0]
+      .getPropertyValue('transition-delay')).toBe('var(--gt-dur-slow)');
+  });
+
+  it('folds the failure note in and out, with its words', async () => {
+    renderPage();
+    await loaded();
+    getAnalyticsDashboard.mockRejectedValueOnce(new ApiError(503, null, 'Request failed with status 503'));
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    const note = await screen.findByRole('alert');
+    expect(note.closest('.gt-fold')).toHaveAttribute('data-folding');
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(note.closest('.gt-fold__content')).toHaveAttribute('inert'));
+    expect(note).toHaveTextContent('The latest request failed (HTTP 503). Showing the previous figures.');
+    await motion.finish();
+    expect(note).not.toBeInTheDocument();
   });
 });

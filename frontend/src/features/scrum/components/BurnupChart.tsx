@@ -1,5 +1,6 @@
 import { useEffectEvent, useLayoutEffect, useRef } from 'react';
-import { canAnimate, motionTokens, play, whenOnScreen } from '@/components/hooks/motion';
+import { canAnimate, motionTokens, play } from '@/components/hooks/motion';
+import { whenOnScreen } from '@/components/hooks/whenOnScreen';
 import type { ApiScrumBurnupUnit } from '@/lib/api';
 import { H, W, seriesPoints } from '../utils/burnupGeometry';
 

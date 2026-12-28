@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stubMotion } from '@/test/motion';
 import { AnalyticsFilterRow } from '../AnalyticsFilterRow';
 
 const base = {
@@ -78,6 +79,30 @@ describe('AnalyticsFilterRow', () => {
     expect(screen.getByText('To must be on or after From')).toBeInTheDocument();
     await userEvent.click(apply);
     expect(onChange).not.toHaveBeenCalled();
+  });
+  it('folds the reason in as a date breaks the range, and out as one mends it', async () => {
+    const motion = stubMotion();
+    try {
+      render(<AnalyticsFilterRow {...base} range={{ preset: 'custom', from: '2024-09-15', to: '2026-09-10' }} onChange={vi.fn()} />);
+      await userEvent.click(screen.getByRole('radio', { name: /^Custom/ }));
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
+      expect(document.querySelector('.gt-filter__reason')).toBeEmptyDOMElement();
+      await userEvent.click(screen.getByLabelText('To'));
+      await userEvent.click(screen.getByRole('button', { name: /September 30th, 2026/ }));
+      const reason = screen.getByText('A range may span at most 2 years');
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
+      expect(reason.closest('[role="status"]')).toHaveClass('gt-filter__reason');
+      await motion.finish();
+      await userEvent.click(screen.getByLabelText('To'));
+      await userEvent.click(screen.getByRole('button', { name: /September 1st, 2026/ }));
+      expect(reason.closest('.gt-fold__content')).toHaveAttribute('inert');
+      expect(reason).toHaveTextContent('A range may span at most 2 years');
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
+      await motion.finish();
+      expect(reason).not.toBeInTheDocument();
+    } finally {
+      motion.restore();
+    }
   });
   it('keeps Apply disabled and says why for a range the backend would refuse', async () => {
     const onChange = vi.fn();

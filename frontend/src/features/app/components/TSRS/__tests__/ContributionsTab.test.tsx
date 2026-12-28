@@ -2,8 +2,9 @@
 import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import ContributionsTab from '../ContributionsTab';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubMotion } from '@/test/motion';
+import ContributionsTab, { forgetDrawnPies } from '../ContributionsTab';
 import type { ContributionMap, TeamMember } from '../tsrsTypes';
 
 const NAMES = ['Ada', 'Ben', 'Cai', 'Dee'];
@@ -30,7 +31,7 @@ function Parent({ start }: { start: number[] }) {
 }
 
 const box = (name: string) => screen.getByRole('textbox', { name: `${name} contribution percent` });
-const slider = (name: string) => screen.getAllByRole('slider')[NAMES.indexOf(name)];
+const slider = (name: string) => screen.getByRole('slider', { name: name === 'Cai' ? 'Cai (You)' : name });
 
 function slide(name: string, value: number) {
   fireEvent.change(slider(name), { target: { value: String(value) } });
@@ -123,5 +124,57 @@ describe('ContributionsTab', () => {
     await userEvent.tab();
     expect(shares()).toEqual([40, 30, 0, 10]);
     expect(screen.getByText('20% remaining to allocate')).toBeInTheDocument();
+  });
+});
+
+describe('ContributionsTab motion', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    forgetDrawnPies();
+    motion = stubMotion();
+  });
+  afterEach(() => motion.restore());
+  const drawing = (container: HTMLElement) => container.querySelector('.gt-pie__sweep--drawn') !== null;
+
+  it('draws the pie once, following the slider meanwhile, and is still when the step opens again', async () => {
+    const { container, unmount } = render(<Parent start={[25, 25, 25, 25]} />);
+    expect(drawing(container)).toBe(true);
+    slide('Ada', 0);
+    expect(container.querySelectorAll('.gt-pie__slice')).toHaveLength(3);
+    await motion.finish();
+    slide('Ada', 20);
+    expect(container.querySelector('mask')).toBeNull();
+    unmount();
+
+    const again = render(<Parent start={[25, 25, 25, 25]} />);
+    expect(again.container.querySelector('mask')).toBeNull();
+    expect(again.container.querySelectorAll('.gt-pie__slice')).toHaveLength(4);
+  });
+
+  it('is a full circle when one member has it all', () => {
+    const { container } = render(<Parent start={[100, 0, 0, 0]} />);
+    expect(container.querySelector('.gt-pie__slice')!.tagName).toBe('circle');
+  });
+
+  it('fades the line about what is left, keeps its room at 100%, and changes its number at once', async () => {
+    const { container } = render(<Parent start={[25, 25, 25, 25]} />);
+    const layers = () => Array.from(container.querySelectorAll('.contributions-tab__note .gt-swap__layer'));
+    // No words, but a line's height.
+    expect(layers().map((layer) => layer.textContent)).toEqual(['\u00a0']);
+    slide('Ada', 10);
+    expect(layers()).toHaveLength(2);
+    expect(layers()[1]).toHaveClass('gt-swap__layer--in');
+    await motion.finish();
+    const [line] = layers();
+    slide('Ada', 5);
+    expect(layers()).toEqual([line]);
+    expect(line).toHaveTextContent('20% remaining to allocate');
+  });
+
+  it('puts the error in the same line', () => {
+    const { container } = render(
+      <ContributionsTab members={MEMBERS} contributions={{ 'id-Ada': 10 }} onContributionChange={vi.fn()} onNext={vi.fn()} error="Must add up to 100%." />,
+    );
+    expect(container.querySelector('.contributions-tab__note')).toHaveTextContent(/^Must add up to 100%\.$/);
   });
 });
