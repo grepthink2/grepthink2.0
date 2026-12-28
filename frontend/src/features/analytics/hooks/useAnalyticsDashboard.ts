@@ -1,7 +1,7 @@
 /**
  * The analytics page's state: filters in the URL, one payload per filter change, the previous frame
  * held while refetching (the last answer stays on screen until the next one lands), a stale
- * response ignored, a 60 s auto-refresh while the tab is visible.
+ * response ignored, a 60 s auto-refresh while the tab is visible, which shows no sign of itself.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -69,11 +69,12 @@ export function useAnalyticsDashboard() {
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const seq = useRef(0);
 
-  // `refetching` is true while the newest request is in flight; its settle lowers it. It is raised where
+  // `refetching` is true while a request a person asked for is in flight; the newest one's settle lowers it. The
+  // clock's own poll never raises it, so nothing on the page changes until the figures do. It is raised where
   // a load starts, never inside `load`, so the load effect sets no state synchronously
   // (react-hooks/set-state-in-effect): the initial state covers the mount's load, a filter change raises
-  // it during render (react.dev, "adjusting state when a prop changes"), and `refresh` (the button's and
-  // the interval's load) raises it itself.
+  // it during render (react.dev, "adjusting state when a prop changes"), and `refresh` (the button's load)
+  // raises it itself.
   const [refetching, setRefetching] = useState(() => isComplete(filters));
   const [requestedFor, setRequestedFor] = useState(filters);
   if (requestedFor !== filters) {
@@ -178,21 +179,23 @@ export function useAnalyticsDashboard() {
     load(filters, false);
   }, [filters, load]);
 
-  const refresh = useCallback(() => {
-    if (!scope) {
-      setScopeLoading(true);
-      loadScope();
-    }
-    if (load(filters, true)) setRefetching(true);
+  /** Reads again past the caches: a poll the server's or the browser's 60 s cache could answer would refresh nothing. */
+  const reload = useCallback((): boolean => {
+    if (!scope) loadScope();
+    return load(filters, true);
   }, [filters, load, loadScope, scope]);
+
+  const refresh = useCallback(() => {
+    if (!scope) setScopeLoading(true);
+    if (reload()) setRefetching(true);
+  }, [reload, scope]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      // fresh: a poll the server's or the browser's 60 s cache could answer would refresh nothing
-      if (document.visibilityState === 'visible') refresh();
+      if (document.visibilityState === 'visible') reload();
     }, REFRESH_MS);
     return () => window.clearInterval(id);
-  }, [refresh]);
+  }, [reload]);
 
   return {
     scope,

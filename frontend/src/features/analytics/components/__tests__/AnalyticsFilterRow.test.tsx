@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stubMotion } from '@/test/motion';
 import { AnalyticsFilterRow } from '../AnalyticsFilterRow';
 
 const base = {
@@ -78,6 +79,24 @@ describe('AnalyticsFilterRow', () => {
     expect(screen.getByText('To must be on or after From')).toBeInTheDocument();
     await userEvent.click(apply);
     expect(onChange).not.toHaveBeenCalled();
+  });
+  it('folds the reason in as a date breaks the range', async () => {
+    const motion = stubMotion();
+    try {
+      render(<AnalyticsFilterRow {...base} range={{ preset: 'custom', from: '2026-09-20', to: '2026-09-10' }} onChange={vi.fn()} />);
+      await userEvent.click(screen.getByRole('radio', { name: /^Custom/ }));
+      const reason = screen.getByText('To must be on or after From');
+      expect(reason.closest('[role="status"]')).toHaveClass('gt-filter__reason');
+      await userEvent.click(screen.getByLabelText('From'));
+      await userEvent.click(screen.getByRole('button', { name: /September 1st, 2026/ }));
+      expect(reason.closest('.gt-fold__content')).toHaveAttribute('inert');
+      expect(reason).toHaveTextContent('To must be on or after From');
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
+      await motion.finish();
+      expect(reason).not.toBeInTheDocument();
+    } finally {
+      motion.restore();
+    }
   });
   it('keeps Apply disabled and says why for a range the backend would refuse', async () => {
     const onChange = vi.fn();

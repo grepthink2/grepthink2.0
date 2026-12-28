@@ -1,7 +1,9 @@
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { useHeld } from '@/components/hooks/usePresence';
 import { compactNumber } from '@/lib/numberFormat';
 import { weekLabel } from '../utils/analyticsFormat';
 import { linePath, linearScale, niceMax, tickLabel, ticks } from '../utils/chartGeometry';
+import { useDrawIn, type DrawnCharts } from '../utils/useDrawIn';
 import { useMeasuredWidth } from '../utils/useMeasuredWidth';
 import { ChartLegend } from './ChartLegend';
 import { ChartTooltip } from './ChartTooltip';
@@ -11,7 +13,7 @@ import { ChartTooltip } from './ChartTooltip';
 // --tip-shift moves the box left by that same share of its own width, so wherever it points it ends inside the chart.
 
 export interface WeeklySeries { key: string; label: string; colorClass: string; points: { weekStart: string; value: number }[] }
-export interface WeeklyLineProps { series: WeeklySeries[]; height?: number; ariaLabel: string }
+export interface WeeklyLineProps { series: WeeklySeries[]; height?: number; ariaLabel: string; drawn?: DrawnCharts }
 
 const PAD = { top: 16, right: 56, bottom: 28, left: 40 };
 /** The least distance between the two end labels' baselines: the 11px label plus a unit of air. */
@@ -36,7 +38,7 @@ function labelledWeeks(n: number, plotW: number): Set<number> {
 }
 
 /** Messages per week, one or two series (brief §4 #5): 2px round-joined lines, series 1 with a 10 % wash, hairline gridlines, a crosshair that snaps to the nearest week, one tooltip for every series. */
-export function WeeklyLine({ series, height = 220, ariaLabel }: WeeklyLineProps) {
+export function WeeklyLine({ series, height = 220, ariaLabel, drawn }: WeeklyLineProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const W = useMeasuredWidth(wrapRef);
   const [hover, setHover] = useState<number | null>(null);
@@ -44,6 +46,9 @@ export function WeeklyLine({ series, height = 220, ariaLabel }: WeeklyLineProps)
   const weeks = series[0]?.points.map((p) => p.weekStart) ?? [];
   const n = weeks.length;
   const at = hover !== null && hover < n ? hover : null; // a refresh can drop the week under the pointer
+  const heldAt = useHeld(at) ?? null;
+  const tipAt = heldAt !== null && heldAt < n ? heldAt : null; // the week the tooltip goes on showing while it fades
+  useDrawIn(wrapRef, { from: 'left', ready: n > 0, id: 'weekly', drawn });
   const max = niceMax(Math.max(0, ...series.flatMap((s) => s.points.map((p) => p.value))));
   const plotW = W - PAD.left - PAD.right;
   const x = linearScale(0, Math.max(n - 1, 1), PAD.left, W - PAD.right);
@@ -51,7 +56,7 @@ export function WeeklyLine({ series, height = 220, ariaLabel }: WeeklyLineProps)
   const plotBottom = height - PAD.bottom;
   const labelled = labelledWeeks(n, plotW);
   const markEvery = plotW / Math.max(n - 1, 1) >= MARKER_SPACING;
-  const tipShare = at === null ? 0 : Math.round((x(at) / W) * 10000) / 100; // the hovered point's share of the width, in %
+  const tipShare = tipAt === null ? 0 : Math.round((x(tipAt) / W) * 10000) / 100; // the tooltip's point's share of the width, in %
   const summary = n === 0 ? ariaLabel
     : `${ariaLabel}; week of ${weekLabel(weeks[n - 1])}: ${series.map((s) => `${s.label} ${compactNumber(s.points[n - 1]?.value ?? 0)}`).join(', ')}`;
 
@@ -82,7 +87,7 @@ export function WeeklyLine({ series, height = 220, ariaLabel }: WeeklyLineProps)
   };
 
   return (
-    <div ref={wrapRef} className="gt-line" style={at === null ? undefined : ({ '--tip-shift': `-${tipShare}%` } as CSSProperties)}>
+    <div ref={wrapRef} className="gt-line" style={tipAt === null ? undefined : ({ '--tip-shift': `-${tipShare}%` } as CSSProperties)}>
       <svg className="gt-line__svg" width="100%" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={summary} onMouseMove={onMove} onMouseLeave={() => setHover(null)} onFocus={onFocus} onBlur={() => setHover(null)} onKeyDown={onKeyDown} tabIndex={0}>
         <defs><clipPath id={clipId}><rect x={PAD.left} y={PAD.top} width={plotW} height={plotBottom - PAD.top} /></clipPath></defs>
         {ticks(max).map((t) => (
@@ -95,7 +100,7 @@ export function WeeklyLine({ series, height = 220, ariaLabel }: WeeklyLineProps)
         {weeks.map((w, i) => (labelled.has(i) ? (
           <text key={w} className="gt-line__tick" x={x(i)} y={height - 8} textAnchor="middle">{weekLabel(w)}</text>
         ) : null))}
-        {series.map((s, si) => {
+        <g className="gt-draw">{series.map((s, si) => {
           const pts = s.points.map((p, i) => [x(i), y(p.value)] as [number, number]);
           const last = pts[pts.length - 1];
           return (
@@ -110,11 +115,11 @@ export function WeeklyLine({ series, height = 220, ariaLabel }: WeeklyLineProps)
               {last ? <text className="gt-line__end-label" x={last[0] + 8} y={endY[si]}>{compactNumber(s.points[s.points.length - 1].value)}</text> : null}
             </g>
           );
-        })}
+        })}</g>
         {at !== null ? <line className="gt-line__crosshair" x1={x(at)} x2={x(at)} y1={PAD.top} y2={plotBottom} /> : null}
       </svg>
-      {at !== null ? (
-        <ChartTooltip title={weekLabel(weeks[at])} x={`${tipShare}%`} y={PAD.top} rows={series.map((s) => ({ label: s.label, value: compactNumber(s.points[at]?.value ?? 0), colorClass: s.colorClass }))} />
+      {tipAt !== null ? (
+        <ChartTooltip open={at !== null} title={weekLabel(weeks[tipAt])} x={`${tipShare}%`} y={PAD.top} rows={series.map((s) => ({ label: s.label, value: compactNumber(s.points[tipAt]?.value ?? 0), colorClass: s.colorClass }))} />
       ) : null}
       {series.length > 1 ? <ChartLegend items={series.map((s) => ({ key: s.key, label: s.label, swatch: 'line', colorClass: s.colorClass }))} /> : null}
     </div>

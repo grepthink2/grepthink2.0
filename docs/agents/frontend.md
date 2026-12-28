@@ -159,6 +159,9 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
     first render does not play. Its `arrivalKey` is the class of the rows on show, not of the selection. `useReorder(ref, { order, moved })` glides `[data-reorder-id]` elements; it reads the
     old places while rendering the new `order`, so the order must be in the state of the component that calls it, or
     above. Measure from a root whose top left corner stays put: one that shrinks from the top hides the move.
+  - A chart draws once, on its first data and on screen: `PieChart` by itself, a page's own SVG marks as
+    `features/analytics/utils/useDrawIn.ts` does (a clip over each mark; the page remembers what has drawn, so a table
+    toggle does not replay it). Show a skeleton until the first answer, or the drawing is spent on zeros.
   - `ToastStack` draws into `<body>`: look for a toast with `screen`, not in the render's container.
 - **The slug crosses the foot of a page once per visit.** Put the kit's `Slug` last in a `position: relative` box with
   24px free at its foot, and give it the router's `location.key` as `visit`. It remembers the visits it has begun, in

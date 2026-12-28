@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { compactNumber } from '@/lib/numberFormat';
 import { linearScale, niceMax, roundedTopRect, textWidth } from '../utils/chartGeometry';
+import { useDrawIn, type DrawnCharts } from '../utils/useDrawIn';
 import { useMeasuredWidth } from '../utils/useMeasuredWidth';
 
 // The panels draw 1:1 at widths taken from one measurement of the grid (useMeasuredWidth), so the 11px labels keep their
@@ -47,7 +48,7 @@ function placeLabels(widths: number[], slot: number, w: number): Map<number, num
 }
 
 /** Two small multiples (tasks, stories), one series each, a shared y scale, the median on every column cap (brief §4 #10). */
-export function BarsBySprint({ panels }: { panels: CharsPanel[] }) {
+export function BarsBySprint({ panels, drawn }: { panels: CharsPanel[]; drawn?: DrawnCharts }) {
   const ref = useRef<HTMLDivElement>(null);
   const most = Math.max(1, ...panels.map((p) => p.columns.length));
   const W = useMeasuredWidth(ref, 2 * most * SLOT + GAP, FLOOR);
@@ -56,6 +57,7 @@ export function BarsBySprint({ panels }: { panels: CharsPanel[] }) {
   const caps = panels.map((p) => p.columns.map((c) => compactNumber(c.median)));
   const side = (W - GAP) / 2; // a panel's width side by side
   const stacked = caps.some((c) => capRoom(c) > side);
+  useDrawIn(ref, { from: 'bottom', ready: panels.some((p) => p.columns.length > 0), id: 'chars', drawn });
   return (
     <div ref={ref} className={`gt-cols${stacked ? ' gt-cols--stacked' : ''}`}>
       {panels.map((p, i) => <ColumnsPanel key={p.key} panel={p} caps={caps[i]} w={stacked ? W : side} y={y} />)}
@@ -88,8 +90,10 @@ function ColumnsPanel({ panel, caps, w, y }: { panel: CharsPanel; caps: string[]
           const tx = tickX.get(i);
           return (
             <g key={c.label}>
-              <path className="gt-cols__bar" d={roundedTopRect((i + 0.5) * slot - barW / 2, top, barW, base - top, 4)} />
-              {cx !== undefined ? <text className="gt-cols__cap" x={cx} y={top - 4} textAnchor="middle">{caps[i]}</text> : null}
+              <g className="gt-draw">
+                <path className="gt-cols__bar" d={roundedTopRect((i + 0.5) * slot - barW / 2, top, barW, base - top, 4)} />
+                {cx !== undefined ? <text className="gt-cols__cap" x={cx} y={top - 4} textAnchor="middle">{caps[i]}</text> : null}
+              </g>
               {tx !== undefined ? <text className="gt-cols__tick" x={tx} y={H - 6} textAnchor="middle">{sprints[i]}</text> : null}
             </g>
           );
