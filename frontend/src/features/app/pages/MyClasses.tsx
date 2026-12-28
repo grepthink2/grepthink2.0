@@ -22,7 +22,7 @@ import { ToastStack } from '@/components/Toast/Toast';
 import { useHeld, usePresence } from '@/components/hooks/usePresence';
 import { useReorder } from '@/components/hooks/useReorder';
 import { useStagger } from '@/components/hooks/useStagger';
-import { pickClassBannerPreset, presetToCssBackground } from '@/lib/classBannerGradients';
+import { classBannerStyle } from '@/lib/classBannerGradients';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import '@features/app/components/Classes/CreateClassModal.scss';
 import './MyClasses.scss';
@@ -56,17 +56,6 @@ const FILTER_OPTIONS = FILTERS.map((value) => ({ value, label: FILTER_LABELS[val
 
 /** Where MyClasses.scss narrows the toolbar to one row, and the filter becomes a menu. */
 const PHONE_QUERY = '(max-width: 767px)';
-
-function classHeroStyle(cls: Class): React.CSSProperties {
-    if (cls.image_url) {
-        return {
-            backgroundImage: `url(${cls.image_url})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-        };
-    }
-    return { background: presetToCssBackground(pickClassBannerPreset(cls.id)) };
-}
 
 function formatEnrolledLabel(count: number | undefined): string {
     if (count == null) return '— enrolled';
@@ -264,7 +253,7 @@ const MyClasses: React.FC = () => {
                 <CardCell key={cls.id} {...cell} className="my-classes-card--instructor">
                     <div
                         className="my-classes-card-hero my-classes-card-hero--instructor"
-                        style={classHeroStyle(cls)}
+                        style={classBannerStyle(cls.id, cls.image_url)}
                     >
                         {cls.course_code ? (
                             <button
@@ -341,7 +330,7 @@ const MyClasses: React.FC = () => {
             >
                 <div
                     className="my-classes-card-hero my-classes-card-hero--student"
-                    style={classHeroStyle(cls)}
+                    style={classBannerStyle(cls.id, cls.image_url)}
                 >
                     <span className="my-classes-card-hero-action my-classes-card-hero-action--leave">
                         <IconButton

@@ -188,6 +188,8 @@ INSTRUCTOR_ONLY = {
     "update_class_end_date": lambda caller, cid: classes.update_class_end_date(
         cid, datetime.date(2026, 12, 4), caller
     ),
+    "set_class_image": lambda caller, cid: classes.set_class_image(cid, b"\xff\xd8\xff", caller),
+    "remove_class_image": lambda caller, cid: classes.remove_class_image(cid, caller),
     "update_class_sprints": lambda caller, cid: classes.update_class_sprints(
         cid,
         caller,

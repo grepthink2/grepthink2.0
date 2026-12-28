@@ -126,6 +126,21 @@ export const classesApi = {
     );
   },
 
+  /**
+   * Set or replace the class's image (class instructor only): a JPEG, PNG or WebP of at most 2 MB, as
+   * `toBannerImage` makes it. Answers the updated class.
+   */
+  setClassImage: async (classId: string, image: Blob): Promise<ApiClass> => {
+    const formData = new FormData();
+    formData.append('file', image, 'class-image.jpg');
+    return apiUpload<ApiClass>(`/api/classes/${classId}/image`, formData);
+  },
+
+  /** Remove the class's image, which brings its gradient back (class instructor only). Answers the updated class. */
+  removeClassImage: async (classId: string): Promise<ApiClass> => {
+    return apiRequest<ApiClass>(`/api/classes/${classId}/image`, { method: 'DELETE' });
+  },
+
   uploadClassRoster: async (classId: string, file: File) => {
     const formData = new FormData();
     formData.append('file', file);

@@ -15,7 +15,6 @@ import { Fold } from '@/components/Fold/Fold';
 import { Input } from '@/components/Input/Input';
 import { Modal } from '@/components/Modal/Modal';
 import { Select } from '@/components/Select/Select';
-import { DrawnCheck } from '@/components/SwapLabel/SwapLabel';
 import {
   buildClassExportCsv,
   buildExportFilename,
@@ -35,7 +34,9 @@ import {
   parseSprintCount,
   scheduleEnd,
 } from '@features/app/utils/sprintSchedule';
+import { ClassImageSection } from './ClassImageSection';
 import { GapFold } from './GapFold';
+import { SavedNotice, SettingError } from './SettingNotes';
 import './ClassSettingsModal.scss';
 
 interface ClassSettingsModalProps {
@@ -61,31 +62,6 @@ function sprintsSavedNotice(teams: number): string {
 /** The last sprint of a schedule and its last day. */
 function lastSprintOf({ sprint_count, sprint_frequency, sprints_start_on }: ApiClassSprintSchedule) {
   return { k: sprint_count, endsOn: scheduleEnd(sprints_start_on, sprint_count, sprint_frequency) };
-}
-
-/** What a save did, beside its button. The status line is always on the page, so a screen reader announces the text. */
-function SavedNotice({ children }: { children: string | null }) {
-  return (
-    <div className="class-settings-modal__link-notice" role="status">
-      <Fold open={children !== null}>
-        <span className="class-settings-modal__link-notice-text">
-          <DrawnCheck size={14} />
-          {children}
-        </span>
-      </Fold>
-    </div>
-  );
-}
-
-/** Why something could not be saved: it folds in under its control. */
-function SettingError({ id, children }: { id?: string; children: string | null }) {
-  return (
-    <GapFold open={children !== null}>
-      <p id={id} className="class-settings-modal__export-error" role={id ? undefined : 'alert'}>
-        {children}
-      </p>
-    </GapFold>
-  );
 }
 
 const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose, classItem }) => {
@@ -395,6 +371,8 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
             </div>
             <SettingError>{statusError}</SettingError>
           </section>
+
+          <ClassImageSection key={shownClass.id} classItem={shownClass} />
 
           <section className="class-settings-modal__section">
             <DatePickerField

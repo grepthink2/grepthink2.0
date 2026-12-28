@@ -23,6 +23,7 @@ from app.classes.models import (
     UpdateClassStatusRequest,
 )
 from app.dependencies import require_instructor, require_user
+from app.utils.class_image import MAX_IMAGE_BYTES
 
 
 def create_class(data: CreateClassRequest, user_id: str = Depends(require_instructor)):
@@ -89,6 +90,23 @@ def update_class_sprints(
     instructor; checked in the controller). Answers ``{class, teams, created, updated, deleted}``:
     the class row, its number of teams and the sprints written across them."""
     return controller.update_class_sprints(class_id, user_id, data)
+
+
+def set_class_image(
+    class_id: UUID,
+    file: UploadFile = File(...),
+    user_id: str = Depends(require_user),
+):
+    """Set or replace the class's image with a JPEG, PNG or WebP of at most 2 MB (the class
+    instructor; checked in the controller). Answers the class row."""
+    # One byte past the limit is enough for the controller to refuse a larger file.
+    return controller.set_class_image(class_id, file.file.read(MAX_IMAGE_BYTES + 1), user_id)
+
+
+def remove_class_image(class_id: UUID, user_id: str = Depends(require_user)):
+    """Remove the class's image, which brings its gradient back (the class instructor; checked in
+    the controller). Answers the class row."""
+    return controller.remove_class_image(class_id, user_id)
 
 
 def join_class(data: JoinClassRequest, user_id: str = Depends(require_user)):

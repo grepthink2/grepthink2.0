@@ -65,6 +65,24 @@ ROUTES = [
         id="class-end-date",
     ),
     pytest.param(
+        "post",
+        f"/api/classes/{CLASS}/image",
+        {"files": {"file": b"\xff\xd8\xff"}},
+        f"{CLASSES}.set_class_image",
+        {"id": CLASS},
+        ("instructor_id", "class_id"),
+        id="class-image",
+    ),
+    pytest.param(
+        "delete",
+        f"/api/classes/{CLASS}/image",
+        {},
+        f"{CLASSES}.remove_class_image",
+        {"id": CLASS},
+        ("instructor_id", "class_id"),
+        id="class-image-removal",
+    ),
+    pytest.param(
         "patch",
         f"/api/classes/{CLASS}/sprints",
         {

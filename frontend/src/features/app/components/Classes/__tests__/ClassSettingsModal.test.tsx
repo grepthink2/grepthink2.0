@@ -5,6 +5,7 @@ import type { Class } from '@/lib/classContext';
 import { cssRules } from '@/test/cssRules';
 
 const ctx = vi.hoisted(() => ({
+  classes: [],
   getClassStatus: vi.fn(() => 'active' as const),
   setClassLifecycleStatus: vi.fn(),
   hideClassFromUI: vi.fn(),

@@ -22,7 +22,8 @@ export interface Class {
   /** The last day of classes, before finals (YYYY-MM-DD); null until the class has one. */
   end_date?: string | null;
   year?: number;
-  image_url?: string;
+  /** The class card's banner; null once its instructor has removed the image. */
+  image_url?: string | null;
   /** Lifecycle status from classes.status — active or complete. */
   status?: ClassLifecycleStatus;
   /** My Classes: number of students in class_enrollments. */
