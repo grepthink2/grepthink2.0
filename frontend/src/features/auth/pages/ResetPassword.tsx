@@ -2,15 +2,18 @@
  * ResetPassword Component
  * 
  * This component handles the password reset functionality.
- * It provides a form for users to enter and confirm their new password,
- * with password visibility toggle functionality.
+ * It provides a form for users to enter and confirm their new password.
  */
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabaseClient';
 import './ResetPassword.scss';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
-import PasswordEyeIcon from '@features/auth/components/PasswordEyeIcon';
+import { FormError, type FormFailure } from '@features/auth/components/FormError';
+import { Fold } from '@/components/Fold/Fold';
+import { PasswordField } from '@/components/PasswordField/PasswordField';
+
+const NO_SESSION: FormFailure = { message: 'No reset session found. Please open the reset link from your email.' };
 
 const ResetPassword: React.FC = () => {
   const navigate = useNavigate();
@@ -40,15 +43,15 @@ const ResetPassword: React.FC = () => {
     };
   }, []);
 
-  // State for password visibility toggle
-  const [showPassword, setShowPassword] = React.useState(false);
+  // One state for both fields: either eye shows and hides the two together.
+  const [shown, setShown] = React.useState(false);
   // State to manage form inputs
   const [formData, setFormData] = React.useState({
     password: '',
     confirmPassword: ''
   });
   // State for error handling and loading
-  const [error, setError] = React.useState<string>('');
+  const [error, setError] = React.useState<FormFailure | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -58,23 +61,23 @@ const ResetPassword: React.FC = () => {
       [name]: value
     }));
     // Clear any previous errors when user starts typing
-    setError('');
+    setError(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError(null);
     setIsLoading(true);
 
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
+      setError({ message: 'Passwords do not match' });
       setIsLoading(false);
       return;
     }
 
     try {
       if (!canReset) {
-        setError('No password reset session found. Please open the reset link from your email.');
+        setError({ message: 'No password reset session found. Please open the reset link from your email.' });
         setIsLoading(false);
         return;
       }
@@ -91,7 +94,7 @@ const ResetPassword: React.FC = () => {
       navigate('/login');
     } catch (err: unknown) {
       console.error('Reset password error:', err);
-      setError(err instanceof Error ? err.message : 'Failed to reset password. Please try again.');
+      setError({ message: err instanceof Error ? err.message : 'Failed to reset password. Please try again.' });
     } finally {
       setIsLoading(false);
     }
@@ -110,68 +113,36 @@ const ResetPassword: React.FC = () => {
           <h1 className="header">Reset your Password</h1>
           <p className="subtext">Enter and confirm your new password.</p>
 
-          {checkingSession ? (
+          <Fold open={checkingSession}>
             <div className="subtext">Checking reset link...</div>
-          ) : !canReset ? (
-            <div className="error">
-              No reset session found. Please open the reset link from your email.
-            </div>
-          ) : null}
+          </Fold>
+          <FormError failure={checkingSession || canReset ? null : NO_SESSION} />
 
           {/* Reset Password Form */}
+          <FormError failure={error} />
           <form onSubmit={handleSubmit} className="resetForm">
-            {/* Error Message Display */}
-            {error && <div className="error">{error}</div>}
-
-            {/* New Password Input Field */}
-            <div className="formGroup">
-              <label htmlFor="password">New Password</label>
-              <div className="passwordInputContainer">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  id="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  required
-                  disabled={isLoading || !canReset || checkingSession}
-                />
-                <button
-                  type="button"
-                  className="eyeToggle"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  aria-pressed={showPassword}
-                >
-                  <PasswordEyeIcon shown={showPassword} />
-                </button>
-              </div>
-            </div>
-
-            {/* Confirm Password Input Field */}
-            <div className="formGroup">
-              <label htmlFor="confirmPassword">Confirm Password</label>
-              <div className="passwordInputContainer">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  required
-                  disabled={isLoading || !canReset || checkingSession}
-                />
-                <button
-                  type="button"
-                  className="eyeToggle"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  aria-pressed={showPassword}
-                >
-                  <PasswordEyeIcon shown={showPassword} />
-                </button>
-              </div>
-            </div>
+            <PasswordField
+              label="New Password"
+              autoComplete="new-password"
+              shown={shown}
+              onShownChange={setShown}
+              name="password"
+              value={formData.password}
+              onChange={handleChange}
+              required
+              disabled={isLoading || !canReset || checkingSession}
+            />
+            <PasswordField
+              label="Confirm Password"
+              autoComplete="new-password"
+              shown={shown}
+              onShownChange={setShown}
+              name="confirmPassword"
+              value={formData.confirmPassword}
+              onChange={handleChange}
+              required
+              disabled={isLoading || !canReset || checkingSession}
+            />
 
             <button 
               type="submit" 

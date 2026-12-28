@@ -181,6 +181,11 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   - A row of a menu that switches the class carries `data-switches-class`: the page then fades though its address stays.
   - Never leave a `transform`, a `translate` or an animation that fills forwards on a page's root: it becomes the frame
     of everything `position: fixed` in the page. The arrival itself fills backwards only.
+- **The sign-in pages' background drifts in CSS** (`features/auth/components/GradientBackGroundWrapper`), by `transform`
+  alone, so the page's thread stays idle: animate nothing there that paints (a gradient's stops, `background-position`,
+  `filter`). Reduced motion pauses it, with `!important` over the cut in `index.css`, which would send every disc back to
+  its start. An error above a form there is a `FormError`: give it a new object for each failure, or the same words twice
+  in a row are announced once.
 - **The slug crosses the foot of a page once per visit.** Put the kit's `Slug` last in a `position: relative` box with
   24px free at its foot, and give it the router's `location.key` as `visit`. It remembers the visits it has begun, in
   memory, so a skeleton or a refetch does not start it again; leaving the page and coming Back does. Under reduced motion

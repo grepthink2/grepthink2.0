@@ -12,6 +12,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api, type ApiUnsubscribeInfo, type ApiUnsubscribeResult } from '@/lib/api';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
+import { Fold } from '@/components/Fold/Fold';
+import { DrawnCheck, SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import './Unsubscribe.scss';
 
 /** The emails' own mark (frontend/public/email/), served from this site. */
@@ -108,15 +110,21 @@ const UnsubscribeCard: React.FC<{ token: string | null }> = ({ token }) => {
 
   const view = viewOf(token, info, result);
   const { heading, text } = copyFor(view);
+  // Only the finished action crossfades: until then the words change at once.
+  const done = view.kind === 'done';
+  const step = done ? 'done' : 'asking';
 
   return (
     <>
       <h1 ref={headingRef} tabIndex={-1} className="unsubscribe__title">
-        {heading}
+        <SwapLabel name={step}>
+          {done && <DrawnCheck size={20} />}
+          {heading}
+        </SwapLabel>
       </h1>
       {/* One paragraph whose text follows the page's state, so a screen reader announces each change. */}
       <p className="unsubscribe__text" aria-live="polite">
-        {text}
+        <SwapLabel name={step}>{text}</SwapLabel>
       </p>
       {view.kind === 'unavailable' && (
         <div className="unsubscribe__actions">
@@ -125,19 +133,19 @@ const UnsubscribeCard: React.FC<{ token: string | null }> = ({ token }) => {
           </Button>
         </div>
       )}
-      {view.kind === 'ready' && (
-        <div className="unsubscribe__actions">
-          {/* Disabled, not busy, while it is answered: focus is already on the heading (above). */}
-          <Button size="lg" onClick={confirm} disabled={confirming}>
-            {confirming ? 'Unsubscribing…' : 'Unsubscribe'}
-          </Button>
-        </div>
+      {(view.kind === 'ready' || done) && (
+        <Fold open={!done}>
+          <div className="unsubscribe__actions">
+            {/* Disabled, not busy, while it is answered: focus is already on the heading (above). */}
+            <Button size="lg" onClick={confirm} disabled={confirming}>
+              {confirming ? 'Unsubscribing…' : 'Unsubscribe'}
+            </Button>
+          </div>
+        </Fold>
       )}
-      {error && (
-        <Alert tone="error" className="unsubscribe__error">
-          {error}
-        </Alert>
-      )}
+      <Alert open={error !== null} tone="error" className="unsubscribe__error">
+        {error}
+      </Alert>
       <Link to="/" className="unsubscribe__link">
         Go to GrepThink
       </Link>

@@ -1,7 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { stubMotion } from '@/test/motion';
 
 const api = vi.hoisted(() => ({ getMcpAuthorization: vi.fn(), answerMcpAuthorization: vi.fn() }));
 vi.mock('@/lib/api', () => ({ api }));
@@ -117,5 +119,32 @@ describe('OAuthConsent', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't send your answer");
     expect(leave.leaveSiteTo).not.toHaveBeenCalled();
+  });
+
+  describe('with animations', () => {
+    let motion: ReturnType<typeof stubMotion>;
+    beforeEach(() => {
+      motion = stubMotion();
+    });
+    afterEach(() => motion.restore());
+
+    it('folds in the error of a request that has expired, in place of the checking line', async () => {
+      api.getMcpAuthorization.mockRejectedValue(new Error('gone'));
+      renderAt('/oauth/consent?request=req-1');
+      const checking = screen.getByText('Checking the request…');
+
+      expect((await screen.findByRole('alert')).closest('.gt-fold')).toHaveAttribute('data-folding');
+      expect(checking.closest('[inert]')).not.toBeNull();
+      await motion.finish();
+      expect(checking).not.toBeInTheDocument();
+    });
+
+    it('folds in the error of an answer that was not sent', async () => {
+      api.getMcpAuthorization.mockResolvedValue(DETAILS);
+      api.answerMcpAuthorization.mockRejectedValue(new Error('offline'));
+      renderAt('/oauth/consent?request=req-1');
+      await userEvent.click(await screen.findByRole('button', { name: 'Allow' }));
+      expect((await screen.findByRole('alert')).closest('.gt-fold')).toHaveAttribute('data-folding');
+    });
   });
 });

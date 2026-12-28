@@ -48,6 +48,13 @@
     color: var(--gt-text-secondary);
   }
 
+  // The words that cross over start at the same corner, whatever their length.
+  &__title .gt-swap,
+  &__text .gt-swap {
+    align-items: start;
+    justify-items: start;
+  }
+
   &__actions {
     margin-top: var(--gt-space-lg);
   }
