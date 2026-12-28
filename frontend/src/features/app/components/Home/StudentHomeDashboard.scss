@@ -115,12 +115,11 @@
   border: 1px solid color-mix(in srgb, var(--gt-error) 25%, transparent);
 }
 
-// The space under a card is the row's own, so it folds with the card. The list takes the last one's back.
+// The space under a card is its own, so it folds with the card. The list takes the last one's back.
 .student-home__requests-list { margin-bottom: -$spacing-md; }
-.student-home__request-row > .gt-fold__content,
-.student-home__request-row:not(.gt-fold) { padding-bottom: $spacing-md; }
 
 .student-home__request-card {
+  margin-bottom: $spacing-md;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   padding: $spacing-md;
@@ -209,9 +208,13 @@
 
 .student-home__request-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: $spacing-sm;
   margin-top: $spacing-md;
 }
+
+// Each button keeps room for its longer busy label ("Accepting…"), and the two share this narrow column.
+.student-home__request-actions .gt-button { padding-inline: 8px; }
 
 .student-home__awaiting {
   display: flex;

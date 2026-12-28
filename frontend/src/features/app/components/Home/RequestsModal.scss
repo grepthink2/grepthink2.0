@@ -30,11 +30,13 @@
     padding: 0;
   }
 
-  // The space under a card is the row's own, so it folds with the card.
-  &__row > .gt-fold__content { padding-bottom: $spacing-md; }
+  // The space under a card is its own, so it folds with the card. The box around takes the last one's back.
+  &__rows { margin-bottom: -$spacing-md; }
+  &__rows &__empty { padding-bottom: $spacing-md; }
 
   &__card {
     display: flex;
+    margin-bottom: $spacing-md;
     gap: $spacing-md;
     align-items: flex-start;
     border: 1px solid var(--gt-border);
@@ -128,7 +130,11 @@
 
   &__actions {
     display: flex;
+    flex-wrap: wrap;
     gap: $spacing-sm;
     margin-top: $spacing-md;
   }
+
+  // Each button keeps room for its longer busy label, and the two share a phone's width.
+  &__actions .gt-button { padding-inline: 8px; }
 }

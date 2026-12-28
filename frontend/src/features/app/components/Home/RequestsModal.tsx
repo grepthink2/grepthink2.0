@@ -306,26 +306,28 @@ const RequestsModal: React.FC<RequestsModalProps> = ({
         </p>
       );
     }
-    return tab === 'incoming' ? (
-      <FoldList
-        className="requests-modal__list"
-        itemClassName="requests-modal__row"
-        items={incoming}
-        itemKey={(row) => row.requestId}
-        empty={<p className="requests-modal__empty">No incoming requests right now.</p>}
-        renderItem={(row) => (
-          <IncomingCard row={row} answering={answering[row.requestId]} onAccept={handleAccept} onReject={handleReject} />
+    return (
+      <div className="requests-modal__rows">
+        {tab === 'incoming' ? (
+          <FoldList
+            className="requests-modal__list"
+            items={incoming}
+            itemKey={(row) => row.requestId}
+            empty={<p className="requests-modal__empty">No incoming requests right now.</p>}
+            renderItem={(row) => (
+              <IncomingCard row={row} answering={answering[row.requestId]} onAccept={handleAccept} onReject={handleReject} />
+            )}
+          />
+        ) : (
+          <FoldList
+            className="requests-modal__list"
+            items={outgoing}
+            itemKey={(row) => row.requestId}
+            empty={<p className="requests-modal__empty">No outgoing requests right now.</p>}
+            renderItem={(row) => <OutgoingCard row={row} answering={answering[row.requestId]} onDismiss={handleDismiss} />}
+          />
         )}
-      />
-    ) : (
-      <FoldList
-        className="requests-modal__list"
-        itemClassName="requests-modal__row"
-        items={outgoing}
-        itemKey={(row) => row.requestId}
-        empty={<p className="requests-modal__empty">No outgoing requests right now.</p>}
-        renderItem={(row) => <OutgoingCard row={row} answering={answering[row.requestId]} onDismiss={handleDismiss} />}
-      />
+      </div>
     );
   };
 

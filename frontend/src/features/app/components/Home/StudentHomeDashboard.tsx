@@ -628,7 +628,6 @@ const StudentHomeDashboard: React.FC = () => {
                   as="div"
                   items={requestCards}
                   itemKey={({ side, row }) => `${side} ${row.requestId}`}
-                  itemClassName="student-home__request-row"
                   resetKey={requests.classId}
                   empty={<p className="student-home__empty student-home__empty--requests">No pending requests.</p>}
                   renderItem={(card) => (card.side === 'incoming' ? (
@@ -649,14 +648,12 @@ const StudentHomeDashboard: React.FC = () => {
               ) : (
                 <div aria-busy="true">
                   {Array.from({ length: 2 }).map((_, i) => (
-                    <div key={i} className="student-home__request-row">
-                      <div className="student-home__request-card">
-                        <div className="student-home__request-top">
-                          <Skeleton circle height={40} />
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <Skeleton width="50%" height={13} />
-                            <Skeleton width="70%" height={11} style={{ marginTop: 6 }} />
-                          </div>
+                    <div key={i} className="student-home__request-card">
+                      <div className="student-home__request-top">
+                        <Skeleton circle height={40} />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <Skeleton width="50%" height={13} />
+                          <Skeleton width="70%" height={11} style={{ marginTop: 6 }} />
                         </div>
                       </div>
                     </div>
