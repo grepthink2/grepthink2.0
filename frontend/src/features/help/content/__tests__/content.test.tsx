@@ -50,25 +50,36 @@ describe('the guides', () => {
     }
   });
 
-  it.each(written.filter(({ open }) => 'to' in open))('$id opens a page of its role\'s sidebar, by its name there', ({ id, open }) => {
+  it.each(written.filter(({ open }) => 'to' in open))('$id calls a page of the sidebar what the sidebar does', ({ id, open }) => {
     const role = ROLES.find((r) => planned(r).includes(id))!;
     const items = buildSidebarConfig({ canCreateClasses: role === 'instructor', classRole: role })
       .flatMap((section) => section.groups.flatMap((group) => group.items));
-    expect(items).toContainEqual(expect.objectContaining({ path: 'to' in open && open.to, label: open.label }));
+    // A guide may open a place the sidebar does not list, such as a section of Settings, or a part of a page it does: "Home · Schedule".
+    const item = items.find(({ path }) => 'to' in open && path === open.to);
+    if (item) expect(open.label.split(' · ')[0]).toBe(item.label);
+    else expect('to' in open && open.to).toMatch(/^\/app\/./);
   });
 
-  it('draws a scene of its own for every step, and no other', () => {
-    const named = written.flatMap(({ steps }) => steps.map(({ scene }) => scene));
+  it('has a scene for every step, and none that no step shows', () => {
+    // A set: guides for two roles may share a scene.
+    const named = new Set(written.flatMap(({ steps }) => steps.map(({ scene }) => scene)));
     expect([...named].sort()).toEqual(Object.keys(scenes).sort());
+  });
+
+  it('draws each scene in one file, so that none replaces another', () => {
+    const files = import.meta.glob<{ scenes: object }>('../guides/*.tsx', { eager: true });
+    const ids = Object.values(files).flatMap((file) => Object.keys(file.scenes));
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
 
 describe.each(drawn)('the scene %s', (_id, { place, from, says, spotlight, anchor, draw }) => {
-  it('marks one control, in a picture that takes no focus', () => {
+  it('marks one control, in a picture that takes no focus', async () => {
     const { container } = render(<Scene still place={place} spotlight={spotlight} anchor={anchor}>{draw()}</Scene>);
     const stage = container.querySelector<HTMLElement>('.gt-scene__stage')!;
     const spots = stage.querySelectorAll('[data-spot]');
     expect(spots).toHaveLength(1);
+    await new Promise((resolve) => { setTimeout(resolve); }); // a dialog over the page would take it a moment later
     expect(document.body).toHaveFocus();
     if (typeof spotlight.target === 'string') {
       const control = stage.querySelector(spotlight.target);

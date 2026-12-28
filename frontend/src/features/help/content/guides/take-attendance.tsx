@@ -54,7 +54,7 @@ export const scenes: Record<string, DrawnScene> = {
           scheduled
           actions={(
             <>
-              <Button size="sm" iconLeft={<Video size={16} />}>Join Zoom</Button>
+              <Button size="sm" className="gt-scene-join-zoom" iconLeft={<Video size={16} />}>Join Zoom</Button>
               <Button size="sm" variant="outline" data-spot="" iconLeft={<Users size={16} />}>Check-in</Button>
             </>
           )}
@@ -65,7 +65,7 @@ export const scenes: Record<string, DrawnScene> = {
   'take-attendance-2': {
     place: 'TA Meetings · Check-in',
     from: 'features/app/components/TAManagement/taTypes.ts',
-    says: ATTENDANCE_OPTIONS.map(({ label }) => label),
+    says: ["label: 'Present'", "label: 'Late'", "label: 'Absent'"],
     spotlight: { target: `${SPOT} [role="radiogroup"]`, tag: 'Pick one', align: 'end' },
     draw: () => (
       <Page>
@@ -96,7 +96,7 @@ export const scenes: Record<string, DrawnScene> = {
               <span className="gt-scene-name">Check-in · Week 3</span>
               <Button size="sm" variant="ghost" data-spot="">Mark all present</Button>
             </div>
-            {members.map((name) => row(name, 'present'))}
+            {members.map((name) => row(name, 'unmarked'))}
           </div>
         </Card>
       </Page>

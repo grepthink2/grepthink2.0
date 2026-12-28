@@ -32,7 +32,7 @@ export const scenes: Record<string, DrawnScene> = {
     spotlight: { target: SPOT, tag: 'Press', side: 'beside' },
     draw: () => (
       <Page>
-        <MeetingCard actions={<Button size="sm" variant="outline" data-spot="" iconLeft={<Plus size={16} />}>Add Zoom link</Button>} />
+        <MeetingCard actions={<Button size="sm" variant="outline" className="gt-scene-add-zoom" data-spot="" iconLeft={<Plus size={16} />}>Add Zoom link</Button>} />
       </Page>
     ),
   },
@@ -46,7 +46,7 @@ export const scenes: Record<string, DrawnScene> = {
       <Modal
         {...dialog}
         title="Add Zoom link"
-        subtitle={sample.team}
+        subtitle={`${sample.team} · ${day} · ${time}`}
         width={460}
         footer={<><Button variant="outline">Cancel</Button><Button>Save link</Button></>}
       >
@@ -63,11 +63,11 @@ export const scenes: Record<string, DrawnScene> = {
   'set-meeting-3': {
     place: 'TA Meetings',
     from: 'features/app/components/TAManagement/TeamMeetingCard.tsx',
-    says: ['MEETING TIME', 'Meets weekly', 'Join Zoom'],
+    says: ['MEETING TIME', 'Meets weekly', 'YOUR STATUS', 'Not marked yet', 'Join Zoom'],
     spotlight: { target: SPOT, tag: 'They see this', side: 'bottom' },
     draw: () => (
       <Page>
-        <MeetingCard scheduled actions={<Button size="sm" data-spot="" iconLeft={<Video size={16} />}>Join Zoom</Button>} />
+        <MeetingCard scheduled asStudent actions={<Button size="sm" className="gt-scene-join-zoom" data-spot="" iconLeft={<Video size={16} />}>Join Zoom</Button>} />
       </Page>
     ),
   },

@@ -20,7 +20,7 @@ export const guide: Guide = {
   icon: 'Users',
   open: { to: '/app/roster', label: 'Roster' },
   steps: [
-    { text: 'Open **Roster** and press **Upload Roster** to add your CSV.', scene: 'bring-roster-1' },
+    { text: 'Open **Roster**, press **Upload Roster**, pick your CSV, then press **Upload**.', scene: 'bring-roster-1' },
     { text: 'Press **Invite All Not Registered**.', scene: 'bring-roster-2' },
     { text: 'Check the list, then send the invitations.', scene: 'bring-roster-3' },
   ],

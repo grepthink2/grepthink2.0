@@ -56,7 +56,7 @@ export const scenes: Record<string, DrawnScene> = {
       <Modal {...dialog} title="Create Assignment">
         <div className="gt-scene-stack">
           <h4 className="gt-scene-heading">Select Template</h4>
-          <div className="gt-scene-row" style={{ flexWrap: 'wrap', paddingTop: 12 }}>
+          <div className="gt-scene-row" style={{ flexWrap: 'wrap', paddingTop: 20 }}>
             {TEMPLATES.map((template, i) => (
               <Button key={template} variant={i === 0 ? 'primary' : 'outline'} data-spot={i === 0 ? '' : undefined}>{template}</Button>
             ))}
@@ -75,9 +75,9 @@ export const scenes: Record<string, DrawnScene> = {
       <Modal {...dialog} title="Create Assignment">
         <div className="gt-scene-stack">
           <h4 className="gt-scene-heading">Assignment Details</h4>
-          <Input label="Assignment Name" value="Team Status Report 1" onChange={noop} />
-          <DatePickerField label="Open Date & Time" showTime value="2027-01-11 09:00" onChange={noop} />
-          <div data-spot=""><DatePickerField label="Due Date & Time" showTime value="2027-01-18 23:59" onChange={noop} /></div>
+          <Input label="Assignment Name" value="TSR 6" onChange={noop} />
+          <DatePickerField label="Open Date & Time" showTime value="2027-02-21 09:00" onChange={noop} />
+          <div data-spot=""><DatePickerField label="Due Date & Time" showTime value="2027-02-24 23:59" onChange={noop} /></div>
         </div>
       </Modal>
     ),
@@ -85,7 +85,7 @@ export const scenes: Record<string, DrawnScene> = {
   'create-tsr-4': {
     place: 'Create Assignment',
     from: FORM,
-    says: ['Status', 'Draft', DRAFT, 'Published', PUBLISHED, 'Cancel', 'Create Assignment'],
+    says: ['legend="Status"', "label: 'Draft'", DRAFT, "label: 'Published'", PUBLISHED, 'Cancel', 'Create Assignment </Button>'],
     spotlight: { target: `${SPOT} label:last-of-type`, tag: 'Pick this', side: 'bottom', align: 'end' },
     anchor: 'bottom',
     draw: () => (

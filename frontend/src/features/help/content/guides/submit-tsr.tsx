@@ -30,9 +30,9 @@ export const guide: Guide = {
 };
 
 const ASSIGNMENTS = [
-  { id: '2', name: 'Team Status Report 2', due: 'Jan 18', status: 'assignment.submitted', action: 'Edit' },
-  { id: '3', name: 'Team Status Report 3', due: 'Jan 25', status: 'assignment.not_started', action: 'Start' },
-  { id: '4', name: 'Team Status Report 4', due: 'Feb 1', status: 'assignment.not_started', action: 'Opens Jan 26' },
+  { id: '1', name: 'TSR 1', due: 'Jan 20', status: 'assignment.submitted', action: 'Closed' },
+  { id: '2', name: 'TSR 2', due: 'Jan 27', status: 'assignment.not_started', action: 'Start' },
+  { id: '3', name: 'TSR 3', due: 'Feb 3', status: 'assignment.not_started', action: 'Opens Jan 31' },
 ] as const;
 
 const [you, scrumMaster] = sample.members;
@@ -47,7 +47,7 @@ export const scenes: Record<string, DrawnScene> = {
   'submit-tsr-1': {
     place: 'Assignments',
     from: 'features/app/components/Assignments/StudentAssignmentsTable.tsx',
-    says: ['Name', 'Due Date', 'Status', 'Actions', 'Start', 'Edit', 'Opens'],
+    says: ['label="Name"', 'label="Due Date"', 'label="Status"', '<th>Actions</th>', "start: 'Start'", "closed: 'Closed'", "opens_later: 'Opens'"],
     spotlight: { target: SPOT, tag: 'Press', side: 'beside', align: 'end' },
     draw: () => (
       <Page tight>
@@ -66,7 +66,7 @@ export const scenes: Record<string, DrawnScene> = {
                   <Button
                     size="sm"
                     variant={action === 'Start' ? 'primary' : 'outline'}
-                    disabled={action.startsWith('Opens')}
+                    disabled={action !== 'Start'}
                     data-spot={action === 'Start' ? '' : undefined}
                   >
                     {action}
@@ -103,7 +103,7 @@ export const scenes: Record<string, DrawnScene> = {
   'submit-tsr-3': {
     place: 'TSR · Team Feedback',
     from: 'features/app/components/TSRS/TeamFeedbackTab.tsx',
-    says: ['Went well', 'To improve', TO_TRY, 'Submit'],
+    says: ['Went well', 'To improve', TO_TRY, "'Submit'"],
     spotlight: { target: `${SPOT} textarea`, tag: 'Type here', align: 'end' },
     anchor: 'bottom',
     draw: () => (
@@ -124,7 +124,7 @@ export const scenes: Record<string, DrawnScene> = {
   'submit-tsr-4': {
     place: 'TSR · Scrum Master',
     from: 'features/app/components/TSRS/ScrumMasterTab.tsx',
-    says: ['SCRUM MASTER ONLY', 'Performance Documentation', 'Stories and Tickets Worked On', TICKETS, 'Submit'],
+    says: ['SCRUM MASTER ONLY', 'Performance Documentation', 'Stories and Tickets Worked On', TICKETS, '> Submit </button>'],
     spotlight: { target: `${SPOT} textarea`, tag: 'Type here', side: 'bottom', align: 'end' },
     anchor: 'bottom',
     draw: () => (

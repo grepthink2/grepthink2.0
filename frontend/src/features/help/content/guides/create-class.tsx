@@ -41,7 +41,7 @@ export const scenes: Record<string, DrawnScene> = {
   'create-class-2': {
     place: 'Add New Class',
     from: FORM,
-    says: ['Add New Class', 'School', 'Course Name', 'Term', "'Fall', 'Winter', 'Spring', 'Summer'"],
+    says: ['Add New Class', '> School </label>', 'Course Name', '>Term</label>', "'Fall', 'Winter', 'Spring', 'Summer'"],
     spotlight: { target: `${SPOT} input`, tag: 'Type here', align: 'end' },
     anchor: 'top',
     draw: () => (
@@ -64,7 +64,7 @@ export const scenes: Record<string, DrawnScene> = {
   'create-class-3': {
     place: 'Add New Class',
     from: FORM,
-    says: ['First Week of Term', 'Last Day of Classes', 'Before finals week', 'Cancel', 'Create Class'],
+    says: ['First Week of Term', 'Last Day of Classes', 'Before finals week', 'Cancel', 'Create Class </Button>'],
     spotlight: { target: SPOT, tag: 'Press', align: 'end' },
     anchor: 'bottom',
     draw: () => (

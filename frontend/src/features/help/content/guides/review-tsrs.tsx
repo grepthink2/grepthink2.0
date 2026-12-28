@@ -47,7 +47,7 @@ export const scenes: Record<string, DrawnScene> = {
             </div>
             <div>
               <div className="gt-scene-label gt-scene-caps">TSR</div>
-              <Dropdown label="TSR" value="tsr" onChange={noop} options={[{ value: 'tsr', label: 'Team Status Report 3' }]} />
+              <Dropdown label="TSR" value="tsr" onChange={noop} options={[{ value: 'tsr', label: 'TSR 2' }]} />
             </div>
           </div>
         </Card>

@@ -77,6 +77,10 @@
 .gt-scene-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .gt-scene-cards { display: grid; grid-template-columns: repeat(3, 200px); gap: 12px; }
 
+// A meeting card's Zoom buttons, blue in the app: the kit's Button has no blue.
+.gt-scene-join-zoom.gt-button { border-color: var(--gt-accent); background: var(--gt-accent); color: var(--gt-on-fill); }
+.gt-scene-add-zoom.gt-button { border: 1px dashed var(--gt-accent); color: var(--gt-info-text); }
+
 // The TSR graph.
 .gt-scene-lines {
   display: grid;
