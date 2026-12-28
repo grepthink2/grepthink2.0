@@ -1,10 +1,16 @@
 import type { HTMLAttributes, ReactNode, Ref } from 'react';
 import { CircleCheckBig, CircleX, Info, TriangleAlert, X } from 'lucide-react';
+import { Fold } from '@/components/Fold/Fold';
 import './Alert.scss';
 
 export type AlertTone = 'success' | 'warning' | 'error' | 'info';
 
 export interface AlertProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'role' | 'children'> {
+  /**
+   * Folds the alert in and out, for one that is always rendered: `open={error !== null}`. It keeps its last words while
+   * it leaves. Left out, the alert is simply there for as long as it is rendered.
+   */
+  open?: boolean;
   /** error is `role="alert"`, announced at once; the others are `role="status"`. @default 'info' */
   tone?: AlertTone;
   /** The bold first line. Visible text, never the HTML `title` attribute. */
@@ -30,9 +36,15 @@ const ICONS = { success: CircleCheckBig, warning: TriangleAlert, error: CircleX,
  * `role="status"` messages. A passing confirmation is a Toast instead, and a field's error sits
  * under its field.
  *
+ * With `open` it folds in and out; an error is announced from the first frame of it.
+ *
  * Native props and `ref` reach the alert's box.
  */
-export function Alert({ tone = 'info', title, children, actions, onDismiss, className = '', ref, ...rest }: AlertProps) {
+export function Alert({ open, ...props }: AlertProps) {
+  return open === undefined ? <AlertBox {...props} /> : <Fold open={open}><AlertBox {...props} /></Fold>;
+}
+
+function AlertBox({ tone = 'info', title, children, actions, onDismiss, className = '', ref, ...rest }: Omit<AlertProps, 'open'>) {
   const Icon = ICONS[tone];
   return (
     <div
