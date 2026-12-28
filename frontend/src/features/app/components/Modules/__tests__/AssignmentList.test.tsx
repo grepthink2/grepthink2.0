@@ -190,6 +190,25 @@ describe('AssignmentList, what moves', () => {
     expect(titles()).toEqual(['TSR 1', 'TSR 3']);
   });
 
+  it('glides the rows under one that has gone, or that came, from where they were', async () => {
+    motion = stubMotion();
+    // Every row is 40px tall.
+    const box = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function boxOf(this: Element) {
+      return new DOMRect(0, this instanceof HTMLTableRowElement ? this.sectionRowIndex * 40 : 0, 300, 40);
+    });
+    const drawn = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    const glides = () => motion.played.map(({ el, frames }) => [el.querySelector('td')?.textContent, frames[0]?.translate]);
+    const { rerender } = render(list(one, two, three));
+    rerender(list(one, three));
+    expect(glides()).toEqual([]);
+    await motion.finish();
+    expect(glides()).toEqual([['TSR 3', '0px 40px']]);
+    rerender(list(one, two, three));
+    expect(glides().slice(1)).toEqual([['TSR 3', '0px -40px']]);
+    box.mockRestore();
+    drawn.mockRestore();
+  });
+
   it('fades in a new row only, and once', () => {
     motion = stubMotion();
     const { rerender } = render(list(one, three));

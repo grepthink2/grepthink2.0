@@ -206,6 +206,7 @@
 
 .if-slot__search {
   flex: 1;
+  min-width: 0; // the chevron stays inside a narrow field
   border: none;
   background: transparent;
   font-family: $primary-font;

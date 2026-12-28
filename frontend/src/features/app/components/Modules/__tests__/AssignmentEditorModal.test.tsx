@@ -45,7 +45,7 @@ describe('AssignmentEditorModal', () => {
     // Save also waits for an edit.
     await user.clear(nameInput);
     await user.type(nameInput, 'Team Status Report 2 (revised)');
-    expect(screen.getByRole('button', { name: 'Save Assignment' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 });
 
@@ -81,7 +81,7 @@ describe('AssignmentEditorModal — after the deadline', () => {
     await user.click(screen.getByLabelText('Accept late submissions until'));
     await user.click(screen.getByRole('button', { name: /October 22nd, 2026/ }));
     fireEvent.change(screen.getByDisplayValue('08:00'), { target: { value: '23:59' } });
-    await user.click(screen.getByRole('button', { name: 'Save Assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     // The frozen due date and the status go back exactly as loaded: the backend refuses a moved due
     // date or an unpublish once the deadline has passed. 'published' is the editor's value for any
@@ -105,7 +105,7 @@ describe('AssignmentEditorModal — after the deadline', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Remove late window' }));
-    await user.click(screen.getByRole('button', { name: 'Save Assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(onSave).toHaveBeenCalledWith('assignment-1', expect.objectContaining({ acceptUntil: null }));
   });
@@ -119,7 +119,7 @@ describe('AssignmentEditorModal — after the deadline', () => {
     // The open date's calendar starts on its own month, October 2026: move it past the Oct 12 due date.
     await user.click(screen.getByLabelText('Open Date & Time'));
     await user.click(screen.getByRole('button', { name: /October 15th, 2026/ }));
-    await user.click(screen.getByRole('button', { name: 'Save Assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(screen.getByText('Due date must be on or after open date')).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
@@ -145,7 +145,7 @@ describe('AssignmentEditorModal — after the deadline', () => {
     await user.click(screen.getByLabelText('Accept late submissions until'));
     await user.click(screen.getByRole('button', { name: /October 22nd, 2026/ }));
     fireEvent.change(screen.getByDisplayValue('08:00'), { target: { value: '' } });
-    await user.click(screen.getByRole('button', { name: 'Save Assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(screen.getByText('Late-submission date & time is incomplete')).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
@@ -168,7 +168,7 @@ describe('AssignmentEditorModal — after the deadline', () => {
     const nameInput = screen.getByLabelText('Assignment Name');
     await user.clear(nameInput);
     await user.type(nameInput, 'Team Status Report 1 (late)');
-    await user.click(screen.getByRole('button', { name: 'Save Assignment' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     // An untouched saved window is never re-sent, so its seconds survive and the backend writes nothing.
     expect(onSave).toHaveBeenCalledTimes(1);

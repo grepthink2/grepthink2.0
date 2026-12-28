@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { parse, isValid } from 'date-fns';
-import { Trash2 } from 'lucide-react';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { InlineConfirm } from '@/components/ConfirmDialog/ConfirmDialog';
@@ -206,7 +205,6 @@ const AssignmentEditorModal: React.FC<AssignmentEditorModalProps> = ({
                 ref={deleteRef}
                 variant="outline"
                 className="aem__delete"
-                iconLeft={<Trash2 size={15} aria-hidden="true" />}
                 aria-expanded={confirmDelete}
                 // Not disabled while it deletes: a delete that fails gives focus back here.
                 onClick={() => { if (!isDeleting) setConfirmDelete(!confirmDelete); }}
@@ -222,7 +220,7 @@ const AssignmentEditorModal: React.FC<AssignmentEditorModalProps> = ({
               loadingLabel="Saving…"
               disabled={isDeleting || !isDirty || !name.trim() || !openDate || !dueDate}
             >
-              Save Assignment
+              Save
             </Button>
           </div>
         </div>

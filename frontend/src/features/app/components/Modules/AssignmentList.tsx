@@ -1,4 +1,4 @@
-import React, { useEffect, useEffectEvent, useRef, type RefObject } from 'react';
+import React, { useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react';
 import { SquarePen } from 'lucide-react';
 import { InfoPopover } from '@components/InfoPopover/InfoPopover';
 import { ProgressBar } from '@components/ProgressBar/ProgressBar';
@@ -71,13 +71,14 @@ function AssignmentRow({
   assignment, totals, open, added, onArrived, onLeft, onEdit, onViewTsr, onViewFeedback,
 }: AssignmentRowProps) {
   const rowRef = useRef<HTMLTableRowElement>(null);
-  const { mounted, leaving } = usePresence(open, rowRef);
+  const { mounted } = usePresence(open, rowRef);
   const isIn = useRowIn(rowRef);
   const left = useEffectEvent(onLeft);
-  useEffect(() => {
+  // Once it has faded the list drops it, and the row stays until then: the glide of the rows under it starts from
+  // their places in the last commit that had it.
+  useLayoutEffect(() => {
     if (!mounted) left();
   }, [mounted]);
-  if (!mounted) return null;
 
   const pct = assignment.total > 0 ? Math.round((assignment.submitted / assignment.total) * 100) : 0;
   const isFeedback = assignment.assignmentType === 'feedback';
@@ -91,7 +92,7 @@ function AssignmentRow({
     <tr
       ref={rowRef}
       data-reorder-id={assignment.id}
-      className={leaving ? 'assignment-list__row--leaving' : added ? 'assignment-list__row--added' : undefined}
+      className={!open ? 'assignment-list__row--leaving' : added ? 'assignment-list__row--added' : undefined}
       onAnimationEnd={(e) => {
         if (added && e.target === e.currentTarget) onArrived();
       }}
