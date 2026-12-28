@@ -18,6 +18,13 @@
     padding: 16px 16px 24px;
   }
 
+  // A document that is not there fills what the header leaves of the window, so the slug crosses its foot.
+  &--missing {
+    position: relative;
+    box-sizing: border-box;
+    min-height: calc(100vh - var(--gt-app-header-top, 0px) - var(--gt-app-header-h, 0px));
+  }
+
   &__back {
     display: inline-flex;
     align-items: center;
@@ -59,6 +66,9 @@
     color: var(--gt-text-primary);
   }
 
+  // Two labels that swap keep their start while both show.
+  .gt-swap { justify-items: start; }
+
   &__meta {
     margin: 0;
     font-size: var(--gt-text-caption);
@@ -98,7 +108,7 @@
 
   // As wide as its longer text, so Finalize stays put when the state changes.
   &__save-state {
-    min-width: 8.5em;
+    min-width: 9.5em;
     font-size: var(--gt-text-caption);
     line-height: 1;
     color: var(--gt-text-tertiary);
@@ -138,6 +148,9 @@
     @media (max-width: 600px) { text-align: left; }
   }
 
+  // The gap to the checks is inside the alert's fold, and goes with it.
+  &__refusal { margin-bottom: var(--gt-space-md); }
+
   &__problems {
     margin: 0;
     padding-left: 18px;
@@ -157,7 +170,7 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: 8px;
-    margin: 0 0 8px;
+    margin: 0 0 2px;
     font-size: var(--gt-text-body);
     font-weight: var(--gt-weight-semibold);
     color: var(--gt-text-primary);
@@ -169,19 +182,24 @@
     color: var(--gt-text-tertiary);
   }
 
+  // A line's height at least, so nothing under it dips as the first check takes the "all pass" line's place.
+  &__lines {
+    min-height: calc(1lh + 6px);
+    font-size: var(--gt-text-body);
+  }
+
   &__ok {
     display: flex;
     align-items: center;
     gap: 6px;
     margin: 0;
+    padding-top: 6px;
     font-size: var(--gt-text-body);
     color: var(--gt-success-text);
   }
 
+  // The space between two checks is each one's own, so it folds with it.
   &__list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -191,6 +209,7 @@
     display: flex;
     align-items: flex-start;
     gap: 6px;
+    padding-top: 6px;
     font-size: var(--gt-text-body);
     color: var(--gt-text-primary);
 
@@ -248,20 +267,26 @@
 }
 
 .document-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  // Read only, nothing follows the last row's space.
+  &--read { margin-bottom: -8px; }
 
   &__empty {
     margin: 0;
+    padding-bottom: 8px;
     font-size: var(--gt-text-body);
     color: var(--gt-text-tertiary);
   }
 
+  // The empty line's height at least, so nothing under it dips as the first row takes that line's place.
+  &__rows {
+    min-height: calc(1lh + 8px);
+    font-size: var(--gt-text-body);
+  }
+
+  // The space under a row is the row's own, so it folds with it.
+  &__row { padding-bottom: 8px; }
+
   &__items {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -280,6 +305,12 @@
       flex-direction: column;
       align-items: stretch;
     }
+  }
+
+  // A row or a control the page scrolls to stops clear of the app's header.
+  &__item,
+  &__item :is(input, textarea, button) {
+    scroll-margin-block: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px) + 8px) 8px;
   }
 
   &__body {
@@ -517,8 +548,9 @@
     display: flex;
     flex-direction: column;
     max-height: 260px;
-    margin: 0;
-    padding: 0;
+    // Room for the last story to arrive from, or a list that fits would show a scrollbar for that moment.
+    margin: 0 0 calc(-1 * var(--gt-travel-sm));
+    padding: 0 0 var(--gt-travel-sm);
     overflow-y: auto;
     list-style: none;
   }
@@ -598,11 +630,12 @@
     color: var(--gt-text-tertiary);
   }
 
+  // Each of these holds its own space above, so it folds with it; the list takes back the first one's.
+  &__board { padding-top: 10px; }
+  &__criterion { padding-top: 6px; }
+
   &__criteria {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin: 0;
+    margin: -6px 0 0;
     padding: 0;
     list-style: none;
     font-size: var(--gt-text-body);
@@ -654,14 +687,17 @@
   background: var(--gt-info-soft);
   color: var(--gt-info-text);
 
+  // The gap to the scenarios, which goes with the box.
+  &__fold { padding-top: 8px; }
+
   &__intro {
-    margin: 0 0 6px;
+    margin: 0 0 2px;
     font-size: var(--gt-text-body);
     font-weight: var(--gt-weight-medium);
   }
 
   &__wait {
-    margin: 0 0 6px;
+    margin: 4px 0 2px;
     font-size: var(--gt-text-caption);
   }
 
@@ -678,21 +714,19 @@
   }
 
   &__list {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
     margin: 0;
     padding: 0;
     list-style: none;
     font-size: var(--gt-text-body);
+  }
 
-    li {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px 10px;
-    }
+  &__story {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 10px;
+    padding-top: 4px;
   }
 }
 
@@ -728,8 +762,6 @@
 // ----- Revisions drawer ------------------------------------------------------------------------------
 
 .document-revisions {
-  display: flex;
-  flex-direction: column;
   margin: 0 0 var(--gt-space-lg);
   padding: 0;
   list-style: none;
@@ -847,9 +879,10 @@
 // ----- The board's Documents tab ---------------------------------------------------------------------
 
 .documents-tab {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gt-space-lg);
+  // The gap under the alert is inside its fold, and goes with it.
+  &__refusal { margin-bottom: var(--gt-space-lg); }
+
+  &__group + &__group { margin-top: var(--gt-space-lg); }
 
   &__group {
     display: flex;

@@ -5,6 +5,7 @@ import { Badge } from '@components/Badge/Badge';
 import { Button } from '@components/Button/Button';
 import { EmptyState } from '@components/EmptyState/EmptyState';
 import { Table, type TableColumn } from '@components/Table/Table';
+import { useStagger } from '@components/hooks/useStagger';
 import { api } from '@/lib/api';
 import type { ApiDocumentSlot } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
@@ -32,6 +33,12 @@ interface Row extends ApiDocumentSlot {
   id: string;
 }
 
+/**
+ * The board pages whose documents have arrived, by the box the tab sits in: it stays while the board's tabs
+ * come and go, and is a new one on each visit to the page.
+ */
+const arrivedIn = new WeakSet<Element>();
+
 const keyOf = (slot: ApiDocumentSlot) => `${slot.kind}:${slot.sprint?.id ?? ''}`;
 
 /**
@@ -43,7 +50,9 @@ const keyOf = (slot: ApiDocumentSlot) => `${slot.kind}:${slot.sprint?.id ?? ''}`
  */
 export default function DocumentsTab({ projectId, canStart, projectName }: DocumentsTabProps) {
   const navigate = useNavigate();
-  const [result, setResult] = useState<{ projectId: string; slots: ApiDocumentSlot[] | null } | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  /** `arrives`: the first list this visit to the board shows, whose rows play their arrival. */
+  const [result, setResult] = useState<{ projectId: string; slots: ApiDocumentSlot[] | null; arrives: boolean } | null>(null);
   const [reloads, setReloads] = useState(0);
   const [starting, setStarting] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<{ tone: 'error' | 'info'; message: string } | null>(null);
@@ -56,14 +65,18 @@ export default function DocumentsTab({ projectId, canStart, projectName }: Docum
     api
       .getProjectDocuments(projectId)
       .then(({ documents }) => {
-        if (seq === requestSeq.current) setResult({ projectId, slots: documents });
+        if (seq !== requestSeq.current) return;
+        const page = rootRef.current?.parentElement;
+        setResult({ projectId, slots: documents, arrives: Boolean(page && !arrivedIn.has(page)) });
+        if (page) arrivedIn.add(page);
       })
       .catch(() => {
-        if (seq === requestSeq.current) setResult({ projectId, slots: null });
+        if (seq === requestSeq.current) setResult({ projectId, slots: null, arrives: false });
       });
   }, [projectId, reloads]);
 
   const mine = result?.projectId === projectId ? result : null;
+  useStagger(rootRef, Boolean(mine?.slots && mine.arrives), { items: 'tbody tr', arrivalKey: mine?.projectId });
   const linkState = (title: string) => ({ projectName, documentTitle: title });
 
   const open = (documentId: string, title: string) =>
@@ -84,7 +97,7 @@ export default function DocumentsTab({ projectId, canStart, projectName }: Docum
           open(theirs.id, slot.title);
           return;
         }
-        if (fresh) setResult({ projectId, slots: fresh.documents });
+        if (fresh) setResult({ projectId, slots: fresh.documents, arrives: false });
       }
       setRefusal(err instanceof ReadOnlyPreviewError
         ? { tone: 'info', message: err.message }
@@ -160,7 +173,7 @@ export default function DocumentsTab({ projectId, canStart, projectName }: Docum
 
   if (!mine) {
     return (
-      <div className="documents-tab" aria-busy="true">
+      <div className="documents-tab" aria-busy="true" ref={rootRef}>
         <Table caption="Documents" columns={columns} rows={[]} loading skeletonRows={3} />
       </div>
     );
@@ -183,10 +196,15 @@ export default function DocumentsTab({ projectId, canStart, projectName }: Docum
   const endOfTerm = rows.filter((row) => row.sprint === null);
 
   return (
-    <div className="documents-tab">
-      {refusal && (
-        <Alert tone={refusal.tone} onDismiss={() => setRefusal(null)}>{refusal.message}</Alert>
-      )}
+    <div className="documents-tab" ref={rootRef}>
+      <Alert
+        open={refusal !== null}
+        className="documents-tab__refusal"
+        tone={refusal?.tone}
+        onDismiss={() => setRefusal(null)}
+      >
+        {refusal?.message}
+      </Alert>
       <section className="documents-tab__group" aria-labelledby="documents-tab-sprints">
         <h2 className="documents-tab__title" id="documents-tab-sprints">Sprints</h2>
         <Table

@@ -68,8 +68,28 @@ describe('sprint report checks', () => {
 
   it('warn of an action with no reason, and never block on it', () => {
     const checks = documentChecks('sprint_report', report({ keep: [action('c', 'Review', ' ')] }), { sprintEnded: true });
-    expect(checks).toEqual([{ severity: 'warning', message: '“Review” (Keep doing) has no reason' }]);
+    expect(checks).toEqual([{ id: 'reason:keep:c', severity: 'warning', message: '“Review” (Keep doing) has no reason' }]);
     expect(firstBlocking(checks)).toBeNull();
+  });
+});
+
+describe('a check’s id', () => {
+  const ids = (checks: { id: string }[]) => checks.map((c) => c.id);
+
+  it('stays the same while the text it quotes is typed', () => {
+    const typed = (text: string) => ids(documentChecks('sprint_report', report({ keep: [action('c', text, '')] })));
+    expect(typed('R')).toEqual(typed('Review'));
+    const titled = (title: string) => ids(documentChecks('test_report', tests({ scenarios: [scenario({ title, result: 'fail', story_ids: [] })] })));
+    expect(titled('L')).toEqual(titled('Log in'));
+    const located = (location: string) => ids(documentChecks('test_report', tests({ unit_tests: [{ id: 'u', location, note: '', failing: true }] })));
+    expect(located('b')).toEqual(located('backend/tests'));
+  });
+
+  it('is its own, for two items that read alike too', () => {
+    const same = [action('x', 'Pair', ''), action('y', 'Pair', '')];
+    const all = ids(documentChecks('sprint_report', report({ stop: same, start: same, keep: [] }), { sprintEnded: false }));
+    expect(all).toHaveLength(6);
+    expect(new Set(all).size).toBe(all.length);
   });
 });
 
@@ -95,7 +115,7 @@ describe('release summary checks', () => {
 
   it('warn of a key story that is not completed', () => {
     expect(documentChecks('release_summary', summary(), { story: () => facts({ completed: false }) })).toEqual([
-      { severity: 'warning', message: 'US-1 is a key story but is not completed' },
+      { id: 'completed:s1', severity: 'warning', message: 'US-1 is a key story but is not completed' },
     ]);
   });
 });

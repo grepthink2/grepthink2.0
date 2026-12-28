@@ -36,7 +36,7 @@ export default function DocumentRedirect() {
   if (!failed) return <PageFallback />;
   const reason = failed.status === 404 ? 'not_found' : failed.status === 403 ? 'forbidden' : null;
   return (
-    <div className="document-page">
+    <div className={reason === 'not_found' ? 'document-page document-page--missing' : 'document-page'}>
       {reason ? <DocumentUnavailable reason={reason} /> : (
         <EmptyState
           icon={<FileX size={28} />}

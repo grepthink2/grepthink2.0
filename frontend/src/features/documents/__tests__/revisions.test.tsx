@@ -20,8 +20,8 @@ const report = (over: Partial<ApiSprintReportBody> = {}): ApiSprintReportBody =>
 describe('ChecksPanel', () => {
   it('names each failing check’s severity in words, blocking first', () => {
     render(<ChecksPanel checks={[
-      { severity: 'blocking', message: 'Add at least one action to keep doing' },
-      { severity: 'warning', message: '“Pair” (Start doing) has no reason' },
+      { id: 'keep', severity: 'blocking', message: 'Add at least one action to keep doing' },
+      { id: 'reason:start:a', severity: 'warning', message: '“Pair” (Start doing) has no reason' },
     ]} />);
     const items = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual([

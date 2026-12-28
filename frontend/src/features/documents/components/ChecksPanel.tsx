@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react';
+import { FoldList } from '@components/Fold/Fold';
 import type { DocumentCheck } from '../utils/checks';
 
 interface ChecksPanelProps {
@@ -9,7 +10,8 @@ interface ChecksPanelProps {
 /**
  * What stands between the document and a hand-in: a list of the checks that fail, each with its
  * severity in words ("Blocks finalize", "Warning") and an icon, never by colour alone. The blocking
- * ones come first, in the order the API runs them; warnings never hold a finalize back.
+ * ones come first, in the order the API runs them; warnings never hold a finalize back. A check folds
+ * out as an edit settles it, and in as one brings it back; its words follow the typing.
  */
 export default function ChecksPanel({ checks }: ChecksPanelProps) {
   const headingId = useId();
@@ -24,32 +26,33 @@ export default function ChecksPanel({ checks }: ChecksPanelProps) {
             : `${blocking} blocking · ${checks.length - blocking} ${checks.length - blocking === 1 ? 'warning' : 'warnings'}`}
         </span>
       </h2>
-      {checks.length === 0 ? (
-        <p className="document-checks__ok">
-          <CircleCheck size={15} aria-hidden="true" />
-          Every check passes: the document can be handed in.
-        </p>
-      ) : (
-        <ul className="document-checks__list">
-          {checks.map((check) => {
+      <div className="document-checks__lines">
+        <FoldList
+          className="document-checks__list"
+          items={checks}
+          itemKey={(check) => check.id}
+          empty={(
+            <p className="document-checks__ok">
+              <CircleCheck size={15} aria-hidden="true" />
+              Every check passes: the document can be handed in.
+            </p>
+          )}
+          renderItem={(check) => {
             const blocks = check.severity === 'blocking';
             const Icon = blocks ? CircleAlert : TriangleAlert;
             return (
-              <li
-                key={`${check.severity}:${check.message}`}
-                className={`document-checks__item document-checks__item--${check.severity}`}
-              >
+              <div className={`document-checks__item document-checks__item--${check.severity}`}>
                 <Icon size={15} aria-hidden="true" />
                 <span>
                   <strong className="document-checks__severity">{blocks ? 'Blocks finalize:' : 'Warning:'}</strong>
                   {' '}
                   {check.message}
                 </span>
-              </li>
+              </div>
             );
-          })}
-        </ul>
-      )}
+          }}
+        />
+      </div>
     </section>
   );
 }
