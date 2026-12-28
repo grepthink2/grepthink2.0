@@ -55,7 +55,7 @@ export const scenes: Record<string, DrawnScene> = {
   'messages-ta-1': {
     place: 'Messages',
     from: 'features/messages/components/NewConversationSearch.tsx',
-    says: ['aria-label="New conversation"', '<PencilLineIcon'],
+    says: ['aria-label="New conversation" aria-haspopup="dialog"', '<PencilLineIcon'],
     spotlight: { target: SPOT, tag: 'Press', side: 'top', align: 'end' },
     draw: () => (
       <Page>

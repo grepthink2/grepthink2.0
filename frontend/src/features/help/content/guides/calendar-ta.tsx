@@ -50,10 +50,10 @@ const nav = (
   </div>
 );
 
-const link = (copy: object = {}) => (
+const link = (marked = false) => (
   <div className="gt-scene-row" style={{ alignItems: 'flex-end' }}>
     <div className="gt-scene-grow"><Input label="Your calendar link" value={LINK} readOnly /></div>
-    <Button variant="outline" iconLeft={<Copy size={16} />} {...copy}>Copy</Button>
+    <Button variant="outline" iconLeft={<Copy size={16} />} data-spot={marked ? '' : undefined}>Copy</Button>
   </div>
 );
 
@@ -102,7 +102,7 @@ export const scenes: Record<string, DrawnScene> = {
     anchor: 'top',
     draw: () => (
       <Modal {...dialog} title="Calendar" width={460}>
-        <div className="gt-scene-stack">{link({ 'data-spot': '' })}{apps()}</div>
+        <div className="gt-scene-stack">{link(true)}{apps()}</div>
       </Modal>
     ),
   },

@@ -15,7 +15,7 @@ export const guide: Guide = {
   icon: 'ClipboardList',
   open: { to: '/app/ta-review', label: 'TSRs' },
   steps: [
-    { text: 'Open **TSRs** and find the TSR that students missed.', scene: 'late-submissions-ta-1' },
+    { text: 'Open **TSRs**, then open the TSR that students missed.', scene: 'late-submissions-ta-1' },
     { text: 'Press **Accept late submissions…**, which shows if your instructor allows it.', scene: 'late-submissions-ta-2' },
     { text: 'Set **Accept late submissions until**, which is for the whole class.', scene: 'late-submissions-ta-3' },
     { text: 'Press **Save**, and the TSR takes submissions until then.', scene: 'late-submissions-ta-4' },
@@ -37,15 +37,15 @@ const head = (open: boolean, marked = false) => (
   </div>
 );
 
-const form = (save: object = {}, field: object = {}) => (
+const form = (marked: 'field' | 'save') => (
   <Modal
     {...dialog}
     size="sm"
     title="Accept late submissions"
     subtitle={TITLE}
-    footer={<><Button variant="outline">Cancel</Button><Button {...save}>Save</Button></>}
+    footer={<><Button variant="outline">Cancel</Button><Button data-spot={marked === 'save' ? '' : undefined}>Save</Button></>}
   >
-    <div {...field}>
+    <div data-spot={marked === 'field' ? '' : undefined}>
       <DatePickerField label="Accept late submissions until" showTime value="2027-01-22 17:00" onChange={noop} />
     </div>
   </Modal>
@@ -96,7 +96,7 @@ export const scenes: Record<string, DrawnScene> = {
     from: FORM,
     says: SAYS,
     spotlight: { target: `${SPOT} button`, tag: 'Set this', side: 'bottom' },
-    draw: () => form({}, { 'data-spot': '' }),
+    draw: () => form('field'),
   },
   'late-submissions-ta-4': {
     place: 'Accept late submissions',
@@ -104,6 +104,6 @@ export const scenes: Record<string, DrawnScene> = {
     says: SAYS,
     spotlight: { target: SPOT, tag: 'Press', align: 'end' },
     anchor: 'bottom',
-    draw: () => form({ 'data-spot': '' }),
+    draw: () => form('save'),
   },
 };

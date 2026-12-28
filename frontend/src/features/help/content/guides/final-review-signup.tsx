@@ -14,8 +14,8 @@ export const guide: Guide = {
   open: { to: '/app/ta-review/final-reviews', label: 'Final Reviews' },
   steps: [
     { text: 'Open **Final Reviews** under TA Review in the sidebar.', scene: 'final-review-signup-1' },
-    { text: 'Find a team with a time and press **Sign up to review**.', scene: 'final-review-signup-2' },
-    { text: 'Press **Release** if you can\'t make it, so another TA can.', scene: 'final-review-signup-3' },
+    { text: 'Once sign-ups open, press **Sign up to review** on a team with a time.', scene: 'final-review-signup-2' },
+    { text: 'Press **Release** if you can\'t make it: the place opens again.', scene: 'final-review-signup-3' },
   ],
 };
 
@@ -35,7 +35,7 @@ export const scenes: Record<string, DrawnScene> = {
   'final-review-signup-2': {
     place: 'Final Reviews',
     from: PAGE,
-    says: ['>Time<', '>Team<', '>Review TA<', 'Sign up to review', '> Review <ChevronRight'],
+    says: ['>Time<', '>Team<', '>Review TA<', 'handleSignUp(team.project_id)} > Sign up to review </button>', '> Review <ChevronRight'],
     spotlight: { target: SPOT, tag: 'Press', side: 'beside' },
     draw: () => (
       <Page>

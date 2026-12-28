@@ -25,6 +25,7 @@ export const guide: Guide = {
 };
 
 const PAGE = 'features/app/pages/FinalReviewDetail.tsx';
+const DEMO = 'What was shown, what worked, gaps vs. real-world usage…';
 
 /** The Meeting TA's three scores: two students are done, and the last is being scored. */
 const SCORES = [
@@ -84,7 +85,7 @@ export const scenes: Record<string, DrawnScene> = {
   'score-final-review-3': {
     place: 'Final Review · Review notes',
     from: 'features/app/pages/finalReviewTemplate.ts',
-    says: ["title: 'Scope'", "label: 'Project scope'", "title: 'Demo'", "label: 'Demo walkthrough'", 'What was shown, what worked'],
+    says: ["title: 'Scope'", "label: 'Project scope'", "title: 'Demo'", "label: 'Demo walkthrough'", DEMO],
     spotlight: { target: `${SPOT} textarea`, tag: 'Type here', align: 'end' },
     anchor: 'top',
     draw: () => (
@@ -97,7 +98,7 @@ export const scenes: Record<string, DrawnScene> = {
               <Textarea label="Project scope" rows={2} value="A tide and weather planner for shore walks." onChange={noop} />
             </div>
             <h4 className="gt-scene-heading">Demo</h4>
-            <Textarea label="Demo walkthrough" rows={2} value="" placeholder="What was shown, what worked…" onChange={noop} />
+            <Textarea label="Demo walkthrough" rows={2} value="" placeholder={DEMO} onChange={noop} />
           </div>
         </Card>
       </Page>
@@ -106,7 +107,7 @@ export const scenes: Record<string, DrawnScene> = {
   'score-final-review-4': {
     place: 'Final Review',
     from: PAGE,
-    says: ["'Unsaved changes'", "'Save scores'", '>Student<', '>Product<', '>Team<', '>Scrum<'],
+    says: ["'Unsaved changes'", "'Save scores'", "'Save all'", '/> Review notes</h3>', '>Student<', '>Product<', '>Team<', '>Scrum<'],
     spotlight: { target: SPOT, tag: 'Press', align: 'end' },
     anchor: 'bottom',
     draw: () => (

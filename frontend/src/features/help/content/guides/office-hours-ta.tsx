@@ -32,7 +32,9 @@ const place = (
     <Input label="Zoom link" optional value={sample.meeting.url} onChange={noop} />
   </>
 );
-const foot = (add: object = {}) => <><Button variant="outline">Cancel</Button><Button {...add}>Add office hours</Button></>;
+const foot = (marked = false) => (
+  <><Button variant="outline">Cancel</Button><Button data-spot={marked ? '' : undefined}>Add office hours</Button></>
+);
 
 export const scenes: Record<string, DrawnScene> = {
   'office-hours-ta-1': {
@@ -94,11 +96,11 @@ export const scenes: Record<string, DrawnScene> = {
   'office-hours-ta-4': {
     place: 'Add office hours',
     from: FORM,
-    says: ["'Add office hours'", 'label="Room"', 'A room, a Zoom link, or both.', 'label="Zoom link"', '>Cancel<'],
+    says: [": 'Add office hours'} </Button>", 'label="Room"', 'A room, a Zoom link, or both.', 'label="Zoom link"', '>Cancel<'],
     spotlight: { target: SPOT, tag: 'Press', align: 'end' },
     anchor: 'bottom',
     draw: () => (
-      <Modal {...dialog} title="Add office hours" width={460} footer={foot({ 'data-spot': '' })}>
+      <Modal {...dialog} title="Add office hours" width={460} footer={foot(true)}>
         <div className="gt-scene-stack">{place}</div>
       </Modal>
     ),
