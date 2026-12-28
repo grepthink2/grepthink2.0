@@ -91,11 +91,14 @@ export default function StoryModal({
       + 'Their comments and history go too. This can\'t be undone.';
 
   // Esc backs out of an edit first; only a second Esc closes the story. Taken in the capture phase, ahead
-  // of the dialog, which hears it in the bubble phase; the × and the scrim still close at once.
+  // of the dialog, which hears it in the bubble phase; the × and the scrim still close at once. With focus in
+  // another dialog, the ⌘K palette over this one, the key is that dialog's.
   useEffect(() => {
     if (!open || !editing) return undefined;
     const onEscape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return;
+      const inDialog = document.activeElement?.closest('[role="dialog"]');
+      if (inDialog && inDialog !== sheetRef.current) return;
       e.preventDefault();
       e.stopPropagation();
       setEditing(null);

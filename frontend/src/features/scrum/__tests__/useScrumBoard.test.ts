@@ -18,6 +18,7 @@ vi.mock('@/lib/api', () => ({
     updateStory: vi.fn(),
     updateScrumTask: vi.fn(),
     deleteScrumStory: vi.fn(),
+    deleteScrumTask: vi.fn(),
     addTaskDependency: vi.fn(),
     removeTaskDependency: vi.fn(),
     setStoryOrder: vi.fn(),
@@ -452,7 +453,7 @@ describe('useScrumBoard burnup unit', () => {
     return hook.result;
   };
 
-  it('reloads the shown sprint in hours, with the skeleton, and keeps hours for background reloads', async () => {
+  it('reloads the shown sprint in hours, loading meanwhile, and keeps hours for background reloads', async () => {
     const result = await loaded();
 
     act(() => { void result.current.setBurnupUnit('hours'); });
@@ -1081,5 +1082,82 @@ describe('useScrumBoard story order', () => {
 
     expect(ids(result.current.board!.stories)).toEqual(['s3', 's1', 's2']);
     expect(result.current.board!.stories[0]).toMatchObject({ points: null, rank: 1 });
+  });
+});
+
+describe('useScrumBoard loads that overlap', () => {
+  const sp1 = () => makeBoard({ sprint_id: 'sp1' });
+  const sp2 = () => makeBoard({ sprint_id: 'sp2' });
+  const hook = async () => {
+    vi.mocked(api.getScrumBoard).mockResolvedValue(sp1());
+    const { result } = renderHook(() => useScrumBoard('p1', 'Tony Wu'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    return result;
+  };
+  /** The next board request, for the test to settle. */
+  const nextLoad = () => {
+    const load = deferred<ApiScrumBoard>();
+    vi.mocked(api.getScrumBoard).mockReturnValueOnce(load.promise);
+    return load;
+  };
+
+  it('never shows the board of a project the viewer has left', async () => {
+    const [first, second] = [nextLoad(), nextLoad()];
+    const { result, rerender } = renderHook(({ id }) => useScrumBoard(id, 'Tony Wu'), { initialProps: { id: 'p1' } });
+    const staleRefresh = result.current.refresh;
+    rerender({ id: 'p2' });
+    await act(async () => { first.resolve(sp1()); });
+    expect(result.current.board).toBeNull();
+    expect(result.current.loading).toBe(true);
+    await act(async () => { await staleRefresh(); });   // behind a write that began on the first project
+    expect(api.getScrumBoard).toHaveBeenCalledTimes(2);
+    await act(async () => { second.reject(new Error('Not on this team')); });
+    expect(result.current.board).toBeNull();
+    expect(result.current.error).toBe('Not on this team');
+  });
+
+  it('finishes a sprint switch whose focus refresh failed first', async () => {
+    const result = await hook();
+    const [picked, refreshed] = [nextLoad(), nextLoad()];
+    act(() => { void result.current.selectSprint('sp2'); });
+    act(() => { void result.current.refresh(); });
+    await act(async () => { refreshed.reject(new Error('offline')); });
+    expect(result.current.selectedSprint).toBe('sp2');
+    expect(result.current.loading).toBe(true);
+    await act(async () => { picked.resolve(sp2()); });
+    expect(result.current.board?.sprint_id).toBe('sp2');
+    expect(result.current.loading).toBe(false);
+  });
+
+  it('goes back to the sprint on screen once both have failed', async () => {
+    const result = await hook();
+    const [picked, refreshed] = [nextLoad(), nextLoad()];
+    act(() => { void result.current.selectSprint('sp2'); });
+    act(() => { void result.current.refresh(); });
+    await act(async () => { refreshed.reject(new Error('offline')); });
+    await act(async () => { picked.reject(new Error('offline')); });
+    expect(result.current.selectedSprint).toBe('sp1');
+    expect(result.current.loading).toBe(false);
+    await act(async () => { await result.current.refresh(); });
+    expect(api.getScrumBoard).toHaveBeenLastCalledWith('p1', 'sp1', undefined);
+  });
+
+  it('keeps the unit of a board that landed while a refresh, which then failed, was on its way', async () => {
+    const result = await hook();
+    const [hours, refreshed] = [nextLoad(), nextLoad()];
+    act(() => { void result.current.setBurnupUnit('hours'); });
+    act(() => { void result.current.refresh(); });
+    await act(async () => { hours.resolve(sp1()); });
+    await act(async () => { refreshed.reject(new Error('offline')); });
+    await act(async () => { await result.current.refresh(); });
+    expect(api.getScrumBoard).toHaveBeenLastCalledWith('p1', 'sp1', 'hours');
+  });
+
+  it('says in one notice that a delete was saved and the board could not follow', async () => {
+    const result = await hook();
+    vi.mocked(api.deleteScrumTask).mockResolvedValue(undefined as never);
+    nextLoad().reject(new Error('offline'));
+    await act(async () => { await result.current.deleteTask('a'); });
+    expect(result.current.notice).toEqual({ kind: 'error', message: 'Task deleted, but the board couldn’t be reloaded' });
   });
 });

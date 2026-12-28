@@ -822,7 +822,7 @@ describe('ScrumBoardPage burnup unit', () => {
     expect(sprintStat(container)).toHaveTextContent(/^12\/20 h$/);
     // The user chose hours; every task has points, so there is nothing to nudge about.
     expect(screen.queryByText(new RegExp(`^${NUDGE}`))).toBeNull();
-    // The reload put the skeleton where the toggle was: focus comes back to it.
+    // The toggle was out of reach while the board reloaded: focus comes back to it.
     await waitFor(() => expect(hours).toHaveFocus());
 
     await userEvent.click(screen.getByRole('radio', { name: 'Points' }));

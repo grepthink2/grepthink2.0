@@ -136,6 +136,12 @@ export default function ScrumBoardPage() {
   /** Burnups that have drawn, and boards whose bars have (one that was left for another tab): a tab opened again is still. */
   const [drawn, setDrawn] = useState<string[]>([]);
   const markDrawn = (key: string) => setDrawn((prev) => (prev.includes(key) ? prev : [...prev, key]));
+  // Whatever leaves the Board tab, a press on another or a ?view= link, its bars have drawn.
+  const [lastView, setLastView] = useState(view);
+  if (view !== lastView) {
+    setLastView(view);
+    if (lastView === 'board' && board) markDrawn(`${projectId}:board`);
+  }
   const [storyFilter, setStoryFilter] = useState<string | null>(null);
   /** A story list's new order is saving: its Move up and Move down wait (StoryOrderButtons). */
   const [orderSaving, setOrderSaving] = useState(false);
@@ -189,12 +195,20 @@ export default function ScrumBoardPage() {
     [allStories, addTaskStoryId],
   );
 
-  const taskEditor = useOpening('taskEditor', openTaskPair, openTaskPair?.task.id ?? null);
+  // Two editors take turns, so a task opened from another's (a dependency) has its own sheet, and the first one leaves.
+  const openId = openTaskPair?.task.id ?? null;
+  const [lastTurn, setLastTurn] = useState({ id: openId, odd: false });
+  // The turn as of this render: read a render late, the new task would take the old one's editor first.
+  const turn = openId === lastTurn.id ? lastTurn : { id: openId, odd: openId === null ? lastTurn.odd : !lastTurn.odd };
+  if (turn !== lastTurn) setLastTurn(turn);
+  const taskEditors = [
+    useOpening('taskEditor', turn.odd ? null : openTaskPair, turn.odd ? null : openId),
+    useOpening('otherTaskEditor', turn.odd ? openTaskPair : null, turn.odd ? openId : null),
+  ];
   const shownAddTaskStory = openTaskPair ? null : addTaskStory;
   const newTask = useOpening('newTask', shownAddTaskStory, shownAddTaskStory?.id ?? null);
   const shownStory = openTaskPair || addTaskStory ? null : openStory;
   const storyDetail = useOpening('storyDetail', shownStory, shownStory?.id ?? null);
-  const { shown: taskPair } = taskEditor;
   const { shown: newTaskStory } = newTask;
   const { shown: detailStory } = storyDetail;
   const newStory = useOpening('newStory', creatingStory || null, creatingStory ? 'new' : null);
@@ -303,7 +317,6 @@ export default function ScrumBoardPage() {
   const setStoryParam = (storyId: string | null) => setParams({ story: storyId });
 
   const setView = (next: BoardView) => {
-    if (view === 'board') markDrawn(`${projectId}:board`);
     setSearchParams((prev) => {
       const params = new URLSearchParams(prev);
       if (next === 'board') params.delete('view');
@@ -725,10 +738,10 @@ export default function ScrumBoardPage() {
           held, until it has left (useOpening).
           Keyed by opening: another ?task= starts a fresh form, while a refetch of the same
           task (after a comment is posted) keeps the unsaved edits. */}
-      {taskPair && (
+      {taskEditors.map(({ open, shown: taskPair, key }) => taskPair && (
         <TaskEditorModal
-          key={taskEditor.key}
-          open={taskEditor.open}
+          key={key}
+          open={open}
           story={taskPair.story}
           task={taskPair.task}
           members={board.members}
@@ -755,7 +768,7 @@ export default function ScrumBoardPage() {
           onAddDependency={canWrite ? (id) => addDependency(taskPair.task.id, id) : undefined}
           onRemoveDependency={canWrite ? (id) => removeDependency(taskPair.task.id, id) : undefined}
         />
-      )}
+      ))}
 
       {newTaskStory && (
         <TaskEditorModal
@@ -802,7 +815,8 @@ export default function ScrumBoardPage() {
           open={newStory.open}
           members={board.members}
           sprints={board.sprints}
-          currentSprintId={board.sprint_id}
+          // The sprint just picked, even while its board loads.
+          currentSprintId={selectedSprint}
           scale={board.project.estimate_scale}
           saving={savingStory}
           onClose={() => setCreatingStory(false)}

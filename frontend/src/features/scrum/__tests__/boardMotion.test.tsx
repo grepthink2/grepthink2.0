@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiScrumBoard } from '@/lib/api';
+import type { ApiScrumBoard, ApiTaskRef } from '@/lib/api';
 import { cssRules } from '@/test/cssRules';
 import { deferred } from '@/test/deferred';
 import { stubMotion } from '@/test/motion';
@@ -10,7 +10,7 @@ import BoardSettingsModal from '../components/BoardSettingsModal';
 import BurnupChart from '../components/BurnupChart';
 import ImportNudge from '../components/ImportNudge';
 import ScrumBoardPage from '../pages/ScrumBoardPage';
-import { makeBoard, makeSprint, makeStory, makeTask } from './fixtures';
+import { makeBoard, makeBurnup, makeRef, makeSprint, makeStory, makeTask } from './fixtures';
 
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { email: 'tony@ucsc.edu', user_metadata: {} } }) }));
 vi.mock('@/lib/classContext', () => ({ useSelectedClassRole: () => 'student' }));
@@ -106,6 +106,42 @@ describe('the board while another sprint loads', () => {
     await waitFor(() => expect(screen.getByText('Login flow').closest('[role="tabpanel"]')).not.toHaveAttribute('inert'));
   });
 
+  it('gives a new story the sprint just picked, before its board is here', async () => {
+    const user = userEvent.setup();
+    await open();
+    vi.mocked(api.getScrumBoard).mockReturnValueOnce(new Promise(() => {}));
+    await pick(user, 'Sprint 1', /^Sprint 2/);
+    await user.click(screen.getByRole('button', { name: 'New Story' }));
+    expect(screen.getByLabelText('Sprint')).toHaveValue('sp2');
+  });
+
+  it('keeps a toast that was on screen', async () => {
+    const user = userEvent.setup();
+    await open();
+    vi.mocked(api.getScrumBoard).mockRejectedValueOnce(new Error('offline'));
+    fireEvent.focus(window);
+    const toast = await screen.findByRole('alert');
+    const next = deferred<ApiScrumBoard>();
+    vi.mocked(api.getScrumBoard).mockReturnValueOnce(next.promise);
+    await pick(user, 'Sprint 1', /^Sprint 2/);
+    expect(toast).toBeInTheDocument();
+    await act(async () => next.resolve(board({ sprint_id: 'sp2' })));
+    expect(toast).toBeInTheDocument();
+  });
+
+  it('gives focus back to the unit toggle, which was out of reach', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board({ burnup: makeBurnup({ unit: 'points', units_available: ['points', 'hours'], tasks_without_points: 0 }) }));
+    await open('?view=burnup');
+    const next = deferred<ApiScrumBoard>();
+    vi.mocked(api.getScrumBoard).mockReturnValueOnce(next.promise);
+    await user.click(screen.getByRole('radio', { name: 'Hours' }));
+    (document.activeElement as HTMLElement).blur();   // as a browser does to a control that turns inert
+    expect(document.body).toHaveFocus();
+    await act(async () => next.resolve(board({ burnup: makeBurnup({ units_available: ['points', 'hours'], tasks_without_points: 0 }) })));
+    expect(screen.getByRole('radio', { name: 'Hours' })).toHaveFocus();
+  });
+
   it('stays when a refresh fails as the tab is looked at again, and a toast says so', async () => {
     await open();
     vi.mocked(api.getScrumBoard).mockRejectedValueOnce(new Error('offline'));
@@ -149,6 +185,21 @@ describe('the cards arriving', () => {
     await user.click(screen.getByRole('tab', { name: 'Board' }));
     expect(bars()).toBe(1);
   });
+
+  it('draw their bars once when a link, not a tab, leaves the board', async () => {
+    const router = createMemoryRouter(
+      [{ path: '/app/projects/:projectId/board', element: <ScrumBoardPage /> }],
+      { initialEntries: ['/app/projects/p1/board'] },
+    );
+    render(<RouterProvider router={router} />);
+    await screen.findByRole('tab', { name: 'Board' });
+    const bars = () => motion.played.filter(({ el }) => el.matches('.gt-progress__fill')).length;
+    expect(bars()).toBe(1);
+    await act(() => router.navigate('?view=backlog'));
+    await act(() => router.navigate('?'));
+    expect(screen.getByText('Login flow')).toBeInTheDocument();
+    expect(bars()).toBe(1);
+  });
 });
 
 describe('the dialogs leaving', () => {
@@ -181,6 +232,52 @@ describe('the dialogs leaving', () => {
     expect(old).toHaveTextContent('Edit T-1');
     expect(old).toHaveAttribute('inert');
     for (const sheet of [old, now]) expect(sheet.parentElement).toHaveAttribute('data-swap');
+  });
+
+  it('a task gives way to one it depends on, each on its own sheet', async () => {
+    const user = userEvent.setup();
+    const task = (id: string, key: string, title: string, depends_on: ApiTaskRef[] = []) => makeTask({ id, key, title, depends_on });
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board({ stories: [makeStory({ id: 's1', key: 'US-1', title: 'Login flow', tasks: [
+      task('a', 'T-1', 'Build form', [makeRef({ id: 'b', key: 'T-2', title: 'Wire session', sprint_id: 'sp1' })]),
+      task('b', 'T-2', 'Wire session'),
+    ] })] }));
+    await open('?task=a');
+    await user.click(within(await screen.findByRole('dialog', { name: 'Edit T-1' })).getByRole('button', { name: /^(?!Remove).*T-2/ }));
+    await waitFor(() => expect(dialogs()).toHaveLength(2));
+    const old = dialogs().find((sheet) => sheet.hasAttribute('inert'))!;
+    expect(old).toHaveTextContent('Edit T-1');
+    expect(old.parentElement).toHaveAttribute('data-swap');
+    const now = screen.getByRole('dialog', { name: 'Edit T-2' });
+    expect(now).not.toHaveAttribute('inert');
+    expect(within(now).getByLabelText('Title')).toHaveValue('Wire session');
+    await motion.finish();
+    expect(dialogs()).toEqual([now]);
+  });
+
+  it('a story being edited leaves Esc to a dialog over it, then takes it for the edit, then closes', async () => {
+    const user = userEvent.setup();
+    await open('?story=s1');
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Edit' }));
+    const palette = document.createElement('div');
+    palette.setAttribute('role', 'dialog');
+    palette.append(document.createElement('input'));
+    document.body.append(palette);
+    palette.querySelector('input')!.focus();
+    // As the ⌘K palette hears it: on the document, in the capture phase, after the story.
+    const onEsc = vi.fn((e: KeyboardEvent) => { e.preventDefault(); e.stopPropagation(); });
+    document.addEventListener('keydown', onEsc, true);
+    await user.keyboard('{Escape}');
+    expect(onEsc).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText('Story title')).toBeInTheDocument();
+    document.removeEventListener('keydown', onEsc, true);
+    palette.remove();
+
+    await user.click(screen.getByLabelText('Story title'));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByLabelText('Story title')).toBeNull();
+    expect(dialogs()[0]).not.toHaveAttribute('inert');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(dialogs()[0]).toHaveAttribute('inert'));
   });
 
   it('a new story starts empty each time it opens, and keeps what was typed as it leaves', async () => {
@@ -297,6 +394,14 @@ describe('the move-in notice', () => {
     expect(screen.getByText(TITLE).closest('[inert]')).not.toBeNull();
     await motion.finish();
     expect(screen.queryByText(TITLE)).toBeNull();
+  });
+
+  it('leaves focus on the connector’s ⓘ', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board({ connector_ready: true, import_window_open: true, has_imported_stories: false }));
+    await open();
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.getByRole('button', { name: 'Connect an AI assistant' })).toHaveFocus();
   });
 
   it('says Copied at once, then offers the copy again', async () => {
