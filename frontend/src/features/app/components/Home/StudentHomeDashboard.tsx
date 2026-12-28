@@ -6,6 +6,7 @@ import { useUser } from '@/lib/auth';
 import { useSchoolTimezone } from '@/lib/institutions';
 import { usePreview } from '@/lib/previewContext';
 import { api } from '@/lib/api';
+import { lazyModal } from '@/lib/lazyModal';
 import {
   avatarBgFromEmail,
   displayNameFromEmail,
@@ -19,7 +20,7 @@ import {
 } from '@/features/app/utils/joinRequests';
 import type { AppOutletContext } from '@/features/app/appOutletContext';
 import { passFocus } from './passFocus';
-import RequestsModal, { type RequestsTab } from './RequestsModal';
+import type { RequestsTab } from './RequestsModal';
 import MoveInInvite from '@features/connector/components/MoveInInvite';
 import { HomeScheduleCard } from '@features/schedule/components/HomeScheduleCard';
 import { OfficeHoursButton } from '@features/officeHours/OfficeHoursButton';
@@ -31,6 +32,9 @@ import { FoldList } from '@/components/Fold/Fold';
 import { useStagger } from '@/components/hooks/useStagger';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import './StudentHomeDashboard.scss';
+
+// Loads on first open: the kit's dialog and tabs stay out of the first download.
+const RequestsModal = lazyModal(() => import('./RequestsModal'), (p) => p.isOpen);
 
 interface TeamMemberRow {
   userId: string;

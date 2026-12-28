@@ -138,27 +138,28 @@ describe('StudentHomeDashboard layout', () => {
 });
 
 describe('StudentHomeDashboard requests window', () => {
-  const selectedTab = () => screen.getByRole('tab', { selected: true }).textContent;
+  // The dialog's code loads the first time it opens.
+  const selectedTab = async () => (await screen.findByRole('tab', { selected: true })).textContent;
 
   it('opens Incoming from its own button after a notification opened Outgoing', async () => {
     renderDashboard({ openRequests: 'outgoing' });
     await waitFor(() => expect(screen.getByText('No pending requests.')).toBeInTheDocument());
-    expect(selectedTab()).toBe('Outgoing');
+    expect(await selectedTab()).toBe('Outgoing');
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'See All' }));
-    expect(selectedTab()).toBe('Incoming');
+    expect(await selectedTab()).toBe('Incoming');
     await act(async () => {});
   });
 
   it('turns to Outgoing for a notification opened while Incoming is showing', async () => {
     renderDashboard({ openRequests: 'incoming' });
     await waitFor(() => expect(screen.getByText('No pending requests.')).toBeInTheDocument());
-    expect(selectedTab()).toBe('Incoming');
+    expect(await selectedTab()).toBe('Incoming');
 
     fireEvent.click(screen.getByRole('link', { name: 'Open a declined notice' }));
-    await waitFor(() => expect(selectedTab()).toBe('Outgoing'));
+    await screen.findByRole('tab', { name: /Outgoing/, selected: true });
     await act(async () => {});
   });
 });
