@@ -20,6 +20,8 @@ vi.mock('@/lib/api', () => ({
     addProjectMember: vi.fn(),
     acceptProjectJoinRequest: vi.fn(() => Promise.resolve({})),
     removeProjectMember: vi.fn(() => Promise.resolve({})),
+    rejectProjectJoinRequest: vi.fn(() => Promise.resolve({})),
+    cancelTeamInvite: vi.fn(() => Promise.resolve({})),
   },
 }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
@@ -101,6 +103,70 @@ describe('MemberManagerModal — adding and inviting', () => {
     expect(screen.queryByRole('button', { name: /has been invited/ })).toBeNull();
     // The parent reloads the team; the modal does not read it again.
     expect(api.getProjectMembers).not.toHaveBeenCalled();
+  });
+});
+
+describe('MemberManagerModal — one button from Invite to Invited and back', () => {
+  beforeEach(() => {
+    classRole.current = 'student';
+    vi.mocked(api.getProjectPendingInvites).mockResolvedValue({ invites: [{ user_id: 'u2', request_id: 'inv-2' }] } as never);
+  });
+  afterEach(() => {
+    classRole.current = 'instructor';
+    vi.mocked(api.getProjectPendingInvites).mockResolvedValue({ invites: [] });
+    vi.mocked(api.cancelTeamInvite).mockReset();
+  });
+
+  async function openAdd() {
+    const user = userEvent.setup();
+    render(
+      <MemberManagerModal isOpen onClose={() => {}} projectId="p1" classId="c1" project={project} initialMembers={[]} />,
+    );
+    await user.click(screen.getByRole('tab', { name: /add members/i }));
+    return user;
+  }
+
+  it('cancels an invitation once, and keeps the focus on the button', async () => {
+    let cancelled = () => {};
+    vi.mocked(api.cancelTeamInvite).mockReturnValue(new Promise((resolve) => { cancelled = () => resolve({} as never); }));
+    const user = await openAdd();
+    const button = await screen.findByRole('button', { name: 'Kim Ta has been invited' });
+
+    await user.hover(button);
+    expect(button).toHaveAccessibleName('Cancel invite for Kim Ta');
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await user.click(button);
+    expect(api.cancelTeamInvite).toHaveBeenCalledTimes(1);
+    expect(api.cancelTeamInvite).toHaveBeenCalledWith('inv-2');
+
+    cancelled();
+    await waitFor(() => expect(button).toHaveAccessibleName('Invite Kim Ta'));
+    expect(button).toHaveFocus();
+  });
+
+  it('keeps the invitation and says why when cancelling is refused', async () => {
+    vi.mocked(api.cancelTeamInvite).mockRejectedValue(new Error('They have already answered'));
+    const user = await openAdd();
+    const button = await screen.findByRole('button', { name: 'Kim Ta has been invited' });
+    await user.click(button);
+    expect(await screen.findByText('They have already answered')).toBeInTheDocument();
+    expect(button).toHaveAccessibleName('Kim Ta has been invited');
+  });
+
+  it('is an Invite again, with the reason, when the invitation is refused', async () => {
+    let refuse: (error: Error) => void = () => {};
+    vi.mocked(api.addProjectMember).mockReturnValue(new Promise((_resolve, reject) => { refuse = reject; }));
+    const user = await openAdd();
+    const button = await screen.findByRole('button', { name: 'Invite Prof Lee' });
+    await user.click(button);
+    expect(button).toHaveAccessibleName('Adding... Prof Lee');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+
+    refuse(new Error('This team is full'));
+    expect(await screen.findByText('This team is full')).toBeInTheDocument();
+    expect(button).toHaveAccessibleName('Invite Prof Lee');
+    expect(button).toHaveFocus();
   });
 });
 
@@ -201,6 +267,45 @@ describe('MemberManagerModal — the team and its requests', () => {
     expect(screen.queryByText('ben.okafor@ucsc.edu')).toBeNull();
     expect(api.getProjectMembers).not.toHaveBeenCalled();
     expect(api.getProjectJoinRequests).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a declined request off the list, and keeps it with the reason when that is refused', async () => {
+    vi.mocked(api.getProjectJoinRequests).mockResolvedValueOnce({ requests: [request] });
+    vi.mocked(api.rejectProjectJoinRequest).mockRejectedValueOnce(new Error('Already answered'));
+    const user = userEvent.setup();
+    const { onMembersChange } = renderModal([ana]);
+    const decline = await screen.findByRole('button', { name: 'Decline Ben Okafor' });
+    await user.click(decline);
+    expect(await screen.findByText('Already answered')).toBeInTheDocument();
+    expect(decline).toBeEnabled();
+
+    await user.click(decline);
+    await waitFor(() => expect(decline).not.toBeInTheDocument());
+    expect(api.rejectProjectJoinRequest).toHaveBeenLastCalledWith('r1');
+    expect(screen.queryByText('Already answered')).toBeNull();
+    expect(onMembersChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps a member and says why when removing them is refused', async () => {
+    vi.mocked(api.removeProjectMember).mockRejectedValueOnce(new Error('They run the board'));
+    const user = userEvent.setup();
+    const { onMembersChange } = renderModal([ana, ben]);
+    const remove = screen.getByRole('button', { name: 'Remove Ben Okafor' });
+    await user.click(remove);
+    expect(await screen.findByText('They run the board')).toBeInTheDocument();
+    expect(remove).toBeEnabled();
+    expect(onMembersChange).not.toHaveBeenCalled();
+  });
+
+  it('opens again with an empty search', async () => {
+    const props = { onClose: () => {}, projectId: 'p1', classId: 'c1', project, initialMembers: [ana, ben] };
+    const user = userEvent.setup();
+    const { rerender } = render(<MemberManagerModal isOpen {...props} />);
+    await user.click(screen.getByRole('tab', { name: /add members/i }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search members' }), 'nobody');
+    rerender(<MemberManagerModal isOpen={false} {...props} />);
+    rerender(<MemberManagerModal isOpen {...props} />);
+    expect(screen.getByRole('searchbox', { name: 'Search members' })).toHaveValue('');
   });
 
   it('keeps the card and says why when the team has filled up meanwhile', async () => {
