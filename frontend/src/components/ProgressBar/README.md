@@ -23,6 +23,7 @@ Inline in a table cell, beside its own number:
 - `inline`: the 4px bar with no label, for table cells, story cards and the sprint picker. Give it a width.
 - `decorative`: hidden from screen readers, for a bar whose number is printed beside it.
 - `meter`: a measurement (`role="meter"`) instead of progress toward done (`role="progressbar"`).
+- `still`: it was drawn before, on an earlier visit to its tab, so it mounts at its value. A later change still draws.
 
 The bar draws from 0 the first time it is on screen, and from the old value to the new when `value` changes. A screen reader has the new value at once.
 

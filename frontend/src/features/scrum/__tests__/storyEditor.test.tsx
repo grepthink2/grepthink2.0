@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import StoryEditorModal from '../components/StoryEditorModal';
 import { makeMembers } from './fixtures';
@@ -98,7 +98,7 @@ describe('StoryEditorModal', () => {
   it('focuses the title on open, and keeps focus where it is when the page re-renders', async () => {
     const p = props();
     const { rerender } = render(<StoryEditorModal {...p} />);
-    expect(screen.getByLabelText('Title')).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText('Title')).toHaveFocus());
 
     const description = screen.getByLabelText('Description');
     await userEvent.click(description);

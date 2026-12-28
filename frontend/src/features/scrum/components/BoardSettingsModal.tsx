@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { FolderGit2, Loader2, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { FolderGit2, Loader2, Trash2 } from 'lucide-react';
+import { useStagger } from '@components/hooks/useStagger';
+import { Modal } from '@components/Modal/Modal';
 import { api } from '@/lib/api';
 import type { ApiScrumRepo } from '@/lib/api';
 import type { EstimateScale } from '../config/scrumTags';
@@ -7,6 +9,8 @@ import { ScalePicker } from './ScalePicker';
 import './BoardSettingsModal.scss';
 
 interface Props {
+  /** False while it leaves: the page keeps it until it has gone. @default true */
+  open?: boolean;
   projectId: string;
   scale: EstimateScale;
   canWrite: boolean;
@@ -21,20 +25,20 @@ interface Props {
  * Repo tokens are write-only by design: the API returns `has_token` and never
  * the credential, so this panel can show that a token is set but can never
  * display or pre-fill one.
+ *
+ * The page gives it a new key at each opening, so the repositories are read each time it opens. The sheet
+ * itself takes focus: the first field is far down, for a token few boards need.
  */
 export default function BoardSettingsModal({
-  projectId, scale, canWrite, onClose, onChangeScale, onNotice,
+  open = true, projectId, scale, canWrite, onClose, onChangeScale, onNotice,
 }: Props) {
   const [repos, setRepos] = useState<ApiScrumRepo[] | null>(null);
   const [repoUrl, setRepoUrl] = useState('');
   const [token, setToken] = useState('');
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    const onEscape = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onEscape);
-    return () => document.removeEventListener('keydown', onEscape);
-  }, [onClose]);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const reposRef = useRef<HTMLUListElement>(null);
+  useStagger(reposRef, repos !== null);
 
   useEffect(() => {
     let alive = true;
@@ -75,102 +79,97 @@ export default function BoardSettingsModal({
   };
 
   return (
-    <div className="board-settings-backdrop" onClick={onClose} role="presentation">
-      <div
-        className="board-settings"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="board-settings-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button className="board-settings__close" onClick={onClose} aria-label="Close settings">
-          <X size={20} />
-        </button>
-        <h2 className="board-settings__title" id="board-settings-title">Board settings</h2>
+    <Modal
+      ref={sheetRef}
+      open={open}
+      onClose={onClose}
+      title="Board settings"
+      className="board-settings"
+      initialFocusRef={sheetRef}
+      glideKey={repos === null ? 'loading' : 'ready'}
+    >
+      <section className="board-settings__section">
+        <h3 className="board-settings__section-title">Estimate scale</h3>
+        <p className="board-settings__hint">
+          Changing the scale only changes the values offered from now on — points already
+          on stories and tasks stay as they are.
+        </p>
+        <ScalePicker value={scale} onChange={canWrite ? onChangeScale : undefined} />
+      </section>
 
-        <section className="board-settings__section">
-          <h3 className="board-settings__section-title">Estimate scale</h3>
-          <p className="board-settings__hint">
-            Changing the scale only changes the values offered from now on — points already
-            on stories and tasks stay as they are.
-          </p>
-          <ScalePicker value={scale} onChange={canWrite ? onChangeScale : undefined} />
-        </section>
+      <section className="board-settings__section">
+        <h3 className="board-settings__section-title">Repositories</h3>
+        <p className="board-settings__hint">
+          Link the team’s repositories so pull requests show their status on task cards.
+          Public GitHub repositories need no token. For a private one, create a fine-grained
+          personal access token limited to that repository with read-only access to pull
+          requests. git.ucsc.edu works the same way with a token that has the read_api scope.
+          Tokens are write-only: never shown again, and adding the same repository replaces
+          its token.
+        </p>
 
-        <section className="board-settings__section">
-          <h3 className="board-settings__section-title">Repositories</h3>
-          <p className="board-settings__hint">
-            Link the team’s repositories so pull requests show their status on task cards.
-            Public GitHub repositories need no token. For a private one, create a fine-grained
-            personal access token limited to that repository with read-only access to pull
-            requests. git.ucsc.edu works the same way with a token that has the read_api scope.
-            Tokens are write-only: never shown again, and adding the same repository replaces
-            its token.
-          </p>
+        {repos === null && <p className="board-settings__loading">Loading repositories…</p>}
+        {repos?.length === 0 && <p className="board-settings__empty">No repositories linked yet.</p>}
 
-          {repos === null && <p className="board-settings__loading">Loading repositories…</p>}
-          {repos?.length === 0 && <p className="board-settings__empty">No repositories linked yet.</p>}
+        {repos && repos.length > 0 && (
+          <ul className="board-settings__repos" ref={reposRef}>
+            {repos.map((r) => (
+              <li key={r.id} className="board-settings__repo">
+                {/* One glyph for both providers, as the design's PR chip does: lucide
+                    1.x dropped brand logos, and the URL beside it names the host. */}
+                <FolderGit2 size={14} aria-hidden="true" />
+                <span className="board-settings__repo-url">{r.repo_url}</span>
+                {r.has_token && <span className="board-settings__token-chip">Token set</span>}
+                {canWrite && (
+                  <button
+                    type="button"
+                    className="board-settings__repo-remove"
+                    aria-label={`Remove ${r.repo_url}`}
+                    onClick={() => removeRepo(r)}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
 
-          {repos && repos.length > 0 && (
-            <ul className="board-settings__repos">
-              {repos.map((r) => (
-                <li key={r.id} className="board-settings__repo">
-                  {/* One glyph for both providers, as the design's PR chip does: lucide
-                      1.x dropped brand logos, and the URL beside it names the host. */}
-                  <FolderGit2 size={14} aria-hidden="true" />
-                  <span className="board-settings__repo-url">{r.repo_url}</span>
-                  {r.has_token && <span className="board-settings__token-chip">Token set</span>}
-                  {canWrite && (
-                    <button
-                      type="button"
-                      className="board-settings__repo-remove"
-                      aria-label={`Remove ${r.repo_url}`}
-                      onClick={() => removeRepo(r)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {canWrite && (
-            <div className="board-settings__add">
-              <label>
-                <span className="board-settings__label">Repository URL</span>
-                <input
-                  type="url"
-                  value={repoUrl}
-                  placeholder="https://github.com/team/project"
-                  onChange={(e) => setRepoUrl(e.target.value)}
-                />
-              </label>
-              <label>
-                <span className="board-settings__label">Access token (optional)</span>
-                <input
-                  type="password"
-                  value={token}
-                  autoComplete="off"
-                  placeholder="Only for private repositories"
-                  onChange={(e) => setToken(e.target.value)}
-                />
-              </label>
-              {/* Busy is not disabled: addRepo()'s in-flight guard ignores a second click. */}
-              <button
-                type="button"
-                className="board-settings__add-button"
-                onClick={addRepo}
-                disabled={!repoUrl.trim()}
-                aria-busy={saving}
-              >
-                {saving && <Loader2 className="board-settings__spinner" size={14} aria-hidden="true" />}
-                {saving ? 'Saving…' : 'Add repository'}
-              </button>
-            </div>
-          )}
-        </section>
-      </div>
-    </div>
+        {canWrite && (
+          <div className="board-settings__add">
+            <label>
+              <span className="board-settings__label">Repository URL</span>
+              <input
+                type="url"
+                value={repoUrl}
+                placeholder="https://github.com/team/project"
+                onChange={(e) => setRepoUrl(e.target.value)}
+              />
+            </label>
+            <label>
+              <span className="board-settings__label">Access token (optional)</span>
+              <input
+                type="password"
+                value={token}
+                autoComplete="off"
+                placeholder="Only for private repositories"
+                onChange={(e) => setToken(e.target.value)}
+              />
+            </label>
+            {/* Busy is not disabled: addRepo()'s in-flight guard ignores a second click. */}
+            <button
+              type="button"
+              className="board-settings__add-button"
+              onClick={addRepo}
+              disabled={!repoUrl.trim()}
+              aria-busy={saving}
+            >
+              {saving && <Loader2 className="board-settings__spinner" size={14} aria-hidden="true" />}
+              {saving ? 'Saving…' : 'Add repository'}
+            </button>
+          </div>
+        )}
+      </section>
+    </Modal>
   );
 }

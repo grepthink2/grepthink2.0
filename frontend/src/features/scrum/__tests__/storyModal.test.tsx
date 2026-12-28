@@ -94,7 +94,7 @@ describe('StoryModal — editing the story', () => {
 
     expect(p.onClose).not.toHaveBeenCalled();
     expect(p.onUpdateStory).not.toHaveBeenCalled();
-    expect(screen.getByRole('heading', { name: 'Trail search' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Trail search$/ })).toBeInTheDocument();
 
     await userEvent.keyboard('{Escape}');
     expect(p.onClose).toHaveBeenCalled();

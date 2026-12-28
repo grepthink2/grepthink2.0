@@ -62,10 +62,11 @@ More than 20 items that come or go in one update do not fold: the list swaps at 
 
 ## useStagger
 
-`useStagger(listRef, ready, { items, arrivalKey })` plays a list's arrival once: when `ready` first turns true and the list is on screen. Each item fades in and rises a little, each gap half the one before.
+`useStagger(listRef, ready, { items, lists, arrivalKey })` plays a list's arrival once: when `ready` first turns true and the list is on screen. Each item fades in and rises a little, each gap half the one before.
 
 - Call it above the list, where the skeleton is. A list that is ready on the first render, its data already loaded, does not play.
 - `items`: a selector for what arrives. The list's children by default.
+- `lists`: a selector for the lists inside the element, when they stand side by side (a board's columns). They arrive as one, each in turn.
 - `arrivalKey`: a new value is a new arrival (another class). Take it from the data on show, not from the selection: a selection changes while the last class's rows are still there, and they would play in place of the new ones. A sort, a filter or a refetch is not a new arrival.
 
 ## useReorder

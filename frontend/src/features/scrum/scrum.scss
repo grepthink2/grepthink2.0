@@ -137,7 +137,7 @@
 .gt-story--active:hover { box-shadow: 0 0 0 1px var(--gt-primary), var(--gt-shadow-hover); }
 /* Keyboard focus still wins over the hover treatment above. */
 .gt-story:focus-visible { box-shadow: var(--gt-focus-ring); }
-.gt-story--active .gt-story__bar { background: var(--gt-surface); }
+.gt-story--active .gt-progress__track { background-color: var(--gt-surface); }
 .gt-story__top { display: flex; align-items: center; gap: 8px; }
 .gt-story__key {
   font-family: var(--gt-font-mono);
@@ -149,8 +149,6 @@
 .gt-story__title { font-size: 13px; font-weight: var(--gt-weight-medium); color: var(--gt-text-primary); line-height: 1.35; }
 .gt-story__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gt-story__rollup { font-size: 10px; color: var(--gt-text-tertiary); font-variant-numeric: tabular-nums; }
-.gt-story__bar { height: 3px; border-radius: 2px; background: var(--gt-fill-quiet); overflow: hidden; }
-.gt-story__bar-fill { display: block; height: 100%; border-radius: 2px; background: var(--gt-primary); transition: width var(--gt-transition-medium); }
 
 /* ── TaskCard ───────────────────────────────────────────── */
 .gt-task {
@@ -273,7 +271,9 @@
 .gt-burnup__stat { font-size: 11px; color: var(--gt-text-tertiary); font-variant-numeric: tabular-nums; }
 .gt-burnup__stat strong { font-size: 15px; color: var(--gt-primary-text); font-weight: var(--gt-weight-semibold); }
 .gt-burnup__note { margin: 0; font-size: 11px; color: var(--gt-text-secondary); }
-.gt-burnup__plot { width: 100%; display: block; border-radius: 4px; }
+.gt-burnup__plot { position: relative; width: 100%; border-radius: 4px; overflow: hidden; }
+/* Two drawings, one over the other: the gridlines, there from the start, and the marks that draw in. */
+.gt-burnup__plot svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .gt-burnup__grid { stroke: var(--gt-chart-grid); stroke-width: 1; }
 .gt-burnup__area { fill: var(--gt-chart-wash); }
 .gt-burnup__scope { fill: none; stroke: var(--gt-chart-context-line); stroke-width: 1.5; stroke-dasharray: 4 3; }
@@ -318,7 +318,9 @@
   font-weight: 500;
   color: var(--gt-text-secondary);
   cursor: pointer;
-  transition: all var(--gt-transition-fast);
+  transition:
+    background-color var(--gt-transition-fast), border-color var(--gt-transition-fast),
+    color var(--gt-transition-fast), opacity var(--gt-transition-fast);
 }
 .gt-pointpicker__chip:hover { border-color: var(--gt-border-strong); color: var(--gt-text-primary); }
 .gt-pointpicker__chip:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
@@ -429,7 +431,7 @@
   color: var(--gt-text-secondary);
   cursor: pointer;
   flex-shrink: 0;
-  transition: all var(--gt-transition-fast);
+  transition: border-color var(--gt-transition-fast), color var(--gt-transition-fast);
 }
 .gt-backlog-row__restore:hover { border-color: var(--gt-primary); color: var(--gt-primary-text); }
 .gt-backlog-row__restore:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }

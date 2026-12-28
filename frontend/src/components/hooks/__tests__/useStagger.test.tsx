@@ -64,6 +64,23 @@ describe('useStagger', () => {
     expect(motion.played.map(({ el }) => el.tagName)).toEqual(['B', 'B', 'B', 'B', 'B']);
   });
 
+  it('takes lists that stand side by side as one arrival, each cut at the window on its own', () => {
+    function Columns({ ready }: { ready: boolean }) {
+      const ref = useRef<HTMLDivElement>(null);
+      useStagger(ref, ready, { lists: 'ul', items: 'li' });
+      return ready ? <div ref={ref}>{['a', 'b'].map((c) => <ul key={c}>{[0, 1, 2].map((i) => <li key={i}>{c + i}</li>)}</ul>)}</div> : null;
+    }
+    // Two columns of 600px cards: the third of each is under the window, 768px high.
+    vi.spyOn(HTMLLIElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const top = Number(this.textContent!.slice(1)) * 600;
+      return { top, bottom: top + 600 } as DOMRect;
+    });
+    const { rerender } = render(<Columns ready={false} />);
+    rerender(<Columns ready />);
+    expect(motion.played.map(({ el }) => el.textContent)).toEqual(['a0', 'a1', 'b0', 'b1']);
+    expect(motion.played.map(({ timing }) => timing.delay)).toEqual([0, 60, 90, 105]);
+  });
+
   it('fades them together under reduced motion, with no delay and no travel', () => {
     motion.restore();
     motion = stubMotion({ reduced: true });

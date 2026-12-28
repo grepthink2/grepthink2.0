@@ -1,3 +1,5 @@
+import { useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { canAnimate, motionTokens, play, whenOnScreen } from '@/components/hooks/motion';
 import type { ApiScrumBurnupUnit } from '@/lib/api';
 import { H, W, seriesPoints } from '../utils/burnupGeometry';
 
@@ -21,13 +23,50 @@ interface Props {
   subtitle?: string | null;
   /** A line under the head, such as a note that the chart holds imported work. */
   note?: string;
+  /** It drew on an earlier visit to its tab: it mounts drawn. @default false */
+  still?: boolean;
+  /** It has begun to draw, for a page that mounts it again to remember. */
+  onDrawn?: () => void;
+}
+
+/**
+ * Uncovers the marks from the left, once, when they are first on screen. A clip over all three, because their strokes do
+ * not scale with the chart and so cannot draw by a dash.
+ */
+function useDrawnMarks(still: boolean, onDrawn?: () => void) {
+  const ref = useRef<SVGSVGElement>(null);
+  const isStill = useEffectEvent(() => still);
+  const drawn = useEffectEvent(() => onDrawn?.());
+  useLayoutEffect(() => {
+    const marks = ref.current;
+    if (!marks || isStill()) return undefined;
+    let reached = false;
+    const { on, ms, ease } = motionTokens();
+    const cancel = whenOnScreen(marks, () => {
+      reached = true;
+      marks.style.visibility = '';
+      play(marks, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: ms.slow * on, easing: ease.glide });
+      drawn();
+    });
+    // Out of sight until it is reached, which the observer says a frame late.
+    if (!reached && canAnimate() && on) marks.style.visibility = 'hidden';
+    return () => {
+      cancel();
+      marks.style.visibility = '';
+    };
+  }, []);
+  return ref;
 }
 
 /**
  * Burnup — completed work (green line over a soft area) climbing toward
  * scope (dashed gray). Hand-rolled SVG: token-driven, no chart lib.
+ *
+ * The marks draw once, left to right along the time axis, the first time the chart is on screen; the axes,
+ * the gridlines and the legend are there first. New series (another sprint, another unit) are there at once.
  */
-export default function BurnupChart({ labels, scope, completed, unit, height = 150, title, subtitle, note }: Props) {
+export default function BurnupChart({ labels, scope, completed, unit, height = 150, title, subtitle, note, still = false, onDrawn }: Props) {
+  const marksRef = useDrawnMarks(still, onDrawn);
   const steps = Math.max(labels.length, scope.length, completed.length);
   const maxY = Math.max(...scope, ...completed, 1);
   const done = completed[completed.length - 1] ?? 0;
@@ -50,26 +89,28 @@ export default function BurnupChart({ labels, scope, completed, unit, height = 1
       )}
       {note && <p className="gt-burnup__note">{note}</p>}
 
-      <svg
+      <div
         className="gt-burnup__plot"
-        viewBox={`0 0 ${W} ${H}`}
-        preserveAspectRatio="none"
         style={{ height }}
         role="img"
         aria-label={`Burnup: ${done} of ${total} ${names.long} complete`}
       >
-        {[0.25, 0.5, 0.75].map((g) => (
-          <line key={g} x1="0" x2={W} y1={H * g} y2={H * g} className="gt-burnup__grid" vectorEffect="non-scaling-stroke" />
-        ))}
-        {completed.length > 0 && (
-          <polygon
-            points={`0,${H} ${seriesPoints(completed, steps, maxY)} ${lastX},${H}`}
-            className="gt-burnup__area"
-          />
-        )}
-        <polyline points={seriesPoints(scope, steps, maxY)} className="gt-burnup__scope" vectorEffect="non-scaling-stroke" />
-        <polyline points={seriesPoints(completed, steps, maxY)} className="gt-burnup__line" vectorEffect="non-scaling-stroke" />
-      </svg>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+          {[0.25, 0.5, 0.75].map((g) => (
+            <line key={g} x1="0" x2={W} y1={H * g} y2={H * g} className="gt-burnup__grid" vectorEffect="non-scaling-stroke" />
+          ))}
+        </svg>
+        <svg ref={marksRef} className="gt-burnup__marks" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+          {completed.length > 0 && (
+            <polygon
+              points={`0,${H} ${seriesPoints(completed, steps, maxY)} ${lastX},${H}`}
+              className="gt-burnup__area"
+            />
+          )}
+          <polyline points={seriesPoints(scope, steps, maxY)} className="gt-burnup__scope" vectorEffect="non-scaling-stroke" />
+          <polyline points={seriesPoints(completed, steps, maxY)} className="gt-burnup__line" vectorEffect="non-scaling-stroke" />
+        </svg>
+      </div>
 
       <div className="gt-burnup__axis">
         {labels.map((l, i) => <span key={`${i}-${l}`}>{l}</span>)}

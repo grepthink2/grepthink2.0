@@ -1,58 +1,20 @@
 @use '@styles/index.scss' as *;
 
-// Story detail overlay — 640px per the design handoff, on a hand-built backdrop
-// (the shared Modal, components/Modal, is its successor). Values follow the scrum layer's scale.
-.story-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--gt-z-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: var(--gt-scrim);
-}
-
+// Story detail, 640px wide, in the kit's Modal: what scrolls is the Modal's body.
 .story-modal {
-  position: relative;
-  width: 100%;
-  max-width: 640px;
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 22px 24px;
-  background: var(--gt-surface-raised);
-  border-radius: var(--gt-radius-md);
-  box-shadow: var(--gt-shadow-modal);
-  font-family: $primary-font;
+  &__body { display: flex; flex-direction: column; gap: 14px; }
 
-  &__close {
-    position: absolute;
-    top: 14px;
-    right: 14px;
-    display: inline-flex;
-    padding: 4px;
-    border: none;
-    border-radius: var(--gt-radius-sm);
-    background: transparent;
-    color: var(--gt-text-tertiary);
-    cursor: pointer;
-    @include gt-transition(background-color, color);
-
-    &:hover { background: var(--gt-fill-quiet); color: var(--gt-text-primary); }
-    &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
-  }
-
-  &__head { display: flex; flex-direction: column; gap: 4px; padding-right: 32px; }
   &__key {
+    display: block;
+    margin-bottom: 4px;
     font-family: var(--gt-font-mono);
     font-size: 11px;
     font-weight: 500;
     color: var(--gt-primary-text);
   }
-  &__title { margin: 0; font-size: 17px; font-weight: 600; color: var(--gt-text-primary); line-height: 1.3; }
+
+  // The Modal's slot under the title holds only Edit, which sits on the key's line, beside the ×.
+  .gt-modal__tabs { position: absolute; top: 17px; right: 52px; margin: 0; }
 
   &__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
   &__rollup { font-size: 11px; color: var(--gt-text-tertiary); font-variant-numeric: tabular-nums; }
@@ -74,8 +36,6 @@
   }
 
   // ── In-place editing of the title and description ──────────────────────────
-  &__head-row { display: flex; align-items: center; gap: 10px; }
-
   // The design's ghost button (primitives `.gt-button--ghost`), at meta size.
   &__edit {
     display: inline-flex;

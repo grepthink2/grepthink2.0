@@ -1,47 +1,6 @@
 @use '@styles/index.scss' as *;
 
-.board-settings-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--gt-z-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: var(--gt-scrim);
-}
-
 .board-settings {
-  position: relative;
-  width: 100%;
-  max-width: 560px;
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-  padding: 22px 24px;
-  background: var(--gt-surface-raised);
-  border-radius: var(--gt-radius-md);
-  box-shadow: var(--gt-shadow-modal);
-  font-family: $primary-font;
-
-  &__close {
-    position: absolute;
-    top: 14px;
-    right: 14px;
-    display: inline-flex;
-    padding: 4px;
-    border: none;
-    border-radius: var(--gt-radius-sm);
-    background: transparent;
-    color: var(--gt-text-tertiary);
-    cursor: pointer;
-    @include gt-transition(background-color, color);
-
-    &:hover { background: var(--gt-fill-quiet); color: var(--gt-text-primary); }
-    &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
-  }
-
-  &__title { margin: 0 0 18px; font-size: 17px; font-weight: 600; color: var(--gt-text-primary); }
-
   &__section {
     padding-top: 16px;
     border-top: 1px solid var(--gt-border);
