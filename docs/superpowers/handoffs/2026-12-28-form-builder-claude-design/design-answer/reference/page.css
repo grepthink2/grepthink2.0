@@ -1,0 +1,42 @@
+/* Scaffolding for the form builder pages: the app shell, the demo bar, the gallery. Not part of the handoff. Tokens only. */
+html, body { margin: 0; height: 100%; }
+body { font-family: var(--gt-font-sans); font-size: var(--gt-text-body); line-height: 1.5; background: var(--gt-canvas); color: var(--gt-text-primary); }
+* { box-sizing: border-box; }
+.fb-shell { display: flex; min-height: 100vh; }
+.fb-shell__side { position: sticky; top: 0; height: 100vh; width: 232px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 14px 12px; background: var(--gt-sidebar); color: var(--gt-on-fill); }
+.fb-shell__side nav { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.fb-shell__end { margin-top: auto; }
+.fb-shell__brand { font-size: 20px; font-weight: 700; padding: 0 11px 4px; }
+.fb-shell__class { display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 8px; background: var(--gt-canvas); color: var(--gt-text-primary); font-size: 13px; font-weight: 500; }
+.fb-shell__group { display: flex; align-items: center; height: 28px; padding: 0 11px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
+.fb-shell__item { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 8px; font-size: 13px; line-height: 20px; color: inherit; text-decoration: none; }
+.fb-shell__item--here { background: var(--gt-green-700); font-weight: 600; }
+.fb-shell__item:focus-visible { outline: 2px solid var(--gt-on-fill); outline-offset: -2px; }
+.fb-shell__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fb-shell__header { position: sticky; top: 0; z-index: var(--gt-z-dropdown); display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 24px; background: var(--gt-surface); box-shadow: var(--gt-shadow-hairline); }
+.fb-shell__title { flex: 1; margin: 0; font-size: 20px; font-weight: 600; color: var(--gt-text-secondary); }
+.fb-shell__menu { display: none; }
+.fb-shell__content { flex: 1; padding: 28px 24px 32px; min-width: 0; }
+@media (max-width: 767px) {
+  .fb-shell__side { display: none; } .fb-shell__menu { display: inline-flex; }
+  .fb-shell__header { padding: 0 12px 0 4px; gap: 4px; } .fb-shell__content { padding: 20px 16px 32px; }
+}
+.fb-demo { height: 100vh; display: flex; flex-direction: column; background: var(--gt-gray-200); }
+.fb-demo__stage { flex: 1; min-height: 0; display: flex; justify-content: center; }
+.fb-demo__frame { border: 0; height: 100%; max-width: 100%; }
+.fb-demo__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 8px 12px; background: var(--gt-gray-900); color: var(--gt-gray-0); font-size: 12px; }
+.fb-demo__group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.fb-demo__lbl { margin-right: 4px; font-size: 11px; opacity: 0.75; }
+.fb-demo__opt { border: 0; min-height: 26px; padding: 3px 9px; border-radius: 999px; background: var(--gt-gray-900); color: var(--gt-gray-0); font: inherit; font-size: 12px; cursor: pointer; }
+.fb-demo__opt:hover { background: var(--gt-gray-700); }
+.fb-demo__opt[aria-pressed="true"] { background: var(--gt-green-500); }
+.fb-demo__opt:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--gt-blue-300); }
+.fb-gallery { max-width: 1560px; margin: 0 auto; padding: 24px 28px 80px; }
+.fb-gallery h1 { margin: 0; font-size: 24px; } .fb-gallery h2 { margin: 40px 0 12px; font-size: 20px; } .fb-gallery h3 { margin: 20px 0 8px; font-size: 15px; }
+.fb-gallery p { margin: 4px 0 12px; color: var(--gt-text-secondary); } .fb-gallery a { color: var(--gt-text-link); }
+@media (max-width: 767px) { .fb-gallery { padding: 16px 20px 40px; } }
+.fb-gallery__bar { display: flex; gap: 6px; }
+.fb-gallery__row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; margin-bottom: 20px; }
+.fb-gallery__cell { margin: 0; max-width: 100%; } .fb-gallery__cell > figcaption { margin-bottom: 6px; font-size: 13px; font-weight: 500; }
+.fb-gallery__view { overflow: hidden; border-radius: 8px; box-shadow: 0 0 0 1px var(--gt-border); } .fb-gallery__view iframe { border: 0; display: block; transform-origin: 0 0; }
+.fb-rejected { display: grid; grid-template-columns: 1fr 300px; gap: 16px; max-width: 900px; align-items: start; } .fb-rejected > div:first-child { display: grid; gap: 8px; } .fb-rejected__panel { display: grid; gap: 12px; }
