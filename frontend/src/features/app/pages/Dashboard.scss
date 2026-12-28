@@ -139,6 +139,12 @@
     padding: 0 $spacing-sm;
   }
 
+  &__health-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-md;
+  }
+
   // ── Assignments ──
   &__assignment-list {
     list-style: none;
@@ -269,20 +275,6 @@
   &__tsr-label {
     font-size: $font-size-base;
     color: var(--gt-text-tertiary);
-  }
-
-  &__progress {
-    height: 8px;
-    border-radius: 999px;
-    background: var(--gt-fill-quiet);
-    overflow: hidden;
-  }
-
-  &__progress-fill {
-    height: 100%;
-    border-radius: 999px;
-    background: var(--gt-primary);
-    @include gt-transition-medium(width);
   }
 
   &__tsr-meta {

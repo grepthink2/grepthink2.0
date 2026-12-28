@@ -68,7 +68,7 @@ export function ModulesAssignments({ classId, onChanged }: {
   onChanged: () => void;
 }) {
   const navigate = useNavigate();
-  const { turnInRate, refetch: refetchTurnInStats } = useClassTurnInStats(classId);
+  const { turnInRate, loading: turnInLoading, refetch: refetchTurnInStats } = useClassTurnInStats(classId);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -202,7 +202,7 @@ export function ModulesAssignments({ classId, onChanged }: {
 
         {/* ── Right ── */}
         <div className="modules__stats">
-          <AssignmentTurnInRate data={turnInRate} />
+          <AssignmentTurnInRate data={turnInRate} loading={turnInLoading} />
           <div className="project-health">
             <h3 className="project-health__heading">Project Health</h3>
             <div className="project-health__coming-soon">
