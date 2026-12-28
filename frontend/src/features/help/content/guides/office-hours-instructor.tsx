@@ -25,7 +25,7 @@ export const guide: Guide = {
 
 const { day, url } = sample.meeting;
 const MODAL = 'features/officeHours/OfficeHoursModal.tsx';
-const ROOM = 'Engineering 2, Room 215';
+const ROOM = 'Room 215';
 
 export const scenes: Record<string, DrawnScene> = {
   'office-hours-instructor-1': {
@@ -54,7 +54,7 @@ export const scenes: Record<string, DrawnScene> = {
   'office-hours-instructor-2': {
     place: 'Your office hours',
     from: MODAL,
-    says: ['Your office hours', 'Yours</h3>', 'Add office hours', 'You haven’t posted office hours in this class yet.', 'Done'],
+    says: ['Your office hours', 'Yours</h3>', 'Add office hours </Button>', 'You haven’t posted office hours in this class yet.', 'Done'],
     spotlight: { target: SPOT, tag: 'Press', side: 'bottom', align: 'end' },
     anchor: 'top',
     draw: () => (
@@ -96,7 +96,7 @@ export const scenes: Record<string, DrawnScene> = {
   'office-hours-instructor-4': {
     place: 'Add office hours',
     from: MODAL,
-    says: ["'Add office hours'", 'label="Room"', 'label="Zoom link"', 'Cancel</Button>'],
+    says: [": 'Add office hours'} </Button>", 'label="Room"', 'label="Zoom link"', 'Cancel</Button>'],
     spotlight: { target: SPOT, tag: 'Press', side: 'top', align: 'end' },
     anchor: 'bottom',
     draw: () => (

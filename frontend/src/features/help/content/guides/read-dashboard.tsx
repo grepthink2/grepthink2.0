@@ -1,11 +1,10 @@
-import { ClipboardList, FileCheck2, FolderKanban, Frown, Smile, UserX } from 'lucide-react';
+import { ClipboardList, FileCheck2, UserX } from 'lucide-react';
 import { Badge } from '@components/Badge/Badge';
 import { Card } from '@components/Card/Card';
 import { StatCard } from '@components/StatCard/StatCard';
 import type { DrawnScene, Guide } from '../../guideTypes';
 import { Page } from '../parts/Page';
 import { SPOT } from '../parts/stage';
-import { sample } from '../sample';
 
 export const guide: Guide = {
   id: 'read-dashboard',
@@ -15,42 +14,50 @@ export const guide: Guide = {
   open: { to: '/app/dashboard', label: 'Dashboard' },
   steps: [
     { text: 'Open **Dashboard** and read **Turn-In Rate** for the current TSR.', scene: 'read-dashboard-1' },
-    { text: 'Press a TSR under **Assignments** to read what the teams wrote.', scene: 'read-dashboard-2' },
-    { text: 'Check **Project Health**: the teams with negative sentiment come first.', scene: 'read-dashboard-3' },
+    { text: 'Check **Not On Roster** for students your roster does not list.', scene: 'read-dashboard-2' },
+    { text: 'Press a TSR under **Assignments** to see who is missing, team by team.', scene: 'read-dashboard-3' },
   ],
 };
 
 const PAGE = 'features/app/pages/Dashboard.tsx';
 const TSRS = [
-  { title: 'TSR 4', due: 'Feb 10, 2027', teams: '8/8', closed: true },
-  { title: 'TSR 5', due: 'Feb 17, 2027', teams: '7/8', closed: true },
-  { title: 'TSR 6', due: 'Feb 24, 2027', teams: '6/8', closed: false },
+  { title: 'TSR 1', due: 'Jan 13, 2027', teams: '8/8', closed: true },
+  { title: 'TSR 2', due: 'Jan 20, 2027', teams: '7/8', closed: true },
+  { title: 'TSR 3', due: 'Jan 27, 2027', teams: '6/8', closed: false },
 ];
-const HEALTH = [
-  { name: sample.project.name, says: 'Team sentiment is negative', icon: <Frown size={20} color="var(--gt-error)" /> },
-  { name: sample.team, says: 'Team sentiment is positive', icon: <Smile size={20} color="var(--gt-primary)" /> },
-];
+
+/** Two of the page's four numbers, one of them marked. A narrow picture has room for that one. */
+function metrics(marked: 'rate' | 'roster') {
+  const place = (metric: typeof marked) => ({
+    className: metric === marked ? 'gt-scene-grow' : 'gt-scene-grow gt-scene-wide',
+    'data-spot': metric === marked ? '' : undefined,
+  });
+  return (
+    <Page>
+      <div className="gt-scene-row" style={{ alignItems: 'stretch' }}>
+        <StatCard {...place('rate')} label="Turn-In Rate" value="75%" icon={<FileCheck2 size={16} />} />
+        <StatCard {...place('roster')} label="Not On Roster" value={2} accent="amber" icon={<UserX size={16} />} hint="Registered but unmatched" />
+      </div>
+    </Page>
+  );
+}
 
 export const scenes: Record<string, DrawnScene> = {
   'read-dashboard-1': {
     place: 'Dashboard',
     from: PAGE,
-    says: ['label="Turn-In Rate"', 'label="Not On Roster"', 'All matched'],
+    says: ['label="Turn-In Rate"', 'label="Not On Roster"', 'Registered but unmatched'],
     spotlight: { target: SPOT, tag: 'Read this', side: 'top' },
-    draw: () => (
-      <Page>
-        <div className="gt-scene-row" style={{ alignItems: 'stretch' }}>
-          <div className="gt-scene-grow">
-            <StatCard data-spot="" label="Turn-In Rate" value="75%" icon={<FileCheck2 size={16} />} style={{ height: '100%', boxSizing: 'border-box' }} />
-          </div>
-          <div className="gt-scene-grow gt-scene-wide">
-            <StatCard label="Not On Roster" value={0} accent="amber" icon={<UserX size={16} />} hint="All matched" />
-          </div>
-        </div>
-      </Page>
-    ),
+    draw: () => metrics('rate'),
   },
   'read-dashboard-2': {
+    place: 'Dashboard',
+    from: PAGE,
+    says: ['label="Turn-In Rate"', 'label="Not On Roster"', 'Registered but unmatched'],
+    spotlight: { target: SPOT, tag: 'Read this', side: 'top' },
+    draw: () => metrics('roster'),
+  },
+  'read-dashboard-3': {
     place: 'Dashboard',
     from: PAGE,
     says: ['/> Assignments', "active: 'Active'", "closed: 'Closed'", 'Due {a.dueLabel}'],
@@ -71,27 +78,6 @@ export const scenes: Record<string, DrawnScene> = {
                 <span className="gt-scene-muted gt-scene-wide">{teams}</span>
                 <Badge status={closed ? 'assignment.closed' : 'assignment.active'} size="sm" />
               </div>
-            ))}
-          </div>
-        </Card>
-      </Page>
-    ),
-  },
-  'read-dashboard-3': {
-    place: 'Dashboard',
-    from: PAGE,
-    says: ['/> Project Health', '<ProjectHealth'],
-    spotlight: { target: SPOT, tag: 'Read this', side: 'top', align: 'end' },
-    draw: () => (
-      <Page>
-        <Card>
-          <div className="gt-scene-stack">
-            <div className="gt-scene-row"><FolderKanban size={18} /><span className="gt-scene-heading">Project Health</span></div>
-            {HEALTH.map(({ name, says, icon }, i) => (
-              <Card key={name} bordered data-spot={i === 0 ? '' : undefined}>
-                <div className="gt-scene-row">{icon}<span className="gt-scene-name">{name}</span></div>
-                <div className="gt-scene-muted">{says}</div>
-              </Card>
             ))}
           </div>
         </Card>

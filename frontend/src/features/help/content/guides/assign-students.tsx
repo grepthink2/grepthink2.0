@@ -91,8 +91,8 @@ export const scenes: Record<string, DrawnScene> = {
   },
   'assign-students-3': {
     place: 'Assign Projects',
-    from: 'features/app/components/Project/Assign/StudentDropSlot.tsx',
-    says: ['Drag a student here', 'GripVertical'],
+    from: 'features/app/components/Project/Assign/StudentsPanel.tsx',
+    says: ['Available Students', '<StudentListItem', 'onDragStart={handleDragStart}'],
     spotlight: { target: SPOT, tag: 'Drag', side: 'bottom', align: 'end' },
     anchor: 'top',
     draw: () => (
@@ -121,7 +121,7 @@ export const scenes: Record<string, DrawnScene> = {
   'assign-students-4': {
     place: 'Assign Projects',
     from: 'features/app/components/Project/Assign/Assign.tsx',
-    says: ['Back to Staffing', 'Save assignments', 'You have unsaved placements. Click Save assignments to apply them.'],
+    says: ['Back to Staffing', ": 'Save assignments'"],
     spotlight: { target: SPOT, tag: 'Press', side: 'top', align: 'end' },
     draw: () => (
       <Page>

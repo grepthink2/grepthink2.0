@@ -18,7 +18,7 @@ export const guide: Guide = {
   steps: [
     { text: 'Open **Final Reviews** and press **Set Zoom room**.', scene: 'run-final-reviews-1' },
     { text: 'Paste the Zoom link every review will use, then press **Save**.', scene: 'run-final-reviews-2' },
-    { text: 'Press **Open sign-ups** to let your TAs sign up.', scene: 'run-final-reviews-3' },
+    { text: 'Press **Open sign-ups** so TAs can sign up for teams with a slot.', scene: 'run-final-reviews-3' },
     { text: 'Choose a **Review TA** for each team that has none.', scene: 'run-final-reviews-4' },
   ],
 };
@@ -37,13 +37,13 @@ export const scenes: Record<string, DrawnScene> = {
   'run-final-reviews-1': {
     place: 'Final Reviews',
     from: PAGE,
-    says: ['Final Reviews', 'Shared Zoom room', 'Not set yet', "'Set Zoom room'"],
+    says: ['Final Reviews', 'Shared Zoom room', 'Not set yet — all reviews use one shared room.', "'Set Zoom room'"],
     spotlight: { target: SPOT, tag: 'Press', side: 'beside' },
     draw: () => (
       <Page>
         {TITLE}
         <ReviewZoomRoom>
-          <div className="gt-scene-muted">Not set yet</div>
+          <div className="gt-scene-muted" style={{ whiteSpace: 'normal' }}>Not set yet — all reviews use one shared room.</div>
           <div className="gt-scene-row"><Button size="sm" variant="outline" data-spot="">Set Zoom room</Button></div>
         </ReviewZoomRoom>
       </Page>
@@ -70,7 +70,7 @@ export const scenes: Record<string, DrawnScene> = {
   'run-final-reviews-3': {
     place: 'Final Reviews',
     from: PAGE,
-    says: ['Final Reviews', "'Sign-ups closed'", "'Open sign-ups'", 'Shared Zoom room', "'Edit'"],
+    says: ['Final Reviews', "'Sign-ups closed'", ": 'Open sign-ups'}", 'Shared Zoom room', "'Edit'"],
     spotlight: { target: SPOT, tag: 'Press', side: 'top', align: 'end' },
     draw: () => (
       <Page>

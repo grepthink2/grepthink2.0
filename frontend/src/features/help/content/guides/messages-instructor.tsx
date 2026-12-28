@@ -61,7 +61,7 @@ export const scenes: Record<string, DrawnScene> = {
   'messages-instructor-2': {
     place: 'New conversation',
     from: 'features/messages/components/NewConversationSearch.tsx',
-    says: ['New conversation', 'Search classmates…'],
+    says: ['<PencilLineIcon', 'aria-label="New conversation"', 'Search classmates…'],
     spotlight: { target: SPOT, tag: 'Pick this', side: 'bottom' },
     draw: () => (
       <Page>
