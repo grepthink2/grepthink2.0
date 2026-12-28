@@ -23,6 +23,12 @@ A notice the person may hide gets a × through `onDismiss`:
 </Alert>
 ```
 
+One that comes and goes folds in and out through `open`, and keeps its last words while it leaves:
+
+```jsx
+<Alert open={error !== null} tone="error" style={{ marginTop: 12 }}>{error}</Alert>
+```
+
 ## Props that matter
 
 - `tone`, default `info`: `success`, `warning` or `error`. Each has its soft fill, text colour and icon.
@@ -30,8 +36,9 @@ A notice the person may hide gets a × through `onDismiss`:
 - Children: the body; paragraphs and links both fit.
 - `actions`: buttons under the body, small outline Buttons ("Try again", "Restore draft").
 - `onDismiss`: adds a "Dismiss" ×.
+- `open`: always render the alert and let `open` fold it. Its margin folds with it. Left out, the alert is there for as long as you render it.
 
-An `error` alert is announced at once (`role="alert"`), so mount it when the error happens; the other tones are polite status messages.
+An `error` alert is announced at once (`role="alert"`), so mount or open it when the error happens; the other tones are polite status messages.
 
 ## The consumer supplies
 

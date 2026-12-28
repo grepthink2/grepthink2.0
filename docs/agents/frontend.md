@@ -18,7 +18,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   with AvatarGroup, Card, StatCard, ProgressBar, Stepper, Tabs with TabPanel, SegmentedControl,
   Pagination with `usePagination`, Table with
   SortableHeader and `useTableSort`, Popover, Menu (with MenuGroup and a `trailing` slot on MenuItem),
-  Tooltip, Toast, Skeleton, Markdown, PersonLink with PersonHoverCard and OrderControls. Tabs switch
+  Tooltip, Toast, Skeleton, Markdown, PersonLink with PersonHoverCard, OrderControls, Fold with FoldList, and
+  SwapLabel with DrawnCheck. Tabs switch
   panels of different content, a SegmentedControl the view of the same content, and a FilterChip narrows
   a list. A table row that opens something carries a link or button in its first cell (Table's
   `rowHref` / `onRowClick`), never `<tr onClick>`. A status pill names its status
@@ -147,6 +148,17 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   - Popover, Modal and Drawer do this for their callers. Keep a dialog's `open` and its content apart: a dialog
     rendered as `{item && <Modal open …>}` goes in one frame, and one whose title comes from a cleared item goes
     blank as it leaves. `glideKey` (Modal, Popover) glides the height when the named content changes.
+  - Content that opens in the page is a `Fold`, and a list whose items come and go a `FoldList`. A gap goes inside the
+    fold, or it stays behind. Mount a FoldList when its data is there, and give a sort, a filter or a page as
+    its `resetKey`; its empty message is its `empty`, so the message and the last row never stand together.
+  - `Alert` and `InlineConfirm` fold with `open`: render them always, with `open={error !== null}`. FieldShell folds
+    its own error line. Without animations (the unit tests) all of them come and go in one commit, as before.
+  - A label that changes is a `SwapLabel`. A screen reader has the new one from the first frame.
+  - `useStagger(ref, ready)` plays a list's arrival. Call it where the skeleton is, above the list: a list ready on the
+    first render does not play. Its `arrivalKey` is the class of the rows on show, not of the selection. `useReorder(ref, { order, moved })` glides `[data-reorder-id]` elements; it reads the
+    old places while rendering the new `order`, so the order must be in the state of the component that calls it, or
+    above. Measure from a root whose top left corner stays put: one that shrinks from the top hides the move.
+  - `ToastStack` draws into `<body>`: look for a toast with `screen`, not in the render's container.
 - **The landing page asks where the reader is once,** in `useSectionScroll` (`features/landing/scroll/`). It
   says which section the reader is in, and keeps the reader's place when a change of layout moves that section.
   Take the current section from it, and add no second listener for it. The header, the

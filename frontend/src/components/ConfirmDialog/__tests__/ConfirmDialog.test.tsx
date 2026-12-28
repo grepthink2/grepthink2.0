@@ -1,10 +1,11 @@
 import { createRef, useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { cssRules } from '@/test/cssRules';
 import { deferred } from '@/test/deferred';
 import { Modal } from '@/components/Modal/Modal';
+import { stubMotion } from '@/test/motion';
 import { ConfirmDialog, InlineConfirm, type ConfirmDialogProps } from '../ConfirmDialog';
 
 const DEFAULT_ERROR = 'That didn’t work. Try again.';
@@ -351,5 +352,43 @@ describe('InlineConfirm', () => {
     render(<InlineConfirm message="Delete it?" />);
     expect(cssRules('.gt-inline-confirm__actions', 'max-width: 767px')[0].getPropertyValue('width')).toBe('100%');
     expect(cssRules('.gt-inline-confirm__actions .gt-button', 'max-width: 767px')[0].getPropertyValue('flex')).toBe('1 1 auto');
+  });
+
+  describe('with open', () => {
+    let motion: ReturnType<typeof stubMotion>;
+    beforeEach(() => {
+      motion = stubMotion();
+    });
+    afterEach(() => motion.restore());
+    const row = (open: boolean, message = 'Delete it?') => <InlineConfirm open={open} message={message} />;
+
+    it('there from the start, does not move', () => {
+      render(row(true));
+      expect(document.querySelector('[data-folding]')).toBeNull();
+      expect(screen.getByRole('group', { name: 'Delete it?' })).toBeInTheDocument();
+    });
+
+    it('folds in, with Cancel focused at once and nothing scrolled', () => {
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      const { rerender } = render(row(false));
+      expect(screen.queryByRole('group')).toBeNull();
+      rerender(row(true));
+      expect(document.querySelector('[data-folding]')).not.toBeNull();
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      focus.mockRestore();
+    });
+
+    it('leaves with its last words, and takes focus again if it opens meanwhile', async () => {
+      const { rerender } = render(row(true));
+      rerender(row(false, ''));
+      expect(screen.getByText('Delete it?').closest('[inert]')).not.toBeNull();
+      screen.getByRole('button', { name: 'Cancel', hidden: true }).blur();
+      rerender(row(true));
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+      rerender(row(false));
+      await motion.finish();
+      expect(screen.queryByText('Delete it?')).toBeNull();
+    });
   });
 });

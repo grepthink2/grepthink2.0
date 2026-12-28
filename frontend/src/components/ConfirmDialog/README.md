@@ -56,6 +56,7 @@ The row-level delete inside a dialog, never a dialog over a dialog: the row turn
 - `message` names the group. `confirmLabel` (default "Delete"), `busyLabel` (default "Deleting…"), `cancelLabel`.
 - `busy`: Delete shows `busyLabel` and keeps focus.
 - `autoFocus`, default `true`: Cancel takes focus when the row turns into the confirm. The preview turns it off so the card does not take focus.
+- `open`: always render the row and let `open` fold it in and out. Cancel takes focus each time it opens. Left out, the row is there for as long as you render it.
 - Esc cancels without closing the dialog around it.
 
 ## Themes

@@ -24,6 +24,8 @@ Inline in a table cell, beside its own number:
 - `decorative`: hidden from screen readers, for a bar whose number is printed beside it.
 - `meter`: a measurement (`role="meter"`) instead of progress toward done (`role="progressbar"`).
 
+The bar draws from 0 the first time it is on screen, and from the old value to the new when `value` changes. A screen reader has the new value at once.
+
 ## The consumer supplies
 
 - The value, and a `label` or the number beside it: a bar alone says nothing exact.

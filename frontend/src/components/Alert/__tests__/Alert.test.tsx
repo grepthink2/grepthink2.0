@@ -1,8 +1,9 @@
 import { createRef } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
 import { Button } from '@/components/Button/Button';
 import { Alert } from '../Alert';
 
@@ -83,5 +84,33 @@ describe('Alert', () => {
     const [phone] = cssRules('.gt-alert__dismiss', 'max-width: 767px');
     expect(phone.getPropertyValue('min-width')).toBe('44px');
     expect(phone.getPropertyValue('min-height')).toBe('44px');
+  });
+});
+
+describe('Alert, with open', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => motion.restore());
+  const alert = (error: string | null) => <Alert open={error !== null} tone="error">{error}</Alert>;
+
+  it('there from the start, does not move', () => {
+    render(alert('Not saved.'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Not saved.');
+    expect(document.querySelector('[data-folding]')).toBeNull();
+  });
+
+  it('folds in, announced from the first frame, and out with its last words', async () => {
+    const { rerender } = render(alert(null));
+    expect(document.querySelector('.gt-alert')).toBeNull();
+    rerender(alert('Not saved.'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Not saved.');
+    expect(document.querySelector('[data-folding]')).not.toBeNull();
+    await motion.finish();
+    rerender(alert(null));
+    expect(screen.getByText('Not saved.').closest('[inert]')).not.toBeNull();
+    await motion.finish();
+    expect(document.querySelector('.gt-alert')).toBeNull();
   });
 });

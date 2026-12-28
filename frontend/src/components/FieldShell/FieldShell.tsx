@@ -1,5 +1,7 @@
 import { useId, useState, type ReactNode, type Ref } from 'react';
 import { CircleAlert } from 'lucide-react';
+import { Fold } from '@/components/Fold/Fold';
+import { Layers } from '@/components/SwapLabel/layers';
 import './FieldShell.scss';
 
 /** What FieldShell hands its control through the render-prop children. */
@@ -63,7 +65,8 @@ function announcement(bucket: Bucket, remaining: number): string {
  * the label (or a visually hidden one), a quiet "(optional)", the control, then the error (which
  * replaces the help line) and the counter. The control gets its id, `aria-describedby` and
  * `aria-invalid` through the render-prop children. Errors are not live regions: a form moves focus to
- * its first invalid field on submit, and a save error is an Alert above the actions.
+ * its first invalid field on submit, and a save error is an Alert above the actions. The line folds in and out, and an
+ * error and a help line crossfade; what the control is described by and its `aria-invalid` change at once.
  *
  * Counter: "128 / 500" on screen, "128 of 500 characters" to a screen reader. Past the limit the text
  * is kept and the field flagged (`gt-field--over`, invalid), never cut: the form's validation blocks
@@ -82,8 +85,7 @@ export function FieldShell({
   const reactId = useId();
   const fieldId = id || reactId;
   const labelId = `${fieldId}-label`;
-  const errId = error ? `${fieldId}-err` : undefined;
-  const helpId = !error && helperText ? `${fieldId}-help` : undefined;
+  const lineId = error ? `${fieldId}-err` : helperText ? `${fieldId}-help` : undefined;
   const hasMax = max != null;
   const counted = hasMax && showCount;
   const countId = counted ? `${fieldId}-count` : undefined;
@@ -99,7 +101,7 @@ export function FieldShell({
   const ctx: FieldShellContext = {
     id: fieldId,
     labelId,
-    describedBy: [errId, helpId, countId].filter(Boolean).join(' ') || undefined,
+    describedBy: [lineId, countId].filter(Boolean).join(' ') || undefined,
     invalid: !!error || over,
   };
   const labelClass = hideLabel ? 'gt-visually-hidden' : 'gt-field__label';
@@ -122,15 +124,21 @@ export function FieldShell({
           : <label id={labelId} className={labelClass} htmlFor={fieldId}>{labelText}</label>
       ) : null}
       {typeof children === 'function' ? children(ctx) : children}
-      {(errId || helpId || counted) && (
+      <Fold open={!!lineId || counted} className="gt-field__fold">
         <div className="gt-field__footer">
-          {errId && (
-            <p className="gt-field__error" id={errId}>
-              <CircleAlert size={13} strokeWidth={2.2} aria-hidden="true" />
-              {error}
-            </p>
-          )}
-          {helpId && <p className="gt-field__help" id={helpId}>{helperText}</p>}
+          {/* Its own fold for a line that joins a counter. Without one, the footer is what folds. */}
+          <Fold open={!!lineId} className="gt-field__line">
+            <div className="gt-field__swap">
+              <Layers as="div" name={error ? 'error' : 'help'} id={lineId}>
+                {error ? (
+                  <p className="gt-field__error">
+                    <CircleAlert size={13} strokeWidth={2.2} aria-hidden="true" />
+                    {error}
+                  </p>
+                ) : <p className="gt-field__help">{helperText}</p>}
+              </Layers>
+            </div>
+          </Fold>
           {counted && (
             <span className={['gt-field__count', over ? 'gt-field__count--over' : ''].filter(Boolean).join(' ')} id={countId}>
               <span aria-hidden="true">{n} / {max}</span>
@@ -138,7 +146,7 @@ export function FieldShell({
             </span>
           )}
         </div>
-      )}
+      </Fold>
       {hasMax && <span className="gt-visually-hidden" aria-live="polite">{spoken.text}</span>}
     </div>
   );
