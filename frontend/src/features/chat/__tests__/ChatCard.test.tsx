@@ -503,6 +503,24 @@ describe.each([
     expect(within(dialog).getByRole('group', QUESTION)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Done' })).toBeEnabled();
   });
+
+  it('folds the question into the button’s place, and Cancel gives the focus back at once', async () => {
+    const motion = stubMotion();
+    try {
+      const { user, dialog } = await manage(connection);
+      await user.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
+      const question = within(dialog).getByRole('group', QUESTION);
+      expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+      await user.keyboard('{Escape}');
+      expect(question.closest('[inert]')).not.toBeNull();
+      const button = within(dialog).getAllByRole('button', { name: 'Disconnect' }).find((b) => !question.contains(b));
+      expect(button).toHaveFocus();
+      await motion.finish();
+      expect(question).not.toBeInTheDocument();
+    } finally {
+      motion.restore();
+    }
+  });
 });
 
 describe('ChatCard — another team', () => {

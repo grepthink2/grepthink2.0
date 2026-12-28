@@ -130,11 +130,12 @@
     gap: var(--gt-space-sm);
   }
 
+  // The gap under it folds with it.
+  &__disconnect-error {
+    margin-bottom: var(--gt-space-sm);
+  }
+
   &__disconnect {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--gt-space-sm);
     width: 100%;
     padding-top: var(--gt-space-md);
     border-top: 1px solid var(--gt-border);
