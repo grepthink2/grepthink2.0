@@ -5,91 +5,29 @@
   background: $assign-card-bg;
   border: 1px solid $assign-card-border;
   border-radius: $border-radius-md;
-  overflow: hidden;
 
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-family: $primary-font;
-    font-size: $font-size-sm;
-  }
-
-  // ── Header ──────────────────────────────────────────────────────
-  &__th {
-    padding: $spacing-sm $spacing-md;
-    background: $assign-surface-bg;
-    border-bottom: 1px solid $assign-card-border;
-    color: $assign-muted-text;
+  // ── Columns ─────────────────────────────────────────────────────
+  .staffing-table__name {
+    min-width: 180px;
+    font-size: $font-size-base;
     font-weight: $font-weight-semibold;
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    white-space: nowrap;
-    user-select: none;
-
-    &--left   { text-align: left; }
-    &--center { text-align: center; }
-    &--right  { text-align: right; }
-
-    &--sortable {
-      cursor: pointer;
-      // A step off the header's --gt-surface-muted: darker in light, lighter in dark.
-      &:hover { background: var(--gt-fill-quiet); }
-    }
-
-    &--sorted {
-      color: var(--gt-primary-text);
-    }
   }
 
-  &__th-inner {
+  thead .staffing-table__name { font-size: 0.8125rem; font-weight: $font-weight-medium; }
+
+  .staffing-table__center { text-align: center; }
+
+  .staffing-table__metric {
+    font-size: $font-size-base;
+    font-variant-numeric: tabular-nums;
+  }
+
+  thead .staffing-table__metric { font-size: 0.8125rem; }
+
+  &__label {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-  }
-
-  &__th-icon {
-    display: flex;
-    align-items: center;
-    opacity: 0.7;
-  }
-
-  &__sort-icon {
-    flex-shrink: 0;
-    &--idle   { color: $assign-subtle-text; }
-    &--active { color: var(--gt-primary-text); }
-  }
-
-  // ── Rows ────────────────────────────────────────────────────────
-  &__row {
-    border-bottom: 1px solid $assign-muted-border;
-    @include gt-transition(background);
-
-    &:last-child { border-bottom: none; }
-    &:hover { background: $assign-surface-bg; }
-  }
-
-  &__td {
-    padding: $spacing-md;
-    color: var(--gt-text-primary);
-    vertical-align: middle;
-
-    &--name {
-      font-weight: $font-weight-semibold;
-      font-size: $font-size-base;
-      min-width: 180px;
-    }
-
-    &--seats { text-align: center; }
-    &--center { text-align: center; }
-    &--right  { text-align: right; }
-
-    &--metric {
-      font-variant-numeric: tabular-nums;
-      color: var(--gt-text-primary);
-      font-size: $font-size-base;
-      font-weight: $font-weight-medium;
-    }
   }
 
   // ── Seat stepper ────────────────────────────────────────────────

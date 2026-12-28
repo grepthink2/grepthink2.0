@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { type RefObject } from 'react';
+import { FieldShell } from '@/components/FieldShell/FieldShell';
 
 interface ProjectHeaderProps {
   projectTitle: string;
   onTitleChange: (value: string) => void;
   titleError: string | null;
+  titleRef: RefObject<HTMLInputElement | null>;
   isPreview: boolean;
   onTogglePreview: () => void;
 }
@@ -12,6 +14,7 @@ const ProjectHeader: React.FC<ProjectHeaderProps> = ({
   projectTitle,
   onTitleChange,
   titleError,
+  titleRef,
   isPreview,
   onTogglePreview,
 }) => {
@@ -26,20 +29,21 @@ const ProjectHeader: React.FC<ProjectHeaderProps> = ({
             </p>
           </div>
         ) : (
-          <>
-            <input
-              type="text"
-              className="create-project__title-input"
-              value={projectTitle}
-              onChange={(e) => onTitleChange(e.target.value)}
-              placeholder="Your Project Title Here"
-            />
-            {titleError && (
-              <div className="create-project__field-error" role="alert">
-                {titleError}
-              </div>
+          <FieldShell label="Project title" hideLabel error={titleError}>
+            {({ id, describedBy, invalid }) => (
+              <input
+                ref={titleRef}
+                id={id}
+                type="text"
+                className="create-project__title-input"
+                value={projectTitle}
+                onChange={(e) => onTitleChange(e.target.value)}
+                placeholder="Your Project Title Here"
+                aria-describedby={describedBy}
+                aria-invalid={invalid || undefined}
+              />
             )}
-          </>
+          </FieldShell>
         )}
       </div>
       <div className="create-project__preview-toggle">

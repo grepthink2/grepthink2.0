@@ -41,7 +41,7 @@ function rowNames(): string[] {
   return screen
     .getAllByRole('row')
     .slice(1)
-    .map((row) => row.querySelector('td')?.textContent ?? '');
+    .map((row) => row.querySelector('th')?.textContent ?? '');
 }
 
 describe('StaffingTable', () => {
@@ -55,10 +55,10 @@ describe('StaffingTable', () => {
     const user = userEvent.setup();
     renderTable();
 
-    await user.click(screen.getByRole('columnheader', { name: /Sum/ }));
+    await user.click(screen.getByRole('button', { name: 'Sum' }));
     expect(rowNames()).toEqual(['Comet', 'Atlas', 'Beacon']);
 
-    await user.click(screen.getByRole('columnheader', { name: /Sum/ }));
+    await user.click(screen.getByRole('button', { name: 'Sum' }));
     expect(rowNames()).toEqual(['Beacon', 'Atlas', 'Comet']);
   });
 
@@ -66,7 +66,7 @@ describe('StaffingTable', () => {
     const user = userEvent.setup();
     renderTable();
 
-    await user.click(screen.getByRole('columnheader', { name: /Breadth/ }));
+    await user.click(screen.getByRole('button', { name: 'Breadth' }));
 
     expect(rowNames()).toEqual(['Comet', 'Atlas', 'Beacon']);
   });

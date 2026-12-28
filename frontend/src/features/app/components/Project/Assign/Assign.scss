@@ -65,28 +65,21 @@
   }
 }
 
-.assign-page__error {
-  color: var(--gt-error-text);
-  margin: 0;
-  font-size: $font-size-sm;
-}
-
-.assign-page__save-message {
-  color: var(--gt-primary-text);
-  margin: 0;
-  font-size: $font-size-sm;
-  font-weight: $font-weight-medium;
-}
-
-.assign-page__draft-hint {
-  color: var(--gt-text-tertiary);
-  margin: 0;
-  font-size: $font-size-sm;
+.assign-page__message {
+  margin-top: $spacing-md;
 }
 
 .assign-page__columns {
+  position: relative; // holds the students on their way back to their rows
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: $spacing-lg;
   align-items: flex-start;
+}
+
+// Marks where a dragged card was let go, for the moment its move is measured.
+.assign-page__drop-point {
+  position: fixed;
+  width: 0;
+  height: 0;
 }
