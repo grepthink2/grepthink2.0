@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { assignmentStatus, formatDeadline, pickerTextToIso } from '@/lib/dateUtils';
 import { api } from '@/lib/api';
@@ -6,6 +6,7 @@ import type { ApiAssignment } from '@/lib/api';
 import AddAssignmentButton from '@features/app/components/Modules/AddAssignmentButton';
 import AssignmentList, { type Assignment } from '@features/app/components/Modules/AssignmentList';
 import { tsrStatsOf } from '@features/app/components/Modules/submissionStats';
+import { useStagger } from '@/components/hooks/useStagger';
 import { TableSkeleton } from '@/components/Skeleton/TableSkeleton';
 import AssignmentTurnInRate from '@/features/app/components/Stats/AssignmentTurnInRate';
 import { lazyModal } from '@/lib/lazyModal';
@@ -61,41 +62,66 @@ async function loadAssignments(
   }
 }
 
-/** The class's assignments with their turn-in rates, where they are created and edited: Modules' first tab. Key it by class. */
-export function ModulesAssignments({ classId, onChanged }: {
+/**
+ * The class's assignments with their turn-in rates, where they are created and edited: Modules' first tab. Key it by
+ * class. It stays mounted behind the other tab, and reads the list again each time it is shown and after each change,
+ * with the rows on screen meanwhile. A dialog closes once its change is saved, so the list is seen to change.
+ */
+export function ModulesAssignments({ classId, active, onChanged }: {
   classId: string;
+  /** Its tab is the one shown. */
+  active: boolean;
   /** An assignment was created, saved or deleted. */
   onChanged: () => void;
 }) {
   const navigate = useNavigate();
   const { turnInRate, refetch: refetchTurnInStats } = useClassTurnInStats(classId);
-  const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [loading, setLoading] = useState(true);
+  /** The last list read, and the assignment whose edit it was read after. null until the first one is in. */
+  const [list, setList] = useState<{ assignments: Assignment[]; moved: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
+  // The browser's Back can leave the tab with a dialog open.
+  if (!active && (createModalOpen || editingAssignment)) {
+    setCreateModalOpen(false);
+    setEditingAssignment(null);
+  }
 
-  useEffect(() => {
-    let ignore = false;
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  useStagger(bodyRef, list !== null && error === null);
+
+  // Only the last reading asked for counts.
+  const reading = useRef(0);
+  const read = useCallback((moved: string | null) => {
+    reading.current += 1;
+    const own = reading.current;
     void loadAssignments(classId).then((result) => {
-      if (ignore) return;
-      if ('error' in result) setError(result.error);
-      else setAssignments(result.assignments);
-      setLoading(false);
+      if (own !== reading.current) return;
+      if ('error' in result) {
+        setError(result.error);
+        return;
+      }
+      setError(null);
+      setList({ assignments: result.assignments, moved });
     });
-    return () => {
-      ignore = true;
-    };
   }, [classId]);
 
-  // Reload after a change, with the skeleton up until the list is back.
-  const reloadAssignments = async () => {
-    setLoading(true);
-    setError(null);
-    const result = await loadAssignments(classId);
-    if ('error' in result) setError(result.error);
-    else setAssignments(result.assignments);
-    setLoading(false);
+  // The turn-in rates read themselves the first time.
+  const shownBefore = useRef(false);
+  useEffect(() => {
+    if (!active) return;
+    read(null);
+    if (shownBefore.current) void refetchTurnInStats();
+    shownBefore.current = true;
+  }, [active, read, refetchTurnInStats]);
+  useEffect(() => () => {
+    reading.current += 1;
+  }, []);
+
+  const changed = (moved: string | null = null) => {
+    onChanged();
+    read(moved);
+    void refetchTurnInStats();
   };
 
   const handleCreateAssignment = async (data: {
@@ -119,9 +145,7 @@ export function ModulesAssignments({ classId, onChanged }: {
       status: data.status === 'published' ? 'publish' : 'draft',
       assignment_type,
     });
-    onChanged();
-    await reloadAssignments();
-    await refetchTurnInStats();
+    changed();
   };
 
   const handleSaveAssignment = async (
@@ -149,17 +173,13 @@ export function ModulesAssignments({ classId, onChanged }: {
           ? { accept_until: acceptUntilIso }
           : {}),
     });
-    onChanged();
-    await reloadAssignments();
-    await refetchTurnInStats();
+    changed(id);
   };
 
   const handleDeleteAssignment = async (id: string) => {
     await api.deleteAssignment(id);
-    onChanged();
-    await reloadAssignments();
-    await refetchTurnInStats();
     setEditingAssignment(null);
+    changed();
   };
 
   return (
@@ -168,7 +188,9 @@ export function ModulesAssignments({ classId, onChanged }: {
         {/* ── Left ── */}
         <div className="modules__main">
           <AddAssignmentButton onClick={() => setCreateModalOpen(true)} />
-          {loading ? (
+          {error ? (
+            <p className="modules__error">{error}</p>
+          ) : !list ? (
             <TableSkeleton
               block="assignment-list"
               title="Assignment Count"
@@ -176,11 +198,11 @@ export function ModulesAssignments({ classId, onChanged }: {
               rows={6}
               cellWidths={['70%', '80px', '60%', '64px', '56px']}
             />
-          ) : error ? (
-            <p className="modules__error">{error}</p>
           ) : (
             <AssignmentList
-              assignments={assignments}
+              assignments={list.assignments}
+              moved={list.moved}
+              bodyRef={bodyRef}
               onEdit={setEditingAssignment}
               onViewTsr={(assignment) => {
                 if (assignment.assignmentType === 'interest_form' || !assignment.hasTsrResponses) {

@@ -258,6 +258,8 @@ describe('AssignmentDetail', () => {
     vi.mocked(api.getAssignment).mockRejectedValue(new ApiError(status, 'nope', `Request failed with status ${status}`));
     renderAt('/app/assignments/a-tsr');
     expect(await screen.findByRole('heading', { level: 1, name: 'This assignment is not here' })).toBeInTheDocument();
+    // The second render is the same visit to the test's router, so the slug has crossed already.
+    if (status === 404) expect(document.querySelector('.assignment-detail--missing > .gt-slug')).toHaveAttribute('aria-hidden', 'true');
     expect(
       screen.getByText('It may have been deleted or not published yet, or it is in a class you are not in.'),
     ).toBeInTheDocument();

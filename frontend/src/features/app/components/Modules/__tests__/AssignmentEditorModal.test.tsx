@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubMotion } from '@/test/motion';
 import AssignmentEditorModal from '../AssignmentEditorModal';
 import type { Assignment } from '../AssignmentList';
 
@@ -68,9 +69,8 @@ describe('AssignmentEditorModal — after the deadline', () => {
     expect(screen.getByText(/the deadline has passed/i)).toBeInTheDocument();
     expect(screen.getByLabelText('Due Date & Time')).toBeDisabled();
     // The backend refuses an unpublish after the deadline, so Draft is not offered.
-    expect(screen.getByRole('button', { name: /^Draft/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^Draft/ })).toHaveAttribute(
-      'title',
+    expect(screen.getByRole('radio', { name: 'Draft' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Draft' })).toHaveAccessibleDescription(
       'A closed assignment can no longer be unpublished; delete it instead',
     );
     // No window is saved yet, so there is nothing to remove.
@@ -131,7 +131,7 @@ describe('AssignmentEditorModal — after the deadline', () => {
 
     expect(screen.queryByText(/the deadline has passed/i)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Due Date & Time')).toBeEnabled();
-    expect(screen.getByRole('button', { name: /^Draft/ })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: 'Draft' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Remove late window' })).not.toBeInTheDocument();
   });
 
@@ -180,5 +180,103 @@ describe('AssignmentEditorModal — after the deadline', () => {
     render(<AssignmentEditorModal assignment={PAST} onClose={() => {}} />);
     expect(screen.queryByText(/the deadline has passed/i)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Due Date & Time')).toBeEnabled();
+  });
+});
+
+describe('AssignmentEditorModal — what moves', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => {
+    motion.restore();
+    vi.useRealTimers();
+  });
+  const drawer = () => screen.queryByRole('dialog', { hidden: true });
+
+  it('goes on naming a deleted assignment until it has left', async () => {
+    const editor = (assignment: Assignment | null) => (
+      <AssignmentEditorModal assignment={assignment} onClose={() => {}} onDelete={() => {}} />
+    );
+    const { rerender } = render(editor(TSR_1));
+    rerender(editor(null));
+    expect(drawer()).toHaveAttribute('inert');
+    expect(drawer()).toHaveTextContent('Update the details for Team Status Report 1');
+    expect(screen.getByLabelText('Assignment Name')).toHaveValue('Team Status Report 1');
+    await motion.finish();
+    expect(drawer()).not.toBeInTheDocument();
+  });
+
+  it('opens the late window when the deadline passes, and leaves focus in the field being typed in', async () => {
+    vi.useFakeTimers({ now: new Date('2026-10-13T06:59:45Z'), shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<AssignmentEditorModal assignment={{ ...TSR_1, dueAt: '2026-10-13T07:00:00+00:00' }} onClose={() => {}} />);
+    await user.type(screen.getByLabelText('Assignment Name'), ' b');
+    expect(screen.queryByText(/the deadline has passed/i)).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(screen.getByText(/the deadline has passed/i).closest('.gt-fold')).toHaveAttribute('data-folding');
+    expect(screen.getByLabelText('Assignment Name')).toHaveFocus();
+    expect(screen.getByLabelText('Assignment Name')).toHaveValue('Team Status Report 1 b');
+  });
+
+  it('moves focus to the date before "Remove late window" goes', async () => {
+    vi.useFakeTimers({ now: new Date('2026-10-20T12:00:00Z'), shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(
+      <AssignmentEditorModal
+        assignment={{ ...TSR_1, dueAt: '2026-10-13T07:00:00+00:00', acceptUntil: '2026-10-22T06:59:00+00:00' }}
+        onClose={() => {}}
+      />,
+    );
+    const remove = screen.getByRole('button', { name: 'Remove late window' });
+    await user.click(remove);
+    expect(screen.getByLabelText('Accept late submissions until')).toHaveFocus();
+    expect(remove.closest('[inert]')).not.toBeNull();
+    await motion.finish();
+    expect(remove).not.toBeInTheDocument();
+  });
+
+  it('asks before a delete with focus on the way out, and gives it back; Esc closes the question alone', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<AssignmentEditorModal assignment={TSR_1} onClose={onClose} onDelete={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('button', { name: 'Keep it' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('closes an open calendar first on Esc, then the drawer', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<AssignmentEditorModal assignment={TSR_1} onClose={onClose} />);
+    await user.click(screen.getByLabelText('Open Date & Time'));
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Open Date & Time')).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('shows why a delete failed, brings it into view and gives focus back', async () => {
+    const user = userEvent.setup();
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    render(
+      <AssignmentEditorModal assignment={TSR_1} onClose={() => {}} onDelete={() => Promise.reject(new Error('No answer'))} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No answer');
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus();
+    await motion.finish();
+    expect(scrolled.mock.contexts).toContain(screen.getByRole('alert'));
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   });
 });

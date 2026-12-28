@@ -86,6 +86,9 @@ function Modules() {
   const navigate = useNavigate();
   const tab: ModulesTab = assignmentId || params.get('tab') === 'teams' ? 'teams' : 'assignments';
 
+  // Once opened for a class, the list stays too, so its rows are there when the reader comes back to it.
+  const [listOf, setListOf] = useState<string | undefined>(undefined);
+  if (tab === 'assignments' && listOf !== classId) setListOf(classId);
   // Once opened for a class, the viewer stays: what it read and what was chosen in it are kept.
   const [viewerOf, setViewerOf] = useState<string | undefined>(undefined);
   if (tab === 'teams' && viewerOf !== classId) setViewerOf(classId);
@@ -125,8 +128,10 @@ function Modules() {
           navigate(next === 'teams' ? tsrAddress(TSR_PATHS, '', team) : ASSIGNMENTS);
         }}
       />
-      <TabPanel idBase="modules" value="assignments" active={tab === 'assignments'} focusable={false}>
-        <ModulesAssignments key={classId} classId={classId} onChanged={forgetViewer} />
+      <TabPanel idBase="modules" value="assignments" active={tab === 'assignments'} keepMounted focusable={false}>
+        {(tab === 'assignments' || listOf === classId) && (
+          <ModulesAssignments key={classId} classId={classId} active={tab === 'assignments'} onChanged={forgetViewer} />
+        )}
       </TabPanel>
       <TabPanel idBase="modules" value="teams" active={tab === 'teams'} keepMounted focusable={false}>
         {(tab === 'teams' || viewerOf === classId) && (

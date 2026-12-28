@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
 import AssignmentList, { type Assignment } from '../AssignmentList';
 import type { TsrStats } from '../submissionStats';
 
@@ -125,7 +126,7 @@ describe('AssignmentList TSR submissions', () => {
     const cell = cellOf('Feedback');
     expect(cell).toHaveTextContent('3/10');
     expect(cell).toHaveTextContent('(30%)');
-    expect(cell.querySelector<HTMLElement>('.submissions__bar-fill')?.style.width).toBe('30%');
+    expect(cell.querySelector<HTMLElement>('.gt-progress__fill')?.style.width).toBe('30%');
     expect(cell.querySelector('.tsr-submissions')).toBeNull();
   });
 
@@ -165,5 +166,73 @@ describe('AssignmentList opening a row', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Feedback 1' }));
     expect(onViewFeedback).toHaveBeenCalledWith(feedback);
+  });
+});
+
+describe('AssignmentList, what moves', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  afterEach(() => motion.restore());
+  const list = (...rows: Assignment[]) => <AssignmentList assignments={rows} />;
+  const one = row({ title: 'TSR 1' });
+  const two = row({ title: 'TSR 2' });
+  const three = row({ title: 'TSR 3' });
+  const titles = () => Array.from(document.querySelectorAll('.assignment-list__td-title'), (cell) => cell.textContent);
+  const rowOf = (title: string) => screen.getByText(title).closest('tr');
+
+  it('keeps a deleted row in its place, inert, until it has faded', async () => {
+    motion = stubMotion();
+    const { rerender } = render(list(one, two, three));
+    rerender(list(one, three));
+    expect(titles()).toEqual(['TSR 1', 'TSR 2', 'TSR 3']);
+    expect(rowOf('TSR 2')).toHaveAttribute('inert');
+    expect(document.querySelector('.assignment-list__count-badge')).toHaveTextContent('2');
+    await motion.finish();
+    expect(titles()).toEqual(['TSR 1', 'TSR 3']);
+  });
+
+  it('fades in a new row only, and once', () => {
+    motion = stubMotion();
+    const { rerender } = render(list(one, three));
+    expect(rowOf('TSR 1')).not.toHaveClass('assignment-list__row--added');
+    rerender(list(one, two, three));
+    expect(titles()).toEqual(['TSR 1', 'TSR 2', 'TSR 3']);
+    expect(rowOf('TSR 2')).toHaveClass('assignment-list__row--added');
+    expect(rowOf('TSR 3')).not.toHaveClass('assignment-list__row--added');
+    // jsdom has no AnimationEvent, so React listens for the prefixed name.
+    fireEvent(rowOf('TSR 2') as HTMLElement, new Event('webkitAnimationEnd', { bubbles: true }));
+    expect(rowOf('TSR 2')).not.toHaveClass('assignment-list__row--added');
+  });
+
+  it('draws each bar once its row is in, and again only for a new value of its own', async () => {
+    motion = stubMotion();
+    const feedback = (submitted: number) => row({ title: 'Feedback', assignmentType: 'feedback', submitted, total: 10 });
+    const tsr = row({ title: 'TSR 5', tsrStats: stats(22, 11, 10, 103, 88) });
+    const { rerender } = render(list(feedback(3), tsr));
+    const fill = cellOf('Feedback').querySelector('.gt-progress__fill') as HTMLElement;
+    const bar = cellOf('TSR 5').querySelector('.tsr-submissions__bar') as HTMLElement;
+    expect(bar.style.clipPath).toMatch(/100%/);
+    expect(motion.played).toHaveLength(0);
+
+    await motion.finish();
+    expect(bar.style.clipPath).toBe('');
+    const draws = () => motion.played.map(({ el, frames }) => [el, frames[0], frames[1]]);
+    expect(draws()).toEqual(expect.arrayContaining([
+      [fill, { width: '0%' }, { width: '30%' }],
+      [bar, { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }],
+    ]));
+    expect(motion.played).toHaveLength(2);
+
+    rerender(list(feedback(3), tsr));
+    expect(motion.played).toHaveLength(2);
+    rerender(list(feedback(5), tsr));
+    expect(draws()[2]).toEqual([fill, { width: '30%' }, { width: '50%' }]);
+    expect(motion.played).toHaveLength(3);
+  });
+
+  it('has the bars there from the start under reduced motion', () => {
+    motion = stubMotion({ reduced: true });
+    render(list(row({ title: 'TSR 5', tsrStats: stats(22, 11, 10, 103, 88) })));
+    expect((cellOf('TSR 5').querySelector('.tsr-submissions__bar') as HTMLElement).style.clipPath).toBe('');
+    expect(motion.played).toHaveLength(0);
   });
 });

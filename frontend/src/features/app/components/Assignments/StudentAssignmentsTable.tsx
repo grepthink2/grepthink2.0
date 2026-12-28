@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type RefObject } from 'react';
 import { format, parseISO } from 'date-fns';
 import { Badge } from '@/components/Badge/Badge';
 import { SortableHeader } from '@/components/Table/SortableHeader';
@@ -46,6 +46,8 @@ export interface StudentAssignment {
 
 interface StudentAssignmentsTableProps {
   assignments: StudentAssignment[];
+  /** The table's body, for the arrival of its rows. */
+  bodyRef?: RefObject<HTMLTableSectionElement | null>;
   onStart?: (assignment: StudentAssignment) => void;
   onEditSubmission?: (assignment: StudentAssignment) => void;
 }
@@ -104,6 +106,7 @@ const SORT_ACCESSORS: SortAccessors<StudentAssignment, AssignmentSortKey> = {
 
 const StudentAssignmentsTable: React.FC<StudentAssignmentsTableProps> = ({
   assignments,
+  bodyRef,
   onStart,
   onEditSubmission,
 }) => {
@@ -140,7 +143,7 @@ const StudentAssignmentsTable: React.FC<StudentAssignmentsTableProps> = ({
                 <th>Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody ref={bodyRef}>
               {sortedAssignments.map((assignment) => (
                 // A row that opens its form carries a button in its first cell; the row itself only
                 // shows hover. On phones that button stretches over the card.
