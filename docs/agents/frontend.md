@@ -381,6 +381,33 @@ team" and TA Review both render `TsrViewer`, and `useTsrAddress` keeps the team 
   fade in together and do not draw. A TSR closed from its stuck header scrolls to its own top in the same frame, so the
   header stays under the pointer while the body folds.
 
+## Help Center
+
+`features/help/` is `/app/help-center/:guideId?`: short guides for the reader's role in the selected class, each step one
+sentence and one picture ([the spec](../superpowers/specs/2026-12-28-help-center-design.md)). Its content is code, in the
+page's lazy chunk.
+
+- **When a page a guide shows changes, look at the Help Center.** A step's picture is a **scene**: a piece of that page
+  drawn again from the kit with invented data, not a screenshot. Search `content/guides/` for the file you changed (a
+  scene's `from`), and open those guides at `/app/help-center/<guide id>`, signed in as
+  their role.
+- **The scene test** (`content/__tests__/content.test.tsx`) fails when a word in a scene's `says` is no longer in its
+  `from` file: correct the scene and the step's sentence, not only `says`. It cannot see a control that moved, or a word
+  that is still in the file and no longer shown.
+- **A guide is one file,** `content/guides/<id>.tsx`, which exports `guide` and `scenes`. To add one:
+  1. Its id is in `content/sets.ts`, under one role. An id there with no file yet is not listed on the page. A task that
+     two roles do has an id, and a guide, for each.
+  2. Write two to four steps, each one sentence of at most 14 words with the control's name in bold, as the screen names
+     it. The title is at most four words. Open the real page while you write.
+  3. Draw a scene for each step from the kit, the parts in `content/parts/` and the people in `content/sample.ts`, with
+     `data-spot` on the one control the step is about. The rules are in
+     [SCENES.md](../superpowers/handoffs/2026-12-28-help-center/design-answer/SCENES.md).
+  4. An icon that `guideIcons.ts` does not list goes there.
+  5. Look at every step at desktop width and at 375px, light and dark: one ring, on the right control, with a tag that
+     covers no words.
+- **"Take me there"** opens a page by its address, or Join Class and Create Class through `lib/openClassDialogs.ts`, which
+  have none. The shell closes its dialogs when the path changes, so ask for one only once the new address is in place.
+
 ## Tests
 
 - Vitest runs in its `vmThreads` pool (`vite.config.ts`): one jsdom per worker, a fresh `window`

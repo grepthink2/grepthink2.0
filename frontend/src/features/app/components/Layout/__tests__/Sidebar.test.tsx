@@ -218,6 +218,17 @@ describe('Sidebar', () => {
   });
 });
 
+describe('the Help Center item', () => {
+  it('opens the page in the app, not Contact in a new tab', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderAt('/app/home');
+    fireEvent.click(screen.getByRole('button', { name: 'Help Center' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/help-center');
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+});
+
 describe('the Tasks - External link', () => {
   const JOB_BOARD = 'https://job191.yeterly.ai/';
   const tasksLink = () => screen.queryByRole('link', { name: /Tasks - External/ });

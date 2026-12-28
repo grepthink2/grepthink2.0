@@ -36,7 +36,8 @@ export const scenes: Record<string, DrawnScene> = {
     anchor: 'bottom',
     draw: () => (
       <Modal {...dialog} variant="message" title="Join Class" subtitle={SUBTITLE} width={520}>
-        <div data-spot="" style={{ padding: '12px 0 16px' }}>
+        {/* As wide as the eight boxes (44px, 8px between them), so that the ring closes on the last one. */}
+        <div data-spot="" style={{ maxWidth: 408, margin: '0 auto', padding: '12px 0 16px' }}>
           {/* The app's boxes have no visible label. */}
           <CodeInput
             label={<span className="gt-visually-hidden">Class code</span>}
