@@ -1,4 +1,6 @@
-import type { HTMLAttributes, Ref } from 'react';
+import { useImperativeHandle, useRef, type HTMLAttributes, type Ref } from 'react';
+import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
+import { useHeld, usePresence } from '@/components/hooks/usePresence';
 import '@/components/CountBadge/CountBadge.scss';
 
 export interface UnreadBadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
@@ -20,15 +22,31 @@ export interface UnreadBadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, 
  * hides this text: put the count in the name ("Notifications, 8 unread"). Its styles are the shared
  * count block in components/CountBadge.
  *
+ * It fades in from none and out to none, holding the last count, and a changed number swaps.
+ *
  * Native props and `ref` reach the span.
  */
 export function UnreadBadge({ count, max = 99, label, dot = false, className = '', ref, ...rest }: UnreadBadgeProps) {
-  if (!(count > 0)) return null;
-  const shown = count > max ? `${max}+` : count;
+  const badgeRef = useRef<HTMLSpanElement>(null);
+  const { mounted, leaving, opened } = usePresence(count > 0, badgeRef);
+  const held = useHeld(count > 0 ? { count, label } : null);
+  useImperativeHandle(ref, () => badgeRef.current as HTMLSpanElement);
+  if (!mounted || !held) return null;
+  const shown = held.count > max ? `${max}+` : `${held.count}`;
   return (
-    <span {...rest} ref={ref} className={['gt-unread', dot ? 'gt-unread--dot' : '', className].filter(Boolean).join(' ')}>
-      {!dot && <span aria-hidden="true">{shown}</span>}
-      <span className="gt-visually-hidden">{label || `${count} unread`}</span>
+    <span
+      {...rest}
+      ref={badgeRef}
+      aria-hidden={leaving || rest['aria-hidden']}
+      className={[
+        'gt-unread',
+        dot ? 'gt-unread--dot' : '',
+        leaving ? 'gt-unread--leaving' : opened ? 'gt-unread--arriving' : '',
+        className,
+      ].filter(Boolean).join(' ')}
+    >
+      {!dot && <span className="gt-unread__number" aria-hidden="true"><SwapLabel name={shown}>{shown}</SwapLabel></span>}
+      <span className="gt-visually-hidden">{held.label || `${held.count} unread`}</span>
     </span>
   );
 }

@@ -2,6 +2,8 @@
 // CountBadge · UnreadBadge block, which the design writes as one. UnreadBadge imports this
 // stylesheet for its half of the shared block.
 
+@use '@styles/motion' as *;
+
 /* ── CountBadge (neutral: tab counts, list totals) · UnreadBadge (red: unread only) ── */
 .gt-count, .gt-unread {
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box;
@@ -12,3 +14,6 @@
 .gt-count { background: var(--gt-fill-quiet); color: var(--gt-text-secondary); font-weight: var(--gt-weight-semibold); }
 .gt-unread { padding: 0 6px; background: var(--gt-error); color: var(--gt-on-fill); font-weight: var(--gt-weight-bold); }
 .gt-unread--dot { width: 8px; min-width: 8px; height: 8px; padding: 0; }
+.gt-unread__number { display: inline-flex; }
+.gt-unread--arriving { @include gt-fade; }
+.gt-unread--leaving { @include gt-fade-leave; }

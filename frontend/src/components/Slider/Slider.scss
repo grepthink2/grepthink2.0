@@ -1,5 +1,5 @@
 // Slider — ported from design/components/primitives/primitives.css so the two stay diffable: the
-// Slider block, then its lines from the file's phone and reduced-motion blocks. The exact-value input
+// Slider block, then its lines from the file's phone block. The exact-value input
 // wears Input's classes (gt-input gt-input--compact) from components/Input/Input.scss, which the
 // component imports; its 44px on phones comes from there. The range's own box drops index.css's focus
 // ring but keeps the rule's transparent outline, so forced-colours mode, which drops shadows, still
@@ -21,14 +21,12 @@
   -webkit-appearance: none; appearance: none; box-sizing: border-box; width: 20px; height: 20px; margin-top: 2px;
   border: 2px solid var(--gt-surface); border-radius: 50%; background: var(--gt-slider-accent, var(--gt-primary));
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); /* theme-constant: the thumb's black drop shadow, the same in both themes */
-  cursor: grab; transition: transform var(--gt-transition-fast);
+  cursor: grab;
 }
-.gt-slider__input::-moz-range-thumb { box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--gt-surface); border-radius: 50%; background: var(--gt-slider-accent, var(--gt-primary)); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); cursor: grab; transition: transform var(--gt-transition-fast); } /* theme-constant: the thumb's black drop shadow, the same in both themes */
+.gt-slider__input::-moz-range-thumb { box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--gt-surface); border-radius: 50%; background: var(--gt-slider-accent, var(--gt-primary)); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); cursor: grab; } /* theme-constant: the thumb's black drop shadow, the same in both themes */
 .gt-field--error .gt-slider__fill { background: var(--gt-error); }
 .gt-field--error .gt-slider__input::-webkit-slider-thumb { background: var(--gt-error); }
 .gt-field--error .gt-slider__input::-moz-range-thumb { background: var(--gt-error); }
-.gt-slider__input:hover:not(:disabled)::-webkit-slider-thumb { transform: scale(1.1); }
-.gt-slider__input:hover:not(:disabled)::-moz-range-thumb { transform: scale(1.1); }
 .gt-slider__input:active:not(:disabled)::-webkit-slider-thumb { cursor: grabbing; }
 .gt-slider__input:focus-visible::-webkit-slider-thumb { box-shadow: var(--gt-focus-ring); }
 .gt-slider__input:focus-visible::-moz-range-thumb { box-shadow: var(--gt-focus-ring); }
@@ -47,10 +45,4 @@
   .gt-slider__input::-webkit-slider-runnable-track { height: 44px; }
   .gt-slider__input::-moz-range-track { height: 44px; }
   .gt-slider__input::-webkit-slider-thumb { margin-top: 12px; }
-}
-
-/* ── Reduced motion ─────────────────────────────────────── */
-@media (prefers-reduced-motion: reduce) {
-  .gt-slider__input::-webkit-slider-thumb { transition: none; }
-  .gt-slider__input::-moz-range-thumb { transition: none; }
 }

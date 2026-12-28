@@ -1,5 +1,5 @@
 // ProgressBar — ported from design/components/display/display.css so the two stay diffable: the
-// ProgressBar block (with the 4px inline meter), then its line from the file's reduced-motion block.
+// ProgressBar block (with the 4px inline meter). The fill's drawing is ProgressBar.tsx's.
 
 /* ── ProgressBar (+ the 4px inline meter) ───────────────── */
 .gt-progress { display: flex; flex-direction: column; gap: 6px; font-family: var(--gt-font-sans); }
@@ -12,13 +12,8 @@
 .gt-progress--lg .gt-progress__track { height: 12px; }
 .gt-progress--inline { display: block; min-width: 40px; }
 .gt-progress--inline .gt-progress__track { height: 4px; background-color: var(--gt-border-subtle); }
-.gt-progress__fill { height: 100%; border-radius: var(--gt-radius-pill); transition: width var(--gt-transition-medium); }
+.gt-progress__fill { height: 100%; border-radius: var(--gt-radius-pill); }
 .gt-progress__fill--primary { background-color: var(--gt-primary); }
 .gt-progress__fill--blue    { background-color: var(--gt-accent); }
 .gt-progress__fill--warning { background-color: var(--gt-warning); }
 .gt-progress__fill--error   { background-color: var(--gt-error); }
-
-/* ── Reduced motion ─────────────────────────────────────── */
-@media (prefers-reduced-motion: reduce) {
-  .gt-progress__fill { transition: none; }
-}
