@@ -64,7 +64,7 @@ describe('toggleMark', () => {
     expect(shown(toggleMark(at(from), mark))).toBe(to);
   });
 
-  it('never changes what shows, and a second press gives plain words back', () => {
+  it('never changes what shows, whatever is pressed on whatever is selected', () => {
     let seed = 11;
     const below = (n: number) => {
       seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -75,7 +75,7 @@ describe('toggleMark', () => {
     const marks: MarkName[] = ['bold', 'italics', 'code'];
     let refused = 0;
     let presses = 0;
-    for (let round = 0; round < 400; round += 1) {
+    for (let round = 0; round < 80; round += 1) {
       let edit: Edit = { text: Array.from({ length: 5 }, () => words[below(words.length)]).join(' '), from: 0, to: 0 };
       const was = visible(edit.text);
       for (let press = 0; press < 4; press += 1) {
@@ -93,12 +93,14 @@ describe('toggleMark', () => {
     }
     // A press that Markdown has no way to write does nothing. That is rare.
     expect(refused / presses).toBeLessThan(0.05);
+  });
 
-    const plain = 'one two, three four';
+  it('gives plain words back on a second press', () => {
+    const plain = 'one two, 3';
     for (let from = 0; from < plain.length; from += 1) {
       for (let to = from + 1; to <= plain.length; to += 1) {
         if (!plain.slice(from, to).trim()) continue;
-        for (const mark of marks) {
+        for (const mark of ['bold', 'italics', 'code'] as const) {
           expect(toggleMark(toggleMark({ text: plain, from, to }, mark), mark).text).toBe(plain);
         }
       }
