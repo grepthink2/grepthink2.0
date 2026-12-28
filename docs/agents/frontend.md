@@ -18,7 +18,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   with AvatarGroup, Card, StatCard, ProgressBar, Stepper, Tabs with TabPanel, SegmentedControl,
   Pagination with `usePagination`, Table with
   SortableHeader and `useTableSort`, Popover, Menu (with MenuGroup and a `trailing` slot on MenuItem),
-  Tooltip, Toast, Skeleton, Markdown, PersonLink with PersonHoverCard and OrderControls. Tabs switch
+  Tooltip, Toast, Skeleton, Markdown, PersonLink with PersonHoverCard, OrderControls and Slug (below, "The slug"). Tabs switch
   panels of different content, a SegmentedControl the view of the same content, and a FilterChip narrows
   a list. A table row that opens something carries a link or button in its first cell (Table's
   `rowHref` / `onRowClick`), never `<tr onClick>`. A status pill names its status
@@ -126,7 +126,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
 - **The landing, contact and showcase pages stay light.** Their roots carry `data-theme="light"` and the
   pages call `useForceLightTheme()` to hold `<html>` at light while mounted, so portaled dialogs and
   popovers also stay light. On exit the module restores the resolved theme. Their paths are also in the
-  boot script (`index.html`) and in `lib/theme.ts`, so a new public page that stays light goes in both.
+  boot script (`index.html`) and in `lib/theme.ts`, so a new public page that stays light goes in both. The
+  public not-found page is the exception: it is light once it has loaded, and no list can name its addresses.
   All other routes, including login and sign-up, follow the preference.
 - **Motion has tokens too,** in `src/styles/tokens/spacing.css`: `--gt-transition-fast` and
   `--gt-transition-medium` for a control's change of state, and the motion grammar's twelve for everything
@@ -147,6 +148,14 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   - Popover, Modal and Drawer do this for their callers. Keep a dialog's `open` and its content apart: a dialog
     rendered as `{item && <Modal open …>}` goes in one frame, and one whose title comes from a cleared item goes
     blank as it leaves. `glideKey` (Modal, Popover) glides the height when the named content changes.
+- **The slug crosses the foot of a page once per visit.** Put the kit's `Slug` last in a `position: relative` box with
+  24px free at its foot, and give it the router's `location.key` as `visit`. It remembers the visits it has begun, in
+  memory, so a skeleton or a refetch does not start it again; leaving the page and coming Back does. Under reduced motion
+  it renders nothing. It reads that query itself: importing `lib/useMediaQuery` from a part that loads on demand splits
+  the hook out of the entry into one more file for every visitor.
+- **An unknown address has a page** (`features/notFound/`), two lazy `*` routes in `App.tsx`: `NotFound` inside the shell
+  under `/app`, and `NotFoundPage`, the same between the landing header and footer, everywhere else. A new route needs
+  nothing for it. A project, an assignment or a document that is missing keeps its own page's words.
 - **The landing page asks where the reader is once,** in `useSectionScroll` (`features/landing/scroll/`). It
   says which section the reader is in, and keeps the reader's place when a change of layout moves that section.
   Take the current section from it, and add no second listener for it. The header, the
