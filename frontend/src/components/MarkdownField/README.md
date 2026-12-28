@@ -21,9 +21,11 @@ With a help line and a placeholder:
 - `maxLength`, default 2000: a soft limit. The count shows once the text is over 80% of it, and past it the field is flagged while the text is kept.
 - `textareaRef`: the `<textarea>`, to move the focus there.
 
-Each mark is a button and a shortcut, with Cmd on a Mac and Ctrl elsewhere: Bold (B), Italics (I), Code (E) and Link (K). It wraps the selected words and keeps them selected. On words that carry the mark already, it takes the mark off. Link asks for an address in a small popover and refuses one that is not http or https, with the words `LINK_ERROR` holds.
+Each mark is a button and a shortcut, with Cmd on a Mac and Ctrl elsewhere: Bold (B), Italics (I), Code (E) and Link (K). It wraps the selected words and keeps them selected. When all of them carry the mark already, it takes the mark off them, and leaves it on the words around them. With nothing selected it marks the word the caret is in, or opens an empty mark to type in. The browser's undo takes a press back. A press that Markdown has no way to write does nothing. Link asks for an address in a small popover and refuses one that is not http or https, with the words `LINK_ERROR` holds. On words that are a link, it takes the link off.
 
 Once the text has a mark, "Reads as" shows it as its reader will see it. Plain text is its own preview, so nothing shows for it.
+
+The edits are functions of a text and a selection, `{ text, from, to }`: `toggleMark(edit, 'bold')`, `addLink(edit, address)` and `withoutLink(edit)`, which is null when the selection is on no link.
 
 ## The consumer supplies
 

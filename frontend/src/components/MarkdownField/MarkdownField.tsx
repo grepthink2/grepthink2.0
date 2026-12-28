@@ -4,11 +4,12 @@ import { Button } from '@/components/Button/Button';
 import { Fold } from '@/components/Fold/Fold';
 import { IconButton } from '@/components/IconButton/IconButton';
 import { Input } from '@/components/Input/Input';
-import { hasInlineMark } from '@/components/Markdown/inlineMarks';
 import MarkdownText from '@/components/Markdown/MarkdownText';
+import { hasInlineMark } from '@/components/Markdown/readInline';
 import { Popover } from '@/components/Popover/Popover';
 import { Textarea } from '@/components/Textarea/Textarea';
 import { isHttpLink } from '@/lib/links';
+import { addLink, toggleMark, withoutLink, type Edit, type MarkName } from './editMarks';
 import './MarkdownField.scss';
 
 export interface MarkdownFieldProps {
@@ -31,134 +32,29 @@ export interface MarkdownFieldProps {
 /** What the link popover says to an address it refuses. */
 export const LINK_ERROR = 'Links start with http:// or https://';
 
-type MarkName = 'bold' | 'italics' | 'code' | 'link';
-
-const WRAPS: { mark: Exclude<MarkName, 'link'>; name: string; key: string; wrap: string; Icon: LucideIcon }[] = [
-  { mark: 'bold', name: 'Bold', key: 'b', wrap: '**', Icon: Bold },
-  { mark: 'italics', name: 'Italics', key: 'i', wrap: '*', Icon: Italic },
-  { mark: 'code', name: 'Code', key: 'e', wrap: '`', Icon: Code },
+const MARKS: { mark: MarkName; name: string; key: string; Icon: LucideIcon }[] = [
+  { mark: 'bold', name: 'Bold', key: 'b', Icon: Bold },
+  { mark: 'italics', name: 'Italics', key: 'i', Icon: Italic },
+  { mark: 'code', name: 'Code', key: 'e', Icon: Code },
 ];
 
-/** A text and what is selected in it. */
-interface Edit {
-  text: string;
-  from: number;
-  to: number;
+const onApple = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+
+/**
+ * Types `edit` over what changed, as the person would, so that the browser's undo takes it back. False where the
+ * browser cannot (jsdom).
+ */
+function typeOver(box: HTMLTextAreaElement, { text }: Edit): boolean {
+  if (typeof document.execCommand !== 'function') return false;
+  const was = box.value;
+  let start = 0;
+  while (start < was.length && start < text.length && was[start] === text[start]) start += 1;
+  let same = 0;
+  while (same < was.length - start && same < text.length - start && was[was.length - 1 - same] === text[text.length - 1 - same]) same += 1;
+  box.setSelectionRange(start, was.length - same);
+  const typed = text.slice(start, text.length - same);
+  return typed ? document.execCommand('insertText', false, typed) : document.execCommand('delete');
 }
-
-/** The characters around some words: `text.slice(a0, a1)` before them and `text.slice(b0, b1)` after. */
-interface Wrapper {
-  /** The character it is made of; '[' for a link. */
-  char: string;
-  a0: number;
-  a1: number;
-  b0: number;
-  b1: number;
-}
-
-const MARK_CHARS = '*_`';
-/** The end of a link after its words, its address with at most one level of brackets. */
-const LINK_END = /^\]\((?:[^()\s]|\([^()\s]*\))*\)/;
-const WHOLE_LINK = /^\[(?:\\.|[^\\[\]])+(\]\((?:[^()\s]|\([^()\s]*\))*\))$/;
-
-/** How many of `char` stand in a row from `at`, going by `step`. */
-function runLength(text: string, at: number, step: 1 | -1, char: string): number {
-  let n = 0;
-  while (text[at + n * step] === char) n += 1;
-  return n;
-}
-
-/** The wrapper right around the selection. */
-function around({ text, from, to }: Edit): Wrapper | null {
-  const char = text[from - 1];
-  if (char && MARK_CHARS.includes(char) && text[to] === char) {
-    const n = Math.min(runLength(text, from - 1, -1, char), runLength(text, to, 1, char));
-    return { char, a0: from - n, a1: from, b0: to, b1: to + n };
-  }
-  const end = char === '[' ? LINK_END.exec(text.slice(to)) : null;
-  return end && { char: '[', a0: from - 1, a1: from, b0: to, b1: to + end[0].length };
-}
-
-/** The wrapper at the two ends of the selection, inside it. */
-function within({ text, from, to }: Edit): Wrapper | null {
-  const words = text.slice(from, to);
-  const char = words[0];
-  if (char && MARK_CHARS.includes(char)) {
-    const n = Math.min(runLength(text, from, 1, char), runLength(text, to - 1, -1, char));
-    // "**a** and **b**" starts and ends with the mark, and is two of them.
-    if (n === 0 || words.length <= 2 * n || words.slice(n, -n).includes(char.repeat(n))) return null;
-    return { char, a0: from, a1: from + n, b0: to - n, b1: to };
-  }
-  const link = WHOLE_LINK.exec(words);
-  return link && { char: '[', a0: from, a1: from + 1, b0: to - link[1].length, b1: to };
-}
-
-/** Every wrapper of the selection: outwards from it, then inwards. */
-function wrappers({ text, from, to }: Edit): Wrapper[] {
-  const found: Wrapper[] = [];
-  for (let w = around({ text, from, to }); w; w = around({ text, from: w.a0, to: w.b1 })) found.push(w);
-  for (let w = within({ text, from, to }); w; w = within({ text, from: w.a1, to: w.b0 })) found.push(w);
-  return found;
-}
-
-/** How many characters of the wrapper, on each side, are the mark: 0 when it does not carry it. */
-function carried({ char, a0, a1 }: Wrapper, mark: MarkName): number {
-  const n = a1 - a0;
-  if (mark === 'link') return char === '[' ? 1 : 0;
-  if (mark === 'code') return char === '`' ? n : 0;
-  if (char !== '*' && char !== '_') return 0;
-  // Three are both: one for italics and two for bold.
-  return mark === 'bold' ? (n >= 2 ? 2 : 0) : n % 2;
-}
-
-/** The text without the mark the selection carries, or null when it carries none. The same words stay selected. */
-function withoutMark(edit: Edit, mark: MarkName): Edit | null {
-  const wrapper = wrappers(edit).find((w) => carried(w, mark) > 0);
-  if (!wrapper) return null;
-  const n = carried(wrapper, mark);
-  const { a1, b0, b1 } = wrapper;
-  // The characters next to the words go; what is left of the run still wraps them. A link's end goes whole.
-  const a0 = a1 - n;
-  const end = mark === 'link' ? b1 : b0 + n;
-  const moved = (at: number) => at - Math.max(0, Math.min(at, a1) - a0) - Math.max(0, Math.min(at, end) - b0);
-  return {
-    text: edit.text.slice(0, a0) + edit.text.slice(a1, b0) + edit.text.slice(end),
-    from: moved(edit.from),
-    to: moved(edit.to),
-  };
-}
-
-/** The selection without the spaces at its ends, which a mark cannot close on. */
-function trimmed({ text, from, to }: Edit): Edit {
-  const words = text.slice(from, to);
-  const start = from + (words.length - words.trimStart().length);
-  return words.trim() ? { text, from: start, to: start + words.trim().length } : { text, from, to: from };
-}
-
-/** The text with the selection between `before` and `after`. The same words stay selected. */
-function wrapped(edit: Edit, before: string, after: string): Edit {
-  const { text, from, to } = edit;
-  // Inside inline code a mark would only be characters: it goes around the code.
-  const code = wrappers(edit).find((w) => w.char === '`' && w.a1 <= from);
-  const start = code ? code.a0 : from;
-  const end = code ? code.b1 : to;
-  return {
-    text: text.slice(0, start) + before + text.slice(start, end) + after + text.slice(end),
-    from: from + before.length,
-    to: to + before.length,
-  };
-}
-
-/** The address with the characters that would end it, or the link, percent-encoded. */
-const encoded = (address: string) =>
-  address.replace(/[()\\<>`]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-
-/** The words with their square brackets escaped, so that the link's own are the only ones. */
-const bracketsEscaped = (words: string) => words.replace(/\\.|[[\]]/g, (found) => (found.length > 1 ? found : `\\${found}`));
-
-/** "⌘" on Apple devices, "Ctrl " elsewhere: what comes before a shortcut's letter. */
-const modifier = () =>
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl ';
 
 /** A press on a mark leaves the focus, and the selection, in the text. */
 const keepFocus = (e: MouseEvent) => e.preventDefault();
@@ -177,7 +73,9 @@ export default function MarkdownField({
   const [linkOpen, setLinkOpen] = useState(false);
   const [address, setAddress] = useState('');
   const [refused, setRefused] = useState(false);
-  const mod = modifier();
+  const apple = onApple();
+  const mod = apple ? '⌘' : 'Ctrl ';
+  const shortcut = (key: string) => `${apple ? 'Meta' : 'Control'}+${key}`;
 
   // The selection goes in with the new text, before the next key can land in the wrong place.
   const next = useRef<Edit | null>(null);
@@ -189,23 +87,29 @@ export default function MarkdownField({
     box.current.setSelectionRange(edit.from, edit.to);
   }, [value]);
 
+  /** The text with its line ends as the textarea has them, and the selection, which it keeps without the focus. */
+  const current = (): Edit | null => box.current && {
+    text: value.replace(/\r\n?/g, '\n'), from: box.current.selectionStart, to: box.current.selectionEnd,
+  };
   const put = (edit: Edit) => {
+    const el = box.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    if (edit.text === el.value) {
+      el.setSelectionRange(edit.from, edit.to);
+      return;
+    }
     next.current = edit;
-    onChange(edit.text);
-  };
-  /** The selection as it is now; the textarea keeps it while the focus is elsewhere. */
-  const selection = (): Edit | null =>
-    box.current && trimmed({ text: value, from: box.current.selectionStart, to: box.current.selectionEnd });
-
-  const toggle = (mark: MarkName, wrap: string) => {
-    const now = selection();
-    if (now) put(withoutMark(now, mark) ?? wrapped(now, wrap, wrap));
+    if (!typeOver(el, edit)) onChange(edit.text);
   };
 
+  const toggle = (mark: MarkName) => {
+    const now = current();
+    if (now) put(toggleMark(now, mark));
+  };
   const pressLink = () => {
-    const now = selection();
-    if (!now) return;
-    const without = withoutMark(now, 'link');
+    const now = current();
+    const without = now && withoutLink(now);
     if (without) {
       put(without);
       return;
@@ -218,41 +122,40 @@ export default function MarkdownField({
     setLinkOpen(false);
     box.current?.focus({ preventScroll: true });
   };
-  const addLink = () => {
+  const confirmLink = () => {
     const url = address.trim();
     if (!isHttpLink(url)) {
       setRefused(true);
       return;
     }
-    const now = selection();
-    if (!now) return;
-    const words = bracketsEscaped(now.text.slice(now.from, now.to) || 'link');
-    const text = now.text.slice(0, now.from) + words + now.text.slice(now.to);
-    put(wrapped({ text, from: now.from, to: now.from + words.length }, '[', `](${encoded(url)})`));
     setLinkOpen(false);
+    const now = current();
+    if (now) put(addLink(now, url));
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+    // On a Mac, Ctrl with these letters moves the caret and cuts the line.
+    if (!(e.metaKey || (e.ctrlKey && !apple)) || e.altKey || e.shiftKey) return;
     const key = e.key.toLowerCase();
-    const wrap = WRAPS.find((w) => w.key === key);
-    if (!wrap && key !== 'k') return;
+    const pressed = MARKS.find((m) => m.key === key);
+    if (!pressed && key !== 'k') return;
     e.preventDefault();
-    if (wrap) toggle(wrap.mark, wrap.wrap);
+    if (pressed) toggle(pressed.mark);
     else pressLink();
   };
 
   return (
     <div className="gt-markdown-field">
       <div className="gt-markdown-field__marks" role="group" aria-label={`Marks for ${label}`}>
-        {WRAPS.map(({ mark, name, key, wrap, Icon }) => (
+        {MARKS.map(({ mark, name, key, Icon }) => (
           <IconButton
             key={mark}
             size="sm"
             ariaLabel={name}
             tooltip={`${name} ${mod}${key.toUpperCase()}`}
+            aria-keyshortcuts={shortcut(key.toUpperCase())}
             onMouseDown={keepFocus}
-            onClick={() => toggle(mark, wrap)}
+            onClick={() => toggle(mark)}
           >
             <Icon size={14} aria-hidden="true" />
           </IconButton>
@@ -268,6 +171,7 @@ export default function MarkdownField({
               size="sm"
               ariaLabel="Link"
               tooltip={`Link ${mod}K`}
+              aria-keyshortcuts={shortcut('K')}
               aria-haspopup="dialog"
               aria-expanded={linkOpen}
               onMouseDown={keepFocus}
@@ -291,10 +195,10 @@ export default function MarkdownField({
               onKeyDown={(e) => {
                 if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
                 e.preventDefault();
-                addLink();
+                confirmLink();
               }}
             />
-            <Button size="sm" onClick={addLink}>Add link</Button>
+            <Button size="sm" onClick={confirmLink}>Add link</Button>
           </div>
         </Popover>
       </div>

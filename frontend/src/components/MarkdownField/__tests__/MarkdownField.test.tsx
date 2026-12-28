@@ -54,7 +54,7 @@ describe('MarkdownField marks', () => {
     ['Bold', '**`|b|`**', '`b`', 'b'],
     ['Bold', '**[|b|](https://x.y)**', '[b](https://x.y)', 'b'],
     // Two marks are not one around both.
-    ['Italics', '|**a** and **b**|', '***a** and **b***', '**a** and **b**'],
+    ['Italics', '|**a** and **b**|', '***a** and **b***', 'a** and **b'],
     // Written with underscores.
     ['Italics', '_|b|_', 'b', 'b'],
     ['Bold', '__|b|__', 'b', 'b'],
@@ -101,10 +101,40 @@ describe('MarkdownField marks', () => {
     expect(box()).toHaveValue('one');
   });
 
+  it('types the change over what differs, so that undo takes it back', async () => {
+    // jsdom has no execCommand; this one types as a browser does.
+    const typed = vi.fn((_: string, __: boolean, text: string) => {
+      const el = box();
+      const { selectionStart: from, selectionEnd: to } = el;
+      fireEvent.change(el, { target: { value: el.value.slice(0, from) + text + el.value.slice(to) } });
+      return true;
+    });
+    Object.assign(document, { execCommand: typed });
+    try {
+      show('a |one| b');
+      await press('Bold');
+      expect(typed).toHaveBeenCalledExactlyOnceWith('insertText', false, '**one**');
+      expect(box()).toHaveValue('a **one** b');
+      expect(selected()).toBe('one');
+    } finally {
+      Reflect.deleteProperty(document, 'execCommand');
+    }
+  });
+
   it('sets the selection before the next key can land', async () => {
     show('|one|');
     await userEvent.keyboard('{Control>}b{/Control}two');
     expect(box()).toHaveValue('**two**');
+  });
+
+  it('takes Cmd alone on a Mac, where Ctrl with these letters moves the caret', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    show('|one|');
+    expect(fireEvent.keyDown(box(), { key: 'b', ctrlKey: true })).toBe(true);
+    expect(box()).toHaveValue('one');
+    fireEvent.keyDown(box(), { key: 'b', metaKey: true });
+    expect(box()).toHaveValue('**one**');
+    expect(screen.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-keyshortcuts', 'Meta+B');
   });
 
   it('names the marks as a group, and each shortcut as the device has it', () => {
@@ -173,7 +203,7 @@ describe('MarkdownField links', () => {
     await press('Link');
     fireEvent.change(address(), { target: { value: 'https://x.y/a)b' } });
     await press('Add link');
-    expect(box()).toHaveValue('[item \\[2\\]](https://x.y/a%29b)');
+    expect(box()).toHaveValue('[item [2]](https://x.y/a%29b)');
     expect(screen.getByRole('link', { name: 'item [2]' })).toHaveAttribute('href', 'https://x.y/a%29b');
   });
 
