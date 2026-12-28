@@ -31,6 +31,7 @@ from app.contact.url import router as contact_router
 from app.core.errors import install_exception_handlers
 from app.core.sentry import SentryFlushMiddleware, TracedFastAPI, init_sentry
 from app.documents.url import router as documents_router
+from app.forms.url import router as forms_router
 from app.health.url import router as health_router
 from app.institutions.url import router as institutions_router
 from app.issues.url import router as issues_router
@@ -145,6 +146,7 @@ for router in (
     email_router,
     scrum_router,
     documents_router,
+    forms_router,
     schedule_router,
     office_hours_router,
     calendar_feed_router,
