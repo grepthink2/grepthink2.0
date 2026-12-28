@@ -24,8 +24,8 @@ export default function BacklogRow({ story, members, onOpen, onMoveToSprint, spr
   const assignee = personOf(members, story.assignee_id);
   const hours = storyHours(story);
   return (
-    <div className="gt-backlog-row">
-      {order && <StoryOrderButtons storyId={story.id} storyKey={story.key} control={order} />}
+    <div className="gt-backlog-row" data-reorder-id={story.id}>
+      {order && <StoryOrderButtons inline storyId={story.id} storyKey={story.key} control={order} />}
       <span className="gt-backlog-row__key">{story.key}</span>
       <button type="button" className="gt-backlog-row__title" onClick={onOpen}>
         {story.title}

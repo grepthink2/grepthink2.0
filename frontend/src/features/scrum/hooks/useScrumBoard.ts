@@ -64,6 +64,8 @@ export function useScrumBoard(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<BoardNotice | null>(null);
+  /** The task or story the person on this page last moved, set with the order that moves it; a board load clears it. */
+  const [moved, setMoved] = useState<string | null>(null);
   /** The sprint just picked, until its board is on screen (or could not be loaded). */
   const [pendingSprint, setPendingSprint] = useState<string | null>(null);
 
@@ -162,6 +164,7 @@ export function useScrumBoard(
           shownUnit.current = asked;
           boardRef.current = next; // at once, not with the effect above: a load may fail before it runs
           setBoard(next);
+          setMoved(null); // what changes place now is not the person's move
           setError(null);
           return true;
         })
@@ -304,6 +307,7 @@ export function useScrumBoard(
       // (an instructor or TA viewing a team's board).
       const mover = (viewerId && current.members.find((m) => m.user_id === viewerId)?.name)
         || viewerName;
+      setMoved(taskId);
       setBoard((prev) => (prev ? {
         ...prev,
         stories: syncRefStatus(applyOptimisticMove(prev.stories, taskId, to, mover), taskId, to),
@@ -318,6 +322,7 @@ export function useScrumBoard(
         } : prev));
         return 'moved';
       } catch (err) {
+        setMoved(taskId);
         setBoard((prev) => (prev ? {
           ...prev,
           stories: syncRefStatus(rollbackMove(prev.stories, snapshot), taskId, snapshot.status),
@@ -461,9 +466,11 @@ export function useScrumBoard(
    * A board load under way while the order saves (the focus refresh, say) read the old order, and
    * landing after the redraw it puts that order back on screen. When there was one, the board loads
    * again once the order is saved, so the newest load has it.
+   *
+   * `movedId` is the story the person moved, for the list to show where it went.
    */
   const reorderStories = useCallback(
-    async (sprintId: string | null, storyIds: string[]): Promise<boolean> => {
+    async (sprintId: string | null, storyIds: string[], movedId: string | null = null): Promise<boolean> => {
       const current = boardRef.current;
       if (!projectId || !current) return false;
       const list = sprintId === null ? 'backlog' : 'stories';
@@ -472,6 +479,7 @@ export function useScrumBoard(
       const loadsAtStart = requestSeq.current;
       const committedAtStart = committedSeq.current;
       const loadPending = loadsAtStart !== committedAtStart;
+      setMoved(movedId);
       setBoard((prev) => (prev ? { ...prev, [list]: withRanks(prev[list], ranked) } : prev));
       try {
         await api.setStoryOrder(projectId, sprintId, storyIds);
@@ -481,6 +489,7 @@ export function useScrumBoard(
         // Only the ranks go back, an edit saved meanwhile (a story's points) staying, and only when
         // no load landed since: a load's ranks are the server's.
         if (committedSeq.current === committedAtStart) {
+          setMoved(movedId);
           setBoard((prev) => (prev ? { ...prev, [list]: withRanks(prev[list], before) } : prev));
         }
         setNotice(noticeFor(err, 'Couldn’t save the order'));
@@ -558,6 +567,7 @@ export function useScrumBoard(
 
   return {
     board,
+    moved,
     /** The first load, or a switch of sprint or unit with the old board still in `board`. */
     loading,
     /** The first load failed. Once there is a board, a failed load is a notice. */

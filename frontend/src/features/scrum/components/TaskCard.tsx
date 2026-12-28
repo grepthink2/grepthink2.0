@@ -7,6 +7,7 @@ import { statusLabel } from '../config/scrumTags';
 import { blockedMessage, isBlocked } from '../utils/dependencies';
 import { relativeTime } from '../utils/relativeTime';
 import { EstimateChip, PointsChip, PRLinkChip, UserPair } from './Chips';
+import Fading from './Fading';
 import TagBadge from './TagBadge';
 import './TaskCard.scss';
 
@@ -40,12 +41,12 @@ export default function TaskCard({ task, members, storyKey, onOpen, progressUnit
         <span className="gt-task__key">{task.key}</span>
         {storyKey && <span className="gt-task__story">{storyKey}</span>}
         {/* In To do with an unfinished dependency: it cannot start yet. The title names the blockers. */}
-        {isBlocked(task) && (
+        <Fading open={isBlocked(task)}>
           <span className="gt-task__blocked" title={blockedMessage(task)}>
             <Lock size={10} aria-hidden="true" />
             Blocked
           </span>
-        )}
+        </Fading>
         <span className="gt-task__meta">
           {task.estimate_hours != null
             ? <EstimateChip estimate={`${task.estimate_hours}h`} />
