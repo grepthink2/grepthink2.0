@@ -432,6 +432,7 @@ $sidebar-shadow: 8px 0 24px rgba(0, 0, 0, 0.18);
   // Both are placed from the row's left, which does not move with the rail's width.
   &__count {
     position: absolute;
+    width: max-content; // so near the row's end, the room left would squeeze it
     @include rail-fade;
 
     &--rail {
