@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/Alert/Alert';
 import { Badge } from '@/components/Badge/Badge';
 import { Button } from '@/components/Button/Button';
@@ -126,6 +126,10 @@ export function TeamMeetingsList({
   const [pastOpen, setPastOpen] = useState(defaultPastOpen);
   /** The row an editor or delete confirm was opened on, and the list it was in then. */
   const [held, setHeld] = useState<HeldRow | null>(null);
+  /** The row whose editor has just closed: held in its old place for the one commit that takes the form away. */
+  const [closing, setClosing] = useState<string | null>(null);
+  /** The meeting saved last: the one that glides, ringed, when its new time moves it. */
+  const [saved, setSaved] = useState<string | null>(null);
   /** What is being saved: 'new', a meeting id, or `del:<id>` for a delete. */
   const [busy, setBusy] = useState<string | null>(null);
   /** Which of those keys failed last time. */
@@ -163,8 +167,15 @@ export function TeamMeetingsList({
     setMessage({ text });
   };
 
+  // So a row moves from the place it has as a row: with the form still there, the rows under it would come
+  // from a form's height away. Both commits are over before the browser paints.
+  useLayoutEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the row's place without its form has to be on the page first
+    if (closing) setClosing(null);
+  }, [closing]);
+
   useEffect(() => {
-    if (!refocus) return;
+    if (!refocus || closing) return;
     // A row on its way out still has its buttons, inert.
     const buttons = [...(root.current?.querySelectorAll<HTMLButtonElement>('button[data-focus-key]') ?? [])]
       .filter((button) => !button.closest('[inert]'));
@@ -172,14 +183,14 @@ export function TeamMeetingsList({
     const target = [...refocus.to, 'add'].map(onScreen).find((button) => button);
     // A row that is still unfolding has no height to scroll to: its Fold brings the focus into view after.
     target?.focus({ preventScroll: Boolean(target.closest('.gt-fold--shut, [data-folding]')) });
-  }, [refocus]);
+  }, [refocus, closing]);
 
   const split = splitMeetings(meetings, now);
   const inPastNow = (id: string): boolean => split.past.some((m) => m.id === id);
   // A row with an open editor or delete confirm stays in the list it was in when that opened, until
   // it closes: folding Past can't hide it, and a meeting that ends meanwhile keeps its form and draft
-  // (React keeps a row's state only while the row stays in one list).
-  const openId = editing && editing !== 'new' ? editing : confirmId;
+  // (React keeps a row's state only while the row stays in one list). A new time moves it once the form is gone.
+  const openId = editing && editing !== 'new' ? editing : (confirmId ?? closing);
   const hold = !openId ? null : held?.id === openId ? held : { id: openId, inPast: inPastNow(openId) };
   const { upcoming, past } = holdRow(split, hold);
   const holdsPast = !!hold?.inPast && past.some((m) => m.id === hold.id);
@@ -193,7 +204,7 @@ export function TeamMeetingsList({
   const pastId = (id: string) => `past:${id}`;
   useReorder(root, {
     order: [...upcoming.map((m) => upId(m.id)), ...past.map((m) => pastId(m.id))].join(' '),
-    moved: busy && editing === busy ? (hold?.inPast ? pastId(busy) : upId(busy)) : null,
+    moved: saved && (inPastNow(saved) ? pastId(saved) : upId(saved)),
   });
   const differs = zoneDiffers(vz, schoolZone, now);
   const zoneNote = differs ? `Times in ${zoneLabel(vz, now)} · campus is ${zoneLabel(schoolZone, now)}` : null;
@@ -214,6 +225,7 @@ export function TeamMeetingsList({
   // Closing an editor or a confirm unmounts the button that had focus: it moves to the first of `to`
   // that is on screen, else to Add meeting.
   const closeForm = (...to: string[]) => {
+    setClosing(editing === 'new' ? null : editing);
     setEditing(null);
     setRefocus({ to });
   };
@@ -229,6 +241,7 @@ export function TeamMeetingsList({
         })
       : run(key, () => onUpdate?.(key, value), () => {
           closeForm(`edit:${key}`);
+          setSaved(key);
           say('Meeting saved.');
         });
   const remove = (m: TeamMeeting) => {
@@ -242,17 +255,20 @@ export function TeamMeetingsList({
     });
   };
   // An editor or a confirm opens without the error its last attempt left behind, and holds its row.
+  const heldRow = (id: string): HeldRow => ({ id, inPast: inPastNow(id), startsAt: meetings.find((m) => m.id === id)?.startsAt });
   const startEdit = (key: string) => {
     setConfirmId(null);
     setFailed((f) => ({ ...f, [key]: false }));
     setFormDirty(false);
-    if (key !== 'new') setHeld({ id: key, inPast: inPastNow(key) });
+    if (key !== 'new') setHeld(heldRow(key));
+    setSaved(null);
     setEditing(key);
     setEditorOpening(editorOpening + 1);
   };
   const startDelete = (id: string) => {
     setFailed((f) => ({ ...f, [`del:${id}`]: false }));
-    setHeld({ id, inPast: inPastNow(id) });
+    setHeld(heldRow(id));
+    setSaved(null);
     setConfirmId(id);
   };
   const cls = ['gt-tm', `gt-tm--${variant}`, className].filter(Boolean).join(' ');
@@ -557,6 +573,8 @@ interface HeldRow {
   id: string;
   /** The row was in Past when its editor or confirm opened. */
   inPast: boolean;
+  /** When the meeting started then, which gives the row its place. */
+  startsAt?: string;
 }
 
 /** A focus move, asked for once per close (a new object each time, so the same target can recur). */
@@ -565,20 +583,21 @@ interface Refocus {
   to: string[];
 }
 
-/** The meetings split, with a held row put back in the list it was held in if the clock has moved it. */
+/** The meetings split, with a held row in the list and the place it was held in, whatever the clock or a save did to it. */
 function holdRow(split: { upcoming: TeamMeeting[]; past: TeamMeeting[] }, hold: HeldRow | null) {
-  if (!hold) return split;
-  const moved = (hold.inPast ? split.upcoming : split.past).find((m) => m.id === hold.id);
-  if (!moved) return split;
-  const start = (m: TeamMeeting): number => new Date(m.startsAt).getTime();
+  const row = hold && [...split.upcoming, ...split.past].find((m) => m.id === hold.id);
+  if (!row || (hold.inPast === split.past.includes(row) && (hold.startsAt ?? row.startsAt) === row.startsAt)) return split;
+  const start = (m: TeamMeeting): number => new Date(m === row ? (hold.startsAt ?? m.startsAt) : m.startsAt).getTime();
   const insert = (list: TeamMeeting[], goesBefore: (m: TeamMeeting) => boolean): TeamMeeting[] => {
     const i = list.findIndex(goesBefore);
-    return i === -1 ? [...list, moved] : [...list.slice(0, i), moved, ...list.slice(i)];
+    return i === -1 ? [...list, row] : [...list.slice(0, i), row, ...list.slice(i)];
   };
+  const upcoming = split.upcoming.filter((m) => m !== row);
+  const past = split.past.filter((m) => m !== row);
   // Upcoming runs soonest first, Past most recent first.
   return hold.inPast
-    ? { upcoming: split.upcoming.filter((m) => m !== moved), past: insert(split.past, (m) => start(m) < start(moved)) }
-    : { upcoming: insert(split.upcoming, (m) => start(m) > start(moved)), past: split.past.filter((m) => m !== moved) };
+    ? { upcoming, past: insert(past, (m) => start(m) < start(row)) }
+    : { upcoming: insert(upcoming, (m) => start(m) > start(row)), past };
 }
 
 /** "Couldn’t load team meetings." with a Try again link: a quiet line, never a red panel. */

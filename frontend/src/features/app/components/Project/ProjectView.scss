@@ -229,7 +229,7 @@
 
   // As tall as the chat card with one service: its title beside a small button, and one line.
   &__chat-space {
-    height: 124px;
+    height: 119px;
   }
 
   &__muted {
@@ -306,6 +306,10 @@
 @media (max-width: 768px) {
   .project-view__card {
     padding: var(--gt-space-md);
+  }
+
+  .project-view__chat-space {
+    height: 103px;
   }
 
   .project-view__header-content {
