@@ -167,6 +167,10 @@ export const NAMES_ALLOWLIST = [
       'design/assets/slug.svg.',
   },
   {
+    path: 'src/components/PieChart',
+    reason: "The design has the pie only inside its PieChartCard, so no export there names the kit's own.",
+  },
+  {
     path: 'src/components/ErrorBoundary',
     reason: 'The error boundary App.tsx puts around the routes has no design counterpart.',
   },

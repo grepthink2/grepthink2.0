@@ -23,7 +23,7 @@
   position: absolute; z-index: 1; box-sizing: border-box; width: max-content; max-width: 100%;
   display: flex; align-items: center; gap: 8px; padding: 7px 12px; pointer-events: none;
   background: var(--gt-surface-raised); border: 1px solid var(--gt-border); border-radius: var(--gt-radius-sm);
-  box-shadow: var(--gt-shadow-hover); font-family: var(--gt-font-sans); font-size: var(--gt-text-body); color: var(--gt-text-primary);
+  box-shadow: var(--gt-shadow-hover); font-family: var(--gt-font-sans); font-size: var(--gt-text-caption); color: var(--gt-text-primary);
   @include gt-fade;
 }
 .gt-pie__tip--leaving { @include gt-fade-leave; }
