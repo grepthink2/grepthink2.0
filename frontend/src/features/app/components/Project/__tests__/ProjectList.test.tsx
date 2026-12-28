@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { stubMotion } from '@/test/motion';
 import { cssRules } from '@/test/cssRules';
 import ProjectList, { type UiProject } from '../ProjectList';
 
@@ -133,5 +134,24 @@ describe('ProjectList', () => {
     expect(onName.map((r) => r.getPropertyValue('box-shadow'))).toContain('none');
     const onCard = cssRules('.projects-table__mobile-name:focus-visible::after', 'max-width: 768px');
     expect(onCard.map((r) => r.getPropertyValue('box-shadow'))).toContain('var(--gt-focus-ring)');
+  });
+
+  it('plays its rows in once, on the first data, and not on a sort', () => {
+    const motion = stubMotion();
+    try {
+      const { rerender } = render(<ProjectList projects={[]} loading error={null} />);
+      expect(motion.played).toHaveLength(0);
+      rerender(<ProjectList projects={[trailhead, beacon]} loading={false} error={null} />);
+      const rows = () => motion.played.filter(({ el }) => el.matches('tbody > tr'));
+      expect(rows().map(({ el }) => el.querySelector('td, th')?.textContent)).toEqual(['Beacon', 'Trailhead']);
+      expect(motion.played.filter(({ el }) => el.matches('.projects-table__mobile-card'))).toHaveLength(2);
+
+      const before = motion.played.length;
+      fireEvent.click(screen.getByRole('button', { name: /Team Size/ }));
+      rerender(<ProjectList projects={[{ ...trailhead, students: 9 }, beacon]} loading={false} error={null} />);
+      expect(motion.played).toHaveLength(before);
+    } finally {
+      motion.restore();
+    }
   });
 });

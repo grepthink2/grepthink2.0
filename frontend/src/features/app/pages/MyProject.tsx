@@ -1,15 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { api } from '@/lib/api';
-import { useClass, type Class } from '@/lib/classContext';
+import { useStagger } from '@/components/hooks/useStagger';
+import { useClass } from '@/lib/classContext';
 import { usePreview } from '@/lib/previewContext';
 import ProjectGrid, { ProjectGridSkeleton, type ProjectGridItem } from '@features/app/components/Project/ProjectGrid';
 import { toProjectGridItem } from '@features/app/components/Project/projectGridHelpers';
 import './BrowseProjects.scss';
 
-/** A completed load of the student's projects, and the class object it was made for. */
+/** A completed load of the student's projects, and the id of the class it was made for. */
 interface MyProjectsLoad {
-  forClass: Class;
+  classId: string;
   count: number;
   /** Set when the student is on exactly one project, which the page redirects to. */
   singleRedirectId: string | null;
@@ -21,6 +22,11 @@ const MyProject: React.FC = () => {
   const { selectedClass } = useClass();
   const { isPreviewing, previewProjectId } = usePreview();
   const [loaded, setLoaded] = useState<MyProjectsLoad | null>(null);
+
+  // Until a load for this class lands, it is still loading. By id: the class list read again is the same class.
+  const current = selectedClass && loaded?.classId === selectedClass.id ? loaded : null;
+  const gridRef = useRef<HTMLDivElement>(null);
+  useStagger(gridRef, current !== null, { arrivalKey: loaded?.classId });
 
   useEffect(() => {
     if (!selectedClass) return;
@@ -38,7 +44,7 @@ const MyProject: React.FC = () => {
         const myIds = new Set(myMemberships.map((p) => p.id));
         const mineInClass = classProjects.filter((p) => myIds.has(p.id));
         setLoaded({
-          forClass: selectedClass,
+          classId: selectedClass.id,
           count: mineInClass.length,
           singleRedirectId: mineInClass.length === 1 ? mineInClass[0].id : null,
           gridProjects:
@@ -58,7 +64,7 @@ const MyProject: React.FC = () => {
       } catch (err) {
         if (!isMounted) return;
         setLoaded({
-          forClass: selectedClass,
+          classId: selectedClass.id,
           count: 0,
           singleRedirectId: null,
           gridProjects: [],
@@ -89,9 +95,6 @@ const MyProject: React.FC = () => {
       </div>
     );
   }
-
-  // Until a load for this class lands, it is still loading.
-  const current = loaded?.forClass === selectedClass ? loaded : null;
 
   if (!current) {
     return (
@@ -144,7 +147,7 @@ const MyProject: React.FC = () => {
         <h2 className="browse-projects__title">My Project Count</h2>
         <span className="browse-projects__count-badge">{current.count}</span>
       </header>
-      <ProjectGrid projects={current.gridProjects} memberProjects />
+      <ProjectGrid ref={gridRef} projects={current.gridProjects} memberProjects />
     </div>
   );
 };

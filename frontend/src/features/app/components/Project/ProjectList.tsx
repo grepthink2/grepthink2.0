@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Smile, Meh, Frown, ChevronRight, Eye } from 'lucide-react';
 import { CountBadge } from '@/components/CountBadge/CountBadge';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
+import { useStagger } from '@/components/hooks/useStagger';
 import { Table, type TableColumn } from '@/components/Table/Table';
 import { useTableSort, type SortAccessors } from '@/components/Table/useTableSort';
 import './ProjectList.scss';
@@ -122,6 +123,12 @@ const ProjectList: React.FC<ProjectListProps> = ({ projects, loading, error, onP
 
   const showCards = !loading && !error && projects.length > 0;
 
+  // The class's projects arrive once: as rows, or as cards on a phone. A sort is not an arrival.
+  const tableRef = useRef<HTMLDivElement>(null);
+  const cardsRef = useRef<HTMLUListElement>(null);
+  useStagger(tableRef, showCards, { items: 'tbody > tr' });
+  useStagger(cardsRef, showCards);
+
   // The error and the empty list sit in the card, outside the table, so they centre and wrap at
   // the card's width rather than across the table's wider columns.
   let body: React.ReactNode;
@@ -136,6 +143,7 @@ const ProjectList: React.FC<ProjectListProps> = ({ projects, loading, error, onP
   } else {
     body = (
       <Table
+        ref={tableRef}
         className="project-list__table"
         caption="Projects"
         columns={columns}
@@ -157,7 +165,7 @@ const ProjectList: React.FC<ProjectListProps> = ({ projects, loading, error, onP
 
       {/* Phones: one card per project. Its name is the button that opens it, and stretches over the card. */}
       {showCards && (
-        <ul className="projects-table__mobile-cards" aria-label="Projects">
+        <ul ref={cardsRef} className="projects-table__mobile-cards" aria-label="Projects">
           {sortedProjects.map((project) => (
             <li key={`mobile-${project.id}`} className="projects-table__mobile-card">
               <div className="projects-table__mobile-card-top">

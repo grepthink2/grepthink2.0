@@ -1,7 +1,8 @@
 /** Browse Projects: every team in the class, and whether it still takes members. */
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { stubMotion } from '@/test/motion';
 
 const api = vi.hoisted(() => ({ getClassProjects: vi.fn() }));
 const chosen = vi.hoisted(() => ({ class: null as { id: string } | null }));
@@ -59,4 +60,33 @@ it('asks for a class when none is selected', () => {
   renderBrowse();
   expect(screen.getByRole('heading', { name: 'No Class Selected' })).toBeInTheDocument();
   expect(api.getClassProjects).not.toHaveBeenCalled();
+});
+
+it("plays each class's cards in once, and nothing when the same class is read again", async () => {
+  const motion = stubMotion();
+  try {
+    const page = () => <MemoryRouter><BrowseProjects /></MemoryRouter>;
+    const arrived = () => motion.played.map(({ el }) => el.querySelector('h3')?.textContent);
+    api.getClassProjects.mockResolvedValue({ projects: [project('Atlas', 1, 5), project('Beacon', 1, 5)] });
+    const { rerender } = render(page());
+    await screen.findByText('Atlas');
+    expect(arrived()).toEqual(['Atlas', 'Beacon']);
+
+    // The class list was read again: another object, the same class. Its cards stay up meanwhile.
+    chosen.class = { id: 'c1' };
+    rerender(page());
+    expect(screen.getByText('Atlas')).toBeInTheDocument();
+    await waitFor(() => expect(api.getClassProjects).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(arrived()).toHaveLength(2);
+
+    chosen.class = { id: 'c2' };
+    api.getClassProjects.mockResolvedValue({ projects: [project('Cedar', 1, 5)] });
+    rerender(page());
+    expect(screen.queryByText('Atlas')).not.toBeInTheDocument();
+    await screen.findByText('Cedar');
+    expect(arrived()).toEqual(['Atlas', 'Beacon', 'Cedar']);
+  } finally {
+    motion.restore();
+  }
 });
