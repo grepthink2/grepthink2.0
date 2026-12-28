@@ -6,6 +6,7 @@ import type { ApiNotification } from '@/lib/api';
 import type { Class } from '@/lib/classContext';
 import { OPEN_SETTINGS_EVENT } from '@/lib/openSettings';
 import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
 import type { NotificationsList, NotificationsValue } from '../../hooks/useNotifications';
 
 function list(items: ApiNotification[]): NotificationsList {
@@ -284,6 +285,51 @@ describe('NotificationsBell — opening a row', () => {
     await userEvent.click(within(dialog).getByRole('radio', { name: 'All' }));
     fireEvent.click(within(dialog).getByRole('button', { name: /Notice a/ }));
     expect(state.value.markRead).not.toHaveBeenCalled();
+  });
+});
+
+describe('NotificationsBell — motion', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => motion.restore());
+
+  it('leaves over the new page with its list as it was, though the row opened is read at once', async () => {
+    state.value = value([note('a'), note('b')], {
+      markRead: vi.fn(() => {
+        state.value = value([note('a', { read_at: '2026-11-19T22:00:00Z' }), note('b')]);
+        return Promise.resolve();
+      }),
+    });
+    renderBell();
+    const dialog = await openPanel();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Notice a/ }));
+    expect(state.value.unreadCount).toBe(1);
+    expect(dialog.closest('[inert]')).not.toBeNull();
+    expect(bell()).toHaveFocus();
+    expect(within(dialog).getByText('Notice a').closest('[data-folding]')).toBeNull();
+    expect(within(dialog).getByText('Notice a').closest('.gt-fold--shut')).toBeNull();
+    await motion.finish();
+    expect(dialog).not.toBeInTheDocument();
+  });
+
+  it('glides to its height when the list lands', async () => {
+    let tall = false;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, 400, tall ? 500 : 160));
+    state.value = value([], { views: { unread: { ...list([]), status: 'loading' }, all: list([]) } });
+    const { rerender } = renderBell();
+    await openPanel();
+    motion.played.length = 0;
+    tall = true;
+    state.value = value([note('a')]);
+    rerender(
+      <MemoryRouter>
+        <NotificationsBell />
+      </MemoryRouter>,
+    );
+    const glide = motion.played.find(({ el }) => el.matches('.gt-popover'));
+    expect(glide?.frames).toEqual([{ height: '160px' }, { height: '500px' }]);
   });
 });
 

@@ -139,7 +139,7 @@ describe('NotificationsPanel rows', () => {
     expect(first).toHaveAccessibleName('Join request, unread: Notice a');
     expect(first).toHaveAccessibleDescription('Body of a CSE 115A · Trailhead 30 min ago');
     expect(first.querySelector('time')).toHaveAttribute('title', 'Thu, Nov 19, 2:00 PM');
-    expect(first.closest('li')?.querySelector('.gt-new-dot')).not.toBeNull();
+    expect(first.closest('.gt-notif')?.querySelector('.gt-new-dot')).not.toBeNull();
     expect(screen.queryByText('Last 30 days')).toBeNull();
   });
 
@@ -147,7 +147,7 @@ describe('NotificationsPanel rows', () => {
     setup({ unread: list([A]), all: list([A, OLD]) });
     await userEvent.click(within(views()).getByRole('radio', { name: 'Unread 1' }));
     await userEvent.click(within(views()).getByRole('radio', { name: 'All' }));
-    const read = rowButtons()[1].closest('li') as HTMLElement;
+    const read = rowButtons()[1].closest('.gt-notif') as HTMLElement;
     expect(read).toHaveClass('gt-notif--read');
     expect(within(read).queryByRole('button', { name: 'Mark read' })).toBeNull();
     expect(read.querySelector('.gt-new-dot')).toBeNull();
@@ -177,7 +177,7 @@ describe('NotificationsPanel rows', () => {
     expect(rowButtons()).toHaveLength(1);
     // The fold counts the new messages while any is unread.
     expect(screen.getByText('2 new messages in Trailhead')).toBeInTheDocument();
-    expect(rowButtons()[0].closest('li')).toHaveClass('gt-notif--group');
+    expect(rowButtons()[0].closest('.gt-notif')).toHaveClass('gt-notif--group');
   });
 
   it('opens a row with Enter, and Notification settings from the foot', async () => {
@@ -243,10 +243,10 @@ describe('NotificationsPanel keyboard', () => {
     setup({ unread: list([A, B, C]), all: list([A, B, C]) });
     const user = userEvent.setup();
     await user.click(within(views()).getByRole('radio', { name: 'All' }));
-    await user.click(within(rowButtons()[0].closest('li') as HTMLElement).getByRole('button', { name: 'Mark read' }));
+    await user.click(within(rowButtons()[0].closest('.gt-notif') as HTMLElement).getByRole('button', { name: 'Mark read' }));
     expect(rowButtons()).toHaveLength(3);
     expect(rowButtons()[1]).toHaveFocus();
-    await user.click(within(rowButtons()[2].closest('li') as HTMLElement).getByRole('button', { name: 'Mark read' }));
+    await user.click(within(rowButtons()[2].closest('.gt-notif') as HTMLElement).getByRole('button', { name: 'Mark read' }));
     expect(rowButtons()[1]).toHaveFocus();
   });
 
