@@ -68,6 +68,12 @@ describe('OneInput', () => {
     expect(screen.getByRole('textbox', { name: 'Answer' })).not.toHaveAttribute('placeholder');
   });
 
+  it('leaves the minus sign on a phone for a Number that goes below zero', () => {
+    render(<Live block={q({ kind: 'number', min: -5, max: 5, required: true })} />);
+    expect(screen.getByRole('textbox', { name: 'Answer' })).not.toHaveAttribute('inputmode');
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toBeRequired();
+  });
+
   it('a Choice of one is radios', async () => {
     const user = userEvent.setup();
     render(<Live block={question(checkin(), 'c-clarity')} invalid="Pick one" />);
@@ -122,8 +128,9 @@ describe('OneInput', () => {
 });
 
 describe('EvidenceCard', () => {
-  const doc = { updated_at: '2027-03-11T20:00:00Z', finalized_at: null, document_id: 'd-1' };
-  const final = { state: 'final' as const, updated_at: '2027-03-09T20:00:00Z', finalized_at: '2027-03-10T20:00:00Z', document_id: 'd-1' };
+  // Times with no zone: the card shows the viewer's day, whichever zone the tests run in.
+  const doc = { updated_at: '2027-03-11T12:00:00', finalized_at: null, document_id: 'd-1' };
+  const final = { state: 'final' as const, updated_at: '2027-03-09T12:00:00', finalized_at: '2027-03-10T12:00:00', document_id: 'd-1' };
   const burnup: BurnupEvidence = {
     state: 'data', sprint: { name: 'Sprint 4', starts_at: '2027-03-01', ends_at: '2027-03-12' }, unit: 'hours', done: 38, total: 42,
     days: [0, 12, 38].map((completed, i) => ({ day: `2027-03-0${i + 1}`, scope: 42, completed })),

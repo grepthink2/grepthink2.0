@@ -241,10 +241,11 @@ describe('FormPaper', () => {
   });
 
   it('puts an error on its answer, or on the whole question', () => {
-    paper({ blocks: checkin(), use: 'assignment', errors: { 'c-last-met||': 'Answer this question', 'c-clarity||': 'Pick one', 'c-asked': 'Ask your team' } });
+    paper({ blocks: checkin(), use: 'assignment', errors: { 'c-last-met||': 'Answer this question', 'c-clarity||': 'Pick one', 'c-asked': 'Ask your team', 'c-teammate': 'Say something of each' } });
     expect(screen.getByRole('textbox', { name: /last meet the sponsor/ })).toHaveAccessibleDescription('Answer this question');
     expect(screen.getByRole('group', { name: /How clear/ })).toHaveAccessibleDescription('Pick one');
-    expect(screen.getByText('Ask your team')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /What did the sponsor ask/ })).toHaveAccessibleDescription('Ask your team');
+    expect(screen.getByText('Say something of each')).toBeInTheDocument();
   });
 
   it('can be disabled', () => {
@@ -287,6 +288,13 @@ describe('MemberTable', () => {
     ]);
     expect(within(screen.getByRole('row', { name: /Rhea/ })).getAllByRole('textbox')).toHaveLength(4);
     expect(container.querySelectorAll('.fb-input:not([inert])')).toHaveLength(0);
+  });
+
+  it('shows at rest what each role answered in a shared column', () => {
+    table({ values: { 'b-score-note|meeting_ta|u-1': 'Early', 'b-score-note|instructor|u-1': 'Late' } });
+    expect(screen.getByRole('textbox', { name: 'Note, Rhea Castellanos, Meeting TA' })).toHaveValue('Early');
+    expect(screen.getByRole('textbox', { name: 'Note, Rhea Castellanos, Instructor' })).toHaveValue('Late');
+    expect(screen.queryByRole('textbox', { name: 'Note, Rhea Castellanos, Review TA' })).toBeNull();
   });
 
   it('gives a shared column an input for each role the viewer types as', () => {

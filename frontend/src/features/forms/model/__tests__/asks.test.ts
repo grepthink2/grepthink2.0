@@ -88,6 +88,10 @@ Sponsor
     ]);
   });
 
+  it('reads plain lines under a heading as its questions', () => {
+    expect(lines('# Product\nWhat did the team ship?')).toEqual([['section', 'Product'], ['long_answer', 'What did the team ship?']]);
+  });
+
   it('keeps what only looks like a mark', () => {
     expect(lines('3.5 hours of work?\n*Why* now?')).toEqual([['long_answer', '3.5 hours of work?'], ['long_answer', '*Why* now?']]);
   });
@@ -164,6 +168,10 @@ describe('answers', () => {
     const missing = missingRequired(blocks, { 'each|review_ta|u-1': 'Yes' }, people, ['review_ta']);
     expect(missing.map(keyOf)).toEqual(['once|review_ta|', 'each|review_ta|u-2']);
     expect(missingRequired(blocks, {}, [], ['meeting_ta'])).toEqual([]);
+    // A text that reads as no number is not an answer yet.
+    const number = q({ kind: 'number', required: true, min: 1, max: 5 });
+    expect(missingRequired([number], { 'q||': '4,5' }, [], null)).toHaveLength(1);
+    expect(missingRequired([number], { 'q||': 4 }, [], null)).toEqual([]);
     const required = checkin().filter(isQuestion).filter((b) => b.required).map((b) => `${b.id}||`);
     expect(missingRequired(checkin(), {}, people, null).map(keyOf)).toEqual(required);
   });

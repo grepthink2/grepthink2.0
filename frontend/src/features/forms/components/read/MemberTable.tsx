@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Avatar } from '@components/Avatar/Avatar';
 import { Button } from '@components/Button/Button';
 import { Table, type TableColumn } from '@components/Table/Table';
-import { answerers, answerersAmong, answerInWords, isEmpty } from '../../model/answers';
+import { answerers, answerersAmong, answerInWords, isEmpty, keyOf } from '../../model/answers';
 import { nameOf, range } from '../../model/blocks';
 import { KIND_LABEL, ROLE_LABEL } from '../../model/labels';
 import type { Answer, AnswerErrors, AnswerMap, Person, QuestionBlock, Role } from '../../model/types';
@@ -79,8 +79,9 @@ export function MemberTable({
 
   const cell = ({ block, by }: Column, person: Person) => {
     const may = answerersAmong(block, roles).filter((r) => by.includes(r));
-    // At rest a column that several roles share shows one input: it is a picture of the column.
-    const mine = onChange || roles ? may : may.slice(0, 1);
+    // At rest a column that several roles share shows what each answered, or one empty input: a picture of the column.
+    const filled = may.filter((role) => !isEmpty(values[keyOf({ block_id: block.id, role, subject_id: person.user_id })]));
+    const mine = onChange || roles ? may : filled.length ? filled : may.slice(0, 1);
     const saved = others.filter((a) => a.block_id === block.id && a.subject_id === person.user_id
       && by.includes(a.role) && !mine.includes(a.role) && !isEmpty(a.value));
     if (!mine.length && !saved.length) {

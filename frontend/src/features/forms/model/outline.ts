@@ -14,10 +14,10 @@ const HEADING = /^\s*#/;
 export function readOutline(text: string): OutlineLine[] {
   const lines = text.split('\n').filter((l) => l.trim());
   const nested = (l: string) => ITEM.test(l) || /^\s/.test(l);
-  const marked = lines.some((l) => HEADING.test(l) || ITEM.test(l) || /^(?:\s{2,}|\t)/.test(l));
+  const marked = lines.some((l) => ITEM.test(l) || /^(?:\s{2,}|\t)/.test(l));
   return lines
     .map((l): OutlineLine => ({
-      as: marked && (HEADING.test(l) || !nested(l)) ? 'section' : 'long_answer',
+      as: HEADING.test(l) || (marked && !nested(l)) ? 'section' : 'long_answer',
       text: l.replace(HEADING.test(l) ? /^\s*#+/ : ITEM, '').trim().replace(/\s*:$/, ''),
     }))
     // A rule, or a bullet with nothing after it, says nothing.

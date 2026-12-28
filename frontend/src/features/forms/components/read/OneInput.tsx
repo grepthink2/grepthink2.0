@@ -35,7 +35,7 @@ export function OneInput({
   const why = typeof invalid === 'string' ? invalid : undefined;
   const error = why ?? (invalid ? 'Check this answer' : undefined);
   const field = {
-    label, hideLabel, disabled, error, value: text,
+    label, hideLabel, disabled, error, value: text, 'aria-required': block.required || undefined,
     onChange: (e: { target: { value: string } }) => onChange?.(e.target.value),
   };
 
@@ -58,7 +58,8 @@ export function OneInput({
         {...field}
         compact={compact}
         className="fb-number"
-        inputMode="decimal"
+        // A phone's decimal keypad has no minus sign.
+        inputMode={(block.min ?? 0) < 0 ? undefined : 'decimal'}
         autoComplete="off"
         suffix={block.unit || undefined}
         placeholder={compact ? undefined : range({ ...block, unit: '' })}

@@ -53,11 +53,15 @@ export const answerers = (b: QuestionBlock): (Role | null)[] => (b.answered_by?.
 export const answerersAmong = (b: QuestionBlock, roles: Role[] | null | undefined): (Role | null)[] =>
   answerers(b).filter((r) => !roles || r === null || roles.includes(r));
 
-/** The required answers still empty, for the roles given (null on an assignment), one for each person where asked so. */
+/** The required answers still empty (or, for a Number, not a number yet), for the roles given (null on an assignment), one for each person where asked so. */
 export function missingRequired(blocks: Block[], values: AnswerMap, people: Person[], roles: Role[] | null): AnswerKey[] {
   return blocks.filter(isQuestion).filter((b) => b.required).flatMap((b) => {
     const subjects = b.asked === 'once' ? [null] : people.map((p) => p.user_id);
     const by = roles ? answerersAmong(b, roles) : [null];
-    return subjects.flatMap((subject_id) => by.map((role) => ({ block_id: b.id, role, subject_id })));
-  }).filter((k) => isEmpty(values[keyOf(k)]));
+    return subjects.flatMap((subject_id) => by.map((role) => ({ block_id: b.id, role, subject_id })))
+      .filter((k) => {
+        const value = values[keyOf(k)];
+        return isEmpty(value) || (b.kind === 'number' && typeof value === 'string' && parseNumber(value, b) === null);
+      });
+  });
 }

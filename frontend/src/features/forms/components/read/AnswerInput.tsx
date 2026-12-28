@@ -1,5 +1,5 @@
 import { Avatar } from '@components/Avatar/Avatar';
-import { answerersAmong } from '../../model/answers';
+import { answerersAmong, keyOf } from '../../model/answers';
 import { nameOf } from '../../model/blocks';
 import { ROLE_LABEL } from '../../model/labels';
 import type { AnswerErrors, AnswerMap, Person, QuestionBlock, Role } from '../../model/types';
@@ -26,6 +26,12 @@ export function AnswerInput({ block, people, roles, values, onChange, disabled, 
   const mine = answerersAmong(block, roles);
   if (!mine.length || (block.asked === 'each_member' && !people.length)) return null;
 
+  // The error of a question with one input is that input's own; otherwise it stands under them all.
+  const whole = errors[block.id];
+  const only = whole && block.asked === 'once' && mine.length === 1
+    ? keyOf({ block_id: block.id, role: mine[0], subject_id: null }) : null;
+  const errorsByKey = only ? { [only]: whole, ...errors } : errors;
+
   const inputs = (person?: Person) => {
     const name = [nameOf(block), person?.name].filter(Boolean).join(', ');
     const fields = mine.map((role) => (
@@ -39,7 +45,7 @@ export function AnswerInput({ block, people, roles, values, onChange, disabled, 
         values={values}
         onChange={onChange}
         disabled={disabled}
-        errors={errors}
+        errors={errorsByKey}
       />
     ));
     return mine.length > 1 ? <div role="group" aria-label={name} className="fb-several">{fields}</div> : fields;
@@ -58,7 +64,7 @@ export function AnswerInput({ block, people, roles, values, onChange, disabled, 
           ))}
         </ul>
       )}
-      {errors[block.id] ? <FieldError>{errors[block.id]}</FieldError> : null}
+      {whole && !only ? <FieldError>{whole}</FieldError> : null}
     </>
   );
 }
