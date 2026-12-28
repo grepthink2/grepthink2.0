@@ -1,9 +1,12 @@
 import React from 'react';
 import { Clock, Video, Plus, Users, CircleCheck, Minus, ChevronDown, ChevronUp } from 'lucide-react';
 import { getInitials } from '@features/app/utils/memberUtils';
+import { Fold } from '@/components/Fold/Fold';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import HandInLink from '@features/documents/components/HandInLink';
 import type { HandIns } from '@features/documents/utils/handIns';
+import { Fade } from './Fade';
 import {
   ATTENDANCE_OPTIONS,
   STATUS_LABEL,
@@ -75,6 +78,16 @@ const AttendanceToggle: React.FC<{
   </div>
 );
 
+const HAS_ZOOM = <span className="ta-card__pill ta-card__pill--ok">Meets weekly</span>;
+const NO_ZOOM = <span className="ta-card__pill ta-card__pill--warn">No Zoom link yet</span>;
+const JOIN = <><Video size={16} /> Join Zoom</>;
+const ADD = <><Plus size={16} /> Add Zoom link</>;
+/** The two Zoom buttons as plain boxes: they hold the width the button keeps as one becomes the other. */
+const ZOOM_WIDTHS = [
+  <span className="ta-card__btn ta-card__btn--join">{JOIN}</span>,
+  <span className="ta-card__btn ta-card__btn--add">{ADD}</span>,
+];
+
 const TeamMeetingCard: React.FC<TeamMeetingCardProps> = ({
   item,
   weekNumber,
@@ -111,11 +124,11 @@ const TeamMeetingCard: React.FC<TeamMeetingCardProps> = ({
             <HandInLink projectId={item.projectId} teamName={item.teamName} counts={documents} />
           )}
         </div>
-        {hasZoom ? (
-          <span className="ta-card__pill ta-card__pill--ok">Meets weekly</span>
-        ) : (
-          <span className="ta-card__pill ta-card__pill--warn">No Zoom link yet</span>
-        )}
+        <span className="ta-card__status">
+          <SwapLabel name={hasZoom ? 'ok' : 'warn'} widest={editable ? [HAS_ZOOM, NO_ZOOM] : undefined}>
+            {hasZoom ? HAS_ZOOM : NO_ZOOM}
+          </SwapLabel>
+        </span>
         {expandable && (
           <button
             type="button"
@@ -124,7 +137,9 @@ const TeamMeetingCard: React.FC<TeamMeetingCardProps> = ({
             aria-label={expanded ? 'Collapse' : 'Expand check-in'}
             aria-expanded={expanded}
           >
-            {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+            <SwapLabel name={expanded ? 'up' : 'down'}>
+              {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+            </SwapLabel>
           </button>
         )}
       </div>
@@ -134,7 +149,9 @@ const TeamMeetingCard: React.FC<TeamMeetingCardProps> = ({
           <span className="ta-card__label">MEETING TIME</span>
           <span className="ta-card__value">
             <Clock size={16} className="ta-card__value-icon" />
-            {meeting ?? <span className="ta-card__muted">Not scheduled</span>}
+            <SwapLabel name={meeting ?? ''}>
+              {meeting ?? <span className="ta-card__muted">Not scheduled</span>}
+            </SwapLabel>
           </span>
         </div>
 
@@ -185,27 +202,39 @@ const TeamMeetingCard: React.FC<TeamMeetingCardProps> = ({
       </div>
 
       <div className="ta-card__actions">
-        {hasZoom ? (
+        {editable ? (
+          <span className="ta-card__zoom">
+            <SwapLabel name={hasZoom ? 'join' : 'add'} widest={ZOOM_WIDTHS}>
+              {hasZoom ? (
+                <a className="ta-card__btn ta-card__btn--join" href={item.zoomUrl!} target="_blank" rel="noreferrer">
+                  {JOIN}
+                </a>
+              ) : (
+                <button type="button" className="ta-card__btn ta-card__btn--add" onClick={onAddZoom}>
+                  {ADD}
+                </button>
+              )}
+            </SwapLabel>
+          </span>
+        ) : hasZoom ? (
           <a className="ta-card__btn ta-card__btn--join" href={item.zoomUrl!} target="_blank" rel="noreferrer">
-            <Video size={16} /> Join Zoom
+            {JOIN}
           </a>
-        ) : editable ? (
-          <button type="button" className="ta-card__btn ta-card__btn--add" onClick={onAddZoom}>
-            <Plus size={16} /> Add Zoom link
-          </button>
         ) : (
           <span className="ta-card__btn ta-card__btn--disabled">
             <Video size={16} /> Link not posted yet
           </span>
         )}
-        {expandable && !expanded && (
-          <button type="button" className="ta-card__btn ta-card__btn--checkin" onClick={onToggleExpand}>
-            <Users size={16} /> Check-in
-          </button>
+        {expandable && (
+          <Fade open={!expanded}>
+            <button type="button" className="ta-card__btn ta-card__btn--checkin" onClick={onToggleExpand}>
+              <Users size={16} /> Check-in
+            </button>
+          </Fade>
         )}
       </div>
 
-      {expanded && (
+      <Fold open={expanded} className="ta-card__fold">
         <div className="ta-card__roster">
           <div className="ta-card__roster-head">
             <span className="ta-card__roster-title">
@@ -219,10 +248,12 @@ const TeamMeetingCard: React.FC<TeamMeetingCardProps> = ({
           </div>
           {rosterLoading ? (
             <div aria-busy="true">
-              {Array.from({ length: 3 }).map((_, i) => (
+              {/* A row for each member, as tall as theirs: the card keeps its height when they come in. */}
+              {Array.from({ length: item.total || 1 }).map((_, i) => (
                 <div className="ta-card__student" key={i}>
                   <Skeleton circle height={24} />
-                  <Skeleton width="40%" height={12} />
+                  <span className="ta-card__student-name"><Skeleton width="40%" height={12} /></span>
+                  <Skeleton width={180} height={30} />
                 </div>
               ))}
             </div>
@@ -244,7 +275,7 @@ const TeamMeetingCard: React.FC<TeamMeetingCardProps> = ({
             <p className="ta-card__roster-empty">No students on this team yet.</p>
           )}
         </div>
-      )}
+      </Fold>
     </div>
   );
 };
