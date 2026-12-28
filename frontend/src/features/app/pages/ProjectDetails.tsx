@@ -1,7 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { FolderX } from 'lucide-react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
+import { Button } from '@/components/Button/Button';
+import { EmptyState } from '@/components/EmptyState/EmptyState';
+import { Slug } from '@/components/Slug/Slug';
 import { api } from '@/lib/api';
 import type { ApiProject, ApiProjectMember, ApiProjectTA } from '@/lib/api';
+import { ApiError } from '@/lib/api/client';
 import { useClass, useClassRole } from '@/lib/classContext';
 import { useAuth } from '@/lib/auth';
 import { usePreview } from '@/lib/previewContext';
@@ -24,6 +29,21 @@ function loadTeam(projectId: string): Promise<[ApiProjectMember[] | null, ApiPro
       () => null,
     ),
   ]);
+}
+
+/** Why the project is not on the page. */
+interface LoadProblem {
+  /** `missing`: no such project (404), or an id that is not one (422). `refused`: not yours to see (403). */
+  kind: 'missing' | 'refused' | 'failed';
+  message: string;
+}
+
+function problemOf(err: unknown): LoadProblem {
+  const status = err instanceof ApiError ? err.status : null;
+  return {
+    kind: status === 404 || status === 422 ? 'missing' : status === 403 ? 'refused' : 'failed',
+    message: err instanceof Error ? err.message : 'Failed to load project',
+  };
 }
 
 const ProjectDetails: React.FC = () => {
@@ -52,7 +72,9 @@ const ProjectDetails: React.FC = () => {
   /** The reads that failed in the latest load; the page says so above the project. */
   const [loadFailures, setLoadFailures] = useState<ProjectLoadFailures>({});
   /** How the latest load finished, and which project it was for. */
-  const [loadStatus, setLoadStatus] = useState<{ projectId: string; error: string | null } | null>(null);
+  const [loadStatus, setLoadStatus] = useState<{ projectId: string; problem: LoadProblem | null } | null>(null);
+  /** Goes up with each Try again after a failed load. */
+  const [attempt, setAttempt] = useState(0);
   const [pendingRequestId, setPendingRequestId] = useState<string | null>(null);
   // Your role in the project's class (the selected class until the project loads).
   const classRole = useClassRole(project?.class_id ?? selectedClass?.id);
@@ -63,7 +85,7 @@ const ProjectDetails: React.FC = () => {
     let isMounted = true;
 
     const fetchData = async () => {
-      let error: string | null = null;
+      let problem: LoadProblem | null = null;
       try {
         const [projectRes, [membersRes, tasRes]] = await Promise.all([api.getProject(projectId), loadTeam(projectId)]);
         if (!isMounted) return;
@@ -83,9 +105,9 @@ const ProjectDetails: React.FC = () => {
           }
         }
       } catch (err) {
-        error = err instanceof Error ? err.message : 'Failed to load project';
+        problem = problemOf(err);
       }
-      if (isMounted) setLoadStatus({ projectId, error });
+      if (isMounted) setLoadStatus({ projectId, problem });
     };
 
     fetchData();
@@ -93,7 +115,7 @@ const ProjectDetails: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [projectId]);
+  }, [projectId, attempt]);
 
   // Sync project name into location state so the header breadcrumb shows it (students and direct/refresh nav)
   useEffect(() => {
@@ -115,22 +137,30 @@ const ProjectDetails: React.FC = () => {
 
   // After a change, and from the page's Try again. A failed project read keeps the project shown
   // and the page says the refresh failed; a failed members or TAs read leaves its list empty, and
-  // the page says that read failed (ProjectView hides the member list then).
+  // the page says that read failed (ProjectView hides the member list then). A project somebody has
+  // deleted meanwhile is not here any more, and the page says that instead.
   const refreshProjectAndMembers = useCallback(async () => {
     if (!projectId) return;
-    const [projectRes, [membersRes, tasRes]] = await Promise.all([
-      api.getProject(projectId).catch(() => null),
+    const [{ found, problem }, [membersRes, tasRes]] = await Promise.all([
+      api.getProject(projectId).then(
+        (res) => ({ found: res.project, problem: null }),
+        (err: unknown) => ({ found: null, problem: problemOf(err) }),
+      ),
       loadTeam(projectId),
     ]);
-    if (projectRes) setProject(projectRes.project);
+    if (problem?.kind === 'missing') {
+      setLoadStatus({ projectId, problem });
+      return;
+    }
+    if (found) setProject(found);
     setMembers(membersRes ?? []);
     setTas(tasRes ?? []);
-    setLoadFailures({ project: projectRes === null, members: membersRes === null, tas: tasRes === null });
+    setLoadFailures({ project: found === null, members: membersRes === null, tas: tasRes === null });
   }, [projectId]);
 
   // Until the load for this project settles, show the skeleton.
   const loading = Boolean(projectId) && loadStatus?.projectId !== projectId;
-  const error = projectId ? (loadStatus?.error ?? null) : 'Missing project ID';
+  const problem = loadStatus?.problem ?? null;
 
   // The header's actions follow your class role, so wait for the classes too.
   if (loading || classRole === undefined) {
@@ -141,12 +171,38 @@ const ProjectDetails: React.FC = () => {
     );
   }
 
-  if (error || !project) {
+  if (problem?.kind === 'missing') {
+    return (
+      <div className="project-details project-details--missing">
+        <EmptyState
+          icon={<FolderX size={28} />}
+          title="This project is not here"
+          titleAs="h1"
+          description="It may have been deleted, or the link may be wrong."
+        />
+        <Slug visit={location.key} />
+      </div>
+    );
+  }
+
+  if (problem || !project) {
     return (
       <div className="project-details">
         <div className="project-details__empty">
           <h2>Unable to load project</h2>
-          {error && <p>{error}</p>}
+          {problem && <p>{problem.message}</p>}
+          {problem?.kind === 'failed' && (
+            <Button
+              variant="outline"
+              className="project-details__retry"
+              onClick={() => {
+                setLoadStatus(null);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              Try again
+            </Button>
+          )}
         </div>
       </div>
     );
