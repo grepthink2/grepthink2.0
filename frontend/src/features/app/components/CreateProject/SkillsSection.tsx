@@ -1,4 +1,7 @@
 import React from 'react';
+import { Popover } from '@/components/Popover/Popover';
+import { useHeld } from '@/components/hooks/usePresence';
+import SkillTags from './SkillTags';
 
 interface SkillsSectionProps {
   skills: string[];
@@ -28,59 +31,59 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({
     }
   };
 
+  const field = (
+    <div className="create-project__skills-input-wrapper">
+      <input
+        type="text"
+        className="create-project__input"
+        placeholder="Add Skill"
+        value={skillInput}
+        onChange={(e) => {
+          onSkillInputChange(e.target.value);
+          onShowSuggestionsChange(true);
+        }}
+        onKeyDown={handleKeyDown}
+        onFocus={() => onShowSuggestionsChange(true)}
+        onBlur={() => onShowSuggestionsChange(false)}
+      />
+      <button
+        className="create-project__add-skill-button"
+        onClick={() => skillInput.trim() && onAddSkill(skillInput.trim())}
+      >
+        +
+      </button>
+    </div>
+  );
+
+  // Choosing a skill clears the field as the list leaves, and it goes on showing what was found.
+  const open = showSkillSuggestions && filteredSkills.length > 0;
+  const suggestions = useHeld(open ? filteredSkills.slice(0, 8).map((skill) => (
+    <div
+      key={skill}
+      className="create-project__skill-suggestion"
+      onClick={() => onAddSkill(skill)}
+    >
+      {skill}
+    </div>
+  )) : null);
+
   return (
     <div className="create-project__section">
       <h3 className="create-project__section-title">Skills</h3>
       <div className="create-project__skills-container">
-        <div className="create-project__skills-input-wrapper">
-          <input
-            type="text"
-            className="create-project__input"
-            placeholder="Add Skill"
-            value={skillInput}
-            onChange={(e) => {
-              onSkillInputChange(e.target.value);
-              onShowSuggestionsChange(true);
-            }}
-            onKeyDown={handleKeyDown}
-            onFocus={() => onShowSuggestionsChange(true)}
-            onBlur={() => setTimeout(() => onShowSuggestionsChange(false), 200)}
-          />
-          <button
-            className="create-project__add-skill-button"
-            onClick={() => skillInput.trim() && onAddSkill(skillInput.trim())}
-          >
-            +
-          </button>
-        </div>
+        <Popover
+          open={open}
+          onClose={() => onShowSuggestionsChange(false)}
+          anchor={field}
+          padded={false}
+          className="create-project__skill-suggestions"
+          // The field keeps its focus, so a press here is not the blur that closes the list.
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          {suggestions}
+        </Popover>
 
-        {showSkillSuggestions && filteredSkills.length > 0 && (
-          <div className="create-project__skill-suggestions">
-            {filteredSkills.slice(0, 8).map((skill) => (
-              <div
-                key={skill}
-                className="create-project__skill-suggestion"
-                onClick={() => onAddSkill(skill)}
-              >
-                {skill}
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="create-project__skills-tags">
-          {skills.map((skill) => (
-            <span
-              key={skill}
-              className="create-project__skill-tag"
-              onClick={() => onRemoveSkill(skill)}
-              title={`Click to remove ${skill}`}
-            >
-              {skill}
-              <span className="create-project__skill-remove">×</span>
-            </span>
-          ))}
-        </div>
+        <SkillTags skills={skills} onRemove={onRemoveSkill} />
       </div>
     </div>
   );

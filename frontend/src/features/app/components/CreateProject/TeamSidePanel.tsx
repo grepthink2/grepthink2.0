@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { type RefObject } from 'react';
+import { FieldShell } from '@/components/FieldShell/FieldShell';
 import SkillsSection from './SkillsSection';
 import { ROLE_OPTIONS } from './constants';
 
@@ -6,6 +7,7 @@ interface TeamSidePanelProps {
   teamSize: string;
   onTeamSizeChange: (value: string) => void;
   teamSizeError: string | null;
+  teamSizeRef: RefObject<HTMLInputElement | null>;
   skills: string[];
   skillInput: string;
   onSkillInputChange: (value: string) => void;
@@ -22,6 +24,7 @@ const TeamSidePanel: React.FC<TeamSidePanelProps> = ({
   teamSize,
   onTeamSizeChange,
   teamSizeError,
+  teamSizeRef,
   skills,
   skillInput,
   onSkillInputChange,
@@ -37,18 +40,21 @@ const TeamSidePanel: React.FC<TeamSidePanelProps> = ({
     <div className="create-project__right-column">
       <div className="create-project__section">
         <h3 className="create-project__section-title">Team Size</h3>
-        <input
-          type="text"
-          className="create-project__input"
-          placeholder="How Many People?"
-          value={teamSize}
-          onChange={(e) => onTeamSizeChange(e.target.value)}
-        />
-        {teamSizeError && (
-          <div className="create-project__field-error" role="alert">
-            {teamSizeError}
-          </div>
-        )}
+        <FieldShell label="Team size" hideLabel error={teamSizeError}>
+          {({ id, describedBy, invalid }) => (
+            <input
+              ref={teamSizeRef}
+              id={id}
+              type="text"
+              className="create-project__input"
+              placeholder="How Many People?"
+              value={teamSize}
+              onChange={(e) => onTeamSizeChange(e.target.value)}
+              aria-describedby={describedBy}
+              aria-invalid={invalid || undefined}
+            />
+          )}
+        </FieldShell>
       </div>
 
       <SkillsSection
