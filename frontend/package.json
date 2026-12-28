@@ -20,7 +20,7 @@
     "design:check": "node scripts/design-system/check.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.1",
+    "@supabase/supabase-js": "^2.121.0",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
@@ -45,7 +45,7 @@
     "react18": "npm:react@18.3.1",
     "sass": "^2.1.0",
     "typescript": "~7.1.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "^5.0.0"
   },
   "engines": {
