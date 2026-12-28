@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save } from 'lucide-react';
@@ -156,12 +156,17 @@ const Assign: React.FC = () => {
     ApiStaffingAssignmentRow[]
   >([]);
 
+  const columnsRef = useRef<HTMLDivElement>(null);
+  const { returning, send, drop, clear } = useReturningStudents(columnsRef);
+
   // A different class loads from scratch: skeleton on, old errors cleared. With
   // no class there is nothing to load, so drop the previous class's rows.
   const [prevClassId, setPrevClassId] = useState(classId);
   if (prevClassId !== classId) {
     setPrevClassId(classId);
     setActionError(null);
+    setSaveMessage(null);
+    clear();
     if (classId) {
       setError(null);
       setLoading(true);
@@ -174,14 +179,18 @@ const Assign: React.FC = () => {
     }
   }
 
+  // What a request that has been away compares itself with: its answer is not for another class.
+  const currentClassId = useRef(classId);
+  useLayoutEffect(() => {
+    currentClassId.current = classId;
+  }, [classId]);
+
   // ── Motion ─────────────────────────────────────────────────────
   // A seated student carries their id in their seat, and one with no seat in their row: a place in
   // either column, so that a move between them glides.
-  const columnsRef = useRef<HTMLDivElement>(null);
   const studentListRef = useRef<HTMLDivElement>(null);
   const [moved, setMoved] = useState<string | null>(null);
   const [dropPoint, setDropPoint] = useState<DropPoint | null>(null);
-  const { returning, send, drop } = useReturningStudents(columnsRef);
   const order = (seats[focusedProjectId ?? ''] ?? []).map((seat) => seat.studentId ?? '-').join('|');
   useReorder(columnsRef, { order, moved, resetKey: `${shownClassId}:${focusedProjectId}` });
   useStagger(studentListRef, !loading, { items: '.student-item', arrivalKey: shownClassId ?? undefined });
@@ -202,8 +211,9 @@ const Assign: React.FC = () => {
     const nextSeats = seatsFrom(data.projects, data.assignments);
     // Whoever the server has in no seat of the team on show goes back to their row.
     const seated = new Set(data.assignments.filter((row) => row.assigned_project_id).map((row) => row.user_id));
-    const onShow = columnsRef.current?.querySelectorAll<HTMLElement>('.drop-slot__assigned[data-reorder-id]') ?? [];
+    const onShow = columnsRef.current?.querySelectorAll<HTMLElement>('.assignment-panel__seat [data-reorder-id]') ?? [];
     send(Array.from(onShow, (seat) => seat.dataset.reorderId ?? '').filter((id) => !seated.has(id)));
+    seated.forEach(drop);
     setMoved(null);
     setSeats(nextSeats);
     setShownClassId(forClassId);
@@ -217,7 +227,7 @@ const Assign: React.FC = () => {
       if (curr && data.projects.some((p) => p.id === curr)) return curr;
       return data.projects[0]?.id ?? null;
     });
-  }, [send]);
+  }, [send, drop]);
 
   useEffect(() => {
     if (!classId) return;
@@ -242,9 +252,12 @@ const Assign: React.FC = () => {
     if (!classId) return false;
     setError(null);
     try {
-      applyStaffingData(await fetchStaffingData(classId), classId);
+      const data = await fetchStaffingData(classId);
+      if (currentClassId.current !== classId) return false;
+      applyStaffingData(data, classId);
       return true;
     } catch (err) {
+      if (currentClassId.current !== classId) return false;
       setError(err instanceof Error ? err.message : 'Failed to load assignments');
       return false;
     }
@@ -321,13 +334,16 @@ const Assign: React.FC = () => {
     if (newTotal < 0 || (change < 0 && newTotal < focusedProject.seatsTaken)) return;
     setActionError(null);
     setMoved(null);
-    setProjects((prev) =>
-      prev.map((p) => (p.id === projectId ? { ...p, totalSeats: newTotal } : p)),
-    );
-    setSeats((prev) => ({ ...prev, [projectId]: resizeSeats(prev[projectId] ?? [], newTotal) }));
+    const resize = (total: number) => {
+      setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, totalSeats: total } : p)));
+      setSeats((prev) => ({ ...prev, [projectId]: resizeSeats(prev[projectId] ?? [], total) }));
+    };
+    resize(newTotal);
     try {
       await api.updateProject(projectId, { team_size: newTotal });
     } catch (err) {
+      if (currentClassId.current !== classId) return;
+      resize(newTotal - change);
       setActionError(err instanceof Error ? err.message : failure);
       void refresh();
     }
@@ -408,13 +424,17 @@ const Assign: React.FC = () => {
       }
       // With the reload, or without it when it failed: the message about the draft stays until this one takes
       // its place. Set after the reload, which clears the message when it applies the new data.
-      if (!(await refresh())) setSavedAssignmentRows(cloneAssignmentRows(assignmentRows));
+      if (currentClassId.current !== classId) return;
+      const read = await refresh();
+      if (currentClassId.current !== classId) return;
+      if (!read) setSavedAssignmentRows(cloneAssignmentRows(assignmentRows));
       setSaveMessage(
         dirty
           ? 'Assignments saved and applied.'
           : 'Assignments are already up to date with the server.',
       );
     } catch (err) {
+      if (currentClassId.current !== classId) return;
       setActionError(
         err instanceof Error ? err.message : 'Failed to save assignments',
       );
@@ -437,7 +457,8 @@ const Assign: React.FC = () => {
   const draftHint = hasUnsavedAssignments
     ? 'You have unsaved placements. Click Save assignments to apply them.'
     : null;
-  const note = error ? null : saveMessage ?? draftHint;
+  const isShown = shownClassId === classId;
+  const note = error || !isShown ? null : saveMessage ?? draftHint;
 
   return (
     <div className="assign-page">
@@ -456,7 +477,7 @@ const Assign: React.FC = () => {
             type="button"
             className="assign-page__save-btn"
             onClick={() => void handleSaveAssignments()}
-            disabled={saving || loading}
+            disabled={saving || loading || !isShown}
             title="Apply all project placements to the class"
           >
             <Save size={16} />
@@ -499,7 +520,7 @@ const Assign: React.FC = () => {
             </div>
           ))}
         </div>
-      ) : (
+      ) : isShown && (
         <div
           ref={columnsRef}
           className="assign-page__columns"

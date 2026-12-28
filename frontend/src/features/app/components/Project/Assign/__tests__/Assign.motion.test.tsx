@@ -203,6 +203,71 @@ describe('Assign: a student between the list and a seat', () => {
   });
 });
 
+describe('Assign: what is left behind', () => {
+  it('moves focus to the student who takes the place of a removed one, and to Add Seat after the last', async () => {
+    const user = userEvent.setup();
+    await open();
+    take('Ada').focus();
+    await user.keyboard('{Enter}');
+    expect(take('Zed')).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Add a seat' })).toHaveFocus();
+  });
+
+  it('keeps no returning card for a class that was left', async () => {
+    const user = userEvent.setup();
+    const { rerender } = await open();
+    await user.click(take('Ada'));
+    expect(returning()).toHaveLength(1);
+    for (const id of ['class-2', 'class-1']) {
+      classState.selectedClass = { id, name: id };
+      rerender(page());
+      await screen.findByRole('button', { name: 'Add a seat' });
+      expect(returning()).toEqual([]);
+    }
+  });
+
+  it('drops the card of a student the server has put back in a seat', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(take('Ada'));
+    vi.mocked(api.staffingUnassign).mockRejectedValue(new Error('Not now'));
+    await user.click(screen.getByRole('button', { name: 'Save assignments' }));
+    await waitFor(() => expect(seats()).toEqual(['Ada', 'Zed', null, null]));
+    expect(returning()).toEqual([]);
+    expect(document.querySelectorAll('[data-reorder-id="ada"]')).toHaveLength(1);
+  });
+
+  it('leaves another class alone when a save ends after the switch', async () => {
+    const user = userEvent.setup();
+    const { rerender } = await open();
+    await user.click(add('Ben'));
+    let saved = (): void => undefined;
+    vi.mocked(api.staffingAssign).mockReturnValue(new Promise((resolve) => {
+      saved = () => resolve({ project_id: 'arm', user_id: 'ben', role: 'member', previous_project_ids: [] });
+    }));
+    await user.click(screen.getByRole('button', { name: 'Save assignments' }));
+    vi.mocked(api.getStaffingAssignments).mockResolvedValue({ assignments: teams('Cy') });
+    classState.selectedClass = { id: 'class-2', name: 'CSE 115D' };
+    rerender(page());
+    await waitFor(() => expect(seats()).toEqual(['Cy', null, null, null]));
+    const reads = vi.mocked(api.getStaffingAssignments).mock.calls.length;
+    await act(async () => saved());
+    expect(api.getStaffingAssignments).toHaveBeenCalledTimes(reads);
+    expect(screen.queryByText('Assignments saved and applied.')).not.toBeInTheDocument();
+  });
+
+  it('shows no students of the last class when the next one fails to load', async () => {
+    const { rerender } = await open();
+    vi.mocked(api.getStaffingStudents).mockRejectedValue(new Error('No answer'));
+    classState.selectedClass = { id: 'class-2', name: 'CSE 115D' };
+    rerender(page());
+    expect(await screen.findByRole('alert')).toHaveTextContent('No answer');
+    expect(document.querySelector('.student-item')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save assignments' })).toBeDisabled();
+  });
+});
+
 describe('Assign: seats', () => {
   it('folds a seat in and out at the end, and turns round when pressed quickly', async () => {
     const user = userEvent.setup();

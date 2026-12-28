@@ -88,6 +88,8 @@ describe('CreateProject: skills', () => {
     expect(panel?.textContent).toBe(found);
     await motion.finish();
     expect(list()).toBeNull();
+    await user.click(skillField());
+    expect(list()).not.toBeNull();
   });
 
   it('closes the list as soon as the field is left', async () => {

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -135,6 +135,44 @@ describe('Staffing', () => {
     await screen.findByRole('button', { name: 'Add seat to Robot Arm' });
     expect(api.getStaffingProjectRank).toHaveBeenLastCalledWith('class-2');
     expect(screen.queryByText(SEAT_ERROR)).not.toBeInTheDocument();
+  });
+});
+
+describe('Staffing: a refused seat change', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    classState.selectedClass = { id: 'class-1', name: 'CSE115C' };
+    vi.mocked(api.getStaffingAssignments).mockResolvedValue({ assignments: [] });
+  });
+
+  it('is taken back even when the reload fails too', async () => {
+    vi.mocked(api.getStaffingProjectRank).mockResolvedValueOnce({ projects: [ROBOT_ARM] }).mockRejectedValue(new Error('Offline'));
+    vi.mocked(api.updateProject).mockRejectedValue(new Error(SEAT_ERROR));
+    const user = userEvent.setup();
+    render(staffingPage());
+    await user.click(await screen.findByRole('button', { name: 'Add seat to Robot Arm' }));
+    expect(await screen.findByText('Offline')).toBeInTheDocument();
+    expect(robotArmSeats()).toHaveTextContent('3');
+  });
+
+  it('reloads nothing over a seat changed meanwhile', async () => {
+    const drone = { ...ROBOT_ARM, project_id: 'project-2', project_name: 'Drone' };
+    let answer = (): void => undefined;
+    vi.mocked(api.getStaffingProjectRank).mockResolvedValueOnce({ projects: [ROBOT_ARM, drone] })
+      .mockReturnValue(new Promise((resolve) => {
+        answer = () => resolve({ projects: [ROBOT_ARM, drone] });
+      }));
+    vi.mocked(api.updateProject).mockRejectedValueOnce(new Error(SEAT_ERROR))
+      .mockResolvedValue({ message: '', project: ROBOT_ARM_WITH_4_SEATS });
+    const user = userEvent.setup();
+    render(staffingPage());
+    await user.click(await screen.findByRole('button', { name: 'Add seat to Robot Arm' }));
+    await waitFor(() => expect(api.getStaffingProjectRank).toHaveBeenCalledTimes(2));
+    const addDrone = screen.getByRole('button', { name: 'Add seat to Drone' });
+    await user.click(addDrone);
+    await act(async () => answer());
+    expect(addDrone.closest('td')).toHaveTextContent('4');
+    expect(robotArmSeats()).toHaveTextContent('3');
   });
 });
 

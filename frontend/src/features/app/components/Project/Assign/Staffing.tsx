@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useClass } from '@/lib/classContext';
@@ -100,16 +100,27 @@ const Staffing: React.FC = () => {
     };
   }, [classId]);
 
-  // Reload under the rows on show, to reconcile after a failed seat change.
+  // What a request that has been away compares itself with: the class on screen, and the seat changes since.
+  const currentClassId = useRef(classId);
+  useLayoutEffect(() => {
+    currentClassId.current = classId;
+  }, [classId]);
+  const seatChanges = useRef(0);
+
+  // Reload under the rows on show, to reconcile after a failed seat change. A seat changed meanwhile, or another
+  // class, makes the answer an old one.
   const refresh = async () => {
     if (!classId) return;
+    const changes = seatChanges.current;
+    const isOld = () => currentClassId.current !== classId || seatChanges.current !== changes;
     setError(null);
     try {
       const summary = await fetchStaffingSummary(classId);
+      if (isOld()) return;
       setRankedProjects(summary.rankedProjects);
       setUnassignedCount(summary.unassignedCount);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load staffing data');
+      if (!isOld()) setError(err instanceof Error ? err.message : 'Failed to load staffing data');
     }
   };
 
@@ -120,39 +131,27 @@ const Staffing: React.FC = () => {
   // affects ``totalSeats`` / availability — breadth/depth/strength are
   // derived from interest_form rows and don't change here, so we update
   // local state optimistically and skip the round-trip refresh. On error
-  // we re-fetch to reconcile.
-  const handleAddSeat = async (projectId: string) => {
+  // we take the change back and re-fetch to reconcile.
+  const changeSeats = async (projectId: string, change: 1 | -1, failure: string) => {
     const target = rankedProjects.find((p) => p.id === projectId);
     if (!target) return;
-    const newTotal = target.totalSeats + 1;
-    setActionError(null);
-    setRankedProjects((prev) =>
-      prev.map((p) => (p.id === projectId ? { ...p, totalSeats: newTotal } : p)),
-    );
-    try {
-      await api.updateProject(projectId, { team_size: newTotal });
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to add seat');
-      void refresh();
-    }
-  };
-
-  const handleRemoveSeat = async (projectId: string) => {
-    const target = rankedProjects.find((p) => p.id === projectId);
-    if (!target || target.totalSeats <= 0) return;
+    const newTotal = target.totalSeats + change;
     // Don't let the seat count drop below the number of currently
     // staffed members — the backend would still accept it, but the UI
     // would render a negative availability that's confusing.
-    if (target.totalSeats - 1 < target.seatsTaken) return;
-    const newTotal = Math.max(target.totalSeats - 1, 0);
-    setActionError(null);
-    setRankedProjects((prev) =>
-      prev.map((p) => (p.id === projectId ? { ...p, totalSeats: newTotal } : p)),
+    if (change < 0 && newTotal < Math.max(target.seatsTaken, 0)) return;
+    const add = (seats: number) => setRankedProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, totalSeats: p.totalSeats + seats } : p)),
     );
+    setActionError(null);
+    seatChanges.current += 1;
+    add(change);
     try {
       await api.updateProject(projectId, { team_size: newTotal });
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to remove seat');
+      if (currentClassId.current !== classId) return;
+      add(-change);
+      setActionError(err instanceof Error ? err.message : failure);
       void refresh();
     }
   };
@@ -196,8 +195,8 @@ const Staffing: React.FC = () => {
             ref={tableRef}
             projects={rankedProjects}
             loading={loading}
-            onAddSeat={handleAddSeat}
-            onRemoveSeat={handleRemoveSeat}
+            onAddSeat={(id) => void changeSeats(id, 1, 'Failed to add seat')}
+            onRemoveSeat={(id) => void changeSeats(id, -1, 'Failed to remove seat')}
           />
         )}
       </div>

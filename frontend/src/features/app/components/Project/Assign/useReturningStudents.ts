@@ -39,7 +39,7 @@ export function useReturningStudents(rootRef: RefObject<HTMLElement | null>) {
     if (!root || !canAnimate()) return [];
     const frame = root.getBoundingClientRect();
     const sent = studentIds.flatMap((studentId): Returning[] => {
-      const seat = root.querySelector(`.drop-slot__assigned[data-reorder-id="${CSS.escape(studentId)}"]`);
+      const seat = root.querySelector(`.assignment-panel__seat [data-reorder-id="${CSS.escape(studentId)}"]`);
       if (!seat) return [];
       const row = rowInSight(root, studentId);
       const { width, height } = seat.getBoundingClientRect();
@@ -61,5 +61,8 @@ export function useReturningStudents(rootRef: RefObject<HTMLElement | null>) {
       : now));
   }, []);
 
-  return { returning, send, drop };
+  /** The page they were on has gone, and their cards with it. */
+  const clear = useCallback(() => setReturning([]), []);
+
+  return { returning, send, drop, clear };
 }

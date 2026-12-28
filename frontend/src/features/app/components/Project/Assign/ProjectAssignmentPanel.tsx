@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FoldList } from '@/components/Fold/Fold';
 import type { AssignProject, Student } from './assignTypes';
 import type { Seat } from './seats';
@@ -38,6 +38,26 @@ const ProjectAssignmentPanel: React.FC<ProjectAssignmentPanelProps> = ({
 }) => {
   const [sectionDragOver, setSectionDragOver] = useState(false);
   useGlobalDragEnd(useCallback(() => setSectionDragOver(false), []));
+
+  // A removed student takes the focused button with them: focus goes to the one that moves up into its place,
+  // else to the last one, else to Add Seat. Holds the button's place in the list until then.
+  const panelRef = useRef<HTMLElement>(null);
+  const focusAt = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const at = focusAt.current;
+    focusAt.current = null;
+    if (at === null || !panelRef.current) return;
+    const buttons = panelRef.current.querySelectorAll<HTMLElement>('.drop-slot__remove');
+    const next = buttons[Math.min(at, buttons.length - 1)] ?? panelRef.current.querySelector('[aria-label="Add a seat"]');
+    next?.focus({ preventScroll: true });
+  }, [seats]);
+  const handleRemove = (studentId: string) => {
+    const buttons = Array.from(panelRef.current?.querySelectorAll('.drop-slot__remove') ?? []);
+    const at = buttons.findIndex((button) => button === document.activeElement);
+    focusAt.current = at === -1 ? null : at;
+    onUnassignStudent(studentId);
+  };
+
   const studentsById = useMemo(() => {
     const map = new Map<string, Student>();
     students.forEach((s) => map.set(s.id, s));
@@ -69,7 +89,7 @@ const ProjectAssignmentPanel: React.FC<ProjectAssignmentPanelProps> = ({
   };
 
   return (
-    <section className="assignment-panel">
+    <section ref={panelRef} className="assignment-panel">
       <div className="assignment-panel__header">
         <h2 className="assignment-panel__title">Project Assignment</h2>
       </div>
@@ -117,7 +137,7 @@ const ProjectAssignmentPanel: React.FC<ProjectAssignmentPanelProps> = ({
                         setSectionDragOver(false);
                         onDropStudent(droppedId, seat.id);
                       }}
-                      onRemove={() => student && onUnassignStudent(student.id)}
+                      onRemove={() => student && handleRemove(student.id)}
                     />
                   </div>
                 );

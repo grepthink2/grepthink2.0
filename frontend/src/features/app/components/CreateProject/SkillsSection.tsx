@@ -44,6 +44,8 @@ const SkillsSection: React.FC<SkillsSectionProps> = ({
         }}
         onKeyDown={handleKeyDown}
         onFocus={() => onShowSuggestionsChange(true)}
+        // The field keeps its focus after a choice or Esc, so a press on it has to open the list again.
+        onClick={() => onShowSuggestionsChange(true)}
         onBlur={() => onShowSuggestionsChange(false)}
       />
       <button
