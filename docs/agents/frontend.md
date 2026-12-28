@@ -19,7 +19,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   Pagination with `usePagination`, Table with
   SortableHeader and `useTableSort`, Popover, Menu (with MenuGroup and a `trailing` slot on MenuItem),
   Tooltip, Toast, Skeleton, Markdown, PersonLink with PersonHoverCard, OrderControls, Fold with FoldList,
-  SwapLabel with DrawnCheck, and Slug (below, "The slug"). Tabs switch
+  SwapLabel with DrawnCheck, Slug (below, "The slug"), and Scene with Spotlight (an inert picture of a piece of the
+  interface, with the one control it is about marked). Tabs switch
   panels of different content, a SegmentedControl the view of the same content, and a FilterChip narrows
   a list. A table row that opens something carries a link or button in its first cell (Table's
   `rowHref` / `onRowClick`), never `<tr onClick>`. A status pill names its status

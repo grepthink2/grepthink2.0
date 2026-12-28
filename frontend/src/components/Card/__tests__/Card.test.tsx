@@ -261,4 +261,28 @@ describe('Card', () => {
     expect(card.getPropertyValue('position')).toBe('relative');
     expect(cssRules('.gt-card--interactive', 'prefers-reduced-motion')[0].getPropertyValue('transition')).toBe('none');
   });
+
+  it('has a rule under its header unless divided is false', () => {
+    const { container, rerender } = render(<Card title="Team">Body</Card>);
+    expect(root(container)).not.toHaveClass('gt-card--undivided');
+    rerender(<Card title="Team" divided={false}>Body</Card>);
+    expect(root(container)).toHaveClass('gt-card--undivided');
+    expect(cssRules('.gt-card--undivided .gt-card__header')[0].getPropertyValue('border-bottom-style')).toBe('none');
+  });
+
+  it('padded false leaves a bordered card’s body no padding either', () => {
+    const { container, rerender } = render(<Card bordered title="Team">Body</Card>);
+    const body = container.querySelector('.gt-card__body')!;
+    expect(getComputedStyle(body).paddingTop).toBe('12px');
+    rerender(<Card bordered padded={false} title="Team" />);
+    expect(getComputedStyle(body).paddingTop).toBe('0px');
+    expect(getComputedStyle(body).paddingLeft).toBe('0px');
+  });
+
+  it('gives under a press on the button it is, not on its actions or a link', () => {
+    render(<Card onClick={() => {}} title="Team" actions={<button type="button">More</button>} />);
+    expect(cssRules('.gt-card--interactive:has(button.gt-card__link:active)')[0].getPropertyValue('transform')).toBe('translateY(0.5px)');
+    expect(screen.getByRole('button', { name: 'Team' })).toHaveClass('gt-card__link');
+    expect(screen.getByRole('button', { name: 'More' })).not.toHaveClass('gt-card__link');
+  });
 });

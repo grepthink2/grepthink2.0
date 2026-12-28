@@ -83,13 +83,13 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
   caption 12 · body 14 · body-lg 16 · h3 20 · h2 24 · h1 32 · display 40; line-heights
   1.2/1.4/1.5/1.7. Fira Code (400/500) for IDs/codes/join codes (`--gt-font-mono`, system mono fallback).
 - **Surfaces & cards:** use `--gt-radius-md` (10px) and `--gt-shadow-card` for the standard
-  card. Divide card headers and footers with a 1px `--gt-border` rule.
+  card. Divide card headers and footers with a 1px `--gt-border` rule; a card that is all header has none.
 - **Borders:** use `--gt-border` for divisions and `--gt-border-control` for inputs.
 - **Shadows:** use the `--gt-shadow-*` tokens. Dark cards use a subtle ring. Modals use
   `--gt-shadow-modal` over `--gt-scrim` with `backdrop-filter: blur(4px)`.
 - **Hover states:** shift the background tint with the surface and action tokens. On a raised
   surface, rows use `--gt-fill-hover`.
-- **Press:** slight translateY(0.5px); no shrink effects.
+- **Press:** slight translateY(0.5px) on a button and on a card that is one; no shrink effects.
 - **Motion:** has a section of its own, below.
 - **Focus:** always-visible 2px accent-blue ring (`--gt-focus-ring`), tight variant for fields.
 - **Layout:** fixed sidebar 256px (64px collapsed; off-canvas drawer < 768px), canvas
@@ -98,7 +98,9 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Imagery:** essentially none — no photography, no full-bleed images. The mascot logo is the
   only illustration. Backgrounds are flat token colors (one legacy noise texture png exists in
   the codebase but is unused in the current UI).
-- **Transparency/blur:** only the modal scrim (blur 4px) and white-alpha hovers on green.
+- **Transparency/blur:** only the modal scrim (blur 4px) and white-alpha hovers on green. A backdrop filter has
+  one other use, the veil in a Scene (`grayscale(1)`), which takes the colour out of everything but the control
+  the picture is about.
 - **Corner radii:** 7 / 10 / 20 — note the deliberately odd 7px; never snap it to 8.
 
 ## MOTION
@@ -226,7 +228,8 @@ every distance and every size-change duration by it.
   dialog keeps the scrim, and Modal and Popover glide to a new height when their `glideKey` changes. Tooltip and
   IconButton's label fade. Fold and FoldList fold, and so do Alert and InlineConfirm with `open`, and a field's
   error line, which crossfades with its help line. SwapLabel crossfades a label, and DrawnCheck draws the check of a
-  success Toast. UnreadBadge fades from and to none and swaps its number. ProgressBar draws. `useStagger` plays a
+  success Toast. A Scene settles from the side the reader turned to, then its veil fades in and its Spotlight's ring
+  settles. UnreadBadge fades from and to none and swaps its number. ProgressBar draws. `useStagger` plays a
   list's arrival, and `useReorder` a reorder; the ToastStack glides with it. All of them keep their fades under
   reduced motion and lose their travel. Controls change state on the two transitions. Skeleton shimmers and Spinner
   turns, more slowly under reduced motion.

@@ -21,6 +21,8 @@ interface CardBaseProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title' | '
   selected?: boolean;
   /** @default true */
   padded?: boolean;
+  /** The rule under the header. False for a card that is all header. @default true */
+  divided?: boolean;
   ref?: Ref<HTMLDivElement>;
 }
 
@@ -76,13 +78,14 @@ const shows = (node: ReactNode) => node !== undefined && node !== null && node !
  * The standard white surface, ported from design/components/display/Card.jsx. `shadow` is card (the
  * 2.61px signature), hairline (1px border and a whisper) or none; `bordered` is the 1px, radius-7 card
  * for anything nested in a card or a list. A header holds the title (an h3 unless `titleAs` says) and
- * subtitle, or a custom `header`, with `actions` on its right; the body is padded unless `padded` is
- * false; `footer` sits under a hairline.
+ * subtitle, or a custom `header`, with `actions` on its right, over a rule unless `divided` is false; the
+ * body is padded unless `padded` is false; `footer` sits under a hairline.
  *
  * With `href`, `to` or `onClick` the card is interactive: its title becomes the real link or button,
  * stretched over the whole card, so the card is one target with one name, while `actions` and the
  * footer stay their own targets above the stretch. Hover deepens the shadow, keyboard focus rings the
- * card, and `selected` draws the green border (with `aria-pressed` on a button card). The types ask
+ * card, a press on a button card moves it half a pixel down, as Button does, and `selected` draws the green
+ * border (with `aria-pressed` on a button card). The types ask
  * an interactive card for a title and one target; a card without a title stays a plain surface.
  *
  * `to` is an in-app route and `href` another site; a selected link card carries `aria-current="true"`,
@@ -94,7 +97,7 @@ const shows = (node: ReactNode) => node !== undefined && node !== null && node !
  */
 export function Card({
   children, header, footer, title, subtitle, actions, titleAs: Title = 'h3', shadow = 'card', bordered = false,
-  href, to, onClick, selected, padded = true, className = '', ref, ...rest
+  href, to, onClick, selected, padded = true, divided = true, className = '', ref, ...rest
 }: CardProps) {
   const interactive = Boolean(href || to !== undefined || onClick) && shows(title);
   // A selected link is the current one of its set (a button says it with aria-pressed).
@@ -120,6 +123,7 @@ export function Card({
         bordered ? 'gt-card--bordered' : `gt-card--${shadow}`,
         interactive ? 'gt-card--interactive' : '',
         selected ? 'gt-card--selected' : '',
+        divided ? '' : 'gt-card--undivided',
         className,
       ].filter(Boolean).join(' ')}
     >
