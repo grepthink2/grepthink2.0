@@ -56,8 +56,12 @@ describe('Header', () => {
 
   it('keeps its own morph', () => {
     renderHeader();
-    expect(cssRules('.landing-header')[0].getPropertyValue('transition')).toContain('0.38s');
-    expect(cssRules('.landing-header__inner')[0].getPropertyValue('transition')).toContain('max-width');
+    for (const [part, property] of [['.landing-header', 'padding'], ['.landing-header__inner', 'max-width'], ['.landing-header__logo img', 'height']]) {
+      const [rule, morph] = cssRules(part);
+      expect(rule.getPropertyValue('transition-property'), part).toContain(property);
+      expect(morph.getPropertyValue('transition-duration'), part).toBe('var(--gt-dur-slow)');
+      expect(morph.getPropertyValue('transition-timing-function'), part).toBe('var(--gt-ease-glide)');
+    }
     expect(cssRules('.landing-header', 'prefers-reduced-motion: reduce')[0].getPropertyValue('transition')).toMatch(/^none/);
   });
 

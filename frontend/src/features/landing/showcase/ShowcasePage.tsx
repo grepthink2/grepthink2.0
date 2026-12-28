@@ -1,12 +1,14 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Select } from '@components/Select/Select';
 import { TabPanel, Tabs } from '@components/Tabs/Tabs';
+import { useStagger } from '@/components/hooks/useStagger';
 import { lazyModal } from '@/lib/lazyModal';
 import { useForceLightTheme } from '@/lib/theme';
 import ClosingBand from '../components/ClosingBand';
 import Footer from '../components/Footer';
 import Header from '../components/Header';
+import { mediaMatches } from '../scroll/useMediaQuery';
 import { DEFAULT_INSTITUTION, findProject, INSTITUTIONS, projectsFor, type ProjectKind } from './showcase.config';
 import ShowcaseCard from './ShowcaseCard';
 import { listPath, projectPath } from './showcasePaths';
@@ -38,6 +40,12 @@ const ShowcasePage: React.FC = () => {
   // The last project opened stays in the dialog while it closes, when the URL no longer names one.
   const [shown, setShown] = useState(project);
   if (project && project !== shown) setShown(project);
+
+  // The cards come with the page, with nothing to wait for, so its first commit is what they arrive after. Once: not on
+  // a change of tab. Under reduced motion they are simply there, as everything on the public pages is.
+  const [listsBox, setListsBox] = useState<HTMLDivElement | null>(null);
+  const [still] = useState(() => mediaMatches('(prefers-reduced-motion: reduce)') ?? false);
+  useStagger(useMemo(() => ({ current: listsBox }), [listsBox]), still || listsBox !== null, { items: '.showcase__grid > li' });
 
   if (slug && !project) return <Navigate to="/projects" replace />;
 
@@ -90,21 +98,23 @@ const ShowcasePage: React.FC = () => {
             />
           </div>
 
-          {lists.map(({ value, projects }) => (
-            <TabPanel key={value} value={value} idBase={idBase} active={value === kind} focusable={projects.length === 0}>
-              {projects.length === 0 ? (
-                <p className="showcase__empty">No projects here yet.</p>
-              ) : (
-                <ul className="showcase__grid">
-                  {projects.map((p) => (
-                    <li key={p.slug}>
-                      <ShowcaseCard project={p} to={projectPath(p.slug)} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </TabPanel>
-          ))}
+          <div ref={setListsBox}>
+            {lists.map(({ value, projects }) => (
+              <TabPanel key={value} value={value} idBase={idBase} active={value === kind} focusable={projects.length === 0}>
+                {projects.length === 0 ? (
+                  <p className="showcase__empty">No projects here yet.</p>
+                ) : (
+                  <ul className="showcase__grid">
+                    {projects.map((p) => (
+                      <li key={p.slug}>
+                        <ShowcaseCard project={p} to={projectPath(p.slug)} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </TabPanel>
+            ))}
+          </div>
         </div>
 
         <ClosingBand

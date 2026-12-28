@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubMotion } from '@/test/motion';
 import IssueCard from '../components/IssueCard';
 
 const fetchMock = vi.fn();
@@ -121,5 +122,21 @@ describe('IssueCard', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Add a title and a description.');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('folds its result in, and announces the same one again', async () => {
+    const motion = stubMotion();
+    try {
+      render(<IssueCard />);
+      const user = await fillAndSubmit({ title: '   ' });
+      const first = await screen.findByRole('alert');
+      expect(first.closest('.gt-fold')).toHaveAttribute('data-folding');
+
+      await user.click(screen.getByRole('button', { name: 'Submit issue' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('Add a title and a description.');
+      expect(screen.getByRole('alert')).not.toBe(first);
+    } finally {
+      motion.restore();
+    }
   });
 });

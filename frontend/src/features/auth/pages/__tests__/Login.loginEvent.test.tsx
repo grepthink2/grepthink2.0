@@ -15,9 +15,9 @@ vi.mock('@features/auth/components/GradientBackGroundWrapper', () => ({ default:
 import { api } from '@/lib/api';
 import Login from '../Login';
 
-function renderLogin() {
+function renderLogin(at = '/login') {
   return render(
-    <MemoryRouter initialEntries={['/login']}>
+    <MemoryRouter initialEntries={[at]}>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/app" element={<p>the app</p>} />
@@ -73,5 +73,38 @@ describe('Login — a password sign-in records a login', () => {
 
     await waitFor(() => expect(api.loginCheck).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('the app')).toBeInTheDocument();
+  });
+});
+
+describe('Login — a refused sign-in', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    signInWithPassword.mockResolvedValue({ error: new Error('Invalid login credentials') });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('is announced each time, also when it says the same twice in a row', async () => {
+    renderLogin();
+    await signIn();
+    const first = await screen.findByRole('alert');
+    expect(first).toHaveTextContent('Invalid login credentials');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Login' }));
+    await waitFor(() => expect(signInWithPassword).toHaveBeenCalledTimes(2));
+    const second = await screen.findByRole('alert');
+    expect(second).toHaveTextContent('Invalid login credentials');
+    expect(second).not.toBe(first);
+  });
+
+  it('takes the place of the error the address brought, which does not come back', async () => {
+    renderLogin('/login?error=No+account+found');
+    expect(screen.getByRole('alert')).toHaveTextContent('No account found');
+    await signIn();
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Invalid login credentials'));
+    await userEvent.type(screen.getByLabelText('Password'), 'x');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

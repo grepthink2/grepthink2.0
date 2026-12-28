@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '@/test/deferred';
+import { stubMotion } from '@/test/motion';
 
 const supabase = vi.hoisted(() => ({ auth: { verifyOtp: vi.fn() } }));
 vi.mock('@/lib/supabaseClient', () => ({ supabase }));
@@ -152,5 +154,38 @@ describe('AuthConfirm — a sign-up confirmation', () => {
     expect(screen.getByRole('button', { name: 'Sign up again' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Request a new reset link' })).not.toBeInTheDocument();
     expect(api.createUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthConfirm, with animations', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => motion.restore());
+
+  it('confirms with a drawn check in place of its line, and goes on without waiting for it', async () => {
+    const profile = deferred<object>();
+    supabase.auth.verifyOtp.mockResolvedValue({ data: { user: SAM, session: null }, error: null });
+    apiRequest.mockReturnValue(profile.promise);
+    renderAt('/auth/confirm?token_hash=abc&type=email');
+
+    const line = (await screen.findByText('Success! Redirecting…')).closest('p');
+    expect(line?.querySelector('.gt-drawn-check--draws')).not.toBeNull();
+    expect(line?.querySelector('.gt-swap__layer--out')).toHaveTextContent('Confirming your link…');
+
+    await act(async () => profile.resolve({ first_name: 'Sam', last_name: 'Rivera' }));
+    expect(await screen.findByText('the app home')).toBeInTheDocument();
+  });
+
+  it('folds in why an expired link was refused, with what to do next', async () => {
+    supabase.auth.verifyOtp.mockResolvedValue({ data: {}, error: { message: 'Token has expired' } });
+    renderAt('/auth/confirm?token_hash=abc&type=recovery');
+
+    const fold = (await screen.findByRole('alert')).closest('.gt-fold');
+    expect(fold).toHaveAttribute('data-folding');
+    expect(fold).toContainElement(screen.getByRole('button', { name: 'Request a new reset link' }));
+    await motion.finish();
+    expect(screen.queryByText('Confirming your link…')).not.toBeInTheDocument();
   });
 });

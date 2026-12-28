@@ -7,9 +7,6 @@ $header-dark-translucent: rgba(12, 31, 24, 0.82);
 // The phone menu's panel: denser than the pill, since it lies over the hero's text.
 $header-dark-panel: rgba(12, 31, 24, 0.95);
 
-// Shared easing/duration for the bar -> pill morph.
-$morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
-
 .landing-header {
   position: fixed;
   inset: 0 0 auto 0;
@@ -20,10 +17,7 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
   // Full-bleed dark bar lives here at the top, then cross-fades to transparent
   // as the inner morphs into a floating pill.
   background: $header-dark;
-  // $morph (0.38s custom cubic-bezier) doesn't match either gt-transition
-  // mixin's duration — intentionally bespoke for this bar->pill morph, left
-  // as-is throughout this file.
-  transition: padding $morph, background $morph;
+  transition-property: padding, background;
 
   &__inner {
     display: flex;
@@ -36,12 +30,7 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
     max-width: $bar-width;
     margin: 0 auto;
     padding: $bar-padding;
-    background: transparent;
-    border-radius: 0;
-    will-change: max-width, padding, border-radius;
-    // $morph-based (see note above) — left as-is.
-    transition: max-width $morph, margin $morph, padding $morph,
-      border-radius $morph, background $morph, box-shadow $morph;
+    transition-property: max-width, margin, padding, border-radius, background, box-shadow;
   }
 
   &__logo {
@@ -53,8 +42,7 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
       display: block;
       height: $bar-logo;
       width: auto;
-      // $morph-based (see note above) — left as-is.
-      transition: height $morph;
+      transition-property: height;
     }
 
     &:focus-visible {
@@ -148,16 +136,10 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
     cursor: pointer;
     @include gt-transition(background, transform, border-color);
 
-
     &--ghost {
       color: $white;
       background: transparent;
       border: 1px solid transparent;
-
-      &:hover {
-        color: $white;
-        background: transparent;
-      }
     }
 
     &--primary {
@@ -168,7 +150,6 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
       &:hover {
         transform: translateY(-1px);
         background: $primary-hover;
-        color: $white;
       }
 
       &:active {
@@ -270,7 +251,6 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
 
     .landing-header__inner {
       max-width: $pill-width;
-      margin: 0 auto;
       padding: $pill-padding;
       border-radius: 999px;
       background: $header-dark-translucent;
@@ -291,6 +271,14 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
   }
 }
 
+// The bar -> pill morph is a glide. Each part names what it moves (transition-property).
+.landing-header,
+.landing-header__inner,
+.landing-header__logo img {
+  transition-duration: var(--gt-dur-slow);
+  transition-timing-function: var(--gt-ease-glide);
+}
+
 @media (max-width: 900px) {
   .landing-header__inner {
     gap: 0;
@@ -299,7 +287,6 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
 
   .landing-header__logo img {
     height: $narrow-bar-logo;
-    width: auto;
   }
 
   .landing-header__nav {

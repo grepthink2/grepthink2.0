@@ -76,4 +76,10 @@ describe("the scenes' moments", () => {
       }
     }
   });
+
+  it("raises the plan's pills as the rows beside them, with no scale", () => {
+    const from = (selector: string) => cssRules(selector, MOTION)[0].getPropertyValue('--from');
+    expect(from('.stage-loop .ai-plan__item--gap .stage-pill')).toBe('translateY(var(--gt-travel-sm))');
+    expect(from('.stage-loop .ai-plan__item--gap .stage-pill')).toBe(from('.stage-loop .gt-asst-report__row'));
+  });
 });

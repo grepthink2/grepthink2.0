@@ -1,3 +1,6 @@
+@use 'sass:list';
+@use 'sass:map';
+
 .pageWrapper {
   position: fixed;
   top: 0;
@@ -35,4 +38,77 @@
   opacity: 0.4;
   z-index: -1;
   pointer-events: none;
+}
+
+.auth-gradient {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+}
+
+// The discs are blended with each other alone, then laid over the ground.
+.auth-gradient__discs {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+
+// Each disc's centre goes from edge to edge of the window and back: across on the outer box, down on the inner one,
+// at paces that do not match. It is clear at its rim, so it has no edge to show. The drift is ambient, so its times
+// are its own, not the motion tokens.
+$disc: 1300px;
+$drifts: (
+  (across: 17s, across-from: -4s, down: 13s, down-from: -3s),
+  (across: 29s, across-from: -26s, down: 19s, down-from: -5s),
+  (across: 23s, across-from: -41s, down: 17s, down-from: -9s),
+  (across: 31s, across-from: -27s, down: 23s, down-from: -19s),
+  (across: 19s, across-from: -9s, down: 29s, down-from: -26s),
+  (across: 37s, across-from: -13s, down: 15s, down-from: -14s)
+);
+
+// index.css's reduced-motion cut would end the drift and put every disc at its start: this outranks it, and pauses
+// the drift instead, so the discs stop where they are the moment the setting changes.
+@mixin drift($name, $time, $from) {
+  animation: $name $time linear $from infinite alternate;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: $time !important;
+    animation-iteration-count: infinite !important;
+    animation-play-state: paused;
+  }
+}
+
+.auth-gradient__across {
+  position: absolute;
+  top: calc($disc / -2);
+  left: calc($disc / -2);
+  mix-blend-mode: overlay;
+}
+
+.auth-gradient__disc {
+  width: $disc;
+  height: $disc;
+  background: radial-gradient(closest-side, currentColor, transparent);
+  opacity: 0.45;
+}
+
+@each $drift in $drifts {
+  .auth-gradient__across:nth-child(#{list.index($drifts, $drift)}) {
+    @include drift(auth-drift-across, map.get($drift, across), map.get($drift, across-from));
+
+    .auth-gradient__disc {
+      @include drift(auth-drift-down, map.get($drift, down), map.get($drift, down-from));
+    }
+  }
+}
+
+@keyframes auth-drift-across {
+  from { transform: translateX(0); }
+  to { transform: translateX(100vw); }
+}
+
+@keyframes auth-drift-down {
+  from { transform: translateY(0); }
+  to { transform: translateY(100vh); }
 }

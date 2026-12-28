@@ -12,7 +12,9 @@ import { supabase } from '@/lib/supabaseClient';
 import { api } from '@/lib/api';
 import './Login.scss';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
-import PasswordEyeIcon from '@features/auth/components/PasswordEyeIcon';
+import { FormError, type FormFailure } from '@features/auth/components/FormError';
+import { Input } from '@/components/Input/Input';
+import { PasswordField } from '@/components/PasswordField/PasswordField';
 import googleIcon from '@assets/google.svg?url';
 import arrowIcon from '@assets/Arrow.svg?url';
 
@@ -21,26 +23,21 @@ const Login: React.FC = () => {
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? '/app';
 
-  // Surface errors forwarded in the URL (e.g. from AuthCallback when a new
-  // Google user tries to sign in without having signed up first).
-  const urlError = React.useMemo(() => {
-    const params = new URLSearchParams(location.search);
-    return params.get('error') ?? '';
-  }, [location.search]);
-  
-  // State for password visibility toggle
-  const [showPassword, setShowPassword] = React.useState(false);
   // State to manage form inputs
   const [formData, setFormData] = React.useState({
     email: '',
     password: ''
   });
-  // State for error handling and loading
-  const [error, setError] = React.useState<string>('');
+  // It starts as the error forwarded in the URL, if any (e.g. from AuthCallback when a new
+  // Google user tries to sign in without having signed up first).
+  const [error, setError] = React.useState<FormFailure | null>(() => {
+    const message = new URLSearchParams(location.search).get('error');
+    return message ? { message } : null;
+  });
   const [isLoading, setIsLoading] = React.useState(false);
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
-    setError('');
+    setError(null);
     
     try {
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
@@ -57,7 +54,7 @@ const Login: React.FC = () => {
       }
     } catch (error: unknown) {
       console.error('Google sign in error:', error);
-      setError('Google sign in failed. Please try again.');
+      setError({ message: 'Google sign in failed. Please try again.' });
     } finally {
       setIsLoading(false);
     }
@@ -70,12 +67,12 @@ const Login: React.FC = () => {
       [name]: value
     }));
     // Clear any previous errors when user starts typing
-    setError('');
+    setError(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError(null);
     setIsLoading(true);
 
     try {
@@ -98,7 +95,7 @@ const Login: React.FC = () => {
       navigate(from, { replace: true });
     } catch (err: unknown) {
       console.error('Login error:', err);
-      setError(err instanceof Error ? err.message : 'Login failed. Please try again.');
+      setError({ message: err instanceof Error ? err.message : 'Login failed. Please try again.' });
     } finally {
       setIsLoading(false);
     }
@@ -118,54 +115,26 @@ const Login: React.FC = () => {
           <p className="subtext">Login to your account</p>
 
           {/* Login Form */}
+          <FormError failure={error} />
           <form onSubmit={handleSubmit} className="loginForm">
-            {/* Error Message Display */}
-            {(urlError || error) && <div className="error">{urlError || error}</div>}
+            <Input
+              label="Email"
+              type="email"
+              name="email"
+              value={formData.email}
+              onChange={handleChange}
+              required
+            />
 
-            {/* Email Input Field */}
-            <div className="formGroup">
-              <label htmlFor="email">Email</label>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            {/* Password Input Field with Toggle Visibility */}
-            <div className="formGroup">
-              <div className="passwordHeader">
-                <label htmlFor="password">Password</label>
-                <button
-                  type="button"
-                  className="forgotPassword"
-                  onClick={() => navigate('/forgot-password')}
-                >
-                  Forgot Password?
-                </button>
-              </div>
-              <div className="passwordInputContainer">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  id="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  required
-                />
-                <button
-                  type="button"
-                  className="eyeToggle"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  aria-pressed={showPassword}
-                >
-                  <PasswordEyeIcon shown={showPassword} />
-                </button>
-              </div>
+            <div className="passwordSection">
+              <button
+                type="button"
+                className="forgotPassword"
+                onClick={() => navigate('/forgot-password')}
+              >
+                Forgot Password?
+              </button>
+              <PasswordField name="password" value={formData.password} onChange={handleChange} required />
             </div>
 
             <button 

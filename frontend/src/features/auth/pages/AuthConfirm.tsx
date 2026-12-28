@@ -13,6 +13,8 @@
 import React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { EmailOtpType } from '@supabase/supabase-js';
+import { Fold } from '@/components/Fold/Fold';
+import { DrawnCheck, SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import { supabase } from '@/lib/supabaseClient';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
 import { pathAfterConfirmedSignUp } from '@features/auth/afterSignIn';
@@ -30,7 +32,7 @@ function linkKind(type: string | null): LinkKind {
 const AuthConfirm: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [status, setStatus] = React.useState('Confirming your link…');
+  const [confirmed, setConfirmed] = React.useState(false);
   const [error, setError] = React.useState('');
   const kind = linkKind(searchParams.get('type'));
 
@@ -60,7 +62,6 @@ const AuthConfirm: React.FC = () => {
       if (!tokenHash || !type) {
         if (!cancelled) {
           setError('Invalid or expired confirmation link.');
-          setStatus('');
         }
         return;
       }
@@ -74,11 +75,10 @@ const AuthConfirm: React.FC = () => {
             ? 'This link is invalid or has expired.'
             : verifyError.message,
         );
-        setStatus('');
         return;
       }
 
-      setStatus('Success! Redirecting…');
+      setConfirmed(true);
       if (SIGNUP_TYPES.has(type)) {
         const user = data.user ?? data.session?.user;
         const path = user ? await pathAfterConfirmedSignUp(user) : '/login';
@@ -101,51 +101,55 @@ const AuthConfirm: React.FC = () => {
       <div className="authConfirm">
         <div className="authConfirm__card">
           <h1 className="authConfirm__title">Almost there</h1>
-          {status && <p className="authConfirm__status">{status}</p>}
-          {error && (
-            <>
-              <p className="authConfirm__error" role="alert">
-                {error}
-              </p>
-              {kind === 'recovery' ? (
-                <>
-                  <button
-                    type="button"
-                    className="authConfirm__button"
-                    onClick={() => navigate('/forgot-password')}
-                  >
-                    Request a new reset link
-                  </button>
+          <Fold open={!error}>
+            <p className="authConfirm__status">
+              <SwapLabel name={confirmed ? 'confirmed' : 'confirming'}>
+                {confirmed ? <><DrawnCheck /> Success! Redirecting…</> : 'Confirming your link…'}
+              </SwapLabel>
+            </p>
+          </Fold>
+          <Fold open={Boolean(error)}>
+            <p className="authConfirm__error" role="alert">
+              {error}
+            </p>
+            {kind === 'recovery' ? (
+              <>
+                <button
+                  type="button"
+                  className="authConfirm__button"
+                  onClick={() => navigate('/forgot-password')}
+                >
+                  Request a new reset link
+                </button>
+                <button
+                  type="button"
+                  className="authConfirm__link"
+                  onClick={() => navigate('/login')}
+                >
+                  Back to login
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="authConfirm__button"
+                  onClick={() => navigate('/login')}
+                >
+                  Log in
+                </button>
+                {kind === 'signup' && (
                   <button
                     type="button"
                     className="authConfirm__link"
-                    onClick={() => navigate('/login')}
+                    onClick={() => navigate('/select')}
                   >
-                    Back to login
+                    Sign up again
                   </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="authConfirm__button"
-                    onClick={() => navigate('/login')}
-                  >
-                    Log in
-                  </button>
-                  {kind === 'signup' && (
-                    <button
-                      type="button"
-                      className="authConfirm__link"
-                      onClick={() => navigate('/select')}
-                    >
-                      Sign up again
-                    </button>
-                  )}
-                </>
-              )}
-            </>
-          )}
+                )}
+              </>
+            )}
+          </Fold>
         </div>
       </div>
     </>

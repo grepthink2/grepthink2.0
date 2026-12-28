@@ -1,7 +1,8 @@
 import { createRef } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { stubMotion } from '@/test/motion';
 import { PasswordField } from '../PasswordField';
 
 describe('PasswordField', () => {
@@ -33,6 +34,31 @@ describe('PasswordField', () => {
     await userEvent.click(eye);
     expect(input).toHaveAttribute('type', 'password');
     expect(eye).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('crossfades its eye, and not when it first shows', async () => {
+    const motion = stubMotion();
+    try {
+      const { container } = render(<PasswordField defaultValue="hunter22" />);
+      const layers = () => Array.from(container.querySelectorAll('.gt-swap__layer'), (el) => el.className);
+      expect(layers()).toEqual(['gt-swap__layer']);
+      await userEvent.click(screen.getByRole('button', { name: 'Show password' }));
+      expect(layers()).toEqual(['gt-swap__layer gt-swap__layer--out', 'gt-swap__layer gt-swap__layer--in']);
+      await motion.finish();
+      expect(layers()).toHaveLength(1);
+    } finally {
+      motion.restore();
+    }
+  });
+
+  it('leaves what shows to its caller when it is given `shown`', async () => {
+    const onShownChange = vi.fn();
+    const { rerender } = render(<PasswordField shown={false} onShownChange={onShownChange} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(onShownChange).toHaveBeenCalledExactlyOnceWith(true);
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
+    rerender(<PasswordField shown onShownChange={onShownChange} />);
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
   });
 
   it('disables the toggle with the field', () => {

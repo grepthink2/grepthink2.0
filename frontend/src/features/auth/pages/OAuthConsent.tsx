@@ -9,6 +9,7 @@ import React from 'react';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Alert } from '@components/Alert/Alert';
 import { Button } from '@components/Button/Button';
+import { Fold } from '@components/Fold/Fold';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
 import { api, type ApiMcpAuthorization } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -53,7 +54,14 @@ const ConsentCard: React.FC<{ requestId: string; email: string | undefined }> = 
   };
 
   if (!request) {
-    return error ? <Alert tone="error">{error}</Alert> : <p className="oauth-consent__text">Checking the request…</p>;
+    return (
+      <>
+        <Fold open={error === null}>
+          <p className="oauth-consent__text">Checking the request…</p>
+        </Fold>
+        <Alert open={error !== null} tone="error">{error}</Alert>
+      </>
+    );
   }
   return (
     <>
@@ -71,7 +79,7 @@ const ConsentCard: React.FC<{ requestId: string; email: string | undefined }> = 
         )}
         You'll go back to <strong>{request.redirect_host}</strong>.
       </p>
-      {error && <Alert tone="error">{error}</Alert>}
+      <Alert open={error !== null} tone="error">{error}</Alert>
       <div className="oauth-consent__actions">
         <Button variant="outline" onClick={() => answer('deny')} disabled={answering !== null} loading={answering === 'deny'}>
           Deny
