@@ -179,7 +179,8 @@ export function TsrViewer({
   // The first answer arrives; another team's, or one a retry brought, is there at once.
   const list = useRef<HTMLDivElement>(null);
   const firstRead = tsrId ? overview : ownRead;
-  const reading = !teamsError && sections.length === 0 && firstRead?.status !== 'done' && firstRead?.status !== 'failed';
+  const unread = sections.length === 0 && firstRead?.status !== 'done' && firstRead?.status !== 'failed';
+  const reading = !teamsError && (!teams || unread);
   const [answered, setAnswered] = useState(false);
   if (!reading && !answered) setAnswered(true);
   useStagger(list, answered);
@@ -428,7 +429,7 @@ export function TsrViewer({
           {member ? (side === 'about' ? `What teammates said about ${member.name}` : `What ${member.name} said about teammates`)
             : (team?.name ?? (!teamsError && <Skeleton width={180} height={20} />))}
         </h2>
-        <Joining shown={member !== undefined}>
+        <Joining shown={member !== undefined} className="tsr-viewer__side">
           {member && (
             <SegmentedControl
               ariaLabel="Answers"
@@ -494,7 +495,8 @@ export function TsrViewer({
             const open = isOpen(tsr.id);
             return (
               <TsrSection
-                key={tsr.id}
+                // Alone it is always open. One that is closed among all is another section, so the menu folds nothing.
+                key={tsrId && !openIds.has(tsr.id) ? `${tsr.id} alone` : tsr.id}
                 tsr={tsr}
                 part={part}
                 unopened={isUnopened(tsr.id)}

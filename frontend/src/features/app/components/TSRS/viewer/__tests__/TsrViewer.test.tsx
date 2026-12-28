@@ -208,6 +208,30 @@ describe('its moves', () => {
     expect(motion.played).toEqual([]);
   });
 
+  it('the TSR of a link arrives too when its answer is in before the teams are', async () => {
+    const { rerender } = await show({ tsrId: 't4', teamId: 'atlas', teams: null });
+    expect(motion.played).toEqual([]);
+    rerender(<Viewer tsrId="t4" teamId="atlas" />);
+    await settle();
+    expect(motion.played).toHaveLength(1);
+  });
+
+  it('choosing one TSR in the menu, and all of them again, folds nothing', async () => {
+    const { user } = await show();
+    await motion.finish();
+    const choose = async (name: RegExp) => {
+      await user.click(menu('TSR'));
+      await user.click(screen.getByRole('option', { name }));
+      await settle();
+    };
+    await choose(/^TSR 3/);
+    expect(graphs()).toHaveLength(1);
+    expect(document.querySelector('.tsr-section [data-folding], .tsr-section .gt-fold--shut')).toBeNull();
+    await choose(/^All TSRs/);
+    expect([isOpen('TSR 4'), isOpen('TSR 3')]).toEqual([true, false]);
+    expect(document.querySelector('.tsr-section [data-folding], .tsr-section .gt-fold--shut')).toBeNull();
+  });
+
   it('a TSR folds shut with what it held, inert, and folds open again', async () => {
     const { user } = await show();
     await motion.finish();
