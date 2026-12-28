@@ -1,10 +1,13 @@
-import React, { startTransition, useEffect, useRef, useState } from 'react';
+import React, { lazy, startTransition, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, X, Lock } from 'lucide-react';
-import { ToastStack } from '@/components/Toast/Toast';
+import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
 import { usePresence } from '@/components/hooks/usePresence';
 import { usePreview } from '@/lib/previewContext';
 import './PreviewBanner.scss';
+
+// Loaded with the first refusal, so the entry chunk every visitor downloads has none of it.
+const ToastStack = lazy(() => import('@/components/Toast/Toast').then((m) => ({ default: m.ToastStack })));
 
 /**
  * Sticky bar shown while an instructor is in "View class as student" preview. It
@@ -59,10 +62,16 @@ const PreviewBanner: React.FC = () => {
         </button>
       </div>
 
-      <ToastStack
-        toasts={refusal.on ? [{ id: refusal.id, variant: 'info', message: 'Read-only preview — changes are disabled.' }] : []}
-        onDismiss={() => setRefusal(({ id }) => ({ on: false, id }))}
-      />
+      {refusal.id > 0 && (
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <ToastStack
+              toasts={refusal.on ? [{ id: refusal.id, variant: 'info', message: 'Read-only preview — changes are disabled.' }] : []}
+              onDismiss={() => setRefusal(({ id }) => ({ on: false, id }))}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
     </>
   );
 };

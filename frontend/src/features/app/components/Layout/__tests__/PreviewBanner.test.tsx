@@ -35,11 +35,12 @@ describe('PreviewBanner', () => {
     expect(banner()).toBeNull();
   });
 
-  it('says once that a change was refused, however many were, and only while previewing', () => {
+  it('says once that a change was refused, however many were, and only while previewing', async () => {
     const { rerender } = render(app());
     expect(toasts()).toHaveLength(0);
     refuse();
     refuse();
+    await screen.findByText('Read-only preview — changes are disabled.'); // its code loads with the first
     expect(toasts()).toHaveLength(1);
     preview.isPreviewing = false;
     rerender(app());
