@@ -58,7 +58,7 @@ describe('applyIncoming — own-echo dedupe (group-send double render)', () => {
 });
 
 describe('one bubble from sending to sent', () => {
-  const mine = (id: string, body = 'ok'): ApiMessage => ({ id, sender_id: 'me', body, created_at: '1' });
+  const mine = (id: string, body = 'ok'): ApiMessage => ({ id, sender_id: 'me', body, created_at: '2026-01-01T00:00:00Z' });
   const shown = (list: ThreadMessage[]) => list.map((message) => [messageKey(message), message.id]);
 
   it('keeps each bubble with its own message when the same words, sent twice, come back out of order', () => {
@@ -85,5 +85,28 @@ describe('one bubble from sending to sent', () => {
     const sent = reconcileOptimistic([mine('temp-1')], 'temp-1', mine('a'));
     const next = applyLatestPage([...sent, mine('temp-2'), mine('temp-3', 'later')], [m('old', '0'), mine('a'), mine('b')]);
     expect(shown(next)).toEqual([['old', 'old'], ['temp-1', 'a'], ['temp-2', 'b'], ['temp-3', 'temp-3']]);
+  });
+
+  it('never takes an old message with the same words for the one being sent', () => {
+    const sending: ThreadMessage = { ...mine('temp-1'), created_at: '2026-12-28T12:00:00Z', arrival: 'sent' };
+    const old = { ...mine('old'), created_at: '2026-10-02T12:00:00Z' };
+    const later = { ...m('later', '2026-10-03T12:00:00Z') };
+    const loaded = applyLatestPage([sending], [old, later]);
+    expect(shown(loaded)).toEqual([['old', 'old'], ['later', 'later'], ['temp-1', 'temp-1']]);
+    const real = { ...mine('new'), created_at: '2026-12-28T12:00:01Z' };
+    expect(shown(reconcileOptimistic(loaded, 'temp-1', real))).toEqual([['old', 'old'], ['later', 'later'], ['temp-1', 'new']]);
+  });
+
+  it('leaves the same words sent from elsewhere where they are, once its own answer comes', () => {
+    const echoed = applyIncoming([mine('temp-1')], mine('elsewhere'), 'me');
+    expect(shown(reconcileOptimistic(echoed, 'temp-1', mine('real')))).toEqual([['elsewhere', 'elsewhere'], ['temp-1', 'real']]);
+  });
+
+  it('keeps what joined the thread after the server read the page', () => {
+    const at = (id: string, created_at: string) => ({ ...mine(id), created_at });
+    const thread = applyIncoming(
+      reconcileOptimistic([at('temp-1', '2026-12-28T12:00:00Z')], 'temp-1', at('a', '2026-12-28T12:00:00Z')).map((one) => ({ ...one, arrival: 'sent' as const })),
+      { ...at('b', '2026-12-28T12:01:00Z'), sender_id: 'u2' }, 'me');
+    expect(shown(applyLatestPage(thread, [at('old', '2026-12-28T11:00:00Z')]))).toEqual([['old', 'old'], ['temp-1', 'a'], ['b', 'b']]);
   });
 });

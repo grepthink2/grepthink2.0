@@ -202,14 +202,22 @@
     padding: $spacing-md $spacing-lg;
     border-bottom: 1px solid var(--gt-border);
     cursor: pointer;
-    @include gt-transition(background-color);
     position: relative;
     outline: none;
     background: var(--gt-surface); // its list's own: rows that glide past each other do not show through
 
+    /* The tint of its state, over that surface: in dark it is see-through. */
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      @include gt-transition(background-color);
+    }
+
     /* The raised panel's hover, kept on the Messages page too; the menu button below matches it. */
-    &:hover,
-    &:focus-visible {
+    &:hover::before,
+    &:focus-visible::before {
       background: var(--gt-fill-hover);
     }
 
@@ -222,7 +230,8 @@
     }
 
     &--active {
-      background: var(--gt-primary-soft);
+      &::before { background: var(--gt-primary-soft); }
+
       border-left: 3px solid var(--gt-primary);
       padding-left: calc(#{$spacing-lg} - 3px);
     }
@@ -693,7 +702,10 @@
     overflow: hidden;
     outline: none; // it takes focus as it opens, for the keys that follow
 
-    /* From the bottom edge of the window it sits on, and back down past it. Opened with the page, it is just there. */
+    /* From the bottom edge of the window it sits on, and back down past it. Opened with the page, it is just there, and
+       it still has to know the way it leaves by. */
+    --gt-from-x: 0;
+    --gt-from-y: 1;
     &.message-widget--arriving { @include gt-settle(0, 1); }
     &.message-widget--leaving { @include gt-settle-leave; }
 
@@ -701,7 +713,7 @@
       background: var(--gt-surface-raised);
     }
 
-    .messages-list__item:not(:hover, :focus-visible) { background: var(--gt-surface-raised); }
+    .messages-list__item { background: var(--gt-surface-raised); }
 
     /* This file loads after the tab's, so its display: flex would win over the frame's phone rule. */
     @media (max-width: 767px) {

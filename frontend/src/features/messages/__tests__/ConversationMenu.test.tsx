@@ -131,6 +131,18 @@ describe('ConversationMenu', () => {
       expect(mocks.refetch).toHaveBeenCalledTimes(1);
     });
 
+    it('takes out the one deleted, and leaves the page alone, when the header has moved on to another', async () => {
+      const onDeleted = vi.fn();
+      const { rerender } = render(<ConversationMenu conversationId="c1" onDeleted={onDeleted} />);
+      const dialog = await openDeleteDialog();
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      await waitFor(() => expect(dialog).toHaveAttribute('inert'));
+      rerender(<ConversationMenu conversationId="c2" onDeleted={onDeleted} />);
+      await motion.finish();
+      expect(mocks.dropConversation).toHaveBeenCalledExactlyOnceWith('c1');
+      expect(onDeleted).not.toHaveBeenCalled();
+    });
+
     it.each([
       ['as the dialog leaves', false],
       ['before the server answers', true],

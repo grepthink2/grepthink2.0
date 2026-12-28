@@ -78,15 +78,21 @@ export const ConversationsProvider: React.FC<{ children: ReactNode }> = ({ child
   // so a stale late-resolving response can't clobber fresher delta state.
   const requestSeq = useRef(0);
 
+  // A load of the whole inbox has been asked for and not come: the answer that does come, though it may be a later
+  // refetch's, stands for it.
+  const wholeOwed = useRef(false);
+
   // State is committed in the promise callbacks, once the request settles.
   const load = useCallback((whole: boolean) => {
+    if (whole) wholeOwed.current = true;
     const seq = ++requestSeq.current;
     return api
       .getConversations()
       .then((res) => {
         if (cancelled.current || seq !== requestSeq.current) return;
         setConversations(res.conversations);
-        if (whole) setLoadCount(count => count + 1);
+        if (wholeOwed.current) setLoadCount(count => count + 1);
+        wholeOwed.current = false;
         setError(null);
         setLoading(false);
       })

@@ -71,17 +71,19 @@ export const ConversationMenu: React.FC<Props> = ({
 
   const sheetRef = useRef<HTMLDivElement>(null);
   const { mounted: asking } = usePresence(confirming, sheetRef);
-  /** Deleted on the server, and still in the inbox until the dialog has left. */
-  const deleted = useRef(false);
+  /** The conversation deleted on the server, still in the inbox until the dialog has left. */
+  const deleted = useRef<string | null>(null);
   const gone = useRef(false);
   const finishDelete = (here: boolean) => {
-    if (!deleted.current) return;
-    deleted.current = false;
+    const id = deleted.current;
+    if (id === null) return;
+    deleted.current = null;
     // Together, or the page would say for a moment that the conversation it still has open is not found: the router
     // moves in a transition.
     startTransition(() => {
-      if (here) onDeleted?.();
-      dropConversation(conversationId);
+      // The thread's header may show another conversation by now.
+      if (here && id === conversationId) onDeleted?.();
+      dropConversation(id);
     });
     void refetch();
   };
@@ -100,7 +102,7 @@ export const ConversationMenu: React.FC<Props> = ({
 
   const handleDelete = async () => {
     await api.deleteConversation(conversationId);
-    deleted.current = true;
+    deleted.current = conversationId;
     if (gone.current) finishDelete(false);
     else setConfirming(false);
   };

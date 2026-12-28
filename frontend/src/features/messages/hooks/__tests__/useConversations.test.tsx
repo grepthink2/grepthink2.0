@@ -142,4 +142,15 @@ describe('the inbox', () => {
     await act(async () => setStatus('inbox:me', 'SUBSCRIBED'));
     expect(result.current.loadCount).toBe(loaded + 1);
   });
+
+  it('counts a load of the whole inbox that a refetch overtakes', async () => {
+    const { result } = await openLoaded();
+    const loaded = result.current.loadCount;
+    act(() => setStatus('inbox:me', 'SUBSCRIBED'));
+    getConversations.mockResolvedValue(answer(first, second));
+    await act(() => result.current.refetch());
+    expect(result.current.loadCount).toBe(loaded + 1);
+    await act(() => result.current.refetch());
+    expect(result.current.loadCount).toBe(loaded + 1);
+  });
 });

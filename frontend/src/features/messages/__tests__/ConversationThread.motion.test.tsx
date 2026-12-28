@@ -58,6 +58,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   motion.restore();
 });
 
@@ -83,7 +85,22 @@ describe('a conversation opens', () => {
   });
 
   it('plays nothing for older messages, or for a page asked for again', async () => {
+    let reachTop = () => {};
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(report: (entries: { isIntersecting: boolean }[]) => void) { reachTop = () => report([{ isIntersecting: true }]); }
+      observe() {}
+      disconnect() {}
+    });
+    // On screen, for the stagger to start.
+    vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([new DOMRect()] as unknown as DOMRectList);
+    mocks.getMessages.mockResolvedValueOnce({ ...page(message('a', 'u2', 'Hello')), next_cursor: 'older' });
     await open();
+    expect(motion.played.length).toBeGreaterThan(0);
+    motion.played.length = 0;
+    mocks.getMessages.mockResolvedValueOnce(page(message('z', 'u2', 'Long before', '2026-10-10T12:00:00Z')));
+    await act(async () => reachTop());
+    expect(screen.getByText('Long before')).toBeInTheDocument();
+    expect(motion.played).toEqual([]);
     motion.played.length = 0;
     mocks.getMessages.mockResolvedValue(page(message('a', 'u2', 'Hello'), message('b', 'me', 'Hi Sam'), message('c', 'u2', 'Missed')));
     await act(async () => setStatus(`messages:${id}`, 'SUBSCRIBED'));
@@ -125,7 +142,7 @@ describe('a sent message', () => {
     await userEvent.type(box(), 'On my way{Enter}');
     const own = bubble('On my way');
     expect(own).toHaveClass('messages-bubble--pending');
-    const real = message('c', 'me', 'On my way', '2026-10-11T12:05:00Z');
+    const real = message('c', 'me', 'On my way', new Date().toISOString());
     const come = {
       answer: async () => answer.resolve({ conversation_id: id, message: real }),
       live: async () => insertMessage(live('c', 'me', 'On my way')),

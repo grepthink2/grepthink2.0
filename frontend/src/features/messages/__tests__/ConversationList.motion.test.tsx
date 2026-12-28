@@ -147,5 +147,11 @@ describe('the search in the header', () => {
     expect(motion.played).toEqual([]);
     await motion.finish();
     expect(field).not.toBeInTheDocument();
+
+    // Opened again as it leaves, it takes focus again, empty.
+    await userEvent.click(screen.getByRole('button', { name: 'Search conversations' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close search' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Search conversations' }));
+    expect(screen.getByRole('searchbox')).toHaveFocus();
   });
 });

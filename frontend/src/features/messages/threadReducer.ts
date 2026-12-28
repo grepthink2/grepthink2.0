@@ -64,18 +64,25 @@ export function reconcileOptimistic(
   }
   const idx = prev.findIndex(x => messageKey(x) === tempId);
   if (idx === -1) return [...prev, real];
-  const next = replaceAt(prev, idx, inPlaceOf(prev[idx], real));
   const other = prev[idx];
-  if (isPending(other)) return next;
-  // Two messages with the same words, answered out of order: this bubble had taken the other one's row, which goes to
-  // the bubble still waiting for it.
-  const waiting = next.findIndex(waitingFor(other));
-  return waiting === -1 ? [...next, { ...other, clientId: undefined }] : replaceAt(next, waiting, inPlaceOf(next[waiting], other));
+  if (isPending(other)) return replaceAt(prev, idx, inPlaceOf(other, real));
+  // This bubble had taken the row of another message with the same words: one also being sent, answered out of order,
+  // and then that one's bubble takes the row; or one from elsewhere, which stays where it is as a message of its own.
+  const waiting = prev.findIndex(waitingFor(other));
+  if (waiting === -1) {
+    return [...replaceAt(prev, idx, { ...other, clientId: undefined, arrival: undefined }), inPlaceOf(other, real)];
+  }
+  return replaceAt(replaceAt(prev, idx, inPlaceOf(other, real)), waiting, inPlaceOf(prev[waiting], other));
 }
+
+const timeOf = (m: ApiMessage) => Date.parse(m.created_at);
+/** How far this device's clock may run ahead of the server's, for a row to still be the copy of a message sent here. */
+const CLOCK_SKEW_MS = 60_000;
 
 /**
  * The latest page, asked for again (the live connection came back), in place of what is shown. A message sent from here
- * keeps its bubble, and one still being sent stays until its own answer comes.
+ * keeps its bubble. One still being sent stays until its own answer comes, and so does one that joined the thread after
+ * the server had read this page.
  */
 export function applyLatestPage(prev: ThreadMessage[], page: ApiMessage[]): ThreadMessage[] {
   const shown = new Map(prev.map(m => [m.id, m]));
@@ -83,9 +90,17 @@ export function applyLatestPage(prev: ThreadMessage[], page: ApiMessage[]): Thre
     const was = shown.get(row.id);
     return was?.clientId ? inPlaceOf(was, row) : row;
   });
-  for (const m of prev.filter(isPending)) {
-    const idx = m.failed ? -1 : next.findIndex(row => !shown.has(row.id) && !row.clientId && waitingFor(row)(m));
-    next = idx === -1 ? [...next, m] : replaceAt(next, idx, inPlaceOf(m, next[idx]));
+  const inPage = new Set(page.map(row => row.id));
+  const newest = page.length > 0 ? timeOf(page[page.length - 1]) : -Infinity;
+  for (const m of prev) {
+    if (isPending(m)) {
+      // The same words sent long before are another message.
+      const idx = m.failed ? -1 : next.findIndex(row =>
+        !shown.has(row.id) && !row.clientId && waitingFor(row)(m) && timeOf(row) >= timeOf(m) - CLOCK_SKEW_MS);
+      next = idx === -1 ? [...next, m] : replaceAt(next, idx, inPlaceOf(m, next[idx]));
+    } else if (m.arrival && !inPage.has(m.id) && timeOf(m) > newest) {
+      next = [...next, m];
+    }
   }
   return next;
 }

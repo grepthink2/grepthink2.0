@@ -56,6 +56,8 @@ export const ConversationList: React.FC<Props> = ({
   // Ticks, so "Just now" and "5 Min" move on without a reload.
   const now = useNow();
   const [searchOpen, setSearchOpen] = useState(false);
+  // Each opening has a field of its own, so one that opens again as the last one leaves takes focus too.
+  const [searches, setSearches] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
 
   const filtered = searchQuery
@@ -64,6 +66,10 @@ export const ConversationList: React.FC<Props> = ({
       )
     : conversations;
 
+  const openSearch = () => {
+    setSearchOpen(true);
+    setSearches((n) => n + 1);
+  };
   const closeSearch = () => {
     setSearchQuery('');
     setSearchOpen(false);
@@ -155,6 +161,7 @@ export const ConversationList: React.FC<Props> = ({
             <Fade open={!searchOpen} className="messages-list__title">All Messages</Fade>
             <Fade open={searchOpen} className="messages-list__search-field">
               <SearchField
+                key={searches}
                 compact
                 fullWidth
                 label="Search conversations"
@@ -172,7 +179,7 @@ export const ConversationList: React.FC<Props> = ({
             type="button"
             className="messages-list__search"
             aria-label={searchOpen ? 'Close search' : 'Search conversations'}
-            onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+            onClick={searchOpen ? closeSearch : openSearch}
           >
             <SwapLabel name={searchOpen ? 'close' : 'search'}>
               {searchOpen ? <XIcon size={18} aria-hidden="true" /> : <SearchIcon size={18} aria-hidden="true" />}
