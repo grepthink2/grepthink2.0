@@ -1,0 +1,68 @@
+// A form as its reader meets it: the inputs, the table asked for each member, the evidence card and the
+// paper they stand on. The editor draws its blocks at rest with the same classes.
+
+.fb-label { font-size: 12px; line-height: 18px; font-weight: var(--gt-weight-semibold); color: var(--gt-text-tertiary); }
+.fb-what { font-size: 12px; line-height: 18px; font-weight: var(--gt-weight-regular); letter-spacing: 0; color: var(--gt-text-tertiary); }
+.fb-error { display: inline-flex; align-items: flex-start; gap: 5px; margin: 0; font-size: 12px; line-height: 18px; font-weight: var(--gt-weight-medium); color: var(--gt-error-text); }
+.fb-error svg { flex: none; margin-top: 2px; }
+.fb-person { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 20px; white-space: nowrap; }
+.fb-md, .fb-md .gt-md { font-size: 13px; line-height: 20px; color: var(--gt-text-secondary); overflow-wrap: anywhere; }
+
+/* ── Inputs ── */
+.fb-input { min-width: 0; }
+.fb-number { max-width: 180px; }
+.fb-checks { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.fb-input .fb-error { margin-top: 6px; }
+.fb-several { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.fb-members { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+.fb-members--tall { row-gap: 16px; }
+.fb-members li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+
+/* ── What other roles answered ── */
+.fb-saved { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 12px; border-left: 2px solid var(--gt-border-strong); }
+.fb-saved dt { font-size: 12px; line-height: 18px; color: var(--gt-text-tertiary); }
+.fb-saved dd { margin: 0; font-size: 13px; line-height: 20px; color: var(--gt-text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ── Asked of each member, side by side ── */
+.fb-table { position: relative; min-width: 0; }
+.fb-col__head { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+.fb-col__head .gt-button { min-height: 28px; margin-left: -8px; padding: 0 8px; color: var(--gt-text-primary); font-weight: var(--gt-weight-semibold); }
+.fb-col__head .gt-button[aria-pressed='true'] { color: var(--gt-primary-hover); }
+.fb-col__head strong { color: var(--gt-text-primary); font-weight: var(--gt-weight-semibold); }
+.fb-table .fb-col { padding-left: 6px; padding-right: 6px; }
+.fb-table th.fb-col { vertical-align: top; }
+.fb-col .gt-field { min-width: 56px; }
+.fb-col--short_answer .gt-field { min-width: 120px; }
+.fb-table .fb-col--open { background: var(--gt-primary-soft); }
+.fb-cell { display: flex; flex-direction: column; gap: 4px; }
+.fb-cell__saved { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* ── Evidence ── */
+.fb-evidence { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: var(--gt-radius-sm); background: var(--gt-surface-sunken); }
+.fb-evidence__icon { display: inline-flex; flex: none; margin-top: 1px; color: var(--gt-text-secondary); }
+.fb-evidence__what { flex: 1; min-width: 0; }
+.fb-evidence__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.fb-evidence__name { font-size: 13px; line-height: 20px; font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
+.fb-evidence__line { font-size: 13px; line-height: 20px; color: var(--gt-text-secondary); overflow-wrap: anywhere; }
+.fb-evidence__people { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.fb-evidence__people li { display: inline-flex; align-items: center; gap: 6px; }
+.fb-evidence__people strong { font-weight: var(--gt-weight-medium); }
+.fb-burnup { display: block; width: 100%; max-width: 260px; height: 50px; margin-top: 6px; }
+.fb-burnup path { fill: none; vector-effect: non-scaling-stroke; }
+.fb-burnup__scope { stroke: var(--gt-chart-context-line); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.fb-burnup__done { stroke: var(--gt-chart-1); stroke-width: 2; }
+
+/* ── The paper ── */
+.fb-papers { display: flex; flex-direction: column; gap: 16px; }
+.fb-paper { display: flex; flex-direction: column; gap: 20px; }
+.fb-paper h2 { margin: 0; font-size: 18px; line-height: 26px; font-weight: var(--gt-weight-semibold); }
+.fb-paper h3 { margin: 0 0 4px; font-size: 14px; line-height: 20px; font-weight: var(--gt-weight-semibold); }
+.fb-paper__block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fb-paper > .fb-what { margin: 0; }
+
+@media (max-width: 767px) {
+  .fb-evidence { flex-wrap: wrap; }
+  .fb-col__head .gt-button { min-height: 44px; min-width: 44px; }
+  /* the columns scroll sideways under the name */
+  .fb-table .fb-col-person { position: sticky; left: 0; z-index: 1; }
+}
