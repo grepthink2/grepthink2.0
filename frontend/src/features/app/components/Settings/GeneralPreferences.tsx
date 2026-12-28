@@ -1,5 +1,6 @@
 import { SegmentedControl, type SegmentedOption } from '@/components/SegmentedControl/SegmentedControl';
 import { useThemeMode, type ThemeMode } from '@/lib/theme';
+import '@/styles/theme-wipe.css';
 
 const THEME_OPTIONS: SegmentedOption<ThemeMode>[] = [
   { value: 'system', label: 'System' },

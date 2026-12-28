@@ -1,108 +1,17 @@
 @use '@styles/index.scss' as *;
 
-.class-settings-modal-backdrop {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: var(--gt-scrim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: $z-index-modal;
-  padding: $spacing-lg;
-  animation: classSettingsFadeIn 0.2s ease-out;
-
-  &.closing {
-    animation: classSettingsFadeOut 0.2s ease-out;
-  }
-}
-
-@keyframes classSettingsFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes classSettingsFadeOut {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
 .class-settings-modal {
-  background-color: var(--gt-canvas);
-  border-radius: $border-radius-md;
-  width: 100%;
-  max-width: 480px;
-  max-height: 90vh;
-  overflow-y: auto;
-  box-shadow: var(--gt-shadow-modal);
-  animation: classSettingsSlideIn 0.2s ease-out;
-
-  &.closing {
-    animation: classSettingsSlideOut 0.2s ease-out;
-  }
-
-  &__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: $spacing-lg $spacing-lg $spacing-sm;
-  }
-
-  &__title {
-    margin: 0;
-    font-size: 1.25rem;
-    font-weight: $font-weight-semibold;
-    color: var(--gt-text-primary);
-    font-family: $primary-font;
-  }
-
-  &__close-button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: $spacing-xs;
-    border: none;
-    background: transparent;
-    color: var(--gt-text-secondary);
-    cursor: pointer;
-    border-radius: $border-radius-sm;
-    @include gt-transition(background-color, color);
-
-    &:hover {
-      background-color: var(--gt-border-subtle); // a step off the canvas dialog: gray-200 in light
-      color: var(--gt-text-primary);
-    }
-  }
-
-  &__class-name {
-    margin: 0;
-    padding: 0 $spacing-lg $spacing-md;
-    font-size: 0.9375rem;
-    color: var(--gt-text-secondary);
-    font-family: $primary-font;
-  }
-
   &__content {
     display: flex;
     flex-direction: column;
     gap: $spacing-lg;
-    padding: 0 $spacing-lg $spacing-lg;
   }
 
   &__section {
     display: flex;
     flex-direction: column;
     gap: $spacing-sm;
+    --fold-gap: #{$spacing-sm};
 
     &--danger {
       padding-top: $spacing-md;
@@ -259,16 +168,12 @@
     }
   }
 
+  // A notice that takes a second row brings its own space above it.
   &__link-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: $spacing-md;
-  }
-
-  // Disabled here means "nothing to save yet", not "busy".
-  &__save-button:disabled {
-    cursor: default;
+    column-gap: $spacing-md;
   }
 
   &__link-notice {
@@ -277,8 +182,19 @@
     font-family: $primary-font;
   }
 
+  &__link-notice-text {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 0;
+
+    svg {
+      color: var(--gt-success-text);
+    }
+  }
+
   &__text-button {
-    padding: 0;
+    padding: 8px 0;
     border: none;
     background: none;
     color: var(--gt-text-secondary);
@@ -321,27 +237,5 @@
       border-color: color-mix(in srgb, var(--gt-error) 45%, transparent);
     }
 
-  }
-}
-
-@keyframes classSettingsSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes classSettingsSlideOut {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-12px);
   }
 }

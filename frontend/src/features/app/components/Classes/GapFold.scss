@@ -1,0 +1,5 @@
+.gap-fold { width: 100%; }
+.gap-fold--before { margin-top: calc(-1 * var(--fold-gap)); }
+.gap-fold--before .gap-fold__content { padding-top: var(--fold-gap); }
+.gap-fold--after { margin-bottom: calc(-1 * var(--fold-gap)); }
+.gap-fold--after .gap-fold__content { padding-bottom: var(--fold-gap); }

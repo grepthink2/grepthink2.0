@@ -96,6 +96,7 @@ describe('CalendarFeed', () => {
 
     expect(api.createCalendarFeed).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Reset link' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Calendar' })).toHaveFocus(); // Cancel has gone
   });
 
   it('turns the link off after a confirm', async () => {

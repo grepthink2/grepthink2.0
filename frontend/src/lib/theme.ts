@@ -48,11 +48,14 @@ function isPublicPath(pathname: string): boolean {
   return /^(\/contact|\/projects(\/[^/]+)?)?$/.test(path);
 }
 
-function applyResolvedTheme(): void {
-  if (lightHolds) return;
+function resolveTheme(): Theme {
   const current = getThemeMode();
-  const theme = current === 'system' ? (window.matchMedia?.(DARK_QUERY).matches ? 'dark' : 'light') : current;
-  applyTheme(theme);
+  if (current !== 'system') return current;
+  return window.matchMedia?.(DARK_QUERY).matches ? 'dark' : 'light';
+}
+
+function applyResolvedTheme(): void {
+  if (!lightHolds) applyTheme(resolveTheme());
 }
 
 // A public route can still be loading before its layout effect holds the theme, or after the
@@ -67,6 +70,35 @@ function notifyModeChange(): void {
   for (const listener of listeners) listener();
 }
 
+/** On `<html>` while a picked theme uncovers the page (styles/theme-wipe.css). */
+export const THEME_WIPE_CLASS = 'gt-theme-wipe';
+let wipe: ViewTransition | null = null;
+
+/**
+ * Changes to the preferred theme behind a wipe, or at once where the browser has no view transitions. The
+ * browser runs the change a frame later, so it applies whatever is preferred by then: a second pick, or another
+ * tab, may have come first. A second pick skips the wipe under way, and only the last one takes the class off.
+ */
+function wipeToResolvedTheme(): void {
+  if (typeof document.startViewTransition !== 'function') {
+    applyResolvedTheme();
+    return;
+  }
+  const root = document.documentElement;
+  root.classList.add(THEME_WIPE_CLASS);
+  const started = document.startViewTransition(applyResolvedTheme);
+  wipe = started;
+  const done = () => {
+    if (wipe !== started) return;
+    wipe = null;
+    root.classList.remove(THEME_WIPE_CLASS);
+  };
+  started.finished.then(done, done);
+  // A skipped transition rejects `ready`. The theme has changed all the same.
+  started.ready.catch(() => {});
+}
+
+/** A person's pick. A theme other than the one on screen wipes down the window. */
 export function setThemeMode(next: ThemeMode): void {
   mode = next;
   try {
@@ -74,7 +106,8 @@ export function setThemeMode(next: ThemeMode): void {
   } catch {
     // The choice still applies for the current page load.
   }
-  applyResolvedTheme();
+  if (!lightHolds && resolveTheme() !== getTheme()) wipeToResolvedTheme();
+  else applyResolvedTheme();
   notifyModeChange();
 }
 
