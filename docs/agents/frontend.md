@@ -135,6 +135,18 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   (`--gt-motion`, which the page's scrollbar reads). The rules for using them are the brand book's Motion section
   (`design-system/README.md`), which also says which moves the kit already makes. Switch a drawing or a
   travel off under `prefers-reduced-motion: reduce`.
+- **A card or label that opens and leaves uses the shared parts,** never keyframes, a duration or a curve of its own.
+  - In a stylesheet: `gt-settle($x, $y)` and `gt-settle-leave` for a card, `gt-fade` and `gt-fade-leave` for a label
+    or a scrim (`styles/_motion.scss`). They move `translate`, not `transform`, which several cards centre themselves
+    with. They also repeat their duration with `!important` under reduced motion, so the cut in `index.css`, the net
+    under everything else, leaves them their fades.
+  - In a component: `usePresence(open, ref)` keeps the card mounted, and inert, until the browser says its own
+    animations are over; never write a timer for it. Give it the element that carries the leaving animation.
+    `useHeld` keeps what a leaving card shows when its item has been cleared. The hooks and `motion.ts` are in
+    `components/hooks/`.
+  - Popover, Modal and Drawer do this for their callers. Keep a dialog's `open` and its content apart: a dialog
+    rendered as `{item && <Modal open …>}` goes in one frame, and one whose title comes from a cleared item goes
+    blank as it leaves. `glideKey` (Modal, Popover) glides the height when the named content changes.
 - **The landing page asks where the reader is once,** in `useSectionScroll` (`features/landing/scroll/`). It
   says which section the reader is in, and keeps the reader's place when a change of layout moves that section.
   Take the current section from it, and add no second listener for it. The header, the
@@ -326,7 +338,9 @@ team" and TA Review both render `TsrViewer`, and `useTsrAddress` keeps the team 
   `vmMemoryLimit` rather than garbage-collected.
 - Shared helpers are in `src/test/`; use them instead of a copy. `Where` shows the router's address,
   `deferred` is a promise the test settles (for what happens while a request is open), and
-  `jsonResponse` is what `fetch` answers. `findBy…` and `waitFor` wait up to 4 seconds (`setup.ts`), so
+  `jsonResponse` is what `fetch` answers. jsdom has no animations, so a leaving card goes in the commit that closes it;
+  `stubMotion()` (`src/test/motion.ts`) gives the document the motion tokens and running animations, `finish()` ends
+  them, and `played` holds every `element.animate()` call. Call its `restore()`. `findBy…` and `waitFor` wait up to 4 seconds (`setup.ts`), so
   a busy machine doesn't fail a test.
 - `features/messages/__tests__/fakeRealtime.ts` stands in for Supabase's live connection: a test sends a
   row or a status through it, and only the channels whose filter fits receive it.

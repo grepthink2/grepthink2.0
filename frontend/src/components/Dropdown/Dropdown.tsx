@@ -55,6 +55,8 @@ function placeMenu(button: HTMLElement, panel: HTMLElement) {
   const above = height > under && over > under;
   panel.style.top = above ? 'auto' : `calc(100% + ${GAP}px)`;
   panel.style.bottom = above ? `calc(100% + ${GAP}px)` : 'auto';
+  // It settles from the button's side (gt-settle), whichever that is.
+  panel.style.setProperty('--gt-from-y', above ? '1' : '-1');
   const room = above ? over : under;
   if (height > room) panel.style.maxHeight = `${Math.max(room, 0)}px`;
   const left = Math.max(EDGE, Math.min(box.left, viewport - width - EDGE));

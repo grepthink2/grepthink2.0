@@ -60,9 +60,6 @@
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-// The toast's leaving fade. gt-fade-in is a shared keyframe (styles/keyframes.css, which main.tsx
-// loads once): the date picker's calendar and the scrum mention box fade with it.
-@keyframes gt-fade-out { to { opacity: 0; } }
 .gt-toast-stack {
   position: fixed;
   bottom: var(--gt-space-lg);

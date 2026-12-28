@@ -2,6 +2,7 @@ import { useId, useImperativeHandle, useRef, type HTMLAttributes, type ReactNode
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { IconButton } from '@/components/IconButton/IconButton';
+import { useGlideHeight } from '@/components/hooks/useGlideHeight';
 import { useDialog } from './useDialog';
 import './Modal.scss';
 
@@ -32,6 +33,8 @@ export interface ModalProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'
   tone?: 'light' | 'dark';
   /** Holds the dialog open while it saves: the × is disabled, and Esc and the scrim do nothing. @default false */
   closeDisabled?: boolean;
+  /** Names the content (the tab, the step): when it changes, the sheet glides to its new height. */
+  glideKey?: string;
   /** Takes focus on open (otherwise `[data-autofocus]`, then the first field, then the sheet). */
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** @default false */
@@ -68,8 +71,8 @@ export interface ModalProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'
  * default) puts the title left with optional tabs under it; the message header centres a 28px
  * title. The header and footer stay pinned while the body scrolls, up to 88vh. Sizes sm 400, md 560,
  * lg 760; `width` overrides the max width. Its behaviour is useDialog's: the dialog stack, focus moved
- * in, trapped and given back, Esc and the scrim for the topmost dialog only, the scroll lock, and a
- * 0.15s fade on close (none under reduced motion). The × is IconButton md, "Close", disabled with
+ * in, trapped and given back, Esc and the scrim for the topmost dialog only, and the scroll lock. The sheet
+ * settles in from below and goes back the same way while the scrim fades (only fades under reduced motion). The × is IconButton md, "Close", disabled with
  * `closeDisabled`. `tone="dark"` is the landing page's look (the What's new modal); the app stays light.
  *
  * A caller's `aria-describedby` follows the subtitle in the description. Native props and `ref` reach
@@ -79,7 +82,7 @@ export interface ModalProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'
  */
 export function Modal({
   open = false, onClose, title, subtitle, children, footer, tabs, size = 'md', width, variant = 'form', tone = 'light',
-  closeDisabled = false, initialFocusRef, hideClose = false, role = 'dialog', portal = true, ariaLabel, bodyLabel, bodyRef,
+  closeDisabled = false, glideKey, initialFocusRef, hideClose = false, role = 'dialog', portal = true, ariaLabel, bodyLabel, bodyRef,
   className = '', style, 'aria-describedby': describedBy, ref, ...rest
 }: ModalProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -87,6 +90,7 @@ export function Modal({
   const { mounted, closing, onScrimDown } = useDialog({
     open, onClose, closeDisabled, initialFocusRef, sheetRef, inPlace: !portal,
   });
+  useGlideHeight(sheetRef, glideKey);
   // The caller's ref follows the sheet, which mounts and unmounts with the dialog: set on every commit.
   useImperativeHandle(ref, () => sheetRef.current as HTMLDivElement);
   if (!mounted) return null;

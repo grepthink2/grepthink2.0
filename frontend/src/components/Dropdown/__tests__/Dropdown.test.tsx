@@ -200,6 +200,8 @@ describe('Dropdown — inside the window', () => {
     const style = await openAt(100, 550);
     expect(style.bottom).toBe('calc(100% + 6px)');
     expect(style.top).toBe('auto');
+    // It settles up from the button, not down onto it.
+    expect(style.getPropertyValue('--gt-from-y')).toBe('1');
   });
 
   it('moves in from the right edge', async () => {

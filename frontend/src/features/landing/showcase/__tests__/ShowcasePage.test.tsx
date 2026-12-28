@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stubMotion } from '@/test/motion';
 import { projectsFor } from '../showcase.config';
 import ShowcasePage from '../ShowcasePage';
 
@@ -12,7 +13,10 @@ vi.mock('../showcase.config', async (importOriginal) => {
 
 const realProjectsFor = vi.mocked(projectsFor).getMockImplementation()!;
 
+let motion: ReturnType<typeof stubMotion> | undefined;
 afterEach(() => {
+  motion?.restore();
+  motion = undefined;
   vi.mocked(projectsFor).mockImplementation(realProjectsFor);
 });
 
@@ -133,19 +137,22 @@ describe('a project URL', () => {
   });
 
   it('goes back one entry on close after opening from a card', async () => {
+    motion = stubMotion();
     renderAt('/contact', '/projects');
     await userEvent.click(screen.getByRole('link', { name: /Dell LCBot/ }));
     at('/projects/dell-lcbot');
     expect(screen.getByTestId('navigation')).toHaveTextContent('PUSH');
     const close = await screen.findByRole('button', { name: 'Close' });
-    // A double press: the second one lands while the dialog fades out, and must not leave the list.
+    // A double press: the second one lands while the dialog leaves, and must not leave the list.
     await userEvent.dblClick(close);
     at('/projects');
     expect(screen.getByTestId('navigation')).toHaveTextContent('POP');
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await motion.finish();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('keeps the project in the dialog while it closes', async () => {
+    motion = stubMotion();
     renderAt('/projects/dawlab');
     await userEvent.click(await screen.findByRole('button', { name: 'Close' }));
     at('/projects?tab=student');

@@ -10,6 +10,7 @@ import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/Button/Button';
 import { FieldShell } from '@/components/FieldShell/FieldShell';
 import { Input } from '@/components/Input/Input';
+import { usePresence } from '@/components/hooks/usePresence';
 import { useNow } from '@/lib/useNow';
 import { onCalendarEscape } from './calendarEscape';
 import { DATE_ONLY_FORMAT, formatClock, parseDateValue } from './dateFormats';
@@ -68,7 +69,8 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
  * put back the value the calendar opened with; a press outside keeps the new one.
  *
  * Codebase-side: the days are named as date-fns says them ("Tuesday, October 20th, 2026"), `ref`
- * reaches the trigger, and the calendar closes if the field turns disabled while it is open.
+ * reaches the trigger, and the calendar closes if the field turns disabled while it is open. It settles
+ * in from the trigger's side and goes back the same way; its Esc handling ends as that starts.
  */
 export function DatePickerField({
   id, label, value, onChange, showTime = false, disabledBefore, disabledAfter, disabled = false, required = false,
@@ -91,6 +93,8 @@ export function DatePickerField({
 
   // A field that turns disabled while open closes its calendar.
   if (disabled && open) setOpen(false);
+  const shown = open && !disabled;
+  const { mounted, leaving } = usePresence(shown, popRef);
 
   const before = disabledBefore ? startOfDay(disabledBefore) : null;
   const after = disabledAfter ? startOfDay(disabledAfter) : null;
@@ -249,7 +253,6 @@ export function DatePickerField({
   const valueText = parsed
     ? `${format(parsed.date, 'MMM d, yyyy')}${showTime && parsed.time ? ` · ${formatClock(parsed.time)}` : ''}`
     : placeholder ?? (showTime ? 'Select date & time' : 'Select a date');
-  const shown = open && !disabled;
 
   return (
     <FieldShell
@@ -285,16 +288,16 @@ export function DatePickerField({
               {required && <span className="gt-visually-hidden" id={requiredId}>required</span>}
               <CalendarDays className="dpf__trigger-icon" size={16} aria-hidden="true" />
             </button>
-            {shown && createPortal(
+            {mounted && createPortal(
               <div
                 ref={popRef}
-                className={['dpf__popover', pos.up ? 'dpf__popover--up' : ''].filter(Boolean).join(' ')}
+                className={['dpf__popover', pos.up ? 'dpf__popover--up' : '', leaving ? 'dpf__popover--leaving' : ''].filter(Boolean).join(' ')}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Choose date"
                 style={{ top: pos.top, left: pos.left }}
                 onKeyDown={onPopKeyDown}
-                onBlur={onFocusOut}
+                onBlur={shown ? onFocusOut : undefined}
               >
                 <div className="dpf__cal-head">
                   <button type="button" className="dpf__cal-nav" aria-label="Previous month" onClick={() => shiftMonth(-1)}>

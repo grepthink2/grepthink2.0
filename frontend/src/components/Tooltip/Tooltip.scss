@@ -2,6 +2,16 @@
 // block, then its line from the file's reduced-motion block. IconButton's label uses these classes
 // too. `gt-tooltip--dismissed` is the state Esc or a press leaves a bubble in (useTooltipDismiss.ts).
 
+// A label only fades: --gt-dur-fast in and --gt-dur-instant out, each set on the state it leads to. It keeps
+// its time under reduced motion, where index.css cuts every transition with !important.
+@mixin tip-fade($duration) {
+  transition: opacity $duration linear;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: $duration !important;
+  }
+}
+
 /* ── Tooltip (hover + keyboard focus; the IconButton label uses it too) ── */
 .gt-tooltip { position: relative; display: inline-flex; }
 .gt-tooltip__trigger { display: inline-flex; align-items: center; border-radius: 4px; }
@@ -9,16 +19,13 @@
 .gt-tooltip__bubble {
   position: absolute; z-index: var(--gt-z-tooltip); padding: 5px 10px; border-radius: var(--gt-radius-sm);
   background: var(--gt-surface-inverse); color: var(--gt-text-inverse); font-family: var(--gt-font-sans); font-size: var(--gt-text-caption); font-weight: var(--gt-weight-regular);
-  line-height: var(--gt-leading-snug); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--gt-transition-fast);
+  line-height: var(--gt-leading-snug); white-space: nowrap; opacity: 0; pointer-events: none;
+  @include tip-fade(var(--gt-dur-instant));
 }
-.gt-tooltip:hover .gt-tooltip__bubble, .gt-tooltip__trigger:focus-visible + .gt-tooltip__bubble, .gt-tooltip:has(:focus-visible) .gt-tooltip__bubble { opacity: 1; }
+.gt-tooltip:hover .gt-tooltip__bubble, .gt-tooltip__trigger:focus-visible + .gt-tooltip__bubble, .gt-tooltip:has(:focus-visible) .gt-tooltip__bubble { opacity: 1; @include tip-fade(var(--gt-dur-fast)); }
 .gt-tooltip__bubble--top    { bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); }
 .gt-tooltip__bubble--bottom { top: calc(100% + 6px); left: 50%; transform: translateX(-50%); }
 .gt-tooltip__bubble--left   { right: calc(100% + 6px); top: 50%; transform: translateY(-50%); }
 .gt-tooltip__bubble--right  { left: calc(100% + 6px); top: 50%; transform: translateY(-50%); }
 /* Esc hid the bubble (WCAG 1.4.13); it returns after the pointer leaves and focus moves on */
-.gt-tooltip.gt-tooltip--dismissed .gt-tooltip__bubble { opacity: 0; }
-
-@media (prefers-reduced-motion: reduce) {
-  .gt-tooltip__bubble { transition: none; }
-}
+.gt-tooltip.gt-tooltip--dismissed .gt-tooltip__bubble { opacity: 0; @include tip-fade(var(--gt-dur-instant)); }

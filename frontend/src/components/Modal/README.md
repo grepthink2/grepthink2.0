@@ -27,11 +27,14 @@ The one dialog shell: a titled sheet over a dimmed page, for a short form or a m
 - `tabs`: a Tabs strip under the title, for a form in sections.
 - `closeDisabled`: holds the dialog open while it saves. The × is disabled, and Esc and the scrim do nothing.
 - `initialFocusRef`: what takes focus on open. Without it, an element marked `data-autofocus`, then the first field, then the sheet.
+- `glideKey`: a name for what the sheet holds, such as the chosen tab. When it changes, the sheet glides to its new height.
 - `hideClose` drops the ×; `role="alertdialog"` is for a confirmation (ConfirmDialog sets it).
 - `bodyLabel` makes a long read a named, focusable scroll region, so the keyboard can scroll it.
 - `tone="dark"` is the landing page's look (What's new). The app stays light.
 
 The header and footer stay put while the body scrolls, up to 88% of the window's height. On phones the sheet keeps 12px margins and the footer buttons stretch.
+
+The sheet settles in from below and goes back the same way while the scrim fades. It shows its title and body until it is gone, so keep them while it closes. A dialog that opens in the same update as another closes keeps the scrim: only the sheets move.
 
 ## The consumer supplies
 
@@ -48,7 +51,7 @@ The header and footer stay put while the body scrolls, up to 88% of the window's
 
 ## useDialog
 
-The behaviour Modal, Drawer and ConfirmDialog share, for a dialog shell the kit does not have: `useDialog({ open, onClose, closeDisabled, initialFocusRef, sheetRef, exitMs, inPlace })` returns `{ mounted, closing, onScrimDown }`. Render while `mounted`, add your closing class while `closing` (it stays mounted `exitMs`, default 150, for the fade), and put `onScrimDown` on the scrim's `onMouseDown`. It keeps the stack of open dialogs, so Esc and the scrim reach only the topmost; moves focus in and keeps Tab inside `sheetRef`; locks the page's scroll; and gives focus back on close. `inPlace` turns all of that off, for a dialog drawn in a gallery. The stack and the lock are exported too, as `pushDialog`, `popDialog`, `isTopDialog` and `lockBodyScroll`.
+The behaviour Modal, Drawer and ConfirmDialog share, for a dialog shell the kit does not have: `useDialog({ open, onClose, closeDisabled, initialFocusRef, sheetRef, inPlace })` returns `{ mounted, closing, onScrimDown }`. Render while `mounted`, add your closing class while `closing` (it stays mounted, and inert, until the sheet's own animation ends), and put `onScrimDown` on the scrim's `onMouseDown`. It keeps the stack of open dialogs, so Esc and the scrim reach only the topmost; moves focus in and keeps Tab inside `sheetRef`; locks the page's scroll; and gives focus back on close. `sheetRef` goes on the sheet, directly inside the scrim: when one dialog replaces another, both scrims carry `data-swap`, for a stylesheet to show the new one at once and clear the old one. `inPlace` turns all of that off, for a dialog drawn in a gallery. The stack and the lock are exported too, as `pushDialog`, `popDialog`, `isTopDialog`, `lockBodyScroll`, `openScrim` and `closeScrim`.
 
 ## Themes
 

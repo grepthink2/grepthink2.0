@@ -3,7 +3,8 @@
 // its lines from the file's phone and reduced-motion blocks. The trigger's, the month buttons' and the
 // days' own padding, border, radius, background, font and transition beat index.css's global button
 // rule. The field around it is FieldShell's, the time input an Input and the footer Buttons, each with
-// its own stylesheet. gt-fade-in is in styles/keyframes.css.
+// its own stylesheet.
+@use '@styles/motion' as *;
 
 /* ── DatePickerField (.dpf — the codebase's class names) ─── */
 .dpf { position: relative; display: flex; flex-direction: column; gap: var(--gt-space-xs); font-family: var(--gt-font-sans); }
@@ -27,12 +28,11 @@
   position: fixed; z-index: var(--gt-z-picker); width: max-content; box-sizing: border-box; padding: 12px;
   background: var(--gt-surface-raised); border-radius: var(--gt-radius-md); color: var(--gt-text-primary);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.08), var(--gt-shadow-edge); /* theme-constant: the calendar's own black drop shadow, which no --gt-shadow-* token matches; on dark, where it barely shows, the edge token adds a ring */
-  animation: dpfPopoverInDown 0.15s ease-out;
+  @include gt-settle(0, -1);
 }
-.dpf__popover--up { animation-name: dpfPopoverInUp; }
+.dpf__popover--up { @include gt-settle(0, 1); }
+.dpf__popover--leaving { @include gt-settle-leave; }
 .dpf__popover--inline { position: absolute; top: calc(100% + 6px); left: 0; z-index: var(--gt-z-dropdown); }
-@keyframes dpfPopoverInDown { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes dpfPopoverInUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 .dpf__cal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gt-space-sm); padding-bottom: var(--gt-space-sm); }
 .dpf__cal-title { font-size: 0.9rem; font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
 .dpf__cal-nav { width: 32px; height: 32px; padding: 0; border: none; border-radius: var(--gt-radius-sm); background: transparent; color: var(--gt-text-secondary); font-family: var(--gt-font-sans); font-size: 16px; font-weight: var(--gt-weight-regular); cursor: pointer; transition: background-color var(--gt-transition-fast), color var(--gt-transition-fast); }
@@ -64,6 +64,5 @@
 
 /* ── Reduced motion ─────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .dpf__popover { animation: gt-fade-in 0.15s ease-out; }
   .dpf__cal-nav, .dpf__cal-day { transition: none; }
 }
