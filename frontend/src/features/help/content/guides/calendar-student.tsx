@@ -25,7 +25,7 @@ const ABOUT = 'Subscribe to your TA meetings, team meetings, final reviews and o
 const LINK = 'https://www.grepthink.com/api/calendar/example.ics';
 
 const APPS = [
-  { app: 'Google Calendar', how: 'Other calendars → From URL, then paste the link.' },
+  { app: 'Google Calendar', how: 'On the website: Other calendars → From URL, then paste the link.' },
   { app: 'Apple Calendar', how: 'File → New Calendar Subscription, then paste the link.' },
   { app: 'Outlook', how: 'Add calendar → Subscribe from web, then paste the link.' },
 ];

@@ -40,7 +40,7 @@ export const scenes: Record<string, DrawnScene> = {
   'scrum-board-2': {
     place: 'Scrum Board',
     from: 'features/scrum/pages/ScrumBoardPage.tsx',
-    says: ['>Scrum Board</h1>', 'aria-label="Board settings"', '> New Story </button>', 'VIEW_LABELS[v]'],
+    says: ['>Scrum Board</h1>', 'aria-label="Board settings"', '> New Story </button>', "board: 'Board'", "backlog: 'Backlog'", "burnup: 'Burnup'", "documents: 'Documents'"],
     spotlight: { target: SPOT, tag: 'Press', side: 'bottom', align: 'end' },
     draw: () => (
       <Page>
@@ -62,7 +62,7 @@ export const scenes: Record<string, DrawnScene> = {
           <Card>
             <div className="gt-scene-muted gt-scene-code">US-1</div>
             <div className="gt-scene-name">Mark the tide pools</div>
-            <div className="gt-scene-muted">1/3 tasks</div>
+            <div className="gt-scene-muted">1/3 tasks · 3/8h</div>
           </Card>
         </div>
       </Page>
@@ -83,7 +83,7 @@ export const scenes: Record<string, DrawnScene> = {
       >
         <div className="gt-scene-stack">
           <Input label="Title" value={STORY} onChange={noop} />
-          <div className="gt-scene-two">
+          <div className="gt-scene-two gt-scene-wide">
             <Select label="Assignee" value="" onChange={noop} options={[{ value: '', label: 'Unassigned' }]} />
             <Select label="Sprint" value="2" onChange={noop} options={[{ value: '2', label: 'Sprint 2' }]} />
           </div>

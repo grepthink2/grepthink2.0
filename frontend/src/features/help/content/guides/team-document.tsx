@@ -19,7 +19,7 @@ export const guide: Guide = {
   steps: [
     { text: 'Open **My Project** and press **Documents**.', scene: 'team-document-1' },
     { text: 'Press **Start** on your sprint\'s report.', scene: 'team-document-2' },
-    { text: 'Press **Add an action** under **Stop doing**, **Start doing** and **Keep doing**.', scene: 'team-document-3' },
+    { text: 'Press **Add an action** under each heading, and write what your team will do.', scene: 'team-document-3' },
     { text: 'Press **Save** to keep what you wrote.', scene: 'team-document-4' },
   ],
 };
@@ -67,7 +67,7 @@ export const scenes: Record<string, DrawnScene> = {
   'team-document-3': {
     place: 'Sprint 2 report',
     from: 'features/documents/components/SprintReportEditor.tsx',
-    says: ['ACTION_LISTS.map', 'addLabel="Add an action"', "'No actions yet.'"],
+    says: ['ACTION_LISTS.map', 'addLabel="Add an action"', 'label={<>Action{where}</>}', "'No actions yet.'"],
     spotlight: { target: SPOT, tag: 'Press', side: 'bottom' },
     draw: () => (
       <Page>

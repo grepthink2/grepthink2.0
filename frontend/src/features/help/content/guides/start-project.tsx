@@ -17,7 +17,7 @@ export const guide: Guide = {
   steps: [
     { text: 'Open **Create Project** and type your project\'s title.', scene: 'start-project-1' },
     { text: 'Write what problem you are solving under **Project Description**.', scene: 'start-project-2' },
-    { text: 'Type how many people you want under **Team Size**.', scene: 'start-project-3' },
+    { text: 'Type your team\'s size, counting yourself, under **Team Size**.', scene: 'start-project-3' },
     { text: 'Press **Create Project**, and classmates can ask to join.', scene: 'start-project-4' },
   ],
 };
