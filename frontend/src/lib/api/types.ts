@@ -2018,3 +2018,158 @@ export interface OfficeHoursInput {
   zoom_url: string | null;
   note: string | null;
 }
+
+// Forms
+
+/** What a form is for: the class's final review, or one custom assignment. */
+export type ApiFormUse = 'final_review' | 'assignment';
+export type ApiFormRole = 'meeting_ta' | 'review_ta' | 'instructor';
+export type ApiFormSource =
+  | 'sprint_report'
+  | 'release_summary'
+  | 'test_report'
+  | 'burnup'
+  | 'attendance'
+  | 'repositories';
+
+export interface ApiFormOption {
+  id: string;
+  label: string;
+}
+
+interface ApiFormNumberSettings {
+  /** Null in a draft while the field is empty; never in a published block. */
+  min: number | null;
+  max: number | null;
+  step: 1 | 0.5 | 0.1;
+  unit: string;
+}
+
+interface ApiFormChoiceSettings {
+  options: ApiFormOption[];
+  /** Several may be picked. */
+  multiple: boolean;
+}
+
+/** Any question. A draft's question keeps the settings of a kind it used to have; publishing drops them. */
+interface ApiFormQuestion extends Partial<ApiFormNumberSettings>, Partial<ApiFormChoiceSettings> {
+  id: string;
+  question: string;
+  guidelines_md: string;
+  placeholder?: string;
+  required: boolean;
+  asked: 'once' | 'each_member';
+  /** A review form's only: who answers, never empty. */
+  answered_by?: ApiFormRole[];
+  /** A review form's only: what students read before the review. */
+  team_note_md?: string;
+}
+
+/** One block of a form, told apart by `kind`. Its id never changes: answers are stored by it. */
+export type ApiFormBlock =
+  | { id: string; kind: 'section'; title: string; intro_md: string }
+  | (ApiFormQuestion & { kind: 'short_answer' | 'long_answer' })
+  | (ApiFormQuestion & ApiFormNumberSettings & { kind: 'number' })
+  | (ApiFormQuestion & ApiFormChoiceSettings & { kind: 'choice' })
+  | { id: string; kind: 'text'; body_md: string }
+  | { id: string; kind: 'evidence'; source: ApiFormSource };
+
+/** A form as its instructor edits it: GET /api/forms/:id, and what creating and publishing answer. */
+export interface ApiForm {
+  id: string;
+  class_id: string;
+  use: ApiFormUse;
+  assignment_id: string | null;
+  title: string;
+  /** 'template:<key>', 'form:<id>', 'outline' or 'blank'. */
+  started_from: string;
+  /** An assignment's form only. */
+  filled_in_by: 'each_student' | 'team' | null;
+  /** "Show to students", on a review form. */
+  team_page_on: boolean;
+  status: 'draft' | 'published';
+  version: number | null;
+  published_at: string | null;
+  /** Goes up with every write of the draft; the next write names it. */
+  rev: number;
+  saved_at: string | null;
+  /** The draft. */
+  blocks: ApiFormBlock[];
+  /** What people use now; null until the first publish. */
+  published_blocks: ApiFormBlock[] | null;
+  /** Of the class's teams (or students) as it is now. */
+  answers: { answered: number; total: number; unit: 'teams' | 'students' };
+  /** How many answered each block, earlier versions of it included. */
+  answers_by_block: Record<string, number>;
+}
+
+/** A row of GET /api/classes/:classId/forms. */
+export interface ApiFormSummary {
+  id: string;
+  use: ApiFormUse;
+  title: string;
+  status: 'draft' | 'published';
+  version: number | null;
+  /** Published, and its draft differs from what is published. */
+  has_changes: boolean;
+  assignment_id: string | null;
+  saved_at: string | null;
+}
+
+/** What a new form can start from: GET /api/classes/:classId/form-starts. */
+export interface ApiFormStart {
+  /** A template's key, a form's id, or 'blank'. */
+  id: string;
+  from: 'grepthink' | 'own' | 'blank';
+  title: string;
+  about: string | null;
+  /** The class an own form is of. */
+  class_label: string | null;
+  sections: number;
+  questions: number;
+  section_names: string[];
+}
+
+/** POST /api/classes/:classId/forms. */
+export interface CreateFormInput {
+  use: ApiFormUse;
+  /** An assignment's form only, and required there. */
+  assignment_id?: string;
+  start:
+    | { from: 'template' | 'form'; id: string }
+    | { from: 'outline'; blocks: ApiFormBlock[] }
+    | { from: 'blank' };
+  title?: string;
+}
+
+/** PUT /api/forms/:id/draft. */
+export interface SaveFormDraftInput {
+  rev: number;
+  title: string;
+  blocks: ApiFormBlock[];
+  /** An assignment's form, until its first publish. */
+  filled_in_by?: 'each_student' | 'team';
+}
+
+/** One entry of the `detail` a refused publish (422) answers with. */
+export interface ApiFormPublishError {
+  /** Null for the error of the form itself. */
+  block_id: string | null;
+  field: string;
+  message: string;
+}
+
+export interface ApiFormAnswer {
+  block_id: string;
+  /** Who answered on a review form; null on an assignment's answers. */
+  role: ApiFormRole | null;
+  /** The team member it is about, on a question asked for each one. */
+  subject_id: string | null;
+  value: string | number | string[] | null;
+  version: number;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+/** An answer to a question that has changed since, with the block as it was asked. */
+export type ApiEarlierAnswer = ApiFormAnswer & { block: ApiFormBlock };
