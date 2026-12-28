@@ -22,6 +22,7 @@ const pageTitles: Record<string, string> = {
 const prefixTitles: [prefix: string, title: string][] = [
   ['/app/messages/', 'Messages'],
   ['/app/people/', 'Profile'],
+  ['/app/help-center/', 'Help Center'],
 ];
 
 function standaloneTitleFor(path: string): string {

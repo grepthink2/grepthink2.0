@@ -190,6 +190,11 @@ describe('Header', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Profile');
   });
 
+  it.each(['/app/help-center', '/app/help-center/submit-tsr'])('titles the Help Center at %s', (path) => {
+    renderAt(path);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Help Center');
+  });
+
   it('names the Analytics page, which belongs to no class', () => {
     renderAt('/app/analytics');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Analytics');

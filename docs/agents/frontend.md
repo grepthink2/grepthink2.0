@@ -176,8 +176,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   a redirect (`replace`) or a change of `?…` or `#…` alone.
   - A path is as deep as its parts under `/app`, so a new page needs an entry only when its path does not say how it
     relates to the others. `pageOf` there lists the paths that are one page, whose tabs or panes have addresses: Modules
-    and `modules/tsr/…`, TA Review and `ta-review/<assignment>` (Final Reviews is a page beside it), and Messages. Add a
-    new one there.
+    and `modules/tsr/…`, TA Review and `ta-review/<assignment>` (Final Reviews is a page beside it), Messages, and
+    the Help Center and its guides. Add a new one there.
   - Use `navigate(…, { replace: true })` for a redirect, or the page it leads to arrives a second time.
   - A row of a menu that switches the class carries `data-switches-class`: the page then fades though its address stays.
   - Never leave a `transform`, a `translate` or an animation that fills forwards on a page's root: it becomes the frame
