@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -236,19 +237,29 @@ describe('MemberManagerModal — the team and its requests', () => {
       const drawn = vi.spyOn(Element.prototype, 'getClientRects')
         .mockReturnValue([new DOMRect(0, 0, 400, 60)] as unknown as DOMRectList);
       try {
-        const { rerenderWith } = renderModal([ana]);
+        // The project page: it sets the team it has read again, then its promise settles.
+        function Page() {
+          const [members, setMembers] = useState([ana]);
+          return (
+            <MemberManagerModal
+              isOpen onClose={() => {}} projectId="p1" classId="c1" project={project} initialMembers={members}
+              onMembersChange={async () => setMembers([ana, ben])}
+            />
+          );
+        }
+        const user = userEvent.setup();
+        render(<Page />);
         await waitFor(() => expect(api.getProjectJoinRequests).toHaveBeenCalled());
         await motion.finish(); // the sheet comes to rest, then the requests unfold
-        await screen.findByRole('button', { name: 'Accept Ben Okafor' });
+        const accept = await screen.findByRole('button', { name: 'Accept Ben Okafor' });
         await motion.finish();
 
-        const before = motion.played.length;
-        rerenderWith([ana, ben]);
+        await user.click(accept);
+        await screen.findByRole('tab', { name: 'Current Members 2' });
         // One of them at a time: the request is gone the moment the member is there.
         expect(screen.getAllByText('ben.okafor@ucsc.edu')).toHaveLength(1);
         const card = screen.getByText('ben.okafor@ucsc.edu').closest('[data-reorder-id]');
-        expect(card).toHaveClass('member-manager__card--member');
-        expect(motion.played.slice(before).some((played) => played.el === card)).toBe(true);
+        expect(card).toHaveClass('member-manager__card--member', 'gt-moved');
       } finally {
         rect.mockRestore();
         drawn.mockRestore();

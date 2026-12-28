@@ -216,20 +216,15 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
     });
   }, [students, searchQuery]);
 
-  /** A decided request leaves the list, which is then read again. */
-  const dropRequest = (requestId: string) => {
-    setRequests((prev) => prev.filter((r) => r.request_id !== requestId));
-    void refetchRequests();
-  };
-
   const handleAccept = async (requestId: string) => {
     setActionError(null);
     setAcceptingId(requestId);
     try {
       await api.acceptProjectJoinRequest(requestId);
-      // The card waits for the team that has the person in it.
+      // The card waits for the team that has the person in it, which takes them out of the requests. Dropped
+      // here as well, it would be gone in the same update, with nobody to glide.
       await onMembersChange?.();
-      dropRequest(requestId);
+      void refetchRequests();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to accept request');
     } finally {
@@ -242,7 +237,8 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
     setDecliningId(requestId);
     try {
       await api.rejectProjectJoinRequest(requestId);
-      dropRequest(requestId);
+      setRequests((prev) => prev.filter((r) => r.request_id !== requestId));
+      void refetchRequests();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to decline request');
     } finally {
