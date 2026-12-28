@@ -16,6 +16,7 @@ import ProjectInterestsSection from './sections/ProjectInterestsSection';
 import PreviousProjectSection from './sections/PreviousProjectSection';
 import TeamPreferencesSection from './sections/TeamPreferencesSection';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { Alert } from '@/components/Alert/Alert';
 import NotesSection from './sections/NotesSection';
 import SubmittedConfirmation from './SubmittedConfirmation';
 import './InterestForm.scss';
@@ -91,6 +92,8 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
     () => loadDraft(userId, assignment.id) ?? defaultForm(),
   );
   const [submitted, setSubmitted]       = useState(false);
+  /** Sent on this visit. */
+  const [justSent, setJustSent]         = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError]   = useState<string | null>(null);
 
@@ -276,6 +279,7 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
     try {
       await api.submitInterestForm(classId, payload);
       clearDraft(userId, assignment.id);
+      setJustSent(true);
       setSubmitted(true);
     } catch (err) {
       setSubmitError(
@@ -323,6 +327,7 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
     return (
       <SubmittedConfirmation
         assignmentName={assignment.name}
+        justSent={justSent}
         onEdit={() => { setSubmitted(false); }}
         onBackToAssignments={() => navigate('/app/assignments')}
       />
@@ -366,7 +371,7 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
         />
 
         <footer className="if-footer">
-          {submitError && <p className="interest-form__error">{submitError}</p>}
+          <Alert open={submitError !== null} tone="error" className="if-footer__error">{submitError}</Alert>
           <div className="if-footer__actions">
             <button
               type="button"

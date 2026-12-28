@@ -95,6 +95,9 @@
 
   &__panel {
     min-height: 220px;
+
+    // The board on screen while another sprint or unit loads.
+    &--switching { opacity: 0.5; }
   }
 
   &__placeholder {

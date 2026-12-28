@@ -1,10 +1,12 @@
 import {
   startTransition, useEffect, useId, useMemo, useRef, useState,
-  type KeyboardEvent as ReactKeyboardEvent,
+  type KeyboardEvent as ReactKeyboardEvent, type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
+import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { Spinner } from '@/components/Spinner/Spinner';
 import { useClass } from '@/lib/classContext';
 import { usePreview } from '@/lib/previewContext';
 import { modKey } from '../format';
@@ -21,6 +23,9 @@ import '../search.scss';
 import '../palette.scss';
 
 export interface PaletteDialogProps {
+  /** Reaches the card, for the palette to know when it has left. */
+  panelRef: RefObject<HTMLDivElement | null>;
+  /** On its way out: the card is inert, and the page has its scroll and its focus back. */
   closing: boolean;
   requestClose: () => void;
   userId: string | null;
@@ -33,13 +38,12 @@ const STAFF_ONLY_IN_PREVIEW = new Set<SearchItem['type']>(['assignment', 'class'
  * The open ⌘K search dialog. CommandPalette loads this module on first open (and AppView on hover or
  * focus of the header's search trigger), and mounts it per open, so every open starts clean.
  */
-export default function PaletteDialog({ closing, requestClose, userId, index }: PaletteDialogProps) {
+export default function PaletteDialog({ panelRef, closing, requestClose, userId, index }: PaletteDialogProps) {
   const navigate = useNavigate();
   const { visibleClasses, setSelectedClass } = useClass();
   const { isPreviewing } = usePreview();
   const baseId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
   const { items, status, refresh } = index;
 
   const [query, setQuery] = useState('');
@@ -48,8 +52,10 @@ export default function PaletteDialog({ closing, requestClose, userId, index }: 
   const [active, setActive] = useState(0);
   const [recents] = useState<SearchItem[]>(() => readRecents(userId));
 
-  // Mount: focus the input, lock body scroll, warm the index; restore both on unmount.
+  // Open: focus the input, lock body scroll, warm the index; both go back as soon as it starts to close.
   useEffect(() => {
+    if (closing) return undefined;
+    const panel = panelRef.current;
     const restoreTo = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -59,15 +65,17 @@ export default function PaletteDialog({ closing, requestClose, userId, index }: 
       cancelAnimationFrame(frame);
       document.body.style.overflow = previousOverflow;
       // Only when focus went nowhere: the page a result opened may have focused its own field.
-      if (document.activeElement === document.body || document.activeElement === null) restoreTo?.focus?.();
+      const at = document.activeElement;
+      if (!at || at === document.body || panel?.contains(at)) restoreTo?.focus?.();
     };
-  }, [refresh]);
+  }, [closing, panelRef, refresh]);
 
   // Esc closes from anywhere while open, even with focus on <body> under a control that
   // unmounted or turned disabled. Capture + stopPropagation keeps the page's own document
   // Escape listeners (the board's modals) from also firing. An Esc that cancels an IME
   // composition is the IME's (Safari's arrives with keyCode 229).
   useEffect(() => {
+    if (closing) return undefined;
     const onEsc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
@@ -76,7 +84,7 @@ export default function PaletteDialog({ closing, requestClose, userId, index }: 
     };
     document.addEventListener('keydown', onEsc, true);
     return () => document.removeEventListener('keydown', onEsc, true);
-  }, [requestClose]);
+  }, [closing, requestClose]);
 
   // "View class as student": staff-only rows are not for the previewed role.
   const visible = useMemo(
@@ -189,7 +197,7 @@ export default function PaletteDialog({ closing, requestClose, userId, index }: 
     >
       <div
         ref={panelRef}
-        className={`gt-palette${closing ? ' gt-palette--closing' : ''}`}
+        className="gt-palette"
         role="dialog"
         aria-modal="true"
         aria-label="Search"
@@ -214,7 +222,7 @@ export default function PaletteDialog({ closing, requestClose, userId, index }: 
             spellCheck={false}
           />
           {(status === 'loading' || status === 'refetching') && (
-            <span className="gt-palette__spinner" role="status" aria-label="Searching" />
+            <Spinner className="gt-palette__spinner" label="Searching" />
           )}
           <button type="button" className="gt-palette__esc gt-kbd" onClick={requestClose} aria-label="Close search">
             esc
@@ -255,8 +263,8 @@ export default function PaletteDialog({ closing, requestClose, userId, index }: 
             <div aria-busy="true" aria-label="Loading results">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="gt-palette__skeleton">
-                  <span className="gt-palette__skeleton-icon" />
-                  <span className="gt-palette__skeleton-line" style={{ width: `${46 - i * 8}%` }} />
+                  <Skeleton width={28} height={28} radius={8} />
+                  <Skeleton width={`${46 - i * 8}%`} height={10} />
                 </div>
               ))}
             </div>

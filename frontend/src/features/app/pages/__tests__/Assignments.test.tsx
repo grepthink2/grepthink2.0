@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAssignment, ApiInstitution } from '@/lib/api';
 import { formatDeadline, formatInstant } from '@/lib/dateUtils';
+import { stubMotion } from '@/test/motion';
 
 const api = vi.hoisted(() => ({
   getAssignments: vi.fn(),
@@ -139,6 +140,35 @@ describe('Assignments', () => {
       openDate: '2026-09-28',
       acceptUntil: '2026-10-06T21:00:00+00:00',
     });
+  });
+});
+
+describe('Assignments, the arrival of its rows', () => {
+  it('plays once for a class: not when the zone rebuilds the rows, nor on a sort, but again for another class', async () => {
+    const motion = stubMotion();
+    let bringZone: (schools: ApiInstitution[]) => void = () => {};
+    api.getInstitutions.mockReturnValue(new Promise((resolve) => (bringZone = resolve)));
+    const page = () => (
+      <MemoryRouter initialEntries={['/app/assignments']}>
+        <Assignments />
+      </MemoryRouter>
+    );
+    const { rerender } = render(page());
+    await screen.findByText('TSR Week 1');
+    expect(motion.played.map(({ el }) => el.tagName)).toEqual(['TR', 'TR']);
+    await act(async () => bringZone([ISTINYE]));
+    expect(within(rowOf('TSR Week 2')).getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Name/ }));
+    expect(motion.played).toHaveLength(2);
+
+    const first = classContext.selectedClass;
+    classContext.selectedClass = { ...first, id: 'c2' };
+    api.getAssignments.mockResolvedValue({ assignments: [{ ...OPENING, id: 'a-other', Title: 'TSR of c2' }] });
+    rerender(page());
+    await screen.findByText('TSR of c2');
+    expect(motion.played.slice(2).map(({ el }) => el.textContent)).toEqual([expect.stringContaining('TSR of c2')]);
+    classContext.selectedClass = first;
+    motion.restore();
   });
 });
 

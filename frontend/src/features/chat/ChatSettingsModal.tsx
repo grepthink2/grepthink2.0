@@ -33,6 +33,9 @@ export default function ChatSettingsModal({
   const [disconnecting, setDisconnecting] = useState(0); // how many: one tab's may still be going in another's
   const only = connections.length === 1 ? PROVIDERS[connections[0].provider] : null;
 
+  // The panel on show and what it holds: connected or not.
+  const shown = connections.find(({ provider }) => provider === tab) ?? connections[0];
+
   const panel = (connection: ApiChatConnection) => (
     <ProviderPanel
       projectId={projectId}
@@ -61,6 +64,7 @@ export default function ChatSettingsModal({
       }
       subtitle="Reminders GrepThink posts to your team's channel."
       closeDisabled={disconnecting > 0}
+      glideKey={`${shown.provider}:${shown.connected ? shown.state : 'none'}`}
       tabs={
         only ? undefined : (
           <Tabs

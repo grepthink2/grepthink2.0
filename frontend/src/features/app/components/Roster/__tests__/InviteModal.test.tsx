@@ -3,9 +3,10 @@
  * plain text sent beside it, re-inserting a deleted token, links, who it goes to, and the per-class
  * draft.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubMotion } from '@/test/motion';
 import InviteModal, { type InvitePayload } from '../InviteModal';
 
 const CODE = 'ABC123';
@@ -179,13 +180,13 @@ describe('InviteModal', () => {
     expect(onClose).not.toHaveBeenCalled();
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
-    fireEvent.mouseDown(screen.getByRole('dialog'));
+    fireEvent.mouseDown(screen.getByRole('dialog').parentElement!);
     expect(onClose).toHaveBeenCalledTimes(2);
     cleanup();
 
     const sending = renderModal({ isSending: true });
     await user.keyboard('{Escape}');
-    fireEvent.mouseDown(screen.getByRole('dialog'));
+    fireEvent.mouseDown(screen.getByRole('dialog').parentElement!);
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(sending.onClose).not.toHaveBeenCalled();
   });
@@ -507,5 +508,137 @@ describe('InviteModal — links in the message', () => {
     // The next one is the window's.
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('InviteModal — what moves', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    localStorage.clear();
+    motion = stubMotion();
+  });
+  afterEach(() => {
+    motion.restore();
+    localStorage.clear();
+  });
+  const draft = (rest = {}) => localStorage.setItem(DRAFT_KEY, JSON.stringify({
+    recipients: ['bo@ucsc.edu'], cc: [], bcc: [], subject: 'Old', body: 'Old', ...rest,
+  }));
+  const leaving = (el: Element) => el.closest('[inert]') !== null;
+
+  it('leaves with everything it held, and starts afresh when it opens again meanwhile', async () => {
+    const user = userEvent.setup();
+    const { setOpen } = renderModal();
+    const dialog = screen.getByRole('dialog');
+    await user.type(screen.getByRole('textbox', { name: 'Subject' }), '!');
+    await user.type(screen.getByPlaceholderText('Add recipient email'), 'half');
+    writeMessage('See you Monday');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    setOpen(false);
+
+    expect(leaving(dialog)).toBe(true);
+    expect(screen.getByRole('textbox', { name: 'Subject' })).toHaveValue(`Join ${CLASS_NAME} on GrepThink!`);
+    expect(editor()).toHaveTextContent('See you Monday');
+    expect(screen.getByRole('button', { name: 'Remove ada@ucsc.edu' })).toBeInTheDocument();
+    // The draft it saved is offered the next time, not on the way out.
+    expect(screen.queryByText('You have a saved draft for this class.')).toBeNull();
+
+    setOpen(true);
+    expect(leaving(dialog)).toBe(false);
+    expect(screen.getByRole('textbox', { name: 'Subject' })).toHaveValue(`Join ${CLASS_NAME} on GrepThink`);
+    expect(screen.getByPlaceholderText('Add recipient email')).toHaveValue('');
+    expect(editor()).toHaveTextContent('Your instructor has invited you');
+    expect(screen.getByText('You have a saved draft for this class.')).toBeInTheDocument();
+  });
+
+  it('folds the draft banner away', async () => {
+    draft();
+    const user = userEvent.setup();
+    renderModal();
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
+    const words = screen.getByText('You have a saved draft for this class.');
+    expect(leaving(words)).toBe(true);
+    await motion.finish();
+    expect(words).not.toBeInTheDocument();
+  });
+
+  it('gives an opened CC or BCC field the focus at once, and folds it away again', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    for (const name of ['CC', 'BCC']) {
+      const button = screen.getByRole('button', { name });
+      await user.click(button);
+      const field = screen.getByPlaceholderText(`Add ${name} email`);
+      expect(field).toHaveFocus();
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      await user.click(button);
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(leaving(field)).toBe(true);
+      await motion.finish();
+      expect(field).not.toBeInTheDocument();
+    }
+  });
+
+  it('fades a chip in and out, and has those it opened with there at once', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    const chips = () => motion.played.filter(({ el }) => el.matches('.invite-modal__chip')).map(({ el }) => el.textContent);
+    expect(chips()).toEqual([]);
+    await user.type(screen.getByPlaceholderText('Add recipient email'), 'bo@ucsc.edu{Enter}');
+    expect(chips()).toEqual(['bo@ucsc.edu']);
+
+    const ada = screen.getByRole('button', { name: 'Remove ada@ucsc.edu' });
+    await user.click(ada);
+    expect(leaving(ada)).toBe(true);
+    expect(screen.getByRole('button', { name: 'Send 1 invitation' })).toBeInTheDocument();
+    await motion.finish();
+    expect(ada).not.toBeInTheDocument();
+    expect(chips()).toEqual(['bo@ucsc.edu']);
+  });
+
+  it('has the chips of a restored draft there at once, in place of the others', async () => {
+    draft({ cc: ['cc@ucsc.edu'] });
+    const user = userEvent.setup();
+    renderModal();
+    await user.click(screen.getByRole('button', { name: 'Restore draft' }));
+    expect(screen.queryByRole('button', { name: 'Remove ada@ucsc.edu' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove bo@ucsc.edu' })).toBeInTheDocument();
+    expect(motion.played.filter(({ el }) => el.matches('.invite-modal__chip'))).toEqual([]);
+  });
+
+  it('keeps the words of an address error, and of the link panel, while they leave', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    const box = screen.getByPlaceholderText('Add recipient email');
+    await user.type(box, 'nope{Enter}');
+    const error = screen.getByText('Enter a valid email address');
+    await user.type(box, 'x');
+    expect(leaving(error)).toBe(true);
+    expect(error).toHaveTextContent('Enter a valid email address');
+
+    writeMessage('Read the <a href="https://old.example/a">Syllabus</a>');
+    await user.click(screen.getByRole('link', { name: 'Syllabus' }));
+    const panel = screen.getByRole('dialog', { name: 'Edit link' });
+    expect(within(panel).getByRole('textbox', { name: 'Text' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(leaving(panel)).toBe(true);
+    expect(panel).toHaveAccessibleName('Edit link');
+    expect(within(panel).getByRole('textbox', { name: 'Text' })).toHaveValue('Syllabus');
+  });
+
+  it('folds the row that puts a token back in and out, with its button in it, and not on each key', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    writeMessage(editor().innerHTML.replace(/<span[^>]*data-token="ACCESS_CODE".*?<\/span>/, ''));
+    const button = screen.getByRole('button', { name: 'Access code' });
+    await motion.finish();
+    for (const more of ['a', 'b']) writeMessage(`${editor().innerHTML}${more}`);
+    expect(screen.getByRole('button', { name: 'Access code' })).toBe(button);
+    expect(leaving(button)).toBe(false);
+
+    await user.click(button);
+    expect(leaving(button)).toBe(true);
+    await motion.finish();
+    expect(button).not.toBeInTheDocument();
   });
 });

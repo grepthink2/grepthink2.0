@@ -23,6 +23,8 @@ export interface ProgressBarProps extends Omit<HTMLAttributes<HTMLDivElement>, '
   decorative?: boolean;
   /** `role="meter"`, for a measurement (a contribution share) rather than progress toward done. @default false */
   meter?: boolean;
+  /** It was drawn on an earlier visit to its tab: it mounts at its value. A later change still draws. @default false */
+  still?: boolean;
   /**
    * Set on the bar itself from `meter`, `decorative`, `value`, `max`, `valueText` and `label`. JSX takes
    * any hyphenated prop a type leaves out, so these are declared `never` rather than only omitted.
@@ -41,9 +43,9 @@ export interface ProgressBarProps extends Omit<HTMLAttributes<HTMLDivElement>, '
  * Draws the fill from 0 the first time it is on screen, and from the old width to the new one when it changes. A change
  * in the middle of a draw goes on from the width it had.
  */
-function useDrawnWidth(pct: number) {
+function useDrawnWidth(pct: number, still: boolean) {
   const fillRef = useRef<HTMLDivElement>(null);
-  const bar = useRef<{ pct: number; drawn: boolean; draw: Animation | null }>({ pct, drawn: false, draw: null });
+  const bar = useRef<{ pct: number; drawn: boolean; draw: Animation | null }>({ pct, drawn: still, draw: null });
 
   const draw = useRef((from: number) => {
     const fill = fillRef.current;
@@ -70,6 +72,7 @@ function useDrawnWidth(pct: number) {
     const fill = fillRef.current;
     if (!fill) return undefined;
     const own = bar.current;
+    if (own.drawn) return undefined;
     const cancel = whenOnScreen(fill, () => {
       own.drawn = true;
       fill.style.visibility = '';
@@ -101,11 +104,11 @@ function useDrawnWidth(pct: number) {
  */
 export function ProgressBar({
   value, max = 100, tone = 'primary', size = 'md', showLabel = false, label, valueText, inline = false,
-  decorative = false, meter = false, className = '', ref, ...rest
+  decorative = false, meter = false, still = false, className = '', ref, ...rest
 }: ProgressBarProps) {
   const shown = Number.isFinite(value) ? value : 0;
   const pct = Math.max(0, Math.min(100, (shown / (max || 1)) * 100));
-  const fillRef = useDrawnWidth(pct);
+  const fillRef = useDrawnWidth(pct, still);
   const track = (
     <div
       className="gt-progress__track"

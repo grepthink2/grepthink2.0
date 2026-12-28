@@ -54,7 +54,7 @@ A list whose items fold in and out as `items` changes. A removed item stays in i
 - `items`, `itemKey` and `renderItem`: the space between rows goes inside what `renderItem` returns.
 - `resetKey`: a new value swaps the whole list at once. Give it whatever a sort, a filter, a page or another class changes.
 - `empty`: shows in the list's place once the last item has folded, so the two never stand together.
-- `as`: `ul` (the default), `ol` or `div`. `className` goes on the list, `itemClassName` on each row.
+- `as`: `ul` (the default), `ol` or `div`. `className` goes on the list, `itemClassName` on each row, `aria-labelledby` names the list by its heading.
 
 Render it once its data is there, with the skeleton in its place until then. A list that is rendered empty and then filled folds in its rows as if they had just been added.
 
@@ -62,10 +62,11 @@ More than 20 items that come or go in one update do not fold: the list swaps at 
 
 ## useStagger
 
-`useStagger(listRef, ready, { items, arrivalKey })` plays a list's arrival once: when `ready` first turns true and the list is on screen. Each item fades in and rises a little, each gap half the one before.
+`useStagger(listRef, ready, { items, lists, arrivalKey })` plays a list's arrival once: when `ready` first turns true and the list is on screen. Each item fades in and rises a little, each gap half the one before.
 
 - Call it above the list, where the skeleton is. A list that is ready on the first render, its data already loaded, does not play.
 - `items`: a selector for what arrives. The list's children by default.
+- `lists`: a selector for the lists inside the element, when they stand side by side (a board's columns). They arrive as one, each in turn.
 - `arrivalKey`: a new value is a new arrival (another class). Take it from the data on show, not from the selection: a selection changes while the last class's rows are still there, and they would play in place of the new ones. A sort, a filter or a refetch is not a new arrival.
 
 ## useReorder

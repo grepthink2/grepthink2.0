@@ -9,7 +9,7 @@ import { deferred } from '@/test/deferred';
 import { Where } from '@/test/Where';
 
 const api = vi.hoisted(() => ({ joinClass: vi.fn() }));
-const classes = vi.hoisted(() => ({ refreshClasses: vi.fn(), setSuccessMessage: vi.fn() }));
+const classes = vi.hoisted(() => ({ refreshClasses: vi.fn() }));
 vi.mock('@/lib/api', () => ({ api }));
 vi.mock('@/lib/classContext', () => ({ useClass: () => classes }));
 
@@ -141,7 +141,9 @@ describe('JoinClassModal', () => {
     const user = await renderOpen();
     await user.keyboard('ABCD1234');
 
-    await waitFor(() => expect(classes.setSuccessMessage).toHaveBeenCalledExactlyOnceWith(said));
+    // Over the page the join went to.
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/browse-projects'));
+    expect(screen.getByText(said).closest('.gt-toast--success')).toBeInTheDocument();
   });
 
   it('reloads the classes with the new one selected before it closes', async () => {
@@ -168,7 +170,7 @@ describe('JoinClassModal', () => {
     await user.keyboard('ABCD1234');
     expect(screen.getByText('Joining class...')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Close modal' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('dialog', { name: 'Join Class' })).toBeInTheDocument();
     await user.click(backdrop());
     expect(screen.getByRole('dialog', { name: 'Join Class' })).toBeInTheDocument();
@@ -177,6 +179,25 @@ describe('JoinClassModal', () => {
     await screen.findByText('Invalid course code');
     await user.click(backdrop());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps its boxes shut when it is opened again with a join on its way, and opens them for the next one', async () => {
+    const answer = deferred<ReturnType<typeof joined>>();
+    api.joinClass.mockReturnValue(answer.promise);
+    const modal = (isOpen: boolean) => (
+      <MemoryRouter><JoinClassModal isOpen={isOpen} onClose={() => {}} /></MemoryRouter>
+    );
+    const { rerender } = render(modal(true));
+    fireEvent.paste(boxes()[0], { clipboardData: { getData: () => 'ABCD1234' } });
+    rerender(modal(false)); // the shell closes it with the page
+    rerender(modal(true));
+    expect(boxes()[0]).toBeDisabled();
+
+    answer.resolve(joined('Joined class successfully'));
+    await screen.findByText('Successfully enrolled in CSE 115A');
+    rerender(modal(false));
+    rerender(modal(true));
+    expect(boxes()[0]).toBeEnabled();
   });
 
   it('opens empty after being closed with an error and half a code', async () => {
@@ -188,7 +209,7 @@ describe('JoinClassModal', () => {
     await user.type(boxes()[0], 'X');
     expect(code()).not.toEqual(EMPTY);
 
-    await user.click(screen.getByRole('button', { name: 'Close modal' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await open(user);
 

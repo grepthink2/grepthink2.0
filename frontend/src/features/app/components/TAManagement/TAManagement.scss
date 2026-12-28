@@ -127,41 +127,38 @@
 }
 
 // ── Meeting-within-week selector (only when meetings_per_week > 1) ──
-.ta-page__meeting-tabs {
-  display: inline-flex;
-  gap: $spacing-xs;
-  margin-bottom: $spacing-md;
-  background: var(--gt-surface-sunken); // a well, not the quiet fill: the active tab's green label needs the darker base
-  padding: 3px;
-  border-radius: $border-radius-md;
-}
-
-.ta-page__meeting-tab {
-  border: none;
-  background: none;
-  padding: 6px 14px;
-  border-radius: $border-radius-sm;
-  font-size: 0.8125rem;
-  font-weight: $font-weight-medium;
-  font-family: $primary-font;
-  color: var(--gt-text-secondary);
-  cursor: pointer;
-
-  &.is-active {
-    background: var(--gt-fill-selected);
-    color: var(--gt-primary-text);
-    box-shadow: var(--gt-shadow-hairline);
-
-    // The hairline above replaces the global focus ring.
-    &:focus-visible { box-shadow: var(--gt-focus-ring); }
-  }
-}
+.ta-page__meetings { padding-bottom: $spacing-md; }
 
 // ── List of team cards ──────────────────────────────────────────
 .ta-page__list {
   display: flex;
   flex-direction: column;
   gap: $spacing-md;
+}
+
+// The last list, while the next one loads: dimmed, inert, and under a line that says what is coming.
+.ta-page__shown { position: relative; }
+
+.ta-page__stale { opacity: var(--gt-opacity-disabled); }
+
+.ta-page__loading {
+  position: absolute;
+  top: $spacing-md;
+  left: 50%;
+  z-index: var(--gt-z-base);
+  margin: 0;
+  padding: 6px 14px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--gt-surface-raised);
+  box-shadow: var(--gt-shadow-pop);
+  color: var(--gt-text-primary);
+  font-size: 0.8125rem;
+  font-weight: $font-weight-medium;
+  white-space: nowrap;
+
+  // Not `display: none`: a live region has to be there before its words are.
+  &:empty { padding: 0; box-shadow: none; }
 }
 
 // ── States ──────────────────────────────────────────────────────

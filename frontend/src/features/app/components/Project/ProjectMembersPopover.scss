@@ -47,31 +47,7 @@
   }
 
   &__copy {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--gt-space-xs);
     margin-left: auto;
-    padding: var(--gt-space-xs) var(--gt-space-sm);
-    border: 1px solid var(--gt-border);
-    border-radius: var(--gt-radius-sm);
-    background: var(--gt-surface-raised);
-    color: var(--gt-text-secondary);
-    font: inherit;
-    font-size: var(--gt-text-caption);
-    font-weight: var(--gt-weight-medium);
-    cursor: pointer;
-
-    &:hover,
-    &--copied {
-      border-color: var(--gt-primary);
-      color: var(--gt-primary-text);
-      background: var(--gt-primary-soft);
-    }
-
-    &:focus-visible {
-      outline: none;
-      box-shadow: var(--gt-focus-ring);
-    }
   }
 
   &__list {

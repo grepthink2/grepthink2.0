@@ -185,3 +185,110 @@ describe('theme sync', () => {
     }
   });
 });
+
+describe("a person's pick", () => {
+  interface Wipe { run: () => void; end: () => void; skip: () => void }
+  let wipes: Wipe[];
+  const html = document.documentElement;
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  /** Stands in for the browser's: the change runs when the test says so, as the browser runs it a frame later. */
+  function stubViewTransition() {
+    wipes = [];
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: (change: () => void) => {
+        let end = () => {};
+        let skip = () => {};
+        const finished = new Promise<void>((resolve) => { end = resolve; });
+        const ready = new Promise<void>((_, reject) => { skip = () => reject(new DOMException('Skipped', 'AbortError')); });
+        wipes.push({ run: change, end, skip: () => { skip(); end(); } });
+        return { finished, ready };
+      },
+    });
+  }
+  beforeEach(stubViewTransition);
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'startViewTransition');
+    html.classList.remove('gt-theme-wipe');
+  });
+
+  it('wipes once, with the theme set inside the transition, and takes its class off at the end', async () => {
+    const { startThemeSync, setThemeMode, getThemeMode } = await import('../theme');
+    stopSync = startThemeSync();
+    setThemeMode('dark');
+    expect(wipes).toHaveLength(1);
+    expect(getThemeMode()).toBe('dark'); // the control answers at once
+    expectTheme('light');
+    expect(html).toHaveClass('gt-theme-wipe');
+    wipes[0].run();
+    expectTheme('dark');
+    expect(html).toHaveClass('gt-theme-wipe');
+    wipes[0].end();
+    await tick();
+    expect(html).not.toHaveClass('gt-theme-wipe');
+  });
+
+  it('runs nothing for the theme on screen, or a System that comes to it', async () => {
+    const { startThemeSync, setThemeMode, getThemeMode } = await import('../theme');
+    stopSync = startThemeSync();
+    setThemeMode('light');
+    setThemeMode('system');
+    expect(getThemeMode()).toBe('system');
+    expectTheme('light');
+    expect(wipes).toHaveLength(0);
+  });
+
+  it('runs nothing when the system or another tab changes the theme', async () => {
+    const { startThemeSync } = await import('../theme');
+    stopSync = startThemeSync();
+    system.change(true);
+    expectTheme('dark');
+    window.localStorage.setItem(storageKey, 'light');
+    window.dispatchEvent(new StorageEvent('storage', { key: storageKey, storageArea: window.localStorage }));
+    expectTheme('light');
+    expect(wipes).toHaveLength(0);
+  });
+
+  it('keeps a page that stays light as it is', async () => {
+    const { startThemeSync, setThemeMode, useForceLightTheme } = await import('../theme');
+    const { renderHook } = await import('@testing-library/react');
+    stopSync = startThemeSync();
+    const { unmount } = renderHook(() => useForceLightTheme());
+    setThemeMode('dark');
+    expect(wipes).toHaveLength(0);
+    expectTheme('light');
+    unmount();
+    expectTheme('dark');
+  });
+
+  it('ends on the last of two quick picks, whose wipe keeps the class until it ends', async () => {
+    const { startThemeSync, setThemeMode } = await import('../theme');
+    stopSync = startThemeSync();
+    setThemeMode('dark');
+    wipes[0].run();
+    setThemeMode('light');
+    expect(wipes).toHaveLength(2);
+    wipes[0].skip(); // the browser skips the one under way
+    await tick();
+    expect(html).toHaveClass('gt-theme-wipe');
+    wipes[1].run();
+    expectTheme('light');
+    wipes[1].end();
+    await tick();
+    expect(html).not.toHaveClass('gt-theme-wipe');
+  });
+
+  it("applies another tab's theme when that comes between the pick and the change", async () => {
+    const { startThemeSync, setThemeMode } = await import('../theme');
+    stopSync = startThemeSync();
+    setThemeMode('dark');
+    window.localStorage.setItem(storageKey, 'light');
+    window.dispatchEvent(new StorageEvent('storage', { key: storageKey, storageArea: window.localStorage }));
+    wipes[0].run();
+    expectTheme('light');
+    wipes[0].skip();
+    await tick();
+    expect(html).not.toHaveClass('gt-theme-wipe');
+  });
+});

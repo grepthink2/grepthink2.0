@@ -8,9 +8,9 @@ import { connectorUrl } from '../utils/connectorUrl';
 const ADDRESS = 'https://api.grepthink.com/mcp';
 const TRIGGER = 'Connect an AI assistant';
 
-/** Whether the ⓘ is pulsing: ConnectAssistant marks the trigger's wrapper while it does. */
-const pulsing = () =>
-  screen.getByRole('button', { name: TRIGGER }).closest('.connect-assistant-trigger--pulse') !== null;
+/** Whether the ⓘ is green: ConnectAssistant marks the trigger's wrapper while it does. */
+const highlighted = () =>
+  screen.getByRole('button', { name: TRIGGER }).closest('.connect-assistant-trigger--highlight') !== null;
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -61,32 +61,32 @@ describe('ConnectAssistant', () => {
     );
   });
 
-  it('pulses until the ⓘ is clicked, and pulses again on the next board load', async () => {
+  it('is green until the ⓘ is clicked, and green again the next time the page opens', async () => {
     const user = userEvent.setup();
-    const first = render(<ConnectAssistant url={ADDRESS} pulse />);
-    expect(pulsing()).toBe(true);
+    const first = render(<ConnectAssistant url={ADDRESS} highlight />);
+    expect(highlighted()).toBe(true);
 
     await user.click(screen.getByRole('button', { name: TRIGGER }));
-    expect(pulsing()).toBe(false);
-    await user.click(screen.getByRole('button', { name: TRIGGER })); // closing it doesn't bring the pulse back
-    expect(pulsing()).toBe(false);
+    expect(highlighted()).toBe(false);
+    await user.click(screen.getByRole('button', { name: TRIGGER })); // closing it doesn't bring it back
+    expect(highlighted()).toBe(false);
     first.unmount();
 
-    render(<ConnectAssistant url={ADDRESS} pulse />);
-    expect(pulsing()).toBe(true);
+    render(<ConnectAssistant url={ADDRESS} highlight />);
+    expect(highlighted()).toBe(true);
   });
 
-  it('stops pulsing when another control opens it by clicking the ⓘ', () => {
-    render(<ConnectAssistant url={ADDRESS} pulse />);
+  it('ends the highlight when another control opens it by clicking the ⓘ', () => {
+    render(<ConnectAssistant url={ADDRESS} highlight />);
 
     act(() => screen.getByRole('button', { name: TRIGGER }).click());
 
-    expect(pulsing()).toBe(false);
+    expect(highlighted()).toBe(false);
   });
 
-  it("doesn't pulse unless asked to", () => {
+  it("is not green unless asked to", () => {
     render(<ConnectAssistant url={ADDRESS} />);
 
-    expect(pulsing()).toBe(false);
+    expect(highlighted()).toBe(false);
   });
 });

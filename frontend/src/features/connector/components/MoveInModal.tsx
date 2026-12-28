@@ -1,10 +1,12 @@
 import { useRef } from 'react';
 import { Button } from '@components/Button/Button';
+import { Fold } from '@components/Fold/Fold';
 import { Modal } from '@components/Modal/Modal';
 import { Textarea } from '@components/Textarea/Textarea';
 import { MOVE_IN_BODY, MOVE_IN_PROMPT, MOVE_IN_TITLE } from '../prompts';
 import { useCopyMoveInPrompt } from '../hooks/useCopyMoveInPrompt';
 import ConnectorSetup from './ConnectorSetup';
+import CopyPromptLabel from './CopyPromptLabel';
 import './MoveInModal.scss';
 
 export interface MoveInModalProps {
@@ -46,13 +48,13 @@ export default function MoveInModal({ open, onClose, teamName, connectorAddress 
         <li>
           <p className="move-in-modal__step">Paste this prompt into a chat</p>
           <Button size="sm" variant="outline" onClick={copyPrompt}>
-            {copy === 'copied' ? 'Copied' : 'Copy the prompt'}
+            <CopyPromptLabel copied={copy === 'copied'} />
           </Button>
-          {copy === 'refused' && (
+          <Fold open={copy === 'refused'}>
             <div className="move-in-modal__prompt">
               <Textarea label="Copy this prompt into your assistant" value={MOVE_IN_PROMPT} rows={12} readOnly />
             </div>
-          )}
+          </Fold>
         </li>
       </ol>
     </Modal>

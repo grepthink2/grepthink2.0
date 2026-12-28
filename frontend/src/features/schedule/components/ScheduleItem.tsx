@@ -4,7 +4,7 @@ import { useNow } from '@/lib/useNow';
 import { viewerZone, type ScheduleItemData, type ScheduleLens } from '../scheduleModel';
 import { rowClassName, scheduleRow } from '../scheduleRow';
 import { ScheduleIcon } from './ScheduleIcon';
-import { ScheduleRowHead, ScheduleRowMeta, ScheduleRowTime, ScheduleZoomLink } from './ScheduleRowParts';
+import { ScheduleRowActions, ScheduleRowHead, ScheduleRowMeta, ScheduleRowTime, ScheduleZoomLink } from './ScheduleRowParts';
 import '../schedule.scss';
 
 export interface ScheduleItemProps {
@@ -48,24 +48,25 @@ export function ScheduleItem({
   const { status, staff } = row;
 
   // actions (under the context line)
-  const actions: ReactNode[] = [];
-  if (row.joinable) actions.push(<ScheduleZoomLink key="join" item={item} primary onJoin={onJoin} />);
-  if (row.marksAttendance) {
-    if (markAttendanceHref) {
-      actions.push(<Link key="mark" className="gt-sched-item__action" to={markAttendanceHref}>Mark attendance</Link>);
-    } else if (onMarkAttendance) {
-      actions.push(
-        <button key="mark" type="button" className="gt-sched-item__action" onClick={() => onMarkAttendance(item)}>Mark attendance</button>,
-      );
-    }
+  let mark: ReactNode = null;
+  if (row.marksAttendance && markAttendanceHref) {
+    mark = <Link className="gt-sched-item__action" to={markAttendanceHref}>Mark attendance</Link>;
+  } else if (row.marksAttendance && onMarkAttendance) {
+    mark = <button type="button" className="gt-sched-item__action" onClick={() => onMarkAttendance(item)}>Mark attendance</button>;
   }
-  if (staff && row.isTbd && onSetTime && item.kind !== 'deadline') {
-    actions.push(
-      <button key="set" type="button" className="gt-sched-item__action" onClick={() => onSetTime(item)}>
-        <ScheduleIcon name="clock" size={15} />Set time
-      </button>,
-    );
-  }
+  const setsTime = staff && row.isTbd && onSetTime && item.kind !== 'deadline';
+  const actions = [
+    { name: 'join', action: row.joinable ? <ScheduleZoomLink item={item} primary onJoin={onJoin} /> : null },
+    { name: 'mark', action: mark },
+    {
+      name: 'set',
+      action: setsTime ? (
+        <button type="button" className="gt-sched-item__action" onClick={() => onSetTime(item)}>
+          <ScheduleIcon name="clock" size={15} />Set time
+        </button>
+      ) : null,
+    },
+  ];
 
   return (
     <li className={rowClassName(item, row, overlaps.length, className)} aria-current={status === 'live' ? 'true' : undefined}>
@@ -75,7 +76,7 @@ export function ScheduleItem({
         <ScheduleRowHead item={item} row={row} overlaps={overlaps} onOpen={onOpen} />
         <ScheduleRowMeta row={row} faces />
         {status === 'cancelled' && item.cancelReason && <p className="gt-sched-item__reason">{item.cancelReason}</p>}
-        {actions.length > 0 && <div className="gt-sched-item__actions">{actions}</div>}
+        <ScheduleRowActions actions={actions} />
       </div>
     </li>
   );

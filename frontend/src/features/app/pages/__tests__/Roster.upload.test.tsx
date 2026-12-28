@@ -31,13 +31,13 @@ async function upload(user: ReturnType<typeof userEvent.setup>, container: HTMLE
     container.querySelector<HTMLInputElement>('input[type="file"]')!,
     new File(['x'], 'roster.csv', { type: 'text/csv' }),
   );
+  await user.click(screen.getByRole('button', { name: 'Upload' }));
 }
 
 describe('Roster — uploading a CSV', () => {
   beforeEach(() => {
     selected.id = 'c1';
     vi.mocked(api.getClassRoster).mockResolvedValue({ students: [], uploaded_at: null });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
   afterEach(() => vi.restoreAllMocks());
 

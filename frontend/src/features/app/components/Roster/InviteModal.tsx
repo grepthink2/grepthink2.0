@@ -1,9 +1,15 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import ReactDOM from 'react-dom';
+import React, { useState, useEffect, useId, useRef, useCallback } from 'react';
+import { flushSync } from 'react-dom';
 import {
-  X, Loader2, RotateCcw, Link, Hash,
+  X, Link, Hash,
   Bold, Italic, Underline, Strikethrough, List, ListOrdered,
 } from 'lucide-react';
+import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
+import { Fold } from '@/components/Fold/Fold';
+import { Modal } from '@/components/Modal/Modal';
+import { Popover } from '@/components/Popover/Popover';
+import { useLeavingItem, useLeavingItems, type LeavingItem } from './useLeavingItems';
 import './InviteModal.scss';
 
 export interface InvitePayload {
@@ -126,19 +132,42 @@ function domToPlainText(div: HTMLDivElement): string {
   return out;
 }
 
+/** An address, which a click takes off. It fades in and out where it is, and the others then take their places at once. */
+function Chip({ row, onRemove, onGone }: { row: LeavingItem<string>; onRemove: () => void; onGone: () => void }) {
+  const { ref, leaving } = useLeavingItem<HTMLButtonElement>(row, onGone);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={`invite-modal__chip${leaving ? ' invite-modal__chip--leaving' : ''}`}
+      onClick={onRemove}
+      aria-label={`Remove ${row.item}`}
+    >
+      {row.item}
+      <X size={11} className="invite-modal__chip-x" />
+    </button>
+  );
+}
+
+const sameEmail = (email: string) => email;
+
 // ── Reusable email chip input section ────────────────────────────────────────
 interface EmailInputSectionProps {
   emails: string[];
   onChange: (emails: string[]) => void;
   placeholder?: string;
   emptyText?: string;
+  /** Changes when the whole list is replaced (the window opens, a draft is restored): its chips are then there at once. */
+  resetKey: string;
+  inputRef?: React.Ref<HTMLInputElement>;
 }
 
 const EmailInputSection: React.FC<EmailInputSectionProps> = ({
-  emails, onChange, placeholder, emptyText,
+  emails, onChange, placeholder, emptyText, resetKey, inputRef,
 }) => {
   const [input, setInput] = useState('');
   const [error, setError] = useState('');
+  const { rows, drop } = useLeavingItems(emails, sameEmail, resetKey);
 
   const add = () => {
     const e = input.trim().toLowerCase();
@@ -154,35 +183,29 @@ const EmailInputSection: React.FC<EmailInputSectionProps> = ({
   return (
     <>
       <div className="invite-modal__chips">
-        {emails.length === 0 ? (
+        {rows.length === 0 ? (
           <span className="invite-modal__no-recipients">{emptyText ?? 'No addresses added'}</span>
         ) : (
-          emails.map((email) => (
-            <button
-              key={email}
-              type="button"
-              className="invite-modal__chip"
-              onClick={() => remove(email)}
-              aria-label={`Remove ${email}`}
-            >
-              {email}
-              <X size={11} className="invite-modal__chip-x" />
-            </button>
+          rows.map((row) => (
+            <Chip key={row.key} row={row} onRemove={() => remove(row.item)} onGone={() => drop(row.key)} />
           ))
         )}
       </div>
-      <div className="invite-modal__add-row">
-        <input
-          type="email"
-          className={`invite-modal__add-input${error ? ' invite-modal__add-input--error' : ''}`}
-          placeholder={placeholder ?? 'Add email address'}
-          value={input}
-          onChange={(e) => { setInput(e.target.value); if (error) setError(''); }}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
-        />
-        <button type="button" className="invite-modal__add-btn" onClick={add}>Add</button>
+      <div>
+        <div className="invite-modal__add-row">
+          <input
+            ref={inputRef}
+            type="email"
+            className={`invite-modal__add-input${error ? ' invite-modal__add-input--error' : ''}`}
+            placeholder={placeholder ?? 'Add email address'}
+            value={input}
+            onChange={(e) => { setInput(e.target.value); if (error) setError(''); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
+          />
+          <button type="button" className="invite-modal__add-btn" onClick={add}>Add</button>
+        </div>
+        <Fold open={error !== ''}><p className="invite-modal__input-error">{error}</p></Fold>
       </div>
-      {error && <p className="invite-modal__input-error">{error}</p>}
     </>
   );
 };
@@ -219,10 +242,10 @@ interface BodyEditorProps {
 
 const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onChange, onHtmlChange, url, courseCode }) => {
   const divRef = useRef<HTMLDivElement>(null);
-  const editorWrapRef = useRef<HTMLDivElement>(null);
   const savedRangeRef = useRef<Range | null>(null);
   const editingLinkRef = useRef<HTMLAnchorElement | null>(null);
   const linkTextInputRef = useRef<HTMLInputElement>(null);
+  const linkTitleId = useId();
   const [missingSignup, setMissingSignup] = useState(false);
   const [missingCode, setMissingCode] = useState(false);
   const [editorHeight, setEditorHeight] = useState(160);
@@ -255,8 +278,7 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
   }, [resetSignal, refreshPresence]);
 
   useEffect(() => {
-    if (!showLinkPanel) return;
-    requestAnimationFrame(() => linkTextInputRef.current?.focus());
+    if (showLinkPanel) linkTextInputRef.current?.focus();
   }, [showLinkPanel]);
 
   const saveSelection = () => {
@@ -285,12 +307,10 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
     return range;
   };
 
+  /** The panel keeps its words while it leaves; opening it sets them. */
   const closeLinkPanel = () => {
     setShowLinkPanel(false);
-    setLinkText('');
-    setLinkUrl('');
     editingLinkRef.current = null;
-    setIsEditingLink(false);
     divRef.current?.focus();
     // The browser puts the cursor at the start of an editor nobody has clicked into. Put it at the
     // end, where the next link then goes.
@@ -485,31 +505,21 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
         <ToolbarButton active={activeFormats.has('insertUnorderedList')} onDown={() => execFormat('insertUnorderedList')} title="Bullet list"><List size={14} strokeWidth={2} /></ToolbarButton>
         <ToolbarButton active={activeFormats.has('insertOrderedList')} onDown={() => execFormat('insertOrderedList')} title="Numbered list"><ListOrdered size={14} strokeWidth={2} /></ToolbarButton>
         <div className="invite-modal__toolbar-sep" />
-        <ToolbarButton active={showLinkPanel} onDown={() => { saveSelection(); toggleLinkPanel(); }} title="Insert link (⌘K)"><Link size={14} strokeWidth={2} /></ToolbarButton>
-      </div>
-
-      {/* ── Scrollable editor with resize handle + floating link panel ── */}
-      <div ref={editorWrapRef} className="invite-modal__editor-wrap" style={{ height: editorHeight }}>
-        <div
-          ref={divRef}
-          contentEditable
-          suppressContentEditableWarning
-          className="invite-modal__field-textarea"
-          onInput={handleInput}
-          onKeyUp={handleEditorKeyUp}
-          onMouseUp={handleEditorMouseUp}
-          onKeyDown={handleEditorKeyDown}
-          onClick={handleEditorClick}
-        />
-
-        {showLinkPanel && (
-          // Escape closes the panel alone: the window's own listener is on the document.
-          <div
-            className="invite-modal__link-panel"
-            onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeLinkPanel(); } }}
-          >
+        {/* It takes Esc before the window does, and never traps focus: the selection it was opened on is kept. */}
+        <Popover
+          open={showLinkPanel}
+          onClose={closeLinkPanel}
+          align="end"
+          size="sm"
+          role="dialog"
+          aria-labelledby={linkTitleId}
+          anchor={(
+            <ToolbarButton active={showLinkPanel} onDown={() => { saveSelection(); toggleLinkPanel(); }} title="Insert link (⌘K)"><Link size={14} strokeWidth={2} /></ToolbarButton>
+          )}
+        >
+          <div className="invite-modal__link-panel">
             <div className="invite-modal__link-panel-header">
-              <span className="invite-modal__link-panel-title">
+              <span className="invite-modal__link-panel-title" id={linkTitleId}>
                 {isEditingLink ? 'Edit link' : 'Add link'}
               </span>
               <button type="button" className="invite-modal__link-cancel" onClick={closeLinkPanel} aria-label="Close">
@@ -550,13 +560,28 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
               <button type="button" className="invite-modal__link-apply" onClick={applyLink}>Apply</button>
             </div>
           </div>
-        )}
+        </Popover>
+      </div>
+
+      {/* ── Scrollable editor with resize handle ── */}
+      <div className="invite-modal__editor-wrap" style={{ height: editorHeight }}>
+        <div
+          ref={divRef}
+          contentEditable
+          suppressContentEditableWarning
+          className="invite-modal__field-textarea"
+          onInput={handleInput}
+          onKeyUp={handleEditorKeyUp}
+          onMouseUp={handleEditorMouseUp}
+          onKeyDown={handleEditorKeyDown}
+          onClick={handleEditorClick}
+        />
 
         <div className="invite-modal__resize-handle" onMouseDown={handleResizeMouseDown} title="Drag to resize" />
       </div>
 
       {/* ── Missing token warnings ── */}
-      {(missingSignup || missingCode) && (
+      <Fold open={missingSignup || missingCode}>
         <div className="invite-modal__token-row">
           <span className="invite-modal__token-row-label">Re-insert:</span>
           {missingSignup && (
@@ -570,7 +595,7 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
             </button>
           )}
         </div>
-      )}
+      </Fold>
     </div>
   );
 };
@@ -597,16 +622,11 @@ const InviteModal: React.FC<InviteModalProps> = ({
   const [bodyResetSignal, setBodyResetSignal] = useState(0);
   const [hasDraft, setHasDraft] = useState(false);
 
-  const prevIsOpenRef = useRef(false);
-  const stateRef = useRef({ recipients, cc, bcc, subject, body, bodyHtml });
-  // handleClose is a stable callback that needs the latest form values.
-  useLayoutEffect(() => {
-    stateRef.current = { recipients, cc, bcc, subject, body, bodyHtml };
-  });
-  const firstFocusRef = useRef<HTMLButtonElement>(null);
-  const triggerRef = useRef<Element | null>(null);
+  const ccInput = useRef<HTMLInputElement>(null);
+  const bccInput = useRef<HTMLInputElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
-  const applyContent = useCallback((
+  const applyContent = (
     r: string[], c: string[], b: string[], s: string, bd: string,
     bdHtml?: string,
   ) => {
@@ -617,13 +637,17 @@ const InviteModal: React.FC<InviteModalProps> = ({
     setBody(bd);
     setBodyHtml(bdHtml ?? bodyToHtml(bd, signupUrl(), courseCode));
     setBodyResetSignal((n) => n + 1);
-  }, [courseCode]);
+  };
 
-  useEffect(() => {
-    const wasOpen = prevIsOpenRef.current;
-    prevIsOpenRef.current = isOpen;
-
-    if (isOpen && !wasOpen) {
+  // Set as it opens, while rendering, so its first frame has the new message. Nothing is cleared as it closes: it goes
+  // on showing what it held until it has left.
+  const [wasOpen, setWasOpen] = useState(false);
+  // Each opening has fields of its own, one that opens again as the last one leaves too.
+  const [opening, setOpening] = useState(0);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setOpening((n) => n + 1);
       setShowCc(false);
       setShowBcc(false);
       applyContent(
@@ -632,32 +656,25 @@ const InviteModal: React.FC<InviteModalProps> = ({
         defaultBody(className, courseCode),
       );
       setHasDraft(loadDraft(courseCode) !== null);
-      triggerRef.current = document.activeElement as Element;
-      setTimeout(() => firstFocusRef.current?.focus(), 0);
     }
-    if (!isOpen && wasOpen) {
-      (triggerRef.current as HTMLElement | null)?.focus();
-    }
-  }, [isOpen, initialEmails, className, courseCode, applyContent]);
+  }
 
-  const handleClose = useCallback(() => {
-    // Only this window shows that a send failed, so it stays until the answer.
-    if (isSending) return;
-    const { recipients: r, cc: c, bcc: b, subject: s, body: bd, bodyHtml: bh } = stateRef.current;
-    const defS = defaultSubject(className);
-    const defB = defaultBody(className, courseCode);
+  const handleClose = () => {
     const isDefault =
-      s === defS && bd === defB &&
-      r.length === initialEmails.length &&
-      r.every((e, i) => e === initialEmails[i]) &&
-      c.length === 0 && b.length === 0;
+      subject === defaultSubject(className) && body === defaultBody(className, courseCode) &&
+      recipients.length === initialEmails.length &&
+      recipients.every((e, i) => e === initialEmails[i]) &&
+      cc.length === 0 && bcc.length === 0;
 
-    if (!isDefault) {
-      saveDraft(courseCode, { recipients: r, cc: c, bcc: b, subject: s, body: bd, bodyHtml: bh });
-      setHasDraft(true);
-    }
+    if (!isDefault) saveDraft(courseCode, { recipients, cc, bcc, subject, body, bodyHtml });
     onClose();
-  }, [isSending, onClose, className, courseCode, initialEmails]);
+  };
+
+  /** Opens or closes the CC or BCC field. An opened one takes focus at once, before it has its height. */
+  const toggleField = (open: boolean, setOpen: (open: boolean) => void, field: React.RefObject<HTMLInputElement | null>) => {
+    flushSync(() => setOpen(!open));
+    if (!open) field.current?.focus({ preventScroll: true });
+  };
 
   const restoreDraft = () => {
     const draft = loadDraft(courseCode);
@@ -680,17 +697,6 @@ const InviteModal: React.FC<InviteModalProps> = ({
     setHasDraft(false);
   };
 
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => { if (e.key === 'Escape') handleClose(); },
-    [handleClose],
-  );
-
-  useEffect(() => {
-    if (!isOpen) return;
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleKeyDown]);
-
   const handleSend = () => {
     clearDraft(courseCode);
     setHasDraft(false);
@@ -699,52 +705,49 @@ const InviteModal: React.FC<InviteModalProps> = ({
 
   const totalRecipients = recipients.length + cc.length + bcc.length;
 
-  if (!isOpen) return null;
-
-  const modal = (
-    <div
-      className="invite-modal__overlay"
-      onMouseDown={(e) => { if (e.target === e.currentTarget) handleClose(); }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="invite-modal-title"
-    >
-      <div className="invite-modal">
-        {/* ── Header ── */}
-        <div className="invite-modal__header">
-          <h2 className="invite-modal__title" id="invite-modal-title">
-            Send Invitation Emails
-          </h2>
-          <button
-            ref={firstFocusRef}
-            className="invite-modal__close"
-            onClick={handleClose}
-            type="button"
-            aria-label="Close"
+  return (
+    <Modal
+      // The × is the first button in the sheet. It takes focus on opening, so that a phone's keyboard stays down.
+      ref={(sheet) => { closeButton.current = sheet?.querySelector('button') ?? null; }}
+      initialFocusRef={closeButton}
+      open={isOpen}
+      onClose={handleClose}
+      // Only this window shows that a send failed, so it stays until the answer.
+      closeDisabled={isSending}
+      title="Send Invitation Emails"
+      className="invite-modal"
+      footer={(
+        <>
+          <Button variant="outline" onClick={handleClose} disabled={isSending}>Cancel</Button>
+          <Button
+            onClick={handleSend}
+            disabled={recipients.length === 0 || !subject.trim()}
+            loading={isSending}
+            loadingLabel="Sending…"
           >
-            <X size={18} />
-          </button>
-        </div>
-
-        {/* ── Draft banner ── */}
-        {hasDraft && (
-          <div className="invite-modal__draft-banner">
-            <RotateCcw size={13} />
-            <span>You have a saved draft for this class.</span>
-            <button type="button" className="invite-modal__draft-restore" onClick={restoreDraft}>
-              Restore draft
-            </button>
-            <button type="button" className="invite-modal__draft-discard" onClick={discardDraft} aria-label="Discard draft">
-              <X size={13} />
-            </button>
-          </div>
+            {`Send ${recipients.length} invitation${recipients.length !== 1 ? 's' : ''}`}
+          </Button>
+        </>
+      )}
+    >
+      <Alert
+        open={hasDraft}
+        tone="info"
+        className="invite-modal__draft"
+        actions={(
+          <>
+            <Button variant="outline" size="sm" onClick={restoreDraft}>Restore draft</Button>
+            <Button variant="ghost" size="sm" onClick={discardDraft}>Discard draft</Button>
+          </>
         )}
+      >
+        You have a saved draft for this class.
+      </Alert>
 
-        {/* ── Scrollable body ── */}
-        <div className="invite-modal__body">
-
-          {/* Recipients section */}
-          <section className="invite-modal__section">
+      <div key={opening} className="invite-modal__sections">
+        {/* Recipients section */}
+        <section>
+          <div className="invite-modal__section">
             <div className="invite-modal__section-header">
               <h3 className="invite-modal__section-title">
                 Recipients
@@ -754,14 +757,16 @@ const InviteModal: React.FC<InviteModalProps> = ({
                 <button
                   type="button"
                   className={`invite-modal__cc-btn${showCc ? ' invite-modal__cc-btn--active' : ''}`}
-                  onClick={() => setShowCc((v) => !v)}
+                  aria-expanded={showCc}
+                  onClick={() => toggleField(showCc, setShowCc, ccInput)}
                 >
                   CC
                 </button>
                 <button
                   type="button"
                   className={`invite-modal__cc-btn${showBcc ? ' invite-modal__cc-btn--active' : ''}`}
-                  onClick={() => setShowBcc((v) => !v)}
+                  aria-expanded={showBcc}
+                  onClick={() => toggleField(showBcc, setShowBcc, bccInput)}
                 >
                   BCC
                 </button>
@@ -775,90 +780,69 @@ const InviteModal: React.FC<InviteModalProps> = ({
               onChange={setRecipients}
               placeholder="Add recipient email"
               emptyText="No recipients added"
+              resetKey={String(bodyResetSignal)}
             />
+          </div>
 
-            {/* CC */}
-            {showCc && (
-              <div className="invite-modal__sub-field">
-                <p className="invite-modal__field-label">CC</p>
-                <EmailInputSection
-                  emails={cc}
-                  onChange={setCc}
-                  placeholder="Add CC email"
-                  emptyText="No CC addresses"
-                />
-              </div>
-            )}
+          {/* CC */}
+          <Fold open={showCc}>
+            <div className="invite-modal__sub-field">
+              <p className="invite-modal__field-label">CC</p>
+              <EmailInputSection
+                emails={cc}
+                onChange={setCc}
+                placeholder="Add CC email"
+                emptyText="No CC addresses"
+                resetKey={String(bodyResetSignal)}
+                inputRef={ccInput}
+              />
+            </div>
+          </Fold>
 
-            {/* BCC */}
-            {showBcc && (
-              <div className="invite-modal__sub-field">
-                <p className="invite-modal__field-label">BCC</p>
-                <EmailInputSection
-                  emails={bcc}
-                  onChange={setBcc}
-                  placeholder="Add BCC email"
-                  emptyText="No BCC addresses"
-                />
-              </div>
-            )}
-          </section>
+          {/* BCC */}
+          <Fold open={showBcc}>
+            <div className="invite-modal__sub-field">
+              <p className="invite-modal__field-label">BCC</p>
+              <EmailInputSection
+                emails={bcc}
+                onChange={setBcc}
+                placeholder="Add BCC email"
+                emptyText="No BCC addresses"
+                resetKey={String(bodyResetSignal)}
+                inputRef={bccInput}
+              />
+            </div>
+          </Fold>
+        </section>
 
-          {/* Email content section */}
-          <section className="invite-modal__section">
-            <h3 className="invite-modal__section-title">Email Content</h3>
+        {/* Email content section */}
+        <section className="invite-modal__section">
+          <h3 className="invite-modal__section-title">Email Content</h3>
 
-            <label className="invite-modal__field-label" htmlFor="invite-subject">Subject</label>
-            <input
-              id="invite-subject"
-              type="text"
-              className="invite-modal__field-input"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-            />
+          <label className="invite-modal__field-label" htmlFor="invite-subject">Subject</label>
+          <input
+            id="invite-subject"
+            type="text"
+            className="invite-modal__field-input"
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+          />
 
-            <label className="invite-modal__field-label" htmlFor="invite-body">Body</label>
-            <BodyEditor
-              htmlContent={bodyHtml}
-              resetSignal={bodyResetSignal}
-              onChange={setBody}
-              onHtmlChange={setBodyHtml}
-              url={signupUrl()}
-              courseCode={courseCode}
-            />
-          </section>
-
-          {errorMessage && <p className="invite-modal__error" role="alert">{errorMessage}</p>}
-        </div>
-
-        {/* ── Footer ── */}
-        <div className="invite-modal__footer">
-          <button
-            type="button"
-            className="invite-modal__btn invite-modal__btn--cancel"
-            onClick={handleClose}
-            disabled={isSending}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="invite-modal__btn invite-modal__btn--send"
-            onClick={handleSend}
-            disabled={isSending || recipients.length === 0 || !subject.trim()}
-          >
-            {isSending ? (
-              <><Loader2 size={14} className="invite-modal__spinner" />Sending…</>
-            ) : (
-              `Send ${recipients.length} invitation${recipients.length !== 1 ? 's' : ''}`
-            )}
-          </button>
-        </div>
+          <label className="invite-modal__field-label" htmlFor="invite-body">Body</label>
+          <BodyEditor
+            htmlContent={bodyHtml}
+            resetSignal={bodyResetSignal}
+            onChange={setBody}
+            onHtmlChange={setBodyHtml}
+            url={signupUrl()}
+            courseCode={courseCode}
+          />
+        </section>
       </div>
-    </div>
-  );
 
-  return ReactDOM.createPortal(modal, document.body);
+      <Alert open={!!errorMessage} tone="error" className="invite-modal__error">{errorMessage}</Alert>
+    </Modal>
+  );
 };
 
 export default InviteModal;

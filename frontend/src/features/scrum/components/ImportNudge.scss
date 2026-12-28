@@ -1,5 +1,6 @@
-@use '@styles/index.scss' as *;
-
-.import-nudge__prompt {
-  margin-top: $spacing-sm;
-}
+// The gap under the notice belongs to its fold, in place of the page column's own (16px, ScrumBoardPage.scss): as a gap
+// it would stay when the notice has folded away, and then go in one frame. The prompt's does the same in the actions row.
+.import-nudge { margin-bottom: -16px; }
+.import-nudge__box { padding-bottom: 16px; }
+.import-nudge__by-hand { flex-basis: 100%; margin-top: -8px; }
+.import-nudge__prompt { padding-top: 16px; }

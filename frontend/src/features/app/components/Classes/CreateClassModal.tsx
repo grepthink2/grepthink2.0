@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { parseISO } from 'date-fns';
-import { Upload, X } from 'lucide-react';
+import { Upload } from 'lucide-react';
 import { api, type ApiSkippedRosterRow, type ApiSprintFrequency } from '@/lib/api';
 import { useClass } from '@/lib/classContext';
 import { isExternalTasksUrlRefusal, LINK_REFUSED_BY_API, parseExternalTasksUrl } from '@/lib/externalTasksUrl';
@@ -10,7 +10,9 @@ import { isPastLatestLastDay } from '@/lib/lastDayOfClasses';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
+import { Fold } from '@/components/Fold/Fold';
 import { Input } from '@/components/Input/Input';
+import { Modal } from '@/components/Modal/Modal';
 import { Select } from '@/components/Select/Select';
 import {
   DEFAULT_SPRINT_COUNT,
@@ -26,6 +28,7 @@ import {
   scheduleEnd,
 } from '@features/app/utils/sprintSchedule';
 import SkippedRosterRows from '@features/app/components/Roster/SkippedRosterRows';
+import { GapFold } from './GapFold';
 import './CreateClassModal.scss';
 
 type Term = 'Fall' | 'Winter' | 'Spring' | 'Summer';
@@ -71,7 +74,6 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
   const [tasksUrlChecked, setTasksUrlChecked] = useState(false);
   const [tasksUrlRefused, setTasksUrlRefused] = useState(false); // the API said no
   const tasksUrlInput = useRef<HTMLInputElement>(null);
-  const [isClosing, setIsClosing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Set once the class exists but its roster did not upload. The form is gone then, so the same
@@ -133,41 +135,6 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     setTsrCount(DEFAULT_TSR_COUNT[term]);
   };
 
-  const handleClose = useCallback(() => {
-    setIsClosing(true);
-    setTimeout(() => {
-      setIsClosing(false);
-      // The next open starts at a new form, not at the class created before.
-      setRosterNotUploaded(null);
-      setRosterRowsSkipped(null);
-      onClose();
-    }, 200); // Match animation duration
-  }, [onClose]);
-
-  // Close modal on Escape key
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        handleClose();
-      }
-    };
-
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [isOpen, handleClose]);
-
-  // Prevent body scroll when modal is open
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
-  }, [isOpen]);
-
   // Checked by the file's name: browsers report a .csv as text/csv, application/vnd.ms-excel (Windows
   // with Excel) or no type at all. The API parses the file and says what is wrong with its contents.
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -199,8 +166,31 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     setError(null);
   };
 
+  // Once the dialog is done with a class, the next open starts at a new form. Until then it keeps what it says,
+  // as it leaves, and in a page change that closes it while the roster uploads. An unsent form keeps its answers.
+  const [done, setDone] = useState(false);
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen && done) {
+      setDone(false);
+      resetForm();
+      setIsSubmitting(false);
+      setRosterNotUploaded(null);
+      setRosterRowsSkipped(null);
+    }
+  }
+
+  const created = rosterNotUploaded ?? rosterRowsSkipped;
+
+  const close = () => {
+    if (created) setDone(true);
+    onClose();
+  };
+
   const closeAndGo = (path: string) => {
-    handleClose();
+    setDone(true);
+    onClose();
     navigate(path);
   };
 
@@ -281,8 +271,6 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
 
     // The class exists from here on: whatever fails below, this form never sends it again.
     const className = courseName.trim();
-    const roster = csvFile;
-    resetForm();
 
     try {
       // Refresh the list and select the new class in the sidebar
@@ -293,114 +281,109 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
 
     let rosterError: string | null = null;
     let skipped: RosterRowsSkipped | null = null;
-    if (roster) {
+    if (csvFile) {
       try {
-        const { inserted_count: added, skipped_rows: rows } = await api.uploadClassRoster(createdId, roster);
+        const { inserted_count: added, skipped_rows: rows } = await api.uploadClassRoster(createdId, csvFile);
         if (rows.length > 0) skipped = { className, added, rows };
       } catch (err) {
         console.error('Failed to upload the roster of a new class:', err);
         rosterError = err instanceof Error && err.message ? err.message : "The roster couldn't be uploaded.";
       }
     }
-    setIsSubmitting(false);
 
     if (rosterError !== null) {
+      setIsSubmitting(false);
       setRosterNotUploaded({ className, reason: rosterError });
       return;
     }
     if (skipped) {
+      setIsSubmitting(false);
       setRosterRowsSkipped(skipped);
       return;
     }
     closeAndGo('/app/dashboard');
   };
 
-  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) {
-      handleClose();
-    }
-  };
-
-  if (!isOpen && !isClosing) return null;
-
-  const header = (
-    <div className="create-class-modal__header">
-      <h1 className="create-class-modal__title">Add New Class</h1>
-      <button
-        className="create-class-modal__close-button"
-        onClick={handleClose}
-        aria-label="Close modal"
-      >
-        <X size={24} />
-      </button>
-    </div>
-  );
-
-  // The class was made and only its roster failed: no form, so no second Create Class.
-  if (rosterNotUploaded) {
-    return (
-      <div className={`create-class-modal-backdrop ${isClosing ? 'closing' : ''}`} onClick={handleBackdropClick}>
-        <div className={`create-class-modal ${isClosing ? 'closing' : ''}`}>
-          {header}
-          <div className="create-class-modal__content">
-            <Alert tone="error" title={`${rosterNotUploaded.className} was created, but its roster didn't upload`}>
-              <p>{rosterNotUploaded.reason}</p>
-              <p>Open Roster and choose Upload Roster to add the students from your CSV file.</p>
-            </Alert>
-            <div className="create-class-modal__actions">
-              <Button variant="outline" onClick={() => closeAndGo('/app/dashboard')}>
-                Done
-              </Button>
-              <Button onClick={() => closeAndGo('/app/roster')}>Open Roster</Button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // The class and its roster are in, less the rows with no email.
-  if (rosterRowsSkipped) {
-    const { className, added, rows } = rosterRowsSkipped;
-    return (
-      <div className={`create-class-modal-backdrop ${isClosing ? 'closing' : ''}`} onClick={handleBackdropClick}>
-        <div className={`create-class-modal ${isClosing ? 'closing' : ''}`}>
-          {header}
-          <div className="create-class-modal__content">
-            <p>
-              {className} was created with {added} {added === 1 ? 'student' : 'students'}.
-            </p>
-            <SkippedRosterRows rows={rows} />
-            <div className="create-class-modal__actions">
-              <Button variant="outline" onClick={() => closeAndGo('/app/dashboard')}>
-                Done
-              </Button>
-              <Button onClick={() => closeAndGo('/app/roster')}>Open Roster</Button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className={`create-class-modal-backdrop ${isClosing ? 'closing' : ''}`} onClick={handleBackdropClick}>
-      <div className={`create-class-modal ${isClosing ? 'closing' : ''}`}>
-        {header}
-
+    <Modal
+      open={isOpen}
+      onClose={close}
+      closeDisabled={isSubmitting}
+      title="Add New Class"
+      width={600}
+      className="create-class-modal"
+      // The class was made and only its roster needs a word: no form, so no second Create Class.
+      glideKey={rosterNotUploaded ? 'failed' : rosterRowsSkipped ? 'skipped' : 'form'}
+      footer={created ? (
+        <>
+          <Button variant="outline" onClick={() => closeAndGo('/app/dashboard')}>
+            Done
+          </Button>
+          <Button onClick={() => closeAndGo('/app/roster')}>Open Roster</Button>
+        </>
+      ) : (
+        <>
+          {/* Above the buttons, where it shows wherever the form is scrolled to */}
+          <Fold open={error !== null} className="create-class-modal__error-fold">
+            <Alert tone="error" className="create-class-modal__error">{error}</Alert>
+          </Fold>
+          <Button variant="outline" onClick={close} disabled={isSubmitting}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleCreateClass}
+            loading={isSubmitting}
+            loadingLabel="Creating..."
+            disabled={
+              !courseName.trim() ||
+              !termStartDate.trim() ||
+              !termEndDate.trim() ||
+              sprintCount === null ||
+              sprintsPastLastDay ||
+              schoolsPending ||
+              schoolsFailed ||
+              (needsInstitution && !institutionId)
+            }
+          >
+            Create Class
+          </Button>
+        </>
+      )}
+    >
+      {rosterNotUploaded ? (
+        <Alert tone="error" title={`${rosterNotUploaded.className} was created, but its roster didn't upload`}>
+          <p>{rosterNotUploaded.reason}</p>
+          <p>Open Roster and choose Upload Roster to add the students from your CSV file.</p>
+        </Alert>
+      ) : rosterRowsSkipped ? (
+        <div className="create-class-modal__content">
+          {/* The class and its roster are in, less the rows with no email. */}
+          <p>
+            {rosterRowsSkipped.className} was created with {rosterRowsSkipped.added}{' '}
+            {rosterRowsSkipped.added === 1 ? 'student' : 'students'}.
+          </p>
+          <SkippedRosterRows rows={rosterRowsSkipped.rows} />
+        </div>
+      ) : (
         <div className="create-class-modal__content">
           {/* School: loading, couldn't load (Try again asks again), a choice, or nothing when
               there are no schools yet */}
-          {schoolsPending ? (
+          <GapFold open={schoolsPending} gap="after">
             <p className="create-class-modal__description">Loading schools…</p>
-          ) : schoolsFailed ? (
-            <div className="create-class-modal__error create-class-modal__error--with-action" role="alert">
-              <span>Couldn&apos;t load the list of schools.</span>
-              <button type="button" className="create-class-modal__retry" onClick={retrySchools}>
-                Try again
-              </button>
-            </div>
-          ) : needsInstitution ? (
+          </GapFold>
+          <GapFold open={schoolsFailed} gap="after">
+            <Alert
+              tone="error"
+              actions={
+                <Button size="sm" variant="outline" onClick={retrySchools}>
+                  Try again
+                </Button>
+              }
+            >
+              Couldn&apos;t load the list of schools.
+            </Alert>
+          </GapFold>
+          <GapFold open={needsInstitution} gap="after">
             <div className="create-class-modal__field">
               <label htmlFor="create-class-school" className="create-class-modal__label">
                 School
@@ -421,7 +404,7 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
                 ))}
               </select>
             </div>
-          ) : null}
+          </GapFold>
 
           {/* Course Name Input */}
           <div className="create-class-modal__field">
@@ -501,14 +484,16 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
               />
             </div>
             {/* Always on the page, so a screen reader announces the line as it changes */}
-            <p
+            <div
               className={`create-class-modal__sprint-preview${
                 sprintsPastLastDay ? ' create-class-modal__sprint-preview--past-end' : ''
               }`}
               role="status"
             >
-              {lastSprint && lastSprintLine(lastSprint.k, lastSprint.endsOn, sprintsPastLastDay)}
-            </p>
+              <Fold open={lastSprint !== null}>
+                {lastSprint && lastSprintLine(lastSprint.k, lastSprint.endsOn, sprintsPastLastDay)}
+              </Fold>
+            </div>
           </fieldset>
 
           {/* TSR Count */}
@@ -582,52 +567,15 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
                 tasksUrlError ? 'create-class-tasks-url-hint create-class-tasks-url-error' : 'create-class-tasks-url-hint'
               }
             />
-            {tasksUrlError && (
+            <GapFold open={tasksUrlError !== null}>
               <p id="create-class-tasks-url-error" className="create-class-modal__field-error">
                 {tasksUrlError}
               </p>
-            )}
-          </div>
-
-          {/* Error Message: mounted when it happens, so a screen reader announces it at once */}
-          {error && (
-            <div className="create-class-modal__error" role="alert">
-              {error}
-            </div>
-          )}
-
-          {/* Action Buttons */}
-          <div className="create-class-modal__actions">
-            <button
-              type="button"
-              className="create-class-modal__cancel-button"
-              onClick={handleClose}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="create-class-modal__submit-button"
-              onClick={handleCreateClass}
-              disabled={
-                isSubmitting ||
-                !courseName.trim() ||
-                !termStartDate.trim() ||
-                !termEndDate.trim() ||
-                sprintCount === null ||
-                sprintsPastLastDay ||
-                schoolsPending ||
-                schoolsFailed ||
-                (needsInstitution && !institutionId)
-              }
-            >
-              {isSubmitting ? 'Creating...' : 'Create Class'}
-            </button>
+            </GapFold>
           </div>
         </div>
-      </div>
-    </div>
+      )}
+    </Modal>
   );
 };
 

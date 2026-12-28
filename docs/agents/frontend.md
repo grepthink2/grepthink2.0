@@ -120,7 +120,9 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   stylesheets outside landing cannot use `[data-theme]` selectors. Put theme-specific values
   in the token files.
 - **`src/lib/theme.ts` owns the preference.** Settings → General applies System, Light or Dark
-  immediately with `useThemeMode()`. System is the default and follows the device's colour scheme.
+  immediately with `useThemeMode()`. A pick that changes the theme on screen wipes down the window in a view
+  transition (`src/styles/theme-wipe.css`); the system, another tab and a held light page change it at once.
+  System is the default and follows the device's colour scheme.
   The boot script in `index.html` resolves `localStorage['gt-theme']` before styles load and sets
   `data-theme` on `<html>` and the `theme-color` meta tag. `startThemeSync()` keeps both current
   when the system setting or another tab changes. The theme blocks set `color-scheme` for native controls.
@@ -152,6 +154,9 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   - Content that opens in the page is a `Fold`, and a list whose items come and go a `FoldList`. A gap goes inside the
     fold, or it stays behind. Mount a FoldList when its data is there, and give a sort, a filter or a page as
     its `resetKey`; its empty message is its `empty`, so the message and the last row never stand together.
+  - A table's rows and chips on a line cannot fold: `useKeptItems` (`features/app/hooks/`) keeps one that left until it has
+    faded. A row stays in the page until its list drops it, or `useReorder` has no old places to glide the others from
+    (`Modules/AssignmentList.tsx`).
   - `Alert` and `InlineConfirm` fold with `open`: render them always, with `open={error !== null}`. FieldShell folds
     its own error line. Without animations (the unit tests) all of them come and go in one commit, as before.
   - A label that changes is a `SwapLabel`. A screen reader has the new one from the first frame.
@@ -163,6 +168,19 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
     `features/analytics/utils/useDrawIn.ts` does (a clip over each mark; the page remembers what has drawn, so a table
     toggle does not replay it). Show a skeleton until the first answer, or the drawing is spent on zeros.
   - `ToastStack` draws into `<body>`: look for a toast with `screen`, not in the render's container.
+- **A page gets its arrival from the shell,** and does nothing for it: `usePageArrival` (called in `AppView`) plays it on
+  the children of `<main>` but the header, as the address commits. `arrivalFor` (`features/app/pageArrival.ts`) decides
+  which, from the two paths, the router's navigation type and where the last press was: a fade from the sidebar, the
+  header or a dialog; from the right for a press in the page that goes deeper; nothing for Back, a breadcrumb, a link up,
+  a redirect (`replace`) or a change of `?…` or `#…` alone.
+  - A path is as deep as its parts under `/app`, so a new page needs an entry only when its path does not say how it
+    relates to the others. `pageOf` there lists the paths that are one page, whose tabs or panes have addresses: Modules
+    and `modules/tsr/…`, TA Review and `ta-review/<assignment>` (Final Reviews is a page beside it), and Messages. Add a
+    new one there.
+  - Use `navigate(…, { replace: true })` for a redirect, or the page it leads to arrives a second time.
+  - A row of a menu that switches the class carries `data-switches-class`: the page then fades though its address stays.
+  - Never leave a `transform`, a `translate` or an animation that fills forwards on a page's root: it becomes the frame
+    of everything `position: fixed` in the page. The arrival itself fills backwards only.
 - **The slug crosses the foot of a page once per visit.** Put the kit's `Slug` last in a `position: relative` box with
   24px free at its foot, and give it the router's `location.key` as `visit`. It remembers the visits it has begun, in
   memory, so a skeleton or a refetch does not start it again; leaving the page and coming Back does. Under reduced motion
@@ -351,6 +369,11 @@ team" and TA Review both render `TsrViewer`, and `useTsrAddress` keeps the team 
 - **The check on close calls** (`useTextChecks`) is off until the server says `text_checks: true`. It is
   asked only about what is on screen, and only about close calls the words leave as own words. It can
   add "reworded" from 70% sure, and never changes a label the words gave. When it doesn't answer, the words decide and the page says nothing.
+- **What moves, once.** The TSRs arrive with the viewer's first answer, and with no other (a team, a view, a filter, a
+  retry). The first graph's lines draw when their card has arrived and they are on screen; anything pressed ends that,
+  and `onDrawn` says it is over when the browser does, at once with no lines. After a wait for the check, the lines
+  fade in together and do not draw. A TSR closed from its stuck header scrolls to its own top in the same frame, so the
+  header stays under the pointer while the body folds.
 
 ## Tests
 

@@ -18,8 +18,9 @@
   transition-timing-function: var(--gt-ease-settle);
   @include fold-time(calc(var(--gt-dur-base) * var(--gt-motion)));
 }
-// Only while it moves: at rest a focus ring and a menu reach past it.
-.gt-fold[data-folding] { overflow: clip; }
+// Only while it moves: at rest a focus ring and a menu reach past it. Shut, until it is out of the page: without the
+// clip its content would make the page longer for the last frame.
+.gt-fold[data-folding], .gt-fold--shut { overflow: clip; }
 .gt-fold__content {
   min-height: 0;
   transition-property: opacity, translate;

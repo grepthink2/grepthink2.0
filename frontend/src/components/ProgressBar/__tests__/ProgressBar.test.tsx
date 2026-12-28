@@ -176,6 +176,14 @@ describe('ProgressBar, drawing', () => {
     expect(motion.played[1].timing).toEqual({ duration: 400, easing: 'cubic-bezier(.4, 0, .2, 1)' });
   });
 
+  it('still, mounts at its value, and draws a later change', () => {
+    const { container, rerender } = render(<ProgressBar value={40} still />);
+    expect(motion.played).toEqual([]);
+    expect(fill(container).style.width).toBe('40%');
+    rerender(<ProgressBar value={60} still />);
+    expect(widths()).toEqual([['40%', '60%']]);
+  });
+
   it('plays nothing for the same value, or for an empty bar', () => {
     const { rerender } = render(<ProgressBar value={40} />);
     rerender(<ProgressBar value={40} tone="blue" />);

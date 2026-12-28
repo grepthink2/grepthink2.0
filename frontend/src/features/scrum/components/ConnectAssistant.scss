@@ -10,32 +10,8 @@
   display: inline-flex;
 }
 
-// The ⓘ swaps to white on green and back until it is clicked (ConnectAssistant's `pulse`). Hover and
-// keyboard focus hold it still; with reduced motion it stays still on green instead.
-@keyframes connect-assistant-pulse {
-  0%,
-  100% {
-    background-color: transparent;
-    color: var(--gt-text-tertiary);
-  }
-
-  50% {
-    background-color: var(--gt-primary);
-    color: var(--gt-on-primary);
-  }
-}
-
-.connect-assistant-trigger--pulse .gt-infopop__trigger {
-  animation: connect-assistant-pulse 2.4s ease-in-out infinite;
-
-  &:hover,
-  &:focus-visible {
-    animation: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-    background-color: var(--gt-primary);
-    color: var(--gt-on-primary);
-  }
+// White on green until it is clicked (ConnectAssistant's `highlight`).
+.connect-assistant-trigger--highlight .gt-infopop__trigger {
+  background-color: var(--gt-primary);
+  color: var(--gt-on-primary);
 }

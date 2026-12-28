@@ -22,7 +22,9 @@ import { Menu, MenuItem } from '@/components/Menu/Menu';
 import { Popover } from '@/components/Popover/Popover';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
+import { Fold } from '@/components/Fold/Fold';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { AVATAR_PX } from '@/components/Avatar/avatarHelpers';
 import ProjectMembersPopover from './ProjectMembersPopover';
@@ -45,6 +47,15 @@ import { canUnseatProductOwner, getMemberCopyEmail } from '@/features/app/utils/
 
 // The team's chat card, for its members: a chunk of its own, loaded when one opens the page.
 const ChatCard = lazy(() => import('@features/chat/ChatCard'));
+/** The chat card's place until it knows whether there is one, so the card under it stays where it is. */
+const CHAT_SPACE = <div className="project-view__chat-space" aria-hidden="true" />;
+
+/** What the button of someone who is not on the team can say. Together they hold its width. */
+const JOIN_LABEL = <><UserPlus size={18} />Request to Join</>;
+const REQUESTED_LABEL = <><Check size={18} />Requested</>;
+const UNSEND_LABEL = <><X size={18} />Unsend</>;
+const CANCELLING_LABEL = 'Cancelling…';
+const REQUEST_LABELS = [JOIN_LABEL, REQUESTED_LABEL, UNSEND_LABEL, CANCELLING_LABEL];
 
 /** Stacks skeleton rows with the cards' inner rhythm. */
 const SKELETON_STACK: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 'var(--gt-space-sm)' };
@@ -249,8 +260,8 @@ interface ProjectViewProps {
   project?: ApiProject | null;
   /** Raw project members from API. Required when classId is set. */
   projectMembers?: ApiProjectMember[];
-  /** Called after member/request changes so parent can refetch. */
-  onMembersChange?: () => void;
+  /** Called after member/request changes so parent can refetch. The promise settles once it has. */
+  onMembersChange?: () => void | Promise<unknown>;
   /**
    * The reads that failed in the parent's latest load: the members, the TAs, or a reload of the
    * project itself. The page says so, with a Try again that calls `onRetryLoad`, and shows no
@@ -325,6 +336,8 @@ const ProjectView: React.FC<ProjectViewProps> = ({
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [requestedHovered, setRequestedHovered] = useState(false);
   const [cancellingRequest, setCancellingRequest] = useState(false);
+  // Pointing at a pending request offers to unsend it.
+  const unsending = Boolean(pendingRequestId) && requestedHovered;
   const [memberManagerOpen, setMemberManagerOpen] = useState(false);
   // Why "Leave project" was refused, until it is dismissed or asked again.
   const [leaveError, setLeaveError] = useState<string | null>(null);
@@ -555,60 +568,49 @@ const ProjectView: React.FC<ProjectViewProps> = ({
                   </MenuItem>
                 </Menu>
               </Popover>
-            ) : pendingRequestId ? (
-              <button
-                type="button"
-                className={`project-view__request-button project-view__request-button--requested${requestedHovered ? ' project-view__request-button--unsend' : ''}`}
-                disabled={cancellingRequest}
-                onMouseEnter={() => setRequestedHovered(true)}
-                onMouseLeave={() => setRequestedHovered(false)}
-                onClick={() => void handleCancelRequest()}
-              >
-                {cancellingRequest ? (
-                  'Cancelling…'
-                ) : requestedHovered ? (
-                  <>
-                    <X size={18} />
-                    Unsend
-                  </>
-                ) : (
-                  <>
-                    <Check size={18} />
-                    Requested
-                  </>
-                )}
-              </button>
-            ) : canDeleteEmptyProject ? (
+            ) : (
               <div className="project-view__instructor-actions">
+                {/* One button before and after a request, so the focus on it stays. */}
                 <button
                   type="button"
-                  className="project-view__request-button"
-                  onClick={() => setRequestModalOpen(true)}
-                >
-                  <UserPlus size={18} />
-                  Request to Join
-                </button>
-                <button
-                  type="button"
-                  className="project-view__request-button project-view__request-button--danger"
+                  className={[
+                    'project-view__request-button',
+                    pendingRequestId ? 'project-view__request-button--requested' : '',
+                    unsending ? 'project-view__request-button--unsend' : '',
+                  ].filter(Boolean).join(' ')}
+                  aria-disabled={cancellingRequest || undefined}
+                  onMouseEnter={() => setRequestedHovered(true)}
+                  onMouseLeave={() => setRequestedHovered(false)}
                   onClick={() => {
-                    setDeleteError(null);
-                    setConfirmDeleteOpen(true);
+                    if (pendingRequestId) void handleCancelRequest();
+                    else setRequestModalOpen(true);
                   }}
                 >
-                  <Trash2 size={18} />
-                  Delete Project
+                  {/* Hovered and busy are the same label's own words, which change at once. */}
+                  <SwapLabel name={pendingRequestId ? 'requested' : 'join'} widest={REQUEST_LABELS}>
+                    {!pendingRequestId
+                      ? JOIN_LABEL
+                      : cancellingRequest
+                        ? CANCELLING_LABEL
+                        : unsending
+                          ? UNSEND_LABEL
+                          : REQUESTED_LABEL}
+                  </SwapLabel>
                 </button>
+                {!pendingRequestId && canDeleteEmptyProject && (
+                  <button
+                    type="button"
+                    className="project-view__request-button project-view__request-button--danger"
+                    onClick={() => {
+                      setDeleteError(null);
+                      setConfirmDeleteOpen(true);
+                    }}
+                  >
+                    <Trash2 size={18} />
+                    Delete Project
+                  </button>
+                )}
               </div>
-            ) : (
-              <button
-                type="button"
-                className="project-view__request-button"
-                onClick={() => setRequestModalOpen(true)}
-              >
-                <UserPlus size={18} />
-                Request to Join
-              </button>
             )}
           </div>
         </div>
@@ -626,39 +628,41 @@ const ProjectView: React.FC<ProjectViewProps> = ({
         {hasAside && (
           <div className="project-view__aside">
             {projectId && <SprintProgressCard key={projectId} projectId={projectId} projectName={displayTitle} />}
-            {showMeetingsCard && meetingsStatus && (
-              <section className="project-view__card" aria-labelledby={meetingsId}>
-                <div className="project-view__card-head">
-                  <h3 id={meetingsId} className="project-view__section-title">
-                    Team meetings
-                  </h3>
-                  {canManageMeetings && meetingsStatus === 'ready' && teamMeetings.meetings.length > 0 && (
-                    <button type="button" className="gt-tm__link" onClick={() => setEditProjectTab('meetings')}>
-                      Manage
-                    </button>
-                  )}
-                </div>
-                <TeamMeetingsList
-                  variant="card"
-                  meetings={teamMeetings.meetings}
-                  status={meetingsStatus}
-                  schoolZone={schoolZone}
-                  canManage={canManageMeetings}
-                  teamName={displayTitle}
-                  people={meetingPeople}
-                  // The team page lists every upcoming meeting: a "+n more" link would go to Home's
-                  // schedule, which shows only the week from today, so later meetings would be nowhere.
-                  maxUpcoming={Infinity}
-                  onManage={() => setEditProjectTab('meetings')}
-                  onRetry={teamMeetings.retry}
-                />
-              </section>
-            )}
+            <Fold key={`meetings-${projectId}`} open={showMeetingsCard}>
+              {meetingsStatus && (
+                <section className="project-view__card" aria-labelledby={meetingsId}>
+                  <div className="project-view__card-head">
+                    <h3 id={meetingsId} className="project-view__section-title">
+                      Team meetings
+                    </h3>
+                    {canManageMeetings && meetingsStatus === 'ready' && teamMeetings.meetings.length > 0 && (
+                      <button type="button" className="gt-tm__link" onClick={() => setEditProjectTab('meetings')}>
+                        Manage
+                      </button>
+                    )}
+                  </div>
+                  <TeamMeetingsList
+                    variant="card"
+                    meetings={teamMeetings.meetings}
+                    status={meetingsStatus}
+                    schoolZone={schoolZone}
+                    canManage={canManageMeetings}
+                    teamName={displayTitle}
+                    people={meetingPeople}
+                    // The team page lists every upcoming meeting: a "+n more" link would go to Home's
+                    // schedule, which shows only the week from today, so later meetings would be nowhere.
+                    maxUpcoming={Infinity}
+                    onManage={() => setEditProjectTab('meetings')}
+                    onRetry={teamMeetings.retry}
+                  />
+                </section>
+              )}
+            </Fold>
             {projectId && viewerIsMember && (
               // A card that fails to load leaves the page as it is.
               <ErrorBoundary fallback={null} resetKey={projectId}>
-                <Suspense fallback={null}>
-                  <ChatCard projectId={projectId} />
+                <Suspense fallback={CHAT_SPACE}>
+                  <ChatCard key={projectId} projectId={projectId} placeholder={CHAT_SPACE} />
                 </Suspense>
               </ErrorBoundary>
             )}

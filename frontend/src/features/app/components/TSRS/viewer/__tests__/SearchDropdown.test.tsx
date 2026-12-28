@@ -2,7 +2,8 @@
 import { useState, type ComponentProps } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubMotion } from '@/test/motion';
 import { SearchDropdown } from '../SearchDropdown';
 import { stubScrolling } from './support';
 
@@ -118,6 +119,46 @@ it('a press outside closes it', async () => {
   await user.click(trigger());
   await user.click(document.body);
   expect(list()).not.toBeInTheDocument();
+});
+
+describe('while it leaves', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => motion.restore());
+  const panel = () => document.querySelector('.tsrv-dd__popover');
+
+  it.each<[string, (user: ReturnType<typeof userEvent.setup>) => Promise<void>, () => Element]>([
+    ['Esc', (user) => user.keyboard('{Escape}'), () => trigger()],
+    ['a choice', (user) => user.click(screen.getByRole('option', { name: /^Cedar/ })), () => trigger('Team: Cedar')],
+    ['Tab', (user) => user.tab(), () => screen.getByRole('button', { name: 'After' })],
+    ['a press outside', (user) => user.click(document.body), () => document.body],
+  ])('after %s it is inert and keeps its rows, and the focus is where it goes', async (_, leave, focused) => {
+    const user = userEvent.setup();
+    render(<Menu />);
+    await user.click(trigger());
+    expect(screen.getByRole('combobox')).toHaveFocus();
+    await motion.finish();
+    await leave(user);
+    expect(panel()).toHaveClass('gt-popover--leaving');
+    expect(panel()).toHaveAttribute('inert');
+    expect(panel()!.querySelectorAll('[role="option"]')).toHaveLength(3);
+    expect(focused()).toHaveFocus();
+    await motion.finish();
+    expect(panel()).toBeNull();
+  });
+
+  it('opened again, it is whole and has the focus', async () => {
+    const user = userEvent.setup();
+    render(<Menu />);
+    await user.click(trigger());
+    await user.keyboard('zebra{Escape}');
+    await user.click(trigger());
+    expect(panel()).not.toHaveAttribute('inert');
+    expect(rows()).toHaveLength(3);
+    expect(screen.getByRole('combobox')).toHaveFocus();
+  });
 });
 
 describe('searching', () => {

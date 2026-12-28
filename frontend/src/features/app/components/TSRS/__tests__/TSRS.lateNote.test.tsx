@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAssignmentTsrEntry } from '@/lib/api';
 import { formatInstant } from '@/lib/dateUtils';
+import { stubMotion } from '@/test/motion';
 
 const api = vi.hoisted(() => ({ getProjectMembers: vi.fn(), getMyAssignmentTsrs: vi.fn() }));
 vi.mock('@/lib/api', () => ({ api }));
@@ -163,5 +164,42 @@ describe('TSRS submission window', () => {
     });
     expect(screen.getByText('This assignment is closed')).toBeInTheDocument();
     expect(await submitButton()).toBeDisabled();
+  });
+
+  it('folds the notice in without taking the focus or the scroll from someone who types', async () => {
+    const motion = stubMotion();
+    try {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(new Date('2026-10-03T20:59:45Z'));
+      renderForm(ASSIGNMENT, onTime);
+      fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+      const field = screen.getAllByRole('textbox')[0];
+      field.focus();
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      const notice = screen.getByText('This assignment is closed');
+      expect(notice.closest('.gt-fold')).toHaveAttribute('data-folding');
+      await motion.finish();
+      expect(notice.closest('.gt-fold')).not.toHaveAttribute('data-folding');
+      expect(field).toHaveFocus();
+      expect(scroll).not.toHaveBeenCalled();
+    } finally {
+      motion.restore();
+    }
+  });
+
+  it('has the notice of a form that opens closed there from the start', async () => {
+    const motion = stubMotion();
+    try {
+      vi.setSystemTime(new Date('2026-10-04T09:15:00Z'));
+      renderForm(ASSIGNMENT, onTime);
+      const notice = await screen.findByText('This assignment is closed');
+      expect(notice.closest('.gt-fold')).not.toHaveAttribute('data-folding');
+    } finally {
+      motion.restore();
+    }
   });
 });

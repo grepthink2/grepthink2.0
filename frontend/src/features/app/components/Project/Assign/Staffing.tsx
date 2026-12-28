@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useClass } from '@/lib/classContext';
@@ -7,7 +7,8 @@ import type { ApiStaffingProjectRank } from '@/lib/api';
 import AssignSummaryBar from './AssignSummaryBar';
 import StaffingTable from './StaffingTable';
 import { summarizeSeats, type RankedStaffingProject } from './assignTypes';
-import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { Alert } from '@/components/Alert/Alert';
+import { useStagger } from '@/components/hooks/useStagger';
 import './Staffing.scss';
 
 /**
@@ -52,6 +53,8 @@ const Staffing: React.FC = () => {
 
   const [rankedProjects, setRankedProjects] = useState<RankedStaffingProject[]>([]);
   const [unassignedCount, setUnassignedCount] = useState(0);
+  // The class of the rows on show: none until a first read, and the last one's while the next is read.
+  const [shownClassId, setShownClassId] = useState<string | null>(null);
   const [loading, setLoading] = useState(classId !== null);
   const [error, setError] = useState<string | null>(null);
   // The last seat change that failed. It is kept apart from `error`, which
@@ -73,6 +76,9 @@ const Staffing: React.FC = () => {
     }
   }
 
+  const tableRef = useRef<HTMLDivElement>(null);
+  useStagger(tableRef, !loading, { items: 'tbody tr', arrivalKey: shownClassId ?? undefined });
+
   useEffect(() => {
     if (!classId) return;
     let ignore = false;
@@ -81,6 +87,7 @@ const Staffing: React.FC = () => {
         if (ignore) return;
         setRankedProjects(summary.rankedProjects);
         setUnassignedCount(summary.unassignedCount);
+        setShownClassId(classId);
       })
       .catch((err: unknown) => {
         if (!ignore) setError(err instanceof Error ? err.message : 'Failed to load staffing data');
@@ -93,24 +100,27 @@ const Staffing: React.FC = () => {
     };
   }, [classId]);
 
-  // Reload with the skeleton, to reconcile after a failed seat change.
+  // What a request that has been away compares itself with: the class on screen, and the seat changes since.
+  const currentClassId = useRef(classId);
+  useLayoutEffect(() => {
+    currentClassId.current = classId;
+  }, [classId]);
+  const seatChanges = useRef(0);
+
+  // Reload under the rows on show, to reconcile after a failed seat change. A seat changed meanwhile, or another
+  // class, makes the answer an old one.
   const refresh = async () => {
-    if (!classId) {
-      setRankedProjects([]);
-      setUnassignedCount(0);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
+    if (!classId) return;
+    const changes = seatChanges.current;
+    const isOld = () => currentClassId.current !== classId || seatChanges.current !== changes;
     setError(null);
     try {
       const summary = await fetchStaffingSummary(classId);
+      if (isOld()) return;
       setRankedProjects(summary.rankedProjects);
       setUnassignedCount(summary.unassignedCount);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load staffing data');
-    } finally {
-      setLoading(false);
+      if (!isOld()) setError(err instanceof Error ? err.message : 'Failed to load staffing data');
     }
   };
 
@@ -121,39 +131,27 @@ const Staffing: React.FC = () => {
   // affects ``totalSeats`` / availability — breadth/depth/strength are
   // derived from interest_form rows and don't change here, so we update
   // local state optimistically and skip the round-trip refresh. On error
-  // we re-fetch to reconcile.
-  const handleAddSeat = async (projectId: string) => {
+  // we take the change back and re-fetch to reconcile.
+  const changeSeats = async (projectId: string, change: 1 | -1, failure: string) => {
     const target = rankedProjects.find((p) => p.id === projectId);
     if (!target) return;
-    const newTotal = target.totalSeats + 1;
-    setActionError(null);
-    setRankedProjects((prev) =>
-      prev.map((p) => (p.id === projectId ? { ...p, totalSeats: newTotal } : p)),
-    );
-    try {
-      await api.updateProject(projectId, { team_size: newTotal });
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to add seat');
-      void refresh();
-    }
-  };
-
-  const handleRemoveSeat = async (projectId: string) => {
-    const target = rankedProjects.find((p) => p.id === projectId);
-    if (!target || target.totalSeats <= 0) return;
+    const newTotal = target.totalSeats + change;
     // Don't let the seat count drop below the number of currently
     // staffed members — the backend would still accept it, but the UI
     // would render a negative availability that's confusing.
-    if (target.totalSeats - 1 < target.seatsTaken) return;
-    const newTotal = Math.max(target.totalSeats - 1, 0);
-    setActionError(null);
-    setRankedProjects((prev) =>
-      prev.map((p) => (p.id === projectId ? { ...p, totalSeats: newTotal } : p)),
+    if (change < 0 && newTotal < Math.max(target.seatsTaken, 0)) return;
+    const add = (seats: number) => setRankedProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, totalSeats: p.totalSeats + seats } : p)),
     );
+    setActionError(null);
+    seatChanges.current += 1;
+    add(change);
     try {
       await api.updateProject(projectId, { team_size: newTotal });
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to remove seat');
+      if (currentClassId.current !== classId) return;
+      add(-change);
+      setActionError(err instanceof Error ? err.message : failure);
       void refresh();
     }
   };
@@ -188,37 +186,20 @@ const Staffing: React.FC = () => {
         summary={{ studentsUnassigned: unassignedCount, ...seatSummary }}
       />
 
-      {actionError && (
-        <p className="staffing-page__error" role="alert">
-          {actionError}
-        </p>
-      )}
-
-      {loading ? (
-        <div className="staffing-table" aria-busy="true">
-          <table>
-            <tbody>
-              {Array.from({ length: 5 }).map((_, i) => (
-                <tr className="staffing-table__row" key={i}>
-                  <td className="staffing-table__td staffing-table__td--name"><Skeleton width="60%" height={13} /></td>
-                  <td className="staffing-table__td staffing-table__td--seats"><Skeleton width={48} height={13} style={{ margin: '0 auto' }} /></td>
-                  <td className="staffing-table__td staffing-table__td--center"><Skeleton width={36} height={13} style={{ margin: '0 auto' }} /></td>
-                  <td className="staffing-table__td staffing-table__td--center"><Skeleton width={36} height={13} style={{ margin: '0 auto' }} /></td>
-                  <td className="staffing-table__td staffing-table__td--center"><Skeleton width={36} height={13} style={{ margin: '0 auto' }} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : error ? (
-        <p className="staffing-page__error">{error}</p>
-      ) : (
-        <StaffingTable
-          projects={rankedProjects}
-          onAddSeat={handleAddSeat}
-          onRemoveSeat={handleRemoveSeat}
-        />
-      )}
+      {/* One block, so that an error brings its own gap and leaves none behind. */}
+      <div>
+        <Alert open={actionError !== null} tone="error" className="staffing-page__error">{actionError}</Alert>
+        <Alert open={error !== null} tone="error" className="staffing-page__error">{error}</Alert>
+        {(loading || shownClassId === classId) && (
+          <StaffingTable
+            ref={tableRef}
+            projects={rankedProjects}
+            loading={loading}
+            onAddSeat={(id) => void changeSeats(id, 1, 'Failed to add seat')}
+            onRemoveSeat={(id) => void changeSeats(id, -1, 'Failed to remove seat')}
+          />
+        )}
+      </div>
     </div>
   );
 };

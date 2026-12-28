@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { api, ApiError, type ApiEmailPreference } from '@/lib/api';
 import { ReadOnlyPreviewError } from '@/lib/previewGuard';
+import { GapFold } from '@features/app/components/Classes/GapFold';
 
 const LOAD_FAILED = "Couldn't load your email settings.";
 const SAVE_FAILED = "Couldn't save that change. Try again.";
@@ -91,12 +92,12 @@ const PreferenceSwitches: React.FC<{ initial: ApiEmailPreference[] }> = ({ initi
           );
         })}
       </ul>
-      {error && (
-        <p className="settings-modal__feedback settings-modal__feedback--error" role="alert">
+      <GapFold open={error !== null}>
+        <p className="settings-modal__feedback" role="alert">
           <AlertCircle size={15} />
           {error}
         </p>
-      )}
+      </GapFold>
     </>
   );
 };
@@ -170,7 +171,7 @@ const EmailPreferences: React.FC = () => {
         <PreferenceSwitches initial={preferences} />
       ) : loadError ? (
         <>
-          <p className="settings-modal__feedback settings-modal__feedback--error" role="alert">
+          <p className="settings-modal__feedback" role="alert">
             <AlertCircle size={15} />
             {loadError}
           </p>

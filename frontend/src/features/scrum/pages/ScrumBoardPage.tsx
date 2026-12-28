@@ -5,6 +5,7 @@ import { SegmentedControl, type SegmentedOption } from '@components/SegmentedCon
 import Skeleton from '@components/Skeleton/Skeleton';
 import { ToastStack } from '@components/Toast/Toast';
 import { useToasts } from '@components/Toast/useToasts';
+import { useStagger } from '@components/hooks/useStagger';
 import { useAuth } from '@/lib/auth';
 import { useSelectedClassRole } from '@/lib/classContext';
 import { usePreview } from '@/lib/previewContext';
@@ -28,6 +29,7 @@ import SprintPicker from '../components/SprintPicker';
 import SprintEditorModal, { type SprintDraft } from '../components/SprintEditorModal';
 import StoryEditorModal from '../components/StoryEditorModal';
 import TaskEditorModal from '../components/TaskEditorModal';
+import { useOpening } from '../hooks/useOpening';
 import { useScrumBoard } from '../hooks/useScrumBoard';
 import { buildMemberMap, type StoryOrderControl } from '../scrumTypes';
 import { isBacklogStory } from '../utils/backlog';
@@ -69,7 +71,7 @@ function hoursNote(withoutPoints: number): string {
   return `Burnup in hours · Add points to tasks for a points burnup${count}`;
 }
 
-/** Loading shell — mirrors the real layout so there is no shift on data arrival. */
+/** The first load's shell — mirrors the real layout so there is no shift on data arrival. */
 export function ScrumBoardSkeleton() {
   return (
     <div className="scrum-board" aria-busy="true">
@@ -103,7 +105,7 @@ export default function ScrumBoardPage() {
     ?? 'You';
 
   const {
-    board, loading, error, notice, clearNotice, canWrite,
+    board, loading, error, selectedSprint, notice, clearNotice, canWrite,
     selectSprint, setBurnupUnit, moveTask, saveAndMoveTask, createStory, updateStory, reorderStories, deleteStory, createTask,
     updateTask, deleteTask, addDependency, removeDependency, updateSettings, refresh, createSprint,
   } = useScrumBoard(projectId, viewerName, user?.id);
@@ -131,6 +133,15 @@ export default function ScrumBoardPage() {
   /** The New sprint form's starting values while it is open. */
   const [sprintDraft, setSprintDraft] = useState<SprintDraft | null>(null);
   const [savingSprint, setSavingSprint] = useState(false);
+  /** Burnups that have drawn, and boards whose bars have (one that was left for another tab): a tab opened again is still. */
+  const [drawn, setDrawn] = useState<string[]>([]);
+  const markDrawn = (key: string) => setDrawn((prev) => (prev.includes(key) ? prev : [...prev, key]));
+  // Whatever leaves the Board tab, a press on another or a ?view= link, its bars have drawn.
+  const [lastView, setLastView] = useState(view);
+  if (view !== lastView) {
+    setLastView(view);
+    if (lastView === 'board' && board) markDrawn(`${projectId}:board`);
+  }
   const [storyFilter, setStoryFilter] = useState<string | null>(null);
   /** A story list's new order is saving: its Move up and Move down wait (StoryOrderButtons). */
   const [orderSaving, setOrderSaving] = useState(false);
@@ -159,10 +170,10 @@ export default function ScrumBoardPage() {
   );
 
   /**
-   * Exactly one modal is ever on screen. A task deep
+   * Exactly one modal is ever open. A task deep
    * link (?task=, also what a mention notification links to) opens the *task*,
    * with its story reachable by the back arrow; the story detail opens on its
-   * own. They swap rather than stacking.
+   * own. They swap rather than stacking: the scrim stays, and the old sheet leaves as the new one settles.
    */
   const openTaskPair = useMemo(() => {
     if (!openTaskId) return null;
@@ -183,6 +194,34 @@ export default function ScrumBoardPage() {
     () => (addTaskStoryId ? allStories.find((s) => s.id === addTaskStoryId) ?? null : null),
     [allStories, addTaskStoryId],
   );
+
+  // Two editors take turns, so a task opened from another's (a dependency) has its own sheet, and the first one leaves.
+  const openId = openTaskPair?.task.id ?? null;
+  const [lastTurn, setLastTurn] = useState({ id: openId, odd: false });
+  // The turn as of this render: read a render late, the new task would take the old one's editor first.
+  const turn = openId === lastTurn.id ? lastTurn : { id: openId, odd: openId === null ? lastTurn.odd : !lastTurn.odd };
+  if (turn !== lastTurn) setLastTurn(turn);
+  const taskEditors = [
+    useOpening('taskEditor', turn.odd ? null : openTaskPair, turn.odd ? null : openId),
+    useOpening('otherTaskEditor', turn.odd ? openTaskPair : null, turn.odd ? openId : null),
+  ];
+  const shownAddTaskStory = openTaskPair ? null : addTaskStory;
+  const newTask = useOpening('newTask', shownAddTaskStory, shownAddTaskStory?.id ?? null);
+  const shownStory = openTaskPair || addTaskStory ? null : openStory;
+  const storyDetail = useOpening('storyDetail', shownStory, shownStory?.id ?? null);
+  const { shown: newTaskStory } = newTask;
+  const { shown: detailStory } = storyDetail;
+  const newStory = useOpening('newStory', creatingStory || null, creatingStory ? 'new' : null);
+  const newSprint = useOpening('newSprint', sprintDraft, sprintDraft ? 'new' : null);
+  const settings = useOpening('settings', settingsOpen || null, settingsOpen ? 'open' : null);
+
+  // The story strip, then each column from its top, once: on the first board of this project that is on the Board
+  // tab. The key is the board's own project, so another project's board arrives too, and another sprint does not.
+  useStagger(panelRef, view === 'board' && Boolean(board?.sprint_id), {
+    lists: '.scrum-board__stories, .gt-board__cards',
+    items: '.story-slot, .gt-board__drag',
+    arrivalKey: board?.project.id,
+  });
 
   // The hook reports one notice at a time; hand each to the stack exactly once.
   useEffect(() => {
@@ -206,11 +245,10 @@ export default function ScrumBoardPage() {
     }, { replace: true });
   }, [board, sprintParam, selectSprint, setSearchParams]);
 
-  // A switch from the picker, or a unit from the burnup's toggle, shows the skeleton in place of the
-  // whole board, so the control that had focus is gone. Give focus to the new one once the reloaded
-  // board is on screen: the picker's trigger, or the toggle's checked option (a failed reload shows
-  // the error block, and a toggle the reloaded sprint no longer offers is gone: nothing to focus).
-  // Not after a ?sprint= deep link, which calls selectSprint itself: nothing had focus then.
+  // While another sprint or unit loads, the old board is inert, so a control in it that had focus drops it: the
+  // burnup's toggle, or an empty board's "Create a sprint". Once the board can be used again, focus goes to the
+  // toggle's checked option, or to the picker, unless the viewer has moved on meanwhile. Not after a
+  // ?sprint= deep link, which calls selectSprint itself: nothing had focus then.
   const pickerRef = useRef<HTMLButtonElement>(null);
   const unitToggleRef = useRef<HTMLDivElement>(null);
   const refocus = useRef<'picker' | 'unit' | null>(null);
@@ -228,6 +266,7 @@ export default function ScrumBoardPage() {
       ? pickerRef.current
       : unitToggleRef.current?.querySelector<HTMLElement>('[aria-checked="true"]');
     refocus.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
     target?.focus({ preventScroll: true });
   }, [loading]);
 
@@ -441,9 +480,9 @@ export default function ScrumBoardPage() {
     if (trigger?.getAttribute('aria-expanded') === 'false') trigger.click();
   };
 
-  if (loading) return <ScrumBoardSkeleton />;
+  if (loading && !board) return <ScrumBoardSkeleton />;
 
-  if (error || !board) {
+  if (!board) {
     return (
       <div className="scrum-board">
         <div className="scrum-board__error">
@@ -453,6 +492,9 @@ export default function ScrumBoardPage() {
       </div>
     );
   }
+
+  // Another sprint or unit is on its way: the old board stays, dimmed and out of reach. The documents are the team's.
+  const switching = loading && view !== 'documents';
 
   const sprint = board.sprints.find((s) => s.id === board.sprint_id) ?? null;
   const hasSprint = Boolean(sprint);
@@ -493,7 +535,7 @@ export default function ScrumBoardPage() {
             <SprintPicker
               ref={pickerRef}
               sprints={board.sprints}
-              selectedId={board.sprint_id}
+              selectedId={selectedSprint}
               onSelect={pickSprint}
               unit={burnupUnit}
               progressUnit={progressUnit}
@@ -501,7 +543,7 @@ export default function ScrumBoardPage() {
             />
           )}
           {canWrite && (
-            <ConnectAssistant ref={connectRef} pulse={MOVE_IN_NUDGE_ON && board.connector_ready} />
+            <ConnectAssistant ref={connectRef} highlight={MOVE_IN_NUDGE_ON && board.connector_ready} />
           )}
           <button
             type="button"
@@ -523,7 +565,13 @@ export default function ScrumBoardPage() {
       </div>
 
       {invitesMoveIn && (
-        <ImportNudge key={board.project.id} projectId={board.project.id} onConnect={openConnectAssistant} />
+        <ImportNudge
+          key={board.project.id}
+          projectId={board.project.id}
+          onConnect={openConnectAssistant}
+          // The × goes with the notice: focus moves to the ⓘ that opens the same connector.
+          onDismissed={() => connectRef.current?.focus({ preventScroll: true })}
+        />
       )}
 
       <div className="scrum-board__views" role="tablist" aria-label="Board views">
@@ -541,7 +589,14 @@ export default function ScrumBoardPage() {
         ))}
       </div>
 
-      <div className="scrum-board__panel" role="tabpanel" aria-label={VIEW_LABELS[view]} ref={panelRef}>
+      <div
+        className={`scrum-board__panel${switching ? ' scrum-board__panel--switching' : ''}`}
+        role="tabpanel"
+        aria-label={VIEW_LABELS[view]}
+        aria-busy={switching || undefined}
+        inert={switching}
+        ref={panelRef}
+      >
         {view === 'board' && (
           hasSprint ? (
             <>
@@ -557,6 +612,7 @@ export default function ScrumBoardPage() {
                       onOpen={() => setStoryParam(s.id)}
                       order={orderOf(board.stories, board.sprint_id, i)}
                       progressUnit={progressUnit}
+                      barDrawn={drawn.includes(`${projectId}:board`)}
                     />
                   ))}
                 </div>
@@ -643,6 +699,8 @@ export default function ScrumBoardPage() {
                       title={`${sprint!.name} burnup`}
                       subtitle={board.burnup.sprint.subtitle}
                       note={board.burnup.sprint.imported ? IMPORTED_NOTE : undefined}
+                      still={drawn.includes(`${projectId}:sprint`)}
+                      onDrawn={() => markDrawn(`${projectId}:sprint`)}
                     />
                   </div>
                 )}
@@ -655,6 +713,8 @@ export default function ScrumBoardPage() {
                     title="Cumulative burnup"
                     subtitle={board.burnup.cumulative.subtitle}
                     note={board.burnup.cumulative.imported ? IMPORTED_NOTE : undefined}
+                    still={drawn.includes(`${projectId}:cumulative`)}
+                    onDrawn={() => markDrawn(`${projectId}:cumulative`)}
                   />
                 </div>
               </div>
@@ -668,33 +728,36 @@ export default function ScrumBoardPage() {
         )}
 
         {view === 'documents' && projectId && (
-          <DocumentsTab projectId={projectId} canStart={canWrite && !isPreviewing} projectName={projectName} />
+          // Keyed by the sprints: a new one adds its report, so the tab reads its list again.
+          <DocumentsTab key={board.sprints.length} projectId={projectId} canStart={canWrite && !isPreviewing} projectName={projectName} />
         )}
       </div>
 
       {/* One modal at a time: the task editor takes precedence over the story
-          detail, and opening either closes the other.
-          Keyed by task: another ?task= starts a fresh form, while a refetch of the same
+          detail, and opening either closes the other. Each stays mounted, and shows what it
+          held, until it has left (useOpening).
+          Keyed by opening: another ?task= starts a fresh form, while a refetch of the same
           task (after a comment is posted) keeps the unsaved edits. */}
-      {openTaskPair && (
+      {taskEditors.map(({ open, shown: taskPair, key }) => taskPair && (
         <TaskEditorModal
-          key={openTaskPair.task.id}
-          story={openTaskPair.story}
-          task={openTaskPair.task}
+          key={key}
+          open={open}
+          story={taskPair.story}
+          task={taskPair.task}
           members={board.members}
           scale={board.project.estimate_scale}
           progressUnit={progressUnit}
           saving={savingTask}
           onClose={closeTaskEditor}
-          onBack={() => backToStory(openTaskPair.story.id)}
-          onSave={(body) => handleSaveTask(openTaskPair.task.id, body)}
-          startIn={startIn?.taskId === openTaskPair.task.id ? startIn.to : undefined}
-          onSaveAndMove={canWrite && !isBacklogStory(openTaskPair.story)
-            ? (body, to) => { void handleSaveAndMove(openTaskPair.task.id, body, to); }
+          onBack={() => backToStory(taskPair.story.id)}
+          onSave={(body) => handleSaveTask(taskPair.task.id, body)}
+          startIn={startIn?.taskId === taskPair.task.id ? startIn.to : undefined}
+          onSaveAndMove={canWrite && !isBacklogStory(taskPair.story)
+            ? (body, to) => { void handleSaveAndMove(taskPair.task.id, body, to); }
             : undefined}
           // Staff never move tasks, and the optimistic move only knows sprint stories.
-          onMove={canWrite && !isBacklogStory(openTaskPair.story)
-            ? (to) => moveTask(openTaskPair.task.id, to)
+          onMove={canWrite && !isBacklogStory(taskPair.story)
+            ? (to) => moveTask(taskPair.task.id, to)
             : undefined}
           onCommentError={(m) => push('error', m)}
           onCommentPosted={refresh}
@@ -702,51 +765,58 @@ export default function ScrumBoardPage() {
           taskIndex={board.task_index}
           onOpenRef={openTaskRef}
           // Staff see both lists and change neither.
-          onAddDependency={canWrite ? (id) => addDependency(openTaskPair.task.id, id) : undefined}
-          onRemoveDependency={canWrite ? (id) => removeDependency(openTaskPair.task.id, id) : undefined}
+          onAddDependency={canWrite ? (id) => addDependency(taskPair.task.id, id) : undefined}
+          onRemoveDependency={canWrite ? (id) => removeDependency(taskPair.task.id, id) : undefined}
         />
-      )}
+      ))}
 
-      {!openTaskPair && addTaskStory && (
+      {newTaskStory && (
         <TaskEditorModal
-          story={addTaskStory}
+          key={newTask.key}
+          open={newTask.open}
+          story={newTaskStory}
           members={board.members}
           scale={board.project.estimate_scale}
           progressUnit={progressUnit}
           saving={savingTask}
           onClose={closeTaskEditor}
-          onBack={() => backToStory(addTaskStory.id)}
-          onCreate={(body) => handleCreateTask(addTaskStory.id, body)}
+          onBack={() => backToStory(newTaskStory.id)}
+          onCreate={(body) => handleCreateTask(newTaskStory.id, body)}
           sprints={board.sprints}
           taskIndex={board.task_index}
           onOpenRef={openTaskRef}
         />
       )}
 
-      {!openTaskPair && !addTaskStory && openStory && (
+      {detailStory && (
         <StoryModal
-          story={openStory}
+          key={storyDetail.key}
+          open={storyDetail.open}
+          story={detailStory}
           members={members}
           sprints={board.sprints}
           scale={board.project.estimate_scale}
           canWrite={canWrite}
           onClose={closeStory}
-          onUpdateStory={(body) => updateStory(openStory.id, body)}
+          onUpdateStory={(body) => updateStory(detailStory.id, body)}
           onOpenTask={openTask}
-          onAddTask={() => startAddTask(openStory.id)}
+          onAddTask={() => startAddTask(detailStory.id)}
           onDeleteTask={deleteTask}
-          onDeleteStory={() => handleDeleteStory(openStory.id)}
+          onDeleteStory={() => handleDeleteStory(detailStory.id)}
           deleting={deletingStory}
           onCommentError={(m) => push('error', m)}
           onCommentPosted={refresh}
         />
       )}
 
-      {creatingStory && (
+      {newStory.shown && (
         <StoryEditorModal
+          key={newStory.key}
+          open={newStory.open}
           members={board.members}
           sprints={board.sprints}
-          currentSprintId={board.sprint_id}
+          // The sprint just picked, even while its board loads.
+          currentSprintId={selectedSprint}
           scale={board.project.estimate_scale}
           saving={savingStory}
           onClose={() => setCreatingStory(false)}
@@ -754,17 +824,21 @@ export default function ScrumBoardPage() {
         />
       )}
 
-      {sprintDraft && (
+      {newSprint.shown && (
         <SprintEditorModal
-          defaults={sprintDraft}
+          key={newSprint.key}
+          open={newSprint.open}
+          defaults={newSprint.shown}
           saving={savingSprint}
           onClose={() => setSprintDraft(null)}
           onCreate={handleCreateSprint}
         />
       )}
 
-      {settingsOpen && projectId && (
+      {settings.shown && projectId && (
         <BoardSettingsModal
+          key={settings.key}
+          open={settings.open}
           projectId={projectId}
           scale={board.project.estimate_scale}
           canWrite={canWrite}

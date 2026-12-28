@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, Loader2, Plus, X } from 'lucide-react';
 import { Alert } from '@components/Alert/Alert';
 import { Menu, MenuItem } from '@components/Menu/Menu';
+import { useDialog } from '@components/Modal/useDialog';
 import { Popover } from '@components/Popover/Popover';
 import type {
   ApiBoardStatus, ApiCreateTaskBody, ApiScrumMember, ApiScrumSprint, ApiScrumStory, ApiScrumTask, ApiTaskRef,
@@ -22,6 +24,8 @@ import './TaskEditorModal.scss';
 const ignoreCommentError = () => {};
 
 interface Props {
+  /** False while it leaves: the page keeps it, and its form, until it has gone. @default true */
+  open?: boolean;
   /** The parent story — this editor is only reachable from its detail. */
   story: ApiScrumStory;
   /** Present = edit that task; absent = create a new one in the story. */
@@ -78,9 +82,12 @@ interface Props {
  * An existing task also lists what it depends on and what it blocks, each key a
  * link to that task. Adding or removing a dependency applies at once, not on Save; while the task is
  * blocked, its Status select offers only To do.
+ *
+ * A shell of its own on the kit's useDialog, not the kit's Modal: the scrim scrolls a long form, because a
+ * body that scrolls (the Modal's) would clip the label menu that opens part-way down it.
  */
 export default function TaskEditorModal({
-  story, task = null, members, scale, saving = false, onClose, onBack, onCreate, onSave, onMove,
+  open = true, story, task = null, members, scale, saving = false, onClose, onBack, onCreate, onSave, onMove,
   onCommentError, onCommentPosted, sprints, taskIndex, onOpenRef, onAddDependency, onRemoveDependency,
   progressUnit = 'points', startIn, onSaveAndMove,
 }: Props) {
@@ -90,6 +97,8 @@ export default function TaskEditorModal({
   /** Whether the editor opened on a held column, so the hours box takes focus rather than the title. */
   const [opensOnHours] = useState(startIn != null);
   const hoursRef = useRef<HTMLInputElement>(null);
+  // Ids of its own: the editor of the task before this one may still be leaving.
+  const uid = useId();
   const back = onBack ?? onClose;
   const editing = task != null;
   const memberMap = useMemo(() => buildMemberMap(members), [members]);
@@ -159,16 +168,14 @@ export default function TaskEditorModal({
   const siblingPoints = assignedTaskPoints(story) - (task?.points ?? 0);
   const ceiling = story.points == null ? null : Math.max(0, story.points - siblingPoints);
 
-  useEffect(() => {
-    const onEscape = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onEscape);
-    return () => document.removeEventListener('keydown', onEscape);
-  }, [onClose]);
-
-  // The title takes focus when the editor opens, and only then: the page passes a new onClose
-  // on every render, and a board refetch after a comment must not pull focus out of the thread.
-  // An editor opened to estimate a task before it starts focuses the hours instead.
-  useEffect(() => { (opensOnHours ? hoursRef : titleRef).current?.focus(); }, [opensOnHours]);
+  // The title takes focus when the editor opens, and only then. One opened to estimate a task before
+  // it starts focuses the hours instead.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const { mounted, closing, onScrimDown } = useDialog({
+    open, onClose, sheetRef, initialFocusRef: opensOnHours ? hoursRef : titleRef,
+  });
+  /** A press began on the scrim. The scrim answers the click that ends it: a press on its own scrollbar makes none. */
+  const pressed = useRef(false);
 
   /**
    * The Status select. A task the saved copy says needs hours for that column holds the choice for
@@ -230,14 +237,21 @@ export default function TaskEditorModal({
     });
   };
 
-  return (
-    <div className="task-editor-backdrop" onClick={onClose} role="presentation">
+  if (!mounted) return null;
+  return createPortal(
+    <div
+      className={`task-editor-backdrop${closing ? ' task-editor-backdrop--closing' : ''}`}
+      onMouseDown={(e) => { pressed.current = e.target === e.currentTarget; }}
+      onClick={(e) => { if (pressed.current) onScrimDown(e); }}
+      role="presentation"
+    >
       <div
+        ref={sheetRef}
         className="task-editor"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="task-editor-title"
-        onClick={(e) => e.stopPropagation()}
+        aria-labelledby={`${uid}-title`}
+        tabIndex={-1}
       >
         <button className="task-editor__close" onClick={onClose} aria-label="Close">
           <X size={20} />
@@ -258,7 +272,7 @@ export default function TaskEditorModal({
           <span className="task-editor__back-title">{story.title}</span>
         </button>
 
-        <h2 className="task-editor__title" id="task-editor-title">
+        <h2 className="task-editor__title" id={`${uid}-title`}>
           {editing ? `Edit ${task.key}` : `New task in ${story.key}`}
         </h2>
 
@@ -269,11 +283,11 @@ export default function TaskEditorModal({
         {/* The board's keyboard/assistive path: HTML5 drag and drop is mouse-only. */}
         {editing && onMove && (
           <div className="task-editor__field task-editor__status">
-            <label className="task-editor__label" htmlFor="task-editor-status">Status</label>
+            <label className="task-editor__label" htmlFor={`${uid}-status`}>Status</label>
             <select
-              id="task-editor-status"
+              id={`${uid}-status`}
               value={heldStatus ?? task.status}
-              aria-describedby="task-editor-status-hint"
+              aria-describedby={`${uid}-status-hint`}
               onChange={(e) => chooseStatus(e.target.value as BoardStatus)}
             >
               {/* A blocked task cannot leave To do: the same rule as the card and the board. */}
@@ -281,17 +295,17 @@ export default function TaskEditorModal({
                 <option key={c.id} value={c.id} disabled={blocked && c.id !== 'todo'}>{c.label}</option>
               ))}
             </select>
-            <span className="task-editor__hint" id="task-editor-status-hint">
+            <span className="task-editor__hint" id={`${uid}-status-hint`}>
               {blocked ? blockedMessage(task) : heldStatus != null ? 'Applies when you save.' : 'Applies right away.'}
             </span>
           </div>
         )}
 
         <div className="task-editor__field">
-          <label className="task-editor__label" htmlFor="task-editor-title-input">Title</label>
+          <label className="task-editor__label" htmlFor={`${uid}-title-input`}>Title</label>
           <input
             ref={titleRef}
-            id="task-editor-title-input"
+            id={`${uid}-title-input`}
             type="text"
             value={title}
             maxLength={200}
@@ -302,23 +316,23 @@ export default function TaskEditorModal({
         </div>
 
         <div className="task-editor__field">
-          <label className="task-editor__label" htmlFor="task-editor-description">Description</label>
+          <label className="task-editor__label" htmlFor={`${uid}-description`}>Description</label>
           <textarea
-            id="task-editor-description"
-            aria-describedby="task-editor-description-hint"
+            id={`${uid}-description`}
+            aria-describedby={`${uid}-description-hint`}
             rows={3}
             value={description}
             placeholder="What does done look like?"
             onChange={(e) => setDescription(e.target.value)}
           />
-          <span className="task-editor__hint" id="task-editor-description-hint">
+          <span className="task-editor__hint" id={`${uid}-description-hint`}>
             **bold** · `code` · - lists
           </span>
         </div>
 
         <div className="task-editor__field">
-          <span className="task-editor__label" id="task-editor-tags-label">Labels</span>
-          <div className="task-editor__tags" role="group" aria-labelledby="task-editor-tags-label">
+          <span className="task-editor__label" id={`${uid}-tags-label`}>Labels</span>
+          <div className="task-editor__tags" role="group" aria-labelledby={`${uid}-tags-label`}>
             {tags.map((tag) => (
               <TagBadge key={tag} tag={tag} onRemove={() => toggleTag(tag)} />
             ))}
@@ -358,7 +372,7 @@ export default function TaskEditorModal({
         </div>
 
         <div className="task-editor__field">
-          <span className="task-editor__label" id="task-editor-points-label">Points</span>
+          <span className="task-editor__label" id={`${uid}-points-label`}>Points</span>
           <PointPicker
             scale={scale}
             value={points}
@@ -368,15 +382,15 @@ export default function TaskEditorModal({
               ? `${story.key} has ${ceiling} pts left — raise the story's points to go higher`
               : undefined}
             describedBy={ceiling != null
-              ? 'task-editor-points-hint task-editor-points-budget'
-              : 'task-editor-points-hint'}
+              ? `${uid}-points-hint ${uid}-points-budget`
+              : `${uid}-points-hint`}
           />
           {/* A task's points, not its story's, are what the burnup counts; on an hours board, its hours are. */}
-          <span className="task-editor__hint" id="task-editor-points-hint">
+          <span className="task-editor__hint" id={`${uid}-points-hint`}>
             {hourly ? "Optional: the task's size for planning" : 'Used by the burnup'}
           </span>
           {ceiling != null && (
-            <span className="task-editor__hint" id="task-editor-points-budget">
+            <span className="task-editor__hint" id={`${uid}-points-budget`}>
               {ceiling > 0
                 ? `${ceiling} of ${story.points} pts available in ${story.key}`
                 : `${story.key}'s ${story.points} pts are fully assigned — raise the story to add more`}
@@ -386,11 +400,11 @@ export default function TaskEditorModal({
 
         <div className="task-editor__row">
           <div className="task-editor__field">
-            <label className="task-editor__label" htmlFor="task-editor-estimate">Time estimate</label>
+            <label className="task-editor__label" htmlFor={`${uid}-estimate`}>Time estimate</label>
             <div className="task-editor__hours">
               <input
                 ref={hoursRef}
-                id="task-editor-estimate"
+                id={`${uid}-estimate`}
                 type="number"
                 inputMode="numeric"
                 min={1}
@@ -399,7 +413,7 @@ export default function TaskEditorModal({
                 value={hours}
                 placeholder="4"
                 aria-invalid={hoursInvalid || hoursMissing || undefined}
-                aria-describedby={hourly ? 'task-editor-estimate-hint task-editor-estimate-rule' : 'task-editor-estimate-hint'}
+                aria-describedby={hourly ? `${uid}-estimate-hint ${uid}-estimate-rule` : `${uid}-estimate-hint`}
                 onChange={(e) => setHours(e.target.value)}
                 // Every keystroke, not only a value change: deleting unreadable text leaves the value
                 // at '' (no onChange), and the box must stop reading as invalid then.
@@ -407,20 +421,20 @@ export default function TaskEditorModal({
               />
               <span className="task-editor__hours-unit" aria-hidden="true">h</span>
             </div>
-            <span className="task-editor__hint" id="task-editor-estimate-hint">
+            <span className="task-editor__hint" id={`${uid}-estimate-hint`}>
               {hoursInvalid ? 'Enter whole hours, 1 to 15.' : 'Whole hours, up to 15.'}
             </span>
             {hourly && (
-              <span className="task-editor__hint" id="task-editor-estimate-rule">
+              <span className="task-editor__hint" id={`${uid}-estimate-rule`}>
                 Required to start the task · counts toward progress
               </span>
             )}
           </div>
 
           <div className="task-editor__field">
-            <label className="task-editor__label" htmlFor="task-editor-assignee">Assignee</label>
+            <label className="task-editor__label" htmlFor={`${uid}-assignee`}>Assignee</label>
             <select
-              id="task-editor-assignee"
+              id={`${uid}-assignee`}
               value={assignee}
               onChange={(e) => setAssignee(e.target.value)}
             >
@@ -433,18 +447,18 @@ export default function TaskEditorModal({
         {/* create_task takes no PR, and a PR usually follows the task it closes. */}
         {editing && (
           <div className="task-editor__field">
-            <label className="task-editor__label" htmlFor="task-editor-pr">Pull request</label>
+            <label className="task-editor__label" htmlFor={`${uid}-pr`}>Pull request</label>
             <input
-              id="task-editor-pr"
+              id={`${uid}-pr`}
               type="url"
               value={prUrl}
               maxLength={500}
               placeholder="https://github.com/team/repo/pull/42"
               aria-invalid={prInvalid || undefined}
-              aria-describedby="task-editor-pr-hint"
+              aria-describedby={`${uid}-pr-hint`}
               onChange={(e) => setPrUrl(e.target.value)}
             />
-            <span className="task-editor__hint" id="task-editor-pr-hint">
+            <span className="task-editor__hint" id={`${uid}-pr-hint`}>
               {prInvalid
                 ? 'Paste a GitHub pull request link (…/pull/42) or a git.ucsc.edu merge request link.'
                 : 'Its open, draft, merged or closed state shows on the card. A private repo needs a token in board settings.'}
@@ -453,15 +467,15 @@ export default function TaskEditorModal({
         )}
 
         {editing && (
-          <section className="task-editor__deps" aria-labelledby="task-editor-deps-title">
-            <h3 className="task-editor__section-title" id="task-editor-deps-title">Depends on</h3>
+          <section className="task-editor__deps" aria-labelledby={`${uid}-deps-title`}>
+            <h3 className="task-editor__section-title" id={`${uid}-deps-title`}>Depends on</h3>
             {dependsOn.length === 0
               ? <p className="task-editor__hint">No dependencies.</p>
               : <ul className="task-editor__dep-list">{dependsOn.map((d) => refRow(d, onRemoveDependency))}</ul>}
             {onAddDependency && (
               <div className="task-editor__dep-add">
-                <label className="sr-only" htmlFor="task-editor-dep-pick">Add a dependency</label>
-                <select id="task-editor-dep-pick" value={pick} onChange={(e) => setPick(e.target.value)}>
+                <label className="sr-only" htmlFor={`${uid}-dep-pick`}>Add a dependency</label>
+                <select id={`${uid}-dep-pick`} value={pick} onChange={(e) => setPick(e.target.value)}>
                   <option value="">Add a dependency…</option>
                   {pickerGroups.map((g) => (
                     <optgroup key={g.id} label={g.label}>
@@ -522,6 +536,7 @@ export default function TaskEditorModal({
           </section>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

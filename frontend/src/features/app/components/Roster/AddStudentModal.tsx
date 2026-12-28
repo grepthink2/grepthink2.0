@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import ReactDOM from 'react-dom';
-import { X, Loader2 } from 'lucide-react';
+import React, { useId, useState } from 'react';
+import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
+import { Modal } from '@/components/Modal/Modal';
 import './AddStudentModal.scss';
 
 export interface AddStudentPayload {
@@ -30,7 +31,7 @@ const AddStudentModal: React.FC<AddStudentModalProps> = ({
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [touched, setTouched] = useState(false);
-  const firstFieldRef = useRef<HTMLInputElement>(null);
+  const formId = useId();
 
   // The modal stays mounted while closed, so clear the form as it opens.
   const [wasOpen, setWasOpen] = useState(false);
@@ -43,28 +44,6 @@ const AddStudentModal: React.FC<AddStudentModalProps> = ({
       setTouched(false);
     }
   }
-
-  useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => firstFieldRef.current?.focus(), 0);
-    }
-  }, [isOpen]);
-
-  const handleClose = useCallback(() => {
-    if (isSubmitting) return;
-    onClose();
-  }, [isSubmitting, onClose]);
-
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => { if (e.key === 'Escape') handleClose(); },
-    [handleClose],
-  );
-
-  useEffect(() => {
-    if (!isOpen) return;
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleKeyDown]);
 
   const trimmedFirst = firstName.trim();
   const trimmedLast = lastName.trim();
@@ -79,32 +58,23 @@ const AddStudentModal: React.FC<AddStudentModalProps> = ({
     onSubmit({ firstName: trimmedFirst, lastName: trimmedLast, email: trimmedEmail });
   };
 
-  if (!isOpen) return null;
-
-  const modal = (
-    <div
-      className="add-student-modal__overlay"
-      onMouseDown={(e) => { if (e.target === e.currentTarget) handleClose(); }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="add-student-modal-title"
+  return (
+    <Modal
+      open={isOpen}
+      onClose={onClose}
+      closeDisabled={isSubmitting}
+      title="Add Student"
+      width={420}
+      className="add-student-modal"
+      footer={(
+        <>
+          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>Cancel</Button>
+          <Button type="submit" form={formId} loading={isSubmitting} loadingLabel="Adding…">Add Student</Button>
+        </>
+      )}
     >
-      <form className="add-student-modal" onSubmit={handleSubmit}>
-        <div className="add-student-modal__header">
-          <h2 className="add-student-modal__title" id="add-student-modal-title">
-            Add Student
-          </h2>
-          <button
-            className="add-student-modal__close"
-            onClick={handleClose}
-            type="button"
-            aria-label="Close"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="add-student-modal__body">
+      <form id={formId} onSubmit={handleSubmit}>
+        <div className="add-student-modal__fields">
           <p className="add-student-modal__hint">
             Manually adds a student to the roster with a status of Manual. This
             student stays on the roster even if you upload a new roster file.
@@ -116,7 +86,6 @@ const AddStudentModal: React.FC<AddStudentModalProps> = ({
             </label>
             <input
               id="add-student-first-name"
-              ref={firstFieldRef}
               className={`add-student-modal__field-input${touched && !trimmedFirst ? ' add-student-modal__field-input--error' : ''}`}
               type="text"
               value={firstName}
@@ -155,35 +124,12 @@ const AddStudentModal: React.FC<AddStudentModalProps> = ({
               autoComplete="email"
             />
           </div>
-
-          {errorMessage && (
-            <p className="add-student-modal__error" role="alert">{errorMessage}</p>
-          )}
         </div>
 
-        <div className="add-student-modal__footer">
-          <button
-            type="button"
-            className="add-student-modal__btn add-student-modal__btn--cancel"
-            onClick={handleClose}
-            disabled={isSubmitting}
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="add-student-modal__btn add-student-modal__btn--add"
-            disabled={isSubmitting}
-          >
-            {isSubmitting && <Loader2 size={14} className="add-student-modal__spinner" />}
-            {isSubmitting ? 'Adding…' : 'Add Student'}
-          </button>
-        </div>
+        <Alert open={!!errorMessage} tone="error" className="add-student-modal__error">{errorMessage}</Alert>
       </form>
-    </div>
+    </Modal>
   );
-
-  return ReactDOM.createPortal(modal, document.body);
 };
 
 export default AddStudentModal;

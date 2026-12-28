@@ -35,10 +35,12 @@ interface ProjectGridProps {
   projects: ProjectGridItem[];
   /** Your teams — banner tag shows membership instead of recruitment status */
   memberProjects?: boolean;
+  /** Reaches the grid, whose children are the cards. */
+  ref?: React.Ref<HTMLDivElement>;
 }
 
-const ProjectGrid: React.FC<ProjectGridProps> = ({ projects, memberProjects = false }) => (
-  <div className="project-grid">
+const ProjectGrid: React.FC<ProjectGridProps> = ({ projects, memberProjects = false, ref }) => (
+  <div ref={ref} className="project-grid">
     {projects.map((project) => (
       <Link
         key={project.id}

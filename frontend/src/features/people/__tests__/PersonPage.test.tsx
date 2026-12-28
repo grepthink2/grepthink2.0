@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -7,6 +7,8 @@ import { ApiError } from '@/lib/api/client';
 import { OPEN_SETTINGS_EVENT } from '@/lib/openSettings';
 import { PROFILE_SAVED_EVENT } from '@/lib/profileSaved';
 import { cssRules } from '@/test/cssRules';
+import { deferred } from '@/test/deferred';
+import { stubMotion } from '@/test/motion';
 import PersonPage from '../pages/PersonPage';
 
 const ctx = vi.hoisted(() => ({ selectedClassId: null as string | null, previewing: false }));
@@ -375,5 +377,41 @@ describe('PersonPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'to u2' }));
     expect(container.querySelector('.gt-profile')).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('Bo Park')).toBeNull();
+  });
+});
+
+describe('PersonPage: the class cards arrive', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+    getPersonProfile.mockReset();
+  });
+  afterEach(() => motion.restore());
+  const arrivals = () => motion.played.map(({ el }) => el.textContent);
+
+  it('once for each person, and not again when your own page asks again', async () => {
+    getPersonProfile.mockResolvedValue(bo({ is_self: true, shared: [cls(), cls({ class_id: 'c2', class_name: 'CSE 115B' })] }));
+    show();
+    await name('Bo Park');
+    expect(arrivals()).toEqual([expect.stringContaining('CSE 115A'), expect.stringContaining('CSE 115B')]);
+    await act(async () => {
+      window.dispatchEvent(new Event(PROFILE_SAVED_EVENT));
+    });
+    expect(getPersonProfile).toHaveBeenCalledTimes(2);
+    expect(arrivals()).toHaveLength(2);
+
+    getPersonProfile.mockResolvedValue(bo({}, { id: 'u2', name: 'Cy Diaz' }));
+    await userEvent.click(screen.getByRole('button', { name: 'to u2' }));
+    await name('Cy Diaz');
+    expect(arrivals()).toHaveLength(3);
+  });
+
+  it('not at all for someone you share no class with: the page only says so', async () => {
+    const answer = deferred<ApiPersonProfile>();
+    getPersonProfile.mockReturnValue(answer.promise);
+    show();
+    answer.reject(new ApiError(404, 'Not found', 'x'));
+    expect(await screen.findByText('You can’t see this person')).toBeInTheDocument();
+    expect(motion.played).toEqual([]);
   });
 });

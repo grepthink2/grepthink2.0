@@ -55,9 +55,15 @@ Read this before changing `backend/app/scrum`, `backend/app/mcp`, `frontend/src/
   `import_window_open`, and not yet `has_imported_stories`. On the student Home, `MoveInInvite` opens a
   modal with the same invitation once a visit (a browser tab's session) while the summary response
   says `connector_ready` and its `story_count`, imported stories included, is under 3. The board's
-  "Connect an AI assistant" ⓘ pulses while the connector is ready, on every board load until it is
+  "Connect an AI assistant" ⓘ is tinted green while the connector is ready, on every board load until it is
   clicked, and its popover offers the move-in prompt. `MOVE_IN_NUDGE_ON`
-  (`features/connector/config/moveInNudge.ts`) turns the notice, the pulse and the Home modal off together.
+  (`features/connector/config/moveInNudge.ts`) turns the notice, the tint and the Home modal off together.
+- **The page keeps its board while another loads.** On a sprint or unit change `useScrumBoard` keeps the old
+  board, and the page dims its panel and makes it `inert`; the skeleton is for the first load only. The last
+  pick wins, and a load that fails with a board on screen puts the picker back and says so in a toast. The
+  dialogs stay mounted through `useOpening`, which keeps the last story or task for the leave and gives
+  each opening a new key, so a form starts empty. The task editor has its own shell on `useDialog`, not the
+  kit's `Modal`: its scrim scrolls, so the label menu is not clipped.
 - **Connected apps get GrepThink tokens, never Supabase tokens.** The scrum board MCP connector (`app/mcp`) is
   its own OAuth server: the MCP SDK serves `/register`, `/authorize`, `/token` and `/revoke` on
   `app/mcp/oauth.py`, the student answers on the site's consent page (`/api/mcp/authorizations`), and the

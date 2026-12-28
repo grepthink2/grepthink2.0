@@ -1,8 +1,9 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiProject, ApiProjectMember } from '@/lib/api';
+import { ApiError } from '@/lib/api/client';
 
 const api = vi.hoisted(() => ({
   getProject: vi.fn(),
@@ -49,9 +50,14 @@ const members = [
   { user_id: 'u-ben', first_name: 'Ben', last_name: 'Okafor', project_role: 'scrum master', joined_at: '2026-10-02' },
 ] as ApiProjectMember[];
 
+/** Each page rendered is a visit of its own, which is what the slug counts. */
+let visits = 0;
+
 function renderPage() {
+  visits += 1;
   return render(
-    <MemoryRouter initialEntries={['/app/projects/p1']}>
+    <MemoryRouter initialEntries={[{ pathname: '/app/projects/p1', key: `visit-${visits}` }]}>
+      <Link to="/app/projects/p2">The other project</Link>
       <Routes>
         <Route path="/app/projects/:projectId" element={<ProjectDetails />} />
         <Route path="/app/browse-projects" element={<p>Browse projects page</p>} />
@@ -96,6 +102,68 @@ describe('ProjectDetails', () => {
     expect(screen.getByText('You do not have access to this class')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: 'Alpha' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Ana|Ben/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [404, 'Project not found'],
+    [422, [{ msg: 'Input should be a valid UUID' }]],
+  ])('says the project is not here, with the slug, on a %i', async (status, detail) => {
+    api.getProject.mockRejectedValue(new ApiError(status, detail, 'Request failed'));
+    const { container } = renderPage();
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'This project is not here' })).toBeInTheDocument();
+    expect(screen.getByText('It may have been deleted, or the link may be wrong.')).toBeInTheDocument();
+    expect(container.querySelector('.gt-slug')).not.toBeNull();
+    expect(screen.queryByText('Unable to load project')).not.toBeInTheDocument();
+  });
+
+  it('keeps a refusal as it is: its reason, no slug and nothing to try again', async () => {
+    api.getProject.mockRejectedValue(new ApiError(403, 'You do not have access to this class', 'Request failed'));
+    const { container } = renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Unable to load project' })).toBeInTheDocument();
+    expect(screen.getByText('You do not have access to this class')).toBeInTheDocument();
+    expect(container.querySelector('.gt-slug')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('offers Try again after a failed read, without the slug, and loads the project with it', async () => {
+    api.getProject.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const user = userEvent.setup();
+    const { container } = renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Unable to load project' })).toBeInTheDocument();
+    expect(container.querySelector('.gt-slug')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Alpha' })).toBeInTheDocument();
+  });
+
+  it('says a project deleted while it was open is not here, once a reload finds out', async () => {
+    api.getProjectMembers.mockRejectedValueOnce(new Error('Request failed'));
+    const user = userEvent.setup();
+    renderPage();
+    const alert = await screen.findByRole('alert');
+
+    api.getProject.mockRejectedValue(new ApiError(404, 'Project not found', 'Request failed'));
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'This project is not here' })).toBeInTheDocument();
+  });
+
+  it('drops a refresh that ends once the page is on another project', async () => {
+    api.getProjectMembers.mockRejectedValueOnce(new Error('Request failed'));
+    const user = userEvent.setup();
+    renderPage();
+    const alert = await screen.findByRole('alert');
+
+    let refuse: (error: Error) => void = () => {};
+    api.getProject.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    api.getProject.mockResolvedValue({ project: { ...project, id: 'p2', name: 'Beta' } });
+    await user.click(screen.getByRole('link', { name: 'The other project' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Beta' })).toBeInTheDocument();
+
+    await act(async () => refuse(new ApiError(404, 'Project not found', 'Request failed')));
+    expect(screen.getByRole('heading', { level: 1, name: 'Beta' })).toBeInTheDocument();
   });
 
   it('labels the team with the shared project role labels', async () => {

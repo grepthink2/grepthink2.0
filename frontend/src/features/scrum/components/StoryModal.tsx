@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Modal } from '@components/Modal/Modal';
 import MarkdownText from '@components/Markdown/MarkdownText';
 import type {
   ApiScrumSprint, ApiScrumStory, ApiScrumTask, ApiUpdateStoryBody,
@@ -19,6 +20,8 @@ import TagBadge from './TagBadge';
 import './StoryModal.scss';
 
 export interface StoryModalProps {
+  /** False while it leaves: the page keeps it, and its story, until it has gone. @default true */
+  open?: boolean;
   story: ApiScrumStory;
   members: MemberMap;
   sprints: ApiScrumSprint[];
@@ -56,7 +59,7 @@ type EditFocus = 'title' | 'description' | 'criteria';
  * keyboard/assistive path (HTML5 drag and drop is mouse-only).
  */
 export default function StoryModal({
-  story, members, sprints, scale, canWrite = true,
+  open = true, story, members, sprints, scale, canWrite = true,
   onClose, onUpdateStory, onOpenTask, onAddTask, onDeleteTask, onDeleteStory, deleting = false,
   onCommentError, onCommentPosted,
 }: StoryModalProps) {
@@ -67,7 +70,7 @@ export default function StoryModal({
   const [draftTitle, setDraftTitle] = useState('');
   const [draftDescription, setDraftDescription] = useState('');
   const [draftCriteria, setDraftCriteria] = useState<string[]>([]);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const criteria = story.acceptance_criteria;
   // A criterion past its soft limit is kept and flagged; Save waits until it fits.
   const canSave = Boolean(draftTitle.trim()) && criteriaFit(draftCriteria);
@@ -87,16 +90,22 @@ export default function StoryModal({
     : `Delete ${story.key} and its ${taskCount} task${taskCount === 1 ? '' : 's'}? `
       + 'Their comments and history go too. This can\'t be undone.';
 
-  // Esc backs out of an edit first; only a second Esc closes the story.
+  // Esc backs out of an edit first; only a second Esc closes the story. Taken in the capture phase, ahead
+  // of the dialog, which hears it in the bubble phase; the × and the scrim still close at once. With focus in
+  // another dialog, the ⌘K palette over this one, the key is that dialog's.
   useEffect(() => {
+    if (!open || !editing) return undefined;
     const onEscape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (editing) setEditing(null);
-      else onClose();
+      if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return;
+      const inDialog = document.activeElement?.closest('[role="dialog"]');
+      if (inDialog && inDialog !== sheetRef.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setEditing(null);
     };
-    document.addEventListener('keydown', onEscape);
-    return () => document.removeEventListener('keydown', onEscape);
-  }, [onClose, editing]);
+    document.addEventListener('keydown', onEscape, true);
+    return () => document.removeEventListener('keydown', onEscape, true);
+  }, [open, editing]);
 
   /**
    * `focus` picks which field takes the cursor: the one the reader asked to change. Adding criteria
@@ -124,32 +133,18 @@ export default function StoryModal({
     setEditing(null);
   };
 
-  // Focus starts on the close button, inside the dialog.
-  useEffect(() => { closeRef.current?.focus(); }, []);
-
   return (
-    <div className="story-modal-backdrop" onClick={onClose} role="presentation">
-      <div
-        className="story-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="story-modal-key story-modal-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button ref={closeRef} className="story-modal__close" onClick={onClose} aria-label="Close story">
-          <X size={20} />
-        </button>
-
-        <header className="story-modal__head">
-          <div className="story-modal__head-row">
-            <span className="story-modal__key" id="story-modal-key">{story.key}</span>
-            {canWrite && !editing && (
-              <button type="button" className="story-modal__edit" onClick={() => startEdit('title')}>
-                <Pencil size={12} aria-hidden="true" />
-                Edit
-              </button>
-            )}
-          </div>
+    <Modal
+      ref={sheetRef}
+      open={open}
+      onClose={onClose}
+      width={640}
+      className="story-modal"
+      // The sheet, not its first field: that is the comment box, at the end of the story.
+      initialFocusRef={sheetRef}
+      title={
+        <>
+          <span className="story-modal__key">{story.key}</span>{' '}
           {editing ? (
             <input
               className="story-modal__title-input"
@@ -160,11 +155,18 @@ export default function StoryModal({
               onChange={(e) => setDraftTitle(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); }}
             />
-          ) : (
-            <h2 className="story-modal__title" id="story-modal-title">{story.title}</h2>
-          )}
-        </header>
-
+          ) : <span>{story.title}</span>}
+        </>
+      }
+      // Beside the key, and out of the heading, which names the dialog.
+      tabs={canWrite && !editing && (
+        <button type="button" className="story-modal__edit" onClick={() => startEdit('title')}>
+          <Pencil size={12} aria-hidden="true" />
+          Edit
+        </button>
+      )}
+    >
+      <div className="story-modal__body">
         <div className="story-modal__meta">
           {story.points != null && <PointsChip points={story.points} />}
           {hours != null && <EstimateChip estimate={`${hours}h`} />}
@@ -384,6 +386,6 @@ export default function StoryModal({
           </div>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

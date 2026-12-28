@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
 import type { SubmitFeedbackPayload } from '@/lib/api';
 import { useNow } from '@/lib/useNow';
+import { Alert } from '@/components/Alert/Alert';
+import { DrawnCheck } from '@/components/SwapLabel/SwapLabel';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { Textarea } from '@/components/Textarea/Textarea';
 import { submissionWindowNotice } from '@/features/app/utils/assignmentState';
@@ -158,7 +160,7 @@ const FeedbackForm: React.FC<FeedbackFormProps> = ({ assignment, isSubmitted = f
   if (justSubmitted) {
     return (
       <div className="feedback-form__submitted">
-        <div className="feedback-form__submitted-icon">✓</div>
+        <div className="feedback-form__submitted-icon"><DrawnCheck size={32} /></div>
         <h3 className="feedback-form__submitted-title">Submission Received</h3>
         <p className="feedback-form__submitted-sub">
           Your feedback for <strong>{assignment.name}</strong> has been submitted.
@@ -199,7 +201,8 @@ const FeedbackForm: React.FC<FeedbackFormProps> = ({ assignment, isSubmitted = f
 
         {submittedLate && <p className="feedback-form__late-note">Submitted after the deadline</p>}
 
-        {windowNotice && <p className="feedback-form__window-notice">{windowNotice}</p>}
+        {/* The clock opens and closes it. */}
+        <Alert open={windowNotice !== null} tone="warning" className="feedback-form__window-notice">{windowNotice}</Alert>
 
         <div className="feedback-form__questions">
           {QUESTIONS.map(({ key, label, placeholder }, idx) => (
@@ -218,7 +221,7 @@ const FeedbackForm: React.FC<FeedbackFormProps> = ({ assignment, isSubmitted = f
           ))}
         </div>
 
-        {error && <p className="feedback-form__error">{error}</p>}
+        <Alert open={error !== null} tone="error" className="feedback-form__error">{error}</Alert>
 
         <div className="feedback-form__footer">
           <button

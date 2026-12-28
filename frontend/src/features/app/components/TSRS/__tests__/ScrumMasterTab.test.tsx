@@ -1,6 +1,6 @@
 /** The Scrum Master step: what it requires, and that each answer is kept for the right person. */
 import { useState } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ScrumMasterTab from '../ScrumMasterTab';
 import type { ScrumMasterEntry, TeamMember } from '../tsrsTypes';
@@ -66,13 +66,14 @@ describe('ScrumMasterTab', () => {
     ['Tickets', 'Ben', TICKETS, ''],
     ['Assessment', 'Cai', ASSESSMENT, ''],
     ['Assessment', 'Ada', ASSESSMENT, '  '],
-  ])('sends nothing with one %s answer missing, and goes to it (%s)', async (_, name, placeholder, blank) => {
+  ])('sends nothing with one %s answer missing, and goes to it at once (%s)', (_, name, placeholder, blank) => {
     render(<Parent />);
     writeRequired();
     write(name, placeholder, blank);
     submit();
 
-    await waitFor(() => expect(box(name, placeholder)).toHaveFocus());
+    expect(box(name, placeholder)).toHaveFocus();
+    expect(vi.mocked(Element.prototype.scrollIntoView)).toHaveBeenCalledExactlyOnceWith({ block: 'center' });
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
