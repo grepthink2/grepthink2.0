@@ -37,8 +37,8 @@
   .gt-sched--agenda .gt-sched-item__tile { width: 24px; height: 24px; }
   /* the line of actions folds with the space above it */
   .gt-sched--agenda .gt-sched-item__fold { grid-column: 2 / -1; }
-  .gt-sched--agenda .gt-sched-item__actions { padding-top: 8px; justify-self: stretch; }
-  .gt-sched--agenda .gt-sched-item__actions > .gt-swap { flex: 1; justify-items: stretch; }
+  .gt-sched--agenda .gt-sched-item__actions { flex-wrap: wrap; padding-top: 8px; justify-self: stretch; }
+  .gt-sched--agenda .gt-sched-item__actions > .gt-swap { flex: 1 0 auto; justify-items: stretch; }
   .gt-sched--agenda .gt-sched-item__action { flex: 1; min-height: 44px; }
   .gt-sched--agenda .gt-sched__now { grid-template-columns: 64px 1fr; padding: 2px 12px; }
   .gt-sched--agenda .gt-sched-day, .gt-sched--agenda .gt-sched-divider, .gt-sched--agenda .gt-sched__skeleton, .gt-sched--agenda .gt-sched-day__empty { padding-left: 12px; padding-right: 12px; }
