@@ -135,17 +135,6 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     setTsrCount(DEFAULT_TSR_COUNT[term]);
   };
 
-  // The next open starts at a new form, not at the class created before. Until then the dialog still says
-  // it, as it leaves.
-  const [wasOpen, setWasOpen] = useState(isOpen);
-  if (isOpen !== wasOpen) {
-    setWasOpen(isOpen);
-    if (isOpen) {
-      setRosterNotUploaded(null);
-      setRosterRowsSkipped(null);
-    }
-  }
-
   // Checked by the file's name: browsers report a .csv as text/csv, application/vnd.ms-excel (Windows
   // with Excel) or no type at all. The API parses the file and says what is wrong with its contents.
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -176,6 +165,21 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     setTasksUrlRefused(false);
     setError(null);
   };
+
+  // Once a class is made, the next open starts at a new form. Until then the dialog keeps what it says,
+  // as it leaves. A form closed before that keeps its answers.
+  const [classMade, setClassMade] = useState(false);
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen && classMade) {
+      setClassMade(false);
+      resetForm();
+      setIsSubmitting(false);
+      setRosterNotUploaded(null);
+      setRosterRowsSkipped(null);
+    }
+  }
 
   const closeAndGo = (path: string) => {
     onClose();
@@ -259,8 +263,7 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
 
     // The class exists from here on: whatever fails below, this form never sends it again.
     const className = courseName.trim();
-    const roster = csvFile;
-    resetForm();
+    setClassMade(true);
 
     try {
       // Refresh the list and select the new class in the sidebar
@@ -271,22 +274,23 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
 
     let rosterError: string | null = null;
     let skipped: RosterRowsSkipped | null = null;
-    if (roster) {
+    if (csvFile) {
       try {
-        const { inserted_count: added, skipped_rows: rows } = await api.uploadClassRoster(createdId, roster);
+        const { inserted_count: added, skipped_rows: rows } = await api.uploadClassRoster(createdId, csvFile);
         if (rows.length > 0) skipped = { className, added, rows };
       } catch (err) {
         console.error('Failed to upload the roster of a new class:', err);
         rosterError = err instanceof Error && err.message ? err.message : "The roster couldn't be uploaded.";
       }
     }
-    setIsSubmitting(false);
 
     if (rosterError !== null) {
+      setIsSubmitting(false);
       setRosterNotUploaded({ className, reason: rosterError });
       return;
     }
     if (skipped) {
+      setIsSubmitting(false);
       setRosterRowsSkipped(skipped);
       return;
     }

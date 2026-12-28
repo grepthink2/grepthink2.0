@@ -92,6 +92,9 @@ describe('Create Class', () => {
     await user.click(screen.getByRole('button', { name: 'Create Class' }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/dashboard'));
     expect(dialog).toHaveAttribute('inert');
+    // As it was sent: neither an empty form nor a second Create Class on its way out.
+    expect(screen.getByPlaceholderText('e.g., CSE 115A')).toHaveValue('SE 301');
+    expect(screen.getByRole('button', { name: 'Creating...', hidden: true })).toHaveAttribute('aria-disabled', 'true');
     await motion.finish();
     expect(dialog).not.toBeInTheDocument();
   });

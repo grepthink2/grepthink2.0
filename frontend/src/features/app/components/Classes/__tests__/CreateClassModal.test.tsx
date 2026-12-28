@@ -56,11 +56,20 @@ import { api } from '@/lib/api';
 import CreateClassModal from '../CreateClassModal';
 
 function renderModal() {
-  render(
+  const modal = (onClose: () => void, isOpen = true) => (
     <MemoryRouter>
-      <CreateClassModal isOpen onClose={() => {}} />
-    </MemoryRouter>,
+      <CreateClassModal isOpen={isOpen} onClose={onClose} />
+    </MemoryRouter>
   );
+  const onClose = vi.fn();
+  const { rerender } = render(modal(onClose));
+  /** Once it has asked to close: closes it, and opens it again for the next class. */
+  const reopen = async () => {
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    rerender(modal(onClose, false));
+    rerender(modal(onClose));
+  };
+  return { reopen };
 }
 
 async function fillCourse(user: ReturnType<typeof userEvent.setup>) {
@@ -437,10 +446,11 @@ describe('CreateClassModal — last day of classes', () => {
 
   it('asks for the day again for the next class', async () => {
     const user = userEvent.setup();
-    renderModal();
+    const { reopen } = renderModal();
     await fillCourse(user);
     await user.click(submit());
-    await waitFor(() => expect(nameBox()).toHaveValue('')); // the form reset after the class was created
+    await reopen();
+    expect(nameBox()).toHaveValue('');
 
     await user.type(nameBox(), 'SE 302');
     await user.click(screen.getByRole('button', { name: 'First Week of Term' }));
@@ -634,14 +644,15 @@ describe('CreateClassModal — sprint schedule', () => {
 
   it('starts the next class with the schedule the form opened with', async () => {
     const user = userEvent.setup();
-    renderModal();
+    const { reopen } = renderModal();
     await fillCourse(user);
     await setCount(user, '2');
     await user.selectOptions(every(), 'month');
     picks.sprints = '2026-09-28';
     await user.click(firstSprint());
     await user.click(submit());
-    await waitFor(() => expect(screen.getByPlaceholderText('e.g., CSE 115A')).toHaveValue('')); // the form reset
+    await reopen();
+    expect(screen.getByPlaceholderText('e.g., CSE 115A')).toHaveValue('');
 
     expect(howMany()).toHaveValue(5);
     expect(every()).toHaveDisplayValue('two weeks');

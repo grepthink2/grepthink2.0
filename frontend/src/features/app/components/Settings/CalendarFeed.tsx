@@ -117,6 +117,7 @@ const CalendarFeed: React.FC = () => {
   const cancelConfirm = () => {
     setConfirming(null);
     setError(null);
+    headingRef.current?.focus();
   };
 
   return (
