@@ -45,8 +45,15 @@ One row: an action, or with `checked` a checkbox row (`radio` with it for a sing
 <MenuItem key={s.id} radio checked={s.id === current} onSelect={() => setCurrent(s.id)}>{s.name}</MenuItem>
 ```
 
+With a second line:
+
+```jsx
+<MenuItem icon={<Heading size={16} />} description="A title over the questions below it" onSelect={act}>Section</MenuItem>
+```
+
 - `onSelect`, `icon` (16px), `shortcut` (a hint such as "⌘C"), `destructive` (red), `disabled`.
 - `checked` makes a `menuitemcheckbox`; with `radio`, a `menuitemradio`. A checkable row without an icon shows a check slot, so its state is not colour alone.
+- `description`: a second line under the label, for rows whose names need a word more (the kinds of block to add). It describes the row to a screen reader and stays out of its name. Only that row grows; plain rows keep 32px. Keep it to a short phrase: past a menu of 340px it wraps.
 - `trailing`: a marker at the row's end, such as `<Badge status="release.new" size="sm" aria-hidden="true" />`. Keep it hidden and describe the row with `aria-describedby`, so its name stays its label.
 
 ## MenuGroup

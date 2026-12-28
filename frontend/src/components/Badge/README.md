@@ -19,6 +19,7 @@ The small marker for a heading row or a 32px menu row:
 ## Props that matter
 
 - `status`: a preset key, `area.state` (`task.blocked`, `assignment.due_soon`, `slot.yours`). The card lists every key by area. Its colour follows one rule: green is done or positive, blue in progress or informational, amber needs attention soon, red a problem, grey not started or inactive. Pull requests keep GitHub's colours (Merged is purple).
+- `form.draft`, `form.published` and `form.changed` ("Published, with changes") are a form's three states: changed is amber, since its readers do not have the changes yet.
 - Children replace the preset's words and keep its colour (`request.pending` read as "Invited").
 - `category`: a label that is not a status (`ta`, `instructor`, `team`, `sponsored`, `manual`, `members`), drawn white and outlined with an icon. It never borrows a status colour.
 - `projectRole`: a project role in the category look with its icon (Owner, Product Owner, Scrum Master, Admin, Member). It takes the stored value, `'product owner'`, as well as `product_owner`.

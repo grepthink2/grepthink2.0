@@ -1,0 +1,20 @@
+// MarkdownField: a Textarea with its four marks at the end of the label's line, and the reading under it.
+
+.gt-markdown-field { position: relative; display: flex; flex-direction: column; min-width: 0; font-family: var(--gt-font-sans); }
+// No z-index: it would hold the link popover under the marks of the next field down the page.
+.gt-markdown-field__marks { position: absolute; top: -5px; right: 0; display: flex; gap: 2px; }
+// The label wraps before the marks: four of 28px, their gaps and some air.
+.gt-markdown-field .gt-field__label { padding-right: 126px; }
+.gt-markdown-field .gt-textarea { max-height: 260px; }
+.gt-markdown-field__link { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 240px; }
+.gt-markdown-field__link .gt-field { width: 100%; }
+.gt-markdown-field__link .gt-field__label { padding-right: 0; }
+.gt-markdown-field__reads { margin-top: var(--gt-space-sm); padding-left: 12px; border-left: 2px solid var(--gt-border-strong); overflow-wrap: anywhere; }
+.gt-markdown-field__reads-label { display: block; font-size: var(--gt-text-caption); line-height: 18px; font-weight: var(--gt-weight-semibold); color: var(--gt-text-tertiary); }
+.gt-markdown-field__reads .gt-md { font-size: 13px; line-height: 20px; color: var(--gt-text-secondary); }
+
+/* ── Phones (< 768px): the marks are 44px, a line of their own over the label ── */
+@media (max-width: 767px) {
+  .gt-markdown-field__marks { position: static; justify-content: flex-end; }
+  .gt-markdown-field .gt-field__label { padding-right: 0; }
+}

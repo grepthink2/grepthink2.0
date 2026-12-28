@@ -27,7 +27,9 @@ export type BadgeStatus =
   /** What wrote a document's revision, and the mark on every revision that was handed in. */
   | 'revision.seed' | 'revision.edit' | 'revision.import' | 'revision.export' | 'revision.handed_in'
   /** A TSR to its reviewers: first submitted at or after the deadline, or submitted on time and saved again after it. */
-  | 'tsr.late' | 'tsr.edited_late';
+  | 'tsr.late' | 'tsr.edited_late'
+  /** A form its instructor writes: not published yet, published, or published and changed since. */
+  | 'form.draft' | 'form.published' | 'form.changed';
 
 export type BadgeCategory = 'ta' | 'instructor' | 'team' | 'sponsored' | 'manual' | 'members';
 
@@ -72,6 +74,8 @@ export const BADGE_STATUS: Record<BadgeStatus, readonly [tone: BadgeTone, label:
   'revision.handed_in': ['success', 'Handed in'],
   // A late TSR needs the reviewer's attention; one only edited after the deadline is informational.
   'tsr.late': ['warning', 'Late'], 'tsr.edited_late': ['info', 'Edited late'],
+  // Changed since it was published is amber: what its readers see is not what the instructor has now.
+  'form.draft': ['info', 'Draft'], 'form.published': ['success', 'Published'], 'form.changed': ['warning', 'Published, with changes'],
 };
 
 /**

@@ -175,6 +175,10 @@ export const NAMES_ALLOWLIST = [
     reason: 'Spotlight was added to the kit after the design manifest was frozen, so no export there names it.',
   },
   {
+    path: 'src/components/MarkdownField',
+    reason: 'MarkdownField was designed in the form builder round of 2026-12-28, after the frozen manifest.',
+  },
+  {
     path: 'src/components/PieChart',
     reason: "The design has the pie only inside its PieChartCard, so no export there names the kit's own.",
   },

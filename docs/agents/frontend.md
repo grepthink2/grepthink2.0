@@ -9,7 +9,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   no backend act-as, so it does not show a specific student's real data.
 - **Shared UI components.** Basic elements (buttons, fields, dialogs, alerts, badges, avatars, cards,
   tabs) come from `frontend/src/components/`, which the Design System artifact is built from; today
-  the kit holds Button, IconButton (ghost, solid, danger, and raised: the app header's raised surface), Spinner, the fields (FieldShell, Input, Textarea, Select,
+  the kit holds Button, IconButton (ghost, solid, danger, and raised: the app header's raised surface), Spinner, the fields (FieldShell, Input, Textarea (`autoGrow`: as tall as its text), MarkdownField (a Textarea with four marks and their reading), Select,
   SearchField, PasswordField, CodeInput, Checkbox, Toggle, RadioGroup, DatePickerField, Slider), Dropdown (one choice from a menu, for
   a filter or a pager; Select stays the browser's own control, for a form), the
   dialogs (Modal, with a dark tone for the landing page, Drawer, ConfirmDialog with InlineConfirm), Alert,
@@ -17,8 +17,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   (the blue "something new" dot, never the red unread count), Tag, FilterChip with FilterChipGroup, Avatar
   with AvatarGroup, Card, StatCard, ProgressBar, PieChart, Stepper, Tabs with TabPanel, SegmentedControl,
   Pagination with `usePagination`, Table with
-  SortableHeader and `useTableSort`, Popover, Menu (with MenuGroup and a `trailing` slot on MenuItem),
-  Tooltip, Toast, Skeleton, Markdown, PersonLink with PersonHoverCard, OrderControls, Fold with FoldList,
+  SortableHeader and `useTableSort`, Popover, Menu (with MenuGroup, and a `trailing` slot and a `description` line on MenuItem),
+  Tooltip, Toast, Skeleton, Markdown (`marks="inline"` renders bold, italics, code and links only), PersonLink with PersonHoverCard, OrderControls, Fold with FoldList,
   SwapLabel with DrawnCheck, Slug (below, "The slug"), and Scene with Spotlight (an inert picture of a piece of the
   interface, with the one control it is about marked). Tabs switch
   panels of different content, a SegmentedControl the view of the same content, and a FilterChip narrows

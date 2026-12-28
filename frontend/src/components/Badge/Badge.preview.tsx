@@ -2,7 +2,7 @@ import type { PreviewMeta } from '@components/previewMeta';
 import { Badge } from './Badge';
 import { BADGE_CATEGORY, BADGE_STATUS, PROJECT_ROLES, type BadgeCategory, type BadgeStatus, type ProjectRole } from './badgeStatus';
 
-export const meta: PreviewMeta = { group: 'Display', height: 1840, subtitle: 'Every status preset, by area' };
+export const meta: PreviewMeta = { group: 'Display', height: 1870, subtitle: 'Every status preset, by area' };
 
 // The status presets by area: the part of the key before the dot ("task", "attendance").
 const AREAS = Object.keys(BADGE_STATUS).reduce<Record<string, BadgeStatus[]>>((areas, key) => {
