@@ -380,6 +380,7 @@
   &__skills-container .gt-popover-anchor { display: block; }
 
   &__skills-container &__skill-suggestions {
+    min-width: 0;
     right: 50px;
     max-height: 250px;
     overflow-y: auto;

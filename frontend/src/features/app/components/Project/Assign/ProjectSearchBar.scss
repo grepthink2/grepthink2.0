@@ -6,6 +6,7 @@
   .gt-popover-anchor { display: block; }
 
   .project-search__dropdown {
+    min-width: 0;
     right: 0;
     max-height: 320px;
     overflow-y: auto;
