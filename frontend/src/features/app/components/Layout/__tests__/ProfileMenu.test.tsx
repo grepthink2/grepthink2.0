@@ -349,3 +349,10 @@ describe('ProfileMenu: leaving', () => {
     }
   });
 });
+
+it('marks the schools as switching the class, which fades the page', async () => {
+  state.ctx.showSchoolSwitcher = true;
+  renderAt();
+  await userEvent.click(trigger());
+  expect(screen.getByRole('menuitemradio', { name: UCSC.name })).toHaveAttribute('data-switches-class');
+});

@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
-import { Link, MemoryRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { lazy, useState, type ComponentType } from 'react';
+import { BrowserRouter, Link, MemoryRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '@/test/deferred';
 import { stubMotion } from '@/test/motion';
 
 const classes = vi.hoisted(() => ({ select: (() => {}) as (id: string) => void }));
@@ -168,6 +169,28 @@ describe('AppView — a page arriving', () => {
     press('Load');
     fireEvent.keyDown(screen.getByLabelText('Search'), { key: 'Enter' });
     expect(played()).toEqual([['project', 'fade', 160]]);
+  });
+
+  it('keeps the press that led to a page while its code loads, whatever is pressed meanwhile', async () => {
+    const code = deferred<{ default: ComponentType }>();
+    const Late = lazy(() => code.promise);
+    window.history.replaceState(null, '', '/app/projects');
+    render(
+      <BrowserRouter>
+        <Routes>
+          <Route element={<AppView />}>
+            <Route path="/app/projects" element={<Projects />} />
+            <Route path="/app/projects/:id" element={<Late />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>,
+    );
+    press('Open 1');
+    fireEvent.click(screen.getByRole('banner')); // the header: a fade, if it had led there
+    expect(played()).toEqual([]);
+    await act(async () => code.resolve({ default: Project }));
+    expect(played()).toEqual([['project', '8px 0px', 240]]);
+    window.history.replaceState(null, '', '/');
   });
 
   it('plays once for a page that redirects', () => {

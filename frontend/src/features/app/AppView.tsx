@@ -81,6 +81,14 @@ const AppView: React.FC = () => {
   const navRef = useRef<HTMLDivElement>(null);
   const nav = usePresence(mobileNavOpen, navRef);
   const mainRef = useRef<HTMLElement>(null);
+  // Focus inside the drawer goes to the button that opened it, as the drawer is about to be hidden: a dialog opened
+  // from it then has somewhere to give focus back to.
+  const closeMobileNav = () => {
+    if (mobileNavOpen && navRef.current?.contains(document.activeElement)) {
+      mainRef.current?.querySelector<HTMLElement>('.app-header__menu-button')?.focus({ preventScroll: true });
+    }
+    setMobileNavOpen(false);
+  };
   const [searchOpen, setSearchOpen] = useState(false);
   const searchIndex = useSearchIndex(user?.id ?? null);
   const location = useLocation();
@@ -156,14 +164,14 @@ const AppView: React.FC = () => {
           rootRef={navRef}
           mobileOpen={mobileNavOpen}
           mobileLeaving={nav.leaving}
-          onMobileClose={() => setMobileNavOpen(false)}
+          onMobileClose={closeMobileNav}
         />
 
         {/* Backdrop behind the mobile nav drawer */}
         {nav.mounted && (
           <div
             className={`app-nav-backdrop${nav.leaving ? ' app-nav-backdrop--leaving' : ''}`}
-            onClick={() => setMobileNavOpen(false)}
+            onClick={closeMobileNav}
             aria-hidden="true"
           />
         )}

@@ -4,11 +4,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The shell's pieces, down to what this test reads: whether the phone drawer is open.
 vi.mock('@features/app/components/Layout/Sidebar', () => ({
-  default: ({ mobileOpen, mobileLeaving, rootRef }: { mobileOpen?: boolean; mobileLeaving?: boolean; rootRef?: React.Ref<HTMLElement> }) => (
-    <nav ref={rootRef} aria-label="Sidebar" data-mobile-open={String(Boolean(mobileOpen))} data-mobile-leaving={String(Boolean(mobileLeaving))} />
+  default: ({ mobileOpen, mobileLeaving, rootRef, onMobileClose }: {
+    mobileOpen?: boolean; mobileLeaving?: boolean; rootRef?: React.Ref<HTMLElement>; onMobileClose?: () => void;
+  }) => (
+    <nav ref={rootRef} aria-label="Sidebar" data-mobile-open={String(Boolean(mobileOpen))} data-mobile-leaving={String(Boolean(mobileLeaving))}>
+      <button type="button" onClick={onMobileClose}>Pick</button>
+    </nav>
   ),
 }));
-vi.mock('@features/app/components/Layout/Header', () => ({ default: () => null }));
+vi.mock('@features/app/components/Layout/Header', () => ({
+  default: () => <button type="button" className="app-header__menu-button">Open menu</button>,
+}));
 vi.mock('@features/app/components/Layout/PreviewBanner', () => ({ default: () => null }));
 vi.mock('@features/app/components/Layout/ClassRouteGuard', () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -53,6 +59,17 @@ describe('AppView — a page asking for the class selector', () => {
     render(<MemoryRouter><AppView /></MemoryRouter>);
     act(() => openClassSelector());
     expect(drawerOpen()).toBe('false');
+  });
+
+  it('gives focus in the drawer to the button that opens it, as it closes', () => {
+    onScreen(true);
+    render(<MemoryRouter><AppView /></MemoryRouter>);
+    act(() => openClassSelector());
+    const pick = screen.getByRole('button', { name: 'Pick' });
+    pick.focus();
+    fireEvent.click(pick);
+    expect(drawerOpen()).toBe('false');
+    expect(screen.getByRole('button', { name: 'Open menu' })).toHaveFocus();
   });
 
   it('the backdrop leaves with the drawer', async () => {

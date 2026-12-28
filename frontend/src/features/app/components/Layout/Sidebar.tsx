@@ -51,13 +51,16 @@ const Sidebar: React.FC<SidebarProps> = ({
   const ownRef = useRef<HTMLDivElement>(null);
   const sidebarRef = rootRef ?? ownRef;
   const classMenuPanelRef = useRef<HTMLElement | null>(null);
+  // Opened from its button, the class menu takes focus; opened for a page that asks, the button has it.
+  const [menuTakesFocus, setMenuTakesFocus] = useState(false);
   // Bumped each time a page asks for the class selector.
   const [selectorAsked, setSelectorAsked] = useState(0);
   const selectorRef = useRef<HTMLButtonElement>(null);
   const openTimer = useRef<number | undefined>(undefined);
   const closeTimer = useRef<number | undefined>(undefined);
-  // A pointer pressed on the sidebar: the focus it gives is the pointer's doing, not the keyboard's.
-  const pointerPressed = useRef(false);
+  // The last input was a pointer's: the focus that follows is its doing, not the keyboard's. So is focus that a menu
+  // passes on, or that the browser gives back with the tab.
+  const byPointer = useRef(false);
 
   const { canCreateClasses } = useAuth();
   const { isPreviewing } = usePreview();
@@ -98,6 +101,22 @@ const Sidebar: React.FC<SidebarProps> = ({
     };
   }, []);
 
+  useEffect(() => {
+    const onPointer = () => {
+      byPointer.current = true;
+    };
+    // Not a shortcut: Ctrl+Tab leaves for another browser tab.
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.ctrlKey && !event.metaKey && !event.altKey) byPointer.current = false;
+    };
+    document.addEventListener('pointerdown', onPointer, true);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer, true);
+      document.removeEventListener('keydown', onKey, true);
+    };
+  }, []);
+
   // The rail's timers die with it.
   useEffect(
     () => () => {
@@ -128,7 +147,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const handleFocus = () => {
-    if (pointerPressed.current) return;
+    if (byPointer.current) return;
     setFocusHeld(true);
   };
 
@@ -177,6 +196,21 @@ const Sidebar: React.FC<SidebarProps> = ({
     setShowClassDropdown(false);
   }, []);
 
+  const toggleClassMenu = () => {
+    if (showClassDropdown) {
+      closeClassMenu();
+      return;
+    }
+    setMenuTakesFocus(true);
+    setShowClassDropdown(true);
+  };
+
+  // Tab out of the menu closes it. Focus going nowhere is not that: Safari blurs a row so as it is pressed.
+  const onClassMenuBlur = (event: React.FocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget as Node | null;
+    if (next && !event.currentTarget.contains(next) && next !== selectorRef.current) setShowClassDropdown(false);
+  };
+
   const handleClassSelect = (classItem: (typeof sidebarClasses)[number]) => {
     closeClassMenu();
     releaseFocusHold();
@@ -185,6 +219,8 @@ const Sidebar: React.FC<SidebarProps> = ({
     // would not be the one the page follows).
     const next =
       classItem.id === selectedClass?.id ? null : pathAfterClassSwitch(location.pathname, classItem.my_role);
+    // On a phone the drawer goes with the page.
+    if (next) onMobileClose?.();
     // One transition for the class and the page. The router navigates in a transition, so a class
     // committed on its own would first show the old page with the new class (a detail page would
     // fetch its id in the wrong class) or meet the class route guard there.
@@ -199,6 +235,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   // that has rendered the button is hidden and takes no focus: hence the effect.
   useEffect(() => {
     const openSelector = () => {
+      setMenuTakesFocus(false);
       setShowClassDropdown(true);
       setSelectorAsked((n) => n + 1);
     };
@@ -230,12 +267,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       data-expanded={expanded}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
-      onPointerDownCapture={() => {
-        pointerPressed.current = true;
-      }}
-      onPointerUpCapture={() => {
-        pointerPressed.current = false;
-      }}
       onFocus={handleFocus}
       onBlur={handleBlur}
     >
@@ -260,7 +291,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               <button
                 ref={selectorRef}
                 className="class-selector-header"
-                onClick={() => (showClassDropdown ? closeClassMenu() : setShowClassDropdown(true))}
+                onClick={toggleClassMenu}
                 aria-haspopup="menu"
                 aria-expanded={showClassDropdown}
               >
@@ -284,7 +315,12 @@ const Sidebar: React.FC<SidebarProps> = ({
               {!classMenu || classMenu.classes.length === 0 ? (
                 <div className="class-selector-empty">No active classes</div>
               ) : (
-                <Menu ariaLabel="Classes" data-switches-class="">
+                <Menu
+                ariaLabel="Classes"
+                autoFocus={menuTakesFocus && 'checked'}
+                onBlur={onClassMenuBlur}
+                data-switches-class=""
+              >
                   {classMenu.classes.map((classItem) => (
                     <MenuItem
                       key={classItem.id}

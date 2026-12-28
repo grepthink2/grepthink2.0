@@ -440,6 +440,38 @@ describe('the class menu leaving', () => {
     expect(isExpanded()).toBe(false);
   });
 
+  it('holds the direction the phone drawer leaves in', () => {
+    render(<MemoryRouter><Sidebar mobileLeaving /></MemoryRouter>);
+    expect(document.querySelector('.sidebar')).toHaveClass('mobile-open', 'mobile-leaving');
+  });
+
+  it('marks its rows as switching the class, which fades the page', () => {
+    renderAt('/app/home');
+    openClassSwitcher();
+    expect(screen.getByRole('menuitemradio', { name: /^Beta/ }).closest('[data-switches-class]')).not.toBeNull();
+  });
+
+  it('opens on the current class, and closes when Tab leaves it', () => {
+    renderAt('/app/home');
+    openClassSwitcher();
+    expect(screen.getByRole('menuitemradio', { name: /^Alpha/ })).toHaveFocus();
+    act(() => screen.getByRole('button', { name: 'Home' }).focus());
+    expect(menu()).toHaveAttribute('inert');
+  });
+
+  it('a class picked with the mouse does not hold the rail when focus comes back to the tab', async () => {
+    renderAt('/app/home');
+    const selector = screen.getByRole('button', { name: /^Alpha/ });
+    fireEvent.pointerDown(selector);
+    openClassSwitcher();
+    fireEvent.click(screen.getByText('Beta'));
+    await motion.finish();
+    expect(selector).toHaveFocus();
+    fireEvent.keyDown(selector, { key: 'Control', ctrlKey: true });
+    fireEvent.focus(selector);
+    expect(isExpanded()).toBe(false);
+  });
+
   it('closes on Esc, with focus from a row back on its button', async () => {
     renderAt('/app/home');
     const selector = screen.getByRole('button', { name: /^Alpha/ });

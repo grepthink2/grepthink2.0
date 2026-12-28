@@ -437,6 +437,7 @@ $sidebar-shadow: 8px 0 24px rgba(0, 0, 0, 0.18);
     &--rail {
       top: 1px;
       left: calc((#{$sidebar-rail-width} - 2 * #{$sidebar-gutter}) / 2 + 2px); // past the middle of the closed rail's row
+      transform: translateX(min(0px, 28px - 100%)); // "99+" stays inside the rail
     }
 
     &--row {

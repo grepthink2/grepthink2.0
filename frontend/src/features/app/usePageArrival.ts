@@ -58,28 +58,37 @@ function arrive(main: HTMLElement, pages: Element[], arrival: 'across' | 'deeper
  * fades it in too; a class the page selects for itself does not. The first page shown does not arrive.
  */
 export function usePageArrival(mainRef: RefObject<HTMLElement | null>): void {
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   const type = useNavigationType();
   const classId = useClass().selectedClass?.id;
   const shown = useRef<{ pathname: string; classId: string | undefined } | null>(null);
   const press = useRef(NO_PRESS);
+  /** The router's key for what is shown, and the press that led to an address whose page is still loading. */
+  const shownKey = useRef(key);
+  const waiting = useRef<{ key: string; press: Press } | null>(null);
   /** The arrival of a page that only redirected: the page it leads to makes it. */
   const owed = useRef<Arrival>(null);
   const stop = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     // Before the press is handled, and whatever stops it on its way.
-    const onClick = (event: MouseEvent) => {
+    const onPress = (event: Event) => {
+      // The old page stays, and can be pressed, while the next one's code loads. The address has its new key by
+      // then, so the press that led there is kept for it.
+      const next = (window.history.state as { key?: string } | null)?.key;
+      if (next !== undefined && next !== shownKey.current && next !== waiting.current?.key) {
+        waiting.current = { key: next, press: press.current };
+      }
       press.current = pressOn(event.target, mainRef.current);
     };
     // Enter picks a search result without a click.
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Enter') press.current = pressOn(event.target, mainRef.current);
+      if (event.key === 'Enter') onPress(event);
     };
-    document.addEventListener('click', onClick, true);
+    document.addEventListener('click', onPress, true);
     document.addEventListener('keydown', onKeyDown, true);
     return () => {
-      document.removeEventListener('click', onClick, true);
+      document.removeEventListener('click', onPress, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
   }, [mainRef]);
@@ -87,16 +96,21 @@ export function usePageArrival(mainRef: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
     const was = shown.current;
     shown.current = { pathname, classId };
+    shownKey.current = key;
+    const waited = waiting.current?.key === key ? waiting.current.press : null;
+    const led = waited ?? press.current;
     if (!was) return;
     const moved = was.pathname !== pathname;
-    const switched = was.classId !== classId && press.current.switchesClass;
+    const switched = was.classId !== classId && led.switchesClass;
     if (!moved && !switched) return;
 
-    let arrival = moved ? arrivalFor({ from: was.pathname, to: pathname, type, origin: press.current.origin }) : null;
+    let arrival = moved ? arrivalFor({ from: was.pathname, to: pathname, type, origin: led.origin }) : null;
     if (switched) arrival ??= 'across';
     if (moved && type === 'REPLACE') arrival ??= owed.current;
     owed.current = null;
-    press.current = NO_PRESS;
+    waiting.current = null;
+    // One made while this page loaded may have led on to another.
+    if (!waited) press.current = NO_PRESS;
 
     // An earlier arrival never goes on over this page.
     stop.current?.();
@@ -106,7 +120,7 @@ export function usePageArrival(mainRef: RefObject<HTMLElement | null>): void {
     const pages = Array.from(main.children).filter((child) => !child.classList.contains('app-header'));
     if (pages.length === 0) owed.current = arrival;
     else stop.current = arrive(main, pages, arrival);
-  }, [pathname, type, classId, mainRef]);
+  }, [pathname, key, type, classId, mainRef]);
 
   useLayoutEffect(() => () => stop.current?.(), []);
 }
