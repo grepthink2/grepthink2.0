@@ -724,6 +724,57 @@
       "id": "list_class_documents", "title": "List every team's documents in a class", "role": "instructor|ta",
       "method": "GET", "endpoint": "/api/classes/{class_id}/documents",
       "note": "Returns {documents}: one row per document of the class's teams, team by team, each {id, kind, title, project_id, project_name, sprint_name, status, head_revision, finalized_revision, edited_since, updated_at}. Anyone but the class instructor and its TAs gets 403 'Only the instructor or a class TA can read the class's documents'; a class that does not exist is 404."
+    },
+    {
+      "id": "list_class_forms", "title": "List a class's forms", "role": "instructor",
+      "method": "GET", "endpoint": "/api/classes/{class_id}/forms",
+      "note": "Returns {forms}, oldest first: the class's final review form and its custom assignments' forms, each {id, use (final_review|assignment), title, status (draft|published), version (null until published), has_changes, assignment_id, saved_at}. has_changes: published, and its draft differs from what is published, in content or in order. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; a class that does not exist is 404."
+    },
+    {
+      "id": "list_form_starts", "title": "List what a new form can start from", "role": "instructor",
+      "method": "GET", "endpoint": "/api/classes/{class_id}/form-starts",
+      "params": {"use": "enum(final_review|assignment)! (query)"},
+      "note": "Returns {starts}: GrepThink's templates (from grepthink, id is the template's key), then the caller's own forms of that use in any of their classes that hold at least one block (from own, id is the form's), then blank. Each {id, from, title, about, class_label (an own form's class), sections, questions, section_names}. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; a class that does not exist is 404."
+    },
+    {
+      "id": "create_form", "title": "Start the class's review form, or a custom assignment's form", "role": "instructor",
+      "method": "POST", "endpoint": "/api/classes/{class_id}/forms", "rateLimit": "20/min per user",
+      "params": {"use": "enum(final_review|assignment)!", "assignment_id": "uuid (required for an assignment, refused for final_review)", "start": "object! ({from: template|form|outline|blank, id: a template's key or a form's id, blocks: an outline's blocks})", "title": "string (<= 200; by default 'Final review form' or the copied form's title, and an assignment's own title)"},
+      "note": "Copies the start into the new form's draft and answers 201 with the form as get_form does. Nobody but the instructor sees it until it is published. An assignment's form starts as filled in by each student. 409 'This class already has a review form' or 'This assignment already has a form'; 404 'Starting point not found' for a template of another use or a form that is not the caller's; 404 'Assignment not found' for one of another class; 400 'This assignment does not take a form' unless its type is custom; 422 for an outline's blocks that are not well-formed, or a body whose use and assignment_id disagree. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'."
+    },
+    {
+      "id": "get_form", "title": "Read a form as its instructor edits it", "role": "instructor",
+      "method": "GET", "endpoint": "/api/forms/{form_id}",
+      "note": "Returns {id, class_id, use, assignment_id, title, started_from, filled_in_by (each_student|team, an assignment's only), team_page_on, status, version, published_at, rev, saved_at, blocks (the draft), published_blocks (null until published), answers: {answered, total, unit (teams|students)}, answers_by_block: {block id: how many answered it}}. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
+    },
+    {
+      "id": "save_form_draft", "title": "Save a form's draft", "role": "instructor",
+      "method": "PUT", "endpoint": "/api/forms/{form_id}/draft", "rateLimit": "60/min per user",
+      "params": {"rev": "int! (the rev the edit started from)", "title": "string! (<= 200)", "blocks": "object[]! (the whole form, in order, at most 60, each with an id of its own (1-40 of A-Z a-z 0-9 _ -) that never changes, because answers are stored by it. section: {title, intro_md}; short_answer and long_answer: {question, guidelines_md, team_note_md, placeholder, required, asked: once|each_member, answered_by: at least one of meeting_ta|review_ta|instructor}; number: the same with {min, max, step: 1|0.5|0.1, unit}; choice: the same with {options: at most 12 of {id, label}, multiple}; text: {body_md}; evidence: {source: sprint_report|release_summary|test_report|burnup|attendance|repositories}. An assignment's blocks have no answered_by, team_note_md or evidence)", "filled_in_by": "enum(each_student|team) (an assignment's form, until its first publish)"},
+      "note": "Answers {rev, saved_at}. A draft may be incomplete; people keep using the published version until it is published again, but the title acts at once. 409 'This form was changed somewhere else. Reload it to go on.' (code FORM_DRAFT_STALE) when rev is not the stored one, and nothing is written; 422 for blocks that are not well-formed or take more than 200,000 bytes; 400 'Who fills in a form can't change once it is published' or 'Only an assignment's form says who fills it in'. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
+    },
+    {
+      "id": "update_form", "title": "Show a review form's notes to students, or stop", "role": "instructor",
+      "method": "PATCH", "endpoint": "/api/forms/{form_id}",
+      "params": {"team_page_on": "bool!"},
+      "note": "Acts at once, on a published form too, and keeps the notes while it is off. Answers the form as get_form does. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
+    },
+    {
+      "id": "publish_form", "title": "Publish a form", "role": "instructor",
+      "method": "POST", "endpoint": "/api/forms/{form_id}/publish", "rateLimit": "20/min per user",
+      "params": {"rev": "int! (the rev the caller is looking at)"},
+      "note": "Freezes the draft as the form's next version, which people use from then on, and answers the form as get_form does. A draft that changes nothing makes no version. Answers already given are kept: one whose question now asks for something else is shown as from an earlier version. 422 with detail [{block_id, field, message}] for a draft that is not ready (an empty question, a range upside down, fewer than two options, a link that is not http, no question at all); 409 'This form was changed somewhere else. Reload it to go on.' (code FORM_DRAFT_STALE) when rev is not the stored one, and nothing is written. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
+    },
+    {
+      "id": "discard_form_changes", "title": "Go back to the published form", "role": "instructor",
+      "method": "POST", "endpoint": "/api/forms/{form_id}/discard", "rateLimit": "20/min per user",
+      "params": {"rev": "int (the rev the caller is looking at; without it, whatever the draft is now is thrown away)"},
+      "note": "Copies the published blocks back into the draft (the title stays) and answers the form as get_form does. 409 'This form was never published'; 409 (code FORM_DRAFT_STALE) when rev is not the stored one, and nothing is written. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
+    },
+    {
+      "id": "delete_form", "title": "Delete a form that was never published", "role": "instructor",
+      "method": "DELETE", "endpoint": "/api/forms/{form_id}", "rateLimit": "20/min per user",
+      "note": "Answers 204. 409 'A published form can't be deleted'. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
     }
   ]
 }

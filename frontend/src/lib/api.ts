@@ -21,6 +21,7 @@ import { scheduleApi } from './api/schedule';
 import { officeHoursApi } from './api/officeHours';
 import { scrumApi } from './api/scrum';
 import { documentsApi } from './api/documents';
+import { formsApi } from './api/forms';
 import { analyticsApi } from './api/analytics';
 import { searchApi } from './api/search';
 import { mcpApi } from './api/mcp';
@@ -45,6 +46,7 @@ export const api = {
   ...officeHoursApi,
   ...scrumApi,
   ...documentsApi,
+  ...formsApi,
   ...analyticsApi,
   ...searchApi,
   ...mcpApi,

@@ -121,14 +121,15 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
 - **Rate limiting** (slowapi) is per route: `@limiter.limit(...)` (+ a `request: Request` param)
   sits on the auth routes, contact, the issue form, `GET /api/institutions`, message sending, the
   `/api/email` dispatch, webhook and unsubscribe routes, the scrum board's PR refresh and AI drafts,
-  analytics, the search index, a document's save and finalize, a person's profile, the
+  analytics, the search index, a document's save and finalize, a form's draft, publish, discard, create and
+  delete, a person's profile, the
   calendar feed, the check of TSR answers, and starting or finishing a chat install and its test
-  message. The scrum board's, the search index's, the documents', the profile's, the TSR check's and
+  message. The scrum board's, the search index's, the documents', the forms', the profile's, the TSR check's and
   team chat's limits are per signed-in user
   (`key_func=_scrum_rate_key` in `app/scrum/views.py`, `_search_rate_key` in `app/search/views.py`,
   `_assignments_rate_key` in `app/assignments/views.py`,
   `_documents_rate_key` in `app/documents/views.py`, `_profiles_rate_key` in `app/profiles/views.py`,
-  `_chat_rate_key` in `app/chat/views.py`), and the calendar feed's
+  `_forms_rate_key` in `app/forms/views.py`, `_chat_rate_key` in `app/chat/views.py`), and the calendar feed's
   per link, by a hash of its token under one shared scope (`_feed_rate_key` in
   `app/calendar_feed/views.py`; slowapi's default scope is the path, which holds the token, and a
   key by the user the token names would let a forged token spend a classmate's bucket): on Vercel every request
