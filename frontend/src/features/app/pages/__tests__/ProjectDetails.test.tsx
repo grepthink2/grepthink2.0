@@ -1,6 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiProject, ApiProjectMember } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
@@ -57,6 +57,7 @@ function renderPage() {
   visits += 1;
   return render(
     <MemoryRouter initialEntries={[{ pathname: '/app/projects/p1', key: `visit-${visits}` }]}>
+      <Link to="/app/projects/p2">The other project</Link>
       <Routes>
         <Route path="/app/projects/:projectId" element={<ProjectDetails />} />
         <Route path="/app/browse-projects" element={<p>Browse projects page</p>} />
@@ -146,6 +147,23 @@ describe('ProjectDetails', () => {
     api.getProject.mockRejectedValue(new ApiError(404, 'Project not found', 'Request failed'));
     await user.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'This project is not here' })).toBeInTheDocument();
+  });
+
+  it('drops a refresh that ends once the page is on another project', async () => {
+    api.getProjectMembers.mockRejectedValueOnce(new Error('Request failed'));
+    const user = userEvent.setup();
+    renderPage();
+    const alert = await screen.findByRole('alert');
+
+    let refuse: (error: Error) => void = () => {};
+    api.getProject.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    api.getProject.mockResolvedValue({ project: { ...project, id: 'p2', name: 'Beta' } });
+    await user.click(screen.getByRole('link', { name: 'The other project' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Beta' })).toBeInTheDocument();
+
+    await act(async () => refuse(new ApiError(404, 'Project not found', 'Request failed')));
+    expect(screen.getByRole('heading', { level: 1, name: 'Beta' })).toBeInTheDocument();
   });
 
   it('labels the team with the shared project role labels', async () => {

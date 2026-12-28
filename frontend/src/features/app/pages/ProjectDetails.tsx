@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FolderX } from 'lucide-react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/Button/Button';
@@ -75,11 +75,14 @@ const ProjectDetails: React.FC = () => {
   const [loadStatus, setLoadStatus] = useState<{ projectId: string; problem: LoadProblem | null } | null>(null);
   /** Goes up with each Try again after a failed load. */
   const [attempt, setAttempt] = useState(0);
+  /** The project the page is on now: a refresh that ends after the page has moved on is dropped. */
+  const currentId = useRef(projectId);
   const [pendingRequestId, setPendingRequestId] = useState<string | null>(null);
   // Your role in the project's class (the selected class until the project loads).
   const classRole = useClassRole(project?.class_id ?? selectedClass?.id);
 
   useEffect(() => {
+    currentId.current = projectId;
     if (!projectId) return;
 
     let isMounted = true;
@@ -148,6 +151,7 @@ const ProjectDetails: React.FC = () => {
       ),
       loadTeam(projectId),
     ]);
+    if (currentId.current !== projectId) return;
     if (problem?.kind === 'missing') {
       setLoadStatus({ projectId, problem });
       return;

@@ -628,7 +628,7 @@ const ProjectView: React.FC<ProjectViewProps> = ({
         {hasAside && (
           <div className="project-view__aside">
             {projectId && <SprintProgressCard key={projectId} projectId={projectId} projectName={displayTitle} />}
-            <Fold key={projectId} open={showMeetingsCard}>
+            <Fold key={`meetings-${projectId}`} open={showMeetingsCard}>
               {meetingsStatus && (
                 <section className="project-view__card" aria-labelledby={meetingsId}>
                   <div className="project-view__card-head">

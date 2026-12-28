@@ -5,7 +5,7 @@ import { Fold } from '@/components/Fold/Fold';
 import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
 
 /** A field's error, said as it appears: Save may bring you here from another tab. */
-const said = (error: string | null) => error && <span role="alert">{error}</span>;
+const said = (error: string | null, time = 0) => error && <span key={time} role="alert">{error}</span>;
 
 const UPLOAD_LABEL = <><Camera size={16} aria-hidden />Upload logo</>;
 const CHANGE_LABEL = <><Camera size={16} aria-hidden />Change logo</>;
@@ -42,6 +42,8 @@ const DetailsTab: React.FC<DetailsTabProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const changeRef = useRef<HTMLButtonElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  /** How many files were refused: each one is said, though the words are the same. */
+  const [refusals, setRefusals] = useState(0);
   const displayLogo = logoPreview ?? logoUrl;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -49,6 +51,7 @@ const DetailsTab: React.FC<DetailsTabProps> = ({
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setFileError('Please upload an image file');
+      setRefusals((n) => n + 1);
       e.target.value = '';
       return;
     }
@@ -64,7 +67,7 @@ const DetailsTab: React.FC<DetailsTabProps> = ({
         <p className="edit-project__section-hint">
           Shown on Browse Projects when set. Leave empty to use the default icon.
         </p>
-        <FieldShell error={said(fileError)}>
+        <FieldShell error={said(fileError, refusals)}>
           {({ describedBy }) => (
             <div className="edit-project__logo-row">
               <div className="edit-project__logo">

@@ -366,6 +366,12 @@ describe('EditProjectModal — the project logo', () => {
     expect(screen.getByRole('button', { name: 'Change logo' })).toHaveAccessibleDescription('Please upload an image file');
     expect(picture()).toHaveAttribute('src', 'https://example.com/old.png');
 
+    // A second one is a new alert, so it is said again.
+    const first = screen.getByRole('alert');
+    fireEvent.change(picker(), { target: { files: [file('more.txt', 'text/plain')] } });
+    expect(first).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Please upload an image file');
+
     fireEvent.change(picker(), { target: { files: [file('logo.png', 'image/png')] } });
     expect(screen.queryByText('Please upload an image file')).not.toBeInTheDocument();
     expect(picture()).toHaveAttribute('src', 'blob:new');

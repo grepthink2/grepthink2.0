@@ -266,6 +266,36 @@ describe('MemberManagerModal — the team and its requests', () => {
       }
     });
 
+    it('keeps the class on screen while the dialog leaves', async () => {
+      const props = { onClose: () => {}, projectId: 'p1', classId: 'c1', project, initialMembers: [ana] };
+      const user = userEvent.setup();
+      const { rerender } = render(<MemberManagerModal isOpen {...props} />);
+      await motion.finish();
+      await user.click(screen.getByRole('tab', { name: /add members/i }));
+      await screen.findByText('kim.ta@ucsc.edu');
+
+      rerender(<MemberManagerModal isOpen={false} {...props} />);
+      expect(screen.getByText('kim.ta@ucsc.edu')).toBeInTheDocument();
+      expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+      await motion.finish();
+      expect(screen.queryByText('kim.ta@ucsc.edu')).toBeNull();
+    });
+
+    it('leaves the focus on another request when one joins the team', async () => {
+      const other: ApiProjectJoinRequest = { ...request, request_id: 'r2', user_id: 'u-cam', email: 'cam.diaz@ucsc.edu' };
+      vi.mocked(api.getProjectJoinRequests).mockResolvedValue({ requests: [request, other] });
+      const { rerenderWith } = renderModal([ana]);
+      await waitFor(() => expect(api.getProjectJoinRequests).toHaveBeenCalled());
+      await motion.finish();
+      const decline = await screen.findByRole('button', { name: 'Decline Cam Diaz' });
+      await motion.finish();
+      decline.focus();
+
+      rerenderWith([ana, ben]);
+      expect(screen.queryByRole('button', { name: 'Accept Ben Okafor' })).toBeNull();
+      expect(decline).toHaveFocus();
+    });
+
     it('folds a removed member out, out of reach while leaving', async () => {
       const { rerenderWith } = renderModal([ana, ben]);
       rerenderWith([ana]);

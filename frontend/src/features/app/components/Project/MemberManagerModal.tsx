@@ -106,11 +106,11 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
   const teamRef = useRef<HTMLDivElement>(null);
   const rosterRef = useRef<HTMLUListElement>(null);
 
-  // Each opening starts with an empty search and no stale error.
+  // Each opening starts with an empty search and no stale error. Closing keeps what is shown while the dialog leaves.
   const [openedWith, setOpenedWith] = useState({ isOpen, projectId, opening: 0 });
   const { opening } = openedWith;
   if (openedWith.isOpen !== isOpen || openedWith.projectId !== projectId) {
-    setOpenedWith({ isOpen, projectId, opening: opening + 1 });
+    setOpenedWith({ isOpen, projectId, opening: isOpen ? opening + 1 : opening });
     if (isOpen) {
       setActionError(null);
       setSearchQuery('');
@@ -126,16 +126,18 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
   // Someone whose request was accepted is in the team as soon as the parent has read it again, and in the
   // same update no longer among the requests: they glide from one list to the other.
   const shownRequests = requests.filter((r) => !r.user_id || !memberIds.has(r.user_id));
-  const [team, setTeam] = useState<{ members: ApiProjectMember[]; joined: string | null; joins: number }>(
-    { members, joined: null, joins: 0 },
+  const [team, setTeam] = useState<{ members: ApiProjectMember[]; joined: string | null; joins: number; lastJoins: number }>(
+    { members, joined: null, joins: 0, lastJoins: 0 },
   );
   if (team.members !== members) {
     const joined = requests.find(
       ({ user_id: id }) => id && memberIds.has(id) && !team.members.some((m) => m.user_id === id),
     )?.user_id ?? null;
-    setTeam({ members, joined, joins: team.joins + (joined ? 1 : 0) });
+    const joins = team.joins + (joined ? 1 : 0);
+    setTeam({ members, joined, joins, lastJoins: joined && shownRequests.length === 0 ? joins : team.lastJoins });
   }
-  // A person who glides neither folds out of the one list nor into the other: both start afresh with this key.
+  // A person who glides neither folds out of the one list nor into the other: both start afresh with this key,
+  // and the requests' section with them only when its last one joined. The other cards keep their focus.
   const joinKey = String(team.joins);
   useReorder(teamRef, {
     order: [...shownRequests.map((r) => r.request_id), '|', ...members.map((m) => m.user_id)].join(' '),
@@ -489,7 +491,7 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
     >
       <TabPanel idBase={tabsId} value="current" active={activeTab === 'current'}>
         <div ref={teamRef}>
-          <Fold key={joinKey} open={shownRequests.length > 0}>
+          <Fold key={team.lastJoins} open={shownRequests.length > 0}>
             <section className="member-manager__section member-manager__section--requests">
               <h3 className="member-manager__section-title">Project Requests</h3>
               <FoldList
@@ -497,6 +499,7 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
                 items={shownRequests}
                 itemKey={(req) => req.request_id}
                 renderItem={requestCard}
+                resetKey={joinKey}
               />
             </section>
           </Fold>
