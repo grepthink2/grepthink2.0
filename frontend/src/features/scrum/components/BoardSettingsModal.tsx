@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FolderGit2, Loader2, Trash2 } from 'lucide-react';
+import { FoldList } from '@components/Fold/Fold';
 import { useStagger } from '@components/hooks/useStagger';
 import { Modal } from '@components/Modal/Modal';
 import { api } from '@/lib/api';
@@ -37,8 +38,8 @@ export default function BoardSettingsModal({
   const [token, setToken] = useState('');
   const [saving, setSaving] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
-  const reposRef = useRef<HTMLUListElement>(null);
-  useStagger(reposRef, repos !== null);
+  const reposRef = useRef<HTMLDivElement>(null);
+  useStagger(reposRef, repos !== null, { items: 'li' });
 
   useEffect(() => {
     let alive = true;
@@ -57,7 +58,10 @@ export default function BoardSettingsModal({
         repo_url: url,
         ...(token.trim() ? { access_token: token.trim() } : {}),
       });
-      setRepos((prev) => [...(prev ?? []).filter((r) => r.id !== repo.id), repo]);
+      // An address saved again only replaces its token: it keeps its place, as the API lists it.
+      setRepos((prev) => (prev?.some((r) => r.id === repo.id)
+        ? prev.map((r) => (r.id === repo.id ? repo : r))
+        : [...(prev ?? []), repo]));
       setRepoUrl('');
       setToken('');
       onNotice('success', 'Repository saved');
@@ -108,32 +112,35 @@ export default function BoardSettingsModal({
           its token.
         </p>
 
-        {repos === null && <p className="board-settings__loading">Loading repositories…</p>}
-        {repos?.length === 0 && <p className="board-settings__empty">No repositories linked yet.</p>}
-
-        {repos && repos.length > 0 && (
-          <ul className="board-settings__repos" ref={reposRef}>
-            {repos.map((r) => (
-              <li key={r.id} className="board-settings__repo">
-                {/* One glyph for both providers, as the design's PR chip does: lucide
-                    1.x dropped brand logos, and the URL beside it names the host. */}
-                <FolderGit2 size={14} aria-hidden="true" />
-                <span className="board-settings__repo-url">{r.repo_url}</span>
-                {r.has_token && <span className="board-settings__token-chip">Token set</span>}
-                {canWrite && (
-                  <button
-                    type="button"
-                    className="board-settings__repo-remove"
-                    aria-label={`Remove ${r.repo_url}`}
-                    onClick={() => removeRepo(r)}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+        <div ref={reposRef}>
+          {repos === null ? <p className="board-settings__loading">Loading repositories…</p> : (
+            <FoldList
+              className="board-settings__repos"
+              items={repos}
+              itemKey={(r) => r.id}
+              empty={<p className="board-settings__empty">No repositories linked yet.</p>}
+              renderItem={(r) => (
+                <div className="board-settings__repo">
+                  {/* One glyph for both providers, as the design's PR chip does: lucide
+                      1.x dropped brand logos, and the URL beside it names the host. */}
+                  <FolderGit2 size={14} aria-hidden="true" />
+                  <span className="board-settings__repo-url">{r.repo_url}</span>
+                  {r.has_token && <span className="board-settings__token-chip">Token set</span>}
+                  {canWrite && (
+                    <button
+                      type="button"
+                      className="board-settings__repo-remove"
+                      aria-label={`Remove ${r.repo_url}`}
+                      onClick={() => removeRepo(r)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+              )}
+            />
+          )}
+        </div>
 
         {canWrite && (
           <div className="board-settings__add">
