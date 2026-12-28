@@ -167,6 +167,14 @@ export const NAMES_ALLOWLIST = [
       'design/assets/slug.svg.',
   },
   {
+    path: 'src/components/Scene',
+    reason: 'Scene was added to the kit after the design manifest was frozen, so no export there names it.',
+  },
+  {
+    path: 'src/components/Spotlight',
+    reason: 'Spotlight was added to the kit after the design manifest was frozen, so no export there names it.',
+  },
+  {
     path: 'src/components/PieChart',
     reason: "The design has the pie only inside its PieChartCard, so no export there names the kit's own.",
   },
