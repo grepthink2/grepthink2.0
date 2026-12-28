@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Badge } from '@components/Badge/Badge';
 import { Button } from '@components/Button/Button';
 import { Drawer } from '@components/Drawer/Drawer';
 import { EmptyState } from '@components/EmptyState/EmptyState';
+import { FoldList } from '@components/Fold/Fold';
 import { Select } from '@components/Select/Select';
 import { Skeleton } from '@components/Skeleton/Skeleton';
+import { useStagger } from '@components/hooks/useStagger';
 import { api } from '@/lib/api';
 import type { ApiDocumentBody, ApiDocumentKind, ApiDocumentRevisionEntry } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
@@ -29,9 +31,8 @@ interface RevisionsDrawerProps {
 /** A revision's body as the drawer has it: read, no longer kept (pruned), or not readable now. */
 type Fetched = { body: ApiDocumentBody } | 'gone' | 'error';
 
-/** The pair to compare: the one asked for, else the newest two the list holds. */
-function defaultPair(revisions: ApiDocumentRevisionEntry[], asked: { older: number; newer: number } | null) {
-  if (asked) return asked;
+/** The pair compared when none is asked for: the newest two the list holds. */
+function defaultPair(revisions: ApiDocumentRevisionEntry[]) {
   if (revisions.length < 2) return null;
   return { older: revisions[1].number, newer: revisions[0].number };
 }
@@ -40,10 +41,13 @@ function defaultPair(revisions: ApiDocumentRevisionEntry[], asked: { older: numb
  * A document's revisions in a side sheet: each with its number, who saved it and when, its source and
  * a mark on every hand-in; then what changed between two of them, the newest and the one before by
  * default, any two by choice (each row's "Changes" picks it and the one before). A revision pruned
- * since says it is no longer kept. Esc and the scrim close it (the kit Drawer's dialog rules).
+ * since says it is no longer kept. After a save the list stays while it is read again, and the new
+ * revision folds in; the default pair waits for it. Esc and the scrim close it (the kit Drawer's dialog rules).
  */
 export default function RevisionsDrawer({ open, onClose, documentId, kind, compare, head, storyName }: RevisionsDrawerProps) {
-  const [list, setList] = useState<{ key: string; revisions: ApiDocumentRevisionEntry[] | null } | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const listLabelId = useId();
+  const [list, setList] = useState<{ documentId: string; key: string; revisions: ApiDocumentRevisionEntry[] | null } | null>(null);
   const [picked, setPicked] = useState<{ older: number; newer: number } | null>(null);
   const [bodies, setBodies] = useState<Map<number, Fetched>>(() => new Map());
   const listKey = `${documentId}:${head}`;
@@ -68,15 +72,18 @@ export default function RevisionsDrawer({ open, onClose, documentId, kind, compa
     api
       .getDocumentRevisions(documentId)
       .then(({ revisions }) => {
-        if (seq === listSeq.current) setList({ key: listKey, revisions });
+        if (seq === listSeq.current) setList({ documentId, key: listKey, revisions });
       })
       .catch(() => {
-        if (seq === listSeq.current) setList({ key: listKey, revisions: null });
+        if (seq === listSeq.current) setList({ documentId, key: listKey, revisions: null });
       });
   }, [open, documentId, listKey]);
 
-  const revisions = list?.key === listKey ? list.revisions : undefined;
-  const pair = picked ?? (revisions ? defaultPair(revisions, null) : null);
+  const revisions = list?.documentId === documentId ? list.revisions : undefined;
+  /** The list on show has the document's head: it is not the one from before a save. */
+  const current = list?.key === listKey;
+  useStagger(listRef, open && Boolean(revisions), { items: 'li', arrivalKey: list?.documentId });
+  const pair = picked ?? (revisions && current ? defaultPair(revisions) : null);
   const [from, to] = pair ? [Math.min(pair.older, pair.newer), Math.max(pair.older, pair.newer)] : [null, null];
 
   // The two bodies compared, each read once.
@@ -107,7 +114,9 @@ export default function RevisionsDrawer({ open, onClose, documentId, kind, compa
     [kind, older, newer],
   );
 
-  const options = (revisions ?? []).map((r) => ({ value: String(r.number), label: `Revision ${r.number}` }));
+  // With the pair compared, which a list still being read again may not have.
+  const numbers = new Set([...(pair ? [pair.older, pair.newer] : []), ...(revisions ?? []).map((r) => r.number)]);
+  const options = [...numbers].sort((a, b) => b - a).map((n) => ({ value: String(n), label: `Revision ${n}` }));
   const choose = (side: 'older' | 'newer', value: string) => {
     const n = Number(value);
     const base = pair ?? { older: n, newer: n };
@@ -115,7 +124,7 @@ export default function RevisionsDrawer({ open, onClose, documentId, kind, compa
   };
 
   let comparison: ReactNode = null;
-  if (revisions && revisions.length < 2) {
+  if (revisions && current && revisions.length < 2) {
     comparison = <p className="document-revisions__note">There is only one revision so far.</p>;
   } else if (from !== null && to !== null) {
     const gone = [from, to].filter((n) => bodies.get(n) === 'gone');
@@ -143,6 +152,8 @@ export default function RevisionsDrawer({ open, onClose, documentId, kind, compa
         )}
       </>
     );
+  } else if (!current) {
+    comparison = <div aria-busy="true"><Skeleton height={14} width="80%" /><Skeleton height={14} width="60%" /></div>;
   }
 
   return (
@@ -155,32 +166,43 @@ export default function RevisionsDrawer({ open, onClose, documentId, kind, compa
         <EmptyState variant="error" title="Couldn’t load the revisions." titleAs="p" />
       ) : (
         <>
-          <ol className="document-revisions" aria-label="Revisions, newest first">
-            {revisions.map((r, i) => (
-              <li key={r.number} className="document-revisions__item">
-                <span className="document-revisions__number">Revision {r.number}</span>{' '}
-                <span className="document-revisions__who">
-                  {r.saved_by_name ? <PersonName id={r.saved_by} name={r.saved_by_name} /> : 'Someone'} ·{' '}
-                  {formatWhen(r.saved_at)}
-                </span>{' '}
-                <span className="document-revisions__badges">
-                  <Badge size="sm" status={SOURCE_BADGE[r.source]} />
-                  {r.finalized && <Badge size="sm" status="revision.handed_in" />}
-                </span>
-                {i < revisions.length - 1 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="document-revisions__compare"
-                    pressed={to === r.number && from === revisions[i + 1].number}
-                    onClick={() => setPicked({ older: revisions[i + 1].number, newer: r.number })}
-                  >
-                    Changes{' '}<span className="gt-visually-hidden">{`in revision ${r.number}`}</span>
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ol>
+          <span id={listLabelId} hidden>Revisions, newest first</span>
+          <div ref={listRef}>
+            <FoldList
+              as="ol"
+              className="document-revisions"
+              aria-labelledby={listLabelId}
+              items={revisions}
+              itemKey={(r) => String(r.number)}
+              renderItem={(r) => {
+                const before = revisions[revisions.indexOf(r) + 1];
+                return (
+                  <div className="document-revisions__item">
+                    <span className="document-revisions__number">Revision {r.number}</span>{' '}
+                    <span className="document-revisions__who">
+                      {r.saved_by_name ? <PersonName id={r.saved_by} name={r.saved_by_name} /> : 'Someone'} ·{' '}
+                      {formatWhen(r.saved_at)}
+                    </span>{' '}
+                    <span className="document-revisions__badges">
+                      <Badge size="sm" status={SOURCE_BADGE[r.source]} />
+                      {r.finalized && <Badge size="sm" status="revision.handed_in" />}
+                    </span>
+                    {before && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="document-revisions__compare"
+                        pressed={to === r.number && from === before.number}
+                        onClick={() => setPicked({ older: before.number, newer: r.number })}
+                      >
+                        Changes{' '}<span className="gt-visually-hidden">{`in revision ${r.number}`}</span>
+                      </Button>
+                    )}
+                  </div>
+                );
+              }}
+            />
+          </div>
           <section className="document-revisions__comparison" aria-label="Comparison">{comparison}</section>
         </>
       )}

@@ -6,7 +6,9 @@ import { Button } from '@components/Button/Button';
 import { IconButton } from '@components/IconButton/IconButton';
 import { Menu, MenuItem } from '@components/Menu/Menu';
 import { Popover } from '@components/Popover/Popover';
+import { SwapLabel } from '@components/SwapLabel/SwapLabel';
 import type { ApiProjectDocument } from '@/lib/api';
+import { Fade } from '@features/app/components/TAManagement/Fade';
 import { sprintDates } from '@features/scrum/utils/sprints';
 import { formatDate, formatWhen } from '../utils/dates';
 import { documentState, STATE_BADGE } from '../utils/documentStatus';
@@ -132,7 +134,7 @@ export default function DocumentShell({
     <header className="document-page__head">
       <div className="document-page__title-row">
         <h1 className="document-page__title">{info.title}</h1>
-        <Badge status={STATE_BADGE[state]} />
+        <SwapLabel name={state}><Badge status={STATE_BADGE[state]} /></SwapLabel>
       </div>
       {info.sprint && <p className="document-page__meta">{info.sprint.name} · {sprintDates(info.sprint)}</p>}
       <p className="document-page__meta">
@@ -151,7 +153,7 @@ export default function DocumentShell({
             <Button size="sm" onClick={onSave} disabled={!dirty} loading={saving} loadingLabel="Saving…">Save</Button>
             {/* In place from the start, so a screen reader hears the change from saved to not. */}
             <span className="document-page__save-state" aria-live="polite">
-              {dirty ? 'Unsaved changes' : 'All changes saved'}
+              <SwapLabel name={dirty ? 'unsaved' : 'saved'}>{dirty ? 'Unsaved changes' : 'All changes saved'}</SwapLabel>
             </span>
           </span>
         )}
@@ -168,7 +170,9 @@ export default function DocumentShell({
             >
               {info.status === 'final' ? 'Finalize again' : 'Finalize'}
             </Button>
-            {finalizeHold !== null && <span className="document-page__hold" id={holdId}>{finalizeHold}</span>}
+            <Fade open={finalizeHold !== null}>
+              <span className="document-page__hold" id={holdId}>{finalizeHold}</span>
+            </Fade>
           </span>
         )}
         <span className="document-page__tools">

@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
 import { Button } from '@components/Button/Button';
+import { FoldList } from '@components/Fold/Fold';
 import { IconButton } from '@components/IconButton/IconButton';
+import { settled } from '@components/hooks/motion';
+import { useReorder } from '@components/hooks/useReorder';
 
 /** What a row or the foot hands focus to: its first link, button or field. */
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)';
@@ -41,18 +44,25 @@ interface EditableListProps<T> {
  * (keyboard-reachable; there is no drag), and Add in the foot. Focus follows a moved row, goes to the
  * row that took a removed one's place (else to the foot), and into a new row. A polite live region
  * says where a row went and what was removed. At `max` Add is off and its hint says so. Read only,
- * the rows show without controls.
+ * the rows show without controls. A row folds in and out, one on its way out inert, and a moved one
+ * glides past its neighbour.
  */
 export default function EditableList<T>({
   label, items, itemKey, itemName, renderItem, editable, onChange, max, newItem, addLabel = 'Add', addControl,
   emptyText, limitText,
 }: EditableListProps<T>) {
-  const listRef = useRef<HTMLOListElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<FocusTarget | null>(null);
   const [said, setSaid] = useState('');
+  /** The row last moved here, and the order that move made: any other order is not that move's. */
+  const [moved, setMoved] = useState<{ key: string; order: string } | null>(null);
   const hintId = useId();
+  const labelId = useId();
   const atLimit = items.length >= max;
+  const orderOf = (list: T[]) => list.map(itemKey).join(' ');
+  const order = orderOf(items);
+  useReorder(rootRef, { order, moved: moved?.order === order ? moved.key : null });
 
   // After every draw: hand focus to where the last change asked for it, if anywhere.
   useEffect(() => {
@@ -63,19 +73,26 @@ export default function EditableList<T>({
       footRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
       return;
     }
-    const row = [...(listRef.current?.children ?? [])]
-      .find((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.itemKey === target.key);
+    const row = [...(rootRef.current?.querySelectorAll<HTMLElement>('[data-item-key]') ?? [])]
+      .find((el) => el.dataset.itemKey === target.key);
     if (!row) return;
     if (target.part === 'first') {
-      row.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+      // A row still unfolding has no height to scroll to: its Fold brings the field into view after.
+      row.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: row.closest('[data-folding]') !== null });
       return;
     }
     const moves = [...row.querySelectorAll<HTMLButtonElement>('button[data-move]')];
-    (moves.find((b) => b.dataset.move === target.part && !b.disabled) ?? moves.find((b) => !b.disabled))?.focus();
+    const button = moves.find((b) => b.dataset.move === target.part && !b.disabled) ?? moves.find((b) => !b.disabled);
+    // The row is drawn where it was until it has glided, so the page follows it once it rests.
+    button?.focus({ preventScroll: true });
+    void settled(row).then(() => {
+      if (button && document.activeElement === button) button.scrollIntoView?.({ block: 'nearest' });
+    });
   });
 
-  const change = (next: T[], focus: FocusTarget, announcement = '') => {
+  const change = (next: T[], focus: FocusTarget, announcement = '', movedKey: string | null = null) => {
     pendingFocus.current = focus;
+    setMoved(movedKey === null ? null : { key: movedKey, order: orderOf(next) });
     // A second "known problem 1 removed" must differ from the first, or a screen reader stays quiet.
     setSaid((before) => (announcement && announcement === before ? `${announcement}${NBSP}` : announcement));
     onChange?.(next);
@@ -85,7 +102,8 @@ export default function EditableList<T>({
     if (to < 0 || to >= items.length) return;
     const next = [...items];
     [next[i], next[to]] = [next[to], next[i]];
-    change(next, { key: itemKey(items[i]), part }, `${itemName(items[i], to)} moved to ${to + 1} of ${items.length}`);
+    const key = itemKey(items[i]);
+    change(next, { key, part }, `${itemName(items[i], to)} moved to ${to + 1} of ${items.length}`, key);
   };
   const remove = (i: number) => {
     const next = items.filter((_, j) => j !== i);
@@ -99,15 +117,22 @@ export default function EditableList<T>({
   };
 
   return (
-    <div className="document-list">
-      {items.length === 0 ? (
-        <p className="document-list__empty">{emptyText}</p>
-      ) : (
-        <ol className="document-list__items" ref={listRef} aria-label={label}>
-          {items.map((item, i) => {
-            const name = itemName(item, i);
-            return (
-              <li key={itemKey(item)} className="document-list__item" data-item-key={itemKey(item)}>
+    <div className={editable ? 'document-list' : 'document-list document-list--read'} ref={rootRef}>
+      <span id={labelId} hidden>{label}</span>
+      <FoldList
+        as="ol"
+        className="document-list__items"
+        aria-labelledby={labelId}
+        items={items}
+        itemKey={itemKey}
+        empty={<p className="document-list__empty">{emptyText}</p>}
+        renderItem={(item) => {
+          const i = items.indexOf(item);
+          const name = itemName(item, i);
+          const key = itemKey(item);
+          return (
+            <div className="document-list__row">
+              <div className="document-list__item" data-item-key={key} data-reorder-id={key}>
                 <div className="document-list__body">{renderItem(item, i)}</div>
                 {editable && (
                   <span className="document-list__controls">
@@ -136,11 +161,11 @@ export default function EditableList<T>({
                     </IconButton>
                   </span>
                 )}
-              </li>
-            );
-          })}
-        </ol>
-      )}
+              </div>
+            </div>
+          );
+        }}
+      />
       {editable && (
         <div className="document-list__foot" ref={footRef}>
           {newItem && (
