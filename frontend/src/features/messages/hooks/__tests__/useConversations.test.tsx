@@ -124,4 +124,22 @@ describe('the inbox', () => {
     act(() => result.current.optimisticMarkRead('c2'));
     expect(result.current.conversations).toEqual([first, { ...second, unread_count: 0 }]);
   });
+
+  it('takes a deleted conversation out at once', async () => {
+    const { result } = await openLoaded();
+    act(() => result.current.dropConversation('c1'));
+    expect(result.current.conversations).toEqual([second]);
+  });
+
+  it('tells a load of the whole inbox from a refetch for one conversation', async () => {
+    const { result } = await openLoaded();
+    const loaded = result.current.loadCount;
+    getConversations.mockResolvedValue(answer(first, second));
+    await act(() => result.current.refetch());
+    await act(async () => insertMessage(row('c3')));
+    expect(getConversations).toHaveBeenCalledTimes(3);
+    expect(result.current.loadCount).toBe(loaded);
+    await act(async () => setStatus('inbox:me', 'SUBSCRIBED'));
+    expect(result.current.loadCount).toBe(loaded + 1);
+  });
 });

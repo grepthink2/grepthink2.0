@@ -1,9 +1,10 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { EllipsisVertical as EllipsisVerticalIcon } from 'lucide-react';
 import type { ConfirmDialogProps } from '@/components/ConfirmDialog/ConfirmDialog';
 import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
 import { Menu, MenuItem, MenuSeparator } from '@/components/Menu/Menu';
 import { Popover } from '@/components/Popover/Popover';
+import { usePresence } from '@/components/hooks/usePresence';
 import { api } from '@/lib/api';
 import { lazyModal } from '@/lib/lazyModal';
 import { useConversations } from '../hooks/useConversations';
@@ -27,7 +28,8 @@ interface Props {
 
 /**
  * Vertical-dots button opening the kit Menu with "Mark as read" and "Delete". Delete asks first in
- * a ConfirmDialog, which shows a failed delete in place. Hover/focus reveal is handled by the
+ * a ConfirmDialog, which shows a failed delete in place; once deleted, the dialog leaves first, and then the
+ * conversation, so its going is seen and not covered. Hover/focus reveal is handled by the
  * parent's CSS when `alwaysVisible` is false.
  *
  * The menu sits inside a conversation row that opens on a click, Enter or Space. Clicks, and those
@@ -44,7 +46,7 @@ export const ConversationMenu: React.FC<Props> = ({
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const { refetch, optimisticMarkRead } = useConversations();
+  const { refetch, optimisticMarkRead, dropConversation } = useConversations();
 
   // Esc, a click outside and a chosen row all close the menu here. Focus on a row would go down
   // with it, so it goes back to the trigger first, which is also what the dialog returns it to.
@@ -67,11 +69,40 @@ export const ConversationMenu: React.FC<Props> = ({
     await refetch();
   };
 
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const { mounted: asking } = usePresence(confirming, sheetRef);
+  /** Deleted on the server, and still in the inbox until the dialog has left. */
+  const deleted = useRef(false);
+  const gone = useRef(false);
+  const finishDelete = (here: boolean) => {
+    if (!deleted.current) return;
+    deleted.current = false;
+    // Together, or the page would say for a moment that the conversation it still has open is not found: the router
+    // moves in a transition.
+    startTransition(() => {
+      if (here) onDeleted?.();
+      dropConversation(conversationId);
+    });
+    void refetch();
+  };
+  const finish = useEffectEvent(finishDelete);
+  useLayoutEffect(() => {
+    if (!asking) finish(true);
+  }, [asking]);
+  // Closed meanwhile (another page): the inbox still has to lose it, and nobody is to be taken anywhere.
+  useLayoutEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      finish(false);
+    };
+  }, []);
+
   const handleDelete = async () => {
     await api.deleteConversation(conversationId);
-    await refetch();
-    setConfirming(false);
-    onDeleted?.();
+    deleted.current = true;
+    if (gone.current) finishDelete(false);
+    else setConfirming(false);
   };
 
   return (
@@ -123,6 +154,7 @@ export const ConversationMenu: React.FC<Props> = ({
       {/* Dialog code that fails to load (a tab left open across a deploy) leaves the inbox as it was. */}
       <ErrorBoundary fallback={null}>
         <ConfirmDialog
+          ref={sheetRef}
           open={confirming}
           destructive
           title="Delete this conversation?"

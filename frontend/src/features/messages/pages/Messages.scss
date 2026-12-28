@@ -1,21 +1,5 @@
 @use '@styles/index.scss' as *;
 
-/* The inbox list's unread count (the widget's, in components/MessageWidget.scss, matches it). */
-%unread-pill {
-  background: var(--gt-primary);
-  color: var(--gt-on-primary);
-  font-size: 0.7rem;
-  font-weight: 700;
-  line-height: 1;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 9px; /* fully rounded pill — reads as a circle for single digits */
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 /* A line or a control that comes and goes (components/Fade.tsx). */
 .messages-fade--in { @include gt-fade; }
 .messages-fade--out { @include gt-fade-leave; }
@@ -133,6 +117,23 @@
     padding: $spacing-md $spacing-lg;
     border-bottom: 1px solid var(--gt-border);
     flex-shrink: 0;
+    position: relative;
+  }
+
+  /* The title and the search box crossfade in one cell. */
+  &__heading {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+
+    > * { grid-area: 1 / 1; }
+  }
+
+  /* Leaving, the pencil takes no room: the search button is at once where it stands. */
+  &__new.messages-fade--out {
+    position: absolute;
+    right: $spacing-lg;
   }
 
   &__title {
@@ -164,29 +165,6 @@
     }
   }
 
-  &__search-input {
-    flex: 1;
-    min-width: 0;
-    border: 1px solid var(--gt-border);
-    border-radius: $border-radius-lg;
-    padding: $spacing-xs $spacing-md;
-    font-family: inherit;
-    font-size: 0.9rem;
-    color: var(--gt-text-primary);
-    background: var(--gt-surface);
-    @include gt-transition(border-color, box-shadow);
-
-    &::placeholder {
-      color: var(--gt-text-tertiary);
-    }
-
-    &:focus {
-      outline: none;
-      border-color: var(--gt-accent);
-      box-shadow: var(--gt-focus-ring-tight);
-    }
-  }
-
   &__empty {
     padding: $spacing-xl $spacing-md;
     color: var(--gt-text-tertiary);
@@ -198,6 +176,13 @@
      header above it. Compound, so it outranks the kit's own padding whatever the load order. */
   .messages-list__error {
     padding: $spacing-md $spacing-lg;
+  }
+
+  &__rows {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
   }
 
   &__items {
@@ -226,7 +211,9 @@
       background: var(--gt-fill-hover);
     }
 
-    /* Reveal the three-dot menu only on hover/focus (keyboard accessible). */
+    /* Reveal the three-dot menu only on hover/focus (keyboard accessible), and while its menu is there: it may
+       still be leaving when the focus has gone. */
+    .conversation-menu:has(.gt-popover) .conversation-menu__trigger,
     &:hover .conversation-menu:not(.conversation-menu--always-visible) .conversation-menu__trigger,
     &:focus-within .conversation-menu:not(.conversation-menu--always-visible) .conversation-menu__trigger {
       opacity: 1;
@@ -238,11 +225,9 @@
       padding-left: calc(#{$spacing-lg} - 3px);
     }
 
-    /* Unread rows get a heavier name + a darker, heavier preview line. Keyed
-       off the unread pill's presence (rather than a --unread row modifier,
-       which ConversationList doesn't emit) since it's only rendered when
-       unread_count > 0. */
-    &:has(.messages-list__unread) {
+    /* Unread rows get a heavier name + a darker, heavier preview line, until they are read: the count
+       is still fading then. */
+    &--unread {
       .messages-list__name {
         font-weight: var(--gt-weight-bold);
       }
@@ -294,11 +279,6 @@
     white-space: nowrap;
     flex: 1;
     min-width: 0;
-  }
-
-  &__unread {
-    @extend %unread-pill;
-    flex-shrink: 0;
   }
 }
 
@@ -696,7 +676,7 @@
 }
 
 /* ---------- Floating message widget: the open popover ----------
-   Loaded with MessageWidgetPanel. The frame, the collapsed tab and the unread count are in
+   Loaded with MessageWidgetPanel. The frame and the collapsed tab are in
    components/MessageWidget.scss, which loads with the shell. */
 
 .message-widget {
@@ -709,6 +689,11 @@
     border-radius: var(--gt-radius-md) var(--gt-radius-md) 0 0;
     box-shadow: var(--gt-shadow-card);
     overflow: hidden;
+    outline: none; // it takes focus as it opens, for the keys that follow
+
+    /* From the bottom edge of the window it sits on, and back down past it. Opened with the page, it is just there. */
+    &.message-widget--arriving { @include gt-settle(0, 1); }
+    &.message-widget--leaving { @include gt-settle-leave; }
 
     .messages-composer {
       background: var(--gt-surface-raised);
@@ -778,8 +763,6 @@
 /* ---------- New-conversation classmate search ---------- */
 
 .new-conv-search {
-  position: relative;
-
   &__trigger {
     display: inline-flex;
     align-items: center;
@@ -802,23 +785,9 @@
     }
   }
 
+  /* The kit's Popover. Its results scroll up to its edge, inside its corners. */
   &__panel {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
     width: 300px;
-    background: var(--gt-surface-raised);
-    border: 1px solid var(--gt-border);
-    border-radius: $border-radius-lg;
-    // Same offset:blur ratio as --gt-shadow-pop (0 4px 12px .15) but scaled
-    // 2x for this wider scrollable flyout (300px, search input + result
-    // list) — shrinking it to the token would flatten a panel meant to read
-    // as more elevated than the three-dot dropdown menu above; kept as a
-    // bespoke shadow rather than force a near-miss.
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-    z-index: 200;
-    display: flex;
-    flex-direction: column;
     overflow: hidden;
   }
 

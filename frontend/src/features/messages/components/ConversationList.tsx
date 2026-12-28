@@ -4,7 +4,13 @@ import type { ApiConversationSummary } from '@/lib/api';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { AVATAR_PX, type AvatarSize } from '@/components/Avatar/avatarHelpers';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
+import { FoldList } from '@/components/Fold/Fold';
+import { SearchField } from '@/components/SearchField/SearchField';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
+import { UnreadBadge } from '@/components/UnreadBadge/UnreadBadge';
+import { useReorder } from '@/components/hooks/useReorder';
+import { useStagger } from '@/components/hooks/useStagger';
 import { useAuth } from '@/lib/auth';
 import { useNow } from '@/lib/useNow';
 import { useConversations } from '../hooks/useConversations';
@@ -12,6 +18,7 @@ import { conversationAvatarName, conversationTitle, conversationBadge } from '..
 import { formatRelativeTime } from '../utils/relativeTime';
 import { MessagePlainText } from './MessageMarkdown';
 import { ConversationMenu } from './ConversationMenu';
+import { Fade } from './Fade';
 import { NewConversationSearch } from './NewConversationSearch';
 
 interface Props {
@@ -32,7 +39,10 @@ interface Props {
 /** Inbox list with header bar, avatar, name+preview, time, unread badge,
  *  and per-row three-dot menu. Used both on the Messages page and inside
  *  the floating widget. The rows come by props; a failed load and its retry
- *  come from the inbox provider. */
+ *  come from the inbox provider.
+ *
+ *  The rows arrive in turn after the skeleton. A new conversation folds in, a deleted one folds away, and one with a
+ *  new message glides to the top; a search and a reload of the inbox change them at once. */
 export const ConversationList: React.FC<Props> = ({
   conversations,
   loading,
@@ -42,12 +52,11 @@ export const ConversationList: React.FC<Props> = ({
   showHeader = true,
 }) => {
   const { user } = useAuth();
-  const { error, refetch } = useConversations();
+  const { error, refetch, loadCount } = useConversations();
   // Ticks, so "Just now" and "5 Min" move on without a reload.
   const now = useNow();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const filtered = searchQuery
     ? conversations.filter(c =>
@@ -55,174 +64,163 @@ export const ConversationList: React.FC<Props> = ({
       )
     : conversations;
 
-  const renderHeader = () =>
-    showHeader && (
-      <div className="messages-list__header">
-        {searchOpen ? (
-          <input
-            ref={searchInputRef}
-            className="messages-list__search-input"
-            type="text"
-            placeholder="Search conversations..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Escape') {
-                setSearchQuery('');
-                setSearchOpen(false);
-              }
-            }}
-            autoFocus
-          />
-        ) : (
-          <span className="messages-list__title">All Messages</span>
-        )}
-        <button
-          type="button"
-          className="messages-list__search"
-          aria-label={searchOpen ? 'Close search' : 'Search conversations'}
-          onClick={() => {
-            if (searchOpen) {
-              setSearchQuery('');
-              setSearchOpen(false);
-            } else {
-              setSearchOpen(true);
-            }
-          }}
-        >
-          {searchOpen ? (
-            <XIcon size={18} aria-hidden="true" />
-          ) : (
-            <SearchIcon size={18} aria-hidden="true" />
-          )}
-        </button>
-        {!searchOpen && <NewConversationSearch />}
-      </div>
-    );
+  const closeSearch = () => {
+    setSearchQuery('');
+    setSearchOpen(false);
+  };
 
-  if (loading && conversations.length === 0) {
-    return (
-      <div className="messages-list">
-        {renderHeader()}
-        <ul className="messages-list__items" aria-busy="true">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <li key={i} className="messages-list__item" style={{ cursor: 'default' }}>
-              <Skeleton circle height={AVATAR_PX[avatarSize]} />
-              <div className="messages-list__body">
-                <div className="messages-list__row">
-                  <Skeleton width="40%" height={13} />
-                  <Skeleton width={32} height={11} />
-                </div>
-                <div className="messages-list__row">
-                  <Skeleton width="70%" height={12} />
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
+  const waiting = loading && conversations.length === 0;
+  const failed = !waiting && conversations.length === 0 && error !== null;
+  const rowsRef = useRef<HTMLDivElement>(null);
+  // Rows that are already loaded on the first render do not arrive, so this plays only after the skeleton.
+  useStagger(rowsRef, !waiting && !failed, { items: '.messages-list__item' });
+  // Another search, or the whole inbox loaded again: the rows are there at once.
+  const swapKey = `${loadCount}:${searchQuery}`;
+  useReorder(rowsRef, { order: filtered.map((c) => c.id).join('|'), resetKey: swapKey });
+
+  const renderRow = (c: ApiConversationSummary) => {
+    const isActive = c.id === activeId;
+    const isChannel = c.type !== 'dm';
+    const name = conversationTitle(c);
+    const mine = c.last_message?.sender_id === user?.id;
+    const badge = conversationBadge(c.type);
+    const chip = badge && (
+      <span className={`gt-convo__chip gt-convo__chip--${c.type}`}>{badge}</span>
     );
-  }
-  if (conversations.length === 0 && error) {
+    // A team's TA and instructor channels show their label where the preview would
+    // be, so a long label never squeezes the team name on the first row.
+    const chipInPreview = c.type === 'team_ta' || c.type === 'team_instructor';
+    const time = formatRelativeTime(c.last_message_at, now);
+    const unread = c.unread_count;
     return (
-      <div className="messages-list">
-        {renderHeader()}
-        <EmptyState
-          className="messages-list__error"
-          variant="error"
-          title="Couldn't load your conversations"
-          description="Check your connection and try again."
-          titleAs="p"
-          onRetry={() => { void refetch(); }}
+      <div
+        data-reorder-id={c.id}
+        className={[
+          'messages-list__item',
+          isActive ? 'messages-list__item--active' : '',
+          unread > 0 ? 'messages-list__item--unread' : '',
+        ].filter(Boolean).join(' ')}
+        onClick={() => onSelect?.(c.id)}
+        tabIndex={0}
+        role="button"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect?.(c.id);
+          }
+        }}
+      >
+        <Avatar
+          name={conversationAvatarName(c)}
+          src={isChannel ? undefined : c.other_user?.image_url ?? undefined}
+          size={avatarSize}
+          decorative
         />
-      </div>
-    );
-  }
-  if (conversations.length === 0) {
-    return (
-      <div className="messages-list">
-        {renderHeader()}
-        <div className="messages-list__empty">
-          No conversations yet. Visit a project page and click Message to start one.
+        <div className="messages-list__body">
+          <div className="messages-list__row">
+            <span className="messages-list__name">{name}</span>
+            {!chipInPreview && chip}
+            <span className="messages-list__time">{time}</span>
+          </div>
+          <div className="messages-list__row">
+            {chipInPreview ? (
+              chip
+            ) : (
+              <span className="messages-list__preview">
+                {c.last_message && (
+                  <>
+                    {mine && 'You: '}
+                    <MessagePlainText body={c.last_message.body} />
+                  </>
+                )}
+              </span>
+            )}
+            <UnreadBadge count={unread} />
+          </div>
         </div>
+        <ConversationMenu conversationId={c.id} unread_count={c.unread_count} />
       </div>
     );
-  }
+  };
 
   return (
     <div className="messages-list">
-      {renderHeader()}
-      {filtered.length === 0 && searchQuery ? (
-        <div className="messages-list__empty">No results for "{searchQuery}"</div>
-      ) : (
-      <ul className="messages-list__items">
-        {filtered.map(c => {
-          const isActive = c.id === activeId;
-          const isChannel = c.type !== 'dm';
-          const name = conversationTitle(c);
-          const mine = c.last_message?.sender_id === user?.id;
-          const badge = conversationBadge(c.type);
-          const chip = badge && (
-            <span className={`gt-convo__chip gt-convo__chip--${c.type}`}>{badge}</span>
-          );
-          // A team's TA and instructor channels show their label where the preview would
-          // be, so a long label never squeezes the team name on the first row.
-          const chipInPreview = c.type === 'team_ta' || c.type === 'team_instructor';
-          const time = formatRelativeTime(c.last_message_at, now);
-          const unread = c.unread_count;
-          const unreadLabel = unread > 99 ? '99+' : String(unread);
-          return (
-            <li
-              key={c.id}
-              className={`messages-list__item ${isActive ? 'messages-list__item--active' : ''}`}
-              onClick={() => onSelect?.(c.id)}
-              tabIndex={0}
-              role="button"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelect?.(c.id);
-                }
-              }}
-            >
-              <Avatar
-                name={conversationAvatarName(c)}
-                src={isChannel ? undefined : c.other_user?.image_url ?? undefined}
-                size={avatarSize}
-                decorative
+      {showHeader && (
+        <div className="messages-list__header">
+          <div className="messages-list__heading">
+            <Fade open={!searchOpen} className="messages-list__title">All Messages</Fade>
+            <Fade open={searchOpen} className="messages-list__search-field">
+              <SearchField
+                compact
+                fullWidth
+                label="Search conversations"
+                placeholder="Search conversations..."
+                value={searchQuery}
+                onChange={setSearchQuery}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') closeSearch();
+                }}
+                autoFocus
               />
-              <div className="messages-list__body">
-                <div className="messages-list__row">
-                  <span className="messages-list__name">{name}</span>
-                  {!chipInPreview && chip}
-                  <span className="messages-list__time">{time}</span>
-                </div>
-                <div className="messages-list__row">
-                  {chipInPreview ? (
-                    chip
-                  ) : (
-                    <span className="messages-list__preview">
-                      {c.last_message && (
-                        <>
-                          {mine && 'You: '}
-                          <MessagePlainText body={c.last_message.body} />
-                        </>
-                      )}
-                    </span>
-                  )}
-                  {unread > 0 && (
-                    <span className="messages-list__unread" aria-label={`${unread} unread`}>
-                      {unreadLabel}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <ConversationMenu conversationId={c.id} unread_count={c.unread_count} />
-            </li>
-          );
-        })}
-      </ul>
+            </Fade>
+          </div>
+          <button
+            type="button"
+            className="messages-list__search"
+            aria-label={searchOpen ? 'Close search' : 'Search conversations'}
+            onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+          >
+            <SwapLabel name={searchOpen ? 'close' : 'search'}>
+              {searchOpen ? <XIcon size={18} aria-hidden="true" /> : <SearchIcon size={18} aria-hidden="true" />}
+            </SwapLabel>
+          </button>
+          <Fade open={!searchOpen} className="messages-list__new"><NewConversationSearch /></Fade>
+        </div>
       )}
+      <div ref={rowsRef} className="messages-list__rows">
+        {waiting ? (
+          <ul className="messages-list__items" aria-busy="true">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <li key={i} className="messages-list__item" style={{ cursor: 'default' }}>
+                <Skeleton circle height={AVATAR_PX[avatarSize]} />
+                <div className="messages-list__body">
+                  <div className="messages-list__row">
+                    <Skeleton width="40%" height={13} />
+                    <Skeleton width={32} height={11} />
+                  </div>
+                  <div className="messages-list__row">
+                    <Skeleton width="70%" height={12} />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : failed ? (
+          <EmptyState
+            className="messages-list__error"
+            variant="error"
+            title="Couldn't load your conversations"
+            description="Check your connection and try again."
+            titleAs="p"
+            onRetry={() => { void refetch(); }}
+          />
+        ) : (
+          <FoldList
+            className="messages-list__items"
+            items={filtered}
+            itemKey={(c) => c.id}
+            resetKey={swapKey}
+            renderItem={renderRow}
+            empty={(
+              <div className="messages-list__empty">
+                {searchQuery
+                  ? `No results for "${searchQuery}"`
+                  : 'No conversations yet. Visit a project page and click Message to start one.'}
+              </div>
+            )}
+          />
+        )}
+      </div>
     </div>
   );
 };
