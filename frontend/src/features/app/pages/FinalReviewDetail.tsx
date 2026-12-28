@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CalendarCheck, Check, ClipboardList, Video, X } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, Check, ClipboardList, Video } from 'lucide-react';
 import {
   api,
   type ApiFinalReviewDetail,
@@ -15,7 +15,13 @@ import {
   formatReviewDay,
   formatReviewTime,
 } from './finalReviewTemplate';
+import { Alert } from '@/components/Alert/Alert';
+import { Fold } from '@/components/Fold/Fold';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { DrawnCheck, SwapLabel } from '@/components/SwapLabel/SwapLabel';
+import { settled } from '@/components/hooks/motion';
+import { useHeld, usePresence } from '@/components/hooks/usePresence';
+import { Fade } from '../components/TAManagement/Fade';
 import '../components/TAManagement/TAManagement.scss';
 import './FinalReviews.scss';
 import './FinalReviewDetail.scss';
@@ -51,6 +57,8 @@ const OTHER_ROLE_NOTE_BLOCK_MESSAGE: Record<FinalReviewScoreRole, string> = {
   review: "A Review TA note exists on this row — its scores can't be cleared from here.",
   instructor: "An instructor note exists on this row — its scores can't be cleared from here.",
 };
+
+const SCORE_ROLES = ['home', 'review', 'instructor'] as const;
 
 const num = (v: number | null | undefined): string => (v == null ? '' : String(v));
 
@@ -146,6 +154,17 @@ const ScoreInput: React.FC<{
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={handleKeyDown}
     />
+  );
+};
+
+/** The save bar: up from the bottom edge, and back down to it with what it last said. */
+const SaveBar: React.FC<{ open: boolean; children: ReactNode }> = ({ open, children }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const { mounted, leaving } = usePresence(open, ref);
+  const held = useHeld(open ? children : null);
+  if (!mounted) return null;
+  return (
+    <div ref={ref} className={`frd__savebar ${leaving ? 'frd__savebar--leaving' : ''}`}>{open ? children : held}</div>
   );
 };
 
@@ -311,14 +330,22 @@ const FinalReviewDetail: React.FC = () => {
     };
   }, [projectId, applyDetail]);
 
-  // Auto-dismiss the savebar's "Saved" confirmation ~2.5s after it appears.
-  // Re-running the effect (a new savedFlash value, e.g. one save's flash
-  // replaced by the next) cleans up the previous timer before arming a new
-  // one; unmount cleans it up too.
+  /** The save bar's message, whose check draws as it says "saved". */
+  const messageRef = useRef<HTMLSpanElement>(null);
+  // The confirmation stays ~2.5s, counted from when its check has drawn. A new one, a change to the
+  // page or unmounting starts over.
   useEffect(() => {
     if (!savedFlash) return;
-    const id = window.setTimeout(() => setSavedFlash(null), 2500);
-    return () => window.clearTimeout(id);
+    let current = true;
+    let timer: number | undefined;
+    const check = messageRef.current?.querySelector('.gt-drawn-check path');
+    void (check ? settled(check) : Promise.resolve()).then(() => {
+      if (current) timer = window.setTimeout(() => setSavedFlash(null), 2500);
+    });
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
   }, [savedFlash]);
 
   const viewerRole = detail?.viewer_role ?? 'ta';
@@ -702,10 +729,12 @@ const FinalReviewDetail: React.FC = () => {
   const showScoresBtn = scoresDirty && canSaveScores;
   const showNotesBtn = notesDirty && canEditNotes;
   const showCombined = showScoresBtn && showNotesBtn && !scoresBlocked;
-  const showSavebar = scoresDirty || notesDirty || !!savedFlash;
+  // `saving` too: a save takes the unsaved changes away a moment before it says that it is done.
+  const pending = scoresDirty || notesDirty || saving;
+  const showSavebar = pending || savedFlash !== null;
   const savebarMessage = scoresBlocked
     ? blockReasons.join(' · ')
-    : (scoresDirty || notesDirty) ? 'Unsaved changes' : savedFlash;
+    : pending ? 'Unsaved changes' : savedFlash;
 
   return (
     <div className="ta-page final-reviews frd">
@@ -738,14 +767,9 @@ const FinalReviewDetail: React.FC = () => {
         </span>
       </div>
 
-      {actionError && (
-        <div className="fr-error" role="alert">
-          <span>{actionError}</span>
-          <button type="button" className="fr-error__close" onClick={() => setActionError(null)} aria-label="Dismiss">
-            <X size={14} />
-          </button>
-        </div>
-      )}
+      <Alert open={actionError !== null} tone="error" className="fr-error" onDismiss={() => setActionError(null)}>
+        {actionError}
+      </Alert>
 
       {/* ── Scores ─────────────────────────────────────────────── */}
       <section className="frd__card">
@@ -880,12 +904,14 @@ const FinalReviewDetail: React.FC = () => {
                             ))}
                           </span>
                         )}
-                        {rowNoteBlockedRoles.map((role) => (
-                          <span key={role} className="frd__clear-blocked">
-                            {role === noteRole
-                              ? 'Clear blocked: remove or save the note first'
-                              : OTHER_ROLE_NOTE_BLOCK_MESSAGE[role]}
-                          </span>
+                        {SCORE_ROLES.map((role) => (
+                          <Fold key={role} open={rowNoteBlockedRoles.includes(role)}>
+                            <span className="frd__clear-blocked">
+                              {role === noteRole
+                                ? 'Clear blocked: remove or save the note first'
+                                : OTHER_ROLE_NOTE_BLOCK_MESSAGE[role]}
+                            </span>
+                          </Fold>
                         ))}
                       </td>
                       {(['product', 'team', 'scrum'] as const).map((f) => (
@@ -1014,40 +1040,49 @@ const FinalReviewDetail: React.FC = () => {
         ))}
       </section>
 
-      {showSavebar && (
-        <div className="frd__savebar">
-          <span className="frd__savebar-msg" role="status">{savebarMessage}</span>
-
-          {undoColumn && (
-            <span className="frd__savebar-undo">
-              {COLUMN_LABELS[undoColumn]} applied to everyone.
-              <button type="button" className="frd__undo-btn" disabled={saving} onClick={undoColumnApply}>Undo</button>
+      {(canSaveScores || canEditNotes) && (
+        <div className="frd__savebar-place">
+          <SaveBar open={showSavebar}>
+            <span className="frd__savebar-msg" role="status" ref={messageRef}>
+              <SwapLabel name={scoresBlocked ? 'blocked' : pending ? 'unsaved' : (savedFlash ?? '')}>
+                {!scoresBlocked && !pending && <DrawnCheck size={14} />}
+                {savebarMessage}
+              </SwapLabel>
             </span>
-          )}
 
-          {showCombined ? (
-            <button type="button" className="fr-btn fr-btn--primary" disabled={saving} onClick={() => void handleSaveAll()}>
-              {saving ? 'Saving…' : 'Save all'}
-            </button>
-          ) : (
-            <>
-              {showScoresBtn && (
-                <button
-                  type="button"
-                  className="fr-btn fr-btn--primary"
-                  disabled={saving || scoresBlocked}
-                  onClick={() => void handleSaveScores()}
-                >
-                  {saving ? 'Saving…' : 'Save scores'}
+            <Fade open={undoColumn !== null}>
+              <span className="frd__savebar-undo">
+                {undoColumn && COLUMN_LABELS[undoColumn]} applied to everyone.
+                <button type="button" className="frd__undo-btn" disabled={saving} onClick={undoColumnApply}>Undo</button>
+              </span>
+            </Fade>
+
+            <Fade open={showScoresBtn || showNotesBtn} className="frd__savebar-actions">
+              {showCombined ? (
+                <button type="button" className="fr-btn fr-btn--primary" disabled={saving} onClick={() => void handleSaveAll()}>
+                  {saving ? 'Saving…' : 'Save all'}
                 </button>
+              ) : (
+                <>
+                  {showScoresBtn && (
+                    <button
+                      type="button"
+                      className="fr-btn fr-btn--primary"
+                      disabled={saving || scoresBlocked}
+                      onClick={() => void handleSaveScores()}
+                    >
+                      {saving ? 'Saving…' : 'Save scores'}
+                    </button>
+                  )}
+                  {showNotesBtn && (
+                    <button type="button" className="fr-btn fr-btn--primary" disabled={saving} onClick={() => void handleSaveNotes()}>
+                      {saving ? 'Saving…' : 'Save notes'}
+                    </button>
+                  )}
+                </>
               )}
-              {showNotesBtn && (
-                <button type="button" className="fr-btn fr-btn--primary" disabled={saving} onClick={() => void handleSaveNotes()}>
-                  {saving ? 'Saving…' : 'Save notes'}
-                </button>
-              )}
-            </>
-          )}
+            </Fade>
+          </SaveBar>
         </div>
       )}
     </div>

@@ -80,6 +80,8 @@
     margin: 0;
     font-size: $font-size-sm;
     color: var(--gt-text-secondary);
+
+    .gt-swap { justify-items: start; }
   }
 
   &__campus {

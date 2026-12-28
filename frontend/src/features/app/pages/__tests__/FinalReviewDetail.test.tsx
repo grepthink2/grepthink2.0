@@ -2,12 +2,13 @@
  * The final review page: the Meeting TA, the Review TA and the instructor score the same students,
  * often at the same time, so what each save sends is checked whole.
  */
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiFinalReviewDetail, ApiFinalReviewScoreRow, FinalReviewScoreRole } from '@/lib/api';
 import { deferred } from '@/test/deferred';
+import { stubMotion } from '@/test/motion';
 import FinalReviewDetail from '../FinalReviewDetail';
 
 vi.mock('@/lib/api', () => ({
@@ -894,5 +895,84 @@ describe('FinalReviewDetail: a load that fails', () => {
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Unable to load' })).toBeInTheDocument();
     expect(screen.getByText('Project not found')).toBeInTheDocument();
+  });
+});
+
+describe('FinalReviewDetail: the save bar comes and goes', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    motion.restore();
+  });
+  const bar = () => document.querySelector('.frd__savebar');
+  const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+  /** Saves a score, and stops the clock with "Scores saved" just on screen. */
+  async function saveOne() {
+    const user = await open();
+    await fill(user, score('Instructor overall for Bo Ng'), '5');
+    expect(bar()).toHaveTextContent('Unsaved changes');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await act(async () => button('Save scores').click());
+    await wait(0);
+    expect(screen.getByText('Scores saved')).toBeInTheDocument();
+  }
+  const type = async (input: HTMLElement, value: string) => {
+    vi.useRealTimers();
+    await fill(userEvent.setup(), input, value);
+  };
+
+  it('holds its place on the page while there is nothing to save, only for those who can', async () => {
+    await open();
+    expect(bar()).toBeNull();
+    expect(document.querySelector('.frd__savebar-place')).toBeInTheDocument();
+  });
+
+  it('has no place for a TA who only reads', async () => {
+    await open({ viewer_role: 'ta' });
+    expect(document.querySelector('.frd__savebar-place')).toBeNull();
+  });
+
+  it('says saved for 2.5 seconds from when its check has drawn, then leaves saying it', async () => {
+    await saveOne();
+    // The check is still drawing: its time has not begun.
+    await wait(5000);
+    expect(bar()).not.toHaveAttribute('inert');
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await motion.finish();
+    await wait(2400);
+    expect(bar()).not.toHaveAttribute('inert');
+    await wait(200);
+    expect(bar()).toHaveAttribute('inert');
+    expect(bar()).toHaveTextContent('Scores saved');
+    await motion.finish();
+    expect(bar()).toBeNull();
+  });
+
+  it('stays, and offers to save again, when a row changes before it has gone', async () => {
+    await saveOne();
+    await motion.finish();
+    await wait(1000);
+    await type(score('Instructor overall for Ann Lee'), '4');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await wait(5000);
+    expect(bar()).not.toHaveAttribute('inert');
+    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes');
+    expect(button('Save scores')).toBeEnabled();
+  });
+
+  it('comes back at once when a row changes as it leaves', async () => {
+    await saveOne();
+    await motion.finish();
+    await wait(2600);
+    expect(bar()).toHaveAttribute('inert');
+    await type(score('Instructor overall for Ann Lee'), '4');
+    expect(bar()).not.toHaveAttribute('inert');
+    await motion.finish();
+    expect(button('Save scores')).toBeEnabled();
   });
 });

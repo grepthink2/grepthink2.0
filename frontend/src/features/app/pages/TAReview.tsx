@@ -13,6 +13,8 @@ import { useTsrAddress } from '@features/app/components/TSRS/viewer/useTsrAddres
 import { byTeamName, type ViewerTeam } from '@features/app/components/TSRS/viewer/viewerTeams';
 import { Button } from '@/components/Button/Button';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
+import { useAfterDialog } from '@features/app/components/TAManagement/useAfterDialog';
 import './TAReview.scss';
 
 // The late window form loads the first time it opens: it brings the date picker.
@@ -65,14 +67,16 @@ const WindowLine: React.FC<{ assignment: ApiAssignment; schoolZone: string }> = 
         <CampusTime at={shownDeadline(dueAt)} schoolZone={schoolZone} />
       </span>
       {' · '}
-      {acceptUntil ? (
-        <span>
-          Late submissions until {formatInstant(acceptUntil)}
-          <CampusTime at={new Date(acceptUntil)} schoolZone={schoolZone} />
-        </span>
-      ) : (
-        <span>No late window</span>
-      )}
+      <SwapLabel name={acceptUntil ?? ''}>
+        {acceptUntil ? (
+          <span>
+            Late submissions until {formatInstant(acceptUntil)}
+            <CampusTime at={new Date(acceptUntil)} schoolZone={schoolZone} />
+          </span>
+        ) : (
+          <span>No late window</span>
+        )}
+      </SwapLabel>
     </p>
   );
 };
@@ -140,6 +144,9 @@ const TAReview: React.FC = () => {
   const [targets, setTargets] = useState<ReviewTargets | null>(null);
   const [lateWindow, setLateWindow] = useState<LateWindow | null>(null);
   const [lateWindowOpen, setLateWindowOpen] = useState(false);
+  const { sheetRef, after } = useAfterDialog(lateWindowOpen);
+  /** What the form has just saved, until the page shows it: the form can open again before that. */
+  const [saved, setSaved] = useState<ApiAssignment | null>(null);
   const current = classId !== null && targets?.classId === classId ? targets : null;
   const loading = classId !== null && current === null;
   const error = current?.error ?? null;
@@ -240,13 +247,14 @@ const TAReview: React.FC = () => {
 
   const windowRow = (assignment: ApiAssignment, onSaved: LateWindow['onSaved']) => (
     <div className="ta-review__window-row">
-      <WindowLine assignment={assignment} schoolZone={schoolZone} />
+      {/* Another TSR's line is another line, not a change to this one. */}
+      <WindowLine key={assignment.id} assignment={assignment} schoolZone={schoolZone} />
       {canExtend && (
         <Button
           size="sm"
           variant="outline"
           onClick={() => {
-            setLateWindow({ assignment, onSaved });
+            setLateWindow({ assignment: saved?.id === assignment.id ? saved : assignment, onSaved });
             setLateWindowOpen(true);
           }}
         >
@@ -314,7 +322,14 @@ const TAReview: React.FC = () => {
           assignment={lateWindow.assignment}
           schoolZone={schoolZone}
           onClose={() => setLateWindowOpen(false)}
-          onSaved={lateWindow.onSaved}
+          onSaved={(updated) => {
+            setSaved(updated);
+            after(() => {
+              lateWindow.onSaved(updated);
+              setSaved(null);
+            });
+          }}
+          sheetRef={sheetRef}
         />
       )}
     </div>

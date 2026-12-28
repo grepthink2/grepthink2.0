@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { InlineConfirm } from '@/components/ConfirmDialog/ConfirmDialog';
 import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
+import { Fold } from '@/components/Fold/Fold';
 import { Modal } from '@/components/Modal/Modal';
 import { api, type ApiAssignment } from '@/lib/api';
 import { formatInstantIn, pickerTextToIso, toPickerText } from '@/lib/dateUtils';
@@ -21,6 +22,8 @@ export interface LateWindowModalProps {
   onClose: () => void;
   /** The assignment as the server answered it, after a save or a removal. */
   onSaved: (updated: ApiAssignment) => void;
+  /** Reaches the dialog's sheet while it is on screen. */
+  sheetRef?: Ref<HTMLDivElement>;
 }
 
 /** A window that ends more than this long after the deadline is let through, with a warning. */
@@ -36,7 +39,7 @@ const toMs = (iso: string | null | undefined): number | null => (iso ? new Date(
  * warning shows, which does not block. Removing it asks first, in place. On success the page gets the
  * server's row through `onSaved`, and the dialog closes.
  */
-export default function LateWindowModal({ open, assignment, schoolZone, onClose, onSaved }: LateWindowModalProps) {
+export default function LateWindowModal({ open, assignment, schoolZone, onClose, onSaved, sheetRef }: LateWindowModalProps) {
   const [text, setText] = useState(() => toPickerText(assignment.accept_until));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -63,7 +66,7 @@ export default function LateWindowModal({ open, assignment, schoolZone, onClose,
   useEffect(() => {
     if (confirmingRemove || !removeCancelled.current) return;
     removeCancelled.current = false;
-    removeRef.current?.focus();
+    removeRef.current?.focus({ preventScroll: true });
   }, [confirmingRemove]);
 
   const busy = saving || removing;
@@ -117,6 +120,7 @@ export default function LateWindowModal({ open, assignment, schoolZone, onClose,
       title="Accept late submissions"
       subtitle={assignment.Title}
       closeDisabled={busy}
+      ref={sheetRef}
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
@@ -145,11 +149,13 @@ export default function LateWindowModal({ open, assignment, schoolZone, onClose,
           disabled={busy}
           disabledBefore={assignment.due_at ? new Date(assignment.due_at) : undefined}
         />
-        {longWindow && <Alert tone="warning">More than 14 days after the deadline</Alert>}
-        {error && <Alert tone="error">{error}</Alert>}
-        {assignment.accept_until &&
-          (confirmingRemove ? (
+        <Alert open={longWindow} tone="warning" className="late-window-modal__part">More than 14 days after the deadline</Alert>
+        <Alert open={error !== null} tone="error" className="late-window-modal__part">{error}</Alert>
+        {assignment.accept_until && (
+          <>
             <InlineConfirm
+              open={confirmingRemove}
+              className="late-window-modal__part"
               message="Remove the late window? Submissions close at the deadline again; anything already submitted stays."
               confirmLabel="Remove late window"
               busyLabel="Removing…"
@@ -160,18 +166,20 @@ export default function LateWindowModal({ open, assignment, schoolZone, onClose,
                 setConfirmingRemove(false);
               }}
             />
-          ) : (
-            <Button
-              ref={removeRef}
-              variant="danger-ghost"
-              size="sm"
-              className="late-window-modal__remove"
-              onClick={() => setConfirmingRemove(true)}
-              disabled={saving}
-            >
-              Remove late window
-            </Button>
-          ))}
+            <Fold open={!confirmingRemove}>
+              <Button
+                ref={removeRef}
+                variant="danger-ghost"
+                size="sm"
+                className="late-window-modal__part"
+                onClick={() => setConfirmingRemove(true)}
+                disabled={saving}
+              >
+                Remove late window
+              </Button>
+            </Fold>
+          </>
+        )}
       </div>
     </Modal>
   );

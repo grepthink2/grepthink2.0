@@ -1,14 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { UserCog } from 'lucide-react';
 import { api, type ApiTAMeetingSchedule, type ApiAttendanceEntry } from '@/lib/api';
 import { Alert } from '@/components/Alert/Alert';
+import { Fold } from '@/components/Fold/Fold';
+import { SegmentedControl } from '@/components/SegmentedControl/SegmentedControl';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { useStagger } from '@/components/hooks/useStagger';
 import { useClass } from '@/lib/classContext';
 import { handInsByTeam, type HandIns } from '@features/documents/utils/handIns';
 import TeamMeetingCard from './TeamMeetingCard';
 import WeekNavigator from './WeekNavigator';
 import AddZoomModal from './AddZoomModal';
 import DesignateTAsModal from './DesignateTAsModal';
+import { useAfterDialog } from './useAfterDialog';
 import {
   meetingsPerWeekOptions,
   toTeamMeetingItem,
@@ -48,6 +52,9 @@ const toRoster = (entries: ApiAttendanceEntry[]): AttendanceRow[] =>
 const errorMessage = (err: unknown, fallback: string): string =>
   err instanceof Error && err.message ? err.message : fallback;
 
+/** Which week and meeting a schedule is of. */
+const meetingKey = (week: number, meeting: number): string => JSON.stringify([week, meeting]);
+
 /** The roster shown while a team's attendance loads (one shared array, so memoized handlers stay put). */
 const NO_ROWS: AttendanceRow[] = [];
 
@@ -66,6 +73,10 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
   /** The latest schedule response and the request it answered; it stays on screen while the next one loads. */
   const [scheduleResult, setScheduleResult] = useState<{
     key: string;
+    /** Whose list it is: the scope and class it was asked for. */
+    owner: string;
+    /** The meeting of the week it shows. */
+    meeting: number;
     schedule: ApiTAMeetingSchedule | null;
     error: string | null;
   } | null>(null);
@@ -94,8 +105,12 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
   }
 
   const scheduleKey = classId ? JSON.stringify([scope, classId, week, meeting, scheduleReloads]) : null;
-  const schedule = scheduleResult?.schedule ?? null;
+  const owner = JSON.stringify([scope, classId]);
+  // Another class's list is never shown, only an earlier one of this class.
+  const schedule = scheduleResult?.owner === owner ? scheduleResult.schedule : null;
   const loading = scheduleKey !== null && scheduleResult?.key !== scheduleKey;
+  /** The last list is on screen while the next one loads: nothing in it can be read as the new week's, or changed. */
+  const stale = loading && schedule !== null;
   const error = scheduleResult?.error ?? null;
 
   useEffect(() => {
@@ -103,18 +118,23 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
     let active = true;
     fetchSchedule(scope, classId, week, meeting)
       .then((res) => {
-        if (active) setScheduleResult({ key: scheduleKey, schedule: res, error: null });
+        if (!active) return;
+        setScheduleResult({
+          key: scheduleKey, owner, meeting: meeting ?? res.meeting_in_week ?? 1, schedule: res, error: null,
+        });
       })
       .catch((err) => {
         if (!active) return;
         setScheduleResult({
           key: scheduleKey,
+          owner,
+          meeting: meeting ?? 1,
           schedule: null,
           error: err instanceof Error ? err.message : 'Failed to load schedule',
         });
       });
     return () => { active = false; };
-  }, [classId, scope, week, meeting, scheduleKey]);
+  }, [classId, scope, owner, week, meeting, scheduleKey]);
 
   // Staff: every document of the class's teams, in one request for the page, counted per team for
   // each card's hand-in link. Never asked for a student's own team; a refusal (403) shows nothing.
@@ -158,9 +178,18 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
   const meetingsPerWeek = schedule?.meetings_per_week ?? 1;
   const meetingDuration = schedule?.meeting_duration_minutes ?? null;
   const teams = useMemo(() => (schedule?.teams ?? []).map(toTeamMeetingItem), [schedule]);
-  // Resolved meeting-in-week: the user's explicit pick, else the server's
+  // The meeting of the list on show: the user's pick when it was asked for, else the server's
   // current/next choice (echoed back as meeting_in_week).
-  const effMeeting = meeting ?? schedule?.meeting_in_week ?? 1;
+  const effMeeting = schedule ? (scheduleResult?.meeting ?? 1) : 1;
+  // What is asked for, which is ahead of the list on show while that loads.
+  const askedWeek = week ?? effWeek;
+  const askedMeeting = meeting ?? effMeeting;
+  const comingUp = !stale ? null
+    : askedWeek !== effWeek ? `Loading week ${askedWeek}…`
+      : askedMeeting !== effMeeting ? `Loading meeting ${askedMeeting}…` : null;
+
+  const listRef = useRef<HTMLDivElement>(null);
+  useStagger(listRef, teams.length > 0, { arrivalKey: scheduleResult?.owner });
 
   // Keep an explicit selection within cadence; otherwise fall back to auto.
   if (meeting != null && meeting > meetingsPerWeek) {
@@ -189,10 +218,12 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
     return map;
   }, [schedule]);
 
-  const patchTeam = useCallback((projectId: string, patch: Partial<TeamMeetingItem>) => {
+  const patchTeam = useCallback((projectId: string, patch: Partial<TeamMeetingItem>, of?: string) => {
     setScheduleResult((result) => {
       const prev = result?.schedule;
       if (!result || !prev) return result;
+      // A change made to one meeting never lands on the list of another.
+      if (of !== undefined && of !== meetingKey(prev.week_number, result.meeting)) return result;
       return {
         ...result,
         schedule: {
@@ -223,6 +254,9 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
 
   const presentCount = (rows: AttendanceRow[]) => rows.filter((r) => r.status === 'present').length;
 
+  /** The meeting on show, for a change that belongs to it alone. */
+  const shownKey = meetingKey(effWeek, effMeeting);
+
   /** Replaces the rows of the roster loaded for `key` (an optimistic mark or its rollback). */
   const setRosterRows = useCallback((key: string | null, rows: AttendanceRow[]) => {
     setRosterResult((cur) => (cur !== null && cur.key === key ? { key: cur.key, rows } : cur));
@@ -232,31 +266,31 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
     const prevRows = roster;
     const nextRows = roster.map((r) => (r.personId === personId ? { ...r, status } : r));
     setRosterRows(rosterKey, nextRows);
-    patchTeam(projectId, { present: presentCount(nextRows) });
+    patchTeam(projectId, { present: presentCount(nextRows) }, shownKey);
     setActionError(null);
     try {
       await api.upsertAttendance(projectId, effWeek, personId, status, effMeeting);
     } catch (err) {
       setRosterRows(rosterKey, prevRows);
-      patchTeam(projectId, { present: presentCount(prevRows) });
+      patchTeam(projectId, { present: presentCount(prevRows) }, shownKey);
       setActionError(errorMessage(err, 'Could not save attendance'));
     }
-  }, [roster, rosterKey, effWeek, effMeeting, patchTeam, setRosterRows]);
+  }, [roster, rosterKey, shownKey, effWeek, effMeeting, patchTeam, setRosterRows]);
 
   const handleMarkAll = useCallback(async (projectId: string) => {
     const prevRows = roster;
     const nextRows = roster.map((r) => ({ ...r, status: 'present' as AttendanceStatus }));
     setRosterRows(rosterKey, nextRows);
-    patchTeam(projectId, { present: nextRows.length });
+    patchTeam(projectId, { present: nextRows.length }, shownKey);
     setActionError(null);
     try {
       await api.markAllPresent(projectId, effWeek, effMeeting);
     } catch (err) {
       setRosterRows(rosterKey, prevRows);
-      patchTeam(projectId, { present: presentCount(prevRows) });
+      patchTeam(projectId, { present: presentCount(prevRows) }, shownKey);
       setActionError(errorMessage(err, 'Could not save attendance'));
     }
-  }, [roster, rosterKey, effWeek, effMeeting, patchTeam, setRosterRows]);
+  }, [roster, rosterKey, shownKey, effWeek, effMeeting, patchTeam, setRosterRows]);
 
   const handleAssignTa = useCallback(async (projectId: string, taId: string | null) => {
     const opt = taId ? taOptions.find((o) => o.id === taId) ?? null : null;
@@ -285,6 +319,8 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
       setActionError(errorMessage(err, 'Could not change meetings per week'));
     }
   }, [classId]);
+
+  const { sheetRef: zoomSheetRef, after: afterZoom } = useAfterDialog(zoomTeam !== null);
 
   if (!selectedClass) {
     return (
@@ -317,8 +353,8 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
               weekNumber={effWeek}
               totalWeeks={totalWeeks}
               weekOf={schedule.week_of}
-              onPrev={() => setWeek(Math.max(1, effWeek - 1))}
-              onNext={() => setWeek(Math.min(totalWeeks, effWeek + 1))}
+              onPrev={() => setWeek(Math.max(1, askedWeek - 1))}
+              onNext={() => setWeek(Math.min(totalWeeks, askedWeek + 1))}
             />
           )}
         </div>
@@ -348,36 +384,31 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
         )}
       </div>
 
-      {schedule && meetingsPerWeek > 1 && (
-        <div className="ta-page__meeting-tabs" role="tablist" aria-label="Meeting within the week">
-          {Array.from({ length: meetingsPerWeek }, (_, i) => i + 1).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={m === effMeeting}
-              className={`ta-page__meeting-tab ${m === effMeeting ? 'is-active' : ''}`}
-              onClick={() => setMeeting(m)}
-            >
-              Meeting {m}
-            </button>
-          ))}
-        </div>
+      {schedule && (
+        <Fold open={meetingsPerWeek > 1}>
+          <div className="ta-page__meetings">
+            <SegmentedControl
+              ariaLabel="Meeting within the week"
+              value={String(askedMeeting)}
+              onChange={(value) => setMeeting(Number(value))}
+              options={Array.from({ length: meetingsPerWeek }, (_, i) => ({ value: String(i + 1), label: `Meeting ${i + 1}` }))}
+            />
+          </div>
+        </Fold>
       )}
 
       <div className="ta-page__divider" />
 
-      {actionError && (
-        <Alert
-          tone="error"
-          style={{ marginBottom: 'var(--gt-space-md)' }}
-          onDismiss={() => setActionError(null)}
-        >
-          {actionError}
-        </Alert>
-      )}
+      <Alert
+        open={actionError !== null}
+        tone="error"
+        style={{ marginBottom: 'var(--gt-space-md)' }}
+        onDismiss={() => setActionError(null)}
+      >
+        {actionError}
+      </Alert>
 
-      {loading ? (
+      {loading && !schedule ? (
         <div className="ta-page__list" aria-busy="true">
           {Array.from({ length: 3 }).map((_, i) => (
             <div className="ta-card" key={i}>
@@ -402,34 +433,42 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
         </div>
       ) : error ? (
         <div className="ta-page__empty"><p>Error: {error}</p></div>
-      ) : teams.length === 0 ? (
-        <div className="ta-page__empty ta-page__empty--stack">
-          <p className="ta-page__empty-text">{emptyMessage}</p>
-        </div>
       ) : (
-        <div className="ta-page__list">
-          {teams.map((team) => (
-            <TeamMeetingCard
-              key={team.projectId}
-              item={team}
-              weekNumber={effWeek}
-              meetingInWeek={meetingsPerWeek > 1 ? effMeeting : undefined}
-              editable={editable}
-              expandable={editable}
-              expanded={expandedId === team.projectId}
-              onToggleExpand={() => handleToggleExpand(team.projectId)}
-              roster={expandedId === team.projectId ? roster : undefined}
-              rosterLoading={expandedId === team.projectId && rosterLoading}
-              ownStatus={readOnlyOwn ? (ownStatusMap[team.projectId] ?? 'unmarked') : undefined}
-              assignable={assignable}
-              taOptions={taOptions}
-              onAssignTa={(taId) => handleAssignTa(team.projectId, taId)}
-              onAddZoom={() => setZoomTeam(team)}
-              onMark={(personId, status) => handleMark(team.projectId, personId, status)}
-              onMarkAllPresent={() => handleMarkAll(team.projectId)}
-              documents={handIns?.get(team.projectId)}
-            />
-          ))}
+        <div className="ta-page__shown" aria-busy={stale}>
+          <p className="ta-page__loading" role="status">{comingUp}</p>
+          <div className={stale ? 'ta-page__stale' : undefined} inert={stale}>
+            {teams.length === 0 ? (
+              <div className="ta-page__empty ta-page__empty--stack">
+                <p className="ta-page__empty-text">{emptyMessage}</p>
+              </div>
+            ) : (
+              // Another meeting's cards are new ones: they take the last ones' place at once.
+              <div className="ta-page__list" key={shownKey} ref={listRef}>
+                {teams.map((team) => (
+                  <TeamMeetingCard
+                    key={team.projectId}
+                    item={team}
+                    weekNumber={effWeek}
+                    meetingInWeek={meetingsPerWeek > 1 ? effMeeting : undefined}
+                    editable={editable}
+                    expandable={editable}
+                    expanded={expandedId === team.projectId}
+                    onToggleExpand={() => handleToggleExpand(team.projectId)}
+                    roster={expandedId === team.projectId ? roster : undefined}
+                    rosterLoading={expandedId === team.projectId && rosterLoading}
+                    ownStatus={readOnlyOwn ? (ownStatusMap[team.projectId] ?? 'unmarked') : undefined}
+                    assignable={assignable}
+                    taOptions={taOptions}
+                    onAssignTa={(taId) => handleAssignTa(team.projectId, taId)}
+                    onAddZoom={() => setZoomTeam(team)}
+                    onMark={(personId, status) => handleMark(team.projectId, personId, status)}
+                    onMarkAllPresent={() => handleMarkAll(team.projectId)}
+                    documents={handIns?.get(team.projectId)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -438,7 +477,8 @@ const TAScheduleView: React.FC<TAScheduleViewProps> = ({
         team={zoomTeam}
         meetingInWeek={effMeeting}
         onClose={() => setZoomTeam(null)}
-        onSaved={(projectId, fields) => patchTeam(projectId, fields)}
+        onSaved={(projectId, fields) => afterZoom(() => patchTeam(projectId, fields, shownKey))}
+        sheetRef={zoomSheetRef}
       />
       <DesignateTAsModal
         isOpen={designateOpen}

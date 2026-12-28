@@ -4,75 +4,10 @@
 // as a side effect of wiring the adherence lint.
 $ta-placeholder: #9a9a9a;
 
-.zoom-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background-color: var(--gt-scrim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: $z-index-modal;
-  padding: $spacing-lg;
-  animation: zoomFadeIn 0.2s ease-out;
-
-  &.closing { animation: zoomFadeOut 0.2s ease-out; }
-}
-
-@keyframes zoomFadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes zoomFadeOut { from { opacity: 1; } to { opacity: 0; } }
-
-.zoom-modal {
-  width: 100%;
-  max-width: 460px;
-  background: var(--gt-surface-raised);
-  border-radius: 14px;
-  padding: 22px 24px;
-  box-shadow: var(--gt-shadow-modal);
-  font-family: $primary-font;
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-md;
-  animation: zoomSlideIn 0.2s ease-out;
-
-  &.closing { animation: zoomSlideOut 0.2s ease-out; }
-}
-
-@keyframes zoomSlideIn { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes zoomSlideOut { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-16px); } }
-
-.zoom-modal__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.zoom-modal__title {
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: $font-weight-semibold;
-  color: var(--gt-text-primary);
-}
-
-.zoom-modal__close {
-  border: none;
-  background: none;
-  color: var(--gt-text-tertiary);
-  cursor: pointer;
-  padding: 2px;
-  display: inline-flex;
-
-  &:hover { color: var(--gt-text-primary); }
-}
-
-.zoom-modal__context {
-  margin: -8px 0 0;
-  font-size: 0.75rem;
-  color: var(--gt-text-tertiary);
-}
-
 .zoom-modal__row {
   display: flex;
   gap: $spacing-md;
+  margin-top: $spacing-md;
 
   .zoom-modal__field { flex: 1; }
 }
@@ -106,47 +41,5 @@ $ta-placeholder: #9a9a9a;
   }
 }
 
-.zoom-modal__error {
-  padding: 10px 12px;
-  background: var(--gt-error-soft);
-  border: 1px solid var(--gt-error);
-  border-radius: $border-radius-sm;
-  color: var(--gt-error-text);
-  font-size: 0.75rem;
-}
-
-.zoom-modal__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: $spacing-sm;
-  margin-top: $spacing-xs;
-}
-
-.zoom-modal__cancel,
-.zoom-modal__save {
-  padding: 10px 18px;
-  border-radius: $border-radius-md;
-  font-size: 0.8125rem;
-  font-weight: $font-weight-medium;
-  font-family: $primary-font;
-  cursor: pointer;
-
-  &:disabled { opacity: 0.6; cursor: default; }
-}
-
-.zoom-modal__cancel {
-  background: var(--gt-surface);
-  border: 1px solid var(--gt-border);
-  color: var(--gt-text-secondary);
-
-  &:hover:not(:disabled) { background: var(--gt-fill-quiet); }
-}
-
-.zoom-modal__save {
-  background: var(--gt-primary);
-  border: 1px solid var(--gt-primary);
-  color: var(--gt-on-primary);
-  font-weight: $font-weight-semibold;
-
-  &:hover:not(:disabled) { background: var(--gt-primary-hover); }
-}
+// Its gap is on the alert, inside the fold.
+.zoom-modal__error { margin-top: $spacing-md; }
