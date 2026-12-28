@@ -347,22 +347,22 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
 
   // The pill: thinner margins, so it holds what the bar holds.
   .landing-header--scrolled {
-    padding: 10px;
+    padding: $phone-pill-margin;
   }
 
   .landing-header--scrolled .landing-header__inner {
-    padding: 7px 10px 7px 16px;
+    padding: $phone-pill-padding;
   }
 }
 
 @media (max-width: 400px) {
   .landing-header__inner {
-    padding: 14px 12px;
+    padding: $small-bar-padding;
   }
 
   .landing-header__logo img,
   .landing-header--scrolled .landing-header__logo img {
-    height: 28px;
+    height: $small-logo;
   }
 
   .landing-header__nav {
@@ -375,23 +375,23 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   .landing-header--scrolled {
-    padding: 10px 8px;
+    padding: $small-pill-margin;
   }
 
   .landing-header--scrolled .landing-header__inner {
-    padding: 6px 8px 6px 14px;
+    padding: $small-pill-padding;
   }
 }
 
 // 320px with no horizontal scroll, in the bar and in the pill: a smaller logo and tighter buttons.
 @media (max-width: 360px) {
   .landing-header__inner {
-    padding: 12px 10px;
+    padding: $least-bar-padding;
   }
 
   .landing-header__logo img,
   .landing-header--scrolled .landing-header__logo img {
-    height: 24px;
+    height: $least-logo;
   }
 
   .landing-header__btn {
@@ -404,11 +404,11 @@ $morph: 0.38s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   .landing-header--scrolled {
-    padding: 10px 6px;
+    padding: $least-pill-margin;
   }
 
   .landing-header--scrolled .landing-header__inner {
-    padding: 6px 8px 6px 12px;
+    padding: $least-pill-padding;
   }
 }
 

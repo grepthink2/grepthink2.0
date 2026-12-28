@@ -789,3 +789,12 @@ and the dots then flew into something already filled. This changes A5's hand-ove
   with two empty elements of markup; the pull request says by how many bytes the first download grew.
 - Checked in headless Chromium only. Not checked: Safari and Firefox (a fixed box cut down by a clip or a mask,
   scroll timelines, transitions on registered properties), a real wheel or trackpad, a low-density display.
+
+## Amendment, 2026-12-28: the dots on phones
+
+Asked for by the maintainer. This changes A5's and B2's sentences about phones, and nothing else of them.
+
+- The hero's dots gather into the header's pill below `768px` too, with the phone header's own sizes. The CSS
+  fallback is for reduced motion and forced colours, and until the chunk arrives.
+- The dots of the stages and of the course band are on the sheet fixed to the window at every width. Paper and
+  reduced motion keep them on their boxes.

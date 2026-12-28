@@ -110,7 +110,7 @@ function drive(canvas: HTMLCanvasElement, header: HTMLElement) {
 
 /**
  * The hero's dots, drawn on a canvas behind the page so that they can become the header's pill. The landing page
- * mounts it only where there is room and motion is allowed; elsewhere the dots are CSS and the header morphs by
+ * mounts it only where motion is allowed; elsewhere the dots are CSS and the header morphs by
  * itself, as it does here until this is mounted.
  */
 export default function DotField({ header }: { header: RefObject<HTMLElement | null> }) {

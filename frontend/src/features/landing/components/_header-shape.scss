@@ -1,4 +1,4 @@
-// The landing header's two shapes above the phone's sizes: the bar and the pill. Header.scss lays both out, and
+// The landing header's two shapes, the bar and the pill, at each of its sizes. Header.scss lays both out, and
 // DotField.scss moves the header between them, so their numbers are here once.
 
 $bar-width: 1800px;
@@ -14,3 +14,19 @@ $narrow-bar-padding: 16px;
 $narrow-bar-logo: 34px;
 $narrow-pill-padding: 10px 16px 10px 20px;
 $narrow-pill-logo: 30px;
+
+// Up to 700px, where the links are in the menu. The bar and the logos are the narrow ones.
+$phone-pill-margin: 10px;
+$phone-pill-padding: 7px 10px 7px 16px;
+
+// Up to 400px. The logo is one size in both shapes from here down.
+$small-bar-padding: 14px 12px;
+$small-logo: 28px;
+$small-pill-margin: 10px 8px;
+$small-pill-padding: 6px 8px 6px 14px;
+
+// Up to 360px.
+$least-bar-padding: 12px 10px;
+$least-logo: 24px;
+$least-pill-margin: 10px 6px;
+$least-pill-padding: 6px 8px 6px 12px;

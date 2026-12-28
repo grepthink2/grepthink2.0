@@ -6,10 +6,9 @@
 // A box that is fixed takes a transformed ancestor as its frame instead of the window, so nothing a sheet is in
 // may be moved by a transform.
 //
-// Phones, paper and reduced motion keep the dots on the box. A phone's stage is zoomed, and fixed boxes there
-// were never tried.
+// Paper and reduced motion keep the dots on the box.
 
-$sheet-moves: 'screen and (min-width: 768px) and (prefers-reduced-motion: no-preference)';
+$sheet-moves: 'screen and (prefers-reduced-motion: no-preference)';
 
 @mixin sheet($dot, $size) {
   position: absolute;

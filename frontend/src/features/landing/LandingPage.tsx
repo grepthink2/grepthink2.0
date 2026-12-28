@@ -19,8 +19,8 @@ import './LandingPage.scss';
 // morphs by itself.
 const DotField = lazy(() => import('./components/DotField'));
 
-/** Where the hero's dots become the header's pill: a window past a phone's width, with motion, in the page's colours. */
-const DOTS_GATHER = '(min-width: 768px) and (prefers-reduced-motion: no-preference) and (forced-colors: none)';
+/** Where the hero's dots become the header's pill: at every width, with motion, in the page's colours. */
+const DOTS_GATHER = '(prefers-reduced-motion: no-preference) and (forced-colors: none)';
 
 const IDS = SECTIONS.map(({ id }) => id);
 

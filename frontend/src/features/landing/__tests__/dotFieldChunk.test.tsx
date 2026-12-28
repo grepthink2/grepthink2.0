@@ -13,7 +13,7 @@ vi.mock('../components/DotField', (importOriginal) => {
   return importOriginal();
 });
 
-const DOTS_GATHER = '(min-width: 768px) and (prefers-reduced-motion: no-preference) and (forced-colors: none)';
+const DOTS_GATHER = '(prefers-reduced-motion: no-preference) and (forced-colors: none)';
 const renderPage = () =>
   render(
     <MemoryRouter>
@@ -40,7 +40,6 @@ afterEach(() => {
 });
 
 it.each([
-  ['a narrow window', { '(prefers-reduced-motion: no-preference)': true }],
   ['reduced motion', { '(min-width: 768px)': true, '(prefers-reduced-motion: reduce)': true }],
   ['forced colours', { '(min-width: 768px)': true, '(forced-colors: active)': true }],
 ])('never fetches the dots for %s, and leaves the header to itself', async (_who, answers) => {
@@ -52,8 +51,8 @@ it.each([
   expect(screen.getByRole('banner')).not.toHaveAttribute('data-drawn');
 });
 
-it('fetches them where there is room and motion, behind the page, and lets go of the header when that ends', async () => {
-  const media = stubMedia({ '(min-width: 768px)': true });
+it('fetches them where there is motion, a phone included, behind the page, and lets go of the header when that ends', async () => {
+  const media = stubMedia({});
   const { container } = renderPage();
   act(() => media.set(DOTS_GATHER, true));
   await waitFor(() => expect(container.querySelector('.landing__ground canvas')).not.toBeNull());
