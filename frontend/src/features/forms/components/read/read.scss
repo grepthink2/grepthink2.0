@@ -24,7 +24,9 @@
 .fb-saved dd { margin: 0; font-size: 13px; line-height: 20px; color: var(--gt-text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ── Asked of each member, side by side ── */
-.fb-table { position: relative; min-width: 0; }
+.fb-table { min-width: 0; }
+/* the hidden labels are positioned: without a frame in the scroller they widen the page on a phone */
+.fb-table .gt-table-wrapper { position: relative; }
 .fb-col__head { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
 .fb-col__head .gt-button { min-height: 28px; margin-left: -8px; padding: 0 8px; color: var(--gt-text-primary); font-weight: var(--gt-weight-semibold); }
 .fb-col__head .gt-button[aria-pressed='true'] { color: var(--gt-primary-hover); }
@@ -35,7 +37,7 @@
 .fb-col--short_answer .gt-field { min-width: 120px; }
 .fb-table .fb-col--open { background: var(--gt-primary-soft); }
 .fb-cell { display: flex; flex-direction: column; gap: 4px; }
-.fb-cell__saved { overflow-wrap: anywhere; white-space: pre-wrap; }
+.fb-cell__saved { font-weight: var(--gt-weight-regular); overflow-wrap: anywhere; white-space: pre-wrap; }
 
 /* ── Evidence ── */
 .fb-evidence { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: var(--gt-radius-sm); background: var(--gt-surface-sunken); }
@@ -61,8 +63,12 @@
 .fb-paper > .fb-what { margin: 0; }
 
 @media (max-width: 767px) {
+  /* the button goes under the words */
   .fb-evidence { flex-wrap: wrap; }
+  .fb-evidence__what { flex-basis: calc(100% - 30px); }
+  .fb-evidence > .gt-button { margin-left: 30px; }
   .fb-col__head .gt-button { min-height: 44px; min-width: 44px; }
   /* the columns scroll sideways under the name */
   .fb-table .fb-col-person { position: sticky; left: 0; z-index: 1; }
+  .fb-table .fb-person { white-space: normal; }
 }
