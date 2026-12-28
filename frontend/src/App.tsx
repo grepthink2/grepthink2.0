@@ -62,6 +62,8 @@ const SettingsRedirect = lazy(() => import('@features/app/components/Settings/Se
 // Where a chat service returns the browser after a team's install screen: it finishes the install and
 // goes to the team's page.
 const ChatCallback = lazy(() => import('@features/chat/ChatCallback'));
+// The Help Center, with its guides and the scenes they are drawn with.
+const HelpCenterPage = lazy(() => import('@features/help/pages/HelpCenterPage'));
 // Auth pages share the animated gradient background (GradientBackGroundWrapper), so
 // they load on demand under their own <Suspense> in the routes below.
 const Login = lazy(() => import('@features/auth/pages/Login'));
@@ -163,7 +165,7 @@ function App() {
               <Route path="assignments/:assignmentId" element={<AssignmentDetail />} />
               <Route path="settings/:section?" element={<SettingsRedirect />} />
               <Route path="discord/callback" element={<ChatCallback provider="discord" />} />
-              <Route path="help-center" element={<div>Help Center - Coming Soon</div>} />
+              <Route path="help-center/:guideId?" element={<HelpCenterPage />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Route>

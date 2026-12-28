@@ -34,14 +34,19 @@ describe('ScrollToTop', () => {
     ['/', '/contact'],
     ['/projects/dawlab', '/contact'],
     ['/app/projects', '/app/projects/1'],
+    ['/projects', '/app/help-center'],
+    ['/app/help-center/submit-tsr', '/app/assignments'],
   ])('scrolls to the top when navigating from %s to %s', async (path, destination) => {
     const scrollTo = renderNavigation(path, destination);
     await userEvent.click(screen.getByRole('link', { name: 'Next page' }));
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
   });
 
-  it('keeps the scroll position when opening a showcase project and going back', async () => {
-    const scrollTo = renderNavigation('/projects', '/projects/dawlab');
+  it.each([
+    ['/projects', '/projects/dawlab'],
+    ['/app/help-center', '/app/help-center/submit-tsr'],
+  ])('keeps the place in the list at %s when opening %s and going back', async (list, item) => {
+    const scrollTo = renderNavigation(list, item);
     await userEvent.click(screen.getByRole('link', { name: 'Next page' }));
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(scrollTo).not.toHaveBeenCalled();

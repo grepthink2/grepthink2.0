@@ -34,6 +34,8 @@ describe('arrivalFor', () => {
     ['/app/ta-review/final-reviews/1', '/app/ta-review/final-reviews', 'page', null],
     ['/app/messages/1', '/app/messages/2', 'page', null],
     ['/app/messages', '/app/messages/compose', 'elsewhere', null],
+    ['/app/help-center', '/app/help-center/join-class', 'page', null],
+    ['/app/help-center/join-class', '/app/assignments', 'elsewhere', 'across'],
     ['/app/projects', '/app/projects', 'elsewhere', null],
     ['/app/projects', '/app/projects/', 'elsewhere', null],
   ])('knows the addresses that are one page: %s to %s, pressed in: %s, arrives: %s', (from, to, origin, arrival) => {

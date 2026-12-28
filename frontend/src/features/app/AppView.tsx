@@ -7,6 +7,7 @@ import PreviewBanner from '@features/app/components/Layout/PreviewBanner';
 import ClassRouteGuard from '@features/app/components/Layout/ClassRouteGuard';
 import { lazyModal } from '@/lib/lazyModal';
 import { OPEN_CLASS_SELECTOR_EVENT } from '@/lib/openClassSelector';
+import { OPEN_CREATE_CLASS_EVENT, OPEN_JOIN_CLASS_EVENT } from '@/lib/openClassDialogs';
 import { OPEN_SETTINGS_EVENT, type SettingsSection } from '@/lib/openSettings';
 import PageFallback from '@features/app/components/PageFallback';
 import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
@@ -110,6 +111,18 @@ const AppView: React.FC = () => {
     };
     window.addEventListener(OPEN_SETTINGS_EVENT, open);
     return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open);
+  }, []);
+
+  // A page asks for Join Class or Create Class (the Help Center's guides), which the sidebar opens itself.
+  useEffect(() => {
+    const join = () => setIsJoinClassModalOpen(true);
+    const create = () => setIsCreateClassModalOpen(true);
+    window.addEventListener(OPEN_JOIN_CLASS_EVENT, join);
+    window.addEventListener(OPEN_CREATE_CLASS_EVENT, create);
+    return () => {
+      window.removeEventListener(OPEN_JOIN_CLASS_EVENT, join);
+      window.removeEventListener(OPEN_CREATE_CLASS_EVENT, create);
+    };
   }, []);
 
   const handleOpenCreateClassModal = () => {

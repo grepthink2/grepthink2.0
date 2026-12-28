@@ -12,12 +12,12 @@ const isFinalReviews = (parts: string[]) => parts[0] === 'ta-review' && parts[1]
 
 /**
  * The page an address opens. These addresses are one page each, whose tabs or panes have addresses of their own:
- * Modules and its TSR pages, TA Review and its assignments, Messages and its conversations.
+ * Modules and its TSR pages, TA Review and its assignments, Messages and its conversations, the Help Center and its guides.
  */
 function pageOf(path: string): string {
   const parts = partsOf(path);
   const [first, second] = parts;
-  if (first === 'messages') return first;
+  if (first === 'messages' || first === 'help-center') return first;
   if (first === 'modules' && (second === undefined || second === 'tsr')) return first;
   if (first === 'ta-review' && !isFinalReviews(parts)) return first;
   return parts.join('/');
