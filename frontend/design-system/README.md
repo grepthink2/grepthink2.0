@@ -114,7 +114,7 @@ says which.
 `--gt-ease-glide` for changing size or place on screen; `--gt-travel` and `--gt-travel-sm`; `--gt-stagger-base`.
 Never write a duration of your own. `--gt-transition-fast` and `--gt-transition-medium` are for a control
 changing state (hover, focus, press), which the rest of this section leaves alone, as it does loading (the
-spinner, the skeleton), the cross-fade between routes and the sign-up pages.
+spinner, the skeleton) and the sign-up pages.
 
 **Four moves for a card that opens and closes**
 - **Settle,** for a card over the page (popover, menu, calendar, hover card, listbox, dialog, side sheet,
@@ -128,28 +128,60 @@ spinner, the skeleton), the cross-fade between routes and the sign-up pages.
   the reverse takes `--gt-dur-fast` on `--gt-ease-leave`.
 - **Glide,** for a panel that changes size on screen (the sidebar): `--gt-dur-base` on `--gt-ease-glide`, both ways.
 
-A scrim only fades, `--gt-dur-fast` each way, and its sheet settles inside it. Tabs and segmented controls
-switching a panel do not move, nor do a card's own contents.
+A scrim only fades, `--gt-dur-fast` each way, and its sheet settles inside it. A dialog that replaces a dialog
+keeps the scrim: the old sheet leaves as the new one settles. A dialog or popover that changes height glides to it,
+`--gt-dur-base` on `--gt-ease-glide`, and its panel still swaps at once. Tabs and segmented controls switching a
+panel do not move it, even where the tab has an address of its own, nor do a card's own contents.
+
+**A page arriving.** The page's column arrives; the sidebar, the header, open toasts and the chat window stay still.
+- **Across** (the sidebar, search, the bell, the profile menu, a class switch): a fade, `--gt-dur-fast`, linear.
+- **Deeper** (a list to one of its items, a project to its board): it settles from the right, `--gt-travel` in
+  `--gt-dur-base` on `--gt-ease-settle`.
+- **Back and up** (Back and Forward, a breadcrumb, a "Back to" link): no move. The page is there at once.
+- The old page goes at once, and the new one can be used from its first frame. Focus and scroll are not motion's.
+- Once per arrival: not on a redirect, a change of `?…` or `#…`, a refetch, or a skeleton giving way to content.
 
 **Six more moves**
 - **Stagger,** a list arriving: each item fades in and travels `--gt-travel-sm`, `--gt-dur-base` on
   `--gt-ease-settle`, in reading order. The first gap is `--gt-stagger-base` and each later gap is half the one
-  before, so thirty items take no longer than three. Once per arrival: never on a sort, a filter, a new page, a
-  refetch or a live update.
+  before, so thirty items take no longer than three. Every list does it once, when its data is there and it is
+  first on screen, in a dialog or panel too: never on a sort, a filter, a new page, a refetch or a live update.
 - **Charts:** marks draw in once, on first data, `--gt-dur-slow` on `--gt-ease-glide`: a line along its axis,
   bars from the baseline in the stagger's order, a pie from its start. Axes, gridlines and legends are there
-  first. Numbers never count up, and nothing draws again on a new range or a resize.
+  first. Numbers never count up, and nothing draws again on a new range or a resize. A chart further down the page
+  waits until it is on screen. A progress bar draws from 0 the first time, in the same time and curve, and draws
+  again when its value changes, from the old value to the new.
 - **Reorder,** one item a person moves between two places on screen: its neighbours glide, `--gt-dur-steady` on
   `--gt-ease-glide`, and it settles last, `--gt-dur-slow` on `--gt-ease-settle` after `--gt-stagger-base`, ringed
-  in the accent until it rests. A sort or a filter swaps the list at once.
+  in the accent until it rests. So do a move made from a menu and an edit that re-sorts, when both places are on
+  screen and no dialog covers them; under a dialog the item takes its place at once. A sort or a filter swaps the
+  list at once.
 - **Real time:** nothing the clock changes jumps. A label it flips crossfades in `--gt-dur-fast`, a place in a
   list glides as a neighbour does, and a count changes its text with no motion. The clock never takes focus,
-  scrolls the page or raises a toast.
+  scrolls the page or raises a toast. A message, a notification or a row that arrives by itself fades in and
+  travels `--gt-travel-sm`, `--gt-dur-base` on `--gt-ease-settle`, with no ring, and its neighbours glide in
+  `--gt-dur-steady`. A count fades as it comes and goes.
 - **Confirm,** one beat for a finished action: a success toast draws its check once, `--gt-dur-base` on
-  `--gt-ease-settle`, and a label that changes crossfades in place, its button keeping its width.
+  `--gt-ease-settle`, and a label that changes crossfades in place, its button keeping its width. "Submission
+  received" draws its check once, right after submitting and not on later visits.
 - **Whimsy, once:** the slug crosses the foot of a not-found page, an "is not here" state or Home's empty
   schedule, once per visit. Never beside data, an error, a refusal or a deadline, never in a dialog, and hidden
   from assistive technology.
+
+**Smaller changes**
+- **Chips** fade, `--gt-dur-fast` in and `--gt-dur-instant` out; their neighbours move at once. A control joining a
+  row of controls fades too.
+- **An item joining or leaving a grid** fades, and the others glide.
+- **A form that replaces what it edits** crossfades in place, `--gt-dur-fast`.
+- **A card that arrives late** has its space held, and fades in.
+- **The preview banner** settles from the top edge.
+
+**Two named exceptions**
+- **The theme wipes** from the top of the window to the bottom, `--gt-dur-slow` on `--gt-ease-glide`, when a person
+  picks one in Settings. The page takes no clicks while it runs. A change by the system or another tab, the public
+  pages that stay light, and a browser without View Transitions change at once. Under reduced motion it is a
+  crossfade, `--gt-dur-fast`.
+- **The landing hero's pull request chip** keeps its scale. The AI band's pills rise like the rows beside them.
 
 **Rules for every move**
 - **Never in the way.** Focus moves in at once. Esc, the × and the scrim work from the first frame. A card that
@@ -157,7 +189,8 @@ switching a panel do not move, nor do a card's own contents.
 - **One layer at a time.** A menu inside a dialog takes its own move, and the dialog stays still.
 - **The same by mouse and by keyboard.** An open or close delay is hover intent, not motion: the move starts
   when it ends.
-- **Only `opacity` and `transform` move,** plus a fold's rows and the sidebar's width. Never further than
+- **Only `opacity` and position (`translate`) move,** plus a fold's rows, the sidebar's width, a dialog's or
+  popover's height, a progress bar's width and a chart line's stroke. Never further than
   `--gt-travel`, never from off screen, and no spring, overshoot or scale.
 
 **The page's scrollbar,** on every page from 768px with a mouse or trackpad: GrepThink draws its own at the right edge,
@@ -187,16 +220,17 @@ in together, a chart is there at once, a reorder takes its places at once with i
 the slug) is off. `--gt-motion` is the one switch, `1`, or `0` under `prefers-reduced-motion: reduce`: multiply
 every distance and every size-change duration by it.
 
-**Today and still to come.** The kit's own moves predate these tokens and keep times of their own:
-- **Today:** a Popover (with Menu, InfoPopover, PersonHoverCard and the DatePickerField calendar) fades in over a
-  short slide from its trigger and closes at once. Modal and ConfirmDialog fade with their scrim, both ways, and
-  do not travel. Drawer slides and fades both ways, further than `--gt-travel`. Toast rises in and fades out.
-  Tooltip fades. Controls change state on the two transitions, ProgressBar's fill too. Skeleton shimmers and
-  Spinner turns. Under reduced motion each keeps at most a fade, and the spinner turns more slowly.
-- **Still to come in the kit:** the four card moves at the values above, a leave for Popover, the stagger,
-  charts, reorder, real time, confirm and the slug's crossing. No kit component reads the `--gt-dur-*`,
-  `--gt-ease-*` or `--gt-travel` tokens yet; the landing page is the first to (Marketing surface, below).
-  Only the page's scrollbar reads `--gt-motion`.
+**Today and still to come.**
+- **Today:** the kit's cards settle and leave at the values above: Popover (with Menu, Dropdown and InfoPopover),
+  PersonHoverCard, the DatePickerField calendar, Modal, ConfirmDialog and Drawer. A dialog that replaces a dialog
+  keeps the scrim, and Modal and Popover glide to a new height when their `glideKey` changes. Tooltip and
+  IconButton's label fade. All of them keep their fades under reduced motion and lose their travel. Toast still
+  rises in and fades out at times of its own, and under reduced motion appears and goes at once. Controls change
+  state on the two transitions, ProgressBar's fill too. Skeleton shimmers and Spinner turns, more slowly under
+  reduced motion.
+- **Still to come:** the fold, the stagger, charts, reorder, real time, confirm and the slug's crossing in the kit;
+  page arrivals, the smaller changes and the theme's wipe in the app. The landing page moves at these values already
+  (Marketing surface, below).
 
 ## MARKETING SURFACE (grepthink.com) — deliberate exceptions
 The public landing, showcase and contact pages stay light, including their dialogs. Everything below is
