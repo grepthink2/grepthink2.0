@@ -387,48 +387,15 @@ $gt-not-reg-text:     var(--gt-text-tertiary);
     cursor: context-menu;
   }
 
-  &__context-menu {
-    position: fixed;
-    z-index: $z-index-modal;
-    min-width: 140px;
-    background: var(--gt-surface-raised);
-    border: 1px solid var(--gt-border);
-    border-radius: $border-radius-sm;
-    // Navy-tinted shadow color (16,24,40, not neutral black) — a
-    // deliberately different hue from the --gt-shadow-* ramp, not just a
-    // size/alpha difference; left as raw rgba.
-    box-shadow: 0 8px 24px rgba(16, 24, 40, 0.15);
-    padding: 4px;
+  // It leaves as a card does, and takes no pointer meanwhile.
+  &__tr--leaving {
+    @include gt-fade-leave(var(--gt-dur-fast));
   }
 
-  &__context-menu-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 7px 10px;
-    border: none;
-    border-radius: 6px;
-    background: transparent;
-    font-family: $primary-font;
-    font-size: 0.8125rem;
-    font-weight: $font-weight-medium;
-    color: var(--gt-text-primary);
-    cursor: pointer;
-    text-align: left;
-    @include gt-transition(background-color);
-
-    &:hover {
-      background: var(--gt-fill-quiet);
-    }
-
-    &--danger {
-      color: $dropped-text;
-
-      &:hover {
-        background: $dropped-bg;
-      }
-    }
+  // The pointer's place, which the row's menu hangs from.
+  &__menu-point {
+    position: fixed;
+    z-index: $z-index-modal;
   }
 }
 
@@ -453,10 +420,13 @@ $gt-not-reg-text:     var(--gt-text-tertiary);
   }
 
   .roster-list__mobile-cards {
-    display: flex;
-    flex-direction: column;
-    gap: $spacing-sm;
+    display: block;
     padding: 0 $spacing-xs;
+  }
+
+  // The gap is inside the row, so that it folds with its card.
+  .roster-list__mobile-row {
+    padding-bottom: $spacing-sm;
   }
 
   .roster-list__mobile-card {

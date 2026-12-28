@@ -1,125 +1,15 @@
 @use '@styles/index.scss' as *;
 
 .invite-modal {
-  &__overlay {
-    position: fixed;
-    inset: 0;
-    background: var(--gt-scrim);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: $z-index-modal;
-    padding: $spacing-md;
+  // The gaps of what folds are inside its fold, so that they go with it.
+  &__draft {
+    margin-bottom: $spacing-md;
   }
 
-  background: var(--gt-surface-raised);
-  border-radius: $border-radius-md;
-  width: 100%;
-  max-width: 560px;
-  max-height: 90vh;
-  display: flex;
-  flex-direction: column;
-  box-shadow: var(--gt-shadow-modal);
-
-  &__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: $spacing-md $spacing-lg;
-    border-bottom: 1px solid var(--gt-border);
-    flex-shrink: 0;
-  }
-
-  &__title {
-    font-family: $primary-font;
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--gt-text-primary);
-    margin: 0;
-  }
-
-  &__close {
-    background: none;
-    border: none;
-    cursor: pointer;
-    color: var(--gt-text-tertiary);
-    display: flex;
-    align-items: center;
-    padding: $spacing-xs;
-    border-radius: $border-radius-sm;
-    @include gt-transition(color, background);
-
-    &:hover {
-      color: var(--gt-text-primary);
-      background: var(--gt-fill-quiet);
-    }
-  }
-
-  &__draft-banner {
-    display: flex;
-    align-items: center;
-    gap: $spacing-xs;
-    padding: $spacing-xs $spacing-lg;
-    // Draft-banner group (this + restore/discard below) deliberately uses
-    // four different accent-blue intensities (.06/.18/.4/.1) for four
-    // different sub-elements; none is close enough to a single --gt-*
-    // token to convert without erasing that gradation, so each mixes
-    // --gt-accent with transparent. Text uses --gt-info-text instead:
-    // blue-500 on the 6% tint is only ~3.98:1 (WCAG 1.4.3 needs 4.5:1).
-    background: color-mix(in srgb, var(--gt-accent) 6%, transparent);
-    border-bottom: 1px solid color-mix(in srgb, var(--gt-accent) 18%, transparent);
-    font-family: $primary-font;
-    font-size: 0.75rem;
-    color: var(--gt-info-text);
-    flex-shrink: 0;
-
-    span {
-      flex: 1;
-    }
-  }
-
-  &__draft-restore {
-    background: none;
-    border: 1px solid color-mix(in srgb, var(--gt-accent) 40%, transparent);
-    border-radius: $border-radius-sm;
-    padding: 2px $spacing-sm;
-    font-family: $primary-font;
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: var(--gt-info-text);
-    cursor: pointer;
-    white-space: nowrap;
-    @include gt-transition(background);
-
-    &:hover {
-      background: color-mix(in srgb, var(--gt-accent) 10%, transparent);
-    }
-  }
-
-  &__draft-discard {
-    background: none;
-    border: none;
-    cursor: pointer;
-    color: var(--gt-info-text);
-    opacity: 0.6;
-    display: flex;
-    align-items: center;
-    padding: 2px;
-    @include gt-transition(opacity);
-
-    &:hover {
-      opacity: 1;
-    }
-  }
-
-  // Scrollable modal body
-  &__body {
-    overflow-y: auto;
-    padding: $spacing-lg;
+  &__sections {
     display: flex;
     flex-direction: column;
     gap: $spacing-lg;
-    flex: 1;
   }
 
   &__section {
@@ -206,6 +96,7 @@
     display: flex;
     flex-direction: column;
     gap: $spacing-xs;
+    margin-top: $spacing-sm;
     padding-top: $spacing-sm;
     border-top: 1px dashed var(--gt-border);
   }
@@ -261,6 +152,10 @@
     }
   }
 
+  &__chip--leaving {
+    @include gt-fade-leave;
+  }
+
   &__chip-x {
     color: var(--gt-text-tertiary);
     flex-shrink: 0;
@@ -291,6 +186,7 @@
   &__add-input {
     @extend %modal-input;
     flex: 1;
+    min-width: 0; // or a phone's row is wider than the window
     padding: 7px 12px;
 
     // Named with the field's own class: %modal-input sits under .invite-modal, so the modifier alone loses
@@ -328,6 +224,7 @@
     font-size: 0.75rem;
     color: var(--gt-error-text);
     margin: 0;
+    padding-top: $spacing-xs;
   }
 
   &__field-label {
@@ -346,12 +243,6 @@
   }
 
   // ── Rich text body editor ────────────────────────────────────────────────────
-
-  &__body-editor {
-    display: flex;
-    flex-direction: column;
-    gap: $spacing-xs;
-  }
 
   // Toolbar row of formatting buttons
   &__toolbar {
@@ -412,21 +303,12 @@
     flex-shrink: 0;
   }
 
-  // Link panel — floats over the editor, anchored to the bottom-left
+  // What the popover under the toolbar's link button holds
   &__link-panel {
-    position: absolute;
-    bottom: 24px; // sits above the resize handle
-    left: 8px;
-    width: 260px;
-    z-index: 10;
+    width: 236px;
     display: flex;
     flex-direction: column;
     gap: $spacing-xs;
-    padding: 10px 12px;
-    background: var(--gt-surface-raised);
-    border: 1px solid var(--gt-border);
-    border-radius: $border-radius-sm;
-    box-shadow: var(--gt-shadow-pop);
   }
 
   &__link-panel-header {
@@ -535,12 +417,12 @@
   }
 
   // Container that holds the editor + resize handle.
-  // Top corners are always square — toolbar (and optional link panel) sit directly above.
+  // Top corners are always square — the toolbar sits above.
   &__editor-wrap {
     position: relative;
+    margin-top: $spacing-xs;
     border: 1px solid var(--gt-border);
     border-radius: 0 0 $border-radius-sm $border-radius-sm;
-    overflow: visible; // allows the link panel popup to extend beyond the wrap bounds
 
     &:focus-within {
       border-color: var(--gt-primary);
@@ -646,6 +528,7 @@
   // Row of "re-insert token" buttons shown when a token is missing
   &__token-row {
     display: flex;
+    padding-top: $spacing-xs;
     align-items: center;
     gap: $spacing-xs;
     flex-wrap: wrap;
@@ -683,71 +566,6 @@
   }
 
   &__error {
-    font-family: $primary-font;
-    font-size: 0.8125rem;
-    color: var(--gt-error-text);
-    // Fill (.06)/border (.2) sit below the soft-token intensity; mixed
-    // from --gt-error to keep this modal's deliberately muted tone rather
-    // than darkening it onto --gt-error-soft.
-    background: color-mix(in srgb, var(--gt-error) 6%, transparent);
-    border: 1px solid color-mix(in srgb, var(--gt-error) 20%, transparent);
-    border-radius: $border-radius-sm;
-    padding: $spacing-sm $spacing-md;
-    margin: 0;
+    margin-top: $spacing-md;
   }
-
-  &__footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: $spacing-sm;
-    padding: $spacing-md $spacing-lg;
-    border-top: 1px solid var(--gt-border);
-    flex-shrink: 0;
-  }
-
-  &__btn {
-    font-family: $primary-font;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    border-radius: $border-radius-sm;
-    padding: 8px $spacing-md;
-    cursor: pointer;
-    border: 1px solid transparent;
-    @include gt-transition(background, opacity);
-    display: inline-flex;
-    align-items: center;
-    gap: $spacing-xs;
-
-    &:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    &--cancel {
-      background: var(--gt-surface-raised);
-      border-color: var(--gt-border);
-      color: var(--gt-text-primary);
-
-      &:hover:not(:disabled) {
-        background: var(--gt-fill-quiet);
-      }
-    }
-
-    &--send {
-      background: var(--gt-primary);
-      color: var(--gt-on-primary);
-
-      &:hover:not(:disabled) {
-        background: var(--gt-primary-hover);
-      }
-    }
-  }
-
-  &__spinner {
-    animation: invite-spin 0.75s linear infinite;
-  }
-}
-
-@keyframes invite-spin {
-  to { transform: rotate(360deg); }
 }

@@ -1,61 +1,7 @@
 @use '@styles/index.scss' as *;
 
 .add-student-modal {
-  &__overlay {
-    position: fixed;
-    inset: 0;
-    background: var(--gt-scrim);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: $z-index-modal;
-    padding: $spacing-md;
-  }
-
-  background: var(--gt-surface-raised);
-  border-radius: $border-radius-md;
-  width: 100%;
-  max-width: 420px;
-  display: flex;
-  flex-direction: column;
-  box-shadow: var(--gt-shadow-modal);
-
-  &__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: $spacing-md $spacing-lg;
-    border-bottom: 1px solid var(--gt-border);
-    flex-shrink: 0;
-  }
-
-  &__title {
-    font-family: $primary-font;
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--gt-text-primary);
-    margin: 0;
-  }
-
-  &__close {
-    background: none;
-    border: none;
-    cursor: pointer;
-    color: var(--gt-text-tertiary);
-    display: flex;
-    align-items: center;
-    padding: $spacing-xs;
-    border-radius: $border-radius-sm;
-    @include gt-transition(color, background);
-
-    &:hover {
-      color: var(--gt-text-primary);
-      background: var(--gt-fill-quiet);
-    }
-  }
-
-  &__body {
-    padding: $spacing-lg;
+  &__fields {
     display: flex;
     flex-direction: column;
     gap: $spacing-md;
@@ -109,72 +55,8 @@
     }
   }
 
+  // Inside the alert's fold, so the gap goes with it.
   &__error {
-    font-family: $primary-font;
-    font-size: 0.8125rem;
-    color: var(--gt-error-text);
-    // Fill (.06)/border (.2) sit below the soft-token intensity; mixed from
-    // --gt-error to keep this modal's muted tone (matches InviteModal.scss's
-    // identical error box).
-    background: color-mix(in srgb, var(--gt-error) 6%, transparent);
-    border: 1px solid color-mix(in srgb, var(--gt-error) 20%, transparent);
-    border-radius: $border-radius-sm;
-    padding: $spacing-sm $spacing-md;
-    margin: 0;
+    margin-top: $spacing-md;
   }
-
-  &__footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: $spacing-sm;
-    padding: $spacing-md $spacing-lg;
-    border-top: 1px solid var(--gt-border);
-    flex-shrink: 0;
-  }
-
-  &__btn {
-    font-family: $primary-font;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    border-radius: $border-radius-sm;
-    padding: 8px $spacing-md;
-    cursor: pointer;
-    border: 1px solid transparent;
-    @include gt-transition(background, opacity);
-    display: inline-flex;
-    align-items: center;
-    gap: $spacing-xs;
-
-    &:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    &--cancel {
-      background: var(--gt-surface-raised);
-      border-color: var(--gt-border);
-      color: var(--gt-text-primary);
-
-      &:hover:not(:disabled) {
-        background: var(--gt-fill-quiet);
-      }
-    }
-
-    &--add {
-      background: var(--gt-primary);
-      color: var(--gt-on-primary);
-
-      &:hover:not(:disabled) {
-        background: var(--gt-primary-hover);
-      }
-    }
-  }
-
-  &__spinner {
-    animation: add-student-modal-spin 0.75s linear infinite;
-  }
-}
-
-@keyframes add-student-modal-spin {
-  to { transform: rotate(360deg); }
 }

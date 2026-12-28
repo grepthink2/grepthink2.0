@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { GraduationCap, UserMinus, Mail, Loader2, UserPlus, Trash2 } from 'lucide-react';
 import type { UiStudent, ClassStatus, GrepthinkStatus, RosterTab } from './rosterTypes';
 import { countableStudents } from './rosterTypes';
@@ -10,8 +10,15 @@ import { Pagination } from '@/components/Pagination/Pagination';
 import { PAGE_SIZE_OPTIONS, usePagination } from '@/components/Pagination/usePagination';
 import { Dropdown } from '@/components/Dropdown/Dropdown';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
+import { FoldList } from '@/components/Fold/Fold';
+import { Menu, MenuItem } from '@/components/Menu/Menu';
 import { PersonLink } from '@/components/PersonLink/PersonLink';
+import { Popover } from '@/components/Popover/Popover';
+import { useHeld } from '@/components/hooks/usePresence';
+import { useReorder } from '@/components/hooks/useReorder';
+import { useStagger } from '@/components/hooks/useStagger';
 import { roleLine, teamLine } from '@features/people/peopleModel';
+import { useLeavingItem, useLeavingItems, type LeavingItem } from './useLeavingItems';
 import './RosterList.scss';
 
 interface RosterListProps {
@@ -34,10 +41,12 @@ interface RosterListProps {
   /** The TA list: the class has no TAs at all, rather than none that match the search. */
   noTas?: boolean;
   /**
-   * The student list pages; the TA list always shows in full. A change of this key (the search or
-   * the filter) goes back to page 1, as a change of sort does.
+   * What narrows the list (the search, the filter). A new value swaps the rows at once and goes back to page 1, as a
+   * change of sort does. Only the student list pages; the TA list always shows in full.
    */
   pageResetKey?: string;
+  /** The heading, for focus to go to when the row it was in has left. The TA list has none. */
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
 const PAGE_SIZE_CHOICES = PAGE_SIZE_OPTIONS.map((n) => ({ value: String(n), label: String(n) }));
@@ -98,6 +107,7 @@ function DeleteManualButton({ student, onDelete }: { student: UiStudent; onDelet
   return (
     <button
       className="roster-list__action-btn roster-list__action-btn--remove"
+      data-delete
       onClick={() => onDelete(student)}
       type="button"
       aria-label={`Delete ${student.name} from the roster`}
@@ -140,6 +150,50 @@ const TA_SORT_ACCESSORS: SortAccessors<UiStudent, RosterSortKey> = {
   projects: (s) => s.taProjects.length,
 };
 
+/**
+ * A row is its person, by email: someone removed from the class who is still on the registrar's list keeps their row,
+ * under another id.
+ */
+const rowKey = (student: UiStudent) => student.email || student.id;
+
+interface TableRowProps {
+  row: LeavingItem<UiStudent>;
+  onGone: () => void;
+  onContextMenu: (e: React.MouseEvent<HTMLElement>) => void;
+  children: ReactNode;
+}
+
+/** A table's row cannot fold: it fades out in its place, and the rows under it glide once it has gone. */
+function TableRow({ row, onGone, onContextMenu, children }: TableRowProps) {
+  const { ref, leaving } = useLeavingItem<HTMLTableRowElement>(row, onGone);
+  return (
+    <tr
+      ref={ref}
+      data-reorder-id={row.key}
+      onContextMenu={onContextMenu}
+      className={[
+        isManualDeletable(row.item) ? 'roster-list__tr--deletable' : '',
+        leaving ? 'roster-list__tr--leaving' : '',
+      ].filter(Boolean).join(' ') || undefined}
+    >
+      {children}
+    </tr>
+  );
+}
+
+/** The room the row's menu needs right of the pointer and under it, in px. Without it, it opens the other way. */
+const MENU_ROOM = { right: 200, below: 70 };
+
+interface RowMenu {
+  x: number;
+  y: number;
+  student: UiStudent;
+  /** The row or card the menu is about. */
+  row: HTMLElement;
+  /** What had focus as it opened. */
+  opener: Element | null;
+}
+
 /** Shared empty default instead of a new Set on every render. */
 const NO_INVITING_EMAILS = new Set<string>();
 
@@ -157,6 +211,7 @@ const RosterList: React.FC<RosterListProps> = ({
   group = 'students',
   noTas = false,
   pageResetKey = '',
+  headingRef,
 }) => {
   const isTaList = group === 'tas';
   const { sortedRows: sortedStudents, sort, toggleSort } = useTableSort<UiStudent, RosterSortKey>(
@@ -169,31 +224,47 @@ const RosterList: React.FC<RosterListProps> = ({
   });
   const visibleStudents = isTaList ? sortedStudents : paging.pageRows;
 
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; student: UiStudent } | null>(null);
+  // A sort, a filter, a page or a reload that failed swaps the rows at once. While another class loads, `students` are
+  // still the last one's.
+  const swapKey = [loading, error, pageResetKey, sort.key, sort.direction, paging.page, paging.pageSize].join('|');
+  const { rows, drop } = useLeavingItems(visibleStudents, rowKey, swapKey);
+  const tableRows = useRef<HTMLTableSectionElement>(null);
+  const cards = useRef<HTMLDivElement>(null);
+  // Each class has a list of its own (its key in Roster), which starts on the skeleton: so this plays once a class.
+  const ready = !loading && !error;
+  useStagger(tableRows, ready);
+  useStagger(cards, ready, { items: '.roster-list__mobile-card' });
+  useReorder(tableRows, { order: rows.map((row) => row.key).join(' '), resetKey: swapKey });
 
-  useEffect(() => {
-    if (!contextMenu) return;
-    const close = () => setContextMenu(null);
-    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-    window.addEventListener('click', close);
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('click', close);
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [contextMenu]);
+  const [rowMenu, setRowMenu] = useState<RowMenu | null>(null);
+  const shownMenu = useHeld(rowMenu);
 
-  const handleContextMenu = (e: React.MouseEvent, student: UiStudent) => {
-    if (!onDeleteManual || !isManualDeletable(student)) return;
-    e.preventDefault();
-    setContextMenu({ x: e.clientX, y: e.clientY, student });
+  /** Esc or a press elsewhere. Focus goes back first; a press then moves it to what it lands on. */
+  const closeMenu = () => {
+    if (rowMenu?.opener instanceof HTMLElement) rowMenu.opener.focus({ preventScroll: true });
+    setRowMenu(null);
   };
 
-  const handleDeleteClick = () => {
-    if (contextMenu) onDeleteManual?.(contextMenu.student);
-    setContextMenu(null);
+  // The menu stands where the pointer was, so it can't stay when the page moves under it.
+  useEffect(() => {
+    if (!rowMenu) return undefined;
+    const close = () => setRowMenu(null);
+    window.addEventListener('scroll', close, true);
+    return () => window.removeEventListener('scroll', close, true);
+  }, [rowMenu]);
+
+  const handleContextMenu = (e: React.MouseEvent<HTMLElement>, student: UiStudent) => {
+    if (!onDeleteManual || !isManualDeletable(student)) return;
+    e.preventDefault();
+    setRowMenu({ x: e.clientX, y: e.clientY, student, row: e.currentTarget, opener: document.activeElement });
+  };
+
+  const handleMenuDelete = () => {
+    if (!rowMenu) return;
+    // The question that opens now gives focus back to what has it: the row's own button, not one in a menu that goes.
+    rowMenu.row.querySelector<HTMLElement>('[data-delete]')?.focus({ preventScroll: true });
+    setRowMenu(null);
+    onDeleteManual?.(rowMenu.student);
   };
 
   // The roster total leaves out dropped students.
@@ -224,7 +295,7 @@ const RosterList: React.FC<RosterListProps> = ({
       <div className="roster-list">
         {!isTaList && (
           <div className="roster-list__header">
-            <h2 className="roster-list__title">{title}</h2>
+            <h2 className="roster-list__title" ref={headingRef} tabIndex={-1}>{title}</h2>
           </div>
         )}
         <div className="roster-list__table-card">
@@ -257,7 +328,7 @@ const RosterList: React.FC<RosterListProps> = ({
     <div className="roster-list">
       {!isTaList && (
         <div className="roster-list__header">
-          <h2 className="roster-list__title">{title}</h2>
+          <h2 className="roster-list__title" ref={headingRef} tabIndex={-1}>{title}</h2>
           <span className="roster-list__count-badge">{count}</span>
           {onAddStudent && (
             <button
@@ -275,7 +346,7 @@ const RosterList: React.FC<RosterListProps> = ({
       {/* Desktop table */}
       <div className="roster-list__table-card">
         <div className="roster-list__table-wrapper">
-          {students.length === 0 ? (
+          {rows.length === 0 ? (
             <div className="roster-list__empty-state">
               {nothingMatches}
             </div>
@@ -296,80 +367,84 @@ const RosterList: React.FC<RosterListProps> = ({
                   {showActions && <th>Actions</th>}
                 </tr>
               </thead>
-              <tbody>
-                {visibleStudents.map((student) => (
-                  <tr
-                    key={`${student.id}-${student.email}`}
-                    onContextMenu={(e) => handleContextMenu(e, student)}
-                    className={isManualDeletable(student) ? 'roster-list__tr--deletable' : undefined}
-                  >
-                    <td className="roster-list__td-name">
-                      <StudentName student={student} classLabel={classLabel} />
-                    </td>
-                    <td className="roster-list__td-email">
-                      <a href={`mailto:${student.email}`} className="roster-list__email-link">
-                        {student.email}
-                      </a>
-                    </td>
-                    {!isTaList && (
+              <tbody ref={tableRows}>
+                {rows.map((row) => {
+                  const student = row.item;
+                  return (
+                    <TableRow
+                      key={row.key}
+                      row={row}
+                      onGone={() => drop(row.key)}
+                      onContextMenu={(e) => handleContextMenu(e, student)}
+                    >
+                      <td className="roster-list__td-name">
+                        <StudentName student={student} classLabel={classLabel} />
+                      </td>
+                      <td className="roster-list__td-email">
+                        <a href={`mailto:${student.email}`} className="roster-list__email-link">
+                          {student.email}
+                        </a>
+                      </td>
+                      {!isTaList && (
+                        <td>
+                          <span className={`roster-list__badge roster-list__badge--class-${student.classStatus}`}>
+                            {CLASS_STATUS_LABELS[student.classStatus]}
+                          </span>
+                        </td>
+                      )}
                       <td>
-                        <span className={`roster-list__badge roster-list__badge--class-${student.classStatus}`}>
-                          {CLASS_STATUS_LABELS[student.classStatus]}
+                        <span className={`roster-list__badge roster-list__badge--gt-${student.grepthinkStatus}`}>
+                          {GREPTHINK_STATUS_LABELS[student.grepthinkStatus]}
                         </span>
                       </td>
-                    )}
-                    <td>
-                      <span className={`roster-list__badge roster-list__badge--gt-${student.grepthinkStatus}`}>
-                        {GREPTHINK_STATUS_LABELS[student.grepthinkStatus]}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="roster-list__projects-wrap">
-                        {isTaList ? (
-                          <TaProjects names={student.taProjects} />
-                        ) : student.projects.length === 0 ? (
-                          <span className="roster-list__no-projects">—</span>
-                        ) : (
-                          student.projects.map((p) => (
-                            <span key={p} className="roster-list__project-tag">{p}</span>
-                          ))
-                        )}
-                      </div>
-                    </td>
-                    {showActions && (
-                      <td className="roster-list__td-actions">
-                        {hasNoActions(student) ? (
-                          <span className="roster-list__no-actions">—</span>
-                        ) : student.grepthinkStatus === 'registered' ? (
-                          <button className="roster-list__action-btn roster-list__action-btn--remove" onClick={() => onRemove?.(student)} type="button">
-                            <UserMinus size={13} /> Remove
-                          </button>
-                        ) : (
-                          <button
-                            className="roster-list__action-btn roster-list__action-btn--invite"
-                            onClick={() => onInvite?.(student)}
-                            type="button"
-                            disabled={invitingEmails.has(student.email)}
-                          >
-                            {invitingEmails.has(student.email) ? (
-                              <Loader2 size={13} className="roster-list__spinner" />
-                            ) : (
-                              <Mail size={13} />
-                            )}
-                            {invitingEmails.has(student.email) ? 'Sending…' : 'Invite'}
-                          </button>
-                        )}
-                        {/* On its own line under Invite or Remove, so the Actions column keeps
-                            the width of one button and the table still fits its card. */}
-                        {onDeleteManual && isManualDeletable(student) && (
-                          <div>
-                            <DeleteManualButton student={student} onDelete={onDeleteManual} />
-                          </div>
-                        )}
+                      <td>
+                        <div className="roster-list__projects-wrap">
+                          {isTaList ? (
+                            <TaProjects names={student.taProjects} />
+                          ) : student.projects.length === 0 ? (
+                            <span className="roster-list__no-projects">—</span>
+                          ) : (
+                            student.projects.map((p) => (
+                              <span key={p} className="roster-list__project-tag">{p}</span>
+                            ))
+                          )}
+                        </div>
                       </td>
-                    )}
-                  </tr>
-                ))}
+                      {showActions && (
+                        <td className="roster-list__td-actions">
+                          {hasNoActions(student) ? (
+                            <span className="roster-list__no-actions">—</span>
+                          ) : student.grepthinkStatus === 'registered' ? (
+                            <button className="roster-list__action-btn roster-list__action-btn--remove" onClick={() => onRemove?.(student)} type="button">
+                              <UserMinus size={13} /> Remove
+                            </button>
+                          ) : (
+                            <button
+                              className="roster-list__action-btn roster-list__action-btn--invite"
+                              onClick={() => onInvite?.(student)}
+                              type="button"
+                              disabled={invitingEmails.has(student.email)}
+                            >
+                              {invitingEmails.has(student.email) ? (
+                                <Loader2 size={13} className="roster-list__spinner" />
+                              ) : (
+                                <Mail size={13} />
+                              )}
+                              {invitingEmails.has(student.email) ? 'Sending…' : 'Invite'}
+                            </button>
+                          )}
+                          {/* On its own line under Invite or Remove, so the Actions column keeps
+                              the width of one button and the table still fits its card. */}
+                          {onDeleteManual && isManualDeletable(student) && (
+                            <div>
+                              <DeleteManualButton student={student} onDelete={onDeleteManual} />
+                            </div>
+                          )}
+                        </td>
+                      )}
+                    </TableRow>
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -377,13 +452,16 @@ const RosterList: React.FC<RosterListProps> = ({
       </div>
 
       {/* Mobile cards — proper div structure avoids CSS grid/td browser quirks */}
-      <div className="roster-list__mobile-cards">
-        {students.length === 0 ? (
-          <div className="roster-list__empty-state">{nothingMatches}</div>
-        ) : (
-          visibleStudents.map((student) => (
+      <div className="roster-list__mobile-cards" ref={cards}>
+        <FoldList
+          as="div"
+          items={visibleStudents}
+          itemKey={rowKey}
+          resetKey={swapKey}
+          itemClassName="roster-list__mobile-row"
+          empty={<div className="roster-list__empty-state">{nothingMatches}</div>}
+          renderItem={(student) => (
             <div
-              key={`mobile-${student.id}-${student.email}`}
               className="roster-list__mobile-card"
               onContextMenu={(e) => handleContextMenu(e, student)}
             >
@@ -449,8 +527,8 @@ const RosterList: React.FC<RosterListProps> = ({
                 </div>
               )}
             </div>
-          ))
-        )}
+          )}
+        />
       </div>
 
       {!isTaList && paging.total > 0 && (
@@ -478,21 +556,20 @@ const RosterList: React.FC<RosterListProps> = ({
         </div>
       )}
 
-      {contextMenu && (
-        <div
-          className="roster-list__context-menu"
-          style={{ top: contextMenu.y, left: contextMenu.x }}
-          onClick={(e) => e.stopPropagation()}
-          onContextMenu={(e) => e.preventDefault()}
-        >
-          <button
-            type="button"
-            className="roster-list__context-menu-item roster-list__context-menu-item--danger"
-            onClick={handleDeleteClick}
+      {shownMenu && (
+        <div className="roster-list__menu-point" style={{ top: shownMenu.y, left: shownMenu.x }}>
+          <Popover
+            open={rowMenu !== null}
+            onClose={closeMenu}
+            padded={false}
+            align={shownMenu.x + MENU_ROOM.right > window.innerWidth ? 'end' : 'start'}
+            placement={shownMenu.y + MENU_ROOM.below > window.innerHeight ? 'top' : 'bottom'}
+            onContextMenu={(e) => e.preventDefault()}
           >
-            <Trash2 size={13} />
-            Delete
-          </button>
+            <Menu ariaLabel={`Actions for ${shownMenu.student.name}`} autoFocus>
+              <MenuItem destructive icon={<Trash2 size={14} aria-hidden="true" />} onSelect={handleMenuDelete}>Delete</MenuItem>
+            </Menu>
+          </Popover>
         </div>
       )}
     </div>
