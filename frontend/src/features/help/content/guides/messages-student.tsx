@@ -43,7 +43,7 @@ export const scenes: Record<string, DrawnScene> = {
               <IconButton ariaLabel="Search conversations" tooltip={false}><Search size={18} /></IconButton>
               <IconButton ariaLabel="New conversation" tooltip={false} data-spot=""><PencilLine size={18} /></IconButton>
             </div>
-            {[[jonah, 'You: I moved the demo to Friday'], [mei, 'The login page is ready']].map(([name, last]) => (
+            {[[jonah, 'You: I moved the demo'], [mei, 'The login page is ready']].map(([name, last]) => (
               <div key={name} className="gt-scene-row">
                 <Avatar name={name} size="md" decorative />
                 <div className="gt-scene-grow">
