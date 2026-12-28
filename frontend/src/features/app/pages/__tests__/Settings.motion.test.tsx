@@ -119,7 +119,9 @@ describe('Settings — arriving and leaving', () => {
   });
 
   it('writes no keyframes of its own', () => {
-    expect(cssRules('.settings-modal__feedback').every((rule) => !rule.getPropertyValue('animation'))).toBe(true);
+    const rules = cssRules('.settings-modal__feedback');
+    expect(rules).not.toHaveLength(0);
+    expect(rules.every((rule) => !rule.getPropertyValue('animation'))).toBe(true);
   });
 });
 

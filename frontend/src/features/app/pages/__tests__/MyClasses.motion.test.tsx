@@ -125,6 +125,15 @@ describe('My Classes — a card leaving', () => {
     expect(card('b')).not.toHaveAttribute('inert');
   });
 
+  it('goes at once when a filter is picked as it leaves', async () => {
+    const { rerender } = render(page());
+    ctx.visibleClasses = [cls('a'), cls('c')];
+    rerender(page());
+    expect(names()).toEqual(['a', 'b', 'c']);
+    await userEvent.click(screen.getByRole('tab', { name: 'Active' }));
+    expect(names()).toEqual(['a', 'c']);
+  });
+
   it('goes at once under a filter', async () => {
     ctx.visibleClasses = [cls('a'), cls('b', { status: 'complete' })];
     render(page());

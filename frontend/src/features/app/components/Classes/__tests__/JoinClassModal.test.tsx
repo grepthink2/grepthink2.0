@@ -181,6 +181,25 @@ describe('JoinClassModal', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('keeps its boxes shut when it is opened again with a join on its way, and opens them for the next one', async () => {
+    const answer = deferred<ReturnType<typeof joined>>();
+    api.joinClass.mockReturnValue(answer.promise);
+    const modal = (isOpen: boolean) => (
+      <MemoryRouter><JoinClassModal isOpen={isOpen} onClose={() => {}} /></MemoryRouter>
+    );
+    const { rerender } = render(modal(true));
+    fireEvent.paste(boxes()[0], { clipboardData: { getData: () => 'ABCD1234' } });
+    rerender(modal(false)); // the shell closes it with the page
+    rerender(modal(true));
+    expect(boxes()[0]).toBeDisabled();
+
+    answer.resolve(joined('Joined class successfully'));
+    await screen.findByText('Successfully enrolled in CSE 115A');
+    rerender(modal(false));
+    rerender(modal(true));
+    expect(boxes()[0]).toBeEnabled();
+  });
+
   it('opens empty after being closed with an error and half a code', async () => {
     api.joinClass.mockRejectedValue(new Error('Invalid course code'));
     vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -353,8 +353,8 @@ $settings-close-size: 44px;
     }
   }
 
-  // A list whose rows fold away: every row keeps its padding and draws the line above it, so that no other row
-  // changes as one goes.
+  // A list whose rows fold away: every row keeps its padding and draws the line above it, so that no row
+  // above changes as one goes.
   &__pref-list--folds {
     margin: (-$spacing-md) 0;
 

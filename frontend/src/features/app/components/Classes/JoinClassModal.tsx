@@ -25,13 +25,18 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
 
   // Reset state when modal opens. The modal stays mounted between opens, so
   // this is adjusted during render when isOpen flips rather than in an effect.
+  const [joined, setJoined] = useState(false);
   const [wasOpen, setWasOpen] = useState(isOpen);
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen);
     if (isOpen) {
       setCode(['', '', '', '', '', '', '', '']);
       setError(null);
-      setIsSubmitting(false);
+      // A join still on its way keeps the boxes shut.
+      if (joined) {
+        setJoined(false);
+        setIsSubmitting(false);
+      }
     }
   }
 
@@ -111,6 +116,7 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
 
       await refreshClasses(false, joinedClassId);
       // The code and "Joining class..." stay as they are while the dialog leaves, over the next page.
+      setJoined(true);
       onClose();
       navigate('/app/browse-projects');
       push('success', alreadyEnrolled ? `Already enrolled in ${className}` : `Successfully enrolled in ${className}`);

@@ -241,8 +241,8 @@ const MyClasses: React.FC = () => {
             return;
         }
         setLeaveOpen(false);
-        await refreshClasses(false);
         setSuccessMessage(`You have left ${cls.name}.`);
+        await refreshClasses(false);
     };
 
     // Each card follows your role in its class: the owner card (code and settings) for a class you

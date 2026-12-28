@@ -110,6 +110,7 @@ const CalendarFeed: React.FC = () => {
       setCopied(true);
       setCopyFailed(false);
     } catch {
+      setCopied(null);
       setCopyFailed(true);
     }
   };

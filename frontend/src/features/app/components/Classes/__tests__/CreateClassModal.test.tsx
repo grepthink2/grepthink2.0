@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -251,6 +251,34 @@ describe('CreateClassModal — a roster that fails to upload', () => {
     expect(screen.queryByRole('button', { name: 'Create Class' })).not.toBeInTheDocument();
     expect(api.createClass).toHaveBeenCalledTimes(1);
     expect(refreshClasses).toHaveBeenCalledWith(false, 'new'); // the new class is selected all the same
+  });
+
+  it('still says so at the next open when a page change closed it during the upload', async () => {
+    const user = userEvent.setup();
+    let refuse!: (err: Error) => void;
+    vi.mocked(api.uploadClassRoster).mockReturnValue(new Promise((_, reject) => { refuse = reject; }));
+    const modal = (isOpen: boolean) => (
+      <MemoryRouter><CreateClassModal isOpen={isOpen} onClose={() => {}} /></MemoryRouter>
+    );
+    const { rerender } = render(modal(true));
+    await fillCourse(user);
+    await user.upload(fileInput(), roster());
+    await user.click(submit());
+    await waitFor(() => expect(api.uploadClassRoster).toHaveBeenCalled());
+    rerender(modal(false));
+    rerender(modal(true));
+    expect(screen.getByRole('button', { name: 'Creating...' })).toHaveAttribute('aria-disabled', 'true'); // no second class
+    rerender(modal(false));
+    await act(async () => refuse(new Error('Row 3 has no email')));
+    rerender(modal(true));
+    expect(screen.getByRole('alert')).toHaveTextContent('Row 3 has no email');
+
+    // Closed by the person, it is done with.
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    rerender(modal(false));
+    rerender(modal(true));
+    expect(submit()).toBeDisabled();
+    expect(screen.getByPlaceholderText('e.g., CSE 115A')).toHaveValue('');
   });
 
   it('Open Roster closes the modal and goes to Roster', async () => {

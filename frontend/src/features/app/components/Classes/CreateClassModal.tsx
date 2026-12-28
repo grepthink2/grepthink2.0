@@ -166,14 +166,14 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     setError(null);
   };
 
-  // Once a class is made, the next open starts at a new form. Until then the dialog keeps what it says,
-  // as it leaves. A form closed before that keeps its answers.
-  const [classMade, setClassMade] = useState(false);
+  // Once the dialog is done with a class, the next open starts at a new form. Until then it keeps what it says,
+  // as it leaves, and in a page change that closes it while the roster uploads. An unsent form keeps its answers.
+  const [done, setDone] = useState(false);
   const [wasOpen, setWasOpen] = useState(isOpen);
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen);
-    if (isOpen && classMade) {
-      setClassMade(false);
+    if (isOpen && done) {
+      setDone(false);
       resetForm();
       setIsSubmitting(false);
       setRosterNotUploaded(null);
@@ -181,7 +181,15 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     }
   }
 
+  const created = rosterNotUploaded ?? rosterRowsSkipped;
+
+  const close = () => {
+    if (created) setDone(true);
+    onClose();
+  };
+
   const closeAndGo = (path: string) => {
+    setDone(true);
     onClose();
     navigate(path);
   };
@@ -263,7 +271,6 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
 
     // The class exists from here on: whatever fails below, this form never sends it again.
     const className = courseName.trim();
-    setClassMade(true);
 
     try {
       // Refresh the list and select the new class in the sidebar
@@ -297,12 +304,10 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     closeAndGo('/app/dashboard');
   };
 
-  const created = rosterNotUploaded ?? rosterRowsSkipped;
-
   return (
     <Modal
       open={isOpen}
-      onClose={onClose}
+      onClose={close}
       closeDisabled={isSubmitting}
       title="Add New Class"
       width={600}
@@ -322,7 +327,7 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
           <Fold open={error !== null} className="create-class-modal__error-fold">
             <Alert tone="error" className="create-class-modal__error">{error}</Alert>
           </Fold>
-          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+          <Button variant="outline" onClick={close} disabled={isSubmitting}>
             Cancel
           </Button>
           <Button
