@@ -1,6 +1,8 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { Badge } from '@/components/Badge/Badge';
+import { Fold } from '@/components/Fold/Fold';
+import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import { isoDuration, type ScheduleItemData } from '../scheduleModel';
 import { personName, type ScheduleRow } from '../scheduleRow';
 import { ScheduleIcon } from './ScheduleIcon';
@@ -32,6 +34,15 @@ export function ScheduleRowTime({ item, row }: { item: ScheduleItemData; row: Sc
   );
 }
 
+/** The one pill the row's status gives it, by name, so that the clock's change of it crossfades. */
+function statusPill(row: ScheduleRow): { name: string; pill: ReactNode } {
+  if (row.status === 'live') return { name: 'live', pill: <Badge status="live" /> };
+  if (row.status === 'cancelled') return { name: 'cancelled', pill: <Badge tone="neutral">Cancelled</Badge> };
+  if (row.countdown) return { name: row.countdown, pill: <span className="gt-sched-item__countdown">{row.countdown}</span> };
+  if (row.attendanceBadge) return { name: row.attendanceBadge, pill: <Badge status={row.attendanceBadge} /> };
+  return { name: 'none', pill: null };
+}
+
 /** Title (a link for a deadline with `href`) and the pills: Live, the countdown, attendance, Cancelled, Overlaps. */
 export function ScheduleRowHead({
   item, row, overlaps, onOpen,
@@ -42,6 +53,7 @@ export function ScheduleRowHead({
   onOpen?: (item: ScheduleItemData) => void;
 }) {
   const overlapNames = overlaps.map((o) => o.title).join(', ');
+  const { name, pill } = statusPill(row);
   return (
     <div className="gt-sched-item__head">
       <span className="gt-sched-item__title">
@@ -49,10 +61,7 @@ export function ScheduleRowHead({
           <a href={item.href} onClick={onOpen ? (e) => { e.preventDefault(); onOpen(item); } : undefined}>{row.title}</a>
         ) : row.title}
       </span>
-      {row.status === 'live' && <Badge status="live" />}
-      {row.countdown && <span className="gt-sched-item__countdown">{row.countdown}</span>}
-      {row.attendanceBadge && <Badge status={row.attendanceBadge} />}
-      {row.status === 'cancelled' && <Badge tone="neutral">Cancelled</Badge>}
+      <SwapLabel name={name}>{pill}</SwapLabel>
       {overlaps.length > 0 && (
         <Badge tone="warning" title={`Overlaps with ${overlapNames}`}>
           Overlaps<span className="gt-sched-item__sr"> with {overlapNames}</span>
@@ -87,7 +96,30 @@ export function ScheduleRowMeta({ row, faces }: { row: ScheduleRow; faces: boole
   );
 }
 
-/** The Zoom link: primary "Join Zoom" inside the join window, a quiet outlined "Zoom" before it. */
+/**
+ * The row's actions, each in a place of its own. The first to come and the last to go fold the line they are on; one
+ * that joins or leaves another fades. The clock moves them, so none takes focus.
+ */
+export function ScheduleRowActions({ actions }: { actions: { name: string; action: ReactNode }[] }) {
+  return (
+    <Fold open={actions.some(({ action }) => action)} className="gt-sched-item__fold">
+      <div className="gt-sched-item__actions">
+        {actions.map(({ name, action }) => (
+          <SwapLabel key={name} name={action ? 'on' : 'off'}>{action}</SwapLabel>
+        ))}
+      </div>
+    </Fold>
+  );
+}
+
+const JOIN = <><ScheduleIcon name="video" size={15} /><span className="gt-sched-item__join">Join Zoom</span></>;
+const ZOOM = <><ScheduleIcon name="video" size={15} />Zoom</>;
+const ZOOM_LABELS = [JOIN, ZOOM];
+
+/**
+ * The Zoom link: primary "Join Zoom" inside the join window, a quiet outlined "Zoom" before it. One link, as wide for
+ * both, so the clock's change neither moves its neighbours nor takes the focus on it.
+ */
 export function ScheduleZoomLink({
   item, primary, onJoin,
 }: {
@@ -103,7 +135,7 @@ export function ScheduleZoomLink({
       rel="noreferrer"
       onClick={onJoin ? () => onJoin(item) : undefined}
     >
-      <ScheduleIcon name="video" size={15} />{primary ? 'Join Zoom' : 'Zoom'}
+      <SwapLabel name={primary ? 'join' : 'zoom'} widest={ZOOM_LABELS}>{primary ? JOIN : ZOOM}</SwapLabel>
     </a>
   );
 }
