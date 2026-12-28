@@ -85,3 +85,6 @@ $modules-stats-width: 345px;
     width: 100%;
   }
 }
+
+// Its space folds with it.
+.modules__stale { margin-bottom: $spacing-md; }

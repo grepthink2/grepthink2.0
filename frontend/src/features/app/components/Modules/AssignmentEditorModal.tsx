@@ -13,6 +13,7 @@ import { Input } from '@/components/Input/Input';
 import { RadioGroup } from '@/components/RadioGroup/RadioGroup';
 import { pickerTextToIso, toPickerText } from '@/lib/dateUtils';
 import { useNow } from '@/lib/useNow';
+import { useAlive } from '@features/app/hooks/useAlive';
 import { type Assignment, type AssignmentStatus } from './AssignmentList';
 import './AssignmentEditorModal.scss';
 
@@ -106,6 +107,8 @@ const AssignmentEditorModal: React.FC<AssignmentEditorModalProps> = ({
 
   const busy = isSubmitting || isDeleting;
 
+  // One that went while it was saving closes nothing: another may be open by then.
+  const alive = useAlive();
   const lateRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -156,7 +159,7 @@ const AssignmentEditorModal: React.FC<AssignmentEditorModalProps> = ({
         // window, and an untouched one is left out so it is never rewritten.
         acceptUntil: acceptUntil === origAcceptUntil ? undefined : acceptUntil ? acceptUntil : null,
       });
-      onClose();
+      if (alive.current) onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save assignment');
     } finally {

@@ -158,7 +158,7 @@ describe('the tabs', () => {
       const field = screen.getByLabelText('Assignment Name');
       await user.clear(field);
       await user.type(field, 'TSR four');
-      await click(screen.getByRole('button', { name: 'Save Assignment' }));
+      await click(screen.getByRole('button', { name: 'Save' }));
       expect(api.updateAssignment).toHaveBeenCalledWith('t4', expect.objectContaining({ title: 'TSR four' }));
 
       await click(tab('TSRs by team'));

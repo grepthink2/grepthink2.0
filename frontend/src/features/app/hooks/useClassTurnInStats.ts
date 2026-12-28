@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { api } from '@/lib/api';
 import type { ApiTurnInStats } from '@/lib/api';
@@ -50,25 +50,30 @@ export function useClassTurnInStats(classId: string | undefined) {
     setResult(null);
   }
 
+  // Only the last read asked for counts, so an earlier one that answers late does not bring old rates back.
+  const reading = useRef(0);
   useEffect(() => {
-    if (!classId) return;
-    let cancelled = false;
-    void fetchTurnInStats(classId).then((next) => {
-      if (!cancelled) setResult(next);
-    });
+    if (classId) {
+      const own = ++reading.current;
+      void fetchTurnInStats(classId).then((next) => {
+        if (own !== reading.current) return;
+        setResult(next);
+        setRefetching(false);
+      });
+    }
     return () => {
-      cancelled = true;
+      reading.current += 1;
     };
   }, [classId]);
 
   const refetch = useCallback(async () => {
     if (!classId) return;
+    const own = ++reading.current;
     setRefetching(true);
-    try {
-      setResult(await fetchTurnInStats(classId));
-    } finally {
-      setRefetching(false);
-    }
+    const next = await fetchTurnInStats(classId);
+    if (own !== reading.current) return;
+    setResult(next);
+    setRefetching(false);
   }, [classId]);
 
   return {

@@ -6,6 +6,8 @@ import type { ApiAssignment } from '@/lib/api';
 import AddAssignmentButton from '@features/app/components/Modules/AddAssignmentButton';
 import AssignmentList, { type Assignment } from '@features/app/components/Modules/AssignmentList';
 import { tsrStatsOf } from '@features/app/components/Modules/submissionStats';
+import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
 import { useStagger } from '@/components/hooks/useStagger';
 import { TableSkeleton } from '@/components/Skeleton/TableSkeleton';
 import AssignmentTurnInRate from '@/features/app/components/Stats/AssignmentTurnInRate';
@@ -65,7 +67,8 @@ async function loadAssignments(
 /**
  * The class's assignments with their turn-in rates, where they are created and edited: Modules' first tab. Key it by
  * class. It stays mounted behind the other tab, and reads the list again each time it is shown and after each change,
- * with the rows on screen meanwhile. A dialog closes once its change is saved, so the list is seen to change.
+ * with the rows on screen meanwhile. A dialog waits for the list its change made, and closes as that takes its place:
+ * the rows are seen to move, and none can be opened on what it held before.
  */
 export function ModulesAssignments({ classId, active, onChanged }: {
   classId: string;
@@ -81,24 +84,29 @@ export function ModulesAssignments({ classId, active, onChanged }: {
   const [error, setError] = useState<string | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
-  // The browser's Back can leave the tab with a dialog open.
+  // The browser's Back can leave the tab with a dialog open, one that is saving too. It goes at once, and the next one
+  // is a new one: what the old one was waiting for is not its business.
+  const [dialogs, setDialogs] = useState(0);
   if (!active && (createModalOpen || editingAssignment)) {
+    setDialogs(dialogs + 1);
     setCreateModalOpen(false);
     setEditingAssignment(null);
   }
 
   const bodyRef = useRef<HTMLTableSectionElement>(null);
-  useStagger(bodyRef, list !== null && error === null);
+  useStagger(bodyRef, list !== null);
 
-  // Only the last reading asked for counts.
+  // Only the last reading asked for counts. One that fails leaves the rows, unless a change was just saved: they are
+  // known to be old then, and saving one again would undo it.
   const reading = useRef(0);
-  const read = useCallback((moved: string | null) => {
+  const read = useCallback((moved: string | null, afterChange = false): Promise<void> => {
     reading.current += 1;
     const own = reading.current;
-    void loadAssignments(classId).then((result) => {
+    return loadAssignments(classId).then((result) => {
       if (own !== reading.current) return;
       if ('error' in result) {
         setError(result.error);
+        if (afterChange) setList(null);
         return;
       }
       setError(null);
@@ -110,7 +118,7 @@ export function ModulesAssignments({ classId, active, onChanged }: {
   const shownBefore = useRef(false);
   useEffect(() => {
     if (!active) return;
-    read(null);
+    void read(null);
     if (shownBefore.current) void refetchTurnInStats();
     shownBefore.current = true;
   }, [active, read, refetchTurnInStats]);
@@ -118,10 +126,10 @@ export function ModulesAssignments({ classId, active, onChanged }: {
     reading.current += 1;
   }, []);
 
-  const changed = (moved: string | null = null) => {
+  const changed = async (moved: string | null = null) => {
     onChanged();
-    read(moved);
     void refetchTurnInStats();
+    await read(moved, true);
   };
 
   const handleCreateAssignment = async (data: {
@@ -145,7 +153,7 @@ export function ModulesAssignments({ classId, active, onChanged }: {
       status: data.status === 'published' ? 'publish' : 'draft',
       assignment_type,
     });
-    changed();
+    await changed();
   };
 
   const handleSaveAssignment = async (
@@ -173,13 +181,13 @@ export function ModulesAssignments({ classId, active, onChanged }: {
           ? { accept_until: acceptUntilIso }
           : {}),
     });
-    changed(id);
+    await changed(id);
   };
 
   const handleDeleteAssignment = async (id: string) => {
     await api.deleteAssignment(id);
-    setEditingAssignment(null);
-    changed();
+    await changed();
+    setEditingAssignment((now) => (now?.id === id ? null : now));
   };
 
   return (
@@ -188,7 +196,7 @@ export function ModulesAssignments({ classId, active, onChanged }: {
         {/* ── Left ── */}
         <div className="modules__main">
           <AddAssignmentButton onClick={() => setCreateModalOpen(true)} />
-          {error ? (
+          {!list && error !== null ? (
             <p className="modules__error">{error}</p>
           ) : !list ? (
             <TableSkeleton
@@ -199,26 +207,37 @@ export function ModulesAssignments({ classId, active, onChanged }: {
               cellWidths={['70%', '80px', '60%', '64px', '56px']}
             />
           ) : (
-            <AssignmentList
-              assignments={list.assignments}
-              moved={list.moved}
-              bodyRef={bodyRef}
-              onEdit={setEditingAssignment}
-              onViewTsr={(assignment) => {
-                if (assignment.assignmentType === 'interest_form' || !assignment.hasTsrResponses) {
-                  return;
-                }
-                navigate(`/app/modules/tsr/${assignment.id}`, {
-                  state: { assignmentName: assignment.title },
-                });
-              }}
-              onViewFeedback={(assignment) => {
-                if (!assignment.hasFeedbackResponses) return;
-                navigate(`/app/modules/feedback/${assignment.id}`, {
-                  state: { assignmentName: assignment.title },
-                });
-              }}
-            />
+            <div>
+              <Alert
+                open={error !== null}
+                tone="error"
+                title="Couldn’t update this list"
+                className="modules__stale"
+                actions={<Button size="sm" variant="outline" onClick={() => void read(null)}>Try again</Button>}
+              >
+                {error}
+              </Alert>
+              <AssignmentList
+                assignments={list.assignments}
+                moved={list.moved}
+                bodyRef={bodyRef}
+                onEdit={setEditingAssignment}
+                onViewTsr={(assignment) => {
+                  if (assignment.assignmentType === 'interest_form' || !assignment.hasTsrResponses) {
+                    return;
+                  }
+                  navigate(`/app/modules/tsr/${assignment.id}`, {
+                    state: { assignmentName: assignment.title },
+                  });
+                }}
+                onViewFeedback={(assignment) => {
+                  if (!assignment.hasFeedbackResponses) return;
+                  navigate(`/app/modules/feedback/${assignment.id}`, {
+                    state: { assignmentName: assignment.title },
+                  });
+                }}
+              />
+            </div>
           )}
         </div>
 
@@ -235,12 +254,14 @@ export function ModulesAssignments({ classId, active, onChanged }: {
       </div>
 
       <CreateAssignmentModal
+        key={`create ${dialogs}`}
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
         onCreateAssignment={handleCreateAssignment}
       />
 
       <AssignmentEditorModal
+        key={`edit ${dialogs}`}
         assignment={editingAssignment}
         onClose={() => setEditingAssignment(null)}
         onSave={handleSaveAssignment}

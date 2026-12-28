@@ -8,6 +8,7 @@ import { Input } from '@/components/Input/Input';
 import { Modal } from '@/components/Modal/Modal';
 import { RadioGroup } from '@/components/RadioGroup/RadioGroup';
 import { useNow } from '@/lib/useNow';
+import { useAlive } from '@features/app/hooks/useAlive';
 import './CreateAssignmentModal.scss';
 
 type AssignmentTemplate = 'Team Status Report' | 'Project Interest Form' | 'Post Feedback';
@@ -45,6 +46,8 @@ const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   // The reference date the open date is parsed against.
   const now = useNow(60000);
+  // One that went while it was saving closes nothing: another may be open by then.
+  const alive = useAlive();
 
   // A created assignment's answers stay in the dialog while it leaves, and are cleared as it next opens. One closed
   // without creating keeps them.
@@ -79,7 +82,7 @@ const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
         status,
       });
       setCreated(true);
-      onClose();
+      if (alive.current) onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create assignment');
     } finally {
