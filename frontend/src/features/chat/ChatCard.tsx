@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/Button/Button';
 import { Card } from '@/components/Card/Card';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
+import { Fold } from '@/components/Fold/Fold';
 import { ToastStack } from '@/components/Toast/Toast';
 import { useToasts } from '@/components/Toast/useToasts';
 import { ApiError } from '@/lib/api/client';
@@ -41,13 +42,13 @@ function ServiceLine({ connection }: { connection: ApiChatConnection }) {
 /**
  * The team page's chat card, for a member of the team: a line per chat service this server has
  * (connected or not, and how many reminders it gets) and one Manage button. Everything a team sets,
- * connecting included, is in the dialog Manage opens, so the card stays a few lines on the page. It
- * renders nothing until the first answer, and nothing at all when no service is set up.
+ * connecting included, is in the dialog Manage opens, so the card stays a few lines on the page. The
+ * `placeholder` holds its place until the first answer, and folds away when no service is set up.
  *
  * A lazy chunk (ProjectView loads it for members), with its own client methods, so nothing of it is
  * in the first download.
  */
-export default function ChatCard({ projectId }: { projectId: string }) {
+export default function ChatCard({ projectId, placeholder }: { projectId: string; placeholder?: ReactNode }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(false);
@@ -86,27 +87,6 @@ export default function ChatCard({ projectId }: { projectId: string }) {
       });
   }, [projectId, attempt, push]);
 
-  if (load.status === 'loading' || load.status === 'hidden') return null;
-
-  if (load.status === 'error') {
-    return (
-      <Card className="chat-card" title={TITLE}>
-        <EmptyState
-          variant="error"
-          titleAs="p"
-          title="Couldn't load chat reminders."
-          onRetry={() => {
-            setLoad({ status: 'loading' });
-            setAttempt((n) => n + 1);
-          }}
-        />
-      </Card>
-    );
-  }
-
-  const { connections } = load;
-  if (connections.length === 0) return null;
-
   /** Changes one service's connection. An answer that comes after the page moved to another team changes nothing. */
   const update = (provider: ChatProvider, change: (connection: ApiChatConnection) => ApiChatConnection) =>
     setLoad((current) =>
@@ -120,41 +100,63 @@ export default function ChatCard({ projectId }: { projectId: string }) {
         : current,
     );
 
-  return (
-    <Card
-      className="chat-card"
-      title={TITLE}
-      actions={
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setTab(firstTab(connections));
-            setOpen(true);
+  const connections = load.status === 'ready' ? load.connections : [];
+  let card: ReactNode = placeholder;
+  if (load.status === 'error') {
+    card = (
+      <Card className="chat-card" title={TITLE}>
+        <EmptyState
+          variant="error"
+          titleAs="p"
+          title="Couldn't load chat reminders."
+          onRetry={() => {
+            setLoad({ status: 'loading' });
+            setAttempt((n) => n + 1);
           }}
-        >
-          Manage
-        </Button>
-      }
-    >
-      <ul className="chat-card__services">
-        {connections.map((connection) => (
-          <ServiceLine key={connection.provider} connection={connection} />
-        ))}
-      </ul>
+        />
+      </Card>
+    );
+  } else if (connections.length > 0) {
+    card = (
+      <Card
+        className="chat-card"
+        title={TITLE}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setTab(firstTab(connections));
+              setOpen(true);
+            }}
+          >
+            Manage
+          </Button>
+        }
+      >
+        <ul className="chat-card__services">
+          {connections.map((connection) => (
+            <ServiceLine key={connection.provider} connection={connection} />
+          ))}
+        </ul>
 
-      <ChatSettingsModal
-        open={open}
-        onClose={() => setOpen(false)}
-        projectId={projectId}
-        connections={connections}
-        tab={tab ?? connections[0].provider}
-        onTab={setTab}
-        onChange={update}
-        onStale={() => setAttempt((n) => n + 1)}
-        notify={push}
-      />
-      <ToastStack toasts={toasts} onDismiss={dismiss} />
-    </Card>
-  );
+        <ChatSettingsModal
+          open={open}
+          onClose={() => setOpen(false)}
+          projectId={projectId}
+          connections={connections}
+          tab={tab ?? connections[0].provider}
+          onTab={setTab}
+          onChange={update}
+          onStale={() => setAttempt((n) => n + 1)}
+          notify={push}
+        />
+        <ToastStack toasts={toasts} onDismiss={dismiss} />
+      </Card>
+    );
+  }
+
+  // No such team, or no service set up: the place held for the card closes.
+  const none = load.status === 'hidden' || (load.status === 'ready' && connections.length === 0);
+  return <Fold open={!none}>{card}</Fold>;
 }

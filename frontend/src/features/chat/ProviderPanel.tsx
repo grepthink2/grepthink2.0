@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { InlineConfirm } from '@/components/ConfirmDialog/ConfirmDialog';
+import { Fold } from '@/components/Fold/Fold';
 import { Toggle } from '@/components/Toggle/Toggle';
 import { ApiError } from '@/lib/api/client';
 import { chatApi } from '@/lib/api/chat';
@@ -91,7 +92,7 @@ export default function ProviderPanel({
   useEffect(() => {
     if (confirming || !cancelled.current) return;
     cancelled.current = false;
-    disconnectRef.current?.focus();
+    disconnectRef.current?.focus({ preventScroll: true }); // its fold brings it into view once it has its height
   }, [confirming]);
 
   // The panel changed to another state and took the focused control with it (the test button of a
@@ -201,25 +202,26 @@ export default function ProviderPanel({
 
       {connection.connected && (
         <div className="chat-settings__disconnect">
-          {disconnectError && <Alert tone="error">{disconnectError}</Alert>}
-          {confirming ? (
-            <InlineConfirm
-              message={`Disconnect ${label}? GrepThink stops posting reminders to the channel. You can connect again at any time.`}
-              confirmLabel="Disconnect"
-              busyLabel="Disconnecting…"
-              busy={disconnecting}
-              onConfirm={() => void disconnect()}
-              onCancel={() => {
-                cancelled.current = true;
-                setConfirming(false);
-                setDisconnectError(null);
-              }}
-            />
-          ) : (
+          <Alert tone="error" className="chat-settings__disconnect-error" open={disconnectError !== null}>{disconnectError}</Alert>
+          {/* The question opens in the button's place, and the button comes back in its. */}
+          <Fold open={!confirming}>
             <Button variant="danger-ghost" size="sm" ref={disconnectRef} onClick={() => setConfirming(true)}>
               Disconnect
             </Button>
-          )}
+          </Fold>
+          <InlineConfirm
+            open={confirming}
+            message={`Disconnect ${label}? GrepThink stops posting reminders to the channel. You can connect again at any time.`}
+            confirmLabel="Disconnect"
+            busyLabel="Disconnecting…"
+            busy={disconnecting}
+            onConfirm={() => void disconnect()}
+            onCancel={() => {
+              cancelled.current = true;
+              setConfirming(false);
+              setDisconnectError(null);
+            }}
+          />
         </div>
       )}
     </div>

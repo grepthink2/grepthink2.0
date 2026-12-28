@@ -4,6 +4,7 @@ import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
 import { Modal } from '@/components/Modal/Modal';
+import { usePresence } from '@/components/hooks/usePresence';
 import { TabPanel, Tabs, type TabItem } from '@/components/Tabs/Tabs';
 import DetailsTab from './DetailsTab';
 import TeamTab from './TeamTab';
@@ -123,10 +124,11 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   /** Why the last delete was refused, shown in the delete confirm. */
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const saveErrorRef = useRef<HTMLDivElement>(null);
   /** The Meetings tab's editor: a meeting with unsaved input, or a meeting request in flight. */
   const [meetingEditor, setMeetingEditor] = useState<TeamMeetingsEditorState>({ dirty: false, busy: false });
   const meetingHintId = useId();
+  const meetingHintRef = useRef<HTMLParagraphElement>(null);
+  const hint = usePresence(meetingEditor.dirty, meetingHintRef);
   const tabsId = useId();
 
   // The modal stays mounted while closed, so reseed the form each time it opens,
@@ -168,11 +170,6 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
       if (logoPreview) URL.revokeObjectURL(logoPreview);
     };
   }, [logoPreview]);
-
-  // A refused save shows above the actions, at the end of the body: scrolled into view, wherever the body is.
-  useEffect(() => {
-    if (apiError) saveErrorRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [apiError]);
 
   const toggleAdmin = (userId: string) => {
     setAdminIds((prev) => {
@@ -262,6 +259,7 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
           });
           if (logoPreview) URL.revokeObjectURL(logoPreview);
           setLogoPreview(null);
+          setLogoUrl(resolvedLogoUrl); // the picture on show stays while the dialog leaves
           setPendingLogoFile(null);
           setLogoRemoved(false);
         }
@@ -389,6 +387,7 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
         }
         // Saving holds the modal open: the ×, Esc and the backdrop wait for the answer.
         closeDisabled={saving}
+        glideKey={activeTab}
         tabs={
           canEditProjectDetails && (
             <Tabs
@@ -402,45 +401,55 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
           )
         }
         footer={
-          <div className={`edit-project__footer ${meetingEditor.dirty ? 'edit-project__footer--hint' : ''}`}>
-            {canEditProjectDetails && (
-              <Button
-                variant="danger-ghost"
-                className="edit-project__delete"
-                iconLeft={<Trash2 size={16} />}
-                onClick={askToDelete}
-                disabled={saving}
-              >
-                Delete Project
-              </Button>
-            )}
-            <div className="edit-project__footer-right">
-              {meetingEditor.dirty && (
-                <p id={meetingHintId} className="edit-project__footer-hint">
-                  Save or cancel the meeting you're editing first.
-                </p>
-              )}
-              {activeTab === 'meetings' && !hasStagedEdits ? (
-                // Each meeting saves on its own, so with nothing staged elsewhere Done just closes.
-                <Button onClick={onClose} disabled={saving || meetingHolds} aria-describedby={meetingHint}>
-                  Done
+          <div className="edit-project__foot">
+            {/* Pinned with the actions, so a refused save is in view wherever the body has scrolled. */}
+            <Alert tone="error" className="edit-project__save-error" open={apiError !== null}>
+              {apiError}
+            </Alert>
+            <div className={`edit-project__footer ${hint.mounted ? 'edit-project__footer--hint' : ''}`}>
+              {canEditProjectDetails && (
+                <Button
+                  variant="danger-ghost"
+                  className="edit-project__delete"
+                  iconLeft={<Trash2 size={16} />}
+                  onClick={askToDelete}
+                  disabled={saving}
+                >
+                  Delete Project
                 </Button>
-              ) : (
-                <>
-                  <Button variant="outline" onClick={onClose} disabled={saving}>
-                    Cancel
-                  </Button>
-                  <Button
-                    onClick={handleSave}
-                    loading={saving}
-                    loadingLabel="Saving…"
-                    disabled={meetingHolds}
-                    aria-describedby={meetingHint}
-                  >
-                    Save Changes
-                  </Button>
-                </>
               )}
+              <div className="edit-project__footer-right">
+                {hint.mounted && (
+                  <p
+                    ref={meetingHintRef}
+                    id={meetingHintId}
+                    className={`edit-project__footer-hint ${hint.leaving ? 'edit-project__footer-hint--leaving' : ''}`}
+                  >
+                    Save or cancel the meeting you're editing first.
+                  </p>
+                )}
+                {activeTab === 'meetings' && !hasStagedEdits ? (
+                  // Each meeting saves on its own, so with nothing staged elsewhere Done just closes.
+                  <Button onClick={onClose} disabled={saving || meetingHolds} aria-describedby={meetingHint}>
+                    Done
+                  </Button>
+                ) : (
+                  <>
+                    <Button variant="outline" onClick={onClose} disabled={saving}>
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleSave}
+                      loading={saving}
+                      loadingLabel="Saving…"
+                      disabled={meetingHolds}
+                      aria-describedby={meetingHint}
+                    >
+                      Save Changes
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         }
@@ -478,11 +487,6 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
         ) : (
           // Someone who only manages admins sees the Team content alone, with no tab strip.
           teamTab
-        )}
-        {apiError && (
-          <Alert tone="error" className="edit-project__save-error" ref={saveErrorRef}>
-            {apiError}
-          </Alert>
         )}
       </Modal>
 

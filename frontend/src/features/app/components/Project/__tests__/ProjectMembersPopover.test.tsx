@@ -255,8 +255,8 @@ describe('ProjectMembersPopover', () => {
     await user.click(copy);
     expect(writeText).toHaveBeenLastCalledWith('a@ucsc.edu, b@ucsc.edu');
     await waitFor(() => expect(copy).toHaveAccessibleName('Copied'));
-    expect(within(copy).getByText('Copied')).toHaveAttribute('aria-live', 'polite'); // announced
-    expect(copy).toHaveClass('project-members__copy--copied');
+    expect(copy.parentElement!.querySelector('[aria-live="polite"]')).toHaveTextContent(/^Copied$/); // announced
+    expect(copy).toHaveFocus();
 
     rerender(<ProjectMembersPopover {...baseProps} copyEmails={[]} />);
     expect(screen.queryByRole('button', { name: /copy all emails|copied/i })).toBeNull();

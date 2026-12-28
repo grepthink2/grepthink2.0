@@ -1,5 +1,14 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Camera, FolderKanban } from 'lucide-react';
+import { FieldShell } from '@/components/FieldShell/FieldShell';
+import { Fold } from '@/components/Fold/Fold';
+import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
+
+/** A field's error, said as it appears: Save may bring you here from another tab. */
+const said = (error: string | null, time = 0) => error && <span key={time} role="alert">{error}</span>;
+
+const UPLOAD_LABEL = <><Camera size={16} aria-hidden />Upload logo</>;
+const CHANGE_LABEL = <><Camera size={16} aria-hidden />Change logo</>;
 
 interface DetailsTabProps {
   name: string;
@@ -31,16 +40,22 @@ const DetailsTab: React.FC<DetailsTabProps> = ({
   onRemoveLogo,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const changeRef = useRef<HTMLButtonElement>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  /** How many files were refused: each one is said, though the words are the same. */
+  const [refusals, setRefusals] = useState(0);
   const displayLogo = logoPreview ?? logoUrl;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      alert('Please upload an image file');
+      setFileError('Please upload an image file');
+      setRefusals((n) => n + 1);
       e.target.value = '';
       return;
     }
+    setFileError(null);
     onLogoFileChange(file);
     e.target.value = '';
   };
@@ -52,57 +67,72 @@ const DetailsTab: React.FC<DetailsTabProps> = ({
         <p className="edit-project__section-hint">
           Shown on Browse Projects when set. Leave empty to use the default icon.
         </p>
-        <div className="edit-project__logo-row">
-          <div className="edit-project__logo">
-            {displayLogo ? (
-              <img src={displayLogo} alt="Project logo preview" className="edit-project__logo-img" />
-            ) : (
-              <FolderKanban size={28} className="edit-project__logo-icon" aria-hidden />
-            )}
-          </div>
-          <div className="edit-project__logo-actions">
-            <button
-              type="button"
-              className="edit-project__logo-change"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Camera size={16} aria-hidden />
-              {displayLogo ? 'Change logo' : 'Upload logo'}
-            </button>
-            {displayLogo && (
-              <button
-                type="button"
-                className="edit-project__logo-remove"
-                onClick={onRemoveLogo}
-              >
-                Remove
-              </button>
-            )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="edit-project__logo-input"
-              onChange={handleFileChange}
-              aria-label="Upload project logo"
-            />
-          </div>
-        </div>
+        <FieldShell error={said(fileError, refusals)}>
+          {({ describedBy }) => (
+            <div className="edit-project__logo-row">
+              <div className="edit-project__logo">
+                <SwapLabel name={displayLogo ?? 'none'}>
+                  {displayLogo ? (
+                    <img src={displayLogo} alt="Project logo preview" className="edit-project__logo-img" />
+                  ) : (
+                    <FolderKanban size={28} className="edit-project__logo-icon" aria-hidden />
+                  )}
+                </SwapLabel>
+              </div>
+              <div className="edit-project__logo-actions">
+                <button
+                  type="button"
+                  className="edit-project__logo-change"
+                  onClick={() => fileInputRef.current?.click()}
+                  ref={changeRef}
+                  aria-describedby={describedBy}
+                >
+                  <SwapLabel name={displayLogo ? 'change' : 'upload'} widest={[UPLOAD_LABEL, CHANGE_LABEL]}>
+                    {displayLogo ? CHANGE_LABEL : UPLOAD_LABEL}
+                  </SwapLabel>
+                </button>
+                <Fold open={Boolean(displayLogo)}>
+                  <button
+                    type="button"
+                    className="edit-project__logo-remove"
+                    onClick={() => {
+                      onRemoveLogo();
+                      changeRef.current?.focus(); // this button goes with the picture
+                    }}
+                  >
+                    Remove
+                  </button>
+                </Fold>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="edit-project__logo-input"
+                  onChange={handleFileChange}
+                  aria-label="Upload project logo"
+                />
+              </div>
+            </div>
+          )}
+        </FieldShell>
       </section>
 
       <section className="edit-project__section">
         <h3 className="edit-project__section-title">Project Name</h3>
-        <input
-          type="text"
-          className={`edit-project__input${nameError ? ' edit-project__input--error' : ''}`}
-          value={name}
-          onChange={(e) => onNameChange(e.target.value)}
-          placeholder="Enter project name"
-          aria-label="Project name"
-        />
-        {nameError && (
-          <p className="edit-project__field-error" role="alert">{nameError}</p>
-        )}
+        <FieldShell error={said(nameError)}>
+          {({ describedBy, invalid }) => (
+            <input
+              type="text"
+              className={`edit-project__input${invalid ? ' edit-project__input--error' : ''}`}
+              value={name}
+              onChange={(e) => onNameChange(e.target.value)}
+              placeholder="Enter project name"
+              aria-label="Project name"
+              aria-invalid={invalid || undefined}
+              aria-describedby={describedBy}
+            />
+          )}
+        </FieldShell>
       </section>
 
       <section className="edit-project__section">
@@ -125,18 +155,21 @@ const DetailsTab: React.FC<DetailsTabProps> = ({
         <p className="edit-project__section-hint">
           Maximum number of members allowed on this project.
         </p>
-        <input
-          type="number"
-          className={`edit-project__input edit-project__input--short${teamSizeError ? ' edit-project__input--error' : ''}`}
-          value={teamSize}
-          onChange={(e) => onTeamSizeChange(e.target.value)}
-          min={1}
-          placeholder="e.g. 5"
-          aria-label="Max team size"
-        />
-        {teamSizeError && (
-          <p className="edit-project__field-error" role="alert">{teamSizeError}</p>
-        )}
+        <FieldShell error={said(teamSizeError)}>
+          {({ describedBy, invalid }) => (
+            <input
+              type="number"
+              className={`edit-project__input edit-project__input--short${invalid ? ' edit-project__input--error' : ''}`}
+              value={teamSize}
+              onChange={(e) => onTeamSizeChange(e.target.value)}
+              min={1}
+              placeholder="e.g. 5"
+              aria-label="Max team size"
+              aria-invalid={invalid || undefined}
+              aria-describedby={describedBy}
+            />
+          )}
+        </FieldShell>
       </section>
     </>
   );

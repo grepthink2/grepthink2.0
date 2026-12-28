@@ -1,13 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
-import { useClass, type Class } from '@/lib/classContext';
+import { useStagger } from '@/components/hooks/useStagger';
+import { useClass } from '@/lib/classContext';
 import ProjectGrid, { ProjectGridSkeleton, type ProjectGridItem } from '@features/app/components/Project/ProjectGrid';
 import { toProjectGridItem } from '@features/app/components/Project/projectGridHelpers';
 import './BrowseProjects.scss';
 
-/** A completed load, and the class object it was made for. */
+/** A completed load, and the id of the class it was made for. */
 interface ClassProjectsLoad {
-  forClass: Class;
+  classId: string;
   projects: ProjectGridItem[];
   error: string | null;
 }
@@ -15,6 +16,11 @@ interface ClassProjectsLoad {
 const BrowseProjects: React.FC = () => {
   const { selectedClass } = useClass();
   const [loaded, setLoaded] = useState<ClassProjectsLoad | null>(null);
+
+  // Until a load for this class lands, it is still loading. By id: the class list read again is the same class.
+  const current = selectedClass && loaded?.classId === selectedClass.id ? loaded : null;
+  const gridRef = useRef<HTMLDivElement>(null);
+  useStagger(gridRef, current !== null, { arrivalKey: loaded?.classId });
 
   useEffect(() => {
     if (!selectedClass) return;
@@ -29,7 +35,7 @@ const BrowseProjects: React.FC = () => {
           a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
         );
         setLoaded({
-          forClass: selectedClass,
+          classId: selectedClass.id,
           projects: list.map((p) =>
             toProjectGridItem({
               id: p.id,
@@ -44,7 +50,7 @@ const BrowseProjects: React.FC = () => {
       } catch (err) {
         if (!isMounted) return;
         setLoaded({
-          forClass: selectedClass,
+          classId: selectedClass.id,
           projects: [],
           error: err instanceof Error ? err.message : 'Failed to fetch projects',
         });
@@ -65,9 +71,6 @@ const BrowseProjects: React.FC = () => {
       </div>
     );
   }
-
-  // Until a load for this class lands, it is still loading.
-  const current = loaded?.forClass === selectedClass ? loaded : null;
 
   if (!current) {
     return (
@@ -94,7 +97,7 @@ const BrowseProjects: React.FC = () => {
         <h2 className="browse-projects__title">Project Count</h2>
         <span className="browse-projects__count-badge">{current.projects.length}</span>
       </header>
-      <ProjectGrid projects={current.projects} />
+      <ProjectGrid ref={gridRef} projects={current.projects} />
     </div>
   );
 };

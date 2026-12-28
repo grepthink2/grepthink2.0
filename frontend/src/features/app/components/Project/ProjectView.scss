@@ -129,7 +129,7 @@
     cursor: pointer;
     transition: background-color var(--gt-transition-fast), color var(--gt-transition-fast);
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled, [aria-disabled='true']) {
       background: var(--gt-primary-hover);
     }
 
@@ -146,12 +146,12 @@
 
     // A pending join request: hovering offers to unsend it.
     &--requested {
-      &:hover:not(:disabled) {
+      &:hover:not([aria-disabled='true']) {
         background: var(--gt-error-soft);
         color: var(--gt-error-text);
       }
 
-      &:disabled {
+      &[aria-disabled='true'] {
         cursor: not-allowed;
         opacity: 0.7;
       }
@@ -214,6 +214,22 @@
     flex-direction: column;
     gap: var(--gt-space-lg);
     min-width: 0;
+
+    // A card that folds away takes the gap above it along: the gap is inside its fold.
+    > .gt-fold {
+      margin-top: calc(-1 * var(--gt-space-lg));
+
+      > .gt-fold__content::before {
+        content: '';
+        display: block;
+        height: var(--gt-space-lg);
+      }
+    }
+  }
+
+  // As tall as the chat card with one service: its title beside a small button, and one line.
+  &__chat-space {
+    height: 119px;
   }
 
   &__muted {
@@ -290,6 +306,11 @@
 @media (max-width: 768px) {
   .project-view__card {
     padding: var(--gt-space-md);
+  }
+
+  // The card's small button is a phone's 44px here.
+  .project-view__chat-space {
+    height: 115px;
   }
 
   .project-view__header-content {
