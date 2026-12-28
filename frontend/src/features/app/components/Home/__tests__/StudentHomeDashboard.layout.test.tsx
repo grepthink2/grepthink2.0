@@ -145,7 +145,7 @@ describe('StudentHomeDashboard requests window', () => {
     await waitFor(() => expect(screen.getByText('No pending requests.')).toBeInTheDocument());
     expect(selectedTab()).toBe('Outgoing');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close requests' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'See All' }));
     expect(selectedTab()).toBe('Incoming');

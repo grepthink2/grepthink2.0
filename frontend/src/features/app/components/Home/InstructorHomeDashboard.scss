@@ -135,7 +135,7 @@
   width: 100%;
   border-bottom: 1px solid var(--gt-border);
 
-  &:last-child {
+  li:last-child & {
     border-bottom: none;
   }
 }

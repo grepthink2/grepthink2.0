@@ -115,11 +115,10 @@
   border: 1px solid color-mix(in srgb, var(--gt-error) 25%, transparent);
 }
 
-.student-home__requests-list {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-md;
-}
+// The space under a card is the row's own, so it folds with the card. The list takes the last one's back.
+.student-home__requests-list { margin-bottom: -$spacing-md; }
+.student-home__request-row > .gt-fold__content,
+.student-home__request-row:not(.gt-fold) { padding-bottom: $spacing-md; }
 
 .student-home__request-card {
   border: 1px solid var(--gt-border);
@@ -214,71 +213,6 @@
   margin-top: $spacing-md;
 }
 
-.student-home__btn-accept {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 18px;
-  border: none;
-  border-radius: $border-radius-sm;
-  background: var(--gt-primary);
-  color: var(--gt-on-primary);
-  font-family: $primary-font;
-  font-size: $font-size-base;
-  font-weight: $font-weight-semibold;
-  cursor: pointer;
-  transition: background-color $transition-fast;
-
-  &:hover:not(:disabled) {
-    background: var(--gt-primary-hover);
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.85;
-  }
-
-}
-
-.student-home__btn-deny {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 18px;
-  border: none;
-  border-radius: $border-radius-sm;
-  background: var(--gt-error);
-  color: var(--gt-on-fill);
-  font-family: $primary-font;
-  font-size: $font-size-base;
-  font-weight: $font-weight-semibold;
-  cursor: pointer;
-  transition: opacity $transition-fast;
-
-  &:hover:not(:disabled) {
-    opacity: 0.92;
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.85;
-  }
-
-}
-
-.student-home__btn-spinner {
-  flex-shrink: 0;
-  animation: student-home-spin 0.65s linear infinite;
-}
-
-@keyframes student-home-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .student-home__awaiting {
   display: flex;
   align-items: center;
@@ -335,6 +269,8 @@
   color: var(--gt-text-tertiary);
   margin-top: 2px;
 }
+
+.student-home__empty--requests { padding-bottom: $spacing-md; }
 
 .student-home__empty {
   margin: 0;
