@@ -1,6 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClassRole } from '@/lib/api';
 import { OPEN_CREATE_CLASS_EVENT, OPEN_JOIN_CLASS_EVENT } from '@/lib/openClassDialogs';
@@ -22,8 +23,12 @@ vi.mock('../content', async () => ({ helpContent: (await import('./fixture')).fi
 
 import HelpCenterPage from '../pages/HelpCenterPage';
 
+let goBack = () => {};
 function BrowserBack() {
   const navigate = useNavigate();
+  useEffect(() => {
+    goBack = () => void navigate(-1);
+  });
   return <button type="button" onClick={() => navigate(-1)}>Browser back</button>;
 }
 
@@ -118,10 +123,13 @@ describe('a guide', () => {
     expect(screen.getByRole('figure')).toHaveTextContent('Picture of Place one');
   });
 
-  it('opens from an address at its step, one past the end at the last', async () => {
-    show('/app/help-center/report?step=2');
+  it.each([
+    ['2', 'Step 2 of 3. Move the sliders.'],
+    ['9', 'Step 3 of 3. Scrum masters only. Rate the week.'],
+  ])('opens from an address at its step, one past the end at the last: %s', async (step, text) => {
+    show(`/app/help-center/report?step=${step}`);
     await player('Submit a TSR');
-    expect(sentence('Step 2 of 3. Move the sliders.')).toBeInTheDocument();
+    expect(sentence(text)).toBeInTheDocument();
   });
 
   it.each(['meet', 'unwritten', 'nothing'])('opens nothing, and says nothing, for an id that is not the reader\'s: %s', (id) => {
@@ -137,10 +145,12 @@ describe('a guide', () => {
     expect(address()).toBe('/app/help-center/report?step=2');
     expect(sentence('Step 2 of 3. Move the sliders.')).toHaveFocus();
     expect(sentence('Step 2 of 3. Move the sliders.')).toHaveClass('gt-guide-player__sentence--next');
+    expect(screen.getByRole('figure')).toHaveTextContent('Picture of Place two');
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(address()).toBe('/app/help-center/report');
     expect(sentence('Step 1 of 3. Press Start on the TSR.')).toHaveFocus();
     expect(sentence('Step 1 of 3. Press Start on the TSR.')).toHaveClass('gt-guide-player__sentence--back');
+    expect(screen.getByRole('figure')).toHaveTextContent('Picture of Place one');
   });
 
   it('goes with the arrow keys, no further than its ends, and leaves a browser shortcut alone', async () => {
@@ -173,8 +183,8 @@ describe('a guide', () => {
     ['Done', () => userEvent.click(screen.getByRole('button', { name: 'Done' }))],
     ['the ×', () => userEvent.click(screen.getByRole('button', { name: 'Close' }))],
     ['Esc', () => userEvent.keyboard('{Escape}')],
-    ["the browser's Back", () => userEvent.click(screen.getByText('Browser back'))],
-  ])('closes with %s, and gives focus back to its card', async (how, close) => {
+    ["the browser's Back", () => act(async () => goBack())],
+  ])('closes with %s, and gives focus back to its card', async (_how, close) => {
     show();
     await userEvent.click(card('Message someone'));
     await player('Message someone');
@@ -182,8 +192,7 @@ describe('a guide', () => {
     await close();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(address()).toBe('/app/help-center');
-    // That press itself puts focus on the test's own button.
-    if (how !== "the browser's Back") expect(card('Message someone')).toHaveFocus();
+    expect(card('Message someone')).toHaveFocus();
   });
 
   it('gives focus to its card when it was opened from its address', async () => {
@@ -193,15 +202,42 @@ describe('a guide', () => {
     expect(card('Message someone')).toHaveFocus();
   });
 
-  it('closed, its steps are not places to go back to', async () => {
+  it('closed, leaves nothing to go back through: Back leaves the page', async () => {
     show();
+    for (let i = 0; i < 2; i++) {
+      await userEvent.click(card('Message someone'));
+      await player('Message someone');
+      await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+      expect(address()).toBe('/app/help-center');
+    }
+    await userEvent.click(screen.getByText('Browser back'));
+    expect(address()).toBe('/app/home');
+  });
+
+  it('goes back once for two presses in a row, before the browser has gone back', async () => {
+    window.history.replaceState(null, '', '/app/home');
+    window.history.pushState(null, '', '/app/help-center');
+    render(
+      <BrowserRouter>
+        <Routes>
+          <Route path="/app/help-center/:guideId?" element={<HelpCenterPage />} />
+          <Route path="*" element={null} />
+        </Routes>
+        <Where />
+      </BrowserRouter>,
+    );
     await userEvent.click(card('Message someone'));
     await player('Message someone');
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
-    await userEvent.click(screen.getByText('Browser back'));
+    const go = vi.spyOn(window.history, 'go');
+    const close = screen.getByRole('button', { name: 'Close' });
+    fireEvent.click(close);
+    fireEvent.click(close);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(address()).toBe('/app/help-center');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    // Counted here: jsdom drops the second one, and a browser does not.
+    expect(go.mock.calls).toEqual([[-1]]);
+    go.mockRestore();
   });
 
   it('nothing in its picture is reached', async () => {
