@@ -74,3 +74,9 @@ class PatchFormRequest(BaseModel):
 
 class PublishFormRequest(BaseModel):
     rev: _Rev
+
+
+class DiscardRequest(BaseModel):
+    """``rev`` is the draft the caller is looking at. Without one, whatever the draft is now goes."""
+
+    rev: _Rev | None = None

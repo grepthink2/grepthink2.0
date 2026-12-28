@@ -215,9 +215,18 @@ def _check_use(place: int, block: dict, use: str) -> None:
         raise DraftError(f"Block {place} is not valid: only a review form has roles and team notes")
 
 
+def _completed(block: dict) -> dict:
+    """The block with the fields it may leave out, so that whoever reads a draft finds them."""
+    if block["kind"] == "section":
+        return {"intro_md": "", **block}
+    if is_question(block):
+        return {"guidelines_md": "", "required": False, **block}
+    return block
+
+
 def parse_draft(blocks: list, use: str) -> list[dict]:
-    """``blocks`` as they came, once they are a well-formed draft of a form for ``use``; else
-    ``DraftError``."""
+    """``blocks``, once they are a well-formed draft of a form for ``use``; else ``DraftError``. They are
+    answered as they came, but for the few fields a block may leave out."""
     if not isinstance(blocks, list):
         raise DraftError("A form is a list of blocks")
     if len(blocks) > MAX_BLOCKS:
@@ -242,7 +251,7 @@ def parse_draft(blocks: list, use: str) -> list[dict]:
     size = len(json.dumps(blocks, ensure_ascii=False, separators=(",", ":")).encode())
     if size > SIZE_MAX:
         raise DraftError("This form is too long")
-    return blocks
+    return [_completed(block) for block in blocks]
 
 
 # -------------------------------------------------------------- publishing ----

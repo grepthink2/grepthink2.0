@@ -13,6 +13,7 @@ from app.dependencies import require_user
 from app.forms import controller
 from app.forms.models import (
     CreateFormRequest,
+    DiscardRequest,
     FormUse,
     PatchFormRequest,
     PublishFormRequest,
@@ -77,8 +78,13 @@ def publish_form(
 
 
 @limiter.limit("20/minute", key_func=_forms_rate_key)
-def discard_changes(request: Request, form_id: UUID, user_id: str = Depends(_caller)) -> dict:
-    return controller.discard_changes(user_id, form_id)
+def discard_changes(
+    request: Request,
+    form_id: UUID,
+    data: DiscardRequest | None = None,
+    user_id: str = Depends(_caller),
+) -> dict:
+    return controller.discard_changes(user_id, form_id, data)
 
 
 @limiter.limit("20/minute", key_func=_forms_rate_key)

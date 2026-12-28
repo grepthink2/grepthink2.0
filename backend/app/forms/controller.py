@@ -31,6 +31,7 @@ from app.forms import answers, blocks
 from app.forms.models import (
     TITLE_MAX,
     CreateFormRequest,
+    DiscardRequest,
     FormStart,
     PatchFormRequest,
     PublishFormRequest,
@@ -67,6 +68,8 @@ FORM_COLUMNS = (
     "draft_rev, draft_saved_at, published_version, published_at, created_at, updated_at"
 )
 _VERSION_COLUMNS = "form_id, version, blocks, published_at"
+#: A form asked for by its version takes 75 characters of the address, which cannot grow for ever.
+_VERSIONS_A_READ = 40
 
 
 class FormDraftStale(AppError):
@@ -117,24 +120,37 @@ def form_of_assignment(client, assignment_id) -> dict | None:
 
 
 def published_blocks(client, form: dict) -> list[dict] | None:
-    """The blocks of the version in use; ``None`` for a form that was never published."""
+    """The blocks of the version in use; ``None`` for a form that was never published. 404 when the form
+    went, with its versions, since the caller read it."""
     version = form["published_version"]
     if version is None:
         return None
-    return answers.load_versions(client, form["id"], {version})[version]
+    found = answers.load_versions(client, form["id"], {version}).get(version)
+    if found is None:
+        raise HTTPException(status_code=404, detail=FORM_NOT_FOUND)
+    return found
 
 
 def _published_blocks_of(client, forms: Iterable[dict]) -> dict[str, list[dict]]:
-    """``{form id: the blocks in use}`` of the published ones among ``forms``, in one read."""
+    """``{form id: the blocks in use}`` of the published ones among ``forms``: one read for every
+    ``_VERSIONS_A_READ`` of them, at once."""
     in_use = [
         f"and(form_id.eq.{form['id']},version.eq.{form['published_version']})"
         for form in forms
         if form["published_version"] is not None
     ]
-    if not in_use:
-        return {}
-    rows = client.table("form_versions").select(_VERSION_COLUMNS).or_(",".join(in_use)).execute()
-    return {str(row["form_id"]): row["blocks"] for row in rows.data or []}
+
+    def read(wanted: list[str]) -> list[dict]:
+        query = client.table("form_versions").select(_VERSION_COLUMNS).or_(",".join(wanted))
+        return query.execute().data or []
+
+    reads = fan_out(
+        {
+            str(at): lambda at=at: read(in_use[at : at + _VERSIONS_A_READ])
+            for at in range(0, len(in_use), _VERSIONS_A_READ)
+        }
+    )
+    return {str(row["form_id"]): row["blocks"] for rows in reads.values() for row in rows}
 
 
 def _form_for_instructor(client, user_id, form_id) -> dict:
@@ -230,7 +246,7 @@ def list_forms(user_id: str, class_id: UUID) -> dict:
                 "title": form["title"],
                 "status": "draft" if form["published_version"] is None else "published",
                 "version": form["published_version"],
-                "has_changes": form["published_version"] is not None
+                "has_changes": str(form["id"]) in in_use
                 and blocks.differs(in_use[str(form["id"])], form["draft"]),
                 "assignment_id": form["assignment_id"],
                 "saved_at": form["draft_saved_at"],
@@ -553,10 +569,15 @@ def publish_form(user_id: str, form_id: UUID, data: PublishFormRequest) -> dict:
     return form_out(client, form)
 
 
-def discard_changes(user_id: str, form_id: UUID) -> dict:
-    """Copy the published blocks back into the draft. The title is not part of a version: it stays."""
+def discard_changes(user_id: str, form_id: UUID, data: DiscardRequest | None = None) -> dict:
+    """Copy the published blocks back into the draft. The title is not part of a version: it stays.
+
+    With a ``rev``, only the draft the caller is looking at is thrown away: changes another tab has saved
+    since are refused as stale."""
     client = get_client()
     form = _form_for_instructor(client, user_id, form_id)
+    if data is not None and data.rev is not None and data.rev != form["draft_rev"]:
+        raise FormDraftStale()
     in_use = published_blocks(client, form)
     if in_use is None:
         raise HTTPException(status_code=409, detail=NEVER_PUBLISHED)

@@ -88,6 +88,16 @@ def test_a_draft_may_be_incomplete():
     assert rules.parse_draft(broken, "final_review") == broken
 
 
+def test_a_draft_gets_the_fields_it_left_out():
+    bare = without(question(), "guidelines_md", "required")
+    section = {"id": "s-1", "kind": "section", "title": "T"}
+
+    assert rules.parse_draft([section, bare], "final_review") == [
+        section | {"intro_md": ""},
+        question(),
+    ]
+
+
 @pytest.mark.parametrize(
     ("blocks", "use"),
     [

@@ -58,9 +58,15 @@ export const formsApi = {
     });
   },
 
-  /** Back to the published blocks. 409 when the form was never published. */
-  discardFormChanges: async (formId: string) => {
-    return apiRequest<ApiForm>(`/api/forms/${formId}/discard`, { method: 'POST' });
+  /**
+   * Back to the published blocks. 409 when the form was never published. Pass the `rev` on screen, so that
+   * changes another tab saved since are refused (409 `FORM_DRAFT_STALE`) and not thrown away unseen.
+   */
+  discardFormChanges: async (formId: string, rev?: number) => {
+    return apiRequest<ApiForm>(`/api/forms/${formId}/discard`, {
+      method: 'POST',
+      body: JSON.stringify({ rev }),
+    });
   },
 
   /** Delete a form that was never published (204); 409 once it was. */

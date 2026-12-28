@@ -39,7 +39,7 @@ Web client: `lib/api/forms.ts`, and the types under `// Forms` in `lib/api/types
   the one read. Keep both checks, and keep writing the row even when its blocks are the same: without them a
   slow publisher could rewrite a version in use.
 - **Every write of the draft names the `rev` it started from** and is refused (409 `FORM_DRAFT_STALE`) when the
-  stored one moved on. A new writer of `forms.draft` goes through `controller._write_draft`.
+  stored one moved on. Discard takes it too (optional): send it, or another tab's save goes unseen. A new writer of `forms.draft` goes through `controller._write_draft`.
 - The **title**, `team_page_on` and `filled_in_by` belong to the form, not to a version: a change of title shows
   at once on a published form. `filled_in_by` is settled by the first publish.
 - **An answer is current** while its block is in the published version and has the same `blocks.shape_key` as in the

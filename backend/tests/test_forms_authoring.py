@@ -20,6 +20,7 @@ from app.forms import controller
 from app.forms.answers import answer_row
 from app.forms.models import (
     CreateFormRequest,
+    DiscardRequest,
     PatchFormRequest,
     PublishFormRequest,
     SaveDraftRequest,
@@ -396,6 +397,25 @@ def test_get_form_stays_within_its_read_budget(db):
     )  # the form, its class, then at once: its version, its answers, the teams
 
 
+def test_a_form_deleted_while_it_is_read_is_404_and_not_in_the_list(db):
+    seed(db, published=[question()])
+    db.rows("form_versions").clear()  # its class or assignment went, and took the versions first
+
+    refused(lambda: controller.get_form(INSTR, FORM), 404, controller.FORM_NOT_FOUND)
+    assert controller.list_forms(INSTR, CLASS)["forms"][0]["has_changes"] is False
+
+
+def test_many_published_forms_are_read_a_few_dozen_at_a_time(db):
+    for n in range(90):
+        form_id = f"f0000000-0000-4000-8000-{n:012d}"
+        seed(db, form_id, CLASS, use="assignment", published=[question()], filled_in_by="team")
+
+    listed = controller.list_forms(INSTR, CLASS)["forms"]
+
+    assert len(listed) == 90 and not any(form["has_changes"] for form in listed)
+    assert db.executes == 2 + 3  # the class, its forms, then 90 versions at once in three reads
+
+
 def test_list_forms_says_which_have_changes(db):
     seed(db, FORM, published=[question()], draft=[question(question="Reworded")])
     seed(
@@ -725,6 +745,16 @@ def test_discard_copies_the_published_blocks_back(db):
 
     assert (out["blocks"], out["rev"], out["saved_at"]) == ([question()], 5, NOW.isoformat())
     assert out["version"] == 1
+
+
+def test_discard_does_not_throw_away_what_another_tab_saved(db):
+    unseen = [question(question="Unseen")]
+    seed(db, published=[question()], draft=unseen, draft_rev=6)
+
+    stale = refused(lambda: controller.discard_changes(INSTR, FORM, DiscardRequest(rev=5)), 409)
+
+    assert (stale.code, stored(db)["draft"]) == ("FORM_DRAFT_STALE", unseen)
+    assert controller.discard_changes(INSTR, FORM, DiscardRequest(rev=6))["rev"] == 7
 
 
 def test_discard_needs_a_published_form(db):

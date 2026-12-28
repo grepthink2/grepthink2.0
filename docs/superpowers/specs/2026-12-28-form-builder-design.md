@@ -268,7 +268,7 @@ Every route needs a signed-in user. Authoring routes answer the form as `FormOut
 | `PUT /api/forms/{form_id}/draft` | instructor | body `{rev, title, blocks, filled_in_by?}`; `{rev, saved_at}`; 409 `FORM_DRAFT_STALE` when `rev` is not the stored one |
 | `PATCH /api/forms/{form_id}` | instructor | body `{team_page_on}`; `FormOut`. Acts at once |
 | `POST /api/forms/{form_id}/publish` | instructor | body `{rev}`; `FormOut`; 409 as above; 422 with `detail: [{block_id, field, message}]` |
-| `POST /api/forms/{form_id}/discard` | instructor | `FormOut`; 409 when never published |
+| `POST /api/forms/{form_id}/discard` | instructor | body `{rev?}` (amended 2026-12-28: with it, 409 `FORM_DRAFT_STALE` when another tab saved since); `FormOut`; 409 when never published |
 | `DELETE /api/forms/{form_id}` | instructor | 204; 409 once published |
 | `GET /api/projects/{project_id}/review-form` | instructor, class TAs | `{form: {id, title, version, blocks} \| null, viewer_role, people: [{user_id, name, on_team}], answers: [...], earlier: [...]}` |
 | `PUT /api/projects/{project_id}/review-form/answers` | by role | body `{version, answers: [{block_id, role, subject_id, value}]}`; `{answers: [...]}`; 409 `FORM_VERSION_CHANGED` |

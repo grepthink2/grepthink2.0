@@ -768,7 +768,8 @@
     {
       "id": "discard_form_changes", "title": "Go back to the published form", "role": "instructor",
       "method": "POST", "endpoint": "/api/forms/{form_id}/discard", "rateLimit": "20/min per user",
-      "note": "Copies the published blocks back into the draft (the title stays) and answers the form as get_form does. 409 'This form was never published'; 409 FORM_DRAFT_STALE when the draft was saved at the same moment. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
+      "params": {"rev": "int (the rev the caller is looking at; without it, whatever the draft is now is thrown away)"},
+      "note": "Copies the published blocks back into the draft (the title stays) and answers the form as get_form does. 409 'This form was never published'; 409 (code FORM_DRAFT_STALE) when rev is not the stored one, and nothing is written. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
     },
     {
       "id": "delete_form", "title": "Delete a form that was never published", "role": "instructor",
