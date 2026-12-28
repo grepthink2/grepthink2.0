@@ -112,6 +112,8 @@ export default function NotificationsPanel({
   const hasMore = list.status === 'ready' && !!list.nextCursor;
   // A next page that failed waits for Load more, rather than being asked for again and again.
   const autoMore = hasMore && !list.moreFailed;
+  // Every row that was loaded has been read, and there are more to load: not caught up yet.
+  const moreUnread = view === 'unread' && !entries.length && hasMore && unreadCount > 0;
 
   // Counts the pages that have landed: their rows are there at once, and do not fold in.
   const [paging, setPaging] = useState({ view, loading: list.loadingMore, rows: list.items.length, landed: 0 });
@@ -218,7 +220,21 @@ export default function NotificationsPanel({
     void onMarkAllRead();
   };
 
-  const empty = view === 'unread' ? (
+  const didNotLoad = (retry: () => void) => (
+    <div className="gt-notifications__state">
+      <EmptyState
+        variant="error"
+        titleAs="h3"
+        title="Notifications didn't load."
+        description="Check your connection, then try again."
+        onRetry={retry}
+      />
+    </div>
+  );
+
+  const empty = moreUnread ? (
+    list.moreFailed && !list.loadingMore ? didNotLoad(() => void onLoadMore(view)) : <Loading />
+  ) : view === 'unread' ? (
     <div className="gt-notifications__state">
       <EmptyState
         variant="card"
@@ -245,17 +261,7 @@ export default function NotificationsPanel({
   if (loading) {
     body = <Loading />;
   } else if (failed) {
-    body = (
-      <div className="gt-notifications__state">
-        <EmptyState
-          variant="error"
-          titleAs="h3"
-          title="Notifications didn't load."
-          description="Check your connection, then try again."
-          onRetry={() => void onLoadView(view)}
-        />
-      </div>
-    );
+    body = didNotLoad(() => void onLoadView(view));
   } else {
     body = (
       <>
@@ -295,18 +301,18 @@ export default function NotificationsPanel({
             );
           }}
         />
-        {list.loadingMore && (
+        {list.loadingMore && !moreUnread && (
           <div className="gt-notifications__more" aria-busy="true">
             <span className="gt-visually-hidden" role="status">Loading more notifications</span>
             <Skeleton width="72%" height={13} />
           </div>
         )}
-        {list.moreFailed && !list.loadingMore && (
+        {list.moreFailed && !list.loadingMore && !moreUnread && (
           <div className="gt-notifications__more">
             <Button variant="ghost" size="sm" onClick={() => void onLoadMore(view)}>Load more</Button>
           </div>
         )}
-        {autoMore && entries.length > 0 && <div ref={sentinelRef} className="gt-notifications__sentinel" aria-hidden="true" />}
+        {autoMore && (entries.length > 0 || moreUnread) && <div ref={sentinelRef} className="gt-notifications__sentinel" aria-hidden="true" />}
       </>
     );
   }

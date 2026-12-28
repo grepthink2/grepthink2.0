@@ -18,6 +18,7 @@ import { FoldList } from '@/components/Fold/Fold';
 import { Modal } from '@/components/Modal/Modal';
 import { Spinner } from '@/components/Spinner/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs/Tabs';
+import { listReads } from './listReads';
 import { passFocus } from './passFocus';
 import './RequestsModal.scss';
 
@@ -239,14 +240,12 @@ const RequestsModal: React.FC<RequestsModalProps> = ({
     }
   }
 
-  // The number of the newest load. An older one that lands late is dropped, and so is one that was under way when a
-  // request was answered: it may still hold that request.
-  const loads = useRef(0);
+  const loads = useRef(listReads());
   const load = useCallback(async (id: string) => {
-    loads.current += 1;
-    const own = loads.current;
-    const loaded = await fetchRequestRows(id);
-    if (own !== loads.current) return;
+    const own = loads.current.start();
+    const found = await fetchRequestRows(id);
+    if (!loads.current.isNewest(own)) return;
+    const loaded = found && { incoming: loads.current.current(own, found.incoming), outgoing: loads.current.current(own, found.outgoing) };
     // Rows already on show stay when they can't be read again.
     setRows((now) => loaded ?? now ?? NO_ROWS);
     setError(loaded ? null : 'Could not load requests. Please try again.');
@@ -254,9 +253,11 @@ const RequestsModal: React.FC<RequestsModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || !classId) return undefined;
+    const reads = loads.current;
     void load(classId);
     return () => {
-      loads.current += 1;
+      // A load still under way no longer counts.
+      reads.start();
     };
   }, [isOpen, classId, initialTab, load]);
 
@@ -267,7 +268,7 @@ const RequestsModal: React.FC<RequestsModalProps> = ({
       setAnswering((now) => ({ ...now, [requestId]: action }));
       try {
         await send(requestId);
-        loads.current += 1;
+        loads.current.answered(requestId);
         const sheet = sheetRef.current;
         passFocus(sheet, requestId, sheet?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]'));
         setRows((now) => now && {

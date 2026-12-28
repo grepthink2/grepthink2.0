@@ -18,8 +18,10 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/api', () => ({ api }));
 const SE101 = { id: 'c1', name: 'SE 101' };
+const SE102 = { id: 'c2', name: 'SE 102' };
+const chosen = vi.hoisted(() => ({ current: { id: 'c1', name: 'SE 101' } }));
 vi.mock('@/lib/classContext', () => ({
-  useClass: () => ({ selectedClass: SE101, classes: [SE101] }),
+  useClass: () => ({ selectedClass: chosen.current, classes: [SE101, SE102] }),
   useSelectedClassRole: () => 'student',
 }));
 vi.mock('@/lib/auth', () => ({ useUser: () => ({ user: { id: 'me' } }) }));
@@ -41,27 +43,28 @@ const denied = (id: string, project: string): ApiProjectJoinRequest => ({
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => { resolve = r; });
-  return { promise, resolve };
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
 }
 
-function renderDashboard() {
-  return render(
+const dashboard = () => (
     <MemoryRouter>
       <Routes>
         <Route element={<Outlet context={{ openJoinClassModal: vi.fn() }} />}>
           <Route path="/" element={<StudentHomeDashboard />} />
         </Route>
       </Routes>
-    </MemoryRouter>,
-  );
-}
+    </MemoryRouter>
+);
+const renderDashboard = () => render(dashboard());
 const cardOf = (project: string) => screen.getByRole('heading', { name: project }).closest('[data-row]') as HTMLElement;
 const inCard = (project: string, button: string) => within(cardOf(project)).getByRole('button', { name: button });
 
 let motion: ReturnType<typeof stubMotion>;
 beforeEach(() => {
   clearInstitutionsCache();
+  chosen.current = SE101;
   vi.resetAllMocks();
   api.getInstitutions.mockResolvedValue([]);
   api.getProjects.mockResolvedValue({ projects: [] });
@@ -120,7 +123,7 @@ describe('the Requests card', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Requests' })).toHaveFocus());
   });
 
-  it('answers two within a second without mixing them up, and a read that started before does not bring one back', async () => {
+  it('answers two within a second without mixing them up', async () => {
     const first = deferred<object>();
     const second = deferred<object>();
     api.acceptProjectJoinRequest.mockReturnValue(first.promise);
@@ -145,7 +148,39 @@ describe('the Requests card', () => {
     expect(cardOf('Weather Station')).toBeInTheDocument();
   });
 
-  it('drops a read that was under way when another request was answered', async () => {
+  it('passes the focus over a request that is still being answered', async () => {
+    api.acceptProjectJoinRequest.mockReturnValue(new Promise(() => {}));
+    api.rejectProjectJoinRequest.mockResolvedValue({});
+    renderDashboard();
+    await screen.findByText('Robot Arm');
+    fireEvent.click(inCard('Robot Arm', 'Accept'));
+    inCard('Tide Clock', 'Deny').focus();
+    fireEvent.click(inCard('Tide Clock', 'Deny'));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Requests' })).toHaveFocus());
+  });
+
+  it('shows another class’s requests, whatever comes of an answer still on its way', async () => {
+    for (const settle of ['resolve', 'reject'] as const) {
+      chosen.current = SE101;
+      const answer = deferred<object>();
+      const theirs = deferred<{ requests: ApiIncomingJoinRequest[] }>();
+      api.rejectProjectJoinRequest.mockReturnValue(answer.promise);
+      api.getIncomingJoinRequests.mockImplementation((id: string) =>
+        id === 'c2' ? theirs.promise : Promise.resolve({ requests: [incoming('a', 'Robot Arm')] }));
+      const { rerender, unmount } = renderDashboard();
+      await screen.findByText('Robot Arm');
+      fireEvent.click(inCard('Robot Arm', 'Deny'));
+      chosen.current = SE102;
+      rerender(dashboard());
+      await act(async () => answer[settle]({}));
+      await act(async () => theirs.resolve({ requests: [incoming('z', 'Kiln Timer')] }));
+      expect(cardOf('Kiln Timer')).toBeInTheDocument();
+      expect(screen.queryByText('Robot Arm')).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('leaves an answered request out of a read that was under way, and takes the rest of it', async () => {
     const stale = deferred<{ requests: ApiIncomingJoinRequest[] }>();
     const accepting = deferred<object>();
     api.acceptProjectJoinRequest.mockReturnValue(accepting.promise);
@@ -160,9 +195,10 @@ describe('the Requests card', () => {
     await screen.findByRole('alert');
     await act(async () => accepting.resolve({}));
     await motion.finish();
-    await act(async () => stale.resolve({ requests: [incoming('a', 'Robot Arm'), incoming('b', 'Tide Clock')] }));
+    await act(async () => stale.resolve({ requests: [incoming('a', 'Robot Arm'), incoming('b', 'Tide Clock'), incoming('n', 'Kiln Timer')] }));
     expect(screen.queryByText('Robot Arm')).not.toBeInTheDocument();
     expect(cardOf('Tide Clock')).toBeInTheDocument();
+    expect(cardOf('Kiln Timer')).toBeInTheDocument();
   });
 });
 
@@ -218,6 +254,23 @@ describe('the Requests dialog', () => {
     await waitFor(() => expect(screen.getByRole('tab', { name: /Incoming/ })).toHaveFocus());
     await motion.finish();
     expect(await screen.findByText('No incoming requests right now.')).toBeInTheDocument();
+  });
+
+  it('finishes loading when an answer lands before the load does', async () => {
+    const answer = deferred<object>();
+    const load = deferred<{ requests: ApiIncomingJoinRequest[] }>();
+    api.rejectProjectJoinRequest.mockReturnValue(answer.promise);
+    const { rerender } = render(dialog(true));
+    await screen.findByText('Robot Arm');
+    fireEvent.click(inCard('Robot Arm', 'Decline'));
+    api.getIncomingJoinRequests.mockReturnValue(load.promise);
+    rerender(dialog(true, undefined, 'outgoing'));
+    await act(async () => answer.resolve({}));
+    await act(async () => load.resolve({ requests: [incoming('a', 'Robot Arm'), incoming('b', 'Tide Clock')] }));
+    expect(screen.queryByText('Loading requests…')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Incoming/ }));
+    expect(cardOf('Tide Clock')).toBeInTheDocument();
+    expect(screen.queryByText('Robot Arm')).not.toBeInTheDocument();
   });
 
   it('folds the error of a failed answer in, and out with its words when it is tried again', async () => {

@@ -19,6 +19,7 @@ import {
   type OutgoingRequestRow,
 } from '@/features/app/utils/joinRequests';
 import type { AppOutletContext } from '@/features/app/appOutletContext';
+import { readsOf, type ListReads } from './listReads';
 import { passFocus } from './passFocus';
 import type { RequestsTab } from './RequestsModal';
 import MoveInInvite from '@features/connector/components/MoveInInvite';
@@ -346,26 +347,27 @@ const StudentHomeDashboard: React.FC = () => {
   const requestsHeadingRef = useRef<HTMLHeadingElement>(null);
   useStagger(requestsRef, requestsReady, { items: '.student-home__request-card', arrivalKey: requests.classId });
 
-  // The number of the newest read of each side. An older one that lands late is dropped, and so is one that was under
-  // way when a request was answered: it may still hold that request. Rows stay on show while a side is read again,
-  // and when that read fails.
-  const reads = useRef({ incoming: 0, outgoing: 0 });
+  // The reads of each side of each class: an answer given in one class leaves another's reads alone. Rows stay on show
+  // while a side is read again, and when that read fails.
+  const reads = useRef<Record<string, ListReads>>({});
 
   const refreshIncomingRequests = useCallback(async () => {
     if (!classId) return;
-    reads.current.incoming += 1;
-    const read = reads.current.incoming;
-    const incoming = await fetchIncomingRequestRows(classId);
-    if (read !== reads.current.incoming) return;
+    const side = readsOf(reads.current, `incoming ${classId}`);
+    const read = side.start();
+    const found = await fetchIncomingRequestRows(classId);
+    if (!side.isNewest(read)) return;
+    const incoming = found && side.current(read, found);
     setRequests((now) => (now.classId === classId ? { ...now, incoming: incoming ?? now.incoming ?? [] } : now));
   }, [classId]);
 
   const refreshOutgoingRequests = useCallback(async () => {
     if (!classId) return;
-    reads.current.outgoing += 1;
-    const read = reads.current.outgoing;
-    const outgoing = await fetchOutgoingRequestRows(classId);
-    if (read !== reads.current.outgoing) return;
+    const side = readsOf(reads.current, `outgoing ${classId}`);
+    const read = side.start();
+    const found = await fetchOutgoingRequestRows(classId);
+    if (!side.isNewest(read)) return;
+    const outgoing = found && side.current(read, found);
     setRequests((now) => (now.classId === classId ? { ...now, outgoing: outgoing ?? now.outgoing ?? [] } : now));
   }, [classId]);
 
@@ -383,14 +385,14 @@ const StudentHomeDashboard: React.FC = () => {
 
   /** Takes an answered request out, with the focus passed on first if it is on that card. */
   const dropRequest = useCallback((side: 'incoming' | 'outgoing', requestId: string) => {
-    reads.current[side] += 1;
+    if (classId) readsOf(reads.current, `${side} ${classId}`).answered(requestId);
     passFocus(requestsRef.current, requestId, requestsHeadingRef.current);
     setRequests((now) =>
       side === 'incoming'
         ? { ...now, incoming: now.incoming && now.incoming.filter((r) => r.requestId !== requestId) }
         : { ...now, outgoing: now.outgoing && now.outgoing.filter((r) => r.requestId !== requestId) },
     );
-  }, []);
+  }, [classId]);
 
   useEffect(() => {
     if (!classId) return;

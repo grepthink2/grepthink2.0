@@ -24,18 +24,19 @@ const NEW = note('new', '2026-11-19T22:29:00Z');
 
 const onShape = vi.fn();
 const onMarkAllRead = vi.fn();
-const panel = (unread: NotificationsList, all: NotificationsList = list([], { status: 'idle' })) => (
+const onLoadMore = vi.fn();
+const panel = (unread: NotificationsList, all: NotificationsList = list([], { status: 'idle' }), more = 0) => (
   <NotificationsPanel
     headingId="h"
     views={{ unread, all }}
-    unreadCount={unread.items.filter((n) => !n.read_at).length}
+    unreadCount={unread.items.filter((n) => !n.read_at).length + more}
     now={NOW}
     timeZone={ZONE}
     onOpen={() => {}}
     onMarkRead={() => {}}
     onMarkAllRead={onMarkAllRead}
     onLoadView={() => {}}
-    onLoadMore={() => {}}
+    onLoadMore={onLoadMore}
     onSettings={() => {}}
     onShape={onShape}
   />
@@ -104,6 +105,20 @@ describe('Unread', () => {
     rerender(panel(list([A, B, C])));
     expect(row('c')).toBeInTheDocument();
     expect(document.querySelector('[data-folding]')).toBeNull();
+  });
+
+  it('is not caught up while there are more to load: it loads, or says it could not', async () => {
+    const { rerender } = render(panel(list([A], { nextCursor: 'n' }), undefined, 12));
+    rerender(panel(list([read(A)], { nextCursor: 'n' }), undefined, 12));
+    expect(screen.queryByText("You're all caught up")).not.toBeInTheDocument();
+    await motion.finish();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading notifications');
+    expect(document.querySelector('.gt-notifications__sentinel')).toBeInTheDocument();
+    rerender(panel(list([read(A)], { nextCursor: 'n', moreFailed: true }), undefined, 12));
+    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+    expect(onLoadMore).toHaveBeenCalledWith('unread');
+    rerender(panel(list([read(A)], { nextCursor: 'n' }), undefined, 0));
+    expect(screen.getByText("You're all caught up")).toBeInTheDocument();
   });
 
   it('crossfades to all caught up on Mark all read, and tells the card its shape changed', async () => {
