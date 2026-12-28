@@ -1,7 +1,9 @@
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { deferred } from '@/test/deferred';
+import { stubMotion } from '@/test/motion';
 import { ConversationMenu } from '../components/ConversationMenu';
 
 const mocks = vi.hoisted(() => ({
@@ -9,12 +11,15 @@ const mocks = vi.hoisted(() => ({
   markConversationRead: vi.fn(),
   refetch: vi.fn(),
   optimisticMarkRead: vi.fn(),
+  dropConversation: vi.fn(),
 }));
 vi.mock('@/lib/api', () => ({
   api: { deleteConversation: mocks.deleteConversation, markConversationRead: mocks.markConversationRead },
 }));
 vi.mock('../hooks/useConversations', () => ({
-  useConversations: () => ({ refetch: mocks.refetch, optimisticMarkRead: mocks.optimisticMarkRead }),
+  useConversations: () => ({
+    refetch: mocks.refetch, optimisticMarkRead: mocks.optimisticMarkRead, dropConversation: mocks.dropConversation,
+  }),
 }));
 
 const trigger = () => screen.getByRole('button', { name: 'Conversation actions' });
@@ -24,12 +29,12 @@ function renderInRow(props: Partial<ComponentProps<typeof ConversationMenu>> = {
   const onRowClick = vi.fn();
   const onRowKeyDown = vi.fn();
   const onDeleted = vi.fn();
-  render(
+  const { unmount } = render(
     <div onClick={onRowClick} onKeyDown={onRowKeyDown}>
       <ConversationMenu conversationId="c1" onDeleted={onDeleted} {...props} />
     </div>,
   );
-  return { onRowClick, onRowKeyDown, onDeleted };
+  return { onRowClick, onRowKeyDown, onDeleted, unmount };
 }
 
 async function openDeleteDialog() {
@@ -49,6 +54,7 @@ describe('ConversationMenu', () => {
     mocks.markConversationRead.mockReset().mockResolvedValue(undefined);
     mocks.refetch.mockReset().mockResolvedValue(undefined);
     mocks.optimisticMarkRead.mockReset();
+    mocks.dropConversation.mockReset();
     confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     errorSpy = vi.spyOn(console, 'error');
@@ -87,6 +93,75 @@ describe('ConversationMenu', () => {
     expect(mocks.deleteConversation).toHaveBeenCalledWith('c1');
     expect(mocks.refetch).toHaveBeenCalledTimes(1);
     expect(onDeleted).toHaveBeenCalledTimes(1);
+    expect(mocks.dropConversation).toHaveBeenCalledExactlyOnceWith('c1');
+  });
+
+  describe('with motion', () => {
+    let motion: ReturnType<typeof stubMotion>;
+    beforeEach(() => {
+      motion = stubMotion();
+    });
+    afterEach(() => {
+      motion.restore();
+    });
+
+    it('lets the menu leave, inert, with focus back on its button', async () => {
+      renderInRow();
+      await userEvent.click(trigger());
+      const menu = screen.getByRole('menu');
+      await userEvent.keyboard('{Escape}');
+      expect(menu.closest('[inert]')).not.toBeNull();
+      expect(trigger()).toHaveFocus();
+      await motion.finish();
+      expect(menu).not.toBeInTheDocument();
+    });
+
+    it('takes the conversation away only once the dialog has left', async () => {
+      const { onDeleted } = renderInRow();
+      const dialog = await openDeleteDialog();
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      await waitFor(() => expect(dialog).toHaveAttribute('inert'));
+      expect(mocks.deleteConversation).toHaveBeenCalledWith('c1');
+      expect(mocks.dropConversation).not.toHaveBeenCalled();
+      expect(onDeleted).not.toHaveBeenCalled();
+      await motion.finish();
+      expect(dialog).not.toBeInTheDocument();
+      expect(mocks.dropConversation).toHaveBeenCalledExactlyOnceWith('c1');
+      expect(onDeleted).toHaveBeenCalledTimes(1);
+      expect(mocks.refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes out the one deleted, and leaves the page alone, when the header has moved on to another', async () => {
+      const onDeleted = vi.fn();
+      const { rerender } = render(<ConversationMenu conversationId="c1" onDeleted={onDeleted} />);
+      const dialog = await openDeleteDialog();
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      await waitFor(() => expect(dialog).toHaveAttribute('inert'));
+      rerender(<ConversationMenu conversationId="c2" onDeleted={onDeleted} />);
+      await motion.finish();
+      expect(mocks.dropConversation).toHaveBeenCalledExactlyOnceWith('c1');
+      expect(onDeleted).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['as the dialog leaves', false],
+      ['before the server answers', true],
+    ])('takes it out of the inbox, and nobody anywhere, when its page is closed %s', async (_when, early) => {
+      const answer = deferred<void>();
+      mocks.deleteConversation.mockReturnValue(answer.promise);
+      const { onDeleted, unmount } = renderInRow();
+      const dialog = await openDeleteDialog();
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      if (early) unmount();
+      await act(async () => answer.resolve());
+      if (!early) {
+        expect(dialog).toHaveAttribute('inert');
+        unmount();
+      }
+      expect(mocks.dropConversation).toHaveBeenCalledExactlyOnceWith('c1');
+      expect(mocks.refetch).toHaveBeenCalledTimes(1);
+      expect(onDeleted).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps the dialog open with the error in it when the delete fails, with no browser alert or console call', async () => {

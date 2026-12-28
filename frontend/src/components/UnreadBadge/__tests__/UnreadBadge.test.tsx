@@ -1,6 +1,6 @@
 import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { stubMotion } from '@/test/motion';
 import { UnreadBadge } from '../UnreadBadge';
 
@@ -60,6 +60,17 @@ describe('UnreadBadge, coming and going', () => {
     unmount();
     const { rerender } = render(link(0));
     rerender(link(3));
+    expect(badge()).toHaveClass('gt-unread--arriving');
+  });
+
+  it('has nothing left to play once it has arrived, however its row is moved, and fades in again from none', () => {
+    const { rerender } = render(link(0));
+    rerender(link(3));
+    fireEvent(badge()!, new Event('webkitAnimationEnd', { bubbles: true })); // the name React listens for where there is no AnimationEvent
+    expect(badge()).not.toHaveClass('gt-unread--arriving');
+    rerender(link(0));
+    expect(badge()).toHaveClass('gt-unread--leaving');
+    rerender(link(1));
     expect(badge()).toHaveClass('gt-unread--arriving');
   });
 

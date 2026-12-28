@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { stubMotion } from '@/test/motion';
 import { DrawnCheck, SwapLabel } from '../SwapLabel';
 
@@ -35,6 +35,16 @@ describe('SwapLabel', () => {
       motion = stubMotion();
     });
     afterEach(() => motion.restore());
+
+    it('has nothing left to play once the new label is in', () => {
+      const { rerender } = render(button('Copy'));
+      rerender(button('Copied'));
+      const added = document.querySelector('.gt-swap__layer--in')!;
+      expect(added).toHaveTextContent('Copied');
+      fireEvent(added, new Event('webkitAnimationEnd', { bubbles: true })); // the name React listens for where there is no AnimationEvent
+      expect(added).not.toHaveClass('gt-swap__layer--in');
+      expect(added).toBeInTheDocument();
+    });
 
     it('does not fade the first label', () => {
       render(button('Copy'));

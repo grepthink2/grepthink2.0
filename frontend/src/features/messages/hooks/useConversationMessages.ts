@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { api, type ApiMessage } from '@/lib/api';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/auth';
-import { applyIncoming, prependOlder, reconcileOptimistic } from '../threadReducer';
+import {
+  applyIncoming, applyLatestPage, messageKey, prependOlder, reconcileOptimistic, type ThreadMessage,
+} from '../threadReducer';
 import { normalizeTimestamp, type IncomingMessageRow } from '../inboxReducer';
 
 interface State {
-  messages: ApiMessage[];
+  messages: ThreadMessage[];
   loading: boolean;
   loadingOlder: boolean;
   hasMore: boolean;
@@ -62,9 +64,9 @@ export function useConversationMessages(conversationId: string | null) {
       (res) => {
         if (cancelled.current || seq !== requestSeq.current) return;
         cursor.current = res.next_cursor;
-        update(id, () => ({
+        update(id, prev => ({
           id,
-          messages: [...res.messages].reverse(), // newest-first → chronological
+          messages: applyLatestPage(prev.messages, [...res.messages].reverse()), // newest-first → chronological
           loading: false, loadingOlder: false,
           hasMore: res.next_cursor != null, olderFailed: false, error: null,
         }));
@@ -141,7 +143,7 @@ export function useConversationMessages(conversationId: string | null) {
   }, [conversationId, loadInitial, update]);
 
   const addOptimisticMessage = useCallback((msg: ApiMessage) => {
-    update(conversationId, prev => ({ ...prev, messages: [...prev.messages, msg] }));
+    update(conversationId, prev => ({ ...prev, messages: [...prev.messages, { ...msg, arrival: 'sent' }] }));
   }, [conversationId, update]);
 
   const confirmOptimistic = useCallback((tempId: string, real: ApiMessage) => {
@@ -151,15 +153,24 @@ export function useConversationMessages(conversationId: string | null) {
     }));
   }, [conversationId, update]);
 
-  const dropOptimistic = useCallback((tempId: string) => {
+  /** It was not sent. It stays, marked `failed`, for its bubble to leave; then removeFailed() takes it out. */
+  const failOptimistic = useCallback((tempId: string) => {
     update(conversationId, prev => ({
       ...prev,
-      messages: prev.messages.filter(m => m.id !== tempId),
+      messages: prev.messages.map(m => (m.id === tempId ? { ...m, failed: true } : m)),
+    }));
+  }, [conversationId, update]);
+
+  const removeFailed = useCallback((key: string) => {
+    update(conversationId, prev => ({
+      ...prev,
+      messages: prev.messages.filter(m => !m.failed || messageKey(m) !== key),
     }));
   }, [conversationId, update]);
 
   const { messages, loading, loadingOlder, hasMore, olderFailed, error } = thread;
   return {
-    messages, loading, loadingOlder, hasMore, olderFailed, error, loadOlder, reload, addOptimisticMessage, confirmOptimistic, dropOptimistic,
+    messages, loading, loadingOlder, hasMore, olderFailed, error, loadOlder, reload,
+    addOptimisticMessage, confirmOptimistic, failOptimistic, removeFailed,
   };
 }

@@ -81,7 +81,7 @@ describe('useConversationMessages', () => {
     expect(result.current.messages).toEqual([fromBo]);
     act(() => sentFromC1.confirmOptimistic('temp-1', sent));
     expect(result.current.messages).toEqual([fromBo]);
-    act(() => sentFromC1.dropOptimistic('b1'));
+    act(() => sentFromC1.failOptimistic('b1'));
     expect(result.current.messages).toEqual([fromBo]);
 
     // Back in its own conversation, the answer still lands.
@@ -149,7 +149,7 @@ describe('useConversationMessages', () => {
     act(() => insertMessage({ id: 'm2', conversation_id: 'c1', sender_id: 'u2', body: 'Here', created_at: '2026-10-11 10:02:00+00' }));
     expect(result.current.messages).toEqual([
       hello,
-      { id: 'm2', sender_id: 'u2', body: 'Here', created_at: '2026-10-11T10:02:00+00:00' },
+      { id: 'm2', sender_id: 'u2', body: 'Here', created_at: '2026-10-11T10:02:00+00:00', arrival: 'live' },
     ]);
   });
 });

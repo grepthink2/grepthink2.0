@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { Fade } from './Fade';
 
 interface Props {
   /** Disabled when conversation is read-only (can_send=false). */
@@ -98,7 +99,7 @@ export const MessageComposer: React.FC<Props> = ({
         >
           {length} / {MAX_CODEPOINTS}
         </span>
-        {error && <span className="messages-composer__error">{error}</span>}
+        <Fade open={error !== null} role="alert" className="messages-composer__error">{error}</Fade>
         <button type="submit" disabled={!canSend} className="messages-composer__send">
           {pending ? 'Sending…' : 'Send'}
         </button>

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { stubMotion } from '@/test/motion';
 import { Where } from '@/test/Where';
 import { NewConversationSearch } from '../components/NewConversationSearch';
 
@@ -111,5 +112,40 @@ describe('NewConversationSearch', () => {
     expect(screen.getByPlaceholderText('Search classmates…')).toHaveValue('');
     expect(await screen.findByRole('button', { name: 'Bo Park' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sam Lee' })).toBeInTheDocument();
+  });
+
+  it('takes focus at once, plays its people once an opening, and leaves with the search still in it', async () => {
+    const sam = { id: 'u2', name: 'Sam Lee', email: 'sam@ucsc.edu' };
+    const bo = { id: 'u3', name: 'Bo Park', email: 'bo@ucsc.edu' };
+    vi.mocked(api.getContacts).mockImplementation(async (q) => ({ contacts: q ? [sam] : [sam, bo] }));
+    const motion = stubMotion();
+    try {
+      render(<MemoryRouter><NewConversationSearch /></MemoryRouter>);
+      const trigger = screen.getByRole('button', { name: 'New conversation' });
+      await userEvent.click(trigger);
+      const search = screen.getByPlaceholderText('Search classmates…');
+      expect(search).toHaveFocus();
+      expect(motion.played).toEqual([]);
+      await screen.findByRole('button', { name: 'Bo Park' });
+      expect(motion.played.map(({ el }) => el.textContent)).toEqual(['SLSam Lee', 'BPBo Park']);
+      await userEvent.type(search, 'sam');
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Bo Park' })).toBeNull());
+      await screen.findByRole('button', { name: 'Sam Lee' });
+      expect(motion.played).toHaveLength(2);
+
+      await userEvent.keyboard('{Escape}');
+      expect(trigger).toHaveFocus();
+      expect(search.closest('[inert]')).not.toBeNull();
+      expect(search).toHaveValue('sam');
+      expect(screen.queryByText('Bo Park')).toBeNull();
+      await motion.finish();
+      expect(search).not.toBeInTheDocument();
+
+      await userEvent.click(trigger);
+      await screen.findByRole('button', { name: 'Bo Park' });
+      expect(motion.played).toHaveLength(4);
+    } finally {
+      motion.restore();
+    }
   });
 });

@@ -8,12 +8,6 @@
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* Message/list-item entrance: 4px rise + fade. */
-@keyframes gt-rise-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
 /* A plain fade, in and out (the gt-fade and gt-fade-leave mixins). */
 @keyframes gt-fade-in { from { opacity: 0; } }
 @keyframes gt-fade-out { to { opacity: 0; } }

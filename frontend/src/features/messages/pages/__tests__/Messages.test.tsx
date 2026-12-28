@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiConversationSummary, ApiMessage } from '@/lib/api';
 import { deferred } from '@/test/deferred';
+import { stubMotion } from '@/test/motion';
 import { Where } from '@/test/Where';
 
 const mocks = vi.hoisted(() => ({
@@ -87,6 +88,37 @@ describe('the Messages page', () => {
     expect(where()).toHaveTextContent(/^\/app\/messages$/);
     expect(mocks.deleteConversation).toHaveBeenCalledExactlyOnceWith('c2');
     expect(screen.queryByText('Bo Park')).toBeNull();
+  });
+
+  it('never says the open conversation is not found as it is deleted, and folds its row after the dialog', async () => {
+    const motion = stubMotion();
+    try {
+      renderAt('/app/messages/c2');
+      await screen.findByText('First in c2');
+      let notFound = false;
+      const watch = new MutationObserver(() => { notFound ||= screen.queryByText('Conversation not found.') !== null; });
+      watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+      mocks.getConversations.mockResolvedValue({ conversations: [inbox.conversations[0]] });
+      await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Conversation actions' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+      const dialog = await screen.findByRole('alertdialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+      await waitFor(() => expect(dialog).toHaveAttribute('inert'));
+      const gone = within(screen.getByRole('complementary')).getByText('Bo Park');
+      expect(gone.closest('[inert]')).toBeNull();
+      expect(where()).toHaveTextContent(/^\/app\/messages\/c2$/);
+
+      await motion.finish();
+      expect(where()).toHaveTextContent(/^\/app\/messages$/);
+      expect(gone.closest('[inert]')).not.toBeNull();
+      await motion.finish();
+      expect(gone).not.toBeInTheDocument();
+      expect(within(screen.getByRole('complementary')).getByText('Sam Lee')).toBeInTheDocument();
+      watch.disconnect();
+      expect(notFound).toBe(false);
+    } finally {
+      motion.restore();
+    }
   });
 
   it('waits for the inbox before it says a conversation is not there', async () => {

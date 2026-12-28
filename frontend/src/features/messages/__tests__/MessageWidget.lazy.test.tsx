@@ -21,7 +21,7 @@ vi.mock('../components/NewConversationSearch', () => ({ NewConversationSearch: (
 describe('MessageWidget loading', () => {
   it('draws the tab without the panel’s code, starts loading it on hover, and opens it on click', async () => {
     render(<MemoryRouter initialEntries={['/app']}><MessageWidget /></MemoryRouter>);
-    const tab = screen.getByRole('button', { name: 'Open messages' });
+    const tab = screen.getByRole('button', { name: 'Open messages, 2 unread' });
     expect(tab).toHaveTextContent('2');
     expect(loads.list).toBe(0);
 
@@ -29,10 +29,12 @@ describe('MessageWidget loading', () => {
     await waitFor(() => expect(loads.list).toBe(1));
 
     await userEvent.click(tab);
-    expect(await screen.findByRole('dialog', { name: 'Messages' })).toHaveTextContent(/No conversations yet/);
-    expect(screen.queryByRole('button', { name: 'Open messages' })).toBeNull();
+    const dialog = await screen.findByRole('dialog', { name: 'Messages' });
+    expect(dialog).toHaveTextContent(/No conversations yet/);
+    expect(dialog).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Open messages, 2 unread' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Minimize' }));
-    expect(screen.getByRole('button', { name: 'Open messages' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open messages, 2 unread' })).toHaveFocus();
     expect(loads.list).toBe(1);
   });
 });

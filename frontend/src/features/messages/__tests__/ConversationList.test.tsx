@@ -68,7 +68,7 @@ describe('ConversationList rows', () => {
     const [nameRow, secondRow] = rowsOf('Trailhead');
     expect(within(nameRow).queryByText(label)).toBeNull();
     expect(within(secondRow).getByText(label)).toBeInTheDocument();
-    expect(within(secondRow).getByLabelText('3 unread')).toHaveTextContent('3');
+    expect(within(secondRow).getByText('3 unread')).toBeInTheDocument();
     expect(screen.queryByText(/Standup moved/)).toBeNull();
   });
 

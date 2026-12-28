@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef, type HTMLAttributes, type Ref } from 'react';
+import { useImperativeHandle, useRef, useState, type HTMLAttributes, type Ref } from 'react';
 import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import { useHeld, usePresence } from '@/components/hooks/usePresence';
 import '@/components/CountBadge/CountBadge.scss';
@@ -29,6 +29,10 @@ export interface UnreadBadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, 
 export function UnreadBadge({ count, max = 99, label, dot = false, className = '', ref, ...rest }: UnreadBadgeProps) {
   const badgeRef = useRef<HTMLSpanElement>(null);
   const { mounted, leaving, opened } = usePresence(count > 0, badgeRef);
+  // Its arrival is over. A class that stayed would play it again each time the badge is moved in the page (a list that
+  // changes its order).
+  const [arrived, setArrived] = useState(false);
+  if (leaving && arrived) setArrived(false);
   const held = useHeld(count > 0 ? { count, label } : null);
   useImperativeHandle(ref, () => badgeRef.current as HTMLSpanElement);
   if (!mounted || !held) return null;
@@ -38,10 +42,14 @@ export function UnreadBadge({ count, max = 99, label, dot = false, className = '
       {...rest}
       ref={badgeRef}
       aria-hidden={leaving || rest['aria-hidden']}
+      onAnimationEnd={(e) => {
+        rest.onAnimationEnd?.(e);
+        if (e.target === e.currentTarget && !leaving) setArrived(true);
+      }}
       className={[
         'gt-unread',
         dot ? 'gt-unread--dot' : '',
-        leaving ? 'gt-unread--leaving' : opened ? 'gt-unread--arriving' : '',
+        leaving ? 'gt-unread--leaving' : opened && !arrived ? 'gt-unread--arriving' : '',
         className,
       ].filter(Boolean).join(' ')}
     >

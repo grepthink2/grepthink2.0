@@ -35,6 +35,10 @@
     color: var(--gt-text-primary);
     @include gt-transition(background-color);
 
+    /* It gives its place to the open popover, which settles over it, and takes it back. */
+    &.message-widget--arriving { @include gt-fade; }
+    &.message-widget--leaving { @include gt-fade-leave; }
+
     &:hover {
       background: var(--gt-surface-muted);
     }
@@ -49,23 +53,6 @@
 
   &__label {
     font-weight: 600;
-  }
-
-  /* The unread count on the tab and in the popover's header; the same pill as the inbox
-     list's count (Messages.scss %unread-pill). */
-  &__unread {
-    background: var(--gt-primary);
-    color: var(--gt-on-primary);
-    font-size: 0.7rem;
-    font-weight: 700;
-    line-height: 1;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
-    border-radius: 9px; /* fully rounded pill — reads as a circle for single digits */
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
   }
 
   /* Hide on small screens — full-page route is more usable on phones. */
