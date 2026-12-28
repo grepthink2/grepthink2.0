@@ -67,6 +67,11 @@ const table = () => screen.getByRole('table', { name: 'Students' });
 const names = () => within(table()).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent);
 const row = (name: string) => within(within(table()).getByText(name).closest('tr')!);
 const inviteDialog = () => screen.getByRole('dialog', { name: 'Send Invitation Emails' });
+const question = () => screen.getByRole('alertdialog');
+/** Answers the question on screen with its own button. */
+const answer = (button: string) => click(within(question()).getByRole('button', { name: button }));
+/** The banner that says what was done. */
+const banner = () => screen.getByRole('status');
 const unsend = () => screen.queryByRole('button', { name: /^Unsend/ });
 
 /** A roster read that answers when the test says. */
@@ -146,7 +151,7 @@ describe('Roster — inviting', () => {
 
     queued.resolve({ job_id: 'job-4', send_at: '2026-09-30T12:01:00Z' });
     await pass(0);
-    expect(screen.getByRole('alert')).toHaveTextContent('2 invitations queued.');
+    expect(banner()).toHaveTextContent('2 invitations queued.');
   });
 });
 
@@ -174,7 +179,7 @@ describe('Roster — inviting everyone who has not registered', () => {
     await openRoster();
     await inviteAll();
 
-    expect(screen.getByRole('alert')).toHaveTextContent('2 invitations queued.');
+    expect(banner()).toHaveTextContent('2 invitations queued.');
     expect(unsend()).toHaveTextContent('Unsend (1:00)');
     await pass(1000);
     expect(unsend()).toHaveTextContent('Unsend (0:59)');
@@ -196,7 +201,7 @@ describe('Roster — inviting everyone who has not registered', () => {
     await click(unsend()!);
 
     expect(api.cancelInvite).toHaveBeenCalledExactlyOnceWith('c1', 'job-4');
-    expect(screen.getByRole('alert')).toHaveTextContent('Invitations cancelled.');
+    expect(banner()).toHaveTextContent('Invitations cancelled.');
     expect(unsend()).toBeNull();
   });
 
@@ -235,12 +240,12 @@ describe('Roster — a reload that ends after another class is opened', () => {
     ['answers', (late: ReturnType<typeof lateRoster>) => late.resolve({ students: [ADA, BO], uploaded_at: null })],
     ['fails', (late: ReturnType<typeof lateRoster>) => late.reject(new Error('Roster unavailable'))],
   ])("keeps the open class's roster when a removal's reload %s late", async (_case, settle) => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.mocked(api.removeStudentFromClass).mockResolvedValue({ message: 'ok', student_id: 'cy' });
     const { openClass } = await openRoster();
     const late = lateRoster();
     vi.mocked(api.getClassRoster).mockReturnValueOnce(late.promise);
     await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
+    await answer('Remove');
     await openClass('c2');
     expect(names()).toEqual(['Eve Torres']);
 
@@ -252,22 +257,19 @@ describe('Roster — a reload that ends after another class is opened', () => {
 });
 
 describe("Roster — a message about a class that is no longer open", () => {
-  beforeEach(() => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-  });
-
   it('says nothing in another class about a removal whose reload answers late', async () => {
     vi.mocked(api.removeStudentFromClass).mockResolvedValue({ message: 'ok', student_id: 'cy' });
     const { openClass } = await openRoster();
     const late = lateRoster();
     vi.mocked(api.getClassRoster).mockReturnValueOnce(late.promise);
     await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
+    await answer('Remove');
     await openClass('c2');
     late.resolve({ students: [ADA, BO], uploaded_at: null });
     await pass(0);
 
     expect(names()).toEqual(['Eve Torres']);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('says nothing in another class about a removal refused late', async () => {
@@ -275,6 +277,7 @@ describe("Roster — a message about a class that is no longer open", () => {
     vi.mocked(api.removeStudentFromClass).mockReturnValue(refused.promise);
     const { openClass } = await openRoster();
     await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
+    await answer('Remove');
     await openClass('c2');
     refused.reject(new ApiError(403, 'Not your class', 'Request failed'));
     await pass(0);
@@ -286,9 +289,11 @@ describe("Roster — a message about a class that is no longer open", () => {
     vi.mocked(api.removeStudentFromClass).mockRejectedValue(new ApiError(403, 'Not your class', 'Request failed'));
     const { openClass } = await openRoster();
     await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Not your class');
+    await answer('Remove');
+    expect(within(question()).getByRole('alert')).toHaveTextContent('Not your class');
 
     await openClass('c2');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
@@ -311,66 +316,78 @@ describe('Roster — while another class loads', () => {
 });
 
 describe('Roster — taking someone off', () => {
-  it('asks before removing a student, and sends nothing on Cancel', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it.each([
+    ['Cancel', () => answer('Cancel')],
+    ['Esc', async () => { fireEvent.keyDown(document.activeElement!, { key: 'Escape' }); await pass(0); }],
+  ])('asks before removing a student, and sends nothing on %s', async (_how, leave) => {
     await openRoster();
     await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
+    expect(question()).toHaveAccessibleName('Remove Cy Young from this class?');
+    expect(question()).toHaveAccessibleDescription('They leave their team, and their requests to join one are cancelled.');
+    await leave();
 
-    expect(confirm).toHaveBeenCalledExactlyOnceWith('Remove Cy Young from this class?');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(api.removeStudentFromClass).not.toHaveBeenCalled();
     expect(names()).toContain('Cy Young');
   });
 
   it('removes the student, reads the roster again and says who', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.mocked(api.removeStudentFromClass).mockImplementation(async () => {
       rosters.c1 = [ADA, BO];
       return { message: 'ok', student_id: 'cy' };
     });
     await openRoster();
     await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
+    await answer('Remove');
 
     expect(api.removeStudentFromClass).toHaveBeenCalledExactlyOnceWith('c1', 'cy');
     expect(names()).toEqual(['Ada Lovelace', 'Bo Ng']);
-    expect(screen.getByRole('alert')).toHaveTextContent('Cy Young removed from the class.');
+    expect(banner()).toHaveTextContent('Cy Young removed from the class.');
   });
 
   it.each([
-    ['removal', 'removeStudentFromClass', 'Cy Young', 'Remove'],
-    ['deletion', 'deleteManualRosterEntry', 'Bo Ng', 'Delete Bo Ng from the roster'],
-  ] as const)('keeps the student and says why when the %s is refused', async (_what, method, name, button) => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    ['removal', 'removeStudentFromClass', 'Cy Young', 'Remove', 'Remove'],
+    ['deletion', 'deleteManualRosterEntry', 'Bo Ng', 'Delete Bo Ng from the roster', 'Delete'],
+  ] as const)('keeps the student and the question, and says why, when the %s is refused', async (_what, method, name, button, confirm) => {
     vi.mocked(api[method]).mockRejectedValue(new ApiError(403, 'Not your class', 'Request failed'));
     await openRoster();
     await click(row(name).getByRole('button', { name: button }));
+    await answer(confirm);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Not your class');
+    expect(within(question()).getByRole('alert')).toHaveTextContent('Not your class');
+    expect(api[method]).toHaveBeenCalledTimes(1);
+    await answer('Cancel');
     expect(names()).toContain(name);
+
+    // The next question starts without it.
+    await click(row(name).getByRole('button', { name: button }));
+    expect(within(question()).queryByRole('alert')).toBeNull();
   });
 
   it("says so, not that the class is empty, when the roster can't be read again", async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.mocked(api.removeStudentFromClass).mockResolvedValue({ message: 'ok', student_id: 'cy' });
     await openRoster();
     vi.mocked(api.getClassRoster).mockRejectedValueOnce(new Error('Roster unavailable'));
     await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
+    await answer('Remove');
 
     expect(within(screen.getByRole('tabpanel')).getByText(/Roster unavailable/)).toBeInTheDocument();
   });
 
   it('deletes a row added by hand, reads the roster again and says who', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.mocked(api.deleteManualRosterEntry).mockImplementation(async () => {
       rosters.c1 = [ADA, CY];
       return { message: 'ok', entry_id: 'entry-7' };
     });
     await openRoster();
     await click(row('Bo Ng').getByRole('button', { name: 'Delete Bo Ng from the roster' }));
+    expect(question()).toHaveAccessibleName('Delete Bo Ng from the roster?');
+    expect(question()).toHaveAccessibleDescription('This cannot be undone.');
+    await answer('Delete');
 
-    expect(confirm).toHaveBeenCalledExactlyOnceWith('Delete Bo Ng from the roster? This cannot be undone.');
     expect(api.deleteManualRosterEntry).toHaveBeenCalledExactlyOnceWith('c1', 'entry-7');
     expect(names()).toEqual(['Ada Lovelace', 'Cy Young']);
-    expect(screen.getByRole('alert')).toHaveTextContent('Bo Ng removed from the roster.');
+    expect(banner()).toHaveTextContent('Bo Ng removed from the roster.');
   });
 });
 
@@ -402,7 +419,7 @@ describe('Roster — adding a student', () => {
     });
     expect(addDialog()).toBeNull();
     expect(names()).toEqual(['Ada Lovelace', 'Jane Doe']);
-    expect(screen.getByRole('alert')).toHaveTextContent('Jane Doe added to the roster.');
+    expect(banner()).toHaveTextContent('Jane Doe added to the roster.');
   });
 
   it('adds the student once when the button is pressed twice', async () => {
@@ -439,33 +456,44 @@ describe('Roster — uploading a file', () => {
   }
 
   it('shows the new roster once the file is in', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.mocked(api.uploadClassRoster).mockImplementation(async () => {
       rosters.c1 = [EVE];
       return { inserted_count: 1, matched_count: 0, removed_from_teams: 0, skipped_rows: [] };
     });
     await upload();
+    await answer('Upload');
 
     expect(api.uploadClassRoster).toHaveBeenCalledExactlyOnceWith('c1', file);
     expect(names()).toEqual(['Eve Torres']);
   });
 
   it('asks before replacing the roster, and uploads nothing on Cancel', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await upload();
+    expect(question()).toHaveAccessibleName("Replace this class's roster?");
+    expect(question()).toHaveAccessibleDescription('The new file replaces the current roster.');
+    await answer('Cancel');
 
-    expect(confirm).toHaveBeenCalledTimes(1);
     expect(api.uploadClassRoster).not.toHaveBeenCalled();
   });
 
+  it('asks for the file again when it was changed after it was chosen', async () => {
+    vi.mocked(api.uploadClassRoster).mockRejectedValue(new TypeError('Failed to fetch'));
+    vi.spyOn(file, 'slice').mockReturnValue({ arrayBuffer: () => Promise.reject(new Error('NotReadableError')) } as unknown as Blob);
+    await upload();
+    await answer('Upload');
+
+    expect(within(question()).getByRole('alert')).toHaveTextContent('The file has changed since you chose it.');
+  });
+
   it('says why a file is refused, and keeps the roster', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.mocked(api.uploadClassRoster).mockRejectedValue(
       new ApiError(400, 'The file has no email column', 'Request failed'),
     );
     await upload();
+    await answer('Upload');
 
-    expect(screen.getByRole('alert')).toHaveTextContent('The file has no email column');
+    expect(within(question()).getByRole('alert')).toHaveTextContent('The file has no email column');
+    await answer('Cancel');
     expect(names()).toContain('Ada Lovelace');
   });
 });

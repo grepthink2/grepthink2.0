@@ -1,6 +1,10 @@
-import React, { useState, useMemo, useEffect, useCallback, useId, useRef } from 'react';
+import React, { Fragment, useState, useMemo, useEffect, useCallback, useId, useRef } from 'react';
 import { useClass, useSelectedClassRole } from '@/lib/classContext';
 import { api, ApiError, type ApiSkippedRosterRow } from '@/lib/api';
+import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
+import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
+import { useHeld } from '@/components/hooks/usePresence';
 import { TabPanel, Tabs } from '@/components/Tabs/Tabs';
 import ControlBar from '@features/app/components/Roster/ControlBar';
 import RosterList from '@features/app/components/Roster/RosterList';
@@ -25,6 +29,62 @@ import './Roster.scss';
 interface ActionMessage {
   type: 'success' | 'error';
   text: string;
+}
+
+/** What a ConfirmDialog is asking before it happens. */
+type Ask = { kind: 'upload'; file: File } | { kind: 'remove' | 'delete'; student: UiStudent };
+
+const FAILED: Record<Ask['kind'], string> = {
+  upload: 'Failed to upload roster',
+  remove: 'Failed to remove student',
+  delete: 'Failed to remove student from roster',
+};
+
+/** A browser won't read a file that was saved again after it was picked, so sending the same one again can't work. */
+async function canStillRead(file: File): Promise<boolean> {
+  try {
+    await file.slice(0, 1).arrayBuffer();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The question for each, with what its button says. */
+function askWords(ask: Ask) {
+  if (ask.kind === 'upload') {
+    return {
+      title: "Replace this class's roster?",
+      message: 'The new file replaces the current roster.',
+      confirmLabel: 'Upload',
+      busyLabel: 'Uploading…',
+    };
+  }
+  if (ask.kind === 'remove') {
+    return {
+      title: `Remove ${ask.student.name} from this class?`,
+      message: 'They leave their team, and their requests to join one are cancelled.',
+      confirmLabel: 'Remove',
+      busyLabel: 'Removing…',
+      destructive: true,
+    };
+  }
+  return {
+    title: `Delete ${ask.student.name} from the roster?`,
+    message: 'This cannot be undone.',
+    confirmLabel: 'Delete',
+    busyLabel: 'Deleting…',
+    destructive: true,
+  };
+}
+
+/** How long queued invitations can be taken back. */
+const UNSEND_SECONDS = 60;
+
+interface Asking {
+  ask: Ask;
+  /** Why it was refused. The question stays open with it. */
+  error: string | null;
 }
 
 interface UnsendJob {
@@ -70,6 +130,11 @@ const Roster: React.FC = () => {
   /** What the last upload left out, and the class it was for. Stays until dismissed or the next upload. */
   const [skipped, setSkipped] = useState<{ classId: string; rows: ApiSkippedRosterRow[] } | null>(null);
   const [unsendJob, setUnsendJob] = useState<UnsendJob | null>(null);
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const shownAsk = useHeld(asking);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  /** The question on screen was answered and done, so the row it was asked from may have gone. */
+  const askDone = useRef(false);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const unsendIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -129,6 +194,7 @@ const Roster: React.FC = () => {
     setSearch('');
     setFilter('all');
     setError(null);
+    setAsking(null);
     if (!unsendJob || actionMessage?.type === 'error') setActionMessage(null);
     if (!classId) setStudents([]);
   }
@@ -191,27 +257,56 @@ const Roster: React.FC = () => {
     [loading, students],
   );
 
-  const handleUploadRoster = async (file: File) => {
-    if (!selectedClass?.id) return;
-    if (
-      !window.confirm(
-        'Uploading a new roster will replace the current one for this class. Continue?',
-      )
-    ) {
-      return;
+  /** Does what was asked, reads the roster again, and gives the banner's words. A refusal is thrown. */
+  const carryOut = async (ask: Ask, changedClassId: string): Promise<string> => {
+    if (ask.kind === 'upload') {
+      const { inserted_count: added, skipped_rows: rows } = await api.uploadClassRoster(changedClassId, ask.file);
+      setSkipped({ classId: changedClassId, rows });
+      await reloadRoster(changedClassId);
+      return `Roster uploaded: ${added} ${added === 1 ? 'student' : 'students'}.`;
     }
+    const { student } = ask;
+    if (ask.kind === 'remove') {
+      await api.removeStudentFromClass(changedClassId, student.id);
+      await reloadRoster(changedClassId);
+      return `${student.name} removed from the class.`;
+    }
+    if (student.rosterEntryId) await api.deleteManualRosterEntry(changedClassId, student.rosterEntryId);
+    await reloadRoster(changedClassId);
+    return `${student.name} removed from the roster.`;
+  };
 
+  /** The dialog's Confirm. It closes when the change is on the page; a refusal stays in it. */
+  const handleConfirm = async () => {
+    if (!asking || !classId) return;
+    const { ask } = asking;
+    // The question may have been dropped meanwhile (another class was opened), and another one asked.
+    const whileAsked = (next: Asking | null) => setAsking((now) => (now?.ask === ask ? next : now));
+    whileAsked({ ask, error: null });
     setActionMessage(null);
-    setSkipped(null);
+    if (ask.kind === 'upload') setSkipped(null);
     try {
-      const { inserted_count: added, skipped_rows: rows } = await api.uploadClassRoster(selectedClass.id, file);
-      setSkipped({ classId: selectedClass.id, rows });
-      await reloadRoster(selectedClass.id);
-      showClassMessage(selectedClass.id, 'success', `Roster uploaded: ${added} ${added === 1 ? 'student' : 'students'}.`);
+      const done = await carryOut(ask, classId);
+      if (openClassId.current === classId) askDone.current = true;
+      whileAsked(null);
+      showClassMessage(classId, 'success', done);
     } catch (err) {
-      showClassMessage(selectedClass.id, 'error', err instanceof Error ? err.message : 'Failed to upload roster');
+      const reason = err instanceof Error ? err.message : FAILED[ask.kind];
+      const changed = ask.kind === 'upload' && !(await canStillRead(ask.file));
+      whileAsked({ ask, error: changed ? 'The file has changed since you chose it. Cancel, and choose it again.' : reason });
     }
   };
+
+  // The dialog has given focus back by now. When that was to a button in a row that has gone, focus is nowhere: it goes
+  // to the list's heading, or to the tab of the list that has none.
+  useEffect(() => {
+    if (asking || !askDone.current) return;
+    askDone.current = false;
+    const active = document.activeElement;
+    if (active && active !== document.body && !active.closest('[inert]')) return;
+    const place = tab === 'students' ? headingRef.current : document.getElementById(`${tabsId}-tab-${tab}`);
+    place?.focus({ preventScroll: true });
+  }, [asking, tab, tabsId]);
 
   const handleInviteAll = () => {
     if (!selectedClass?.id) return;
@@ -225,21 +320,20 @@ const Roster: React.FC = () => {
     setInviteModal({ initialEmails: [student.email] });
   };
 
-  const startUnsendCountdown = useCallback((jobId: string, classId: string) => {
+  const startUnsendCountdown = useCallback((jobId: string, jobClassId: string) => {
     clearUnsend();
-    setUnsendJob({ jobId, classId, secondsLeft: 60 });
+    let secondsLeft = UNSEND_SECONDS;
+    setUnsendJob({ jobId, classId: jobClassId, secondsLeft });
     unsendIntervalRef.current = setInterval(() => {
-      setUnsendJob((prev) => {
-        if (!prev) return null;
-        if (prev.secondsLeft <= 1) {
-          clearInterval(unsendIntervalRef.current!);
-          unsendIntervalRef.current = null;
-          void reloadRoster(prev.classId);
-          setActionMessage(null);
-          return null;
-        }
-        return { ...prev, secondsLeft: prev.secondsLeft - 1 };
-      });
+      secondsLeft -= 1;
+      if (secondsLeft > 0) {
+        setUnsendJob({ jobId, classId: jobClassId, secondsLeft });
+        return;
+      }
+      // Together, so the banner folds with its button in it.
+      clearUnsend();
+      setActionMessage(null);
+      void reloadRoster(jobClassId);
     }, 1000);
   }, [clearUnsend, reloadRoster]);
 
@@ -293,33 +387,9 @@ const Roster: React.FC = () => {
     }
   };
 
-  const handleRemove = async (student: UiStudent) => {
-    if (!selectedClass?.id) return;
-    if (!window.confirm(`Remove ${student.name} from this class?`)) return;
-
-    setActionMessage(null);
-    try {
-      await api.removeStudentFromClass(selectedClass.id, student.id);
-      await reloadRoster(selectedClass.id);
-      showClassMessage(selectedClass.id, 'success', `${student.name} removed from the class.`);
-    } catch (err) {
-      showClassMessage(selectedClass.id, 'error', err instanceof Error ? err.message : 'Failed to remove student');
-    }
-  };
-
-  const handleDeleteManual = async (student: UiStudent) => {
-    if (!selectedClass?.id || !student.rosterEntryId) return;
-    if (!window.confirm(`Delete ${student.name} from the roster? This cannot be undone.`)) return;
-
-    setActionMessage(null);
-    try {
-      await api.deleteManualRosterEntry(selectedClass.id, student.rosterEntryId);
-      await reloadRoster(selectedClass.id);
-      showClassMessage(selectedClass.id, 'success', `${student.name} removed from the roster.`);
-    } catch (err) {
-      showClassMessage(selectedClass.id, 'error', err instanceof Error ? err.message : 'Failed to remove student from roster');
-    }
-  };
+  const askFor = (ask: Ask) => setAsking({ ask, error: null });
+  const handleRemove = (student: UiStudent) => askFor({ kind: 'remove', student });
+  const handleDeleteManual = (student: UiStudent) => askFor({ kind: 'delete', student });
 
   const formatCountdown = (s: number) =>
     `${String(Math.floor(s / 60)).padStart(1, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -350,40 +420,37 @@ const Roster: React.FC = () => {
         {...(canManage && {
           notRegisteredCount: bulkInviteEmails.length,
           onInviteAll: handleInviteAll,
-          onRosterFileSelected: handleUploadRoster,
+          onRosterFileSelected: (file) => askFor({ kind: 'upload', file }),
           onShowTimeline: () => setTimelineOpen(true),
         })}
       />
-      {canManage && actionMessage && (
-        <div
-          className={`roster__action-message roster__action-message--${actionMessage.type}`}
-          role="alert"
-        >
-          <span>{actionMessage.text}</span>
-          {unsendJob && actionMessage.type === 'success' && (
-            <button
-              className="roster__unsend-btn"
-              onClick={handleUnsend}
-              type="button"
-            >
-              Unsend ({formatCountdown(unsendJob.secondsLeft)})
-            </button>
-          )}
-          <button
-            className="roster__action-message-dismiss"
-            onClick={() => {
+      {canManage && (
+        // Keyed by the class: another one opens with its own messages in place, and none of this one's on their way out.
+        <Fragment key={selectedClass.id}>
+          <Alert
+            open={actionMessage !== null}
+            tone={actionMessage?.type}
+            className="roster__banner roster__banner--message"
+            onDismiss={() => {
               setActionMessage(null);
               clearUnsend();
             }}
-            type="button"
-            aria-label="Dismiss"
           >
-            ×
-          </button>
-        </div>
-      )}
-      {canManage && skipped?.classId === selectedClass.id && (
-        <SkippedRosterRows rows={skipped.rows} onDismiss={() => setSkipped(null)} className="roster__skipped" />
+            <div className="roster__banner-row">
+              <span>{actionMessage?.text}</span>
+              {unsendJob && actionMessage?.type === 'success' && (
+                <Button variant="outline" size="sm" onClick={handleUnsend}>
+                  Unsend ({formatCountdown(unsendJob.secondsLeft)})
+                </Button>
+              )}
+            </div>
+          </Alert>
+          <SkippedRosterRows
+            rows={skipped?.classId === selectedClass.id ? skipped.rows : []}
+            onDismiss={() => setSkipped(null)}
+            className="roster__banner"
+          />
+        </Fragment>
       )}
       <div className="roster__layout">
         {/* Both lists stay mounted, so each keeps its page and its sort while the other is open. */}
@@ -397,6 +464,7 @@ const Roster: React.FC = () => {
               error={error}
               showActions={canManage}
               pageResetKey={pageResetKey}
+              headingRef={headingRef}
               {...(canManage && {
                 onInvite: handleInvite,
                 onRemove: handleRemove,
@@ -414,6 +482,7 @@ const Roster: React.FC = () => {
               group="tas"
               students={filteredTas}
               noTas={allTas.length === 0}
+              pageResetKey={search}
               classLabel={selectedClass.name}
               loading={loading}
               error={error}
@@ -435,6 +504,16 @@ const Roster: React.FC = () => {
 
       {canManage && (
         <>
+          {shownAsk && (
+            <ConfirmDialog
+              {...askWords(shownAsk.ask)}
+              open={asking !== null}
+              error={shownAsk.error}
+              onConfirm={handleConfirm}
+              onCancel={() => setAsking(null)}
+            />
+          )}
+
           <InviteModal
             isOpen={inviteModal !== null}
             onClose={() => setInviteModal(null)}

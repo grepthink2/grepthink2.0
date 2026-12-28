@@ -158,7 +158,7 @@ describe('Roster — the Students and TAs tabs', () => {
     await openTas();
 
     expect(screen.getByRole('heading', { name: 'No TAs yet' })).toBeInTheDocument();
-    expect(screen.getByText(/TA Management/)).toBeInTheDocument();
+    expect(screen.getAllByText(/TA Management/)[0]).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
@@ -287,21 +287,24 @@ describe('Roster — deleting a manually added row', () => {
   });
 
   it('deletes the row from the keyboard, after the confirm', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     const user = await openRoster();
 
     deleteMia().focus();
     await user.keyboard('{Enter}');
 
-    expect(confirm).toHaveBeenCalledWith('Delete Mia Chen from the roster? This cannot be undone.');
+    const question = screen.getByRole('alertdialog', { name: 'Delete Mia Chen from the roster?' });
+    // Cancel has focus first, so the Enter that asked cannot answer.
+    await waitFor(() => expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    await user.tab();
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(api.deleteManualRosterEntry).toHaveBeenCalledWith('c1', 'entry-1'));
   });
 
   it('deletes nothing when the confirm is declined', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     const user = await openRoster();
 
     await user.click(deleteMia());
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(api.deleteManualRosterEntry).not.toHaveBeenCalled();
   });
