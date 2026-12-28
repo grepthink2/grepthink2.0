@@ -50,16 +50,11 @@
     .tsrv-dd--open & { transform: rotate(180deg); }
   }
 
+  // The kit's surface, as wide as the trigger.
+  > .gt-popover-anchor { display: flex; }
+
   &__popover {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
     right: 0;
-    background: var(--gt-surface-raised);
-    border: 1px solid var(--gt-border);
-    border-radius: $border-radius-sm;
-    box-shadow: var(--gt-shadow-pop);
-    z-index: $z-index-dropdown;
     overflow: hidden;
   }
 

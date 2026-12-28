@@ -348,6 +348,11 @@ team" and TA Review both render `TsrViewer`, and `useTsrAddress` keeps the team 
 - **The check on close calls** (`useTextChecks`) is off until the server says `text_checks: true`. It is
   asked only about what is on screen, and only about close calls the words leave as own words. It can
   add "reworded" from 70% sure, and never changes a label the words gave. When it doesn't answer, the words decide and the page says nothing.
+- **What moves, once.** The TSRs arrive with the viewer's first answer, and with no other (a team, a view, a filter, a
+  retry). The first graph's lines draw when their card has arrived and they are on screen; anything pressed ends that,
+  and `onDrawn` says it is over when the browser does, at once with no lines. After a wait for the check, the lines
+  fade in together and do not draw. A TSR closed from its stuck header scrolls to its own top in the same frame, so the
+  header stays under the pointer while the body folds.
 
 ## Tests
 

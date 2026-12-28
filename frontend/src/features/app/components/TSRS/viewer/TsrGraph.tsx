@@ -3,6 +3,7 @@
  * section. What is picked, pointed at and open (a contact card, a tooltip) is kept here.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { settled, whenOnScreen } from '@/components/hooks/motion';
 import { SegmentedControl } from '@/components/SegmentedControl/SegmentedControl';
 import { useMeasuredWidth } from '@features/analytics/utils/useMeasuredWidth';
 import type { ProjectMember } from '@features/app/components/Project/projectMembers';
@@ -19,8 +20,6 @@ import './TsrGraph.scss';
 
 /** The section stands beside the graph from this width, in pixels, and under it below. */
 const BESIDE_WIDTH = 900;
-/** By now every line has drawn itself in: the longest wait, one line's time, and a little more. */
-const DRAWN_MS = 700;
 
 interface TsrGraphProps {
   part: TsrPart;
@@ -63,6 +62,11 @@ export function TsrGraph({
   const [drawnWith, setDrawnWith] = useState<Labels | null>(null);
   if (animate && !waiting && drawnWith === null) setDrawnWith(labels);
   const drawing = animate && (waiting || drawnWith === labels);
+  /** The drawing has begun: until then its lines are out of sight. */
+  const [begun, setBegun] = useState(false);
+  /** Lines that were away for the check's answers come back together, in a fade. */
+  const [waited, setWaited] = useState(waiting);
+  if (waiting && !waited) setWaited(true);
 
   const [selected, setSelected] = useState<Pick | null>(null);
   const [pointed, setPointed] = useState<Pick | null>(null);
@@ -81,11 +85,34 @@ export function TsrGraph({
   // So does a line that the filter hides.
   if (selected && !isPerson(selected) && !passes(selected.line)) setSelected(null);
 
+  // The lines wait until they are on screen, and until the card they are in has arrived.
   useEffect(() => {
     if (!animate || waiting) return undefined;
-    const timer = window.setTimeout(onDrawn, DRAWN_MS);
-    return () => window.clearTimeout(timer);
-  }, [animate, waiting, onDrawn]);
+    let current = true;
+    const lines = box.current!;
+    const cancel = whenOnScreen(lines, () => {
+      const card = lines.closest('.tsr-section');
+      void (card ? settled(card) : Promise.resolve()).then(() => {
+        if (current) setBegun(true);
+      });
+    });
+    return () => {
+      current = false;
+      cancel();
+    };
+  }, [animate, waiting]);
+  // They are drawn when the browser says the last one is: at once when there are none, or no motion.
+  useEffect(() => {
+    if (!animate || waiting || !begun) return undefined;
+    let current = true;
+    const marks = Array.from(box.current!.querySelectorAll('.tsr-line__ink, .tsr-line__ring'));
+    void Promise.all(marks.map(settled)).then(() => {
+      if (current) onDrawn();
+    });
+    return () => {
+      current = false;
+    };
+  }, [animate, waiting, begun, onDrawn]);
 
   const { putAway } = card;
   const holding = selected !== null || tip !== null;
@@ -194,7 +221,7 @@ export function TsrGraph({
   return (
     <div ref={root} className={`tsr-graph${whole < BESIDE_WIDTH ? ' tsr-graph--stacked' : ''}`}>
       <div>
-        <div className={`tsr-graph__columns${drawing ? ' tsr-graph__columns--drawing' : ''}`}>
+        <div className={`tsr-graph__columns${drawing ? ' tsr-graph__columns--drawing' : ''}${drawing && !begun ? ' tsr-graph__columns--held' : ''}`}>
           {column('from')}
           <div ref={box} className="tsr-graph__lines" style={{ minHeight: picture.height }}>
             {!waiting && (
@@ -208,21 +235,22 @@ export function TsrGraph({
                 tipId={tipId}
                 nameOf={(l) => lineName(l.entry, l.label, names)}
                 drawing={drawing}
+                fadeIn={waited && !drawing}
                 onPoint={point}
                 onFocusLine={point}
                 onPress={press}
               />
             )}
-            {tip && tipLine && (
-              <GraphTooltip
-                id={tipId}
-                line={tipLine}
-                title={entryTitle(tipLine.entry, names)}
-                relation={relationOf(tipLine.entry, part, labels, names)}
-                question={question}
-                place={tip.place}
-              />
-            )}
+            <GraphTooltip
+              id={tipId}
+              content={tip && tipLine ? {
+                line: tipLine,
+                title: entryTitle(tipLine.entry, names),
+                relation: relationOf(tipLine.entry, part, labels, names),
+                question,
+                place: tip.place,
+              } : null}
+            />
           </div>
           {column('about')}
         </div>

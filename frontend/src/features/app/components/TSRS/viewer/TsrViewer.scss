@@ -88,13 +88,14 @@
     }
   }
 
-  &__loading {
+  &__loading,
+  &__list {
     display: flex;
     flex-direction: column;
     gap: $spacing-md;
-
-    > * { display: block; }
   }
+
+  &__loading > * { display: block; }
 
   &__empty {
     font-size: $font-size-sm;

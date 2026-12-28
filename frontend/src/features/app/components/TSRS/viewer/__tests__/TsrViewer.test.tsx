@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiAssignment, ApiTsrOverview } from '@/lib/api';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApiAssignment, ApiTeamTsrs, ApiTsrOverview } from '@/lib/api';
+import { stubMotion } from '@/test/motion';
 import {
   askedFor, CLASS_ID, later, MEMBERS, overviewAnswer, serveClass, stubScrolling, teamAnswer, TEAMS, TSR3, TSR4,
 } from './support';
@@ -157,9 +158,20 @@ describe('all TSRs of a team', () => {
     expect(api.getTeamTsrs).not.toHaveBeenCalled();
   });
 
+});
+
+describe('its moves', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => motion.restore());
+  const drawing = () => document.querySelectorAll('.tsr-line__ink').length > 0;
+  const sectionOf = (title: string) => header(title).closest('section')!;
+  const body = (title: string) => sectionOf(title).querySelector('.gt-fold__content');
+
   it('draws the lines in on the first view only', async () => {
     const { user } = await show();
-    const drawing = () => document.querySelectorAll('.tsr-line__ink').length > 0;
     expect(drawing()).toBe(true);
     await user.click(raw());
     await user.click(screen.getByRole('radio', { name: 'Graph' }));
@@ -167,8 +179,85 @@ describe('all TSRs of a team', () => {
     await user.click(next());
     await settle();
     await user.click(header('TSR 3'));
+    await motion.finish();
     expect(graphs()).toHaveLength(1);
     expect(drawing()).toBe(false);
+  });
+
+  it('the TSRs arrive with the first answer, and with no other', async () => {
+    const { user } = await show();
+    expect(motion.played.map(({ el }) => el)).toEqual([sectionOf('TSR 4'), sectionOf('TSR 3')]);
+    await motion.finish();
+    await user.click(next());
+    await settle();
+    await user.click(chip(/^Shared text/));
+    await user.click(raw());
+    await user.click(menu('TSR'));
+    await user.click(screen.getByRole('option', { name: /^TSR 3/ }));
+    await settle();
+    expect(motion.played).toHaveLength(2);
+  });
+
+  it('nor when a retry brings the first ones', async () => {
+    const read = later<ApiTeamTsrs>();
+    api.getTeamTsrs.mockRejectedValueOnce(new Error('Down')).mockReturnValueOnce(read.promise);
+    const { user } = await show();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await act(async () => read.answer(teamAnswer('atlas')));
+    expect(header('TSR 4')).toBeInTheDocument();
+    expect(motion.played).toEqual([]);
+  });
+
+  it('a TSR folds shut with what it held, inert, and folds open again', async () => {
+    const { user } = await show();
+    await motion.finish();
+    await user.click(header('TSR 4'));
+    expect(isOpen('TSR 4')).toBe(false);
+    expect(body('TSR 4')).toHaveAttribute('inert');
+    expect(body('TSR 4')!.querySelectorAll('.tsr-line')).toHaveLength(25);
+    await motion.finish();
+    expect(body('TSR 4')).toBeNull();
+    await user.click(header('TSR 4'));
+    expect(sectionOf('TSR 4').querySelector('.gt-fold')).toHaveAttribute('data-folding');
+    expect(graphs()).toHaveLength(1);
+  });
+
+  it('the one open from the start does not fold', async () => {
+    await show();
+    expect(sectionOf('TSR 4').querySelector('.gt-fold')).not.toHaveAttribute('data-folding');
+  });
+
+  it('closed from a header stuck to the top, its top goes there at once; from one in its place, nothing scrolls', async () => {
+    const { user } = await show();
+    const section = sectionOf('TSR 4');
+    section.scrollIntoView = vi.fn();
+    section.style.scrollMarginTop = '80px';
+    const place = vi.spyOn(section, 'getBoundingClientRect');
+    place.mockReturnValue({ top: 200 } as DOMRect);
+    await user.click(header('TSR 4'));
+    await user.click(header('TSR 4'));
+    expect(section.scrollIntoView).not.toHaveBeenCalled();
+    place.mockReturnValue({ top: -300 } as DOMRect);
+    await user.click(header('TSR 4'));
+    expect(section.scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'start' });
+  });
+
+  it('the Member menu and its switch fade as they leave, with their last words', async () => {
+    const { user } = await show();
+    await user.click(raw());
+    await user.click(menu('Member'));
+    await user.click(screen.getByRole('option', { name: 'Eli Tanaka' }));
+    await motion.finish();
+    await user.click(next());
+    const leaving = () => Array.from(document.querySelectorAll('.tsrv-joining--leaving'));
+    expect(leaving().map((el) => el.textContent)).toEqual(['About EliFrom Eli']);
+    expect(leaving()[0]).toHaveAttribute('inert');
+    await motion.finish();
+    expect(leaving()).toEqual([]);
+    await user.click(screen.getByRole('radio', { name: 'Graph' }));
+    expect(leaving().map((el) => el.textContent)).toEqual(['MemberAll members']);
+    await motion.finish();
+    expect(screen.queryByRole('button', { name: /^Member: / })).not.toBeInTheDocument();
   });
 });
 

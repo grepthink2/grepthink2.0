@@ -2,10 +2,11 @@
  * The one TSR viewer staff have: a team, and all of its TSRs or one of them, as graphs or as the raw
  * responses. Modules and TA Review both show it; the address says which team and TSR (useTsrAddress).
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
+import { useStagger } from '@/components/hooks/useStagger';
 import { FilterChip } from '@/components/FilterChip/FilterChip';
 import { FilterChipGroup } from '@/components/FilterChip/FilterChipGroup';
 import { IconButton } from '@/components/IconButton/IconButton';
@@ -15,6 +16,7 @@ import type { ApiAssignment } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { toProjectMember } from '@features/app/components/Project/projectMembers';
 import { HowShared } from './HowShared';
+import { Joining } from './Joining';
 import {
   byNewestDeadline, countOf, makePart, QUESTIONS, sharedCount, type Kind, type Question, type Side, type TsrPart, type TsrPerson,
 } from './model';
@@ -173,6 +175,14 @@ export function TsrViewer({
     const part = parts[tsrId] ?? (overviewDone ? makePart(shownTeam, tsrId, [], [], null) : undefined);
     return tsr && part ? [{ tsr, part }] : [];
   }, [data, shownTeam, tsrId, tsrs, overviewDone]);
+
+  // The first answer arrives; another team's, or one a retry brought, is there at once.
+  const list = useRef<HTMLDivElement>(null);
+  const firstRead = tsrId ? overview : ownRead;
+  const reading = !teamsError && sections.length === 0 && firstRead?.status !== 'done' && firstRead?.status !== 'failed';
+  const [answered, setAnswered] = useState(false);
+  if (!reading && !answered) setAnswered(true);
+  useStagger(list, answered);
 
   const newest = (sections.find((s) => s.part.entries.length > 0) ?? sections[0])?.tsr.id;
   if (opened === null && !tsrId && newest !== undefined && ownRead?.status === 'done') setOpened([newest]);
@@ -398,21 +408,19 @@ export function TsrViewer({
           />
         </div>
 
-        {mode === 'raw' && (
-          <div className="tsr-viewer__control">
-            <span className="tsr-viewer__label">Member</span>
-            <SearchDropdown
-              label="Member"
-              options={[{ id: '', name: 'All members' }, ...people]}
-              value={member?.id ?? ''}
-              disabled={people.length === 0}
-              onChange={(id) => {
-                setMemberId(id);
-                if (id && !tsrId) openAll();
-              }}
-            />
-          </div>
-        )}
+        <Joining shown={mode === 'raw'} className="tsr-viewer__control">
+          <span className="tsr-viewer__label">Member</span>
+          <SearchDropdown
+            label="Member"
+            options={[{ id: '', name: 'All members' }, ...people]}
+            value={member?.id ?? ''}
+            disabled={people.length === 0}
+            onChange={(id) => {
+              setMemberId(id);
+              if (id && !tsrId) openAll();
+            }}
+          />
+        </Joining>
       </div>
 
       <div className="tsr-viewer__title">
@@ -420,18 +428,20 @@ export function TsrViewer({
           {member ? (side === 'about' ? `What teammates said about ${member.name}` : `What ${member.name} said about teammates`)
             : (team?.name ?? (!teamsError && <Skeleton width={180} height={20} />))}
         </h2>
-        {member && (
-          <SegmentedControl
-            ariaLabel="Answers"
-            size="sm"
-            value={side}
-            onChange={setSide}
-            options={[
-              { value: 'about', label: `About ${firstName(member.name)}` },
-              { value: 'from', label: `From ${firstName(member.name)}` },
-            ]}
-          />
-        )}
+        <Joining shown={member !== undefined}>
+          {member && (
+            <SegmentedControl
+              ariaLabel="Answers"
+              size="sm"
+              value={side}
+              onChange={setSide}
+              options={[
+                { value: 'about', label: `About ${firstName(member.name)}` },
+                { value: 'from', label: `From ${firstName(member.name)}` },
+              ]}
+            />
+          )}
+        </Joining>
         {!tsrId && sections.length > 0 && (
           <Button
             size="sm"
@@ -477,23 +487,27 @@ export function TsrViewer({
       </div>
 
       {status()}
-      {sections.map((shown) => {
-        const { tsr, part } = shown;
-        const open = isOpen(tsr.id);
-        return (
-          <TsrSection
-            key={tsr.id}
-            tsr={tsr}
-            part={part}
-            unopened={isUnopened(tsr.id)}
-            open={open}
-            onToggle={tsrId ? undefined : () => toggle(tsr.id)}
-          >
-            {open && sectionTop?.(tsr, replaceTsr)}
-            {open && body(shown)}
-          </TsrSection>
-        );
-      })}
+      {sections.length > 0 && (
+        <div ref={list} className="tsr-viewer__list">
+          {sections.map((shown) => {
+            const { tsr, part } = shown;
+            const open = isOpen(tsr.id);
+            return (
+              <TsrSection
+                key={tsr.id}
+                tsr={tsr}
+                part={part}
+                unopened={isUnopened(tsr.id)}
+                open={open}
+                onToggle={tsrId ? undefined : () => toggle(tsr.id)}
+              >
+                {open && sectionTop?.(tsr, replaceTsr)}
+                {open && body(shown)}
+              </TsrSection>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

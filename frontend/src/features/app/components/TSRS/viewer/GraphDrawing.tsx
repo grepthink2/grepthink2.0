@@ -1,10 +1,10 @@
-import { useId, useRef, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import { useId, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { nearestLine, type GraphLine, type GraphPicture } from './geometry';
 
 interface GraphDrawingProps {
   picture: GraphPicture;
   width: number;
-  /** Whether a line passes the filter; the others are gone, not faded. */
+  /** Whether a line passes the filter; the others fade out and can't be held. */
   isShown: (line: GraphLine) => boolean;
   /** The lines that light up; null when nothing is picked or pointed at, and all do. */
   lit: ReadonlySet<string> | null;
@@ -16,6 +16,8 @@ interface GraphDrawingProps {
   nameOf: (line: GraphLine) => string;
   /** The lines draw themselves in. */
   drawing: boolean;
+  /** All the lines fade in together. Read when the drawing mounts. */
+  fadeIn: boolean;
   /** A mouse is at a line (or at none), at this point in the window. */
   onPoint: (line: GraphLine | null, x: number, y: number) => void;
   /** Keyboard focus is on a line, whose middle is at this point; null when it leaves. */
@@ -31,9 +33,10 @@ const DASHES = '9 6';
  * lines are as easy to hold as thick ones; over each line lies an unseen one that is its button.
  */
 export function GraphDrawing({
-  picture, width, isShown, lit, first, tipLine, tipId, nameOf, drawing, onPoint, onFocusLine, onPress,
+  picture, width, isShown, lit, first, tipLine, tipId, nameOf, drawing, fadeIn, onPoint, onFocusLine, onPress,
 }: GraphDrawingProps) {
   const maskId = useId();
+  const [fades] = useState(fadeIn);
   /** The kind of pointer pressed last: a click event doesn't say it in every browser. */
   const pointer = useRef('mouse');
   /** The line a mouse is at, null for none; undefined while it is not over the drawing. */
@@ -56,7 +59,7 @@ export function GraphDrawing({
       height={picture.height}
       role="group"
       aria-label="Who gave feedback to whom"
-      className={`tsr-graph__drawing${tipLine ? ' tsr-graph__drawing--near' : ''}`}
+      className={`tsr-graph__drawing${tipLine ? ' tsr-graph__drawing--near' : ''}${fades ? ' tsr-graph__drawing--fades' : ''}`}
       onPointerDown={(e) => { pointer.current = e.pointerType; }}
       onPointerMove={(e: PointerEvent<SVGSVGElement>) => {
         if (e.pointerType === 'touch') return;

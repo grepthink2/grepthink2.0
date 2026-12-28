@@ -1,0 +1,4 @@
+@use '@styles/index.scss' as *;
+
+.tsrv-joining { @include gt-fade; }
+.tsrv-joining--leaving { @include gt-fade-leave; }
