@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiInstitution } from '@/lib/api';
@@ -97,7 +97,8 @@ describe('Settings — school email', () => {
     const user = await saveRosterEmail('ann@ucsc.edu');
     await screen.findByText(/enter the 6-digit code/i);
 
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    const dialog = screen.getByRole('dialog', { name: 'Verify school email' });
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
 
     expect(
       await screen.findByText('Your school email was not changed because it was not verified.'),

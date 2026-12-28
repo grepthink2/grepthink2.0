@@ -1,6 +1,5 @@
-import React, { Suspense, lazy, useState, useEffect, useRef, useCallback } from 'react';
-import { createPortal } from 'react-dom';
-import { X, Camera, UserPen, Mail, CalendarDays, CheckCircle, AlertCircle, Plug, Settings as SettingsIcon } from 'lucide-react';
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
+import { Camera, UserPen, Mail, CalendarDays, AlertCircle, Plug, Settings as SettingsIcon } from 'lucide-react';
 import { LinkedinIcon as Linkedin, GithubIcon as Github } from '@/components/icons/BrandIcons';
 import { useAuth } from '@/lib/auth';
 import { useClass } from '@/lib/classContext';
@@ -12,6 +11,10 @@ import { supabase } from '@/lib/supabaseClient';
 import { apiRequest, api, type ApiProfile } from '@/lib/api';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
+import { Fold } from '@/components/Fold/Fold';
+import { Modal } from '@/components/Modal/Modal';
+import { DrawnCheck, SwapLabel } from '@/components/SwapLabel/SwapLabel';
+import { GapFold } from '@features/app/components/Classes/GapFold';
 import EduVerifyModal from '@features/app/components/Settings/EduVerifyModal';
 import ChangeEmailModal from '@features/app/components/Settings/ChangeEmailModal';
 import EmailPreferences from '@features/app/components/Settings/EmailPreferences';
@@ -30,8 +33,18 @@ interface SettingsProps {
   initialSection?: SettingsSection;
 }
 
-/** The open Settings modal: mounted each time Settings opens (see `Settings` below). */
-const SettingsModal: React.FC<{ onClose: () => void; initialSection: SettingsSection }> = ({ onClose, initialSection }) => {
+const SECTIONS = [
+  { id: 'profile', label: 'Profile', Icon: UserPen },
+  { id: 'general', label: 'General', Icon: SettingsIcon },
+  { id: 'email', label: 'Email', Icon: Mail },
+  { id: 'calendar', label: 'Calendar', Icon: CalendarDays },
+  { id: 'apps', label: 'Connected apps', Icon: Plug },
+] as const satisfies readonly { id: SettingsSection; label: string; Icon: unknown }[];
+
+const SAVE = 'Save Changes';
+
+/** What the Settings dialog holds: new each time Settings opens (see `Settings` below). */
+const SettingsContent: React.FC<{ open: boolean; initialSection: SettingsSection }> = ({ open, initialSection }) => {
   const { user, canCreateClasses } = useAuth();
   const { classes } = useClass();
   // undefined while loading, null when it could not load: either way not known yet.
@@ -101,37 +114,24 @@ const SettingsModal: React.FC<{ onClose: () => void; initialSection: SettingsSec
     setLoadAttempt((n) => n + 1);
   };
 
+  // The picked photo stays on show until another takes its place, or Settings has left the page.
   useEffect(() => {
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = ''; };
-  }, []);
-
-  const handleClose = useCallback(() => {
-    if (avatarPreview) URL.revokeObjectURL(avatarPreview);
-    setAvatarPreview(null);
-    setPendingFile(null);
-    setSaveStatus('idle');
-    onClose();
-  }, [onClose, avatarPreview]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') handleClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [handleClose]);
+    if (!avatarPreview) return undefined;
+    return () => URL.revokeObjectURL(avatarPreview);
+  }, [avatarPreview]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (avatarPreview) URL.revokeObjectURL(avatarPreview);
     setPendingFile(file);
+    setSaveStatus('idle');
     setAvatarPreview(URL.createObjectURL(file));
     e.target.value = '';
   };
 
   const handleRemoveAvatar = () => {
-    if (avatarPreview) URL.revokeObjectURL(avatarPreview);
     setPendingFile(null);
+    setSaveStatus('idle');
     setAvatarPreview(null);
     setAvatarUrl(null);
   };
@@ -155,7 +155,6 @@ const SettingsModal: React.FC<{ onClose: () => void; initialSection: SettingsSec
         const { data: urlData } = supabase.storage.from('profile').getPublicUrl(path);
         resolvedAvatarUrl = urlData.publicUrl;
         setAvatarUrl(resolvedAvatarUrl);
-        if (avatarPreview) URL.revokeObjectURL(avatarPreview);
         setAvatarPreview(null);
         setPendingFile(null);
       }
@@ -243,341 +242,294 @@ const SettingsModal: React.FC<{ onClose: () => void; initialSection: SettingsSec
 
   const displayAvatar = avatarPreview ?? avatarUrl;
 
-  return createPortal(
+  return (
     <>
-    <div className="settings-modal__overlay" onClick={handleClose}>
-      <div
-        className="settings-modal"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Settings"
-      >
-        {/* X — floats over the top-right corner of the entire modal */}
-        <button
-          type="button"
-          className="settings-modal__close"
-          onClick={handleClose}
-          aria-label="Close settings"
-        >
-          <X size={18} />
-        </button>
+      <nav className="settings-modal__nav">
+        <h2 className="settings-modal__nav-title">Settings</h2>
+        <ul className="settings-modal__nav-list">
+          {SECTIONS.map(({ id, label, Icon }) => (
+            <li key={id}>
+              <button
+                type="button"
+                className={`settings-modal__nav-item${activeSection === id ? ' settings-modal__nav-item--active' : ''}`}
+                aria-current={activeSection === id ? 'true' : undefined}
+                // Where the dialog opens: not in a field, which would bring up a phone's keyboard.
+                data-autofocus={activeSection === id || undefined}
+                onClick={() => setActiveSection(id)}
+              >
+                <Icon size={16} />
+                {label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
-        {/* Left nav */}
-        <nav className="settings-modal__nav">
-          <h2 className="settings-modal__nav-title">Settings</h2>
-          <ul className="settings-modal__nav-list">
-            <li>
-              <button
-                type="button"
-                className={`settings-modal__nav-item${activeSection === 'profile' ? ' settings-modal__nav-item--active' : ''}`}
-                aria-current={activeSection === 'profile' ? 'true' : undefined}
-                onClick={() => setActiveSection('profile')}
-              >
-                <UserPen size={16} />
-                Profile
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className={`settings-modal__nav-item${activeSection === 'general' ? ' settings-modal__nav-item--active' : ''}`}
-                aria-current={activeSection === 'general' ? 'true' : undefined}
-                onClick={() => setActiveSection('general')}
-              >
-                <SettingsIcon size={16} />
-                General
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className={`settings-modal__nav-item${activeSection === 'email' ? ' settings-modal__nav-item--active' : ''}`}
-                aria-current={activeSection === 'email' ? 'true' : undefined}
-                onClick={() => setActiveSection('email')}
-              >
-                <Mail size={16} />
-                Email
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className={`settings-modal__nav-item${activeSection === 'calendar' ? ' settings-modal__nav-item--active' : ''}`}
-                aria-current={activeSection === 'calendar' ? 'true' : undefined}
-                onClick={() => setActiveSection('calendar')}
-              >
-                <CalendarDays size={16} />
-                Calendar
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className={`settings-modal__nav-item${activeSection === 'apps' ? ' settings-modal__nav-item--active' : ''}`}
-                aria-current={activeSection === 'apps' ? 'true' : undefined}
-                onClick={() => setActiveSection('apps')}
-              >
-                <Plug size={16} />
-                Connected apps
-              </button>
-            </li>
-          </ul>
-        </nav>
+      {/* Right body */}
+      <div className="settings-modal__body">
+        {activeSection === 'profile' && (
+          <>
+            <div className="settings-modal__section">
+              <h3 className="settings-modal__section-title">Profile</h3>
 
-        {/* Right body */}
-        <div className="settings-modal__body">
-          {activeSection === 'profile' && (
-            <>
-              <div className="settings-modal__section">
-                <h3 className="settings-modal__section-title">Profile</h3>
+              <GapFold open={profileLoad === 'error'}>
+                <Alert
+                  tone="error"
+                  title="Couldn't load your profile"
+                  actions={
+                    <Button size="sm" variant="outline" onClick={retryProfileLoad}>
+                      Try again
+                    </Button>
+                  }
+                >
+                  Saving is off until it loads, so nothing you saved before is overwritten.
+                </Alert>
+              </GapFold>
 
-                {profileLoad === 'error' && (
-                  <Alert
-                    tone="error"
-                    title="Couldn't load your profile"
-                    actions={
-                      <Button size="sm" variant="outline" onClick={retryProfileLoad}>
-                        Try again
-                      </Button>
-                    }
+              {/* Avatar */}
+              <div className="settings-modal__avatar-row">
+                <div className="settings-modal__avatar">
+                  {displayAvatar ? (
+                    <img src={displayAvatar} alt="Profile avatar" className="settings-modal__avatar-img" />
+                  ) : (
+                    <Camera size={26} className="settings-modal__avatar-icon" />
+                  )}
+                </div>
+                <div className="settings-modal__avatar-actions">
+                  <button
+                    type="button"
+                    className="settings-modal__avatar-change"
+                    onClick={() => fileInputRef.current?.click()}
                   >
-                    Saving is off until it loads, so nothing you saved before is overwritten.
-                  </Alert>
-                )}
+                    Change Avatar
+                  </button>
+                  <button
+                    type="button"
+                    className="settings-modal__avatar-remove"
+                    onClick={handleRemoveAvatar}
+                  >
+                    Remove Avatar
+                  </button>
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="settings-modal__file-input"
+                  onChange={handleFileChange}
+                />
+              </div>
 
-                {/* Avatar */}
-                <div className="settings-modal__avatar-row">
-                  <div className="settings-modal__avatar">
-                    {displayAvatar ? (
-                      <img src={displayAvatar} alt="Profile avatar" className="settings-modal__avatar-img" />
-                    ) : (
-                      <Camera size={26} className="settings-modal__avatar-icon" />
-                    )}
-                  </div>
-                  <div className="settings-modal__avatar-actions">
-                    <button
-                      type="button"
-                      className="settings-modal__avatar-change"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      Change Avatar
-                    </button>
-                    <button
-                      type="button"
-                      className="settings-modal__avatar-remove"
-                      onClick={handleRemoveAvatar}
-                    >
-                      Remove Avatar
-                    </button>
-                  </div>
+              {/* Name */}
+              <div className="settings-modal__row">
+                <div className="settings-modal__field">
+                  <label className="settings-modal__label" htmlFor="sm-first-name">First Name</label>
                   <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="settings-modal__file-input"
-                    onChange={handleFileChange}
+                    id="sm-first-name"
+                    type="text"
+                    className="settings-modal__input"
+                    value={firstName}
+                    onChange={(e) => { setFirstName(e.target.value); setSaveStatus('idle'); }}
+                    placeholder="First name"
                   />
                 </div>
-
-                {/* Name */}
-                <div className="settings-modal__row">
-                  <div className="settings-modal__field">
-                    <label className="settings-modal__label" htmlFor="sm-first-name">First Name</label>
-                    <input
-                      id="sm-first-name"
-                      type="text"
-                      className="settings-modal__input"
-                      value={firstName}
-                      onChange={(e) => { setFirstName(e.target.value); setSaveStatus('idle'); }}
-                      placeholder="First name"
-                    />
-                  </div>
-                  <div className="settings-modal__field">
-                    <label className="settings-modal__label" htmlFor="sm-last-name">Last Name</label>
-                    <input
-                      id="sm-last-name"
-                      type="text"
-                      className="settings-modal__input"
-                      value={lastName}
-                      onChange={(e) => { setLastName(e.target.value); setSaveStatus('idle'); }}
-                      placeholder="Last name"
-                    />
-                  </div>
-                </div>
-
-                {/* Email: the login address lives in Supabase Auth, so it is changed through it */}
                 <div className="settings-modal__field">
-                  <label className="settings-modal__label" htmlFor="sm-email">Email Address</label>
-                  <div className="settings-modal__inline">
+                  <label className="settings-modal__label" htmlFor="sm-last-name">Last Name</label>
+                  <input
+                    id="sm-last-name"
+                    type="text"
+                    className="settings-modal__input"
+                    value={lastName}
+                    onChange={(e) => { setLastName(e.target.value); setSaveStatus('idle'); }}
+                    placeholder="Last name"
+                  />
+                </div>
+              </div>
+
+              {/* Email: the login address lives in Supabase Auth, so it is changed through it */}
+              <div className="settings-modal__field">
+                <label className="settings-modal__label" htmlFor="sm-email">Email Address</label>
+                <div className="settings-modal__inline">
+                  <input
+                    id="sm-email"
+                    type="email"
+                    className="settings-modal__input settings-modal__input--readonly"
+                    value={user?.email ?? ''}
+                    readOnly
+                  />
+                  <button
+                    type="button"
+                    className="settings-modal__change"
+                    onClick={() => setChangingEmail(true)}
+                  >
+                    Change
+                  </button>
+                </div>
+              </div>
+
+              {/* Roster school email — students and TAs */}
+              {showStudentFields && (
+                primaryIsSchool ? (
+                  <div className="settings-modal__field">
+                    <label className="settings-modal__label" htmlFor="sm-school-email">School email</label>
                     <input
-                      id="sm-email"
+                      id="sm-school-email"
                       type="email"
                       className="settings-modal__input settings-modal__input--readonly"
                       value={user?.email ?? ''}
                       readOnly
                     />
-                    <button
-                      type="button"
-                      className="settings-modal__change"
-                      onClick={() => setChangingEmail(true)}
-                    >
-                      Change
-                    </button>
                   </div>
-                </div>
+                ) : (
+                  <div className="settings-modal__field">
+                    <label className="settings-modal__label" htmlFor="sm-edu-email">
+                      School email (roster email)
+                    </label>
+                    <input
+                      id="sm-edu-email"
+                      type="email"
+                      className="settings-modal__input"
+                      value={eduEmail}
+                      onChange={(e) => { setEduEmail(e.target.value); setSaveStatus('idle'); }}
+                      placeholder="you@university.edu"
+                    />
+                  </div>
+                )
+              )}
 
-                {/* Roster school email — students and TAs */}
-                {showStudentFields && (
-                  primaryIsSchool ? (
-                    <div className="settings-modal__field">
-                      <label className="settings-modal__label" htmlFor="sm-school-email">School email</label>
+              {/* Portfolio — students only, no subtitle */}
+              {showStudentFields && (
+                <>
+                  <div className="settings-modal__field">
+                    <label className="settings-modal__label" htmlFor="sm-linkedin">LinkedIn Username</label>
+                    <div className="settings-modal__input-group">
+                      <span className="settings-modal__prefix">
+                        <Linkedin size={13} />
+                        linkedin.com/in/
+                      </span>
                       <input
-                        id="sm-school-email"
-                        type="email"
-                        className="settings-modal__input settings-modal__input--readonly"
-                        value={user?.email ?? ''}
-                        readOnly
+                        id="sm-linkedin"
+                        type="text"
+                        className="settings-modal__input settings-modal__input--grouped"
+                        value={linkedIn}
+                        onChange={(e) => { setLinkedIn(e.target.value); setSaveStatus('idle'); }}
+                        placeholder="your-username"
                       />
                     </div>
-                  ) : (
-                    <div className="settings-modal__field">
-                      <label className="settings-modal__label" htmlFor="sm-edu-email">
-                        School email (roster email)
-                      </label>
+                  </div>
+
+                  <div className="settings-modal__field">
+                    <label className="settings-modal__label" htmlFor="sm-github">GitHub Username</label>
+                    <div className="settings-modal__input-group">
+                      <span className="settings-modal__prefix">
+                        <Github size={13} />
+                        github.com/
+                      </span>
                       <input
-                        id="sm-edu-email"
-                        type="email"
-                        className="settings-modal__input"
-                        value={eduEmail}
-                        onChange={(e) => { setEduEmail(e.target.value); setSaveStatus('idle'); }}
-                        placeholder="you@university.edu"
+                        id="sm-github"
+                        type="text"
+                        className="settings-modal__input settings-modal__input--grouped"
+                        value={github}
+                        onChange={(e) => { setGithub(e.target.value); setSaveStatus('idle'); }}
+                        placeholder="your-username"
                       />
                     </div>
-                  )
-                )}
-
-                {/* Portfolio — students only, no subtitle */}
-                {showStudentFields && (
-                  <>
-                    <div className="settings-modal__field">
-                      <label className="settings-modal__label" htmlFor="sm-linkedin">LinkedIn Username</label>
-                      <div className="settings-modal__input-group">
-                        <span className="settings-modal__prefix">
-                          <Linkedin size={13} />
-                          linkedin.com/in/
-                        </span>
-                        <input
-                          id="sm-linkedin"
-                          type="text"
-                          className="settings-modal__input settings-modal__input--grouped"
-                          value={linkedIn}
-                          onChange={(e) => { setLinkedIn(e.target.value); setSaveStatus('idle'); }}
-                          placeholder="your-username"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="settings-modal__field">
-                      <label className="settings-modal__label" htmlFor="sm-github">GitHub Username</label>
-                      <div className="settings-modal__input-group">
-                        <span className="settings-modal__prefix">
-                          <Github size={13} />
-                          github.com/
-                        </span>
-                        <input
-                          id="sm-github"
-                          type="text"
-                          className="settings-modal__input settings-modal__input--grouped"
-                          value={github}
-                          onChange={(e) => { setGithub(e.target.value); setSaveStatus('idle'); }}
-                          placeholder="your-username"
-                        />
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* Sticky footer */}
-              <div className="settings-modal__footer">
-                {saveStatus === 'error' && (
-                  <span className="settings-modal__feedback settings-modal__feedback--error">
-                    <AlertCircle size={15} />
-                    {errorMessage}
-                  </span>
-                )}
-                {saveStatus === 'success' && (
-                  <span className="settings-modal__feedback settings-modal__feedback--success">
-                    <CheckCircle size={15} />
-                    Changes saved.
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className="settings-modal__save"
-                  onClick={handleSave}
-                  disabled={saving || profileLoad !== 'loaded'}
-                >
-                  {saving ? 'Saving…' : 'Save Changes'}
-                </button>
-              </div>
-            </>
-          )}
-          {activeSection === 'general' && (
-            <div className="settings-modal__section">
-              <GeneralPreferences />
+                  </div>
+                </>
+              )}
             </div>
-          )}
-          {activeSection === 'email' && (
-            <div className="settings-modal__section">
-              <EmailPreferences />
-            </div>
-          )}
-          {activeSection === 'calendar' && (
-            <div className="settings-modal__section">
-              <Suspense
-                fallback={
-                  <p className="settings-modal__pref-status" role="status">
-                    Loading…
-                  </p>
-                }
+
+            {/* Sticky footer */}
+            <div className="settings-modal__footer">
+              <Fold open={saveStatus === 'error'}>
+                <p className="settings-modal__feedback" role="alert">
+                  <AlertCircle size={15} />
+                  {errorMessage}
+                </p>
+              </Fold>
+              <Button
+                onClick={handleSave}
+                disabled={profileLoad !== 'loaded'}
+                loading={saving}
+                loadingLabel="Saving…"
               >
-                <CalendarFeed />
-              </Suspense>
+                <SwapLabel
+                  name={saveStatus === 'success' ? 'saved' : 'save'}
+                  widest={[SAVE, <React.Fragment key="saved"><DrawnCheck still />Changes saved</React.Fragment>]}
+                >
+                  {saveStatus === 'success' ? <><DrawnCheck />Changes saved</> : SAVE}
+                </SwapLabel>
+              </Button>
+              <span className="gt-visually-hidden" role="status">
+                {saveStatus === 'success' && 'Changes saved.'}
+              </span>
             </div>
-          )}
-          {activeSection === 'apps' && (
-            <div className="settings-modal__section">
-              <ConnectedApps />
-            </div>
-          )}
-        </div>
+          </>
+        )}
+        {activeSection === 'general' && (
+          <div className="settings-modal__section">
+            <GeneralPreferences />
+          </div>
+        )}
+        {activeSection === 'email' && (
+          <div className="settings-modal__section">
+            <EmailPreferences />
+          </div>
+        )}
+        {activeSection === 'calendar' && (
+          <div className="settings-modal__section">
+            <Suspense
+              fallback={
+                <p className="settings-modal__pref-status" role="status">
+                  Loading…
+                </p>
+              }
+            >
+              <CalendarFeed />
+            </Suspense>
+          </div>
+        )}
+        {activeSection === 'apps' && (
+          <div className="settings-modal__section">
+            <ConnectedApps />
+          </div>
+        )}
       </div>
-    </div>
-    <ChangeEmailModal
-      isOpen={changingEmail}
-      currentEmail={user?.email ?? ''}
-      onClose={() => setChangingEmail(false)}
-    />
-    <EduVerifyModal
-      isOpen={verifyingEduEmail !== null}
-      eduEmail={verifyingEduEmail ?? ''}
-      codeWasLogged={codeWasLogged}
-      onVerified={handleEduVerified}
-      onClose={handleEduVerifyClosed}
-    />
-    </>,
-    document.body,
+
+      <ChangeEmailModal
+        isOpen={open && changingEmail}
+        currentEmail={user?.email ?? ''}
+        onClose={() => setChangingEmail(false)}
+      />
+      <EduVerifyModal
+        isOpen={open && verifyingEduEmail !== null}
+        eduEmail={verifyingEduEmail ?? ''}
+        codeWasLogged={codeWasLogged}
+        onVerified={handleEduVerified}
+        onClose={handleEduVerifyClosed}
+      />
+    </>
   );
 };
 
 /**
- * Settings is always mounted (AppView), but its modal only while open, so each opening starts
- * from the saved profile and reads the schools list again: a list that could not load at one
- * opening is asked for again at the next (a list that loaded is kept for the page load).
+ * Settings is always mounted (AppView), and what it holds only from when it opens until it has left. Each
+ * opening is a new one, also while the last is still leaving: it starts from the saved profile and reads the
+ * schools list again, so a list that could not load at one opening is asked for again at the next (a list that
+ * loaded is kept for the page load).
  */
-const Settings: React.FC<SettingsProps> = ({ isOpen, onClose, initialSection = 'profile' }) =>
-  isOpen ? <SettingsModal onClose={onClose} initialSection={initialSection} /> : null;
+const Settings: React.FC<SettingsProps> = ({ isOpen, onClose, initialSection = 'profile' }) => {
+  const [opening, setOpening] = useState(0);
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) setOpening(opening + 1);
+  }
+  return (
+    <Modal open={isOpen} onClose={onClose} ariaLabel="Settings" width={860} className="settings-modal">
+      <SettingsContent key={opening} open={isOpen} initialSection={initialSection} />
+    </Modal>
+  );
+};
 
 export default Settings;
