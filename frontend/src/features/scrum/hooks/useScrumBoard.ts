@@ -64,8 +64,10 @@ export function useScrumBoard(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<BoardNotice | null>(null);
+  /** The sprint just picked, until its board is on screen (or could not be loaded). */
+  const [pendingSprint, setPendingSprint] = useState<string | null>(null);
 
-  // A different project starts from a blank board with the spinner up. Reset
+  // A different project starts from a blank board, loading. Reset
   // during render (react.dev, "adjusting state when a prop changes") rather than
   // in the load effect, so that effect never sets state synchronously.
   const [boardFor, setBoardFor] = useState(projectId);
@@ -73,6 +75,7 @@ export function useScrumBoard(
     setBoardFor(projectId);
     setBoard(null);
     setError(null);
+    setPendingSprint(null);
     setLoading(true);
   }
 
@@ -108,9 +111,14 @@ export function useScrumBoard(
    * state: `load` reads it, and a `load` that changed with it would rerun the mount effect below.
    */
   const unitRef = useRef<ApiScrumBurnupUnit | null>(null);
+  /** The unit asked for when the board on screen was loaded: what a failed switch goes back to. */
+  const shownUnit = useRef<ApiScrumBurnupUnit | null>(null);
 
-  /** Fetch the board. It never raises the spinner itself: the initial state,
-   *  `selectSprint` and `setBurnupUnit` do, so the mount effect below sets no state synchronously. */
+  /**
+   * Fetch the board. It never sets `loading` itself: the initial state, `selectSprint` and
+   * `setBurnupUnit` do, so the mount effect below sets no state synchronously. A load that fails
+   * while a board is on screen leaves that board there, as it was, and says so in a notice.
+   */
   const load = useCallback(
     (sprintId: string | null): Promise<void> => {
       if (!projectId) return Promise.resolve();
@@ -133,19 +141,32 @@ export function useScrumBoard(
         })
         .then((next) => {
           if (seq < committedSeq.current) return; // a newer load already won
+          // Another sprint or unit was asked for since: this one would flash by on the way to it.
+          if (seq !== requestSeq.current && (sprintId !== requestedSprint.current || unit !== unitRef.current)) return;
           committedSeq.current = seq;
           sprintRef.current = next.sprint_id;
+          if (seq === requestSeq.current) shownUnit.current = unitRef.current;
           setBoard(next);
           setError(null);
         })
         .catch((err: unknown) => {
           if (seq < committedSeq.current) return;
-          setError(err instanceof Error ? err.message : 'Failed to load the board');
+          if (seq !== requestSeq.current) return; // a newer load is on its way, and speaks for itself
+          const reason = err instanceof Error ? err.message : 'Failed to load the board';
+          if (!boardRef.current) {
+            setError(reason);
+            return;
+          }
+          requestedSprint.current = sprintRef.current;
+          unitRef.current = shownUnit.current;
+          setNotice({ kind: 'error', message: `Couldn’t load the board: ${reason}` });
         })
         .finally(() => {
           // The newest request ends loading. Background refreshes used to skip this,
-          // so one that overtook a sprint switch left the spinner up for good.
-          if (seq === requestSeq.current) setLoading(false);
+          // so one that overtook a sprint switch left it loading for good.
+          if (seq !== requestSeq.current) return;
+          setLoading(false);
+          setPendingSprint(null);
         });
     },
     [projectId],
@@ -201,14 +222,15 @@ export function useScrumBoard(
     (sprintId: string) => {
       // Each sprint opens in its own default unit, not in the one picked for the last sprint.
       unitRef.current = null;
-      setLoading(true); // a sprint switch shows the spinner; background refreshes don't
+      setLoading(true); // the page dims the old board until the new one is here; background refreshes don't
+      setPendingSprint(sprintId);
       return load(sprintId);
     },
     [load],
   );
 
   /**
-   * Redraw the burnup in `unit`: the shown sprint reloads as on a sprint switch, skeleton included.
+   * Redraw the burnup in `unit`: the shown sprint reloads as on a sprint switch, the old board dimmed meanwhile.
    * Background reloads keep the unit; another sprint opens in its own default. Points goes by name
    * only on a project that counts hours, where the server's default is hours. On a project that counts
    * points it is the default whenever the sprint can draw it, which is the only time the board offers
@@ -356,7 +378,7 @@ export function useScrumBoard(
         backlog: mapTask(prev.backlog, taskId, (t) => mergeTaskResponse(t, task)),
       } : prev));
       // Points and hours feed what only the board load computes: the burnup and its unit, the points
-      // nudge and the sprint picker's progress. Reload behind the patch, without the skeleton.
+      // nudge and the sprint picker's progress. Reload behind the patch, without `loading`.
       if (reload && changesEstimate(snapshot, body)) void refresh();
       return task;
     } catch (err) {
@@ -505,8 +527,12 @@ export function useScrumBoard(
 
   return {
     board,
+    /** The first load, or a switch of sprint or unit with the old board still in `board`. */
     loading,
+    /** The first load failed. Once there is a board, a failed load is a notice. */
     error,
+    /** The sprint the viewer is on: the one just picked, from the moment it is picked. */
+    selectedSprint: pendingSprint ?? board?.sprint_id ?? null,
     notice,
     clearNotice: useCallback(() => setNotice(null), []),
     /** Staff (instructors/TAs) read and comment but never mutate the board. */

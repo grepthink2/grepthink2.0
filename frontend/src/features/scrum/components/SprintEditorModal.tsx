@@ -13,6 +13,8 @@ export interface SprintDraft {
 }
 
 interface Props {
+  /** False while it leaves: the page keeps it, and its form, until it has gone. @default true */
+  open?: boolean;
   /** The form's starting values; the page works them out when it opens the form. */
   defaults: SprintDraft;
   saving?: boolean;
@@ -30,7 +32,7 @@ function localDate(value: string): Date | undefined {
 }
 
 /** A team member plans a new sprint: its name and the days it runs. It starts out planned. */
-export default function SprintEditorModal({ defaults, saving = false, onClose, onCreate }: Props) {
+export default function SprintEditorModal({ open = true, defaults, saving = false, onClose, onCreate }: Props) {
   const [name, setName] = useState(defaults.name);
   const [startsAt, setStartsAt] = useState(defaults.starts_at);
   const [endsAt, setEndsAt] = useState(defaults.ends_at);
@@ -48,7 +50,7 @@ export default function SprintEditorModal({ defaults, saving = false, onClose, o
 
   return (
     <Modal
-      open
+      open={open}
       onClose={onClose}
       size="sm"
       title="New sprint"

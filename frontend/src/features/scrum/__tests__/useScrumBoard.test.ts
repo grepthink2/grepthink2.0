@@ -7,6 +7,7 @@ import { storyHours } from '../utils/rollups';
 import { ApiError } from '@/lib/api/client';
 import { ReadOnlyPreviewError } from '@/lib/previewGuard';
 import type { ApiBoardStatus, ApiScrumBoard, ApiScrumBurnupUnit, ApiScrumStory, ApiScrumTask } from '@/lib/api';
+import { deferred } from '@/test/deferred';
 import { makeBoard, makeBurnup, makeRef, makeSprint, makeStory, makeTask } from './fixtures';
 
 vi.mock('@/lib/api', () => ({
@@ -351,6 +352,51 @@ describe('useScrumBoard', () => {
     expect(result.current.board?.project.name).toBe('FRESH');
   });
 
+  describe('a switch with the old board still on screen', () => {
+    const open = async () => {
+      const { result } = renderHook(() => useScrumBoard('p1', 'Tony Wu'));
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      return result;
+    };
+
+    it('keeps the old board and names the new sprint until its board is here', async () => {
+      const result = await open();
+      const next = deferred<ApiScrumBoard>();
+      vi.mocked(api.getScrumBoard).mockReturnValueOnce(next.promise);
+      act(() => { void result.current.selectSprint('sp2'); });
+      expect(result.current.board?.sprint_id).toBe('sp1');
+      expect(result.current.selectedSprint).toBe('sp2');
+      await act(async () => { next.resolve(makeBoard({ sprint_id: 'sp2' })); });
+      expect(result.current.board?.sprint_id).toBe('sp2');
+      expect(result.current.loading).toBe(false);
+    });
+
+    it('two quick picks: the last wins, and the first never shows on the way', async () => {
+      const result = await open();
+      const [first, last] = [deferred<ApiScrumBoard>(), deferred<ApiScrumBoard>()];
+      vi.mocked(api.getScrumBoard).mockReturnValueOnce(first.promise).mockReturnValueOnce(last.promise);
+      act(() => { void result.current.selectSprint('sp2'); });
+      act(() => { void result.current.selectSprint('sp3'); });
+      await act(async () => { first.resolve(makeBoard({ sprint_id: 'sp2' })); });
+      expect(result.current.board?.sprint_id).toBe('sp1');
+      expect(result.current.loading).toBe(true);
+      await act(async () => { last.resolve(makeBoard({ sprint_id: 'sp3' })); });
+      expect(result.current.board?.sprint_id).toBe('sp3');
+    });
+
+    it('that fails leaves the sprint and the unit as they were, for the next refresh too', async () => {
+      const result = await open();
+      await act(async () => { await result.current.setBurnupUnit('hours'); });
+      vi.mocked(api.getScrumBoard).mockRejectedValueOnce(new Error('offline'));
+      await act(async () => { await result.current.selectSprint('sp2'); });
+      expect(result.current.selectedSprint).toBe('sp1');
+      expect(result.current.error).toBeNull();
+      expect(result.current.notice).toEqual({ kind: 'error', message: 'Couldn’t load the board: offline' });
+      await act(async () => { await result.current.refresh(); });
+      expect(api.getScrumBoard).toHaveBeenLastCalledWith('p1', 'sp1', 'hours');
+    });
+  });
+
   it('deleteStory refetches, reports success and resolves true', async () => {
     vi.mocked(api.deleteScrumStory).mockResolvedValue(undefined);
     const { result } = renderHook(() => useScrumBoard('p1', 'Tony Wu'));
@@ -543,7 +589,9 @@ describe('useScrumBoard burnup unit', () => {
 
       await act(async () => { await result.current.setBurnupUnit('points'); });
       expect(calls()).toHaveLength(2);
-      expect(result.current.error).toBe('Try again soon');
+      expect(result.current.error).toBeNull();
+      expect(result.current.notice).toEqual({ kind: 'error', message: 'Couldn’t load the board: Try again soon' });
+      expect(result.current.board?.sprint_id).toBe('sp1');
     });
   });
 });

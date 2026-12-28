@@ -224,7 +224,7 @@ describe('ScrumBoardPage story detail', () => {
     expect(within(story).getByText('Login flow')).toBeInTheDocument();
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
 
-    await userEvent.click(within(story).getByRole('button', { name: /close story/i }));
+    await userEvent.click(within(story).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
@@ -468,11 +468,11 @@ describe('ScrumBoardPage story order', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Move US-1 down' }));
     await userEvent.click(screen.getByRole('button', { name: 'Open US-2' }));
-    const close = await screen.findByRole('button', { name: 'Close story' });
-    await waitFor(() => expect(close).toHaveFocus());
+    const story = await screen.findByRole('dialog');
+    await waitFor(() => expect(story).toHaveFocus());
 
     await act(async () => { save({ story_ids: ['s2', 's1'] }); });
-    expect(close).toHaveFocus();
+    expect(story).toHaveFocus();
   });
 
   it('lets a keyboard user tab on while the order saves', async () => {
@@ -603,9 +603,9 @@ describe('ScrumBoardPage states', () => {
 describe('ScrumBoardPage move-in notice', () => {
   const NOTICE = 'Already running sprints somewhere else?';
   const INVITED = { connector_ready: true, import_window_open: true, has_imported_stories: false };
-  /** Whether the connector's ⓘ is pulsing: ConnectAssistant marks the trigger's wrapper while it does. */
-  const pulsing = () =>
-    screen.getByRole('button', { name: 'Connect an AI assistant' }).closest('.connect-assistant-trigger--pulse') !==
+  /** Whether the connector's ⓘ is green: ConnectAssistant marks the trigger's wrapper while it does. */
+  const highlighted = () =>
+    screen.getByRole('button', { name: 'Connect an AI assistant' }).closest('.connect-assistant-trigger--highlight') !==
     null;
 
   beforeEach(() => {
@@ -613,30 +613,30 @@ describe('ScrumBoardPage move-in notice', () => {
     nudge.on = true;
   });
 
-  it("pulses the connector's ⓘ while the connector is ready, window or not", async () => {
+  it("highlights the connector's ⓘ while the connector is ready, window or not", async () => {
     vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture({ ...INVITED, import_window_open: false }));
     renderAt();
 
     await screen.findByRole('tab', { name: 'Board' });
-    expect(pulsing()).toBe(true);
+    expect(highlighted()).toBe(true);
   });
 
-  it("doesn't pulse the ⓘ while the connector isn't ready", async () => {
+  it("leaves the ⓘ as it is while the connector isn't ready", async () => {
     vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture({ ...INVITED, connector_ready: false }));
     renderAt();
 
     await screen.findByRole('tab', { name: 'Board' });
-    expect(pulsing()).toBe(false);
+    expect(highlighted()).toBe(false);
   });
 
-  it('shows neither the notice nor the pulse with the nudge turned off', async () => {
+  it('shows neither the notice nor the highlight with the nudge turned off', async () => {
     nudge.on = false;
     vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture(INVITED));
     renderAt();
 
     await screen.findByRole('tab', { name: 'Board' });
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
-    expect(pulsing()).toBe(false);
+    expect(highlighted()).toBe(false);
   });
 
   it('invites a team member while the connector is ready and the window is open', async () => {
@@ -665,12 +665,12 @@ describe('ScrumBoardPage move-in notice', () => {
     renderAt();
 
     const connect = await screen.findByRole('button', { name: 'Connect your assistant' });
-    expect(pulsing()).toBe(true);
+    expect(highlighted()).toBe(true);
     await user.click(connect);
 
     expect(screen.getByRole('dialog', { name: 'Fill this board from your AI assistant' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Connect an AI assistant' })).toHaveFocus();
-    expect(pulsing()).toBe(false); // opening it from the notice counts as the click
+    expect(highlighted()).toBe(false); // opening it from the notice counts as the click
 
     connect.focus();
     await user.keyboard('{Enter}');
@@ -1077,7 +1077,7 @@ describe('ScrumBoardPage deep links (global search)', () => {
   it('closing the story clears ?story= and leaves the view alone', async () => {
     renderAt('/app/projects/p1/board?view=backlog&story=s9');
     const story = await screen.findByRole('dialog');
-    await userEvent.click(within(story).getByRole('button', { name: /close story/i }));
+    await userEvent.click(within(story).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('tab', { name: 'Backlog' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -1212,7 +1212,7 @@ describe('ScrumBoardPage URL params: one navigation per event', () => {
     await screen.findByText('Roster import');
     await userEvent.click(screen.getByRole('button', { name: 'Open US-2' }));
     const story = await screen.findByRole('dialog');
-    await userEvent.click(within(story).getByRole('button', { name: /close story/i }));
+    await userEvent.click(within(story).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByTestId('where').textContent).toBe('/app/projects/p1/board');
   });
@@ -1249,7 +1249,7 @@ describe('ScrumBoardPage modal swaps never commit an empty screen', () => {
 
     dialogsPerCommit.length = 0;
     await userEvent.click(within(editor).getByRole('button', { name: 'Back to US-1 Login flow' }));
-    expect(await screen.findByRole('button', { name: /close story/i })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'US-1 Login flow' })).toBeInTheDocument();
     expect(dialogsPerCommit.length).toBeGreaterThan(0);
     expect(dialogsPerCommit).not.toContain(0);
   });

@@ -13,6 +13,13 @@
   padding: 24px;
   overflow-y: auto;
   background: var(--gt-scrim);
+  backdrop-filter: blur(4px);
+  @include gt-fade;
+
+  // As the kit's Modal: a dialog that takes over from another keeps the scrim (components/Modal/scrimSwap.ts).
+  &--closing { @include gt-fade-leave(var(--gt-dur-fast)); }
+  &[data-swap] { animation: none; }
+  &--closing[data-swap] { background: transparent; backdrop-filter: none; transition: none; }
 }
 
 .task-editor {
@@ -30,6 +37,10 @@
   border-radius: var(--gt-radius-md);
   box-shadow: var(--gt-shadow-modal);
   font-family: $primary-font;
+  outline: none;
+  @include gt-settle(0, 1);
+
+  .task-editor-backdrop--closing & { @include gt-settle-leave; }
 
   &__close {
     position: absolute;

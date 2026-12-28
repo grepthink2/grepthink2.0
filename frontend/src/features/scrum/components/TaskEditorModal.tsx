@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, Loader2, Plus, X } from 'lucide-react';
 import { Alert } from '@components/Alert/Alert';
 import { Menu, MenuItem } from '@components/Menu/Menu';
+import { useDialog } from '@components/Modal/useDialog';
 import { Popover } from '@components/Popover/Popover';
 import type {
   ApiBoardStatus, ApiCreateTaskBody, ApiScrumMember, ApiScrumSprint, ApiScrumStory, ApiScrumTask, ApiTaskRef,
@@ -22,6 +24,8 @@ import './TaskEditorModal.scss';
 const ignoreCommentError = () => {};
 
 interface Props {
+  /** False while it leaves: the page keeps it, and its form, until it has gone. @default true */
+  open?: boolean;
   /** The parent story — this editor is only reachable from its detail. */
   story: ApiScrumStory;
   /** Present = edit that task; absent = create a new one in the story. */
@@ -78,9 +82,12 @@ interface Props {
  * An existing task also lists what it depends on and what it blocks, each key a
  * link to that task. Adding or removing a dependency applies at once, not on Save; while the task is
  * blocked, its Status select offers only To do.
+ *
+ * A shell of its own on the kit's useDialog, not the kit's Modal: the scrim scrolls a long form, because a
+ * body that scrolls (the Modal's) would clip the label menu that opens part-way down it.
  */
 export default function TaskEditorModal({
-  story, task = null, members, scale, saving = false, onClose, onBack, onCreate, onSave, onMove,
+  open = true, story, task = null, members, scale, saving = false, onClose, onBack, onCreate, onSave, onMove,
   onCommentError, onCommentPosted, sprints, taskIndex, onOpenRef, onAddDependency, onRemoveDependency,
   progressUnit = 'points', startIn, onSaveAndMove,
 }: Props) {
@@ -159,16 +166,14 @@ export default function TaskEditorModal({
   const siblingPoints = assignedTaskPoints(story) - (task?.points ?? 0);
   const ceiling = story.points == null ? null : Math.max(0, story.points - siblingPoints);
 
-  useEffect(() => {
-    const onEscape = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onEscape);
-    return () => document.removeEventListener('keydown', onEscape);
-  }, [onClose]);
-
-  // The title takes focus when the editor opens, and only then: the page passes a new onClose
-  // on every render, and a board refetch after a comment must not pull focus out of the thread.
-  // An editor opened to estimate a task before it starts focuses the hours instead.
-  useEffect(() => { (opensOnHours ? hoursRef : titleRef).current?.focus(); }, [opensOnHours]);
+  // The title takes focus when the editor opens, and only then. One opened to estimate a task before
+  // it starts focuses the hours instead.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const { mounted, closing, onScrimDown } = useDialog({
+    open, onClose, sheetRef, initialFocusRef: opensOnHours ? hoursRef : titleRef,
+  });
+  /** A press began on the scrim. The scrim answers the click that ends it: a press on its own scrollbar makes none. */
+  const pressed = useRef(false);
 
   /**
    * The Status select. A task the saved copy says needs hours for that column holds the choice for
@@ -230,14 +235,21 @@ export default function TaskEditorModal({
     });
   };
 
-  return (
-    <div className="task-editor-backdrop" onClick={onClose} role="presentation">
+  if (!mounted) return null;
+  return createPortal(
+    <div
+      className={`task-editor-backdrop${closing ? ' task-editor-backdrop--closing' : ''}`}
+      onMouseDown={(e) => { pressed.current = e.target === e.currentTarget; }}
+      onClick={(e) => { if (pressed.current) onScrimDown(e); }}
+      role="presentation"
+    >
       <div
+        ref={sheetRef}
         className="task-editor"
         role="dialog"
         aria-modal="true"
         aria-labelledby="task-editor-title"
-        onClick={(e) => e.stopPropagation()}
+        tabIndex={-1}
       >
         <button className="task-editor__close" onClick={onClose} aria-label="Close">
           <X size={20} />
@@ -522,6 +534,7 @@ export default function TaskEditorModal({
           </section>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
