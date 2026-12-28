@@ -5,15 +5,17 @@ Renders a user-written Markdown body (a comment, a task description, a project d
 ```jsx
 <MarkdownText>{COMMENT}</MarkdownText>
 <MarkdownText variant="document">{DESCRIPTION}</MarkdownText>
+<MarkdownText marks="inline">{QUESTION}</MarkdownText>
 ```
 
 ## Props that matter
 
 - The Markdown, as a string child.
 - `variant`, default `compact`: the dense look of comments and scrum card descriptions; `document` is a full page body (a project description), with headings and more room.
+- `marks`, default `all`; `inline` renders four marks only (bold, italics, inline code and links) in paragraphs, for a short text such as a question or its help line. A heading, a list, a table, an image, HTML or a bare address shows as the characters typed.
 - `className`: goes on the `.gt-md` wrapper.
 
-It renders GitHub-flavoured Markdown: tables, task lists (shown checked or not, never clickable), strikethrough and autolinks. Links open in a new tab, except in-page and mail links. No media ever loads: an image becomes a link to it. Raw HTML shows as the characters typed.
+By default it renders GitHub-flavoured Markdown: tables, task lists (shown checked or not, never clickable), strikethrough and autolinks. Links open in a new tab, except in-page and mail links. No media ever loads: an image becomes a link to it. Raw HTML shows as the characters typed.
 
 ## The consumer supplies
 
@@ -23,7 +25,12 @@ It renders GitHub-flavoured Markdown: tables, task lists (shown checked or not, 
 
 - Do use it for anything a person typed in Markdown, so every surface renders it the same way.
 - Don't render user text with your own HTML: this is the one safe renderer.
+- Do use `inline` to show what a MarkdownField wrote.
 - Don't use `document` inside a card or a comment thread; it is for a page's main body.
+
+## The four marks
+
+`inlineMarks(text)` is the text with everything but the four marks escaped, which is what `marks="inline"` renders. `hasInlineMark(text)` says whether there is a mark to read in it, so whether it reads differently from how it was typed.
 
 ## Themes
 
