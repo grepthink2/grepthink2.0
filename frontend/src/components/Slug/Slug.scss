@@ -1,0 +1,49 @@
+// Slug: the banana slug's crossing. The strip is as wide as its parent and cuts the slug off at both edges, so a
+// crossing never makes the page scroll sideways.
+.gt-slug {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 24px;
+  overflow: hidden;
+  pointer-events: none;
+
+  // As wide as the strip, so that 100% of it is the whole way. The slug sits at its left end, and `both` keeps it
+  // past the right edge until it is taken away.
+  &__way {
+    animation: gt-slug-cross 45s linear both;
+  }
+
+  &__drawing {
+    display: block;
+    fill: none;
+    // --gt-ucsc-blue in light, and its readable step on the dark canvas.
+    stroke: var(--gt-ucsc-blue-text);
+    stroke-width: 1.5px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+
+    > * {
+      vector-effect: non-scaling-stroke;
+    }
+  }
+
+  &__body {
+    fill: var(--gt-gold);
+  }
+
+  &__dot {
+    fill: var(--gt-ucsc-blue-text);
+    stroke: none;
+  }
+}
+
+@keyframes gt-slug-cross {
+  from {
+    transform: translateX(-48px);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}

@@ -177,6 +177,8 @@ frontend/src/
   features/notifications/  # the header's bell (NotificationsBell, in the entry chunk with bellModel.ts) and its panel
                       # (NotificationsPanel + NotificationItem, a lazy chunk), notificationsModel.ts (kinds, where, when,
                       # rows and folding, where a row opens), useNotifications (views, paging, optimistic mark read)
+  features/notFound/  # an address the app does not have: NotFound (inside the shell, under /app) and NotFoundPage (the same
+                      # between the landing header and footer), both lazy `*` routes
   features/people/    # a person's page (/app/people/:userId): PersonPage (a lazy route), its header, teams and
                       # staff links, and peopleModel.ts (labels, paths, link checks, who sees what)
   features/chat/      # a team's chat reminders: ChatCard (lazy, on the team's page for its members), the dialog its

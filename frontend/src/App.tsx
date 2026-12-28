@@ -80,6 +80,9 @@ const OAuthConsent = lazy(() => import('@features/auth/pages/OAuthConsent'));
 // Markdown renderer in the entry chunk every visitor downloads.
 const ContactPage = lazy(() => import('@features/landing/ContactPage'));
 const ShowcasePage = lazy(() => import('@features/landing/showcase/ShowcasePage'));
+// An address the app does not have: inside the shell under /app, a public page everywhere else.
+const NotFound = lazy(() => import('@features/notFound/NotFound'));
+const NotFoundPage = lazy(() => import('@features/notFound/NotFoundPage'));
 
 function App() {
   return (
@@ -105,6 +108,7 @@ function App() {
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/unsubscribe" element={<Unsubscribe />} />
             <Route path="/oauth/consent" element={<OAuthConsent />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
 
           {/* App routes with persistent sidebar (protected: requires auth).
@@ -160,6 +164,7 @@ function App() {
               <Route path="settings/:section?" element={<SettingsRedirect />} />
               <Route path="discord/callback" element={<ChatCallback provider="discord" />} />
               <Route path="help-center" element={<div>Help Center - Coming Soon</div>} />
+              <Route path="*" element={<NotFound />} />
             </Route>
           </Route>
         </Routes>
