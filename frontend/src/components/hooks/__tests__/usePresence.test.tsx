@@ -55,6 +55,24 @@ describe('usePresence', () => {
       expect(card()).toBe(el);
     });
 
+    it('closed again after that, waits for the second leave, not for the end of the first', async () => {
+      const ends: (() => void)[] = [];
+      const { rerender } = render(<Card open />);
+      card()!.getAnimations = () => [{
+        effect: { getComputedTiming: () => ({ endTime: 160 }) },
+        finished: new Promise<void>((resolve) => { ends.push(resolve); }),
+      } as unknown as Animation];
+      rerender(<Card open={false} />);
+      rerender(<Card open />);
+      rerender(<Card open={false} />);
+      ends[0]();
+      await motion.finish();
+      expect(card()).toHaveAttribute('data-leaving', 'true');
+      ends[1]();
+      await motion.finish();
+      expect(card()).toBeNull();
+    });
+
     it('sets no state once its parent has gone', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
       const { rerender, unmount } = render(<Card open />);

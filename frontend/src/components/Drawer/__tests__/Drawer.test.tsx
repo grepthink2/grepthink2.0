@@ -94,6 +94,12 @@ describe('Drawer', () => {
     }
   });
 
+  it.each([['.gt-drawer', '1'], ['.gt-drawer--left', '-1']])('%s settles from its own edge', (selector, x) => {
+    const [rule] = cssRules(selector);
+    expect(rule.getPropertyValue('--gt-from-x')).toBe(x);
+    expect(rule.getPropertyValue('--gt-from-y')).toBe('0');
+  });
+
   it('renders in place with portal={false}', () => {
     const { container } = render(<Drawer open portal={false} title="Edit" />);
     expect(container.firstChild).toHaveClass('gt-drawer-backdrop', 'gt-drawer-backdrop--inline');

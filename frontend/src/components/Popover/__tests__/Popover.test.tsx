@@ -103,6 +103,10 @@ describe('Popover', () => {
     });
   });
 
+  it.each([['.gt-popover--bottom', '-1'], ['.gt-popover--top', '1']])('%s settles from its anchor’s side', (selector, y) => {
+    expect(cssRules(selector)[0].getPropertyValue('--gt-from-y')).toBe(y);
+  });
+
   it('still fades both ways under reduced motion', () => {
     for (const selector of ['.gt-popover--bottom', '.gt-popover--top', '.gt-popover--leaving']) {
       const [rule] = cssRules(selector, 'prefers-reduced-motion');

@@ -9,7 +9,7 @@
 .gt-drawer-backdrop--closing { @include gt-fade-leave(var(--gt-dur-fast)); }
 /* One dialog took over from another (Modal/scrimSwap.ts): the new scrim is there at once, the old one clear. */
 .gt-drawer-backdrop[data-swap] { animation: none; }
-.gt-drawer-backdrop--closing[data-swap] { background-color: transparent; }
+.gt-drawer-backdrop--closing[data-swap] { background-color: transparent; transition: none; } /* none: under reduced motion index.css gives every change a transition of one frame */
 .gt-drawer-backdrop--inline { position: relative; inset: auto; z-index: auto; height: 100%; animation: none; }
 .gt-drawer { display: flex; flex-direction: column; width: 420px; max-width: 100%; height: 100%; box-sizing: border-box; background: var(--gt-surface-raised); box-shadow: var(--gt-shadow-modal); font-family: var(--gt-font-sans); color: var(--gt-text-primary); outline: none; @include gt-settle(1, 0); }
 .gt-drawer--left { @include gt-settle(-1, 0); }

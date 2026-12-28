@@ -511,6 +511,11 @@ describe('DatePickerField', () => {
     expect(reduced.getPropertyPriority('animation-duration')).toBe('important');
   });
 
+  it('settles from its trigger’s side', () => {
+    expect(cssRules('.dpf__popover')[0].getPropertyValue('--gt-from-y')).toBe('-1');
+    expect(cssRules('.dpf__popover--up')[0].getPropertyValue('--gt-from-y')).toBe('1');
+  });
+
   it('drops the month buttons’ transition under reduced motion', () => {
     render(<Field />);
     expect(cssRules('.dpf__cal-nav', 'prefers-reduced-motion')[0].getPropertyValue('transition')).toBe('none');

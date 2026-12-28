@@ -678,6 +678,23 @@ describe('useDialog', () => {
       render(<StrictMode><TestDialog open /></StrictMode>);
       expect(scrim()).not.toHaveAttribute('data-swap');
     });
+
+    it('keeps the mark of a swap when React runs a new dialog’s effects twice', async () => {
+      let answer = () => {};
+      function Next() {
+        const [asking, setAsking] = useState(false);
+        useEffect(() => {
+          answer = () => setAsking(true);
+        }, []);
+        return asking ? <TestDialog key="b" open label="B" /> : <TestDialog key="a" open label="A" />;
+      }
+      render(<StrictMode><Next /></StrictMode>);
+      await act(async () => {
+        await Promise.resolve();
+        answer();
+      });
+      expect(scrim('B')).toHaveAttribute('data-swap');
+    });
   });
 
   it('in place, joins no stack and moves no focus, scroll or keys', async () => {

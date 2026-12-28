@@ -13,7 +13,7 @@
 .gt-modal-backdrop--closing { @include gt-fade-leave(var(--gt-dur-fast)); }
 /* One dialog took over from another (scrimSwap.ts): the new scrim is there at once, the old one clear. */
 .gt-modal-backdrop[data-swap] { animation: none; }
-.gt-modal-backdrop--closing[data-swap] { background-color: transparent; backdrop-filter: none; }
+.gt-modal-backdrop--closing[data-swap] { background-color: transparent; backdrop-filter: none; transition: none; } /* none: under reduced motion index.css gives every change a transition of one frame */
 .gt-modal-backdrop--inline { position: relative; inset: auto; z-index: auto; min-height: 100%; animation: none; }
 .gt-modal {
   position: relative; display: flex; flex-direction: column; width: 100%; max-height: 88vh; box-sizing: border-box;
