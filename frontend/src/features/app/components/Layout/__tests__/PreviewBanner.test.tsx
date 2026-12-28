@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cssRules } from '@/test/cssRules';
 import { stubMotion } from '@/test/motion';
 
 const preview = vi.hoisted(() => ({ isPreviewing: true, exitPreview: vi.fn() }));
@@ -33,6 +34,11 @@ describe('PreviewBanner', () => {
     expect(banner()).toHaveAttribute('inert');
     await motion.finish();
     expect(banner()).toBeNull();
+  });
+
+  it("sits below a dialog, whose title and close button are at the window's top in a drawer", () => {
+    render(app());
+    expect(cssRules('.preview-banner')[0].getPropertyValue('z-index')).toBe('var(--gt-z-sidebar)');
   });
 
   it('says once that a change was refused, however many were, and only while previewing', async () => {

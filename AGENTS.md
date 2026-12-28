@@ -179,6 +179,8 @@ frontend/src/
                       # rows and folding, where a row opens), useNotifications (views, paging, optimistic mark read)
   features/notFound/  # an address the app does not have: NotFound (inside the shell, under /app) and NotFoundPage (the same
                       # between the landing header and footer), both lazy `*` routes
+  features/help/      # the Help Center (/app/help-center/:guideId?, a lazy route): the reader's role's guides, a file each in
+                      # content/guides/ with its scenes, opened in a drawer; content/sets.ts says whose they are and in what order
   features/people/    # a person's page (/app/people/:userId): PersonPage (a lazy route), its header, teams and
                       # staff links, and peopleModel.ts (labels, paths, link checks, who sees what)
   features/chat/      # a team's chat reminders: ChatCard (lazy, on the team's page for its members), the dialog its
@@ -199,6 +201,7 @@ frontend/src/
   lib/lazyModal.ts    # load a heavy modal's code the first time it opens
   lib/links.ts        # isHttpLink(): the API's rule for a meeting link (a TA slot's Zoom link)
   lib/openClassSelector.ts # openClassSelector(): the shell opens its class selector (NoClassSelected)
+  lib/openClassDialogs.ts # openJoinClass(), openCreateClass(): the shell opens those dialogs (a guide's "Take me there")
   lib/openSettings.ts # openSettings(section): the shell opens Settings on that section (/app/settings/<section> too)
   lib/profileSaved.ts # announceProfileSaved(): Settings saved a profile, so a page showing it asks again
   components/         # the shared UI kit, each component with its README.md guide and <Folder>.preview.tsx
