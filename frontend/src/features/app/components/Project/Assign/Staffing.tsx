@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useClass } from '@/lib/classContext';
@@ -7,7 +7,8 @@ import type { ApiStaffingProjectRank } from '@/lib/api';
 import AssignSummaryBar from './AssignSummaryBar';
 import StaffingTable from './StaffingTable';
 import { summarizeSeats, type RankedStaffingProject } from './assignTypes';
-import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { Alert } from '@/components/Alert/Alert';
+import { useStagger } from '@/components/hooks/useStagger';
 import './Staffing.scss';
 
 /**
@@ -52,6 +53,8 @@ const Staffing: React.FC = () => {
 
   const [rankedProjects, setRankedProjects] = useState<RankedStaffingProject[]>([]);
   const [unassignedCount, setUnassignedCount] = useState(0);
+  // The class of the rows on show: none until a first read, and the last one's while the next is read.
+  const [shownClassId, setShownClassId] = useState<string | null>(null);
   const [loading, setLoading] = useState(classId !== null);
   const [error, setError] = useState<string | null>(null);
   // The last seat change that failed. It is kept apart from `error`, which
@@ -73,6 +76,9 @@ const Staffing: React.FC = () => {
     }
   }
 
+  const tableRef = useRef<HTMLDivElement>(null);
+  useStagger(tableRef, !loading, { items: 'tbody tr', arrivalKey: shownClassId ?? undefined });
+
   useEffect(() => {
     if (!classId) return;
     let ignore = false;
@@ -81,6 +87,7 @@ const Staffing: React.FC = () => {
         if (ignore) return;
         setRankedProjects(summary.rankedProjects);
         setUnassignedCount(summary.unassignedCount);
+        setShownClassId(classId);
       })
       .catch((err: unknown) => {
         if (!ignore) setError(err instanceof Error ? err.message : 'Failed to load staffing data');
@@ -93,15 +100,9 @@ const Staffing: React.FC = () => {
     };
   }, [classId]);
 
-  // Reload with the skeleton, to reconcile after a failed seat change.
+  // Reload under the rows on show, to reconcile after a failed seat change.
   const refresh = async () => {
-    if (!classId) {
-      setRankedProjects([]);
-      setUnassignedCount(0);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
+    if (!classId) return;
     setError(null);
     try {
       const summary = await fetchStaffingSummary(classId);
@@ -109,8 +110,6 @@ const Staffing: React.FC = () => {
       setUnassignedCount(summary.unassignedCount);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load staffing data');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -188,37 +187,20 @@ const Staffing: React.FC = () => {
         summary={{ studentsUnassigned: unassignedCount, ...seatSummary }}
       />
 
-      {actionError && (
-        <p className="staffing-page__error" role="alert">
-          {actionError}
-        </p>
-      )}
-
-      {loading ? (
-        <div className="staffing-table" aria-busy="true">
-          <table>
-            <tbody>
-              {Array.from({ length: 5 }).map((_, i) => (
-                <tr className="staffing-table__row" key={i}>
-                  <td className="staffing-table__td staffing-table__td--name"><Skeleton width="60%" height={13} /></td>
-                  <td className="staffing-table__td staffing-table__td--seats"><Skeleton width={48} height={13} style={{ margin: '0 auto' }} /></td>
-                  <td className="staffing-table__td staffing-table__td--center"><Skeleton width={36} height={13} style={{ margin: '0 auto' }} /></td>
-                  <td className="staffing-table__td staffing-table__td--center"><Skeleton width={36} height={13} style={{ margin: '0 auto' }} /></td>
-                  <td className="staffing-table__td staffing-table__td--center"><Skeleton width={36} height={13} style={{ margin: '0 auto' }} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : error ? (
-        <p className="staffing-page__error">{error}</p>
-      ) : (
-        <StaffingTable
-          projects={rankedProjects}
-          onAddSeat={handleAddSeat}
-          onRemoveSeat={handleRemoveSeat}
-        />
-      )}
+      {/* One block, so that an error brings its own gap and leaves none behind. */}
+      <div>
+        <Alert open={actionError !== null} tone="error" className="staffing-page__error">{actionError}</Alert>
+        <Alert open={error !== null} tone="error" className="staffing-page__error">{error}</Alert>
+        {(loading || shownClassId === classId) && (
+          <StaffingTable
+            ref={tableRef}
+            projects={rankedProjects}
+            loading={loading}
+            onAddSeat={handleAddSeat}
+            onRemoveSeat={handleRemoveSeat}
+          />
+        )}
+      </div>
     </div>
   );
 };
