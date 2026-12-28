@@ -1,0 +1,910 @@
+{
+  "about": "The Help Center's guides in the shape the page will receive (brief section 9). Nine guides are written out, three for each role, with a scene for every step; the others are cards only (steps: null). Every name, class and code is invented. Labels in bold are the app's own, checked against the code on 2026-12-28. Icons are lucide names the app already uses; propose better ones in NOTES.md.",
+  "limits": {
+    "steps_min": 2,
+    "steps_max": 4,
+    "step_words_max": 14,
+    "start_here": 3
+  },
+  "readers": {
+    "student": {
+      "role": "student",
+      "label": "Student",
+      "class": "CSE 115A"
+    },
+    "ta": {
+      "role": "ta",
+      "label": "TA",
+      "class": "CSE 115A"
+    },
+    "instructor": {
+      "role": "instructor",
+      "label": "Instructor",
+      "class": "CSE 115A"
+    },
+    "no_class_student": {
+      "role": "student",
+      "label": "Student",
+      "class": null
+    },
+    "no_class_can_create": {
+      "role": "instructor",
+      "label": "Instructor",
+      "class": null
+    },
+    "preview_as_student": {
+      "role": "student",
+      "label": "Student",
+      "class": "CSE 115A",
+      "preview": true
+    }
+  },
+  "sample": {
+    "team": "Tidepool",
+    "members": [
+      {
+        "name": "Rhea Castellanos",
+        "role": "product owner",
+        "you": true
+      },
+      {
+        "name": "Jonah Whitfield",
+        "role": "scrum master"
+      },
+      {
+        "name": "Mei Okafor",
+        "role": "member"
+      },
+      {
+        "name": "Tomas Lindqvist",
+        "role": "member"
+      }
+    ],
+    "ta": "Priya Raman",
+    "instructor": "Alma Reyes",
+    "class": {
+      "name": "CSE 115A",
+      "term": "Winter 2027",
+      "school": "UC Santa Cruz",
+      "code": "K7QM2XPD"
+    }
+  },
+  "contact": {
+    "text": "Still stuck?",
+    "link": "Contact us",
+    "href": "/contact",
+    "new_tab": true
+  },
+  "sets": {
+    "student": {
+      "start_here": [
+        "join-class",
+        "find-team",
+        "submit-tsr"
+      ],
+      "more": [
+        "ta-meeting",
+        "scrum-board",
+        "team-document",
+        "start-project",
+        "messages",
+        "calendar",
+        "discord"
+      ]
+    },
+    "ta": {
+      "start_here": [
+        "set-meeting",
+        "take-attendance",
+        "review-tsrs"
+      ],
+      "more": [
+        "final-review-signup",
+        "score-final-review",
+        "office-hours",
+        "late-submissions",
+        "messages",
+        "calendar"
+      ]
+    },
+    "instructor": {
+      "start_here": [
+        "create-class",
+        "bring-roster",
+        "create-tsr"
+      ],
+      "more": [
+        "assign-students",
+        "add-tas",
+        "late-submissions",
+        "run-final-reviews",
+        "read-dashboard",
+        "office-hours",
+        "messages"
+      ]
+    }
+  },
+  "guides": {
+    "join-class": {
+      "title": "Join your class",
+      "outcome": "You are in your class and can see its pages.",
+      "icon": "LogIn",
+      "open": {
+        "dialog": "join-class",
+        "label": "Join Class"
+      },
+      "steps": [
+        {
+          "text": "Press **Join Class** in the sidebar.",
+          "scene": "join-class-1"
+        },
+        {
+          "text": "Type your instructor's 8-character code; it joins by itself.",
+          "scene": "join-class-2"
+        }
+      ]
+    },
+    "find-team": {
+      "title": "Find a team",
+      "outcome": "A request sent to a team you want to join.",
+      "icon": "Compass",
+      "open": {
+        "to": "/app/browse-projects",
+        "label": "Browse Projects"
+      },
+      "steps": [
+        {
+          "text": "Open **Browse Projects** in the sidebar.",
+          "scene": "find-team-1"
+        },
+        {
+          "text": "Open a project that sounds good to you.",
+          "scene": "find-team-2"
+        },
+        {
+          "text": "Press **Request to Join**.",
+          "scene": "find-team-3"
+        },
+        {
+          "text": "Say hello, then press **Send request**.",
+          "scene": "find-team-4"
+        }
+      ]
+    },
+    "submit-tsr": {
+      "title": "Submit a TSR",
+      "outcome": "Your weekly review of your team, sent to your TA.",
+      "icon": "ClipboardList",
+      "open": {
+        "to": "/app/assignments",
+        "label": "Assignments"
+      },
+      "steps": [
+        {
+          "text": "Open **Assignments** and press **Start** on the TSR that is open.",
+          "scene": "submit-tsr-1"
+        },
+        {
+          "text": "Slide each teammate's Contribution until the total is 100%.",
+          "scene": "submit-tsr-2"
+        },
+        {
+          "text": "Write **Went well** and **To improve** for each teammate, then **Submit**.",
+          "scene": "submit-tsr-3"
+        },
+        {
+          "text": "Add your notes on the sprint before you press **Submit**.",
+          "scene": "submit-tsr-4",
+          "only": "Scrum masters only"
+        }
+      ]
+    },
+    "set-meeting": {
+      "title": "Set your meeting",
+      "outcome": "Each of your teams knows when and where you meet.",
+      "icon": "CalendarCheck",
+      "open": {
+        "to": "/app/ta-meetings",
+        "label": "TA Meetings"
+      },
+      "steps": [
+        {
+          "text": "Open **TA Meetings** and press **Add Zoom link** on a team.",
+          "scene": "set-meeting-1"
+        },
+        {
+          "text": "Paste the Zoom link, then set the day and the time.",
+          "scene": "set-meeting-2"
+        },
+        {
+          "text": "Press **Save link**: your team now sees **Join Zoom**.",
+          "scene": "set-meeting-3"
+        }
+      ]
+    },
+    "take-attendance": {
+      "title": "Take attendance",
+      "outcome": "This week's attendance saved for the team.",
+      "icon": "ListChecks",
+      "open": {
+        "to": "/app/ta-meetings",
+        "label": "TA Meetings"
+      },
+      "steps": [
+        {
+          "text": "At the meeting, open **TA Meetings** and press **Check-in**.",
+          "scene": "take-attendance-1"
+        },
+        {
+          "text": "Mark each student **Present**, **Late** or **Absent**.",
+          "scene": "take-attendance-2"
+        },
+        {
+          "text": "Everyone there? Press **Mark all present** instead.",
+          "scene": "take-attendance-3"
+        }
+      ]
+    },
+    "review-tsrs": {
+      "title": "Review a team's TSRs",
+      "outcome": "You have read what a team wrote about itself this week.",
+      "icon": "ClipboardCheck",
+      "open": {
+        "to": "/app/ta-review",
+        "label": "TSRs"
+      },
+      "steps": [
+        {
+          "text": "Open **TSRs** under TA Review in the sidebar.",
+          "scene": "review-tsrs-1"
+        },
+        {
+          "text": "Pick the **Team** and the **TSR** you want to read.",
+          "scene": "review-tsrs-2"
+        },
+        {
+          "text": "Switch **View** between **Graph** and **Raw responses**.",
+          "scene": "review-tsrs-3"
+        }
+      ]
+    },
+    "create-class": {
+      "title": "Create a class",
+      "outcome": "A class with a code your students can join with.",
+      "icon": "CirclePlus",
+      "open": {
+        "dialog": "create-class",
+        "label": "Create Class"
+      },
+      "steps": [
+        {
+          "text": "Press **Create Class** in the sidebar.",
+          "scene": "create-class-1"
+        },
+        {
+          "text": "Fill in **Course Name**, **Term** and the term's first and last days.",
+          "scene": "create-class-2"
+        },
+        {
+          "text": "Press **Create Class**.",
+          "scene": "create-class-3"
+        },
+        {
+          "text": "Copy the class code in **My Classes** and send it to your students.",
+          "scene": "create-class-4"
+        }
+      ]
+    },
+    "bring-roster": {
+      "title": "Bring in your roster",
+      "outcome": "Your students listed, and invited to sign up.",
+      "icon": "Users",
+      "open": {
+        "to": "/app/roster",
+        "label": "Roster"
+      },
+      "steps": [
+        {
+          "text": "Open **Roster** and press **Upload Roster** to add your CSV.",
+          "scene": "bring-roster-1"
+        },
+        {
+          "text": "Press **Invite All Not Registered**.",
+          "scene": "bring-roster-2"
+        },
+        {
+          "text": "Check the list, then send the invitations.",
+          "scene": "bring-roster-3"
+        }
+      ]
+    },
+    "create-tsr": {
+      "title": "Create a TSR",
+      "outcome": "A weekly TSR your students can fill in.",
+      "icon": "Blocks",
+      "open": {
+        "to": "/app/modules",
+        "label": "Modules"
+      },
+      "steps": [
+        {
+          "text": "Open **Modules** and press **Add Assignment**.",
+          "scene": "create-tsr-1"
+        },
+        {
+          "text": "Choose the **Team Status Report** template.",
+          "scene": "create-tsr-2"
+        },
+        {
+          "text": "Name it, then set when it opens and when it is due.",
+          "scene": "create-tsr-3"
+        },
+        {
+          "text": "Choose **Published**, then press **Create Assignment**.",
+          "scene": "create-tsr-4"
+        }
+      ]
+    },
+    "start-project": {
+      "title": "Start your own project",
+      "outcome": "A project of your own that classmates can ask to join.",
+      "icon": "FolderPlus",
+      "open": {
+        "to": "/app/create-project",
+        "label": "Create Project"
+      },
+      "steps": null
+    },
+    "ta-meeting": {
+      "title": "See your TA meeting",
+      "outcome": "You know when your team meets its TA, and the Zoom link.",
+      "icon": "CalendarCheck",
+      "open": {
+        "to": "/app/ta-meetings",
+        "label": "TA Meetings"
+      },
+      "steps": null
+    },
+    "scrum-board": {
+      "title": "Use the scrum board",
+      "outcome": "A story on your team's board, with its tasks.",
+      "icon": "FolderKanban",
+      "open": {
+        "to": "/app/my-project",
+        "label": "My Project"
+      },
+      "steps": null
+    },
+    "team-document": {
+      "title": "Write a team document",
+      "outcome": "Your sprint report started and saved.",
+      "icon": "BookOpen",
+      "open": {
+        "to": "/app/my-project",
+        "label": "My Project"
+      },
+      "steps": null
+    },
+    "discord": {
+      "title": "Get Discord reminders",
+      "outcome": "Meeting reminders posted in your team's Discord.",
+      "icon": "MessageSquare",
+      "open": {
+        "to": "/app/my-project",
+        "label": "My Project"
+      },
+      "steps": null
+    },
+    "messages": {
+      "title": "Message someone",
+      "outcome": "A message sent to a classmate, your TA or your instructor.",
+      "icon": "MessageSquare",
+      "open": {
+        "to": "/app/messages",
+        "label": "Messages"
+      },
+      "steps": null
+    },
+    "calendar": {
+      "title": "Add your calendar",
+      "outcome": "Your GrepThink schedule inside your own calendar app.",
+      "icon": "Settings",
+      "open": {
+        "to": "/app/settings/calendar",
+        "label": "Settings \u00b7 Calendar"
+      },
+      "steps": null
+    },
+    "final-review-signup": {
+      "title": "Join a final review",
+      "outcome": "A team's final review with you as its Review TA.",
+      "icon": "ClipboardCheck",
+      "open": {
+        "to": "/app/ta-review/final-reviews",
+        "label": "Final Reviews"
+      },
+      "steps": null
+    },
+    "score-final-review": {
+      "title": "Score a final review",
+      "outcome": "Your scores and note saved for a team.",
+      "icon": "ClipboardCheck",
+      "open": {
+        "to": "/app/ta-review/final-reviews",
+        "label": "Final Reviews"
+      },
+      "steps": null
+    },
+    "office-hours": {
+      "title": "Post your office hours",
+      "outcome": "Your weekly office hours on everyone's schedule.",
+      "icon": "CalendarCheck",
+      "open": {
+        "to": "/app/home",
+        "label": "Home \u00b7 Schedule"
+      },
+      "steps": null
+    },
+    "late-submissions": {
+      "title": "Accept late submissions",
+      "outcome": "A TSR that takes submissions after its deadline.",
+      "icon": "ClipboardList",
+      "open": {
+        "to": "/app/ta-review",
+        "label": "TSRs"
+      },
+      "steps": null
+    },
+    "assign-students": {
+      "title": "Put students on teams",
+      "outcome": "Every student assigned to a project.",
+      "icon": "FolderKanban",
+      "open": {
+        "to": "/app/projects",
+        "label": "Projects"
+      },
+      "steps": null
+    },
+    "add-tas": {
+      "title": "Add your TAs",
+      "outcome": "Your TAs named, each with their teams.",
+      "icon": "UserCog",
+      "open": {
+        "to": "/app/ta-management",
+        "label": "TA Management"
+      },
+      "steps": null
+    },
+    "run-final-reviews": {
+      "title": "Run final reviews",
+      "outcome": "Sign-ups open and every team with a Review TA.",
+      "icon": "ClipboardCheck",
+      "open": {
+        "to": "/app/ta-review/final-reviews",
+        "label": "Final Reviews"
+      },
+      "steps": null
+    },
+    "read-dashboard": {
+      "title": "Read your Dashboard",
+      "outcome": "You know who is turning work in and which teams need you.",
+      "icon": "LayoutDashboard",
+      "open": {
+        "to": "/app/dashboard",
+        "label": "Dashboard"
+      },
+      "steps": null
+    }
+  },
+  "scenes": {
+    "join-class-1": {
+      "place": "Sidebar",
+      "shows": "The sidebar's Classes section: My Classes, then Join Class.",
+      "made_of": [
+        "the sidebar's own rows (not a kit component: draw them as the app shell does)"
+      ],
+      "spotlight": "the Join Class row"
+    },
+    "join-class-2": {
+      "place": "Join Class",
+      "shows": "The Join Class dialog: its subtitle and eight one-character boxes, five filled.",
+      "made_of": [
+        "Modal",
+        "CodeInput (the real dialog has eight boxes of its own)"
+      ],
+      "spotlight": "the row of code boxes",
+      "data": {
+        "subtitle": "Enter the 8-character class code provided by your instructor",
+        "typed": "K7QM2"
+      }
+    },
+    "find-team-1": {
+      "place": "Sidebar",
+      "shows": "The sidebar's Team group: My Project, Browse Projects, Create Project.",
+      "made_of": [
+        "the sidebar's own rows (not a kit component: draw them as the app shell does)"
+      ],
+      "spotlight": "the Browse Projects row"
+    },
+    "find-team-2": {
+      "place": "Browse Projects",
+      "shows": "Three project cards in a grid, each with a name, a line and its open seats.",
+      "made_of": [
+        "Card",
+        "Tag",
+        "AvatarGroup"
+      ],
+      "spotlight": "the middle card",
+      "data": {
+        "projects": [
+          {
+            "name": "Tidepool",
+            "seats": "1 of 4 open"
+          },
+          {
+            "name": "Trailhead",
+            "seats": "2 of 5 open"
+          },
+          {
+            "name": "Redwood Notes",
+            "seats": "Full"
+          }
+        ]
+      }
+    },
+    "find-team-3": {
+      "place": "Project page",
+      "shows": "The top of a project's page: its name, its members and the Request to Join button.",
+      "made_of": [
+        "Button",
+        "AvatarGroup",
+        "Tag"
+      ],
+      "spotlight": "the Request to Join button",
+      "data": {
+        "project": "Trailhead"
+      }
+    },
+    "find-team-4": {
+      "place": "Project Request",
+      "shows": "The Project Request dialog: the \"Add a message\" box with a line typed, and Send request.",
+      "made_of": [
+        "Modal",
+        "Textarea",
+        "Button"
+      ],
+      "spotlight": "the Send request button",
+      "data": {
+        "message": "Hi! I've built two React apps and I'm free Tuesdays."
+      }
+    },
+    "submit-tsr-1": {
+      "place": "Assignments",
+      "shows": "Three rows of the assignments table: Name, Due Date, Status and the action.",
+      "made_of": [
+        "Table",
+        "Badge",
+        "Button"
+      ],
+      "spotlight": "the Start button on the open row",
+      "data": {
+        "rows": [
+          {
+            "name": "Team Status Report 2",
+            "due": "Jan 18, 2027",
+            "status": "Submitted",
+            "action": "Edit"
+          },
+          {
+            "name": "Team Status Report 3",
+            "due": "Jan 25, 2027",
+            "status": "Not Started",
+            "action": "Start"
+          },
+          {
+            "name": "Team Status Report 4",
+            "due": "Feb 1, 2027",
+            "status": "Not Started",
+            "action": "Opens Jan 26"
+          }
+        ]
+      }
+    },
+    "submit-tsr-2": {
+      "place": "TSR \u00b7 Contributions",
+      "shows": "\"Team Distribution\": one slider for each member, with the total under them.",
+      "made_of": [
+        "Slider"
+      ],
+      "spotlight": "the thumb of one slider",
+      "data": {
+        "heading": "Team Distribution",
+        "values": {
+          "Rhea Castellanos (You)": 30,
+          "Jonah Whitfield": 25,
+          "Mei Okafor": 25,
+          "Tomas Lindqvist": 20
+        }
+      }
+    },
+    "submit-tsr-3": {
+      "place": "TSR \u00b7 Team Feedback",
+      "shows": "One teammate's two boxes, Went well filled and To improve empty.",
+      "made_of": [
+        "Textarea",
+        "Avatar"
+      ],
+      "spotlight": "the empty To improve box",
+      "data": {
+        "about": "Jonah Whitfield",
+        "went_well": "Ran standup every day, so nobody was blocked for long."
+      }
+    },
+    "submit-tsr-4": {
+      "place": "TSR \u00b7 Scrum Master",
+      "shows": "The Scrum Master page: its badge, \"Performance Documentation\" and the notes box.",
+      "made_of": [
+        "Badge",
+        "Textarea",
+        "Button"
+      ],
+      "spotlight": "the notes box",
+      "data": {
+        "badge": "SCRUM MASTER ONLY"
+      }
+    },
+    "set-meeting-1": {
+      "place": "TA Meetings",
+      "shows": "One team's meeting card: the team, MEETING TIME empty, and Add Zoom link.",
+      "made_of": [
+        "Card",
+        "Button",
+        "AvatarGroup"
+      ],
+      "spotlight": "the Add Zoom link button",
+      "data": {
+        "team": "Tidepool"
+      }
+    },
+    "set-meeting-2": {
+      "place": "Add Zoom link",
+      "shows": "The dialog's three fields: Zoom meeting URL, Meeting day, Meeting time.",
+      "made_of": [
+        "Modal",
+        "Input",
+        "Select"
+      ],
+      "spotlight": "the Zoom meeting URL field",
+      "data": {
+        "url": "https://ucsc.zoom.us/j/0000000000",
+        "day": "Tuesday",
+        "time": "2:00-2:30 PM"
+      }
+    },
+    "set-meeting-3": {
+      "place": "TA Meetings",
+      "shows": "The same card with its time set and a Join Zoom link.",
+      "made_of": [
+        "Card",
+        "Button"
+      ],
+      "spotlight": "the Join Zoom link",
+      "data": {
+        "team": "Tidepool",
+        "time": "Tue 2:00-2:30 PM"
+      }
+    },
+    "take-attendance-1": {
+      "place": "TA Meetings",
+      "shows": "A team's meeting card for this week, closed, with its Check-in button.",
+      "made_of": [
+        "Card",
+        "Button"
+      ],
+      "spotlight": "the Check-in button",
+      "data": {
+        "team": "Tidepool",
+        "count": "0 / 4 present"
+      }
+    },
+    "take-attendance-2": {
+      "place": "TA Meetings \u00b7 Check-in",
+      "shows": "Four student rows, each with Present, Late and Absent; two already marked.",
+      "made_of": [
+        "SegmentedControl",
+        "Avatar"
+      ],
+      "spotlight": "the three choices on the third row",
+      "data": {
+        "marked": {
+          "Rhea Castellanos": "Present",
+          "Jonah Whitfield": "Late"
+        }
+      }
+    },
+    "take-attendance-3": {
+      "place": "TA Meetings \u00b7 Check-in",
+      "shows": "The list's head: Mark all present, and the count beside it.",
+      "made_of": [
+        "Button"
+      ],
+      "spotlight": "the Mark all present button",
+      "data": {
+        "count": "4 / 4 present"
+      }
+    },
+    "review-tsrs-1": {
+      "place": "Sidebar",
+      "shows": "The sidebar's TA Review group: TSRs, Final Reviews.",
+      "made_of": [
+        "the sidebar's own rows (not a kit component: draw them as the app shell does)"
+      ],
+      "spotlight": "the TSRs row"
+    },
+    "review-tsrs-2": {
+      "place": "TA Review",
+      "shows": "The viewer's two selects side by side, Team and TSR.",
+      "made_of": [
+        "Select",
+        "IconButton"
+      ],
+      "spotlight": "the Team select",
+      "data": {
+        "team": "Tidepool",
+        "tsr": "Team Status Report 3"
+      }
+    },
+    "review-tsrs-3": {
+      "place": "TA Review",
+      "shows": "The View control over a small contribution graph of four members.",
+      "made_of": [
+        "SegmentedControl",
+        "PieChart"
+      ],
+      "spotlight": "the View control",
+      "data": {
+        "options": [
+          "Graph",
+          "Raw responses"
+        ]
+      }
+    },
+    "create-class-1": {
+      "place": "Sidebar",
+      "shows": "The sidebar's Classes section: My Classes, then Create Class.",
+      "made_of": [
+        "the sidebar's own rows (not a kit component: draw them as the app shell does)"
+      ],
+      "spotlight": "the Create Class row"
+    },
+    "create-class-2": {
+      "place": "Add New Class",
+      "shows": "The top of the Add New Class dialog: Course Name, Term and the two dates.",
+      "made_of": [
+        "Modal",
+        "Input",
+        "Select",
+        "DatePickerField"
+      ],
+      "spotlight": "the Course Name field",
+      "data": {
+        "course_name": "CSE 115A",
+        "term": "Winter 2027"
+      }
+    },
+    "create-class-3": {
+      "place": "Add New Class",
+      "shows": "The dialog's foot: Cancel and Create Class.",
+      "made_of": [
+        "Modal",
+        "Button"
+      ],
+      "spotlight": "the Create Class button"
+    },
+    "create-class-4": {
+      "place": "My Classes",
+      "shows": "The new class's card with its code as a tag.",
+      "made_of": [
+        "Card",
+        "Tag"
+      ],
+      "spotlight": "the class code tag",
+      "data": {
+        "class": "CSE 115A",
+        "code": "K7QM2XPD"
+      }
+    },
+    "bring-roster-1": {
+      "place": "Roster",
+      "shows": "The roster's control bar: Upload Roster, Invite All Not Registered, Timeline.",
+      "made_of": [
+        "Button",
+        "Tabs"
+      ],
+      "spotlight": "the Upload Roster button"
+    },
+    "bring-roster-2": {
+      "place": "Roster",
+      "shows": "The control bar over three student rows, two of them not registered yet.",
+      "made_of": [
+        "Button",
+        "Table",
+        "Badge"
+      ],
+      "spotlight": "the Invite All Not Registered button",
+      "data": {
+        "rows": [
+          {
+            "name": "Mei Okafor",
+            "status": "Registered"
+          },
+          {
+            "name": "Tomas Lindqvist",
+            "status": "Not registered"
+          },
+          {
+            "name": "Jonah Whitfield",
+            "status": "Not registered"
+          }
+        ]
+      }
+    },
+    "bring-roster-3": {
+      "place": "Send Invitation Emails",
+      "shows": "The dialog's foot with its count on the button.",
+      "made_of": [
+        "Modal",
+        "Button"
+      ],
+      "spotlight": "the Send 42 invitations button",
+      "data": {
+        "button": "Send 42 invitations"
+      }
+    },
+    "create-tsr-1": {
+      "place": "Modules",
+      "shows": "The page's head: the Assignments and TSRs by team tabs, and Add Assignment.",
+      "made_of": [
+        "Tabs",
+        "Button"
+      ],
+      "spotlight": "the Add Assignment button"
+    },
+    "create-tsr-2": {
+      "place": "Create Assignment",
+      "shows": "\"Select Template\": Team Status Report, Project Interest Form, Post Feedback.",
+      "made_of": [
+        "Modal",
+        "RadioGroup"
+      ],
+      "spotlight": "the Team Status Report choice"
+    },
+    "create-tsr-3": {
+      "place": "Create Assignment",
+      "shows": "\"Assignment Details\": Assignment Name, Open Date & Time, Due Date & Time.",
+      "made_of": [
+        "Input",
+        "DatePickerField"
+      ],
+      "spotlight": "the Due Date & Time field",
+      "data": {
+        "name": "Team Status Report 1",
+        "opens": "Jan 11, 2027",
+        "due": "Jan 18, 2027"
+      }
+    },
+    "create-tsr-4": {
+      "place": "Create Assignment",
+      "shows": "The Status choice, Draft or Published, over the Create Assignment button.",
+      "made_of": [
+        "RadioGroup",
+        "Button"
+      ],
+      "spotlight": "the Published choice",
+      "data": {
+        "draft": "Saved but not visible to students",
+        "published": "Live for students once the open date passes"
+      }
+    }
+  }
+}
