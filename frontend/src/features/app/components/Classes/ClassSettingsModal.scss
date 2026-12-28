@@ -169,6 +169,14 @@
   }
 
   // A notice that takes a second row brings its own space above it.
+  // Class image: the card's banner as it will look, at the shape an upload is cropped to.
+  &__image-preview {
+    aspect-ratio: 3 / 1;
+    border: 1px solid var(--gt-border); // a white picture still has an edge
+    border-radius: $border-radius-sm;
+    background-color: var(--gt-canvas);
+  }
+
   &__link-actions {
     display: flex;
     flex-wrap: wrap;

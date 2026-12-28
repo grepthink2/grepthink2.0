@@ -33,7 +33,8 @@ export interface ApiClass {
   /** The last day of classes, before finals (YYYY-MM-DD); null until the class has one. */
   end_date?: string | null;
   year?: number;
-  image_url?: string;
+  /** The class card's banner; null once its instructor has removed the image. */
+  image_url?: string | null;
   status?: 'active' | 'complete';
   /** My Classes: live enrollment count from class_enrollments. */
   enrolled_count?: number;

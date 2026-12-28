@@ -285,6 +285,13 @@ $my-classes-banner-min-height: 120px;
   opacity: 1;
 }
 
+// A touch screen has no hover to show it on.
+@media (hover: none) {
+  .my-classes-card-hero-action--edit {
+    opacity: 1;
+  }
+}
+
 .my-classes-card-body {
   &--student {
     padding: $spacing-md;

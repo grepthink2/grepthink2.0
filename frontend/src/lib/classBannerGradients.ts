@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+
 /**
  * Preset gradient palettes for class banners.
  * The first preset matches GradientBackgroundWrapper (auth signup background).
@@ -49,6 +51,19 @@ export function pickClassBannerPreset(seed: string): ClassBannerGradientPreset {
   }
   const index = hash % CLASS_BANNER_GRADIENT_PRESETS.length;
   return CLASS_BANNER_GRADIENT_PRESETS[index];
+}
+
+/** The class has an image its instructor uploaded, not the gradient the API stores (`banner.svg`) as it creates a class. */
+export function hasOwnClassImage(imageUrl: string | null | undefined): boolean {
+  return Boolean(imageUrl) && !/\/banner\.svg\??$/.test(imageUrl!);
+}
+
+/** A class's banner, on its card and in Class Settings: its image, else its gradient. */
+export function classBannerStyle(classId: string, imageUrl: string | null | undefined): CSSProperties {
+  if (imageUrl) {
+    return { backgroundImage: `url(${imageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' };
+  }
+  return { background: presetToCssBackground(pickClassBannerPreset(classId)) };
 }
 
 /** CSS background for cards when image_url is missing (fallback). */

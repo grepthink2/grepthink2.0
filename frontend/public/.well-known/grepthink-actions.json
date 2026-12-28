@@ -103,6 +103,19 @@
       "uiRoute": "/app/my-classes → Class Settings"
     },
     {
+      "id": "set_class_image", "title": "Set or replace a class's image", "role": "instructor",
+      "method": "POST", "endpoint": "/api/classes/{class_id}/image",
+      "params": {"file": "JPEG, PNG or WebP multipart! (at most 2 MB, else 413; any other file, SVG included, is a 400)"},
+      "uiRoute": "/app/my-classes → Class Settings",
+      "note": "Shown as the class card's banner, about 3:1. Answers the class; image_url is the image's public address."
+    },
+    {
+      "id": "remove_class_image", "title": "Remove a class's image", "role": "instructor",
+      "method": "DELETE", "endpoint": "/api/classes/{class_id}/image",
+      "uiRoute": "/app/my-classes → Class Settings",
+      "note": "The class card goes back to its gradient. Answers the class, with image_url null."
+    },
+    {
       "id": "update_class_sprints", "title": "Set or change a class's sprint schedule", "role": "instructor",
       "method": "PATCH", "endpoint": "/api/classes/{class_id}/sprints",
       "params": {"sprint_count": "int!", "sprint_frequency": "enum(weekly|biweekly|monthly)!", "sprints_start_on": "date!"},

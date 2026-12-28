@@ -105,6 +105,8 @@ interface ClassContextValue {
   setClassExternalTasksUrl: (classId: string, externalTasksUrl: string | null) => Promise<void>;
   /** Save the class's last day of classes (a YYYY-MM-DD day); the class list shows it at once. */
   setClassEndDate: (classId: string, endDate: string) => Promise<void>;
+  /** Save the class's image (null removes it) and answer its new address; its card shows it at once. */
+  setClassImage: (classId: string, image: Blob | null) => Promise<string | null>;
   /**
    * Save the class's sprint schedule, which every team's sprints follow; the class list shows it at
    * once. Answers the class's number of teams and the sprints written across them.
@@ -294,6 +296,15 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     [applyUpdatedClass],
   );
 
+  const setClassImage = useCallback(
+    async (classId: string, image: Blob | null) => {
+      const updated = image ? await api.setClassImage(classId, image) : await api.removeClassImage(classId);
+      applyUpdatedClass(classId, updated);
+      return updated.image_url ?? null;
+    },
+    [applyUpdatedClass],
+  );
+
   const setClassSprints = useCallback(
     async (classId: string, schedule: ApiClassSprintSchedule) => {
       const { class: updated, ...written } = await api.updateClassSprints(classId, schedule);
@@ -433,6 +444,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       setClassLifecycleStatus,
       setClassExternalTasksUrl,
       setClassEndDate,
+      setClassImage,
       setClassSprints,
       hideClassFromUI,
     }),
@@ -454,6 +466,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       setClassLifecycleStatus,
       setClassExternalTasksUrl,
       setClassEndDate,
+      setClassImage,
       setClassSprints,
       hideClassFromUI,
     ],

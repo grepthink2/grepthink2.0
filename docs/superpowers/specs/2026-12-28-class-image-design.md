@@ -1,6 +1,6 @@
 # A class's own image
 
-Date: 2026-12-28. Status: proposed.
+Date: 2026-12-28. Status: agreed 2026-12-28.
 
 ## 1. Today
 
