@@ -34,7 +34,7 @@
 -- applied the forms routes answer a database error while everything else works. Apply on DEV before the branch
 -- is tested there, and on PROD before the release that ships it. Update supabase/schema.sql once it is applied.
 --
--- Applied: DEV —
+-- Applied: DEV — 2026-12-28 (by Claude, via the Supabase connector, after a rolled-back rehearsal; catalog check)
 --          PROD —
 --
 -- PREFLIGHT (expect no rows; on a re-run, exactly the four tables):
