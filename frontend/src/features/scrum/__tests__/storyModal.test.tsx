@@ -33,8 +33,8 @@ const setup = (storyOver = {}, over = {}) => {
     onCommentPosted: vi.fn(),
     ...over,
   };
-  render(<StoryModal {...props} />);
-  return props;
+  const { rerender } = render(<StoryModal {...props} />);
+  return { ...props, rerender: (next: object) => rerender(<StoryModal {...props} {...next} />) };
 };
 
 describe('StoryModal — editing the story', () => {
@@ -274,8 +274,9 @@ describe('StoryModal — delete (backlog only)', () => {
   });
 
   it('stays enabled while deleting, with aria-busy, and ignores a second click', async () => {
-    const p = setup({ sprint_id: null }, { deleting: true });
+    const p = setup({ sprint_id: null });
     await userEvent.click(screen.getByRole('button', { name: 'Delete story' }));
+    p.rerender({ deleting: true });
     const busy = within(screen.getByRole('group', { name: /^Delete US-/ })).getByRole('button', { name: 'Deleting…' });
     expect(busy).toBeEnabled();
     expect(busy).toHaveAttribute('aria-busy', 'true');

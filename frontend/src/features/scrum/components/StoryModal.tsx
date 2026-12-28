@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { InlineConfirm } from '@components/ConfirmDialog/ConfirmDialog';
 import { Fold, FoldList } from '@components/Fold/Fold';
@@ -74,10 +74,13 @@ export default function StoryModal({
   // In-place editing of the story's text (the create-only StoryEditorModal has
   // always pointed here for edits; until 2026-09-25 nothing was wired).
   const [editing, setEditing] = useState<null | EditFocus>(null);
+  /** Each edit's form is new, also over the last one's while that fades: it takes focus, and its rows are its own. */
+  const [edit, setEdit] = useState(0);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftDescription, setDraftDescription] = useState('');
   const [draftCriteria, setDraftCriteria] = useState<string[]>([]);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const questionRef = useRef<HTMLDivElement>(null);
   const criteria = story.acceptance_criteria;
   // A criterion past its soft limit is kept and flagged; Save waits until it fits.
   const canSave = Boolean(draftTitle.trim()) && criteriaFit(draftCriteria);
@@ -115,6 +118,8 @@ export default function StoryModal({
   }, [open, editing]);
 
   const ask = (next: Confirm) => {
+    // A delete under way keeps its question, which says so, until it ends.
+    if (deleting || deletingTask) return;
     if (confirm) setQuestion(question + 1);
     setConfirm(next);
   };
@@ -128,8 +133,11 @@ export default function StoryModal({
     await onDeleteTask(confirm.task.id);
     setDeletingTask(false);
     setConfirm(null);
-    // The question had focus, and the row that asked it has gone.
-    sheetRef.current?.focus({ preventScroll: true });
+    // The question's focus goes to the sheet, since the row that asked has gone. Focus moved elsewhere meanwhile stays.
+    const active = document.activeElement;
+    if (!active || active === document.body || questionRef.current?.contains(active)) {
+      sheetRef.current?.focus({ preventScroll: true });
+    }
   };
 
   /**
@@ -140,6 +148,7 @@ export default function StoryModal({
     setDraftTitle(story.title);
     setDraftDescription(story.description_md ?? '');
     setDraftCriteria(focus === 'criteria' && criteria.length === 0 ? [''] : criteria);
+    setEdit(edit + 1);
     setEditing(focus);
   };
 
@@ -174,6 +183,7 @@ export default function StoryModal({
           <span className="story-modal__swap">
             <Fading over open={editing !== null} className="story-modal__title-edit">
               <input
+                key={edit}
                 className="story-modal__title-input"
                 aria-label="Story title"
                 value={draftTitle}
@@ -249,35 +259,37 @@ export default function StoryModal({
               )}
             </Fading>
             <Fading as="div" over open={editing !== null} className="story-modal__edit-form">
-              <CriteriaEditor value={draftCriteria} onChange={setDraftCriteria} autoFocus={editing === 'criteria'} />
-              <label className="story-modal__label" htmlFor="story-modal-description">Description</label>
-              <textarea
-                id="story-modal-description"
-                aria-describedby="story-modal-description-hint"
-                rows={6}
-                value={draftDescription}
-                maxLength={20000}
-                placeholder="Notes, links, anything the team needs…"
-                autoFocus={editing === 'description'}
-                onChange={(e) => setDraftDescription(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveEdit(); }}
-              />
-              <div className="story-modal__edit-foot">
-                <span className="story-modal__hint" id="story-modal-description-hint">
-                  **bold** · `code` · - lists · ⌘/Ctrl+Enter to save
-                </span>
-                <button type="button" className="story-modal__edit-cancel" onClick={() => setEditing(null)}>
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="story-modal__edit-save"
-                  onClick={saveEdit}
-                  disabled={!canSave}
-                >
-                  Save
-                </button>
-              </div>
+              <Fragment key={edit}>
+                <CriteriaEditor value={draftCriteria} onChange={setDraftCriteria} autoFocus={editing === 'criteria'} />
+                <label className="story-modal__label" htmlFor="story-modal-description">Description</label>
+                <textarea
+                  id="story-modal-description"
+                  aria-describedby="story-modal-description-hint"
+                  rows={6}
+                  value={draftDescription}
+                  maxLength={20000}
+                  placeholder="Notes, links, anything the team needs…"
+                  autoFocus={editing === 'description'}
+                  onChange={(e) => setDraftDescription(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveEdit(); }}
+                />
+                <div className="story-modal__edit-foot">
+                  <span className="story-modal__hint" id="story-modal-description-hint">
+                    **bold** · `code` · - lists · ⌘/Ctrl+Enter to save
+                  </span>
+                  <button type="button" className="story-modal__edit-cancel" onClick={() => setEditing(null)}>
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="story-modal__edit-save"
+                    onClick={saveEdit}
+                    disabled={!canSave}
+                  >
+                    Save
+                  </button>
+                </div>
+              </Fragment>
             </Fading>
           </div>
         )}
@@ -382,7 +394,7 @@ export default function StoryModal({
           </footer>
         )}
 
-        <div className="story-modal__confirm">
+        <div className="story-modal__confirm" ref={questionRef}>
           <InlineConfirm
             key={question}
             open={confirm !== null}

@@ -276,6 +276,21 @@ describe('acceptance criteria', () => {
     expect(glides()).toEqual({});
   });
 
+  it('crossfade their limit hint, in a live region that stays', async () => {
+    const rows = Array.from({ length: 20 }, (_, i) => (i < 19 ? `Row ${i + 1}` : ''));
+    const { container } = render(<Form initial={rows} />);
+    const live = container.querySelector('.criteria-editor [aria-live]');
+    expect(live).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Criterion 20' }), 'x');
+    expect(container.querySelector('.criteria-editor [aria-live]')).toBe(live);
+    expect(live).toHaveTextContent(/20/);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove criterion 20' }));
+    const last = within(live as HTMLElement).getByText(/20/);     // over the new, empty one, until it has faded
+    expect(last.closest('[aria-hidden="true"], [inert]')).not.toBeNull();
+    await motion.finish();
+    expect(live).toHaveTextContent('');
+  });
+
   it('take focus in a new row at once', async () => {
     render(<Form initial={['One']} />);
     await userEvent.click(screen.getByRole('button', { name: 'Add criterion' }));
@@ -316,6 +331,70 @@ describe('inside a story', () => {
     await motion.finish();
     expect(row).not.toBeInTheDocument();
     expect(question).not.toBeInTheDocument();
+  });
+
+  it('a delete under way lets the person go on: it takes no focus back, and no other question', async () => {
+    const user = userEvent.setup();
+    const gone = deferred<void>();
+    vi.mocked(api.deleteScrumTask).mockReturnValue(gone.promise);
+    await open('?story=s1');
+    await user.click(within(await dialog()).getByRole('button', { name: 'Delete T-1' }));
+    await user.click(screen.getByRole('button', { name: 'Delete task' }));
+    await user.click(screen.getByRole('button', { name: 'Delete T-2' }));
+    expect(screen.queryByRole('group', { name: /^Delete T-2/ })).toBeNull();
+    const box = screen.getByLabelText('Comment on US-1');
+    await user.type(box, 'hel');
+    await act(async () => gone.resolve());
+    await motion.finish();
+    expect(screen.queryByRole('group', { name: /^Delete T-1/ })).toBeNull();
+    await user.keyboard('lo');
+    expect(box).toHaveValue('hello');
+  });
+
+  it('an edit started while the last one fades has its own rows, and focus', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board([], {
+      stories: [makeStory({ id: 's1', key: 'US-1', title: 'Login flow', acceptance_criteria: ['One', 'Two', 'Three'] })],
+    }));
+    await open('?story=s1');
+    await user.click(within(await dialog()).getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Remove criterion 1' }));
+    await motion.finish();
+    await user.click(screen.getByRole('button', { name: 'Remove criterion 1' }));
+    await motion.finish();
+    await user.click(screen.getAllByRole('button', { name: 'Cancel' })[0]);
+    expect(screen.getByLabelText('Story title').closest('[inert]')).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getAllByRole('textbox', { name: /^Criterion/ }).map((el) => (el as HTMLInputElement).value))
+      .toEqual(['One', 'Two', 'Three']);
+    expect(screen.getByLabelText('Story title')).toHaveFocus();
+  });
+
+  it('the points note folds in when the last points are given out, and out when they are not', async () => {
+    const story = (points: number) => board([], { stories: [
+      makeStory({ id: 's1', key: 'US-1', title: 'Login flow', points: 8, tasks: [{ ...T1, points }] })] });
+    vi.mocked(api.getScrumBoard).mockResolvedValue(story(5));
+    await open('?story=s1');
+    vi.mocked(api.getScrumBoard).mockResolvedValue(story(8));
+    await refetch();
+    const note = screen.getByText(/^All 8 points are assigned/);
+    expect(note.closest('.gt-fold')).toHaveAttribute('data-folding');
+    await motion.finish();
+    vi.mocked(api.getScrumBoard).mockResolvedValue(story(5));
+    await refetch();
+    expect(note.closest('[inert]')).not.toBeNull();
+    await motion.finish();
+    expect(note).not.toBeInTheDocument();
+  });
+
+  it('Delete story fades in once the story is in the backlog', async () => {
+    const user = userEvent.setup();
+    const [story, ...rest] = board().stories;
+    vi.mocked(api.updateStory).mockResolvedValue({ ...story, sprint_id: null });
+    await open('?story=s1');
+    vi.mocked(api.getScrumBoard).mockResolvedValue(board([], { stories: rest, backlog: [{ ...story, sprint_id: null }] }));
+    await user.selectOptions(within(await dialog()).getByRole('combobox', { name: 'Sprint' }), '');
+    expect((await screen.findByRole('button', { name: 'Delete story' })).closest('.scrum-fade')).toHaveClass('scrum-fade--in');
   });
 
   it('another question replaces the first at once, with focus on its Cancel', async () => {
