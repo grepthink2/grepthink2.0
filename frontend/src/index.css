@@ -90,13 +90,6 @@ button {
    utility in the global stylesheet. */
 .gt-visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 
-/* Route changes: quick cross-fade via the View Transitions API. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.2s;
-  animation-timing-function: ease;
-}
-
 /* Every scroller inside a page: thin, in the theme's colours. It has no specificity, so a class that hides its
    bar outranks it. No `::-webkit-scrollbar` for older Safari: it would make a Mac's overlay bars take room. */
 @media screen and (forced-colors: none) {
@@ -117,17 +110,14 @@ button {
   }
 }
 
-/* Reduced-motion kill switch for CSS animations/transitions. JS-timed UI delays
-   (modal close timers) are per-component concerns — see plan part 2. */
+/* Reduced motion: the net under every animation and transition that is not the motion grammar's. The
+   grammar's own moves (the mixins in styles/_motion.scss) outrank it with a class and !important: they
+   keep their fades, and --gt-motion takes their travel. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation: none !important;
   }
 }
 
