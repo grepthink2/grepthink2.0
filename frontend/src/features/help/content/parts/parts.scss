@@ -1,0 +1,156 @@
+// What the scenes lay their kit components out with, and the pieces the app draws with markup of its own. The classes
+// begin with `gt-scene-`, one hyphen: the Scene component's own are `gt-scene__`.
+
+// A region of a page.
+.gt-scene-page {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px;
+
+  &--top { justify-content: flex-start; }
+  &--tight { padding: 10px 16px; }
+}
+
+.gt-scene-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+
+  &--spread { justify-content: space-between; }
+  &--center { justify-content: center; }
+}
+
+.gt-scene-grow { flex: 1; min-width: 0; }
+.gt-scene-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+// Words.
+.gt-scene-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: var(--gt-weight-semibold);
+  line-height: 22px;
+  color: var(--gt-text-primary);
+}
+
+.gt-scene-name {
+  font-size: 13px;
+  font-weight: var(--gt-weight-medium);
+  line-height: 20px;
+  color: var(--gt-text-primary);
+  white-space: nowrap;
+}
+
+.gt-scene-muted { font-size: 12px; line-height: 18px; color: var(--gt-text-tertiary); white-space: nowrap; }
+
+.gt-scene-label {
+  margin-bottom: 8px;
+  font-size: var(--gt-text-body);
+  font-weight: var(--gt-weight-medium);
+  color: var(--gt-text-secondary);
+}
+
+.gt-scene-caps {
+  font-size: 11px;
+  font-weight: var(--gt-weight-semibold);
+  letter-spacing: 0.05em;
+  line-height: 16px;
+  color: var(--gt-text-tertiary);
+  text-transform: uppercase;
+}
+
+.gt-scene-code { font-family: var(--gt-font-mono); }
+
+// Grids: a meeting card's cells, two fields side by side, and three project cards, the middle one whole at any width.
+.gt-scene-cells {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 12px;
+
+  > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+}
+
+.gt-scene-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.gt-scene-cards { display: grid; grid-template-columns: repeat(3, 200px); gap: 12px; }
+
+// The TSR graph.
+.gt-scene-lines {
+  display: grid;
+  grid-template-columns: auto minmax(40px, 1fr) auto;
+  gap: 8px;
+
+  > svg { width: 100%; }
+
+  &__name { display: flex; align-items: center; font-size: 13px; font-weight: var(--gt-weight-medium); }
+}
+
+// The app's sidebar, with the page it belongs to beside it and nothing on that to read.
+.gt-scene-shell {
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr);
+
+  &__page {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 24px 20px;
+
+    > span { height: 72px; margin-right: -40px; border-radius: var(--gt-radius-sm); background: var(--gt-surface); }
+    > span:first-child { width: 40%; height: 20px; }
+  }
+}
+
+.gt-scene-sidebar {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  background: var(--gt-sidebar);
+  color: var(--gt-on-fill);
+
+  &__group {
+    display: flex;
+    align-items: center;
+    height: 28px;
+    margin-top: 4px;
+    padding: 0 11px;
+    font-size: 11px;
+    font-weight: var(--gt-weight-semibold);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 11px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+}
+
+// A narrow picture, as on a phone: `gt-scene-wide` marks what it can do without.
+@container gt-scene (max-width: 440px) {
+  .gt-scene-wide { display: none !important; }
+
+  .gt-scene-page {
+    padding: 16px;
+
+    &--tight { padding: 8px 10px; }
+  }
+
+  .gt-scene-row--wrap { flex-wrap: wrap; }
+  .gt-scene-cells { grid-template-columns: repeat(2, auto); }
+  .gt-scene-cells .gt-scene-name { white-space: normal; }
+  .gt-scene-shell { grid-template-columns: 204px minmax(0, 1fr); }
+  .gt-scene-shell__page { padding: 24px 12px; }
+  .gt-scene-sidebar { padding: 8px; }
+}
