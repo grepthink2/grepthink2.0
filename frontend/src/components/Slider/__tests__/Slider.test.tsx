@@ -420,12 +420,4 @@ describe('Slider', () => {
     const [input] = cssRules('.gt-input', 'max-width: 767px');
     expect(input.getPropertyValue('min-height')).toBe('44px');
   });
-
-  it('holds the thumb still under reduced motion', () => {
-    render(<Slider label="Share" />);
-    const [webkitThumb] = cssRules('.gt-slider__input::-webkit-slider-thumb', 'prefers-reduced-motion');
-    expect(webkitThumb.getPropertyValue('transition')).toBe('none');
-    const [mozThumb] = cssRules('.gt-slider__input::-moz-range-thumb', 'prefers-reduced-motion');
-    expect(mozThumb.getPropertyValue('transition')).toBe('none');
-  });
 });

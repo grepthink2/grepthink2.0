@@ -151,6 +151,16 @@ export const NAMES_ALLOWLIST = [
       'Dropdown was added to the kit after the design manifest was frozen, so no export there names it.',
   },
   {
+    path: 'src/components/Fold',
+    reason:
+      'Fold and FoldList were added to the kit after the design manifest was frozen, so no export there names them.',
+  },
+  {
+    path: 'src/components/SwapLabel',
+    reason:
+      'SwapLabel and DrawnCheck were added to the kit after the design manifest was frozen, so no export there names them.',
+  },
+  {
     path: 'src/components/Slug',
     reason:
       'Slug was added to the kit after the design manifest was frozen, so no export there names it. Its drawing is ' +

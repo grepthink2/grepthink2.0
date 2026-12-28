@@ -222,15 +222,17 @@ every distance and every size-change duration by it.
 
 **Today and still to come.**
 - **Today:** the kit's cards settle and leave at the values above: Popover (with Menu, Dropdown and InfoPopover),
-  PersonHoverCard, the DatePickerField calendar, Modal, ConfirmDialog and Drawer. A dialog that replaces a dialog
-  keeps the scrim, and Modal and Popover glide to a new height when their `glideKey` changes. Tooltip and
-  IconButton's label fade. All of them keep their fades under reduced motion and lose their travel. Toast still
-  rises in and fades out at times of its own, and under reduced motion appears and goes at once. Controls change
-  state on the two transitions, ProgressBar's fill too. Skeleton shimmers and Spinner turns, more slowly under
-  reduced motion.
-- **Still to come:** the fold, the stagger, charts, reorder, real time, confirm and the slug's crossing in the kit;
-  page arrivals, the smaller changes and the theme's wipe in the app. The landing page moves at these values already
-  (Marketing surface, below).
+  PersonHoverCard, the DatePickerField calendar, Modal, ConfirmDialog, Drawer and Toast. A dialog that replaces a
+  dialog keeps the scrim, and Modal and Popover glide to a new height when their `glideKey` changes. Tooltip and
+  IconButton's label fade. Fold and FoldList fold, and so do Alert and InlineConfirm with `open`, and a field's
+  error line, which crossfades with its help line. SwapLabel crossfades a label, and DrawnCheck draws the check of a
+  success Toast. UnreadBadge fades from and to none and swaps its number. ProgressBar draws. `useStagger` plays a
+  list's arrival, and `useReorder` a reorder; the ToastStack glides with it. All of them keep their fades under
+  reduced motion and lose their travel. Controls change state on the two transitions. Skeleton shimmers and Spinner
+  turns, more slowly under reduced motion.
+- **Still to come:** charts and the slug's crossing in the kit; in the app, page arrivals, the smaller changes, the
+  theme's wipe, and the lists, messages and boards that take the parts above. The landing page moves at these values
+  already (Marketing surface, below).
 
 ## MARKETING SURFACE (grepthink.com) — deliberate exceptions
 The public landing, showcase and contact pages stay light, including their dialogs. Everything below is

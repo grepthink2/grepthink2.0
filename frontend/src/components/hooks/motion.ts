@@ -89,3 +89,26 @@ export function whenOnScreen(el: Element, seen: () => void): () => void {
   observer.observe(el);
   return () => observer.disconnect();
 }
+
+/** How far outside the window an item still moves, in px: a small scroll during the move shows it. */
+const NEAR = 100;
+
+/**
+ * The items of one list, in reading order, that are in the window or just outside it. It looks for the first and stops
+ * after the last, so a list of 300 rows has a dozen measured, not 300.
+ */
+export function nearWindow<T extends Element>(items: readonly T[]): T[] {
+  let first = 0;
+  let end = items.length;
+  while (first < end) {
+    const middle = Math.floor((first + end) / 2);
+    if (items[middle].getBoundingClientRect().bottom < -NEAR) first = middle + 1;
+    else end = middle;
+  }
+  const near: T[] = [];
+  for (const item of items.slice(first)) {
+    if (item.getBoundingClientRect().top > window.innerHeight + NEAR) break;
+    near.push(item);
+  }
+  return near;
+}

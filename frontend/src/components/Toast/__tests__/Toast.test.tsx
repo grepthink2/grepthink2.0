@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
 import { Toast, ToastStack } from '../Toast';
 import { useToasts } from '../useToasts';
 
@@ -34,7 +36,6 @@ describe('Toast', () => {
     expect(onAction).toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
-    await vi.advanceTimersByTimeAsync(200); // exit animation
     expect(onDismiss).toHaveBeenCalled();
   });
 
@@ -47,12 +48,12 @@ describe('Toast', () => {
     expect(phone.getPropertyValue('align-items')).toBe('center');
   });
 
-  // onDismiss fires after the timeout plus the 150 ms exit animation.
+  // Without animations a toast goes in the moment its time is up.
   it('auto-dismisses a success after 5 seconds', () => {
     vi.useFakeTimers();
     const onDismiss = vi.fn();
     render(<Toast variant="success" message="Saved" onDismiss={onDismiss} />);
-    act(() => { vi.advanceTimersByTime(5149); });
+    act(() => { vi.advanceTimersByTime(4999); });
     expect(onDismiss).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(1); });
     expect(onDismiss).toHaveBeenCalledTimes(1);
@@ -62,7 +63,7 @@ describe('Toast', () => {
     vi.useFakeTimers();
     const onDismiss = vi.fn();
     render(<Toast variant="error" message="Failed" onDismiss={onDismiss} />);
-    act(() => { vi.advanceTimersByTime(8149); });
+    act(() => { vi.advanceTimersByTime(7999); });
     expect(onDismiss).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(1); });
     expect(onDismiss).toHaveBeenCalledTimes(1);
@@ -83,20 +84,47 @@ describe('Toast', () => {
     act(() => { vi.advanceTimersByTime(4000); });
     const latest = vi.fn();
     rerender(<Toast variant="success" message="Saved" onDismiss={latest} />);
-    act(() => { vi.advanceTimersByTime(1150); });
+    act(() => { vi.advanceTimersByTime(1000); });
     expect(first).not.toHaveBeenCalled();
     expect(latest).toHaveBeenCalledTimes(1);
   });
 
-  it('does not call onDismiss once unmounted during its exit', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const onDismiss = vi.fn();
-    const { unmount } = render(<Toast message="Saved" onDismiss={onDismiss} />);
-    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
-    unmount();
-    await vi.advanceTimersByTimeAsync(200);
-    expect(onDismiss).not.toHaveBeenCalled();
+  describe('leaving', () => {
+    let motion: ReturnType<typeof stubMotion>;
+    beforeEach(() => {
+      motion = stubMotion();
+    });
+    afterEach(() => motion.restore());
+
+    it('is inert until it has gone, and only then calls onDismiss', async () => {
+      const onDismiss = vi.fn();
+      const { container } = render(<Toast message="Saved" onDismiss={onDismiss} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+      expect(container.firstChild).toHaveAttribute('inert');
+      expect(container.firstChild).toHaveClass('gt-toast--leaving');
+      expect(onDismiss).not.toHaveBeenCalled();
+      await motion.finish();
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+      // The parent takes it out. Until then it stays out of sight and out of reach.
+      expect(container.firstChild).toHaveAttribute('inert');
+      expect(container.firstChild).toHaveClass('gt-toast--leaving');
+    });
+
+    it('does not call onDismiss once unmounted during its exit', async () => {
+      const onDismiss = vi.fn();
+      const { unmount } = render(<Toast message="Saved" onDismiss={onDismiss} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+      unmount();
+      await motion.finish();
+      expect(onDismiss).not.toHaveBeenCalled();
+    });
+  });
+
+  it('draws a check for a success alone', () => {
+    const { container, rerender } = render(<Toast variant="success" message="Saved" />);
+    expect(container.querySelector('.gt-drawn-check--draws')).not.toBeNull();
+    rerender(<Toast variant="error" message="Failed" />);
+    expect(container.querySelector('.gt-drawn-check')).toBeNull();
   });
 });
 
@@ -111,23 +139,55 @@ describe('ToastStack', () => {
     const toasts = [{ id: 7, variant: 'success' as const, message: 'Saved' }];
     const { rerender } = render(<ToastStack toasts={toasts} onDismiss={onDismiss} />);
     // A parent re-render (a drag, a poll) every second hands the stack the same queue.
-    for (let s = 0; s < 5; s += 1) {
+    for (let s = 0; s < 4; s += 1) {
       act(() => { vi.advanceTimersByTime(1000); });
       rerender(<ToastStack toasts={toasts} onDismiss={onDismiss} />);
     }
-    act(() => { vi.advanceTimersByTime(149); });
+    act(() => { vi.advanceTimersByTime(999); });
     expect(onDismiss).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(1); });
     expect(onDismiss).toHaveBeenCalledWith(7);
   });
 
   it('renders nothing when empty and caps the stack at three', () => {
-    const { container, rerender } = render(<ToastStack toasts={[]} />);
-    expect(container.querySelector('.gt-toast-stack')).toBeNull();
+    const { rerender } = render(<ToastStack toasts={[]} />);
+    expect(document.querySelector('.gt-toast-stack')).toBeNull();
 
     rerender(<ToastStack toasts={[1, 2, 3, 4].map((id) => ({ id, message: `n${id}` }))} />);
-    expect(container.querySelectorAll('.gt-toast')).toHaveLength(3);
+    expect(document.querySelectorAll('.gt-toast')).toHaveLength(3);
     expect(screen.queryByText('n4')).not.toBeInTheDocument();
+  });
+});
+
+describe('ToastStack, on the page', () => {
+  it('is under body, whatever it sits in', () => {
+    render(<div style={{ transform: 'translateX(8px)' }}><ToastStack toasts={[{ id: 1, message: 'Saved' }]} /></div>);
+    expect(document.querySelector('.gt-toast-stack')?.parentElement).toBe(document.body);
+  });
+
+  it('glides the ones above one that has gone, from where they stood', async () => {
+    const motion = stubMotion();
+    // The stack stands on the bottom edge: a toast's place is the height of what is under it, and an empty one has none.
+    const height = (el: Element) => (el.querySelector('.gt-toast') ? 40 : 0) + 8;
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (!this.dataset.reorderId) return { left: 0, top: 700 } as DOMRect;
+      const under = Array.from(this.parentElement!.children).slice(Array.from(this.parentElement!.children).indexOf(this));
+      const top = 700 - under.reduce((sum, el) => sum + height(el), 0);
+      return { left: 0, top, bottom: top + 40 } as DOMRect;
+    });
+    function Screen() {
+      const [toasts, setToasts] = useState([3, 2, 1].map((id) => ({ id, message: `n${id}` })));
+      return <ToastStack toasts={toasts} onDismiss={(id) => setToasts(toasts.filter((t) => t.id !== id))} />;
+    }
+    render(<Screen />);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Dismiss' })[2]);
+    expect(motion.played).toEqual([]);
+    await motion.finish();
+    expect(screen.queryByText('n1')).toBeNull();
+    expect(motion.played.map(({ el, frames }) => [el.textContent, frames[0].translate])).toEqual([['n3', '0px -48px'], ['n2', '0px -48px']]);
+    motion.restore();
+    vi.restoreAllMocks();
   });
 });
 

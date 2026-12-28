@@ -3,12 +3,13 @@ import type { PreviewMeta } from '@components/previewMeta';
 import { Button } from '@components/Button/Button';
 import { Alert } from './Alert';
 
-export const meta: PreviewMeta = { group: 'Feedback', height: 350 };
+export const meta: PreviewMeta = { group: 'Feedback', height: 410 };
 
 const retry = () => {};
 
 export default function AlertPreview() {
   const [showPreview, setShowPreview] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   return (
     <div className="ds-stack" style={{ gap: 12 }}>
       {showPreview && (
@@ -27,6 +28,10 @@ export default function AlertPreview() {
       >
         Check your connection; your edits are still here.
       </Alert>
+      <div>
+        <Button size="sm" variant="outline" onClick={() => setError(error ? null : "Couldn't add Ben Okafor.")}>Fold an error in or out</Button>
+        <Alert open={error !== null} tone="error" style={{ marginTop: 12 }}>{error}</Alert>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { createRef } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
 import { ProgressBar } from '../ProgressBar';
 
 const fill = (container: HTMLElement) => container.querySelector<HTMLElement>('.gt-progress__fill')!;
@@ -121,7 +122,7 @@ describe('ProgressBar', () => {
     expect(cssRules('.gt-progress--inline')[0].getPropertyValue('min-width')).toBe('40px');
   });
 
-  it('takes its size and tone, and drops its transition under reduced motion', () => {
+  it('takes its size and tone', () => {
     const { container, rerender } = render(<ProgressBar value={10} />);
     const root = container.firstChild as HTMLElement;
     expect(root).toHaveClass('gt-progress--md');
@@ -134,7 +135,6 @@ describe('ProgressBar', () => {
       rerender(<ProgressBar value={10} tone={tone} />);
       expect(fill(container)).toHaveClass(`gt-progress__fill--${tone}`);
     }
-    expect(cssRules('.gt-progress__fill', 'prefers-reduced-motion')[0].getPropertyValue('transition')).toBe('none');
   });
 
   it('passes className, native props and ref to its root, and keeps the bar’s role and values to itself', () => {
@@ -153,5 +153,73 @@ describe('ProgressBar', () => {
     // @ts-expect-error: decorative hides the bar
     const hidden = <ProgressBar value={1} aria-hidden />;
     expect([roled, now, named, hidden]).toHaveLength(4);
+  });
+});
+
+describe('ProgressBar, drawing', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => {
+    motion.restore();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  const widths = () => motion.played.map(({ frames }) => frames.map((frame) => frame.width));
+
+  it('draws from 0, then from the old value to the new, which it reports at once', () => {
+    const { rerender } = render(<ProgressBar value={40} />);
+    rerender(<ProgressBar value={60} />);
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '60');
+    expect(widths()).toEqual([['0%', '40%'], ['40%', '60%']]);
+    expect(motion.played[1].timing).toEqual({ duration: 400, easing: 'cubic-bezier(.4, 0, .2, 1)' });
+  });
+
+  it('plays nothing for the same value, or for an empty bar', () => {
+    const { rerender } = render(<ProgressBar value={40} />);
+    rerender(<ProgressBar value={40} tone="blue" />);
+    rerender(<ProgressBar value={80} max={200} />);
+    expect(motion.played).toHaveLength(1);
+    render(<ProgressBar value={0} />);
+    expect(motion.played).toHaveLength(1);
+  });
+
+  it('changed in the middle of a draw, goes on from the width on screen', () => {
+    const { container, rerender } = render(<ProgressBar value={40} />);
+    const draw = { playState: 'running', cancel: vi.fn() };
+    vi.spyOn(Element.prototype, 'animate').mockReturnValueOnce(draw as unknown as Animation);
+    rerender(<ProgressBar value={60} />);
+    fill(container).getBoundingClientRect = () => ({ width: 100 }) as DOMRect;
+    fill(container).parentElement!.getBoundingClientRect = () => ({ width: 200 }) as DOMRect;
+    rerender(<ProgressBar value={90} />);
+    expect(draw.cancel).toHaveBeenCalled();
+    expect(widths().at(-1)).toEqual(['50%', '90%']);
+  });
+
+  it('under the window, waits, and draws the value it has when it is reached', () => {
+    let reach = () => {};
+    vi.stubGlobal('IntersectionObserver', class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        reach = () => callback([{ isIntersecting: true }]);
+      }
+    });
+    const { container, rerender } = render(<ProgressBar value={40} />);
+    rerender(<ProgressBar value={60} />);
+    expect(motion.played).toEqual([]);
+    expect(fill(container).style.visibility).toBe('hidden');
+    reach();
+    expect(fill(container).style.visibility).toBe('');
+    expect(widths()).toEqual([['0%', '60%']]);
+  });
+
+  it('is there at once under reduced motion', () => {
+    motion.restore();
+    motion = stubMotion({ reduced: true });
+    const { rerender } = render(<ProgressBar value={40} />);
+    rerender(<ProgressBar value={60} />);
+    expect(motion.played).toEqual([]);
   });
 });

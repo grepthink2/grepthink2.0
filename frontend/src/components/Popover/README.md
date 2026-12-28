@@ -43,7 +43,7 @@ The kit's cards share these, and the bundle exports them. A card that is none of
 - `useHeld(value)` is the last value there was: what a leaving card goes on showing when its item has been cleared.
 - `useGlideHeight(ref, key)` glides an element to its new height when `key` changes. Modal and Popover take the key as `glideKey`.
 - `motionTokens()` reads the motion tokens as numbers and easings, and `play(el, frames, timing)` is `element.animate()`, or nothing where there is no time to play.
-- `settled(el)` resolves when an element's own animations are over, `canAnimate()` says whether the browser can tell, and `whenOnScreen(el, seen)` runs once when an element comes into the window.
+- `settled(el)` resolves when an element's own animations are over, `canAnimate()` says whether the browser can tell, and `whenOnScreen(el, seen)` runs once when an element comes into the window. `nearWindow(items)` picks the items of a list that are in or just outside it.
 
 ## Themes
 
