@@ -1,8 +1,10 @@
 // The team page's chat card. It sits in the page's aside among cards the page draws itself
 // (.project-view__card), so the kit Card takes their edge, padding and title size here.
-// The settings dialog's own layout is at the end. Tokens only, so no @use.
+// The settings dialog's own layout is at the end.
+@use '@styles/motion' as *;
 
 .chat-card {
+  @include gt-fade; // into the place held for it
   border: 1px solid var(--gt-border);
   min-width: 0;
 

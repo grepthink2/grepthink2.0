@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubMotion } from '@/test/motion';
 import type { ApiChatConnection } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 
@@ -93,10 +94,28 @@ describe('ChatCard — whether it shows', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('renders nothing while the first answer is on its way', () => {
-    chatApi.getChatConnections.mockReturnValue(new Promise(() => {}));
-    const { container } = render(<ChatCard projectId="p1" />);
-    expect(container).toBeEmptyDOMElement();
+  it('holds its place until the first answer, then puts the card in it', async () => {
+    let answer: (value: unknown) => void = () => {};
+    chatApi.getChatConnections.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(<ChatCard projectId="p1" placeholder={<div data-testid="place" />} />);
+    expect(screen.getByTestId('place')).toBeInTheDocument();
+
+    await act(async () => answer({ connections: [CONNECTED] }));
+    expect(screen.getByRole('heading', { name: 'Chat reminders' })).toBeInTheDocument();
+    expect(screen.queryByTestId('place')).not.toBeInTheDocument();
+  });
+
+  it('folds that place shut, once, when there turns out to be no card', async () => {
+    const motion = stubMotion();
+    try {
+      answers();
+      const { container } = render(<ChatCard projectId="p1" placeholder={<div data-testid="place" />} />);
+      await waitFor(() => expect(screen.getByTestId('place').closest('[inert]')).not.toBeNull());
+      await motion.finish();
+      expect(container).toBeEmptyDOMElement();
+    } finally {
+      motion.restore();
+    }
   });
 
   it('says it could not load, and loads again on Try again', async () => {
