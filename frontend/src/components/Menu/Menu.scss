@@ -45,7 +45,7 @@
 .gt-menu__item--described > :not(.gt-menu__text) { height: 18px; align-items: center; }
 .gt-menu__text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .gt-menu__description { font-size: 12px; line-height: 17px; font-weight: var(--gt-weight-regular); color: var(--gt-text-secondary); }
-.gt-menu:where(:has(> .gt-menu__item--described)) { width: max-content; max-width: min(340px, calc(100vw - 32px)); }
+.gt-menu:where(:has(.gt-menu__item--described)) { width: max-content; max-width: min(340px, calc(100vw - 32px)); }
 
 /* ── Phones (< 768px) ── */
 @media (max-width: 767px) {
