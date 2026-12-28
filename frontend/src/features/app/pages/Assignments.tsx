@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState, useEffect, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { formatDeadline, formatInstant } from '@/lib/dateUtils';
 import { useNavigate } from 'react-router-dom';
 import { useClass, useSelectedClassRole, type ClassRole } from '@/lib/classContext';
@@ -17,6 +17,7 @@ import StudentAssignmentsTable, {
 } from '../components/Assignments/StudentAssignmentsTable';
 import { resolveAssignmentState, type StartBlock } from '../utils/assignmentState';
 import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
+import { useStagger } from '@/components/hooks/useStagger';
 import { TableSkeleton } from '@/components/Skeleton/TableSkeleton';
 import './Assignments.scss';
 
@@ -257,6 +258,9 @@ const Assignments: React.FC = () => {
     () => (current ? buildTables(current, zone, noTeamBlock) : null),
     [current, zone, noTeamBlock],
   );
+  // Once for each class's list: not when the school's zone or the reader's role rebuilds its rows.
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  useStagger(bodyRef, tables !== null && tables.error === null, { arrivalKey: current?.classId });
   const showPicture =
     classRole === 'student' &&
     !isPreviewing &&
@@ -323,13 +327,14 @@ const Assignments: React.FC = () => {
         <StudentAssignmentsTable
           key={selectedClass?.id}
           assignments={isPreviewing ? tables.previewRows : tables.rows}
+          bodyRef={bodyRef}
           onStart={handleOpen}
           onEditSubmission={handleOpen}
         />
         {showPicture && (
           // A picture that fails to load leaves the list as it is.
           <ErrorBoundary fallback={null} resetKey={classId}>
-            <Suspense fallback={null}>
+            <Suspense fallback={<div className="assignments__picture-space" />}>
               <TsrPicture />
             </Suspense>
           </ErrorBoundary>

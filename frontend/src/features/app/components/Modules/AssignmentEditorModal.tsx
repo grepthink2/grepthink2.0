@@ -1,11 +1,19 @@
-import React, { useState, useEffect, useEffectEvent } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { parse, isValid } from 'date-fns';
-import { X, FileText, Globe, Trash2 } from 'lucide-react';
+import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
+import { InlineConfirm } from '@/components/ConfirmDialog/ConfirmDialog';
 import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
 import { DATETIME_FORMAT } from '@/components/DatePickerField/dateFormats';
+import { Drawer } from '@/components/Drawer/Drawer';
+import { Fold } from '@/components/Fold/Fold';
+import { settled } from '@/components/hooks/motion';
+import { useHeld } from '@/components/hooks/usePresence';
 import { Input } from '@/components/Input/Input';
+import { RadioGroup } from '@/components/RadioGroup/RadioGroup';
 import { pickerTextToIso, toPickerText } from '@/lib/dateUtils';
 import { useNow } from '@/lib/useNow';
+import { useAlive } from '@features/app/hooks/useAlive';
 import { type Assignment, type AssignmentStatus } from './AssignmentList';
 import './AssignmentEditorModal.scss';
 
@@ -39,7 +47,8 @@ const AssignmentEditorModal: React.FC<AssignmentEditorModalProps> = ({
   onSave,
   onDelete,
 }) => {
-  const isOpen = assignment !== null;
+  // While the drawer leaves it goes on showing the assignment it was opened on.
+  const shown = useHeld(assignment);
 
   const [name,         setName]         = useState(assignment?.title ?? '');
   const [openDate,     setOpenDate]     = useState(assignment?.openDate ?? '');
@@ -48,7 +57,6 @@ const AssignmentEditorModal: React.FC<AssignmentEditorModalProps> = ({
     assignment ? toEditorStatus(assignment.status) : 'published',
   );
   const [acceptUntil,  setAcceptUntil]  = useState(toPickerText(assignment?.acceptUntil));
-  const [isClosing,      setIsClosing]      = useState(false);
   const [isSubmitting,   setIsSubmitting]   = useState(false);
   const [isDeleting,     setIsDeleting]     = useState(false);
   const [confirmDelete,  setConfirmDelete]  = useState(false);
@@ -88,7 +96,7 @@ const AssignmentEditorModal: React.FC<AssignmentEditorModalProps> = ({
   // rescheduled, so it is never frozen.
   const now = useNow(30000);
   const deadlinePassed =
-    assignment?.status !== 'draft' && Boolean(assignment?.dueAt) && new Date(assignment!.dueAt!) <= now;
+    shown?.status !== 'draft' && Boolean(shown?.dueAt) && new Date(shown!.dueAt!) <= now;
 
   const isDirty =
     name.trim() !== origName.trim() ||
@@ -97,24 +105,32 @@ const AssignmentEditorModal: React.FC<AssignmentEditorModalProps> = ({
     status      !== origStatus      ||
     acceptUntil !== origAcceptUntil;
 
-  const handleClose = () => {
-    setIsClosing(true);
-    setTimeout(() => { setIsClosing(false); onClose(); }, 250);
+  const busy = isSubmitting || isDeleting;
+
+  // One that went while it was saving closes nothing: another may be open by then.
+  const alive = useAlive();
+  const lateRef = useRef<HTMLButtonElement>(null);
+  const deleteRef = useRef<HTMLButtonElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  // The message opens at the end of the body, which may be scrolled away from it.
+  useEffect(() => {
+    const box = errorRef.current;
+    if (error === null || !box?.parentElement) return undefined;
+    let current = true;
+    void settled(box.parentElement).then(() => {
+      if (current) box.scrollIntoView?.({ block: 'nearest' });
+    });
+    return () => {
+      current = false;
+    };
+  }, [error]);
+
+  /** The confirm leaves, so what it held of the focus goes back to the button that opened it. */
+  const cancelDelete = () => {
+    setConfirmDelete(false);
+    deleteRef.current?.focus();
   };
-
-  // Escape uses the latest close handler; the listener only lives while open.
-  const onEscape = useEffectEvent(() => handleClose());
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onEscape(); };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isOpen]);
-
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? 'hidden' : 'unset';
-    return () => { document.body.style.overflow = 'unset'; };
-  }, [isOpen]);
 
   const handleSave = async () => {
     setError(null);
@@ -143,7 +159,7 @@ const AssignmentEditorModal: React.FC<AssignmentEditorModalProps> = ({
         // window, and an untouched one is left out so it is never rewritten.
         acceptUntil: acceptUntil === origAcceptUntil ? undefined : acceptUntil ? acceptUntil : null,
       });
-      handleClose();
+      if (alive.current) onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save assignment');
     } finally {
@@ -159,200 +175,142 @@ const AssignmentEditorModal: React.FC<AssignmentEditorModalProps> = ({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete assignment');
       setIsDeleting(false);
-      setConfirmDelete(false);
+      cancelDelete();
     }
   };
 
   const openDateObj = openDate ? parse(openDate, DATETIME_FORMAT, now) : undefined;
 
-  if (!isOpen && !isClosing) return null;
-
   return (
-    <>
-      <div
-        className={`aem-backdrop ${isClosing ? 'aem-backdrop--closing' : ''}`}
-        onClick={handleClose}
-      />
-
-      <div className={`aem ${isClosing ? 'aem--closing' : ''}`} role="dialog" aria-modal="true">
-        {/* Header */}
-        <div className="aem__header">
-          <div className="aem__header-text">
-            <h2 className="aem__title">Edit Assignment</h2>
-            <p className="aem__subtitle">
-              Update the details for <strong>{assignment?.title}</strong>
-            </p>
-          </div>
-          <button className="aem__close-btn" onClick={handleClose} aria-label="Close editor">
-            <X size={20} />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="aem__body">
-          {/* Assignment Name */}
-          <div className="aem__section">
-            <Input
-              label="Assignment Name"
-              placeholder="e.g., Team Status Report 1"
-              value={name}
-              onChange={e => setName(e.target.value)}
-            />
-          </div>
-
-          {/* Dates */}
-          <div className="aem__section">
-            <DatePickerField
-              label="Open Date & Time"
-              value={openDate}
-              onChange={setOpenDate}
-              showTime
-            />
-
-            <DatePickerField
-              label="Due Date & Time"
-              value={dueDate}
-              onChange={setDueDate}
-              showTime
-              disabled={deadlinePassed}
-              disabledBefore={openDateObj && isValid(openDateObj) ? openDateObj : undefined}
-            />
-
-            {deadlinePassed && (
-              <>
-                <p className="aem__hint">
-                  The deadline has passed. Set a late-submission window instead of moving the due date; late work
-                  stays marked late.
-                </p>
-                <DatePickerField
-                  label="Accept late submissions until"
-                  value={acceptUntil}
-                  onChange={setAcceptUntil}
-                  showTime
-                  disabledBefore={assignment?.dueAt ? new Date(assignment.dueAt) : undefined}
-                />
-                {acceptUntil && (
-                  <button
-                    type="button"
-                    className="aem__remove-window-btn"
-                    onClick={() => setAcceptUntil('')}
-                  >
-                    Remove late window
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* Status */}
-          <div className="aem__section">
-            <span className="aem__section-label">Status</span>
-
-            <button
-              type="button"
-              className={`aem__status-card ${status === 'draft' ? 'aem__status-card--selected' : ''}`}
-              onClick={() => setStatus('draft')}
-              disabled={deadlinePassed}
-              title={deadlinePassed ? 'A closed assignment can no longer be unpublished; delete it instead' : undefined}
-            >
-              <div className="aem__status-radio">
-                <div className="aem__status-radio-dot" />
-              </div>
-              <div className="aem__status-card-body">
-                <div className="aem__status-card-icon aem__status-card-icon--draft">
-                  <FileText size={16} />
-                </div>
-                <div className="aem__status-card-text">
-                  <span className="aem__status-card-title">Draft</span>
-                  <span className="aem__status-card-desc">
-                    Assignment is saved but not visible to students
-                  </span>
-                </div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              className={`aem__status-card ${status === 'published' ? 'aem__status-card--selected' : ''}`}
-              onClick={() => setStatus('published')}
-            >
-              <div className="aem__status-radio">
-                <div className="aem__status-radio-dot" />
-              </div>
-              <div className="aem__status-card-body">
-                <div className="aem__status-card-icon aem__status-card-icon--published">
-                  <Globe size={16} />
-                </div>
-                <div className="aem__status-card-text">
-                  <span className="aem__status-card-title">Published</span>
-                  <span className="aem__status-card-desc">
-                    Assignment is live and students can submit once the open date passes
-                  </span>
-                </div>
-              </div>
-            </button>
-          </div>
-
-          {error && <div className="aem__error">{error}</div>}
-        </div>
-
-        {/* Footer */}
+    <Drawer
+      open={assignment !== null}
+      onClose={onClose}
+      closeDisabled={busy}
+      title="Edit Assignment"
+      subtitle={<>Update the details for <strong>{shown?.title}</strong></>}
+      footer={(
         <div className="aem__footer">
           {onDelete && (
-            <div className="aem__footer-delete">
-              {confirmDelete ? (
-                <>
-                  <button
-                    type="button"
-                    className="aem__delete-confirm-btn"
-                    onClick={handleDelete}
-                    disabled={isDeleting}
-                  >
-                    {isDeleting ? 'Deleting…' : 'Yes, delete'}
-                  </button>
-                  <button
-                    type="button"
-                    className="aem__delete-cancel-btn"
-                    onClick={() => setConfirmDelete(false)}
-                    disabled={isDeleting}
-                  >
-                    Cancel
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="aem__delete-btn"
-                  onClick={() => setConfirmDelete(true)}
-                  disabled={isSubmitting}
-                >
-                  <Trash2 size={15} />
-                  Delete
-                </button>
-              )}
-            </div>
+            <InlineConfirm
+              open={confirmDelete}
+              className="aem__confirm"
+              message={<>Delete “{shown?.title}”? You can’t undo this.</>}
+              confirmLabel="Yes, delete"
+              cancelLabel="Keep it"
+              busy={isDeleting}
+              onConfirm={handleDelete}
+              onCancel={cancelDelete}
+            />
           )}
-          <div className="aem__footer-actions">
-            <button
-              type="button"
-              className="aem__cancel-btn"
-              onClick={handleClose}
-              disabled={isSubmitting || isDeleting}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="aem__save-btn"
+          <div className="aem__actions">
+            {onDelete && (
+              <Button
+                ref={deleteRef}
+                variant="outline"
+                className="aem__delete"
+                aria-expanded={confirmDelete}
+                // Not disabled while it deletes: a delete that fails gives focus back here.
+                onClick={() => { if (!isDeleting) setConfirmDelete(!confirmDelete); }}
+                disabled={isSubmitting}
+              >
+                Delete
+              </Button>
+            )}
+            <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+            <Button
               onClick={handleSave}
-              disabled={isSubmitting || isDeleting || !isDirty || !name.trim() || !openDate || !dueDate}
+              loading={isSubmitting}
+              loadingLabel="Saving…"
+              disabled={isDeleting || !isDirty || !name.trim() || !openDate || !dueDate}
             >
-              {isSubmitting ? 'Saving…' : 'Save Assignment'}
-            </button>
+              Save
+            </Button>
           </div>
         </div>
+      )}
+    >
+      <Input
+        label="Assignment Name"
+        placeholder="e.g., Team Status Report 1"
+        value={name}
+        onChange={e => setName(e.target.value)}
+      />
+
+      <div className="aem__section">
+        <div className="aem__fields">
+          <DatePickerField
+            label="Open Date & Time"
+            value={openDate}
+            onChange={setOpenDate}
+            showTime
+          />
+          <DatePickerField
+            label="Due Date & Time"
+            value={dueDate}
+            onChange={setDueDate}
+            showTime
+            disabled={deadlinePassed}
+            disabledBefore={openDateObj && isValid(openDateObj) ? openDateObj : undefined}
+          />
+        </div>
+
+        {/* The clock can open this while the drawer is up. It takes no focus. */}
+        <Fold open={deadlinePassed}>
+          <div className="aem__late">
+            <p className="aem__hint">
+              The deadline has passed. Set a late-submission window instead of moving the due date; late work
+              stays marked late.
+            </p>
+            <DatePickerField
+              ref={lateRef}
+              label="Accept late submissions until"
+              value={acceptUntil}
+              onChange={setAcceptUntil}
+              showTime
+              disabledBefore={shown?.dueAt ? new Date(shown.dueAt) : undefined}
+            />
+            <Fold open={acceptUntil !== ''}>
+              <button
+                type="button"
+                className="aem__remove-window-btn"
+                onClick={() => {
+                  // The button goes with the window, so its focus goes to the field first.
+                  lateRef.current?.focus();
+                  setAcceptUntil('');
+                }}
+              >
+                Remove late window
+              </button>
+            </Fold>
+          </div>
+        </Fold>
       </div>
-    </>
+
+      <RadioGroup
+        className="aem__section"
+        legend="Status"
+        variant="card"
+        value={status}
+        onChange={(value) => setStatus(value as EditorStatus)}
+        options={[
+          {
+            value: 'draft',
+            label: 'Draft',
+            description: deadlinePassed
+              ? 'A closed assignment can no longer be unpublished; delete it instead'
+              : 'Assignment is saved but not visible to students',
+            disabled: deadlinePassed,
+          },
+          {
+            value: 'published',
+            label: 'Published',
+            description: 'Assignment is live and students can submit once the open date passes',
+          },
+        ]}
+      />
+
+      <Alert ref={errorRef} open={error !== null} tone="error" className="aem__error">{error}</Alert>
+    </Drawer>
   );
 };
 

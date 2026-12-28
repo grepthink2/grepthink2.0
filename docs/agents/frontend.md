@@ -154,6 +154,9 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   - Content that opens in the page is a `Fold`, and a list whose items come and go a `FoldList`. A gap goes inside the
     fold, or it stays behind. Mount a FoldList when its data is there, and give a sort, a filter or a page as
     its `resetKey`; its empty message is its `empty`, so the message and the last row never stand together.
+  - A table's rows and chips on a line cannot fold: `useKeptItems` (`features/app/hooks/`) keeps one that left until it has
+    faded. A row stays in the page until its list drops it, or `useReorder` has no old places to glide the others from
+    (`Modules/AssignmentList.tsx`).
   - `Alert` and `InlineConfirm` fold with `open`: render them always, with `open={error !== null}`. FieldShell folds
     its own error line. Without animations (the unit tests) all of them come and go in one commit, as before.
   - A label that changes is a `SwapLabel`. A screen reader has the new one from the first frame.

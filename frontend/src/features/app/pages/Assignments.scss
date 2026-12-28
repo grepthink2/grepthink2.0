@@ -43,6 +43,9 @@
     }
   }
 
+  // As tall as the picture, whose code comes after the list, so the page has its height from the start.
+  &__picture-space { min-height: 537px; }
+
   &__header {
     display: flex;
     justify-content: space-between;

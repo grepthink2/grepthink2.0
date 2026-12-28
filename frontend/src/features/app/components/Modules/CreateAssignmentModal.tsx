@@ -1,10 +1,14 @@
-import React, { useState, useEffect, useEffectEvent } from 'react';
+import React, { useState } from 'react';
 import { parse, isValid } from 'date-fns';
-import { X, FileText, Globe } from 'lucide-react';
+import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
 import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
 import { DATETIME_FORMAT } from '@/components/DatePickerField/dateFormats';
 import { Input } from '@/components/Input/Input';
+import { Modal } from '@/components/Modal/Modal';
+import { RadioGroup } from '@/components/RadioGroup/RadioGroup';
 import { useNow } from '@/lib/useNow';
+import { useAlive } from '@features/app/hooks/useAlive';
 import './CreateAssignmentModal.scss';
 
 type AssignmentTemplate = 'Team Status Report' | 'Project Interest Form' | 'Post Feedback';
@@ -38,30 +42,23 @@ const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
   const [openDate, setOpenDate] = useState('');
   const [dueDate, setDueDate]   = useState('');
   const [status, setStatus] = useState<CreateAssignmentStatus>('draft');
-  const [isClosing, setIsClosing]       = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // The reference date the open date is parsed against (a hook, so it sits above the early return).
+  // The reference date the open date is parsed against.
   const now = useNow(60000);
+  // One that went while it was saving closes nothing: another may be open by then.
+  const alive = useAlive();
 
-  const handleClose = () => {
-    setIsClosing(true);
-    setTimeout(() => { setIsClosing(false); onClose(); }, 200);
-  };
-
-  // Escape uses the latest close handler; the listener only lives while open.
-  const onEscape = useEffectEvent(() => handleClose());
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onEscape(); };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isOpen]);
-
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? 'hidden' : 'unset';
-    return () => { document.body.style.overflow = 'unset'; };
-  }, [isOpen]);
+  // A created assignment's answers stay in the dialog while it leaves, and are cleared as it next opens. One closed
+  // without creating keeps them.
+  const [created, setCreated] = useState(false);
+  if (isOpen && created) {
+    setCreated(false);
+    setAssignmentName('');
+    setOpenDate('');
+    setDueDate('');
+    setStatus('draft');
+  }
 
   const handleCreateAssignment = async () => {
     setError(null);
@@ -84,11 +81,8 @@ const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
         template: selectedTemplate,
         status,
       });
-      setAssignmentName('');
-      setOpenDate('');
-      setDueDate('');
-      setStatus('draft');
-      handleClose();
+      setCreated(true);
+      if (alive.current) onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create assignment');
     } finally {
@@ -96,147 +90,89 @@ const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
     }
   };
 
-  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) handleClose();
-  };
-
-  if (!isOpen && !isClosing) return null;
-
   const openDateObj = openDate ? parse(openDate, DATETIME_FORMAT, now) : undefined;
 
   return (
-    <div
-      className={`create-assignment-modal-backdrop ${isClosing ? 'closing' : ''}`}
-      onClick={handleBackdropClick}
-    >
-      <div className={`create-assignment-modal ${isClosing ? 'closing' : ''}`}>
-        <div className="create-assignment-modal__header">
-          <h1 className="create-assignment-modal__title">Create Assignment</h1>
-          <button
-            className="create-assignment-modal__close-button"
-            onClick={handleClose}
-            aria-label="Close modal"
-          >
-            <X size={24} />
-          </button>
-        </div>
-
-        <div className="create-assignment-modal__content">
-          {/* Select Template */}
-          <div className="create-assignment-modal__field">
-            <h3 className="create-assignment-modal__label">Select Template</h3>
-            <div className="create-assignment-modal__template-buttons">
-              {ASSIGNMENT_TEMPLATES.map((template) => (
-                <button
-                  key={template}
-                  type="button"
-                  className={`create-assignment-modal__template-button${selectedTemplate === template ? ' active' : ''}`}
-                  onClick={() => setSelectedTemplate(template)}
-                >
-                  {template}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Assignment Details */}
-          <div className="create-assignment-modal__field">
-            <h3 className="create-assignment-modal__label">Assignment Details</h3>
-            <div className="create-assignment-modal__details">
-              <Input
-                label="Assignment Name"
-                placeholder="e.g., Team Status Report 1"
-                value={assignmentName}
-                onChange={e => setAssignmentName(e.target.value)}
-              />
-
-              <DatePickerField
-                label="Open Date & Time"
-                value={openDate}
-                onChange={setOpenDate}
-                showTime
-              />
-
-              <DatePickerField
-                label="Due Date & Time"
-                value={dueDate}
-                onChange={setDueDate}
-                showTime
-                disabledBefore={openDateObj && isValid(openDateObj) ? openDateObj : undefined}
-              />
-            </div>
-          </div>
-
-          <div className="create-assignment-modal__field">
-            <h3 className="create-assignment-modal__label">Status</h3>
-            <div className="create-assignment-modal__status-options">
-              <button
-                type="button"
-                className={`create-assignment-modal__status-card${status === 'draft' ? ' create-assignment-modal__status-card--selected' : ''}`}
-                onClick={() => setStatus('draft')}
-              >
-                <div className="create-assignment-modal__status-radio">
-                  <div className="create-assignment-modal__status-radio-dot" />
-                </div>
-                <div className="create-assignment-modal__status-card-body">
-                  <div className="create-assignment-modal__status-card-icon create-assignment-modal__status-card-icon--draft">
-                    <FileText size={16} />
-                  </div>
-                  <div className="create-assignment-modal__status-card-text">
-                    <span className="create-assignment-modal__status-card-title">Draft</span>
-                    <span className="create-assignment-modal__status-card-desc">
-                      Saved but not visible to students
-                    </span>
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                className={`create-assignment-modal__status-card${status === 'published' ? ' create-assignment-modal__status-card--selected' : ''}`}
-                onClick={() => setStatus('published')}
-              >
-                <div className="create-assignment-modal__status-radio">
-                  <div className="create-assignment-modal__status-radio-dot" />
-                </div>
-                <div className="create-assignment-modal__status-card-body">
-                  <div className="create-assignment-modal__status-card-icon create-assignment-modal__status-card-icon--published">
-                    <Globe size={16} />
-                  </div>
-                  <div className="create-assignment-modal__status-card-text">
-                    <span className="create-assignment-modal__status-card-title">Published</span>
-                    <span className="create-assignment-modal__status-card-desc">
-                      Live for students once the open date passes
-                    </span>
-                  </div>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {error && <div className="create-assignment-modal__error">{error}</div>}
-
+    <Modal
+      open={isOpen}
+      onClose={onClose}
+      closeDisabled={isSubmitting}
+      title="Create Assignment"
+      footer={(
+        <div className="create-assignment-modal__footer">
+          <Alert open={error !== null} tone="error" className="create-assignment-modal__error">{error}</Alert>
           <div className="create-assignment-modal__actions">
-            <button
-              type="button"
-              className="create-assignment-modal__cancel-button"
-              onClick={handleClose}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="create-assignment-modal__submit-button"
+            <Button variant="outline" onClick={onClose} disabled={isSubmitting}>Cancel</Button>
+            <Button
               onClick={handleCreateAssignment}
-              disabled={isSubmitting || !assignmentName.trim() || !openDate || !dueDate}
+              loading={isSubmitting}
+              loadingLabel="Creating…"
+              disabled={!assignmentName.trim() || !openDate || !dueDate}
             >
-              {isSubmitting ? 'Creating...' : 'Create Assignment'}
-            </button>
+              Create Assignment
+            </Button>
           </div>
         </div>
+      )}
+    >
+      <div className="create-assignment-modal__content">
+        {/* Select Template */}
+        <div className="create-assignment-modal__field">
+          <h3 className="create-assignment-modal__label">Select Template</h3>
+          <div className="create-assignment-modal__template-buttons">
+            {ASSIGNMENT_TEMPLATES.map((template) => (
+              <button
+                key={template}
+                type="button"
+                className={`create-assignment-modal__template-button${selectedTemplate === template ? ' active' : ''}`}
+                onClick={() => setSelectedTemplate(template)}
+              >
+                {template}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Assignment Details */}
+        <div className="create-assignment-modal__field">
+          <h3 className="create-assignment-modal__label">Assignment Details</h3>
+          <div className="create-assignment-modal__details">
+            <Input
+              label="Assignment Name"
+              placeholder="e.g., Team Status Report 1"
+              value={assignmentName}
+              onChange={e => setAssignmentName(e.target.value)}
+            />
+
+            <DatePickerField
+              label="Open Date & Time"
+              value={openDate}
+              onChange={setOpenDate}
+              showTime
+            />
+
+            <DatePickerField
+              label="Due Date & Time"
+              value={dueDate}
+              onChange={setDueDate}
+              showTime
+              disabledBefore={openDateObj && isValid(openDateObj) ? openDateObj : undefined}
+            />
+          </div>
+        </div>
+
+        <RadioGroup
+          legend="Status"
+          variant="card"
+          value={status}
+          onChange={(value) => setStatus(value as CreateAssignmentStatus)}
+          options={[
+            { value: 'draft', label: 'Draft', description: 'Saved but not visible to students' },
+            { value: 'published', label: 'Published', description: 'Live for students once the open date passes' },
+          ]}
+        />
       </div>
-    </div>
+    </Modal>
   );
 };
 

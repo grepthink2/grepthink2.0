@@ -1,128 +1,18 @@
 @use '@styles/index.scss' as *;
 
-$panel-width: 420px;
+// The drawer, its fields and its buttons are the kit's. What folds keeps its space inside itself, so the stacks here
+// have no gap beside a fold.
 
-// ── Backdrop ───────────────────────────────────────────────────
-.aem-backdrop {
-  position: fixed;
-  inset: 0;
-  background-color: var(--gt-scrim);
-  z-index: $z-index-modal;
-  animation: aemBackdropIn 0.25s ease-out;
+.aem__section { margin-top: $spacing-lg; }
 
-  &--closing {
-    animation: aemBackdropOut 0.25s ease-out forwards;
-  }
-}
-
-@keyframes aemBackdropIn  { from { opacity: 0; } to { opacity: 1; } }
-@keyframes aemBackdropOut { from { opacity: 1; } to { opacity: 0; } }
-
-// ── Panel ──────────────────────────────────────────────────────
-.aem {
-  position: fixed;
-  top: 0;
-  right: 0;
-  height: 100%;
-  width: $panel-width;
-  background: var(--gt-surface-raised);
-  z-index: $z-index-modal + 1;
-  display: flex;
-  flex-direction: column;
-  // Directional side-panel shadow (cast left, toward the content) — no
-  // --gt-shadow-* token carries an x-offset, so substituting one would
-  // erase the drawer's directionality. Its shadow is left as raw rgba.
-  box-shadow: -6px 0 32px rgba(0, 0, 0, 0.12);
-  animation: aemSlideIn 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-
-  &--closing {
-    animation: aemSlideOut 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  }
-}
-
-@keyframes aemSlideIn {
-  from { transform: translateX(100%); opacity: 0; }
-  to   { transform: translateX(0);    opacity: 1; }
-}
-@keyframes aemSlideOut {
-  from { transform: translateX(0);    opacity: 1; }
-  to   { transform: translateX(100%); opacity: 0; }
-}
-
-// ── Header ─────────────────────────────────────────────────────
-.aem__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: $spacing-lg $spacing-lg $spacing-md;
-  border-bottom: 1px solid var(--gt-border);
-  flex-shrink: 0;
-}
-
-.aem__header-text {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.aem__title {
-  font-size: $font-size-header;
-  font-weight: $font-weight-semibold;
-  font-family: $primary-font;
-  color: var(--gt-text-primary);
-  margin: 0;
-}
-
-.aem__subtitle {
-  font-size: $font-size-sm;
-  font-family: $primary-font;
-  color: var(--gt-text-secondary);
-  margin: 0;
-
-  strong { font-weight: $font-weight-semibold; color: var(--gt-text-primary); }
-}
-
-.aem__close-btn {
-  background: none;
-  border: none;
-  color: var(--gt-text-tertiary);
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  border-radius: $border-radius-sm;
-  flex-shrink: 0;
-  margin-top: 2px;
-
-  &:hover { background-color: var(--gt-fill-quiet); color: var(--gt-text-primary); }
-  &:focus { outline: none; }
-  // Dead: the global :focus-visible rule (index.css) already forces a ring;
-  // no resting box-shadow here to layer with.
-}
-
-// ── Body ───────────────────────────────────────────────────────
-.aem__body {
-  flex: 1;
-  overflow-y: auto;
-  padding: $spacing-lg;
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-lg;
-}
-
-.aem__section {
+.aem__fields {
   display: flex;
   flex-direction: column;
   gap: $spacing-sm;
 }
 
-.aem__section-label {
-  font-size: $font-size-sm;
-  font-weight: $font-weight-semibold;
-  font-family: $primary-font;
-  color: var(--gt-text-tertiary);
-  letter-spacing: 0.06em;
-}
+// ── The late window, once the deadline has passed ──────────────
+.aem__late { padding-top: $spacing-sm; }
 
 .aem__hint {
   font-size: 12px;
@@ -130,9 +20,9 @@ $panel-width: 420px;
   margin: 4px 0 12px;
 }
 
-// Text button under the late-window picker; hover takes Delete's error color.
+// Text button under the late-window picker; hover takes the error color.
 .aem__remove-window-btn {
-  align-self: flex-start;
+  margin-top: $spacing-sm;
   padding: 0;
   background: none;
   border: none;
@@ -148,243 +38,22 @@ $panel-width: 420px;
   // The global :focus-visible rule (index.css) still draws the keyboard ring.
 }
 
-// ── Text input ─────────────────────────────────────────────────
-// ── Status cards ───────────────────────────────────────────────
-.aem__status-card {
-  display: flex;
-  align-items: center;
-  gap: $spacing-md;
-  width: 100%;
-  padding: 14px 16px;
-  background: var(--gt-surface);
-  border: 1.5px solid var(--gt-border);
-  border-radius: $border-radius-md;
-  cursor: pointer;
-  text-align: left;
-  @include gt-transition(border-color, background-color);
-
-  &:hover { border-color: var(--gt-border-strong); }
-  &:focus { outline: none; }
-  // After :hover so a disabled card keeps its resting border.
-  &:disabled { opacity: 0.5; cursor: not-allowed; border-color: var(--gt-border); }
-
-  &--selected {
-    border-color: var(--gt-primary);
-    // Intentionally much lighter than --gt-primary-soft (~10%): a barely-
-    // there selected-state wash, distinct from the icon badge fill below.
-    background-color: color-mix(in srgb, var(--gt-primary) 4%, transparent);
-
-    .aem__status-radio {
-      border-color: var(--gt-primary);
-    }
-    .aem__status-radio-dot {
-      background-color: var(--gt-primary);
-      transform: scale(1);
-    }
-  }
-}
-
-.aem__status-radio {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2px solid var(--gt-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  @include gt-transition(border-color);
-}
-
-.aem__status-radio-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background-color: transparent;
-  transform: scale(0);
-  @include gt-transition(background-color, transform);
-}
-
-.aem__status-card-body {
-  display: flex;
-  align-items: center;
-  gap: $spacing-md;
-  flex: 1;
-}
-
-.aem__status-card-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: $border-radius-sm;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-
-  &--draft {
-    // No --gt-* soft pair exists for plain gray: a tint of the icon's own colour.
-    background-color: color-mix(in srgb, var(--gt-text-tertiary) 12%, transparent);
-    color: var(--gt-text-tertiary);
-  }
-
-  &--published {
-    background-color: var(--gt-primary-soft);
-    color: var(--gt-primary-text);
-  }
-}
-
-.aem__status-card-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.aem__status-card-title {
-  font-size: $font-size-base;
-  font-weight: $font-weight-semibold;
-  font-family: $primary-font;
-  color: var(--gt-text-primary);
-}
-
-.aem__status-card-desc {
-  font-size: $font-size-sm;
-  font-family: $primary-font;
-  color: var(--gt-text-secondary);
-  line-height: 1.4;
-}
-
-// ── Error ──────────────────────────────────────────────────────
-.aem__error {
-  padding: 12px;
-  background-color: var(--gt-error-soft);
-  border: 1px solid var(--gt-error);
-  border-radius: $border-radius-sm;
-  color: var(--gt-error-text);
-  font-size: $font-size-sm;
-  font-family: $primary-font;
-}
+.aem__error { margin-top: $spacing-lg; }
 
 // ── Footer ─────────────────────────────────────────────────────
 .aem__footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: $spacing-md;
-  padding: $spacing-md $spacing-lg;
-  border-top: 1px solid var(--gt-border);
-  flex-shrink: 0;
+  flex: 1;
+  min-width: 0;
 }
 
-.aem__footer-delete {
+.aem__confirm { margin-bottom: 12px; }
+
+.aem__actions {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: $spacing-sm;
 }
 
-.aem__footer-actions {
-  display: flex;
-  gap: $spacing-md;
-  margin-left: auto;
-}
-
-.aem__cancel-btn {
-  padding: 8px 14px;
-  background: var(--gt-surface);
-  border: 1px solid var(--gt-border);
-  border-radius: $border-radius-sm;
-  font-size: $font-size-sm;
-  font-family: $primary-font;
-  color: var(--gt-text-primary);
-  cursor: pointer;
-  white-space: nowrap;
-
-  &:hover { background-color: var(--gt-fill-quiet); }
-  &:focus { outline: none; }
-  // Dead: the global :focus-visible rule (index.css) already forces a ring;
-  // no resting box-shadow here to layer with.
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
-}
-
-.aem__save-btn {
-  padding: 8px 14px;
-  background: var(--gt-primary);
-  border: none;
-  border-radius: $border-radius-sm;
-  font-size: $font-size-sm;
-  font-weight: $font-weight-semibold;
-  font-family: $primary-font;
-  color: var(--gt-on-primary);
-  cursor: pointer;
-  white-space: nowrap;
-
-  &:hover { background-color: var(--gt-primary-hover); }
-  &:focus { outline: none; }
-  // Dead: the global :focus-visible rule (index.css) already forces a ring;
-  // no resting box-shadow here to layer with.
-  &:disabled { background-color: var(--gt-border-strong); cursor: not-allowed; }
-}
-
-// ── Delete button ──────────────────────────────────────────────
-.aem__delete-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  background: none;
-  border: 1px solid var(--gt-border);
-  border-radius: $border-radius-sm;
-  font-size: $font-size-sm;
-  font-family: $primary-font;
-  color: var(--gt-text-secondary);
-  cursor: pointer;
-  @include gt-transition(color, border-color);
-
-  &:hover {
-    color: var(--gt-error-text);
-    border-color: var(--gt-error-icon);
-  }
-  &:focus { outline: none; }
-  // Dead: the global :focus-visible rule (index.css) already forces a ring;
-  // no resting box-shadow here to layer with.
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
-}
-
-.aem__delete-confirm-btn {
-  padding: 8px 14px;
-  background: var(--gt-error);
-  border: none;
-  border-radius: $border-radius-sm;
-  font-size: $font-size-sm;
-  font-family: $primary-font;
-  font-weight: $font-weight-semibold;
-  color: var(--gt-on-fill);
-  cursor: pointer;
-
-  &:hover { background: var(--gt-error-hover); }
-  &:focus { outline: none; }
-  &:disabled { opacity: 0.6; cursor: not-allowed; }
-}
-
-.aem__delete-cancel-btn {
-  padding: 8px 14px;
-  background: none;
-  border: 1px solid var(--gt-border);
-  border-radius: $border-radius-sm;
-  font-size: $font-size-sm;
-  font-family: $primary-font;
-  color: var(--gt-text-secondary);
-  cursor: pointer;
-
-  &:hover { background: var(--gt-fill-quiet); }
-  &:focus { outline: none; }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
-}
-
-// Date picker styles live in components/DatePickerField/DatePickerField.scss (the shared component)
-
-@media (max-width: 480px) {
-  .aem {
-    width: 100%;
-    left: 0;
-  }
-}
+// Away from Cancel and Save.
+.aem__actions .aem__delete { margin-right: auto; }

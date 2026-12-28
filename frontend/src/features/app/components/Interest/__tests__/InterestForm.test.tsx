@@ -2,9 +2,10 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiStaffingSubmission, ApiStudent } from '@/lib/api';
 import { deferred } from '@/test/deferred';
+import { stubMotion } from '@/test/motion';
 
 const api = vi.hoisted(() => ({
   getClassProjects: vi.fn(),
@@ -478,4 +479,77 @@ it.each([
       project_id: id, interest_value: 5 - n, interest_reason: `I like ${id}`,
     })),
   }));
+});
+
+describe('what moves', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => motion.restore());
+  const check = () => document.querySelector('.gt-drawn-check');
+
+  it('lets a list leave with what it showed, once a project is chosen from it', async () => {
+    offerNamedProjects();
+    const user = renderForm();
+    await user.type((await emptySlots())[0], 'ced');
+    const choice = screen.getByRole('button', { name: 'Cedar' });
+    await user.click(choice);
+    expect(screen.getByRole('button', { name: 'Clear project for rank 1' })).toBeInTheDocument();
+    expect(choice.closest('[inert]')).toHaveTextContent(/^Cedar$/);
+    await motion.finish();
+    expect(choice).not.toBeInTheDocument();
+  });
+
+  it('closes a list on Esc and empties its search', async () => {
+    const user = renderForm();
+    const [picker] = await pickers();
+    await user.type(picker, 'cas');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: /^casey@/, hidden: true }).closest('[inert]')).not.toBeNull();
+    expect(picker).toHaveValue('');
+    expect(picker).toHaveFocus();
+  });
+
+  it('fades in the classmate just picked, not the ones there before, and fades one out where it stood', async () => {
+    saveAsDraft({ workWith: [{ id: 'casey', name: 'casey' }], dontWorkWith: [] });
+    const user = renderForm();
+    await user.click((await pickers())[0]);
+    await user.click(screen.getByRole('button', { name: /^drew@/ }));
+    const pill = (name: RegExp) => screen.getByRole('button', { name }).parentElement;
+    expect(pill(/^Remove casey/)).not.toHaveClass('if-pill--added');
+    expect(pill(/^Remove drew/)).toHaveClass('if-pill--added');
+
+    const casey = pill(/^Remove casey/);
+    await user.click(screen.getByRole('button', { name: /^Remove casey/ }));
+    expect(casey).toHaveAttribute('inert');
+    await motion.finish();
+    expect(casey).not.toBeInTheDocument();
+    expect(pill(/^Remove drew/)).toBeInTheDocument();
+  });
+
+  it('draws the check right after submitting, and not for a form sent before', async () => {
+    saveAsDraft();
+    const user = renderForm();
+    await user.click(await submitButton());
+    await screen.findByRole('heading', { name: 'Interest Form Submitted' });
+    expect(check()).toHaveClass('gt-drawn-check--draws');
+
+    cleanup();
+    saveAsSubmission();
+    renderForm();
+    await screen.findByRole('heading', { name: 'Interest Form Submitted' });
+    expect(check()).not.toHaveClass('gt-drawn-check--draws');
+    expect(document.querySelector('.interest-form__submitted--arrives')).not.toBeInTheDocument();
+  });
+
+  it('folds a refusal in above Submit', async () => {
+    saveAsDraft();
+    api.submitInterestForm.mockRejectedValue(new Error('The form is closed'));
+    const user = renderForm();
+    await user.click(await submitButton());
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The form is closed');
+    expect(alert.closest('.gt-fold')).toHaveAttribute('data-folding');
+  });
 });

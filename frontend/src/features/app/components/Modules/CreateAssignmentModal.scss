@@ -1,97 +1,7 @@
 @use '@styles/index.scss' as *;
 
-// ── Backdrop ───────────────────────────────────────────────────
-.create-assignment-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background-color: var(--gt-scrim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: $z-index-modal;
-  padding: $spacing-lg;
-  animation: createAssignmentFadeIn 0.2s ease-out;
-
-  &.closing {
-    animation: createAssignmentFadeOut 0.2s ease-out;
-  }
-}
-
-@keyframes createAssignmentFadeIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-@keyframes createAssignmentFadeOut {
-  from { opacity: 1; }
-  to   { opacity: 0; }
-}
-
-// ── Modal shell ────────────────────────────────────────────────
-.create-assignment-modal {
-  background-color: var(--gt-canvas);
-  border-radius: $border-radius-md;
-  width: 100%;
-  max-width: 600px;
-  max-height: 90vh;
-  overflow-y: auto;
-  box-shadow: var(--gt-shadow-modal);
-  animation: createAssignmentSlideIn 0.2s ease-out;
-
-  &.closing {
-    animation: createAssignmentSlideOut 0.2s ease-out;
-  }
-}
-
-@keyframes createAssignmentSlideIn {
-  from { opacity: 0; transform: translateY(-16px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes createAssignmentSlideOut {
-  from { opacity: 1; transform: translateY(0); }
-  to   { opacity: 0; transform: translateY(-16px); }
-}
-
-// ── Header ─────────────────────────────────────────────────────
-.create-assignment-modal__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: $spacing-lg $spacing-xl;
-  background-color: var(--gt-canvas);
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-
-.create-assignment-modal__title {
-  font-size: $font-size-header;
-  font-weight: $font-weight-semibold;
-  font-family: $primary-font;
-  color: var(--gt-text-primary);
-  margin: 0;
-}
-
-.create-assignment-modal__close-button {
-  background: none;
-  border: none;
-  color: var(--gt-text-primary);
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: $border-radius-sm;
-
-  &:hover { background-color: var(--gt-border-subtle); }
-  &:focus { outline: none; }
-  // Dead: the global :focus-visible rule (index.css) already forces a ring;
-  // no resting box-shadow here to layer with.
-}
-
 // ── Content ────────────────────────────────────────────────────
 .create-assignment-modal__content {
-  padding: $spacing-xl;
-  padding-top: 0;
   display: flex;
   flex-direction: column;
   gap: $spacing-lg;
@@ -114,7 +24,7 @@
 .create-assignment-modal__template-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: $spacing-md;
+  gap: $spacing-sm;
 }
 
 .create-assignment-modal__template-button {
@@ -144,169 +54,17 @@
   gap: $spacing-md;
 }
 
-// ── Status selector ────────────────────────────────────────────
-.create-assignment-modal__status-options {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-sm;
-}
-
-.create-assignment-modal__status-card {
-  display: flex;
-  align-items: center;
-  gap: $spacing-md;
-  width: 100%;
-  padding: 14px 16px;
-  background: var(--gt-surface);
-  border: 1.5px solid var(--gt-border);
-  border-radius: $border-radius-md;
-  cursor: pointer;
-  text-align: left;
-  @include gt-transition(border-color, background-color);
-
-  &:hover {
-    border-color: var(--gt-border-strong);
-  }
-
-  &:focus {
-    outline: none;
-  }
-
-  &--selected {
-    border-color: var(--gt-primary);
-    // Intentionally much lighter than --gt-primary-soft (~10%): a barely-
-    // there selected-state wash, distinct from the icon badge fill below.
-    background-color: color-mix(in srgb, var(--gt-primary) 4%, transparent);
-
-    .create-assignment-modal__status-radio {
-      border-color: var(--gt-primary);
-    }
-
-    .create-assignment-modal__status-radio-dot {
-      background-color: var(--gt-primary);
-      transform: scale(1);
-    }
-  }
-}
-
-.create-assignment-modal__status-radio {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2px solid var(--gt-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  @include gt-transition(border-color);
-}
-
-.create-assignment-modal__status-radio-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background-color: transparent;
-  transform: scale(0);
-  @include gt-transition(background-color, transform);
-}
-
-.create-assignment-modal__status-card-body {
-  display: flex;
-  align-items: center;
-  gap: $spacing-md;
+// ── Footer ─────────────────────────────────────────────────────
+.create-assignment-modal__footer {
   flex: 1;
+  min-width: 0;
 }
 
-.create-assignment-modal__status-card-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: $border-radius-sm;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+.create-assignment-modal__error { margin-bottom: 12px; }
 
-  &--draft {
-    // No --gt-* soft pair exists for plain gray: a tint of the icon's own colour.
-    background-color: color-mix(in srgb, var(--gt-text-tertiary) 12%, transparent);
-    color: var(--gt-text-tertiary);
-  }
-
-  &--published {
-    background-color: var(--gt-primary-soft);
-    color: var(--gt-primary-text);
-  }
-}
-
-.create-assignment-modal__status-card-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.create-assignment-modal__status-card-title {
-  font-size: $font-size-base;
-  font-weight: $font-weight-semibold;
-  font-family: $primary-font;
-  color: var(--gt-text-primary);
-}
-
-.create-assignment-modal__status-card-desc {
-  font-size: $font-size-sm;
-  font-family: $primary-font;
-  color: var(--gt-text-secondary);
-  line-height: 1.4;
-}
-
-// ── Actions ────────────────────────────────────────────────────
 .create-assignment-modal__actions {
   display: flex;
-  gap: $spacing-md;
-  margin-top: $spacing-md;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: $spacing-sm;
 }
-
-.create-assignment-modal__cancel-button {
-  padding: 14px 24px;
-  background-color: var(--gt-surface);
-  border: 1px solid var(--gt-border);
-  border-radius: $border-radius-sm;
-  font-size: $font-size-base;
-  font-family: $primary-font;
-  color: var(--gt-text-primary);
-  cursor: pointer;
-
-  &:hover { background-color: var(--gt-fill-quiet); }
-  &:focus { outline: none; }
-  // Dead: the global :focus-visible rule (index.css) already forces a ring;
-  // no resting box-shadow here to layer with.
-}
-
-.create-assignment-modal__submit-button {
-  padding: 14px 24px;
-  background-color: var(--gt-primary);
-  border: none;
-  border-radius: $border-radius-sm;
-  font-size: $font-size-base;
-  font-weight: $font-weight-semibold;
-  font-family: $primary-font;
-  color: var(--gt-on-primary);
-  cursor: pointer;
-
-  &:hover { background-color: var(--gt-primary-hover); }
-  &:focus { outline: none; }
-  // Dead: the global :focus-visible rule (index.css) already forces a ring;
-  // no resting box-shadow here to layer with.
-  &:disabled { background-color: var(--gt-border-strong); cursor: not-allowed; }
-}
-
-.create-assignment-modal__error {
-  padding: 12px;
-  background-color: var(--gt-error-soft);
-  border: 1px solid var(--gt-error);
-  border-radius: $border-radius-sm;
-  color: var(--gt-error-text);
-  font-size: $font-size-sm;
-}
-
-// Date picker styles live in components/DatePickerField/DatePickerField.scss (the shared component)

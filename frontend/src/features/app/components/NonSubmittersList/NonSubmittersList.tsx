@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
+import { Fold } from '@components/Fold/Fold';
 import './NonSubmittersList.scss';
 
 interface NonSubmittersListProps {
@@ -31,6 +32,7 @@ const NonSubmittersList: React.FC<NonSubmittersListProps> = ({
         onClick={toggle}
         role="button"
         tabIndex={0}
+        aria-expanded={open}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') toggle(); }}
       >
         <span className="ns-list__title">
@@ -43,7 +45,7 @@ const NonSubmittersList: React.FC<NonSubmittersListProps> = ({
         />
       </div>
 
-      {open && (
+      <Fold open={open}>
         <div className="ns-list__body">
           <div className="ns-list__search-row">
             <Search size={14} className="ns-list__search-icon" />
@@ -65,7 +67,7 @@ const NonSubmittersList: React.FC<NonSubmittersListProps> = ({
             </ul>
           )}
         </div>
-      )}
+      </Fold>
     </div>
   );
 };

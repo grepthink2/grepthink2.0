@@ -6,6 +6,7 @@ import { useClass, useClassRole } from '@/lib/classContext';
 import { useSchoolTimezone } from '@/lib/institutions';
 import { formatDeadline } from '@/lib/dateUtils';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
+import { Slug } from '@/components/Slug/Slug';
 import PageFallback from '@features/app/components/PageFallback';
 import TSRS from '@features/app/components/TSRS/TSRS';
 import type { TsrsAssignment } from '@features/app/components/TSRS/TSRS';
@@ -117,13 +118,14 @@ const AssignmentDetail: React.FC = () => {
     // in a class the reader is not in, so no id says more about itself; this says all three.
     if (status === 404 || status === 403) {
       return (
-        <div className="assignment-detail">
+        <div className="assignment-detail assignment-detail--missing">
           <EmptyState
             icon={<FileX size={28} />}
             titleAs="h1"
             title="This assignment is not here"
             description="It may have been deleted or not published yet, or it is in a class you are not in."
           />
+          <Slug visit={location.key} />
         </div>
       );
     }

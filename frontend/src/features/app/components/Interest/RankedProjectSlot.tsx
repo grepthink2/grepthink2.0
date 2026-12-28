@@ -1,7 +1,8 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
+import { Popover } from '@components/Popover/Popover';
+import { useHeld } from '@components/hooks/usePresence';
 import type { MockProject, ProjectChoice } from './interestTypes';
-import { useClickOutside } from './useClickOutside';
 
 interface RankedProjectSlotProps {
   rank: number;
@@ -26,83 +27,87 @@ const RankedProjectSlot: React.FC<RankedProjectSlotProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [open, setOpen]   = useState(false);
-  const wrapperRef        = useRef<HTMLDivElement>(null);
 
-  const handleOutside = useCallback(() => {
+  const close = useCallback(() => {
     setOpen(false);
     setQuery('');
   }, []);
-  useClickOutside(wrapperRef, handleOutside);
 
   const available = projects.filter(
     (p) => !takenIds.has(p.id) && p.name.toLowerCase().includes(query.toLowerCase()),
   );
 
   const isFilled = choice !== null;
+  const isListed = open && !isFilled;
+
+  const list = available.length === 0 ? (
+    <div className="if-dropdown-list__empty">
+      {query ? 'No projects match your search' : 'No projects available'}
+    </div>
+  ) : (
+    available.map((p) => (
+      <button
+        key={p.id}
+        type="button"
+        className="if-dropdown-list__item"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          onSelect({ projectId: p.id, projectName: p.name, reasoning: '' });
+          close();
+        }}
+      >
+        <span className="if-dropdown-list__name">{p.name}</span>
+        {p.description && (
+          <span className="if-dropdown-list__sub">{p.description}</span>
+        )}
+      </button>
+    ))
+  );
+  // The list leaves with what it showed: a pick empties the search, and takes its project off the list.
+  const listed = useHeld(isListed ? list : null);
 
   return (
     <div className={`if-slot${isFilled ? ' if-slot--filled' : ''}`}>
       <div className="if-slot__rank">#{rank}</div>
 
-      <div className="if-slot__card" ref={wrapperRef}>
+      <div className="if-slot__card">
         <div className="if-slot__picker">
-          {isFilled ? (
-            <div className="if-slot__selected">
-              <span className="if-slot__selected-name">{choice!.projectName}</span>
-              <button
-                type="button"
-                className="if-slot__clear"
-                onClick={() => { onClear(); setQuery(''); setOpen(false); }}
-                aria-label={`Clear project for rank ${rank}`}
+          <Popover
+            open={isListed}
+            onClose={close}
+            padded={false}
+            className="if-dropdown-list"
+            anchor={isFilled ? (
+              <div className="if-slot__selected">
+                <span className="if-slot__selected-name">{choice!.projectName}</span>
+                <button
+                  type="button"
+                  className="if-slot__clear"
+                  onClick={() => { onClear(); close(); }}
+                  aria-label={`Clear project for rank ${rank}`}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ) : (
+              <div
+                className="if-slot__trigger"
+                onClick={() => setOpen(true)}
               >
-                <X size={14} />
-              </button>
-            </div>
-          ) : (
-            <div
-              className={`if-slot__trigger${open ? ' if-slot__trigger--open' : ''}`}
-              onClick={() => setOpen(true)}
-            >
-              <input
-                type="text"
-                className="if-slot__search"
-                placeholder="Select a project…"
-                value={query}
-                onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
-                onFocus={() => setOpen(true)}
-              />
-              <ChevronDown size={15} className={`if-chevron${open ? ' if-chevron--open' : ''}`} />
-            </div>
-          )}
-
-          {open && !isFilled && (
-            <div className="if-dropdown-list">
-              {available.length === 0 ? (
-                <div className="if-dropdown-list__empty">
-                  {query ? 'No projects match your search' : 'No projects available'}
-                </div>
-              ) : (
-                available.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className="if-dropdown-list__item"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      onSelect({ projectId: p.id, projectName: p.name, reasoning: '' });
-                      setQuery('');
-                      setOpen(false);
-                    }}
-                  >
-                    <span className="if-dropdown-list__name">{p.name}</span>
-                    {p.description && (
-                      <span className="if-dropdown-list__sub">{p.description}</span>
-                    )}
-                  </button>
-                ))
-              )}
-            </div>
-          )}
+                <input
+                  type="text"
+                  className="if-slot__search"
+                  placeholder="Select a project…"
+                  value={query}
+                  onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+                  onFocus={() => setOpen(true)}
+                />
+                <ChevronDown size={15} className={`if-chevron${open ? ' if-chevron--open' : ''}`} />
+              </div>
+            )}
+          >
+            {listed}
+          </Popover>
         </div>
 
         <div className="if-slot__body">

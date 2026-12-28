@@ -11,6 +11,13 @@
   background-color: var(--gt-surface);
 }
 
+// It fills what the header leaves of the window, so the slug crosses the window's foot.
+.assignment-detail--missing {
+  position: relative;
+  box-sizing: border-box;
+  min-height: calc(100vh - var(--gt-app-header-top, 0px) - var(--gt-app-header-h, 0px));
+}
+
 // ── Body ────────────────────────────────────────────────────────
 .assignment-detail__body {
   display: flex;
