@@ -392,8 +392,9 @@ $gt-not-reg-text:     var(--gt-text-tertiary);
     @include gt-fade-leave(var(--gt-dur-fast));
   }
 
-  // The pointer's place, which the row's menu hangs from.
+  // The pointer's place, which the row's menu hangs from. Flex: a line of text's height would push the menu off it.
   &__menu-point {
+    display: flex;
     position: fixed;
     z-index: $z-index-modal;
   }

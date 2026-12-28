@@ -152,9 +152,9 @@ const TA_SORT_ACCESSORS: SortAccessors<UiStudent, RosterSortKey> = {
 
 /**
  * A row is its person, by email: someone removed from the class who is still on the registrar's list keeps their row,
- * under another id.
+ * under another id. A row added by hand is told apart by its entry: an uploaded file may list the same person again.
  */
-const rowKey = (student: UiStudent) => student.email || student.id;
+const rowKey = (student: UiStudent) => `${student.email || student.id}|${student.rosterEntryId ?? ''}`;
 
 interface TableRowProps {
   row: LeavingItem<UiStudent>;
@@ -227,14 +227,14 @@ const RosterList: React.FC<RosterListProps> = ({
   // A sort, a filter, a page or a reload that failed swaps the rows at once. While another class loads, `students` are
   // still the last one's.
   const swapKey = [loading, error, pageResetKey, sort.key, sort.direction, paging.page, paging.pageSize].join('|');
-  const { rows, drop } = useLeavingItems(visibleStudents, rowKey, swapKey);
+  const { rows, drop, swaps } = useLeavingItems(visibleStudents, rowKey, swapKey);
   const tableRows = useRef<HTMLTableSectionElement>(null);
   const cards = useRef<HTMLDivElement>(null);
   // Each class has a list of its own (its key in Roster), which starts on the skeleton: so this plays once a class.
   const ready = !loading && !error;
   useStagger(tableRows, ready);
   useStagger(cards, ready, { items: '.roster-list__mobile-card' });
-  useReorder(tableRows, { order: rows.map((row) => row.key).join(' '), resetKey: swapKey });
+  useReorder(tableRows, { order: rows.map((row) => row.key).join(' '), resetKey: String(swaps) });
 
   const [rowMenu, setRowMenu] = useState<RowMenu | null>(null);
   const shownMenu = useHeld(rowMenu);
@@ -307,22 +307,21 @@ const RosterList: React.FC<RosterListProps> = ({
     );
   }
 
-  if (isTaList && noTas) {
-    return (
-      <div className="roster-list">
-        <EmptyState
-          variant="card"
-          titleAs="h2"
-          className="roster-list__no-tas"
-          icon={<GraduationCap size={18} aria-hidden="true" />}
-          title="No TAs yet"
-          description={showActions
-            ? 'Promote a student in TA Management, and they show here with the projects they meet.'
-            : 'When this class has TAs, they show here.'}
-        />
-      </div>
-    );
-  }
+  // In each list's own place, so that the last row has gone before it says so.
+  const nobody = isTaList && noTas ? (
+    <EmptyState
+      variant="card"
+      titleAs="h2"
+      className="roster-list__no-tas"
+      icon={<GraduationCap size={18} aria-hidden="true" />}
+      title="No TAs yet"
+      description={showActions
+        ? 'Promote a student in TA Management, and they show here with the projects they meet.'
+        : 'When this class has TAs, they show here.'}
+    />
+  ) : (
+    <div className="roster-list__empty-state">{nothingMatches}</div>
+  );
 
   return (
     <div className="roster-list">
@@ -346,11 +345,7 @@ const RosterList: React.FC<RosterListProps> = ({
       {/* Desktop table */}
       <div className="roster-list__table-card">
         <div className="roster-list__table-wrapper">
-          {rows.length === 0 ? (
-            <div className="roster-list__empty-state">
-              {nothingMatches}
-            </div>
-          ) : (
+          {rows.length === 0 ? nobody : (
             <table
               className={`roster-list__table${showActions ? '' : ' roster-list__table--no-actions'}`}
               aria-label={isTaList ? 'TAs' : 'Students'}
@@ -458,74 +453,75 @@ const RosterList: React.FC<RosterListProps> = ({
           items={visibleStudents}
           itemKey={rowKey}
           resetKey={swapKey}
-          itemClassName="roster-list__mobile-row"
-          empty={<div className="roster-list__empty-state">{nothingMatches}</div>}
+          empty={nobody}
           renderItem={(student) => (
-            <div
-              className="roster-list__mobile-card"
-              onContextMenu={(e) => handleContextMenu(e, student)}
-            >
-              <div className="roster-list__mobile-card-top">
-                <div className="roster-list__mobile-card-info">
-                  <span className="roster-list__td-name">
-                    <StudentName student={student} classLabel={classLabel} />
-                  </span>
-                  <a href={`mailto:${student.email}`} className="roster-list__email-link">
-                    {student.email}
-                  </a>
-                </div>
-                <div className="roster-list__mobile-card-badges">
-                  {!isTaList && (
-                    <span className={`roster-list__badge roster-list__badge--class-${student.classStatus}`}>
-                      {CLASS_STATUS_LABELS[student.classStatus]}
+            <div className="roster-list__mobile-row">
+              <div
+                className="roster-list__mobile-card"
+                onContextMenu={(e) => handleContextMenu(e, student)}
+              >
+                <div className="roster-list__mobile-card-top">
+                  <div className="roster-list__mobile-card-info">
+                    <span className="roster-list__td-name">
+                      <StudentName student={student} classLabel={classLabel} />
                     </span>
-                  )}
-                  <span className={`roster-list__badge roster-list__badge--gt-${student.grepthinkStatus}`}>
-                    {GREPTHINK_STATUS_LABELS[student.grepthinkStatus]}
-                  </span>
+                    <a href={`mailto:${student.email}`} className="roster-list__email-link">
+                      {student.email}
+                    </a>
+                  </div>
+                  <div className="roster-list__mobile-card-badges">
+                    {!isTaList && (
+                      <span className={`roster-list__badge roster-list__badge--class-${student.classStatus}`}>
+                        {CLASS_STATUS_LABELS[student.classStatus]}
+                      </span>
+                    )}
+                    <span className={`roster-list__badge roster-list__badge--gt-${student.grepthinkStatus}`}>
+                      {GREPTHINK_STATUS_LABELS[student.grepthinkStatus]}
+                    </span>
+                  </div>
                 </div>
+                {isTaList && (
+                  <div className="roster-list__mobile-card-projects">
+                    Projects <TaProjects names={student.taProjects} />
+                  </div>
+                )}
+                {!isTaList && student.projects.length > 0 && (
+                  <div className="roster-list__projects-wrap roster-list__projects-wrap--mobile">
+                    {student.projects.map((p) => (
+                      <span key={p} className="roster-list__project-tag">{p}</span>
+                    ))}
+                  </div>
+                )}
+                {showActions && !hasNoActions(student) && (
+                  <div className="roster-list__mobile-card-actions">
+                    {student.grepthinkStatus === 'registered' ? (
+                      <button className="roster-list__action-btn roster-list__action-btn--remove" onClick={() => onRemove?.(student)} type="button">
+                        <UserMinus size={13} /> Remove
+                      </button>
+                    ) : (
+                      <button
+                        className="roster-list__action-btn roster-list__action-btn--invite"
+                        onClick={() => onInvite?.(student)}
+                        type="button"
+                        disabled={invitingEmails.has(student.email)}
+                      >
+                        {invitingEmails.has(student.email) ? (
+                          <Loader2 size={13} className="roster-list__spinner" />
+                        ) : (
+                          <Mail size={13} />
+                        )}
+                        {invitingEmails.has(student.email) ? 'Sending…' : 'Invite'}
+                      </button>
+                    )}
+                    {onDeleteManual && isManualDeletable(student) && (
+                      <>
+                        {' '}
+                        <DeleteManualButton student={student} onDelete={onDeleteManual} />
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
-              {isTaList && (
-                <div className="roster-list__mobile-card-projects">
-                  Projects <TaProjects names={student.taProjects} />
-                </div>
-              )}
-              {!isTaList && student.projects.length > 0 && (
-                <div className="roster-list__projects-wrap roster-list__projects-wrap--mobile">
-                  {student.projects.map((p) => (
-                    <span key={p} className="roster-list__project-tag">{p}</span>
-                  ))}
-                </div>
-              )}
-              {showActions && !hasNoActions(student) && (
-                <div className="roster-list__mobile-card-actions">
-                  {student.grepthinkStatus === 'registered' ? (
-                    <button className="roster-list__action-btn roster-list__action-btn--remove" onClick={() => onRemove?.(student)} type="button">
-                      <UserMinus size={13} /> Remove
-                    </button>
-                  ) : (
-                    <button
-                      className="roster-list__action-btn roster-list__action-btn--invite"
-                      onClick={() => onInvite?.(student)}
-                      type="button"
-                      disabled={invitingEmails.has(student.email)}
-                    >
-                      {invitingEmails.has(student.email) ? (
-                        <Loader2 size={13} className="roster-list__spinner" />
-                      ) : (
-                        <Mail size={13} />
-                      )}
-                      {invitingEmails.has(student.email) ? 'Sending…' : 'Invite'}
-                    </button>
-                  )}
-                  {onDeleteManual && isManualDeletable(student) && (
-                    <>
-                      {' '}
-                      <DeleteManualButton student={student} onDelete={onDeleteManual} />
-                    </>
-                  )}
-                </div>
-              )}
             </div>
           )}
         />

@@ -158,7 +158,7 @@ describe('Roster — the Students and TAs tabs', () => {
     await openTas();
 
     expect(screen.getByRole('heading', { name: 'No TAs yet' })).toBeInTheDocument();
-    expect(screen.getByText(/TA Management/)).toBeInTheDocument();
+    expect(screen.getAllByText(/TA Management/)[0]).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 

@@ -476,6 +476,15 @@ describe('Roster — uploading a file', () => {
     expect(api.uploadClassRoster).not.toHaveBeenCalled();
   });
 
+  it('asks for the file again when it was changed after it was chosen', async () => {
+    vi.mocked(api.uploadClassRoster).mockRejectedValue(new TypeError('Failed to fetch'));
+    vi.spyOn(file, 'slice').mockReturnValue({ arrayBuffer: () => Promise.reject(new Error('NotReadableError')) } as unknown as Blob);
+    await upload();
+    await answer('Upload');
+
+    expect(within(question()).getByRole('alert')).toHaveTextContent('The file has changed since you chose it.');
+  });
+
   it('says why a file is refused, and keeps the roster', async () => {
     vi.mocked(api.uploadClassRoster).mockRejectedValue(
       new ApiError(400, 'The file has no email column', 'Request failed'),

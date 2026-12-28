@@ -40,6 +40,16 @@ const FAILED: Record<Ask['kind'], string> = {
   delete: 'Failed to remove student from roster',
 };
 
+/** A browser won't read a file that was saved again after it was picked, so sending the same one again can't work. */
+async function canStillRead(file: File): Promise<boolean> {
+  try {
+    await file.slice(0, 1).arrayBuffer();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The question for each, with what its button says. */
 function askWords(ask: Ask) {
   if (ask.kind === 'upload') {
@@ -281,7 +291,9 @@ const Roster: React.FC = () => {
       whileAsked(null);
       showClassMessage(classId, 'success', done);
     } catch (err) {
-      whileAsked({ ask, error: err instanceof Error ? err.message : FAILED[ask.kind] });
+      const reason = err instanceof Error ? err.message : FAILED[ask.kind];
+      const changed = ask.kind === 'upload' && !(await canStillRead(ask.file));
+      whileAsked({ ask, error: changed ? 'The file has changed since you chose it. Cancel, and choose it again.' : reason });
     }
   };
 

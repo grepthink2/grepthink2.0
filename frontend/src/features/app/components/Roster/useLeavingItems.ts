@@ -14,13 +14,13 @@ export interface LeavingItem<T> {
 /** How many items can come or go at once and still move, as in the kit's FoldList. */
 const MOST = 20;
 
-/** The new items, with the ones that left still in their places: after the item each one followed. */
-function merge<T>(was: readonly LeavingItem<T>[], next: readonly LeavingItem<T>[]): LeavingItem<T>[] {
+/** The new items, with the ones that left still in their places: after the item each one followed. Null for too many changes. */
+function merge<T>(was: readonly LeavingItem<T>[], next: readonly LeavingItem<T>[]): LeavingItem<T>[] | null {
   const before = new Set(was.map((row) => row.key));
   const now = new Set(next.map((row) => row.key));
   const joined = next.filter((row) => !before.has(row.key)).length;
   const left = was.filter((row) => row.open && !now.has(row.key)).length;
-  if (joined + left > MOST) return [...next];
+  if (joined + left > MOST) return null;
 
   const leavingAfter = new Map<string | null, LeavingItem<T>[]>();
   let after: string | null = null;
@@ -37,20 +37,22 @@ function merge<T>(was: readonly LeavingItem<T>[], next: readonly LeavingItem<T>[
 /**
  * For a list whose items fade where they are and cannot fold: a table's rows, a field's chips. A removed item stays in
  * its place, not `open`, until `drop` is called with its key. A new `resetKey` swaps the whole list at once: a sort, a
- * filter, a page, another class.
+ * filter, a page, another class. So does a change of more than 20. `swaps` counts those, for useReorder's `resetKey`.
  */
 export function useLeavingItems<T>(
   items: readonly T[], keyOf: (item: T) => string, resetKey: string,
-): { rows: LeavingItem<T>[]; drop: (key: string) => void } {
+): { rows: LeavingItem<T>[]; drop: (key: string) => void; swaps: number } {
   const fresh = () => items.map((item): LeavingItem<T> => ({ key: keyOf(item), item, open: true, added: false }));
-  const [list, setList] = useState(() => ({ items, resetKey, rows: fresh() }));
+  const [list, setList] = useState(() => ({ items, resetKey, rows: fresh(), swaps: 0 }));
   if (resetKey !== list.resetKey) {
-    setList({ items, resetKey, rows: fresh() });
+    setList({ items, resetKey, rows: fresh(), swaps: list.swaps + 1 });
   } else if (items.length !== list.items.length || items.some((item, i) => item !== list.items[i])) {
-    setList({ items, resetKey, rows: merge(list.rows, fresh()) });
+    const next = fresh();
+    const merged = merge(list.rows, next);
+    setList({ items, resetKey, rows: merged ?? next, swaps: merged ? list.swaps : list.swaps + 1 });
   }
   const drop = (key: string) => setList((now) => ({ ...now, rows: now.rows.filter((row) => row.open || row.key !== key) }));
-  return { rows: list.rows, drop };
+  return { rows: list.rows, drop, swaps: list.swaps };
 }
 
 /**

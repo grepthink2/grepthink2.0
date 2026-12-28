@@ -119,6 +119,10 @@ describe('Roster — the rows arriving', () => {
     await click(within(table()).getByRole('button', { name: /Email/ }));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Student 0' } });
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+    await click(screen.getByRole('button', { name: /^Status filter/ }));
+    await click(screen.getByRole('menuitemradio', { name: 'Not On Roster' }));
+    await click(screen.getByRole('button', { name: /^Status filter/ }));
+    await click(screen.getByRole('menuitemradio', { name: 'All Students' }));
     await click(screen.getByRole('button', { name: /Next/ }));
     expect(played()).toEqual([]);
     expect(rows()).toHaveLength(5);
@@ -210,6 +214,63 @@ describe('Roster — a row that leaves or joins', () => {
     await motion.finish();
     expect(panel.queryByRole('table')).toBeNull();
     expect(panel.getAllByText('No students match the current filter.').length).toBeGreaterThan(0);
+  });
+});
+
+describe('Roster — the cards on a phone, and lists that change under the rows', () => {
+  const cards = () => Array.from(document.querySelectorAll('[role="tabpanel"]:not([hidden]) .roster-list__mobile-card'));
+
+  it('keeps a row added by hand and a listed one of the same person apart, in both lists', async () => {
+    roster = [person(1), { ...manual(2), name: 'Dana Manual' }, { ...person(2), name: 'Dana Registrar' }];
+    await openAtRest();
+    expect(rows()).toHaveLength(3);
+    expect(cards().map((card) => card.querySelector('.roster-list__td-name')!.textContent))
+      .toEqual(['Dana Manual', 'Dana Registrar', 'Student 01']);
+    expect(cards()[0].querySelector('[data-delete]')).not.toBeNull();
+
+    await click(within(row('Dana Manual')).getByRole('button', { name: /^Delete/ }));
+    await answer('Delete');
+    expect(row('Dana Manual')).toHaveAttribute('inert');
+    expect(row('Dana Registrar')).not.toHaveAttribute('inert');
+    await motion.finish();
+    expect(rows()).toHaveLength(2);
+    expect(cards()).toHaveLength(2);
+  });
+
+  it("folds a removed card with the gap under it", async () => {
+    await openAtRest();
+    const card = cards()[1];
+    await remove('Student 02');
+    const gap = card.closest('.roster-list__mobile-row')!;
+    expect(gap.closest('.gt-fold__content')).toHaveAttribute('inert');
+    await motion.finish();
+    expect(card).not.toBeInTheDocument();
+  });
+
+  it('swaps the rows at once, with nothing gliding, when a file replaces most of them', async () => {
+    roster = people(24);
+    vi.mocked(api.uploadClassRoster).mockImplementation(async () => {
+      roster = [person(24), person(25)];
+      return { inserted_count: 2, matched_count: 0, removed_from_teams: 0, skipped_rows: [] };
+    });
+    const { container } = await openAtRest();
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'r.csv')] } });
+    await answer('Upload');
+    expect(rows()).toHaveLength(2);
+    expect(played()).toEqual([]);
+  });
+
+  it('says there are no TAs only once the last one has gone', async () => {
+    roster = [person(1), person(9, { enrollment_role: 'ta', name: 'Tara Singh' })];
+    await openAtRest();
+    await click(screen.getByRole('tab', { name: /TAs/ }));
+    await click(within(screen.getByRole('table', { name: 'TAs' })).getByRole('button', { name: 'Remove' }));
+    await answer('Remove');
+    expect(screen.getByRole('table', { name: 'TAs' })).toHaveTextContent('Tara Singh');
+    expect(screen.queryByText('No TAs yet')).toBeNull();
+    await motion.finish();
+    expect(screen.queryByRole('table', { name: 'TAs' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'No TAs yet' })).toBeInTheDocument();
   });
 });
 
