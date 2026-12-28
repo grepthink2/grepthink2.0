@@ -1,15 +1,15 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { stubMotion } from '@/test/motion';
 
 const taught = (id: string, name: string) => ({
   id, name, created_by: 'me', created_at: '', status: 'active', my_role: 'instructor', institution: null,
 });
-const context = vi.hoisted(() => ({ visibleClasses: [] as unknown[] }));
+const context = vi.hoisted(() => ({ visibleClasses: [] as unknown[], setSelectedClass: vi.fn() }));
 const getClassStatus = vi.hoisted(() => () => 'active');
 vi.mock('@/lib/classContext', () => ({
-  useClass: () => ({ selectedClass: null, visibleClasses: context.visibleClasses, setSelectedClass: () => {}, getClassStatus }),
+  useClass: () => ({ selectedClass: null, visibleClasses: context.visibleClasses, setSelectedClass: context.setSelectedClass, getClassStatus }),
   useSelectedClassRole: () => 'instructor',
 }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ canCreateClasses: false }) }));
@@ -22,7 +22,8 @@ import InstructorHomeDashboard from '../InstructorHomeDashboard';
 const summary = (...ids: string[]) => ({
   classes: ids.map((class_id) => ({ class_id, roster_uploaded_at: null, not_on_roster: 0 })),
 });
-const tree = () => <MemoryRouter><InstructorHomeDashboard /></MemoryRouter>;
+const Path = () => <output>{useLocation().pathname}</output>;
+const tree = () => <MemoryRouter><InstructorHomeDashboard /><Path /></MemoryRouter>;
 const dismiss = (name: string) => screen.getByRole('button', { name: `Dismiss alert for ${name}` });
 
 let motion: ReturnType<typeof stubMotion>;
@@ -68,4 +69,25 @@ it('folds a dismissed alert away, passes the focus on, and shows the all-clear a
   expect(screen.queryByText('All caught up')).not.toBeInTheDocument();
   await motion.finish();
   expect(screen.getByText('All caught up')).toBeInTheDocument();
+});
+
+it('opens the roster of the class an alert is about', async () => {
+  render(tree());
+  await screen.findByRole('button', { name: 'Dismiss alert for SE 102' });
+  fireEvent.click(screen.getByRole('button', { name: /^SE 102/ }));
+  expect(context.setSelectedClass).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+  expect(screen.getByText('/app/roster')).toBeInTheDocument();
+});
+
+it('shows the alerts of a class again once there is one to teach again', async () => {
+  const { rerender } = render(tree());
+  await screen.findByRole('button', { name: 'Dismiss alert for SE 101' });
+  const classes = context.visibleClasses;
+  context.visibleClasses = [];
+  rerender(tree());
+  await motion.finish();
+  expect(screen.getByText('All caught up')).toBeInTheDocument();
+  context.visibleClasses = classes;
+  rerender(tree());
+  expect(await screen.findByRole('button', { name: 'Dismiss alert for SE 101' })).toBeInTheDocument();
 });

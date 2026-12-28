@@ -202,6 +202,58 @@ describe('the Requests card', () => {
   });
 });
 
+describe('dismissing a denied request', () => {
+  it('folds its card away, and keeps it when the answer fails', async () => {
+    api.dismissJoinRequest.mockRejectedValueOnce(new Error('no')).mockResolvedValue({});
+    renderDashboard();
+    await screen.findByText('Weather Station');
+    fireEvent.click(inCard('Weather Station', 'Dismiss'));
+    await waitFor(() => expect(api.getMyJoinRequests).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(inCard('Weather Station', 'Dismiss')).toBeInTheDocument());
+
+    const gone = cardOf('Weather Station');
+    fireEvent.click(inCard('Weather Station', 'Dismiss'));
+    await waitFor(() => expect(gone.closest('[inert]')).not.toBeNull());
+    await motion.finish();
+    expect(gone).not.toBeInTheDocument();
+    expect(cardOf('Robot Arm')).toBeInTheDocument();
+  });
+});
+
+describe('what a request says', () => {
+  const requestedAt = new Date(Date.now() - 2 * 86_400_000).toISOString();
+  beforeEach(() => {
+    api.getIncomingJoinRequests.mockResolvedValue({ requests: [{ ...incoming('a', 'Robot Arm'), member_count: 1, message: 'I know CSV.', requested_at: requestedAt }] });
+    api.getPendingTeamInvites.mockResolvedValue({ requests: [incoming('i', 'Kiln Timer')] });
+    api.getMyJoinRequests.mockResolvedValue({ requests: [
+      { ...denied('w', 'Tide Clock'), status: 'pending', member_count: 1, sponsor_company: 'Acme', course_label: 'CSE 115B', requested_at: requestedAt },
+    ] });
+  });
+  const saysIncoming = () => {
+    expect(cardOf('Robot Arm')).toHaveTextContent(/wants to join this project.*I know CSV\..*1 Member(?!s)/);
+    expect(cardOf('Kiln Timer')).toHaveTextContent(/invited you to join this project.*2 Members/);
+  };
+  const saysOutgoing = () => {
+    expect(cardOf('Tide Clock')).toHaveTextContent(/CSE 115B.*1 Member(?!s).*Company Sponsored/);
+    expect(within(cardOf('Tide Clock')).queryByRole('button')).not.toBeInTheDocument();
+  };
+
+  it('on Home', async () => {
+    renderDashboard();
+    await screen.findByText('Robot Arm');
+    saysIncoming();
+    saysOutgoing();
+  });
+
+  it('in the dialog', async () => {
+    render(<RequestsModal isOpen onClose={() => {}} classId="c1" />);
+    await screen.findByText('Robot Arm');
+    saysIncoming();
+    fireEvent.click(screen.getByRole('tab', { name: /Outgoing/ }));
+    saysOutgoing();
+  });
+});
+
 describe('Your team', () => {
   it('arrives once, and choosing another team swaps the names at once', async () => {
     api.getProjects.mockResolvedValue({ projects: [{ id: 'p1', name: 'One' }, { id: 'p2', name: 'Two' }] });
@@ -254,6 +306,13 @@ describe('the Requests dialog', () => {
     await waitFor(() => expect(screen.getByRole('tab', { name: /Incoming/ })).toHaveFocus());
     await motion.finish();
     expect(await screen.findByText('No incoming requests right now.')).toBeInTheDocument();
+  });
+
+  it('says so when the requests cannot be loaded', async () => {
+    api.getIncomingJoinRequests.mockRejectedValue(new Error('no'));
+    render(dialog(true));
+    expect(await screen.findByText('Could not load requests. Please try again.')).toBeInTheDocument();
+    expect(screen.queryByText('Loading requests…')).not.toBeInTheDocument();
   });
 
   it('finishes loading when an answer lands before the load does', async () => {
