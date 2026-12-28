@@ -22,6 +22,7 @@ import {
 } from '../config/limits';
 import type { ProjectStories } from '../hooks/useProjectStories';
 import { newScenario, newUnitTest, scenarioFor } from '../utils/documentBody';
+import { focusRow } from '../utils/focusRow';
 import { STORY_GONE, storyLabel, type StoryRef } from '../utils/storyRefs';
 import EditableList from './EditableList';
 import FromBoard from './FromBoard';
@@ -287,8 +288,7 @@ export default function TestReportEditor({ doc, body, editable, onChange, story,
     if (!id) return;
     focusScenario.current = null;
     const row = [...(editorRef.current?.querySelectorAll<HTMLElement>('[data-item-key]') ?? [])].find((el) => el.dataset.itemKey === id);
-    // The card is still unfolding: its Fold brings the title into view once it has its height.
-    row?.querySelector<HTMLElement>('input')?.focus({ preventScroll: row.closest('[data-folding]') !== null });
+    if (row) focusRow(row, row.querySelector<HTMLElement>('input'));
   });
 
   // The saved scenarios decided `uncovered`; a story an unsaved scenario names is covered already.

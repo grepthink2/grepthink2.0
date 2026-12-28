@@ -5,6 +5,7 @@ import { FoldList } from '@components/Fold/Fold';
 import { IconButton } from '@components/IconButton/IconButton';
 import { settled } from '@components/hooks/motion';
 import { useReorder } from '@components/hooks/useReorder';
+import { focusRow } from '../utils/focusRow';
 
 /** What a row or the foot hands focus to: its first link, button or field. */
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)';
@@ -77,8 +78,7 @@ export default function EditableList<T>({
       .find((el) => el.dataset.itemKey === target.key);
     if (!row) return;
     if (target.part === 'first') {
-      // A row still unfolding has no height to scroll to: its Fold brings the field into view after.
-      row.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: row.closest('[data-folding]') !== null });
+      focusRow(row, row.querySelector<HTMLElement>(FOCUSABLE));
       return;
     }
     const moves = [...row.querySelectorAll<HTMLButtonElement>('button[data-move]')];

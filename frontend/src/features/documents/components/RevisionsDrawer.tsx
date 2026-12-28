@@ -79,9 +79,10 @@ export default function RevisionsDrawer({ open, onClose, documentId, kind, compa
       });
   }, [open, documentId, listKey]);
 
-  const revisions = list?.documentId === documentId ? list.revisions : undefined;
   /** The list on show has the document's head: it is not the one from before a save. */
   const current = list?.key === listKey;
+  // Rows from before a save stay while the list is read again; a failure from before it does not.
+  const revisions = list?.documentId === documentId && (current || list.revisions) ? list.revisions : undefined;
   useStagger(listRef, open && Boolean(revisions), { items: 'li', arrivalKey: list?.documentId });
   const pair = picked ?? (revisions && current ? defaultPair(revisions) : null);
   const [from, to] = pair ? [Math.min(pair.older, pair.newer), Math.max(pair.older, pair.newer)] : [null, null];

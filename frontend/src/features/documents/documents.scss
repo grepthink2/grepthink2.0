@@ -307,7 +307,8 @@
     }
   }
 
-  // A control the page scrolls to stops clear of the app's header.
+  // A row or a control the page scrolls to stops clear of the app's header.
+  &__item,
   &__item :is(input, textarea, button) {
     scroll-margin-block: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px) + 8px) 8px;
   }
@@ -547,8 +548,9 @@
     display: flex;
     flex-direction: column;
     max-height: 260px;
-    margin: 0;
-    padding: 0;
+    // Room for the last story to arrive from, or a list that fits would show a scrollbar for that moment.
+    margin: 0 0 calc(-1 * var(--gt-travel-sm));
+    padding: 0 0 var(--gt-travel-sm);
     overflow-y: auto;
     list-style: none;
   }

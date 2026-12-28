@@ -190,13 +190,23 @@ describe('a list a team edits', () => {
     expect(screen.getByText('Nothing yet.')).toBeInTheDocument();
   });
 
-  it('unfolds a new item with the cursor in it already', async () => {
+  it('unfolds a new item with the cursor in it already, and scrolls to the item only once it has its height', async () => {
+    const focused = vi.spyOn(HTMLElement.prototype, 'focus');
+    const scrolled = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value(this: Element) { scrolled(this); } });
     render(<Harness initial={['one']} />);
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     const field = screen.getByRole('textbox', { name: 'Text of new' });
+    expect(focused).toHaveBeenLastCalledWith({ preventScroll: true });
+    focused.mockRestore();
+    await act(async () => { await new Promise(requestAnimationFrame); });
+    expect(scrolled).not.toHaveBeenCalled();
     expect(field).toHaveFocus();
     expect(field.closest('[data-folding]')).not.toBeNull();
     expect(screen.getByRole('textbox', { name: 'Text of one' }).closest('[data-folding]')).toBeNull();
+    await motion.finish();
+    expect(scrolled).toHaveBeenCalledWith(field.closest('[data-item-key]'));
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   });
 
   it('glides a moved item past its neighbour, ringed until it rests, and then follows its button', async () => {
@@ -228,6 +238,8 @@ describe('a list a team edits', () => {
 
   it('plays nothing for a list of one, which cannot move', async () => {
     render(<Harness initial={['one']} />);
+    expect(screen.getByRole('button', { name: 'Move one up' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move one down' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Move one up' }));
     await userEvent.click(screen.getByRole('button', { name: 'Move one down' }));
     expect(motion.played).toEqual([]);
@@ -320,7 +332,10 @@ describe('the test report', () => {
   it('closes the whole box with the last story no scenario covered, and puts the cursor in the new card', async () => {
     render(<Editing />);
     const box = screen.getByRole('group', { name: /no scenario covers/ });
+    const focused = vi.spyOn(HTMLElement.prototype, 'focus');
     await userEvent.click(screen.getByRole('button', { name: 'Add a scenario for it: US-4' }));
+    expect(focused).toHaveBeenLastCalledWith({ preventScroll: true });
+    focused.mockRestore();
     expect(inert(box)).not.toBeNull();
     expect(box).toHaveTextContent('US-4');
     expect(screen.getByRole('textbox', { name: 'Title of scenario 2' })).toHaveFocus();
@@ -363,6 +378,16 @@ describe('the revisions sheet', () => {
     expect(screen.getByText('Revision 3', { selector: '.document-revisions__number' }).closest('[data-folding]')).not.toBeNull();
     expect(screen.getByRole('heading', { name: 'Changes from revision 1 to revision 2' })).toBeInTheDocument();
     expect(arrivals()).toEqual([]);
+  });
+
+  it('shows the skeleton, not the last failure, while it reads again after a save', async () => {
+    vi.mocked(api.getDocumentRevisions).mockRejectedValueOnce(new Error('offline'));
+    const { rerender } = render(sheet(2));
+    expect(await screen.findByText('Couldn’t load the revisions.')).toBeInTheDocument();
+    vi.mocked(api.getDocumentRevisions).mockReturnValueOnce(deferred<ReturnType<typeof entries>>().promise);
+    rerender(sheet(3));
+    expect(screen.queryByText('Couldn’t load the revisions.')).toBeNull();
+    expect(document.querySelector('.document-revisions__loading')).not.toBeNull();
   });
 
   it('names a pair the list on show does not hold yet', async () => {
