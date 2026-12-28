@@ -20,11 +20,18 @@ Past the limit the text stays, the counter and border turn red, and the form's o
 />
 ```
 
+A question or a line that may grow: the box starts at its `rows` and follows the text.
+
+```jsx
+<Textarea label="Question" rows={1} autoGrow value={question} onChange={(e) => setQuestion(e.target.value)} />
+```
+
 ## Props that matter
 
 - `label`, `hideLabel`, `optional`, `helperText` and `error`, as on every field.
 - `value` with `onChange`, or `defaultValue` for an uncontrolled field.
 - `rows`, default 4: the starting height, never under 90px. The person can drag it taller.
+- `autoGrow`: the box is as tall as its text, from `rows` up (one row is fine), with no resize handle. In a browser that cannot size a field by its text, the box keeps its `rows` and scrolls.
 - `maxLength` is a soft limit, never the native attribute: the "128 / 500" counter always shows (hide it with `showCount={false}`), and past it the field is marked invalid while the text is kept.
 - `disabled`: a sunken fill with the text still readable.
 - Any other textarea prop reaches the `<textarea>`.
@@ -38,7 +45,7 @@ A screen reader hears the counter as "128 of 500 characters", and a polite annou
 ## Do and don't
 
 - Do use one limit style everywhere: `maxLength` and the counter, nothing cut.
-- Don't use a Textarea for a single line: that is an Input.
+- Don't use a Textarea for a single line: that is an Input. A text that is usually one line and may wrap takes `rows={1} autoGrow`.
 - Don't hide the counter on a field that has a limit the person can reach.
 
 ## Themes
