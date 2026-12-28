@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubMotion } from '@/test/motion';
+import { stubMedia } from '../../__tests__/stubMedia';
 import { projectsFor } from '../showcase.config';
 import ShowcasePage from '../ShowcasePage';
 
@@ -17,6 +18,7 @@ let motion: ReturnType<typeof stubMotion> | undefined;
 afterEach(() => {
   motion?.restore();
   motion = undefined;
+  vi.unstubAllGlobals();
   vi.mocked(projectsFor).mockImplementation(realProjectsFor);
 });
 
@@ -157,5 +159,28 @@ describe('a project URL', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Close' }));
     at('/projects?tab=student');
     expect(screen.getByRole('dialog', { name: 'DAWLab' })).toBeInTheDocument();
+  });
+
+  it('staggers its cards in once: not on a change of tab, and not as a project opens and closes', async () => {
+    motion = stubMotion();
+    renderAt('/projects');
+    const moved = () => motion!.played.filter(({ el }) => el.matches('.showcase__grid > li'));
+    // jsdom lays nothing out, so every card counts as in the window.
+    expect(moved()).toHaveLength(9);
+    expect(moved()[0].frames[0]).toMatchObject({ opacity: 0, translate: '0px 6px' });
+    expect(moved()[1].timing.delay).toBeGreaterThan(moved()[0].timing.delay as number);
+
+    await userEvent.click(screen.getByRole('tab', { name: /Student projects/ }));
+    await userEvent.click(screen.getByRole('tab', { name: /Sponsored projects/ }));
+    await userEvent.click(screen.getByRole('link', { name: /Dell LCBot/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    expect(moved()).toHaveLength(9);
+  });
+
+  it('shows its cards at once under reduced motion', () => {
+    motion = stubMotion({ reduced: true });
+    stubMedia({ '(prefers-reduced-motion: reduce)': true });
+    renderAt('/projects');
+    expect(motion.played).toEqual([]);
   });
 });

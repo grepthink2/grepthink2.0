@@ -242,8 +242,9 @@
     overflow: hidden;
   }
 
+  // Folds in under the form: the gap is its own, so it folds with it.
   &__status {
-    margin: $spacing-sm 0 0;
+    margin: $spacing-lg 0 0;
     font-size: $font-size-base;
     line-height: 1.5;
 

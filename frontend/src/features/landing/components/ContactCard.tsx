@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Fold } from '@components/Fold/Fold';
 import { API_BASE_URL } from '../apiBase';
 
 type Status = 'idle' | 'sending' | 'success' | 'error';
@@ -14,12 +15,15 @@ const ContactCard: React.FC = () => {
   const [message, setMessage] = useState('');
   const [website, setWebsite] = useState(''); // honeypot
   const [status, setStatus] = useState<Status>('idle');
+  // Names each result, so that the same one twice in a row is announced twice.
+  const [attempt, setAttempt] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (status === 'sending') return;
 
     setStatus('sending');
+    setAttempt((n) => n + 1);
     try {
       const res = await fetch(`${API_BASE_URL}/api/contact`, {
         method: 'POST',
@@ -109,18 +113,20 @@ const ContactCard: React.FC = () => {
         >
           {sending ? 'Sending…' : 'Send message'}
         </button>
+      </form>
 
+      <Fold open={status === 'success' || status === 'error'}>
         {status === 'success' && (
-          <p className="contact-page__status contact-page__status--success" role="status">
+          <p key={attempt} className="contact-page__status contact-page__status--success" role="status">
             Thanks! Your message is on its way, we&apos;ll be in touch soon.
           </p>
         )}
         {status === 'error' && (
-          <p className="contact-page__status contact-page__status--error" role="alert">
+          <p key={attempt} className="contact-page__status contact-page__status--error" role="alert">
             Something went wrong sending your message. Please try again.
           </p>
         )}
-      </form>
+      </Fold>
     </div>
   );
 };

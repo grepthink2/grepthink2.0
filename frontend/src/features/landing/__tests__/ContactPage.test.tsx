@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubMotion } from '@/test/motion';
 import ContactPage from '../ContactPage';
 
 const fetchMock = vi.fn();
@@ -50,5 +51,34 @@ describe('ContactPage', () => {
       message: 'Hello',
       website: '',
     });
+  });
+
+  it('folds a failure in under the form, keeps its words as it leaves, and announces the next one', async () => {
+    const motion = stubMotion();
+    try {
+      fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+      const user = userEvent.setup();
+      renderPage();
+      await user.type(screen.getByLabelText('Name'), 'Ann Lee');
+      await user.type(screen.getByLabelText('Email'), 'ann@ucsc.edu');
+      await user.type(screen.getByLabelText('Message'), 'Hello');
+      await user.click(screen.getByRole('button', { name: 'Send message' }));
+      const first = await screen.findByRole('alert');
+      expect(first.closest('.gt-fold')).toHaveAttribute('data-folding');
+
+      // The same failure again, at once, while the first is still on its way out.
+      let fail = () => {};
+      fetchMock.mockReturnValue(new Promise((_, reject) => {
+        fail = () => reject(new TypeError('Failed to fetch'));
+      }));
+      await user.click(screen.getByRole('button', { name: 'Send message' }));
+      expect(first).toHaveTextContent('Something went wrong');
+      expect(first.closest('[inert]')).not.toBeNull();
+      fail();
+      await waitFor(() => expect(screen.getByRole('alert')).not.toBe(first));
+      expect(screen.getByRole('alert').closest('[inert]')).toBeNull();
+    } finally {
+      motion.restore();
+    }
   });
 });
