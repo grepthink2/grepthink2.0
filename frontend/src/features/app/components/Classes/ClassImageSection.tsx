@@ -8,9 +8,9 @@ import { SavedNotice, SettingError } from './SettingNotes';
 
 /** Class Settings' image: the banner as the card shows it, and the buttons that change it at once. Keyed by class. */
 export function ClassImageSection({ classItem }: { classItem: Class }) {
-  const { setClassImage } = useClass();
-  // The row the dialog opened with keeps the old address.
-  const [imageUrl, setImageUrl] = useState(classItem.image_url ?? null);
+  const { classes, setClassImage } = useClass();
+  // From the list, which every save updates: the row the dialog opened with keeps the old address.
+  const imageUrl = (classes.find((c) => c.id === classItem.id) ?? classItem).image_url;
   const [busy, setBusy] = useState<'upload' | 'remove' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,9 +24,8 @@ export function ClassImageSection({ classItem }: { classItem: Class }) {
     setNotice(null);
     setError(null);
     try {
-      const saved = await setClassImage(classItem.id, await image());
+      await setClassImage(classItem.id, await image());
       flushSync(() => {
-        setImageUrl(saved);
         setNotice(action === 'upload' ? 'Image saved.' : 'Image removed.');
         setBusy(null);
       });
@@ -75,7 +74,6 @@ export function ClassImageSection({ classItem }: { classItem: Class }) {
             onClick={() => void save('remove', async () => null)}
             disabled={busy === 'upload'}
             loading={busy === 'remove'}
-            loadingLabel="Removing…"
             aria-label="Remove image"
           >
             Remove

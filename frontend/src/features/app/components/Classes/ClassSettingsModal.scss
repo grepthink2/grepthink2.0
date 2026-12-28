@@ -168,7 +168,6 @@
     }
   }
 
-  // A notice that takes a second row brings its own space above it.
   // Class image: the card's banner as it will look, at the shape an upload is cropped to.
   &__image-preview {
     aspect-ratio: 3 / 1;
@@ -177,6 +176,7 @@
     background-color: var(--gt-canvas);
   }
 
+  // A notice that takes a second row brings its own space above it.
   &__link-actions {
     display: flex;
     flex-wrap: wrap;

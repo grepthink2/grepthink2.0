@@ -200,8 +200,10 @@ def test_a_failed_upload_changes_nothing(db):
 
 
 def test_an_update_that_finds_no_class_keeps_the_old_file_and_drops_the_new_one(db, monkeypatch):
+    db.storage.files[f"{MISSING}/{OLD_NAME}"] = ("image/jpeg", JPEG)
     before = dict(db.storage.files)
-    row = {"id": MISSING, "created_by": INSTR, "image_url": OLD}
+    old = f"{PUBLIC}/{MISSING}/{OLD_NAME}"
+    row = {"id": MISSING, "created_by": INSTR, "image_url": old}
     monkeypatch.setattr(classes, "_require_owner", lambda *args, **kwargs: row)
     with pytest.raises(HTTPException) as exc:
         classes.set_class_image(MISSING, PNG, INSTR)

@@ -37,13 +37,13 @@ describe('toBannerImage', () => {
     const context = {
       fillStyle: '',
       fillRect: (...args: number[]) => drawn.push([context.fillStyle, ...args]),
-      drawImage: (...args: unknown[]) => drawn.push(['picture', ...args.slice(-2)]),
+      drawImage: (...args: unknown[]) => drawn.push(args.map((n) => (typeof n === 'number' ? Math.round(n) : n))),
     };
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) => done(new Blob(['jpeg'], { type })));
     const blob = await toBannerImage(file('image/png'));
     expect(blob.type).toBe('image/jpeg');
-    expect(drawn).toEqual([['white', 0, 0, 1200, 400], ['picture', 1200, 400]]);
+    expect(drawn).toEqual([['white', 0, 0, 1200, 400], [picture, 0, 833, 4000, 1333, 0, 0, 1200, 400]]);
     expect(picture.close).toHaveBeenCalled();
   });
 });
