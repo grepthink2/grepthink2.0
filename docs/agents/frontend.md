@@ -155,7 +155,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
     its own error line. Without animations (the unit tests) all of them come and go in one commit, as before.
   - A label that changes is a `SwapLabel`. A screen reader has the new one from the first frame.
   - `useStagger(ref, ready)` plays a list's arrival. Call it where the skeleton is, above the list: a list ready on the
-    first render does not play. `useReorder(ref, { order, moved })` glides `[data-reorder-id]` elements; it reads the
+    first render does not play. Its `arrivalKey` is the class of the rows on show, not of the selection. `useReorder(ref, { order, moved })` glides `[data-reorder-id]` elements; it reads the
     old places while rendering the new `order`, so the order must be in the state of the component that calls it, or
     above. Measure from a root whose top left corner stays put: one that shrinks from the top hides the move.
   - `ToastStack` draws into `<body>`: look for a toast with `screen`, not in the render's container.

@@ -108,10 +108,15 @@ interface Row {
   added: boolean;
 }
 
+/** How many rows can come or go at once and still fold: past it nobody follows them, and they would only cost frames. */
+const MOST = 20;
+
 /** The new rows, with the ones that left still in their places: after the row each one followed. */
 function merge(rows: readonly Row[], keys: readonly string[]): Row[] {
   const before = new Set(rows.map((row) => row.key));
   const now = new Set(keys);
+  const changes = keys.filter((key) => !before.has(key)).length + rows.filter((row) => row.open && !now.has(row.key)).length;
+  if (changes > MOST) return keys.map((key) => ({ key, open: true, added: false }));
   const left = new Map<string | null, Row[]>();
   let after: string | null = null;
   for (const row of rows) {
@@ -127,7 +132,7 @@ function merge(rows: readonly Row[], keys: readonly string[]): Row[] {
 /**
  * A list whose items fold in and out as `items` changes. A removed item stays in its place, inert, until it has
  * folded; one that comes back meanwhile turns round. The items it starts with, and those of a new `resetKey`, are
- * there at once. Render it once its data is there, so that the first load is not an arrival of every row.
+ * there at once, and so is a change of more than 20 items. Render it once its data is there, so that the first load is not an arrival of every row.
  */
 export function FoldList<T>({
   items, itemKey, renderItem, resetKey, empty, as: Tag = 'ul', className, itemClassName,

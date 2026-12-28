@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -103,8 +104,10 @@ describe('Toast', () => {
       expect(container.firstChild).toHaveClass('gt-toast--leaving');
       expect(onDismiss).not.toHaveBeenCalled();
       await motion.finish();
-      expect(container).toBeEmptyDOMElement();
       expect(onDismiss).toHaveBeenCalledTimes(1);
+      // The parent takes it out. Until then it stays out of sight and out of reach.
+      expect(container.firstChild).toHaveAttribute('inert');
+      expect(container.firstChild).toHaveClass('gt-toast--leaving');
     });
 
     it('does not call onDismiss once unmounted during its exit', async () => {
@@ -162,18 +165,27 @@ describe('ToastStack, on the page', () => {
     expect(document.querySelector('.gt-toast-stack')?.parentElement).toBe(document.body);
   });
 
-  it('glides the ones above one that has gone', () => {
+  it('glides the ones above one that has gone, from where they stood', async () => {
     const motion = stubMotion();
-    // The stack stands on the bottom edge: a toast's place is how many are under it.
+    // The stack stands on the bottom edge: a toast's place is the height of what is under it, and an empty one has none.
+    const height = (el: Element) => (el.querySelector('.gt-toast') ? 40 : 0) + 8;
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const items = Array.from(this.parentElement?.children ?? []);
-      const top = this.dataset.reorderId ? 700 - 50 * (items.length - items.indexOf(this)) : 700;
+      if (!this.dataset.reorderId) return { left: 0, top: 700 } as DOMRect;
+      const under = Array.from(this.parentElement!.children).slice(Array.from(this.parentElement!.children).indexOf(this));
+      const top = 700 - under.reduce((sum, el) => sum + height(el), 0);
       return { left: 0, top, bottom: top + 40 } as DOMRect;
     });
-    const toasts = [3, 2, 1].map((id) => ({ id, message: `n${id}` }));
-    const { rerender } = render(<ToastStack toasts={toasts} />);
-    rerender(<ToastStack toasts={[toasts[0], toasts[2]]} />);
-    expect(motion.played.map(({ el, frames }) => [el.textContent, frames[0].translate])).toEqual([['n3', '0px -50px']]);
+    function Screen() {
+      const [toasts, setToasts] = useState([3, 2, 1].map((id) => ({ id, message: `n${id}` })));
+      return <ToastStack toasts={toasts} onDismiss={(id) => setToasts(toasts.filter((t) => t.id !== id))} />;
+    }
+    render(<Screen />);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Dismiss' })[2]);
+    expect(motion.played).toEqual([]);
+    await motion.finish();
+    expect(screen.queryByText('n1')).toBeNull();
+    expect(motion.played.map(({ el, frames }) => [el.textContent, frames[0].translate])).toEqual([['n3', '0px -48px'], ['n2', '0px -48px']]);
     motion.restore();
     vi.restoreAllMocks();
   });

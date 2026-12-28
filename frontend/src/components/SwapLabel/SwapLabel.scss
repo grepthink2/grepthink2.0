@@ -1,9 +1,9 @@
 // SwapLabel, and the layers a field's line shares with it (layers.tsx).
 @use '@styles/motion' as *;
 
-.gt-swap { display: inline-grid; align-items: center; justify-items: center; gap: inherit; }
-// The gap of the button around it, for a label with an icon.
-.gt-swap__layer { grid-area: 1 / 1; display: inline-flex; align-items: center; min-width: 0; gap: inherit; }
+.gt-swap { display: inline-grid; align-items: center; justify-items: center; }
+// The gap between a label's icon and its words, as Button has it.
+.gt-swap__layer { grid-area: 1 / 1; display: inline-flex; align-items: center; min-width: 0; gap: var(--gt-space-sm); }
 .gt-swap__layer--in { @include gt-fade; }
 .gt-swap__layer--out { @include gt-fade-leave(var(--gt-dur-fast)); }
 .gt-swap__layer--reserve { visibility: hidden; }

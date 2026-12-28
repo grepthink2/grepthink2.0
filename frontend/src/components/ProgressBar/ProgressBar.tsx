@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type HTMLAttributes, type Ref } from 'react';
-import { motionTokens, play, whenOnScreen } from '@/components/hooks/motion';
+import { canAnimate, motionTokens, play, whenOnScreen } from '@/components/hooks/motion';
 import './ProgressBar.scss';
 
 export interface ProgressBarProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'role'> {
@@ -68,10 +68,18 @@ function useDrawnWidth(pct: number) {
   useLayoutEffect(() => {
     const fill = fillRef.current;
     if (!fill) return undefined;
-    return whenOnScreen(fill, () => {
-      bar.current.drawn = true;
+    const own = bar.current;
+    const cancel = whenOnScreen(fill, () => {
+      own.drawn = true;
+      fill.style.visibility = '';
       draw.current(0);
     });
+    // Out of sight until it is reached, which the observer says a frame late.
+    if (!own.drawn && canAnimate() && motionTokens().on) fill.style.visibility = 'hidden';
+    return () => {
+      cancel();
+      fill.style.visibility = '';
+    };
   }, []);
 
   return fillRef;

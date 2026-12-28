@@ -16,6 +16,9 @@ const idOf = (el: HTMLElement) => el.dataset.reorderId ?? '';
 const movable = (root: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>('[data-reorder-id]')).filter((el) => !el.closest('[inert]'));
 
+/** An element in a hidden column or tab has no box, and so no place. */
+const isDrawn = (el: HTMLElement) => el.getClientRects().length > 0;
+
 function placeOf(el: HTMLElement, frame: DOMRect): Place {
   const box = el.getBoundingClientRect();
   return { left: box.left - frame.left, top: box.top - frame.top };
@@ -40,7 +43,8 @@ function placesIn(root: HTMLElement, moved: string | null | undefined): Map<stri
   }
   const frame = root.getBoundingClientRect();
   const near = Array.from(lists.values()).flatMap((rows) => nearWindow(rows));
-  return new Map([...near, ...all.filter((el) => idOf(el) === moved)].map((el) => [idOf(el), placeOf(el, frame)]));
+  const measured = [...near, ...all.filter((el) => idOf(el) === moved)].filter(isDrawn);
+  return new Map(measured.map((el) => [idOf(el), placeOf(el, frame)]));
 }
 
 /**
@@ -87,7 +91,7 @@ export function useReorder(
     const frame = root.getBoundingClientRect();
     const moves = movable(root).flatMap((el) => {
       const from = old.get(idOf(el));
-      if (!from) return [];
+      if (!from || !isDrawn(el)) return [];
       const to = placeOf(el, frame);
       const x = from.left - to.left;
       const y = from.top - to.top;

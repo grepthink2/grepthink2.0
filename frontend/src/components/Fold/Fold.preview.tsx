@@ -72,14 +72,14 @@ export default function FoldPreview() {
     <div className="ds-stack">
       <section className="ds-section">
         <p className="ds-caption">Fold: the space above the note is inside it, so it goes with it</p>
-        <div className="ds-row">
+        <div>
           <Button variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>Meeting notes</Button>
+          <Fold open={open}>
+            <div style={{ paddingTop: 12 }}>
+              <Card>Demo on Friday. Ben brings the test plan.</Card>
+            </div>
+          </Fold>
         </div>
-        <Fold open={open}>
-          <div style={{ paddingTop: 12 }}>
-            <Card>Demo on Friday. Ben brings the test plan.</Card>
-          </div>
-        </Fold>
       </section>
       <section className="ds-section">
         <p className="ds-caption">FoldList: rows that come and go</p>

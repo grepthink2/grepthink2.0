@@ -8,6 +8,8 @@ const ROW = 40;
 /** Where the root is in the window, and how far each element is from its place, as a glide under way has it. */
 let scrolled = 0;
 let offset: Record<string, number> = {};
+/** The one with no box. */
+let hidden = '';
 
 interface Props {
   columns: string[];
@@ -39,6 +41,10 @@ beforeEach(() => {
   motion = stubMotion();
   scrolled = 0;
   offset = {};
+  hidden = '';
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (this: HTMLElement) {
+    return (this.textContent === hidden ? [] : [{}]) as unknown as DOMRectList;
+  });
   measured = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     const id = this.dataset.reorderId;
     if (!id) return { left: 0, top: -scrolled } as DOMRect;
@@ -128,6 +134,17 @@ describe('useReorder', () => {
     const { rerender } = render(<Board columns={['abc']} inert="a" />);
     rerender(<Board columns={['bca']} inert="a" />);
     expect(Object.keys(plays())).toEqual(['b', 'c']);
+  });
+
+  it('leaves out what is not drawn, before or after', () => {
+    hidden = 'a';
+    const { rerender } = render(<Board columns={['abc']} />);
+    rerender(<Board columns={['bca']} />);
+    expect(Object.keys(plays())).toEqual(['b', 'c']);
+    motion.played.length = 0;
+    hidden = 'b';
+    rerender(<Board columns={['abc']} />);
+    expect(Object.keys(plays())).toEqual(['a', 'c']);
   });
 
   it('starts afresh for a list that was not there', () => {

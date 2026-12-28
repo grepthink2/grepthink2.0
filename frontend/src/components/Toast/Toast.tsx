@@ -34,12 +34,16 @@ export function Toast({ variant = 'info', message, actionLabel, onAction, onDism
   const Icon = ICONS[v];
   const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(true);
-  const { mounted, leaving } = usePresence(open, ref);
+  const { mounted } = usePresence(open, ref);
 
   // The latest onDismiss, whichever render began the countdown: a parent passes a new one every time.
   const gone = useEffectEvent(() => onDismiss?.());
+  // It is still there then, at its full height and out of sight, for the parent to take out: a stack glides the
+  // toasts above from the places they had with it.
   useLayoutEffect(() => {
-    if (!mounted) gone();
+    if (mounted) return;
+    ref.current?.setAttribute('inert', '');
+    gone();
   }, [mounted]);
 
   const dismissible = !!onDismiss;
@@ -51,11 +55,10 @@ export function Toast({ variant = 'info', message, actionLabel, onAction, onDism
     return () => window.clearTimeout(id);
   }, [duration, v, actionLabel, dismissible]);
 
-  if (!mounted) return null;
   return (
     <div
       ref={ref}
-      className={`gt-toast gt-toast--${v}${leaving ? ' gt-toast--leaving' : ''}`}
+      className={`gt-toast gt-toast--${v}${open ? '' : ' gt-toast--leaving'}`}
       role={v === 'error' ? 'alert' : 'status'}
     >
       <span className="gt-toast__icon"><Icon size={16} aria-hidden="true" /></span>

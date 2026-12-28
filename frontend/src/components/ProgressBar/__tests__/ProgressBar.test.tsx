@@ -206,10 +206,12 @@ describe('ProgressBar, drawing', () => {
         reach = () => callback([{ isIntersecting: true }]);
       }
     });
-    const { rerender } = render(<ProgressBar value={40} />);
+    const { container, rerender } = render(<ProgressBar value={40} />);
     rerender(<ProgressBar value={60} />);
     expect(motion.played).toEqual([]);
+    expect(fill(container).style.visibility).toBe('hidden');
     reach();
+    expect(fill(container).style.visibility).toBe('');
     expect(widths()).toEqual([['0%', '60%']]);
   });
 

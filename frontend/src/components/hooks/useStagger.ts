@@ -8,6 +8,9 @@ import { canAnimate, motionTokens, nearWindow, play, whenOnScreen } from './moti
  * Call it where the skeleton is, above the list, so it sees `ready` turn true: a list that is ready on the first
  * render, its data already loaded, is there at once. A list under the window is out of sight until it is reached.
  * Only the items in or near the window move.
+ *
+ * Take `arrivalKey` from the data on show, not from the selection: with a key that changes while the old rows are still
+ * there and `ready`, those are what plays.
  */
 export function useStagger(
   listRef: RefObject<HTMLElement | null>, ready: boolean, options: { items?: string; arrivalKey?: string } = {},

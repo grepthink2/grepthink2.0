@@ -216,6 +216,18 @@ describe('FoldList', () => {
       expect(document.querySelector('[inert], .gt-fold--shut')).toBeNull();
     });
 
+    it('swaps a change of hundreds of rows at once, and still folds the next one', () => {
+      const many = Array.from({ length: 300 }, (_, i): Item => ({ id: `${i}` }));
+      const { rerender } = render(list('', { items: many.slice(0, 5) }));
+      rerender(list('', { items: many }));
+      expect(document.querySelectorAll('.gt-fold')).toHaveLength(300);
+      expect(document.querySelector('[data-folding]')).toBeNull();
+      rerender(list('', { items: many.slice(1) }));
+      expect(document.querySelectorAll('[data-folding]')).toHaveLength(1);
+      rerender(list('', { items: many.slice(1, 4) }));
+      expect(document.querySelectorAll('.gt-fold')).toHaveLength(3);
+    });
+
     it('never shows the empty message beside an item', async () => {
       const empty = <p>None yet</p>;
       const { rerender } = render(list('', { empty }));
