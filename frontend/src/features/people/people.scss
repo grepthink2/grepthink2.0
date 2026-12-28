@@ -463,9 +463,3 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .gt-profile-staff__link {
-    transition: none;
-  }
-}

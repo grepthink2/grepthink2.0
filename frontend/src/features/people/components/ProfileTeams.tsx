@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AvatarGroup } from '@components/Avatar/Avatar';
@@ -24,7 +25,7 @@ function subtitleOf(entry: ApiPersonSharedClass): string {
  * team's page), their project role, their teammates and "Open team page". Without a team it says
  * so, in the words for that role. Nobody but the person themself sees an empty list.
  */
-export function ProfileTeams({ shared }: { shared: ApiPersonSharedClass[] }) {
+export function ProfileTeams({ shared, cardsRef }: { shared: ApiPersonSharedClass[]; cardsRef?: Ref<HTMLDivElement> }) {
   return (
     <section className="gt-profile-teams" aria-labelledby="gt-profile-teams-title">
       <h3 id="gt-profile-teams-title" className="gt-profile-section__title">
@@ -33,7 +34,7 @@ export function ProfileTeams({ shared }: { shared: ApiPersonSharedClass[] }) {
       {shared.length === 0 ? (
         <p className="gt-profile-teams__none">You’re not in a class yet.</p>
       ) : (
-        <div className="gt-profile-teams__grid">
+        <div className="gt-profile-teams__grid" ref={cardsRef}>
           {shared.map((entry) => {
             const team = entry.team;
             return (

@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Eye, LockKeyhole } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { Button } from '@components/Button/Button';
 import { Card } from '@components/Card/Card';
 import { EmptyState } from '@components/EmptyState/EmptyState';
 import { Skeleton } from '@components/Skeleton/Skeleton';
+import { useStagger } from '@components/hooks/useStagger';
 import { api, type ApiPersonProfile } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { useClass } from '@/lib/classContext';
@@ -55,6 +56,10 @@ export default function PersonPage() {
   }, [userId, asked]);
 
   const outcome = answer?.asked === asked ? answer.outcome : null;
+
+  const cardsRef = useRef<HTMLDivElement>(null);
+  const shownId = outcome?.kind === 'ready' ? outcome.profile.person.id : undefined;
+  useStagger(cardsRef, shownId !== undefined, { arrivalKey: shownId });
 
   // Your own page sits behind Settings while you edit. When a save lands, ask again and swap the
   // answer in: no skeleton, and a failure leaves the page as it is. A layout effect subscribes in
@@ -153,7 +158,7 @@ export default function PersonPage() {
         )}
       </Card>
       <div className={`gt-profile__body${hasStaff ? ' gt-profile__body--staff' : ''}`}>
-        <ProfileTeams shared={profile.shared} />
+        <ProfileTeams shared={profile.shared} cardsRef={cardsRef} />
         {hasStaff && (
           <aside className="gt-profile__aside" aria-label="For staff">
             <ProfileStaffLinks groups={groups} />
