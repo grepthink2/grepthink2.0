@@ -18,7 +18,7 @@ You pass it as Scene's `spotlight` and do not place it yourself.
 - `align`, default `start`: which end of the ring the tag lines up with, above or below it.
 - `still`: it is there at once.
 
-It measures the control, and measures again when the picture changes size, when its contents change and when the fonts arrive. It arrives once, after the picture: the colour drains, then the ring settles. Nothing loops.
+It measures the control, and measures again when Scene renders, when the picture changes size and when the fonts arrive. Contents that change by a state of their own do not move it, so keep that state above the Scene. It arrives once, after the picture: the colour drains, then the ring settles. Nothing loops.
 
 ## The consumer supplies
 

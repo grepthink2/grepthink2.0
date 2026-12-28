@@ -50,6 +50,8 @@
     width: 100%;
     min-height: 100%;
     text-wrap: balance;
+    // An open menu in the picture has a z-index of its own: it stays under the mark.
+    isolation: isolate;
 
     // A picture holds still: the kit's own arrivals and shimmers do not play inside one.
     *, *::before, *::after {

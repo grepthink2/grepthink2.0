@@ -32,8 +32,8 @@ const TAG_ROOM = 34; // what the tag needs above or below the ring
 const SQUARE_RADIUS = 4; // for a control with square corners, so that the ring is still round
 const BOX_RADIUS = 7; // for a box that names none: the kit's --gt-radius-sm
 
-/** About the tag's width, and never less: only to see whether it fits beside the ring. */
-const tagWidth = (tag: string) => tag.length * 7.2 + 20;
+/** The room the tag needs beside the ring: about its width, with something to spare for wide letters, and its gap. */
+const besideRoom = (tag: string) => tag.length * 7.2 + 32;
 
 /** The control's box in the window, from a CSS selector or a function given the world element. */
 function find(target: SpotlightProps['target'], world: HTMLElement): SpotlightBox | null {
@@ -55,7 +55,8 @@ function markFor(target: SpotlightProps['target'], world: HTMLElement): Mark | n
   const top = Math.max(EDGE, at.top - base.top - RING);
   const width = Math.min(worldWidth - EDGE, at.left - base.left + at.width + RING) - left;
   const height = Math.min(worldHeight - EDGE, at.top - base.top + at.height + RING) - top;
-  if (width <= 0 || height <= 0) return null;
+  // Not `<= 0`: a function's box can hold a NaN, which equals nothing, itself included, and would be set for ever.
+  if (!(width > 0 && height > 0)) return null;
   return { left, top, width, height, radius: (at.radius ?? BOX_RADIUS) + RING, worldWidth, worldHeight };
 }
 
@@ -82,7 +83,7 @@ function strips({ left, top, width, height, radius, worldWidth, worldHeight }: M
 
 /** Which of the tag's classes place it: beside the control where there is room, as it covers nothing there. */
 function tagPlace(mark: Mark, tag: string, side: SpotlightProps['side'], align: SpotlightProps['align']) {
-  if (side === 'beside' && mark.worldWidth - mark.left - mark.width >= tagWidth(tag)) return 'gt-spotlight__tag--beside';
+  if (side === 'beside' && mark.worldWidth - mark.left - mark.width >= besideRoom(tag)) return 'gt-spotlight__tag--beside';
   const above = side === 'top' || (side !== 'bottom' && mark.top >= TAG_ROOM);
   return `gt-spotlight__tag--${above ? 'top' : 'bottom'} gt-spotlight__tag--${align}`;
 }
@@ -106,7 +107,8 @@ export function Spotlight({ target, tag, side = 'auto', align = 'start', still =
     setMark((old) => (same(old, next) ? old : next));
   });
 
-  // After every render: the target, or the contents under it, can have changed. The same box sets nothing.
+  // After every render, which Scene's own render brings: the target, or the contents, can have changed. The same box
+  // sets nothing.
   useLayoutEffect(() => {
     measure();
   });

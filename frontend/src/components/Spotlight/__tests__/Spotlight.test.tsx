@@ -100,6 +100,9 @@ describe('Spotlight', () => {
     expect(ring()).toBeNull();
     rerender(<World target={() => null} />);
     expect(ring()).toBeNull();
+    // A share worked out as 0 / 0.
+    rerender(<World target={() => ({ left: NaN, top: 200, width: 20, height: 20 })} />);
+    expect(ring()).toBeNull();
   });
 
   it('takes a box from a function, with the kit’s corner unless it names one', () => {
@@ -136,6 +139,9 @@ describe('Spotlight', () => {
       expect(place({ side: 'beside', align: 'end' })).toBe('beside');
       spotBox = [200, 150, 340, 40];
       expect(place({ side: 'beside', align: 'end' })).toBe('top end');
+      // 60px to its right: room for the word alone, not for its gap and padding too.
+      spotBox = [200, 150, 316, 40];
+      expect(place({ side: 'beside' })).toBe('top start');
       spotBox = [200, 60, 340, 40];
       expect(place({ side: 'beside' })).toBe('bottom start');
     });

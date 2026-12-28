@@ -51,10 +51,27 @@ describe('Scene', () => {
     expect(contents).toHaveClass('gt-scene__contents--center');
     rerender(<Scene anchor="bottom">{button}</Scene>);
     expect(contents).toHaveClass('gt-scene__contents--bottom');
+    const alignOf = (selector: string) => cssRules(selector)[0].getPropertyValue('align-items');
+    expect(alignOf('.gt-scene__world')).toBe('center');
+    expect(alignOf('.gt-scene__world:has(> .gt-scene__contents--top)')).toBe('flex-start');
+    expect(alignOf('.gt-scene__world:has(> .gt-scene__contents--bottom)')).toBe('flex-end');
+  });
+
+  it('is one height whatever is in it, and a little less on a phone', () => {
+    render(<Scene>{button}</Scene>);
+    expect(cssRules('.gt-scene__stage')[0].getPropertyValue('height')).toBe('var(--gt-scene-height)');
+    expect(cssRules('.gt-scene')[0].getPropertyValue('--gt-scene-height')).toBe('304px');
+    expect(cssRules('.gt-scene', 'max-width: 767px')[0].getPropertyValue('--gt-scene-height')).toBe('288px');
+  });
+
+  it('keeps what its contents raise under the mark', () => {
+    render(<Scene spotlight={MARK}>{button}</Scene>);
+    expect(cssRules('.gt-scene__contents')[0].getPropertyValue('isolation')).toBe('isolate');
   });
 
   it('is a container its contents can take a narrow form by', () => {
     render(<Scene>{button}</Scene>);
+    expect(cssRules('.gt-scene')[0].cssText).toMatch(/container: gt-scene ?\/ ?inline-size/);
     expect(cssRules('.gt-scene__contents', 'max-width: 440px')).toHaveLength(1);
   });
 

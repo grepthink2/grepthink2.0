@@ -39,6 +39,7 @@ The frame is as wide as its box and always the same height: 304px, and 288px on 
 - Do put a dialog in with `portal={false}`.
 - Don't scale the contents down. Let them run off the frame at the end away from the control.
 - Don't give anything in it `autoFocus`: it would take focus from the page as the picture appears.
+- Don't put an open Popover, Menu or Dropdown in it: it would take the Esc meant for the dialog the picture is in. Draw the rows on a Card.
 - Don't use it for the live interface, or for something a person has to read: an EmptyState or a Card is for that.
 
 ## Themes

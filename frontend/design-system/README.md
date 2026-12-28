@@ -229,7 +229,7 @@ every distance and every size-change duration by it.
   IconButton's label fade. Fold and FoldList fold, and so do Alert and InlineConfirm with `open`, and a field's
   error line, which crossfades with its help line. SwapLabel crossfades a label, and DrawnCheck draws the check of a
   success Toast. A Scene settles from the side the reader turned to, then its veil fades in and its Spotlight's ring
-  settles. UnreadBadge fades from and to none and swaps its number. ProgressBar draws. `useStagger` plays a
+  settles (under reduced motion those two are simply there). UnreadBadge fades from and to none and swaps its number. ProgressBar draws. `useStagger` plays a
   list's arrival, and `useReorder` a reorder; the ToastStack glides with it. All of them keep their fades under
   reduced motion and lose their travel. Controls change state on the two transitions. Skeleton shimmers and Spinner
   turns, more slowly under reduced motion.

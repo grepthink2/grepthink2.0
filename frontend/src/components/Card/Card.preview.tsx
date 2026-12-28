@@ -6,7 +6,7 @@ import { Button } from '@components/Button/Button';
 import { IconButton } from '@components/IconButton/IconButton';
 import { Card } from './Card';
 
-export const meta: PreviewMeta = { group: 'Display', height: 830 };
+export const meta: PreviewMeta = { group: 'Display', height: 850 };
 
 const CLASSES = [
   { id: 'cse115a', code: 'CSE 115A', term: 'Fall 2026', students: 42 },
