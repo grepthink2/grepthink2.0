@@ -21,6 +21,7 @@ from app.forms.answers import answer_row
 from app.forms.models import (
     CreateFormRequest,
     PatchFormRequest,
+    PublishFormRequest,
     SaveDraftRequest,
 )
 from app.forms.templates import TEMPLATES
@@ -554,6 +555,210 @@ def test_delete_only_before_the_first_publish(db, client):
     assert [row["id"] for row in db.rows("forms")] == [FORM2]
 
 
+# ---------------------------------------------------- publish and discard ----
+
+
+def publish(rev=0) -> dict:
+    return controller.publish_form(INSTR, FORM, PublishFormRequest(rev=rev))
+
+
+def test_publish_writes_version_one_and_points_the_form_at_it(db):
+    seed(db, draft=[question(question=" How? ", min=1, max=5, step=1)])
+
+    out = publish()
+
+    frozen = [question(question="How?")]
+    assert [(v["form_id"], v["version"], v["blocks"]) for v in db.rows("form_versions")] == [
+        (FORM, 1, frozen)
+    ]
+    assert db.rows("form_versions")[0]["published_by"] == INSTR
+    assert (out["status"], out["version"], out["rev"]) == ("published", 1, 1)
+    assert out["published_at"] == NOW.isoformat()
+    assert out["blocks"] == out["published_blocks"] == frozen
+    assert controller.list_forms(INSTR, CLASS)["forms"][0]["has_changes"] is False
+
+
+def test_publish_refuses_an_invalid_draft_with_its_errors(db, client):
+    draft = sample("draft_with_errors")
+    seed(db, draft=draft)
+
+    answer = client.post(
+        f"/api/forms/{FORM}/publish", json={"rev": 0}, headers=header_for(sub=INSTR)
+    )
+
+    assert answer.status_code == 422
+    assert answer.json()["detail"] == rules.publish_errors(draft, "final_review")
+    assert len(answer.json()["detail"]) == 4
+    assert db.writes() == []
+
+
+def test_publish_with_a_stale_rev_is_refused(db):
+    seed(db, draft_rev=2, draft=[question()])
+
+    assert refused(lambda: publish(1), 409).code == "FORM_DRAFT_STALE"
+    assert db.writes() == []
+
+
+def test_publishing_an_unchanged_form_writes_no_second_version(db):
+    seed(db, draft=[question()])
+    first = publish()
+    db.reset_counter()
+
+    again = publish(first["rev"])
+
+    assert again == first
+    assert db.writes() == [] and len(db.rows("form_versions")) == 1
+
+
+def test_publishing_only_leftovers_tidies_the_draft_and_writes_no_version(db):
+    seed(db, published=[question()], draft=[question(min=1, max=5, step=1)])
+
+    out = publish()
+
+    assert (out["version"], out["rev"], out["blocks"]) == (1, 1, [question()])
+    assert len(db.rows("form_versions")) == 1 and db.rows("events") == []
+
+
+def test_publish_after_a_half_done_publish_ends_with_one_version(db):
+    seed(db, draft=[question()])
+    db.rows("form_versions").append(version_row(FORM, 1, [question()]))
+
+    out = publish()
+
+    assert (out["version"], stored(db)["published_version"]) == (1, 1)
+    assert len(db.rows("form_versions")) == 1
+
+
+def test_taking_over_a_half_done_version_marks_it_as_taken(db):
+    """A slower publisher replaces that row only while its ``published_at`` is the one it read."""
+    seed(db, draft=[question()])
+    db.rows("form_versions").append(version_row(FORM, 1, [question()]))
+
+    publish()
+
+    assert db.rows("form_versions")[0]["published_at"] == NOW.isoformat()
+
+
+def test_a_draft_edited_after_a_half_done_publish_is_what_gets_published(db):
+    seed(db, draft_rev=1, draft=[question(question="Edited since")])
+    db.rows("form_versions").append(version_row(FORM, 1, [question()]))
+
+    out = publish(1)
+
+    assert out["published_blocks"][0]["question"] == "Edited since"
+    assert len(db.rows("form_versions")) == 1
+
+
+def test_a_publish_that_was_overtaken_never_touches_the_version_in_use(db, monkeypatch):
+    """This publisher read rev 0. Before it writes, another tab saves rev 1 and publishes that."""
+    seed(db, draft=[question(question="Mine")])
+    read = controller._form_for_instructor
+    theirs = [question(question="Theirs")]
+
+    def then_another_tab_publishes(*args):
+        form = dict(read(*args))
+        db.rows("form_versions").append(version_row(FORM, 1, theirs))
+        stored(db).update(draft=theirs, draft_rev=2, published_version=1)
+        return form
+
+    monkeypatch.setattr(controller, "_form_for_instructor", then_another_tab_publishes)
+
+    assert refused(publish, 409).code == "FORM_DRAFT_STALE"
+    assert [v["blocks"] for v in db.rows("form_versions")] == [theirs]
+    assert stored(db)["draft"] == theirs
+
+
+def test_a_publish_overtaken_while_it_replaces_an_orphan_version_leaves_the_winners(
+    db, monkeypatch
+):
+    """The other publisher replaces the orphan between this one's look at it and its write."""
+    seed(db, draft=[question(question="Mine")])
+    orphan = version_row(FORM, 1, [question(question="Orphan")])
+    db.rows("form_versions").append(orphan)
+    theirs = [question(question="Theirs")]
+    load = controller.load_form
+    calls = []
+
+    def then_another_tab_publishes(client, form_id, **kwargs):
+        form = dict(load(client, form_id, **kwargs))
+        calls.append(form_id)
+        if len(calls) == 2:  # the look after the insert was refused
+            orphan.update(blocks=theirs, published_at="2026-12-10T19:59:59+00:00")
+            stored(db).update(draft=theirs, draft_rev=2, published_version=1)
+        return form
+
+    seen = dict(orphan)
+    monkeypatch.setattr(controller, "load_form", then_another_tab_publishes)
+    monkeypatch.setattr(controller, "_version_row", lambda *_: seen)
+
+    assert refused(publish, 409).code == "FORM_DRAFT_STALE"
+    assert [v["blocks"] for v in db.rows("form_versions")] == [theirs]
+
+
+def test_editing_after_publish_leaves_the_version_alone(db):
+    seed(db, draft=[question()])
+    published = publish()
+
+    controller.save_draft(INSTR, FORM, save(published["rev"], [question(question="Reworded")]))
+
+    assert db.rows("form_versions")[0]["blocks"] == [question()]
+    assert controller.get_form(INSTR, FORM)["published_blocks"] == [question()]
+    assert controller.list_forms(INSTR, CLASS)["forms"][0]["has_changes"] is True
+
+
+def test_publishing_changes_makes_the_next_version_and_keeps_the_last(db):
+    seed(db, published=[question()], draft=[question(question="Reworded")])
+
+    out = publish()
+
+    assert (out["version"], out["published_blocks"][0]["question"]) == (2, "Reworded")
+    assert [(v["version"], v["blocks"][0]["question"]) for v in db.rows("form_versions")] == [
+        (1, "How did it go?"),
+        (2, "Reworded"),
+    ]
+
+
+def test_discard_copies_the_published_blocks_back(db):
+    seed(db, published=[question()], draft=[], draft_rev=4)
+
+    out = controller.discard_changes(INSTR, FORM)
+
+    assert (out["blocks"], out["rev"], out["saved_at"]) == ([question()], 5, NOW.isoformat())
+    assert out["version"] == 1
+
+
+def test_discard_needs_a_published_form(db):
+    seed(db, draft=[question()])
+
+    refused(lambda: controller.discard_changes(INSTR, FORM), 409, controller.NEVER_PUBLISHED)
+    assert db.writes() == []
+
+
+def test_publish_records_an_event_with_ids_only(db):
+    seed(db, draft=[question()])
+
+    publish()
+
+    assert [(e["kind"], e["actor_id"], e["class_id"], e["meta"]) for e in db.rows("events")] == [
+        (
+            "form_published",
+            INSTR,
+            CLASS,
+            {"form_id": FORM, "use": "final_review", "version": 1},
+        )
+    ]
+
+
+def test_publishing_is_limited_per_person(db, client):
+    seed(db, published=[question()])
+    path = f"/api/forms/{FORM}/discard"
+
+    spent = [client.post(path, headers=header_for(sub=INSTR)).status_code for _ in range(21)]
+
+    assert spent == [200] * 20 + [429]
+    assert client.post(path, headers=header_for(sub=TA)).status_code == 403
+
+
 # ----------------------------------------------------------------- who may ----
 
 
@@ -569,6 +774,8 @@ def authoring_routes(class_id=CLASS, form_id=FORM) -> list[tuple]:
         ("GET", f"/api/forms/{form_id}", None),
         ("PUT", f"/api/forms/{form_id}/draft", {"rev": 0, "title": "T", "blocks": []}),
         ("PATCH", f"/api/forms/{form_id}", {"team_page_on": False}),
+        ("POST", f"/api/forms/{form_id}/publish", {"rev": 0}),
+        ("POST", f"/api/forms/{form_id}/discard", None),
         ("DELETE", f"/api/forms/{form_id}", None),
     ]
 

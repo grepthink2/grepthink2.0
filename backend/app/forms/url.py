@@ -14,6 +14,8 @@ router.post("/classes/{class_id}/forms", status_code=201)(views.create_form)
 router.get("/forms/{form_id}")(views.get_form)
 router.put("/forms/{form_id}/draft")(views.save_draft)
 router.patch("/forms/{form_id}")(views.patch_form)
+router.post("/forms/{form_id}/publish")(views.publish_form)
+router.post("/forms/{form_id}/discard")(views.discard_changes)
 router.delete("/forms/{form_id}", status_code=204)(views.delete_form)
 
 # the review form in use

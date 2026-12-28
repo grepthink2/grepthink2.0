@@ -24,7 +24,7 @@ from fastapi import HTTPException
 
 from app.analytics.controller import class_label
 from app.assignments import deadlines
-from app.core import authz
+from app.core import authz, events
 from app.core.db import fan_out, get_client, paged
 from app.core.errors import AppError, DatabaseConflictError
 from app.forms import answers, blocks
@@ -33,6 +33,7 @@ from app.forms.models import (
     CreateFormRequest,
     FormStart,
     PatchFormRequest,
+    PublishFormRequest,
     SaveDraftRequest,
 )
 from app.forms.templates import TEMPLATES
@@ -459,3 +460,111 @@ def delete_form(user_id: str, form_id: UUID) -> None:
     ).data
     if not gone:  # published between the read and the delete
         raise HTTPException(status_code=409, detail=PUBLISHED_FORM_STAYS)
+
+
+# ---------------------------------------------------- publish and discard ----
+
+
+def _version_row(client, form_id, version: int) -> dict | None:
+    rows = (
+        client.table("form_versions")
+        .select(_VERSION_COLUMNS)
+        .eq("form_id", str(form_id))
+        .eq("version", version)
+        .limit(1)
+        .execute()
+    ).data
+    return rows[0] if rows else None
+
+
+def _freeze(client, form: dict, row: dict) -> None:
+    """Write the version ``row``, without ever changing a version a form points at.
+
+    The row is there already when an earlier publish stopped between its two writes, or when another one is
+    going on right now. Either way it may be replaced only while the draft is still the one being published,
+    and only as long as nobody else has replaced it meanwhile (``published_at`` is still what was read): a
+    publisher that was overtaken gets :class:`FormDraftStale`. A row that already holds the same blocks is
+    written all the same: its new ``published_at`` is what stops a slower publisher from replacing it."""
+    try:
+        client.table("form_versions").insert(row).execute()
+        return
+    except DatabaseConflictError:
+        found = _version_row(client, form["id"], row["version"])
+    # Read after the version: a form still at this rev has not been pointed at that row.
+    if found is None or load_form(client, form["id"])["draft_rev"] != form["draft_rev"]:
+        raise FormDraftStale()
+    replaced = (
+        client.table("form_versions")
+        .update({key: row[key] for key in ("blocks", "published_by", "published_at")})
+        .eq("form_id", str(form["id"]))
+        .eq("version", row["version"])
+        .eq("published_at", found["published_at"])
+        .execute()
+    ).data
+    if not replaced:
+        raise FormDraftStale()
+
+
+def publish_form(user_id: str, form_id: UUID, data: PublishFormRequest) -> dict:
+    """Make the draft what people use: 422 with every error of the draft (``blocks.publish_errors``) when it
+    is not ready.
+
+    Two writes, in this order: the version, then the form that points at it. One that stopped in between has
+    changed nothing for anyone, and publishing again ends with one version. A draft with nothing to publish
+    makes no version."""
+    client = get_client()
+    form = _form_for_instructor(client, user_id, form_id)
+    if data.rev != form["draft_rev"]:
+        raise FormDraftStale()
+    errors = blocks.publish_errors(form["draft"], form["use"])
+    if errors:
+        raise HTTPException(status_code=422, detail=errors)
+    ready = blocks.normalise(form["draft"], form["use"])
+    in_use = published_blocks(client, form)
+    now = deadlines.now_utc().isoformat()
+    if in_use is not None and not blocks.differs(in_use, ready):
+        if form["draft"] != ready:  # settings left from another kind: not a change to anyone
+            form = _write_draft(client, form, data.rev, {"draft": ready, "updated_at": now})
+        return form_out(client, form)
+    version = (form["published_version"] or 0) + 1
+    _freeze(
+        client,
+        form,
+        {
+            "form_id": str(form["id"]),
+            "version": version,
+            "blocks": ready,
+            "published_by": str(user_id),
+            "published_at": now,
+        },
+    )
+    form = _write_draft(
+        client,
+        form,
+        data.rev,
+        {"draft": ready, "published_version": version, "published_at": now, "updated_at": now},
+    )
+    events.record(
+        "form_published",
+        actor_id=user_id,
+        class_id=form["class_id"],
+        meta={"form_id": str(form["id"]), "use": form["use"], "version": version},
+    )
+    return form_out(client, form)
+
+
+def discard_changes(user_id: str, form_id: UUID) -> dict:
+    """Copy the published blocks back into the draft. The title is not part of a version: it stays."""
+    client = get_client()
+    form = _form_for_instructor(client, user_id, form_id)
+    in_use = published_blocks(client, form)
+    if in_use is None:
+        raise HTTPException(status_code=409, detail=NEVER_PUBLISHED)
+    now = deadlines.now_utc().isoformat()
+    form = _write_draft(
+        client,
+        form,
+        form["draft_rev"],
+        {"draft": in_use, "draft_saved_at": now, "updated_at": now},
+    )
+    return form_out(client, form)

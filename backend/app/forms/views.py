@@ -15,6 +15,7 @@ from app.forms.models import (
     CreateFormRequest,
     FormUse,
     PatchFormRequest,
+    PublishFormRequest,
     SaveDraftRequest,
 )
 from app.limiter import limiter
@@ -66,6 +67,18 @@ def save_draft(
 
 def patch_form(form_id: UUID, data: PatchFormRequest, user_id: str = Depends(require_user)) -> dict:
     return controller.patch_form(user_id, form_id, data)
+
+
+@limiter.limit("20/minute", key_func=_forms_rate_key)
+def publish_form(
+    request: Request, form_id: UUID, data: PublishFormRequest, user_id: str = Depends(_caller)
+) -> dict:
+    return controller.publish_form(user_id, form_id, data)
+
+
+@limiter.limit("20/minute", key_func=_forms_rate_key)
+def discard_changes(request: Request, form_id: UUID, user_id: str = Depends(_caller)) -> dict:
+    return controller.discard_changes(user_id, form_id)
 
 
 @limiter.limit("20/minute", key_func=_forms_rate_key)
