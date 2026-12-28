@@ -15,16 +15,15 @@
     color: var(--gt-text-tertiary);
   }
 
+  // Each item holds the gap under it, so that it folds with it; the last one's is taken back.
   &__list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    margin-bottom: -6px;
+
+    ol { margin: 0; padding: 0; list-style: none; }
   }
 
-  &__row { display: flex; align-items: flex-start; gap: 4px; }
+  &__item { padding-bottom: 6px; }
+  &__row { display: flex; align-items: flex-start; gap: 4px; border-radius: var(--gt-radius-sm); }
   &__field { flex: 1; min-width: 0; }
   // Level with a compact field's 32px line.
   &__moves { display: inline-flex; flex-shrink: 0; gap: 2px; padding-top: 2px; }

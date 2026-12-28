@@ -293,7 +293,7 @@ describe('ScrumBoardPage story detail', () => {
     vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture({ backlog: [] }));   // the refetch
 
     await userEvent.click(within(story).getByRole('button', { name: 'Delete story' }));
-    const confirm = within(story).getByRole('alertdialog');
+    const confirm = within(story).getByRole('group', { name: /^Delete US-9/ });
     await userEvent.click(within(confirm).getByRole('button', { name: 'Delete story' }));
 
     expect(api.deleteScrumStory).toHaveBeenCalledWith('s9');
@@ -310,7 +310,7 @@ describe('ScrumBoardPage story detail', () => {
     vi.mocked(api.getScrumBoard).mockResolvedValue(boardFixture({ backlog: [] }));
 
     await userEvent.click(within(story).getByRole('button', { name: 'Delete story' }));
-    await userEvent.click(within(within(story).getByRole('alertdialog')).getByRole('button', { name: 'Delete story' }));
+    await userEvent.click(within(within(story).getByRole('group', { name: /^Delete US-9/ })).getByRole('button', { name: 'Delete story' }));
 
     await waitFor(() =>
       expect(screen.getByTestId('where').textContent).toBe('/app/projects/p1/board?view=backlog'));
@@ -332,7 +332,7 @@ describe('ScrumBoardPage story detail', () => {
     const story = await screen.findByRole('dialog');
 
     await userEvent.click(within(story).getByRole('button', { name: 'Delete story' }));
-    await userEvent.click(within(within(story).getByRole('alertdialog')).getByRole('button', { name: 'Delete story' }));
+    await userEvent.click(within(within(story).getByRole('group', { name: /^Delete US-9/ })).getByRole('button', { name: 'Delete story' }));
 
     expect(await screen.findByText('Move the story to the backlog before deleting it')).toBeInTheDocument();
     expect(within(screen.getByRole('dialog')).getByText('Old idea')).toBeInTheDocument();
@@ -413,7 +413,7 @@ describe('ScrumBoardPage story order', () => {
     renderAt();
     await screen.findByText('Login flow');
     expect(strip()).toEqual(['US-1', 'US-2']);
-    expect(screen.getByRole('button', { name: 'Move US-1 up' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move US-1 up' })).toHaveAttribute('aria-disabled', 'true');
 
     await userEvent.click(screen.getByRole('button', { name: 'Move US-1 down' }));
 

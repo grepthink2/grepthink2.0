@@ -33,8 +33,8 @@ const setup = (storyOver = {}, over = {}) => {
     onCommentPosted: vi.fn(),
     ...over,
   };
-  render(<StoryModal {...props} />);
-  return props;
+  const { rerender } = render(<StoryModal {...props} />);
+  return { ...props, rerender: (next: object) => rerender(<StoryModal {...props} {...next} />) };
 };
 
 describe('StoryModal — editing the story', () => {
@@ -248,7 +248,7 @@ describe('StoryModal — delete (backlog only)', () => {
     });
     await userEvent.click(screen.getByRole('button', { name: 'Delete story' }));
 
-    const confirm = screen.getByRole('alertdialog');
+    const confirm = screen.getByRole('group', { name: /^Delete US-/ });
     expect(confirm).toHaveTextContent(
       "Delete US-6 and its 2 tasks? Their comments and history go too. This can't be undone.",
     );
@@ -262,21 +262,22 @@ describe('StoryModal — delete (backlog only)', () => {
   it('words the confirm for a story with no tasks, and with one', async () => {
     setup({ key: 'US-6', sprint_id: null, tasks: [] });
     await userEvent.click(screen.getByRole('button', { name: 'Delete story' }));
-    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+    expect(screen.getByRole('group', { name: /^Delete US-/ })).toHaveTextContent(
       "Delete US-6? Its comments go too. This can't be undone.",
     );
     cleanup();
     setup({ key: 'US-6', sprint_id: null, tasks: [makeTask({ id: 'a' })] });
     await userEvent.click(screen.getByRole('button', { name: 'Delete story' }));
-    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+    expect(screen.getByRole('group', { name: /^Delete US-/ })).toHaveTextContent(
       "Delete US-6 and its 1 task? Their comments and history go too. This can't be undone.",
     );
   });
 
   it('stays enabled while deleting, with aria-busy, and ignores a second click', async () => {
-    const p = setup({ sprint_id: null }, { deleting: true });
+    const p = setup({ sprint_id: null });
     await userEvent.click(screen.getByRole('button', { name: 'Delete story' }));
-    const busy = within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Deleting…' });
+    p.rerender({ deleting: true });
+    const busy = within(screen.getByRole('group', { name: /^Delete US-/ })).getByRole('button', { name: 'Deleting…' });
     expect(busy).toBeEnabled();
     expect(busy).toHaveAttribute('aria-busy', 'true');
     await userEvent.click(busy);

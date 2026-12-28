@@ -274,7 +274,7 @@ describe('the dialogs leaving', () => {
 
     await user.click(screen.getByLabelText('Story title'));
     await user.keyboard('{Escape}');
-    expect(screen.queryByLabelText('Story title')).toBeNull();
+    expect(screen.getByLabelText('Story title').closest('[inert]')).not.toBeNull();   // the form is fading
     expect(dialogs()[0]).not.toHaveAttribute('inert');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(dialogs()[0]).toHaveAttribute('inert'));

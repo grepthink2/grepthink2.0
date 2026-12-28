@@ -2,6 +2,7 @@ import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { ArrowLeft, Settings } from 'lucide-react';
 import { SegmentedControl, type SegmentedOption } from '@components/SegmentedControl/SegmentedControl';
+import { Fold, FoldList } from '@components/Fold/Fold';
 import Skeleton from '@components/Skeleton/Skeleton';
 import { ToastStack } from '@components/Toast/Toast';
 import { useToasts } from '@components/Toast/useToasts';
@@ -17,8 +18,8 @@ import BacklogRow from '../components/BacklogRow';
 import BurnupChart from '../components/BurnupChart';
 import { BOARD_VIEWS, type BoardView } from '../config/boardViews';
 import ScrumBoard from '../components/ScrumBoard';
-import StoryCard from '../components/StoryCard';
 import StoryModal from '../components/StoryModal';
+import StoryStrip from '../components/StoryStrip';
 import BoardSettingsModal from '../components/BoardSettingsModal';
 import ConnectAssistant from '../components/ConnectAssistant';
 import ImportNudge from '../components/ImportNudge';
@@ -29,6 +30,7 @@ import SprintPicker from '../components/SprintPicker';
 import SprintEditorModal, { type SprintDraft } from '../components/SprintEditorModal';
 import StoryEditorModal from '../components/StoryEditorModal';
 import TaskEditorModal from '../components/TaskEditorModal';
+import { useBoardOrder } from '../hooks/useBoardOrder';
 import { useOpening } from '../hooks/useOpening';
 import { useScrumBoard } from '../hooks/useScrumBoard';
 import { buildMemberMap, type StoryOrderControl } from '../scrumTypes';
@@ -105,7 +107,7 @@ export default function ScrumBoardPage() {
     ?? 'You';
 
   const {
-    board, loading, error, selectedSprint, notice, clearNotice, canWrite,
+    board, moved, loading, error, selectedSprint, notice, clearNotice, canWrite,
     selectSprint, setBurnupUnit, moveTask, saveAndMoveTask, createStory, updateStory, reorderStories, deleteStory, createTask,
     updateTask, deleteTask, addDependency, removeDependency, updateSettings, refresh, createSprint,
   } = useScrumBoard(projectId, viewerName, user?.id);
@@ -214,6 +216,11 @@ export default function ScrumBoardPage() {
   const newStory = useOpening('newStory', creatingStory || null, creatingStory ? 'new' : null);
   const newSprint = useOpening('newSprint', sprintDraft, sprintDraft ? 'new' : null);
   const settings = useOpening('settings', settingsOpen || null, settingsOpen ? 'open' : null);
+  /** A dialog is over the board, so what changes place on it does so at once. */
+  const covered = [...taskEditors, newTask, storyDetail, newStory, newSprint, settings].some((dialog) => dialog.open);
+
+  const backlogRef = useRef<HTMLDivElement>(null);
+  useBoardOrder(backlogRef, { order: (board?.backlog ?? []).map((s) => s.id).join(' '), moved, covered, listKey: board?.project.id });
 
   // The story strip, then each column from its top, once: on the first board of this project that is on the Board
   // tab. The key is the board's own project, so another project's board arrives too, and another sprint does not.
@@ -272,7 +279,7 @@ export default function ScrumBoardPage() {
 
   // A moved story keeps the keyboard. Its list redraws at once in the new order, and again if the save
   // is refused, and a redrawn list can drop the focus of the button pressed; one that reached its end
-  // is disabled, so focus takes the story's other button. Only while the keyboard is still with the
+  // is off, so focus takes the story's other button. Only while the keyboard is still with the
   // story, or was dropped to the page: a viewer who tabbed on or opened a story while the order saved
   // keeps what they went to, and the story lets go. Once the save settles, it lets go anyway.
   useEffect(() => {
@@ -286,12 +293,13 @@ export default function ScrumBoardPage() {
       orderFocus.current = null;
       return;
     }
-    const buttons = [...(group?.querySelectorAll<HTMLButtonElement>('button[data-direction]') ?? [])];
-    // Within the story's buttons, an enabled one keeps focus: only a dropped focus, or one left on a
+    // Off at an end of the list, not while the order saves: that is every button's.
+    const buttons = [...(group?.querySelectorAll<HTMLButtonElement>('button[data-direction]') ?? [])]
+      .filter((b) => !(b.dataset.direction === 'up' ? group?.dataset.first : group?.dataset.last));
+    // Within the story's buttons, one that is on keeps focus: only a dropped focus, or one left on a
     // button that reached its end, moves.
-    const stays = !dropped && buttons.some((b) => b === active && !b.disabled);
-    const next = buttons.find((b) => b.dataset.direction === target.direction && !b.disabled)
-      ?? buttons.find((b) => !b.disabled);
+    const stays = !dropped && buttons.some((b) => b === active);
+    const next = buttons.find((b) => b.dataset.direction === target.direction) ?? buttons[0];
     if (!stays && next) next.focus({ preventScroll: true });
     if (!orderSaving) orderFocus.current = null;
   }, [board, orderSaving]);
@@ -456,7 +464,7 @@ export default function ScrumBoardPage() {
     [ids[index], ids[to]] = [ids[to], ids[index]];
     orderFocus.current = { storyId: story.id, direction };
     setOrderSaving(true);
-    const saved = await reorderStories(sprintId, ids);
+    const saved = await reorderStories(sprintId, ids, story.id);
     setOrderSaving(false);
     if (saved) setOrderStatus(`${story.key} moved to ${to + 1} of ${list.length}`);
   };
@@ -472,6 +480,12 @@ export default function ScrumBoardPage() {
         }
       : undefined
   );
+
+  /** Every story again. The button that asks for it goes, so focus moves to the card that was picked. */
+  const clearFilter = () => {
+    panelRef.current?.querySelector<HTMLElement>('.gt-story--active')?.focus({ preventScroll: true });
+    setStoryFilter(null);
+  };
 
   /** Opens the header's connector popover, with focus on its ⓘ so the keyboard follows. */
   const openConnectAssistant = () => {
@@ -600,28 +614,26 @@ export default function ScrumBoardPage() {
         {view === 'board' && (
           hasSprint ? (
             <>
-              {board.stories.length > 0 && (
-                <div className="scrum-board__stories">
-                  {board.stories.map((s, i) => (
-                    <StoryCard
-                      key={s.id}
-                      story={s}
-                      members={members}
-                      active={storyFilter === s.id}
-                      onSelect={() => setStoryFilter(storyFilter === s.id ? null : s.id)}
-                      onOpen={() => setStoryParam(s.id)}
-                      order={orderOf(board.stories, board.sprint_id, i)}
-                      progressUnit={progressUnit}
-                      barDrawn={drawn.includes(`${projectId}:board`)}
-                    />
-                  ))}
-                </div>
-              )}
-              {storyFilter && (
-                <button type="button" className="scrum-board__clear-filter" onClick={() => setStoryFilter(null)}>
+              <StoryStrip
+                key={board.sprint_id}
+                stories={board.stories}
+                moved={moved}
+                covered={covered}
+                cardProps={(s, i) => ({
+                  members,
+                  active: storyFilter === s.id,
+                  onSelect: () => setStoryFilter(storyFilter === s.id ? null : s.id),
+                  onOpen: () => setStoryParam(s.id),
+                  order: orderOf(board.stories, board.sprint_id, i),
+                  progressUnit,
+                  barDrawn: drawn.includes(`${projectId}:board`),
+                })}
+              />
+              <Fold open={storyFilter !== null}>
+                <button type="button" className="scrum-board__clear-filter" onClick={clearFilter}>
                   Showing one story — show all
                 </button>
-              )}
+              </Fold>
               <ScrumBoard
                 tasks={tasks}
                 members={members}
@@ -630,6 +642,9 @@ export default function ScrumBoardPage() {
                 onMove={(id, to) => { void handleBoardMove(id, to); }}
                 onOpenTask={openTask}
                 progressUnit={progressUnit}
+                moved={moved}
+                covered={covered}
+                listKey={`${board.sprint_id} ${storyFilter ?? ''}`}
               />
             </>
           ) : (
@@ -646,11 +661,21 @@ export default function ScrumBoardPage() {
         )}
 
         {view === 'backlog' && (
-          board.backlog.length > 0 ? (
-            <div className="scrum-board__backlog">
-              {board.backlog.map((s, i) => (
+          <div ref={backlogRef}>
+            <FoldList
+              as="div"
+              className="scrum-board__backlog"
+              items={board.backlog}
+              itemKey={(s) => s.id}
+              resetKey={board.project.id}
+              empty={(
+                <div className="scrum-board__empty-state">
+                  <h2>Backlog is empty</h2>
+                  <p>Stories that aren't in a sprint show up here.</p>
+                </div>
+              )}
+              renderItem={(s) => (
                 <BacklogRow
-                  key={s.id}
                   story={s}
                   members={members}
                   onOpen={() => setStoryParam(s.id)}
@@ -658,16 +683,11 @@ export default function ScrumBoardPage() {
                     ? () => updateStory(s.id, { sprint_id: board.sprint_id })
                     : undefined}
                   sprintName={sprint?.name ?? ''}
-                  order={orderOf(board.backlog, null, i)}
+                  order={orderOf(board.backlog, null, board.backlog.indexOf(s))}
                 />
-              ))}
-            </div>
-          ) : (
-            <div className="scrum-board__empty-state">
-              <h2>Backlog is empty</h2>
-              <p>Stories that aren't in a sprint show up here.</p>
-            </div>
-          )
+              )}
+            />
+          </div>
         )}
 
         {view === 'burnup' && (

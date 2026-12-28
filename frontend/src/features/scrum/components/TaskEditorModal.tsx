@@ -2,9 +2,11 @@ import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, Loader2, Plus, X } from 'lucide-react';
 import { Alert } from '@components/Alert/Alert';
+import { Fold, FoldList } from '@components/Fold/Fold';
 import { Menu, MenuItem } from '@components/Menu/Menu';
 import { useDialog } from '@components/Modal/useDialog';
 import { Popover } from '@components/Popover/Popover';
+import { useKeptItems } from '@features/app/hooks/useKeptItems';
 import type {
   ApiBoardStatus, ApiCreateTaskBody, ApiScrumMember, ApiScrumSprint, ApiScrumStory, ApiScrumTask, ApiTaskRef,
   ApiUpdateTaskBody,
@@ -17,11 +19,14 @@ import { needsHours, parseHours } from '../utils/estimateHours';
 import { isPrUrl } from '../utils/prLabel';
 import { assignedTaskPoints, type ProgressUnit } from '../utils/rollups';
 import CommentThread from './CommentThread';
+import Fading from './Fading';
+import HintLine from './HintLine';
 import { PointPicker } from './ScalePicker';
 import TagBadge from './TagBadge';
 import './TaskEditorModal.scss';
 
 const ignoreCommentError = () => {};
+const sameTag = (tag: string) => tag;
 
 interface Props {
   /** False while it leaves: the page keeps it, and its form, until it has gone. @default true */
@@ -105,6 +110,7 @@ export default function TaskEditorModal({
   const [title, setTitle] = useState(task?.title ?? '');
   const [description, setDescription] = useState(task?.description_md ?? '');
   const [tags, setTags] = useState<string[]>(task?.tags ?? []);
+  const { kept: tagChips, drop: dropTag } = useKeptItems(tags, sameTag);
   const [points, setPoints] = useState<number | undefined>(task?.points ?? undefined);
   // A string, so the box can hold what is being typed; sent as a number.
   const [hours, setHours] = useState(task?.estimate_hours == null ? '' : String(task.estimate_hours));
@@ -142,7 +148,7 @@ export default function TaskEditorModal({
 
   /** One dependency (or dependent) row: its key opens it; `onRemove` only for a dependency. */
   const refRow = (ref: ApiTaskRef, onRemove?: (id: string) => void) => (
-    <li key={ref.id} className="task-editor__dep">
+    <div className="task-editor__dep">
       <button type="button" className="task-editor__dep-key" onClick={() => onOpenRef(ref)}>
         {ref.key}
       </button>
@@ -160,7 +166,7 @@ export default function TaskEditorModal({
           <X size={12} aria-hidden="true" />
         </button>
       )}
-    </li>
+    </div>
   );
 
   // Budget left for this task: siblings count against the story, but the task's
@@ -276,9 +282,9 @@ export default function TaskEditorModal({
           {editing ? `Edit ${task.key}` : `New task in ${story.key}`}
         </h2>
 
-        {heldStatus != null && (
-          <Alert tone="info" className="task-editor__needs-hours">Estimate this task before it starts</Alert>
-        )}
+        <Fold open={heldStatus != null} className="task-editor__needs-hours">
+          <Alert tone="info">Estimate this task before it starts</Alert>
+        </Fold>
 
         {/* The board's keyboard/assistive path: HTML5 drag and drop is mouse-only. */}
         {editing && onMove && (
@@ -333,8 +339,10 @@ export default function TaskEditorModal({
         <div className="task-editor__field">
           <span className="task-editor__label" id={`${uid}-tags-label`}>Labels</span>
           <div className="task-editor__tags" role="group" aria-labelledby={`${uid}-tags-label`}>
-            {tags.map((tag) => (
-              <TagBadge key={tag} tag={tag} onRemove={() => toggleTag(tag)} />
+            {tagChips.map(({ id, item: tag, open: on, added }) => (
+              <Fading key={id} open={on} appear={added} onLeft={() => dropTag(id)}>
+                <TagBadge tag={tag} onRemove={() => toggleTag(tag)} />
+              </Fading>
             ))}
             <Popover
               open={labelsOpen}
@@ -421,9 +429,9 @@ export default function TaskEditorModal({
               />
               <span className="task-editor__hours-unit" aria-hidden="true">h</span>
             </div>
-            <span className="task-editor__hint" id={`${uid}-estimate-hint`}>
+            <HintLine id={`${uid}-estimate-hint`} error={hoursInvalid || hoursMissing}>
               {hoursInvalid ? 'Enter whole hours, 1 to 15.' : 'Whole hours, up to 15.'}
-            </span>
+            </HintLine>
             {hourly && (
               <span className="task-editor__hint" id={`${uid}-estimate-rule`}>
                 Required to start the task · counts toward progress
@@ -458,20 +466,24 @@ export default function TaskEditorModal({
               aria-describedby={`${uid}-pr-hint`}
               onChange={(e) => setPrUrl(e.target.value)}
             />
-            <span className="task-editor__hint" id={`${uid}-pr-hint`}>
+            <HintLine id={`${uid}-pr-hint`} error={prInvalid}>
               {prInvalid
                 ? 'Paste a GitHub pull request link (…/pull/42) or a git.ucsc.edu merge request link.'
                 : 'Its open, draft, merged or closed state shows on the card. A private repo needs a token in board settings.'}
-            </span>
+            </HintLine>
           </div>
         )}
 
         {editing && (
           <section className="task-editor__deps" aria-labelledby={`${uid}-deps-title`}>
             <h3 className="task-editor__section-title" id={`${uid}-deps-title`}>Depends on</h3>
-            {dependsOn.length === 0
-              ? <p className="task-editor__hint">No dependencies.</p>
-              : <ul className="task-editor__dep-list">{dependsOn.map((d) => refRow(d, onRemoveDependency))}</ul>}
+            <FoldList
+              className="task-editor__dep-list"
+              items={dependsOn}
+              itemKey={(d) => d.id}
+              empty={<p className="task-editor__hint">No dependencies.</p>}
+              renderItem={(d) => refRow(d, onRemoveDependency)}
+            />
             {onAddDependency && (
               <div className="task-editor__dep-add">
                 <label className="sr-only" htmlFor={`${uid}-dep-pick`}>Add a dependency</label>
@@ -499,7 +511,7 @@ export default function TaskEditorModal({
             {blocks.length > 0 && (
               <>
                 <h3 className="task-editor__section-title">Blocks</h3>
-                <ul className="task-editor__dep-list">{blocks.map((d) => refRow(d))}</ul>
+                <ul className="task-editor__dep-list">{blocks.map((d) => <li key={d.id}>{refRow(d)}</li>)}</ul>
               </>
             )}
           </section>

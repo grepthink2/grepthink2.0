@@ -69,8 +69,8 @@ describe('CriteriaEditor', () => {
 
   it('moves a criterion up and down, focus going with it', async () => {
     const onChange = setup(['One', 'Two', 'Three']);
-    expect(screen.getByRole('button', { name: 'Move criterion 1 up' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Move criterion 3 down' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move criterion 1 up' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Move criterion 3 down' })).toHaveAttribute('aria-disabled', 'true');
 
     await userEvent.click(screen.getByRole('button', { name: 'Move criterion 3 up' }));
     expect(onChange).toHaveBeenLastCalledWith(['One', 'Three', 'Two']);
@@ -78,7 +78,7 @@ describe('CriteriaEditor', () => {
 
     await userEvent.keyboard('{Enter}');                       // again, from the keyboard
     expect(rows()).toEqual(['Three', 'One', 'Two']);
-    // At the top its Move up is disabled, so focus takes the row's other move.
+    // At the top its Move up is off, so focus takes the row's other move.
     expect(screen.getByRole('button', { name: 'Move criterion 1 down' })).toHaveFocus();
 
     await userEvent.keyboard('{Enter}');

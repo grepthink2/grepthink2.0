@@ -109,7 +109,7 @@ describe('StoryCard', () => {
         order={{ onMove, first: true, last: false }}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Move US-3 up' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move US-3 up' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Move US-3 down' }));
     expect(onMove).toHaveBeenCalledWith('down');
     expect(onSelect).not.toHaveBeenCalled();                  // a sibling of the card, not inside it
@@ -251,7 +251,7 @@ describe('BacklogRow', () => {
       />,
     );
     const up = screen.getByRole('button', { name: 'Move US-4 up' });
-    expect(screen.getByRole('button', { name: 'Move US-4 down' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move US-4 down' })).toHaveAttribute('aria-disabled', 'true');
     expect(up.compareDocumentPosition(screen.getByText('US-4')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(up);
     expect(onMove).toHaveBeenCalledWith('up');

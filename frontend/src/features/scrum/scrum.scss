@@ -249,9 +249,11 @@
 }
 .gt-board__pts { margin-left: auto; font-size: 10px; color: var(--gt-text-tertiary); font-variant-numeric: tabular-nums; }
 .gt-board__cards { display: flex; flex-direction: column; gap: 8px; }
-.gt-board__drag { cursor: grab; }
+.gt-board__drag { cursor: grab; border-radius: var(--gt-radius-sm); /* the ring's, around the card it holds */ }
 .gt-board__drag:active { cursor: grabbing; }
 .gt-board__drag--ghost { opacity: 0.4; }
+/* A task moved under a dialog: the ring a glide gives, until the dialog has left. */
+.gt-board__drag--moved { outline: 2px solid var(--gt-accent); outline-offset: -2px; }
 .gt-board__empty {
   display: flex;
   align-items: center;
@@ -339,7 +341,9 @@
 
 /* ── CommentThread ──────────────────────────────────────── */
 .gt-comments { display: flex; flex-direction: column; gap: 12px; font-family: var(--gt-font-sans); }
-.gt-comments__item { display: flex; gap: 10px; }
+/* The gap under a comment folds with it. */
+.gt-comments__item { display: flex; gap: 10px; padding-bottom: 12px; }
+.gt-comments__list:has(.gt-comments__item) { margin-bottom: -12px; }
 .gt-comments__body { flex: 1; min-width: 0; }
 .gt-comments__meta { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
 .gt-comments__author { font-size: 12px; font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
@@ -401,7 +405,8 @@
   border-bottom: 1px solid var(--gt-border);
   font-family: var(--gt-font-sans);
 }
-.gt-backlog-row:last-child { border-bottom: none; }
+/* Each row is in an item of the list. */
+li:last-child .gt-backlog-row { border-bottom: none; }
 .gt-backlog-row:hover { background: var(--gt-surface-muted); }
 .gt-backlog-row__key { font-family: var(--gt-font-mono); font-size: 10.5px; font-weight: 500; color: var(--gt-text-tertiary); flex-shrink: 0; }
 .gt-backlog-row__title {
@@ -435,6 +440,11 @@
 }
 .gt-backlog-row__restore:hover { border-color: var(--gt-primary); color: var(--gt-primary-text); }
 .gt-backlog-row__restore:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
+/* On a phone the title keeps its room beside the 44px Move up and Move down; the rest goes under it. */
+@media (max-width: 767px) {
+  .gt-backlog-row { flex-wrap: wrap; row-gap: 4px; }
+  .gt-backlog-row__title { flex: 1 1 120px; }
+}
 
 /* ── MentionListbox (Popover-family; anchors to a composer) ─ */
 .gt-mentionbox {

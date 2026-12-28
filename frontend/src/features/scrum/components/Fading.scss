@@ -1,0 +1,7 @@
+@use '@styles/index.scss' as *;
+
+span.scrum-fade { display: inline-flex; }
+.scrum-fade--in { @include gt-fade; }
+.scrum-fade--out { @include gt-fade-leave; }
+// A form over the text it replaced, or the text over the form: both take the same time.
+.scrum-fade--over { position: absolute; inset: 0 0 auto; @include gt-fade-leave(var(--gt-dur-fast)); }

@@ -30,6 +30,13 @@ Read this before changing `backend/app/scrum`, `backend/app/mcp`, `frontend/src/
   whenever the story moves to another sprint or the backlog. In the web client a story edit never
   writes a rank. `acceptance_criteria` is a list on the story (at most 20, each 1–300 characters
   trimmed); the connector reads it, and `fill_board` does not take it yet.
+- **What moves on the board glides to its place.** The columns share one `useReorder` root, keyed by task id,
+  since a card is a new element in another column; the strip and the backlog have their own, by story id. All
+  go through `useBoardOrder`. `useScrumBoard`'s `moved` is what this person moved, so it is ringed: set it in
+  the same update as the new order, a rollback's too. A board load clears it, so a teammate's change glides
+  without a ring. Under a dialog (`covered`, from `ScrumBoardPage`: add a new dialog to it) places are taken at
+  once, and a moved task stays ringed until the dialog has left. `StoryStrip` is keyed by the sprint.
+  `CriteriaEditor` gives its rows ids of its own; its forms and the API hold plain text.
 - **The burnup counts tasks in hours or points.** Scope is the sum of the sprint's task estimates
   (`tasks.points` or `tasks.estimate_hours`) and completed the same sum over its done tasks; story
   points count nowhere, and points are drawn only when every task in the sprint has them
