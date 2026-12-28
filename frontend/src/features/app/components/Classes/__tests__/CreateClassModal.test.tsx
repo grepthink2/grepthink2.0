@@ -176,13 +176,13 @@ describe('CreateClassModal — the class just created', () => {
   it('uploads the roster to the class the API answers with, and selects that class', async () => {
     const user = userEvent.setup();
     const roster = new File(['Student Name,Email\n'], 'roster.csv', { type: 'text/csv' });
-    const { container } = render(
+    render(
       <MemoryRouter>
         <CreateClassModal isOpen onClose={() => {}} />
       </MemoryRouter>,
     );
     await fillCourse(user);
-    await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, roster);
+    await user.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, roster);
     await user.click(submit());
 
     await waitFor(() => expect(api.uploadClassRoster).toHaveBeenCalledWith('new', roster));
@@ -191,7 +191,7 @@ describe('CreateClassModal — the class just created', () => {
 });
 
 describe('CreateClassModal — a roster that fails to upload', () => {
-  const fileInput = (container: HTMLElement) => container.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
   const roster = () => new File(['Student Name,Email\n'], 'roster.csv', { type: 'text/csv' });
 
   function Harness({ onClose }: { onClose: () => void }) {
@@ -230,9 +230,9 @@ describe('CreateClassModal — a roster that fails to upload', () => {
 
   it('says the class was created and the roster did not upload, and offers no second Create Class', async () => {
     const user = userEvent.setup();
-    const { container } = renderHarness();
+    renderHarness();
     await fillCourse(user);
-    await user.upload(fileInput(container), roster());
+    await user.upload(fileInput(), roster());
     await user.click(submit());
 
     const alert = await screen.findByRole('alert');
@@ -247,9 +247,9 @@ describe('CreateClassModal — a roster that fails to upload', () => {
   it('Open Roster closes the modal and goes to Roster', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    const { container } = renderHarness(onClose);
+    renderHarness(onClose);
     await fillCourse(user);
-    await user.upload(fileInput(container), roster());
+    await user.upload(fileInput(), roster());
     await user.click(submit());
     await user.click(await screen.findByRole('button', { name: 'Open Roster' }));
 
@@ -260,9 +260,9 @@ describe('CreateClassModal — a roster that fails to upload', () => {
   it('Done closes the modal, and the next open is a new, empty form', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    const { container } = renderHarness(onClose);
+    renderHarness(onClose);
     await fillCourse(user);
-    await user.upload(fileInput(container), roster());
+    await user.upload(fileInput(), roster());
     await user.click(submit());
     await user.click(await screen.findByRole('button', { name: 'Done' }));
 
@@ -289,7 +289,7 @@ describe('CreateClassModal — a roster with rows that have no email', () => {
     });
     const user = userEvent.setup();
     const onClose = vi.fn();
-    const { container } = render(
+    render(
       <MemoryRouter initialEntries={['/app/my-classes']}>
         <CreateClassModal isOpen onClose={onClose} />
         <Where />
@@ -297,7 +297,7 @@ describe('CreateClassModal — a roster with rows that have no email', () => {
     );
     await fillCourse(user);
     await user.upload(
-      container.querySelector<HTMLInputElement>('input[type="file"]')!,
+      document.querySelector<HTMLInputElement>('input[type="file"]')!,
       new File(['x'], 'roster.csv', { type: 'text/csv' }),
     );
     await user.click(submit());
@@ -314,7 +314,7 @@ describe('CreateClassModal — a roster with rows that have no email', () => {
 });
 
 describe('CreateClassModal — the roster file', () => {
-  const fileInput = (container: HTMLElement) => container.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
 
   beforeEach(() => {
     state.institutions = []; // no school to pick
@@ -328,13 +328,13 @@ describe('CreateClassModal — the roster file', () => {
   ])('takes a .csv file typed %j, %s', async (type) => {
     const user = userEvent.setup();
     const roster = new File(['Student Name,Email\n'], 'Roster.CSV', { type });
-    const { container } = render(
+    render(
       <MemoryRouter>
         <CreateClassModal isOpen onClose={() => {}} />
       </MemoryRouter>,
     );
     await fillCourse(user);
-    await user.upload(fileInput(container), roster);
+    await user.upload(fileInput(), roster);
     expect(screen.getByText('Roster.CSV')).toBeInTheDocument();
     await user.click(submit());
 
@@ -345,13 +345,13 @@ describe('CreateClassModal — the roster file', () => {
   it('refuses a file that is not a .csv in the form, not in a browser alert', async () => {
     // The picker's accept already hides other files; a drop or "All files" can still pick one.
     const user = userEvent.setup({ applyAccept: false });
-    const { container } = render(
+    render(
       <MemoryRouter>
         <CreateClassModal isOpen onClose={() => {}} />
       </MemoryRouter>,
     );
     await fillCourse(user);
-    await user.upload(fileInput(container), new File(['x'], 'roster.xlsx', { type: 'application/vnd.ms-excel' }));
+    await user.upload(fileInput(), new File(['x'], 'roster.xlsx', { type: 'application/vnd.ms-excel' }));
 
     // Announced at once, as the alert() it replaces was.
     expect(screen.getByRole('alert')).toHaveTextContent('Choose a .csv file for the roster');
@@ -359,7 +359,7 @@ describe('CreateClassModal — the roster file', () => {
     expect(window.alert).not.toHaveBeenCalled();
 
     const roster = new File(['Student Name,Email\n'], 'roster.csv', { type: 'text/csv' });
-    await user.upload(fileInput(container), roster);
+    await user.upload(fileInput(), roster);
     expect(screen.queryByText('Choose a .csv file for the roster')).not.toBeInTheDocument();
     await user.click(submit());
     await waitFor(() => expect(api.uploadClassRoster).toHaveBeenCalledWith('new', roster));

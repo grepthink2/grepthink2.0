@@ -1,16 +1,21 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { parseISO } from 'date-fns';
-import { Download, EyeOff, X } from 'lucide-react';
+import { Download, EyeOff } from 'lucide-react';
 import type { Class } from '@/lib/classContext';
 import type { ClassLifecycleStatus } from '@/lib/classPreferences';
 import { useClass } from '@/lib/classContext';
 import { api, type ApiClassSprintSchedule, type ApiSprintFrequency } from '@/lib/api';
 import { isExternalTasksUrlRefusal, LINK_REFUSED_BY_API, parseExternalTasksUrl } from '@/lib/externalTasksUrl';
+import { useHeld } from '@/components/hooks/usePresence';
+import { Button } from '@/components/Button/Button';
 import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
+import { Fold } from '@/components/Fold/Fold';
 import { Input } from '@/components/Input/Input';
+import { Modal } from '@/components/Modal/Modal';
 import { Select } from '@/components/Select/Select';
+import { DrawnCheck } from '@/components/SwapLabel/SwapLabel';
 import {
   buildClassExportCsv,
   buildExportFilename,
@@ -30,6 +35,7 @@ import {
   parseSprintCount,
   scheduleEnd,
 } from '@features/app/utils/sprintSchedule';
+import { GapFold } from './GapFold';
 import './ClassSettingsModal.scss';
 
 interface ClassSettingsModalProps {
@@ -57,6 +63,31 @@ function lastSprintOf({ sprint_count, sprint_frequency, sprints_start_on }: ApiC
   return { k: sprint_count, endsOn: scheduleEnd(sprints_start_on, sprint_count, sprint_frequency) };
 }
 
+/** What a save did, beside its button. The status line is always on the page, so a screen reader announces the text. */
+function SavedNotice({ children }: { children: string | null }) {
+  return (
+    <div className="class-settings-modal__link-notice" role="status">
+      <Fold open={children !== null}>
+        <span className="class-settings-modal__link-notice-text">
+          <DrawnCheck size={14} />
+          {children}
+        </span>
+      </Fold>
+    </div>
+  );
+}
+
+/** Why something could not be saved: it folds in under its control. */
+function SettingError({ id, children }: { id?: string; children: string | null }) {
+  return (
+    <GapFold open={children !== null}>
+      <p id={id} className="class-settings-modal__export-error" role={id ? undefined : 'alert'}>
+        {children}
+      </p>
+    </GapFold>
+  );
+}
+
 const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose, classItem }) => {
   const {
     getClassStatus,
@@ -66,7 +97,8 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
     setClassSprints,
     hideClassFromUI,
   } = useClass();
-  const [isClosing, setIsClosing] = useState(false);
+  // The page clears the class as it closes the dialog, which still names it as it leaves.
+  const shownClass = useHeld(classItem);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [lifecycleStatus, setLifecycleStatus] = useState<ClassLifecycleStatus>('active');
   const [isExporting, setIsExporting] = useState(false);
@@ -166,41 +198,7 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
     lastSprint !== null && savedEndDate !== '' && lastSprint.endsOn > latestSprintEnd(savedEndDate);
   // Shown beside the last day of classes: the API refuses a day before it, so the schedule goes first.
   const savedLastSprint = savedSprints && lastSprintOf(savedSprints);
-
-  const handleClose = useCallback(() => {
-    setIsClosing(true);
-    setTimeout(() => {
-      setIsClosing(false);
-      onClose();
-    }, 200);
-  }, [onClose]);
-
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen && !showDeleteConfirm) {
-        handleClose();
-      }
-    };
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [isOpen, showDeleteConfirm, handleClose]);
-
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
-  }, [isOpen]);
-
-  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget && !showDeleteConfirm) {
-      handleClose();
-    }
-  };
+  const showsSprints = savedSprints !== null || settingUpSprints;
 
   const handleStatusChange = async (status: ClassLifecycleStatus) => {
     if (!classItem || isUpdatingStatus) return;
@@ -294,8 +292,8 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
     try {
       const { teams } = await setClassSprints(classId, schedule);
       if (openClassId.current !== classId) return; // the dialog shows another class now
-      // Show the saved schedule with Save enabled again, then put the keyboard back on Save: it was
-      // disabled while the save was in flight, so focus fell to the page.
+      // Show the saved schedule, then put the keyboard back on Save, wherever it went while the save was in
+      // flight.
       flushSync(() => {
         setSavedSprints(schedule);
         setSprintCountText(String(schedule.sprint_count));
@@ -308,7 +306,7 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
     } catch (err) {
       if (openClassId.current !== classId) return;
       // The API's refusals (a team's story in a sprint the count drops, dates that don't fit) say what to
-      // do. Show it with Save enabled again, then put the keyboard back on Save, as after a save that worked.
+      // do. Show it, then put the keyboard back on Save, as after a save that worked.
       flushSync(() => {
         setSprintsSaveError(err instanceof Error ? err.message : 'Failed to update the sprint schedule');
         setIsSavingSprints(false);
@@ -323,7 +321,7 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
     if (!classItem) return;
     hideClassFromUI(classItem.id);
     setShowDeleteConfirm(false);
-    handleClose();
+    onClose();
   };
 
   const handleExport = async () => {
@@ -343,132 +341,108 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
     }
   };
 
-  if ((!isOpen && !isClosing) || !classItem) return null;
+  if (!shownClass) return null;
 
   return (
     <>
-      <div
-        className={`class-settings-modal-backdrop ${isClosing ? 'closing' : ''}`}
-        onClick={handleBackdropClick}
+      <Modal
+        open={isOpen}
+        onClose={onClose}
+        title="Class Settings"
+        subtitle={shownClass.name}
+        width={480}
+        className="class-settings-modal"
       >
-        <div
-          className={`class-settings-modal ${isClosing ? 'closing' : ''}`}
-          role="dialog"
-          aria-labelledby="class-settings-title"
-          aria-modal="true"
-        >
-          <div className="class-settings-modal__header">
-            <h1 id="class-settings-title" className="class-settings-modal__title">
-              Class Settings
-            </h1>
-            <button
-              type="button"
-              className="class-settings-modal__close-button"
-              onClick={handleClose}
-              aria-label="Close modal"
+        <div className="class-settings-modal__content">
+          <section className="class-settings-modal__section">
+            <div className="class-settings-modal__section-heading">
+              <h2 className="class-settings-modal__label">Class status</h2>
+              <p className="class-settings-modal__hint">
+                Completed classes stay on My Classes but are removed from the sidebar class
+                selector.
+              </p>
+            </div>
+            <div
+              className="class-settings-modal__status-toggle"
+              role="group"
+              aria-label="Class status"
             >
-              <X size={24} />
-            </button>
-          </div>
-
-          <p className="class-settings-modal__class-name">{classItem.name}</p>
-
-          <div className="class-settings-modal__content">
-            <section className="class-settings-modal__section">
-              <div className="class-settings-modal__section-heading">
-                <h2 className="class-settings-modal__label">Class status</h2>
-                <p className="class-settings-modal__hint">
-                  Completed classes stay on My Classes but are removed from the sidebar class
-                  selector.
-                </p>
-              </div>
-              <div
-                className="class-settings-modal__status-toggle"
-                role="group"
-                aria-label="Class status"
+              <button
+                type="button"
+                className={`class-settings-modal__status-pill${
+                  lifecycleStatus === 'active' ? ' active' : ''
+                }`}
+                aria-pressed={lifecycleStatus === 'active'}
+                // The dialog opens on the status it shows: its first field is far down the sheet.
+                data-autofocus={lifecycleStatus === 'active' || undefined}
+                disabled={isUpdatingStatus}
+                onClick={() => void handleStatusChange('active')}
               >
-                <button
-                  type="button"
-                  className={`class-settings-modal__status-pill${
-                    lifecycleStatus === 'active' ? ' active' : ''
-                  }`}
-                  aria-pressed={lifecycleStatus === 'active'}
-                  disabled={isUpdatingStatus}
-                  onClick={() => void handleStatusChange('active')}
-                >
-                  Active
-                </button>
-                <button
-                  type="button"
-                  className={`class-settings-modal__status-pill${
-                    lifecycleStatus === 'complete' ? ' active' : ''
-                  }`}
-                  aria-pressed={lifecycleStatus === 'complete'}
-                  disabled={isUpdatingStatus}
-                  onClick={() => void handleStatusChange('complete')}
-                >
-                  Completed
-                </button>
-              </div>
-              {statusError && (
-                <p className="class-settings-modal__export-error" role="alert">
-                  {statusError}
-                </p>
-              )}
-            </section>
+                Active
+              </button>
+              <button
+                type="button"
+                className={`class-settings-modal__status-pill${
+                  lifecycleStatus === 'complete' ? ' active' : ''
+                }`}
+                aria-pressed={lifecycleStatus === 'complete'}
+                data-autofocus={lifecycleStatus === 'complete' || undefined}
+                disabled={isUpdatingStatus}
+                onClick={() => void handleStatusChange('complete')}
+              >
+                Completed
+              </button>
+            </div>
+            <SettingError>{statusError}</SettingError>
+          </section>
 
-            <section className="class-settings-modal__section">
-              <DatePickerField
-                label="Last Day of Classes"
-                value={endDate}
-                onChange={(next) => {
-                  setEndDate(next);
-                  setEndDateSaveError(null);
-                  setEndDateNotice(null);
-                }}
-                // A day picked while the save is in flight would be written over by the day being saved.
-                disabled={isSavingEndDate}
-              />
-              <p className="class-settings-modal__hint">Before finals week</p>
-              {/* The saved schedule's last sprint: a last day before it is refused, so the schedule goes first */}
-              {savedLastSprint && (
-                <p className="class-settings-modal__hint">{lastSprintLine(savedLastSprint.k, savedLastSprint.endsOn)}</p>
-              )}
-              <div className="class-settings-modal__link-actions">
-                <button
-                  type="button"
-                  className="class-settings-modal__export-button class-settings-modal__save-button"
-                  onClick={() => void saveEndDate()}
-                  disabled={!endDateChanged || isSavingEndDate}
-                >
-                  {isSavingEndDate ? 'Saving…' : 'Save last day'}
-                </button>
-                {/* Always on the page, so a screen reader announces the text when it appears */}
-                <span className="class-settings-modal__link-notice" role="status">
-                  {endDateNotice}
-                </span>
-              </div>
-              {endDateSaveError && (
-                <p className="class-settings-modal__export-error" role="alert">
-                  {endDateSaveError}
-                </p>
-              )}
-            </section>
+          <section className="class-settings-modal__section">
+            <DatePickerField
+              label="Last Day of Classes"
+              value={endDate}
+              onChange={(next) => {
+                setEndDate(next);
+                setEndDateSaveError(null);
+                setEndDateNotice(null);
+              }}
+              // A day picked while the save is in flight would be written over by the day being saved.
+              disabled={isSavingEndDate}
+            />
+            <p className="class-settings-modal__hint">Before finals week</p>
+            {/* The saved schedule's last sprint: a last day before it is refused, so the schedule goes first */}
+            <GapFold open={savedLastSprint !== null}>
+              <p className="class-settings-modal__hint">
+                {savedLastSprint && lastSprintLine(savedLastSprint.k, savedLastSprint.endsOn)}
+              </p>
+            </GapFold>
+            <div className="class-settings-modal__link-actions">
+              <Button
+                variant="outline"
+                onClick={() => void saveEndDate()}
+                disabled={!endDateChanged}
+                loading={isSavingEndDate}
+                loadingLabel="Saving…"
+              >
+                Save last day
+              </Button>
+              <SavedNotice>{endDateNotice}</SavedNotice>
+            </div>
+            <SettingError>{endDateSaveError}</SettingError>
+          </section>
 
-            <section className="class-settings-modal__section">
-              <h2 id="class-settings-sprints-title" className="class-settings-modal__label">
-                Sprints
-              </h2>
-              {savedSprints === null && !settingUpSprints ? (
-                <button
-                  type="button"
-                  className="class-settings-modal__export-button"
-                  onClick={() => setSettingUpSprints(true)}
-                >
+          <section className="class-settings-modal__section">
+            <h2 id="class-settings-sprints-title" className="class-settings-modal__label">
+              Sprints
+            </h2>
+            {/* One of the two is always there, so they share a place in the column. */}
+            <div>
+              <Fold open={!showsSprints}>
+                <Button variant="outline" onClick={() => setSettingUpSprints(true)}>
                   Set up sprints
-                </button>
-              ) : (
-                <>
+                </Button>
+              </Fold>
+              <Fold open={showsSprints}>
+                <div className="class-settings-modal__section">
                   {/* How many, how often and from when: every team's sprints follow them */}
                   <div
                     className="class-settings-modal__sprint-fields"
@@ -511,160 +485,142 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
                         setSprintsStartOn(next);
                         editSprints();
                       }}
-                      disabledBefore={classItem.start_date ? parseISO(classItem.start_date) : undefined}
+                      disabledBefore={shownClass.start_date ? parseISO(shownClass.start_date) : undefined}
                       disabled={isSavingSprints}
                     />
                   </div>
                   {/* Always on the page, so a screen reader announces the line as it changes */}
-                  <p
+                  <div
                     className={`class-settings-modal__hint${
                       sprintsPastLastDay ? ' class-settings-modal__sprint-preview--past-end' : ''
                     }`}
                     role="status"
                   >
-                    {lastSprint && lastSprintLine(lastSprint.k, lastSprint.endsOn, sprintsPastLastDay)}
-                  </p>
+                    <Fold open={lastSprint !== null}>
+                      {lastSprint && lastSprintLine(lastSprint.k, lastSprint.endsOn, sprintsPastLastDay)}
+                    </Fold>
+                  </div>
                   <div className="class-settings-modal__link-actions">
-                    <button
+                    <Button
                       ref={sprintsSaveButton}
-                      type="button"
-                      className="class-settings-modal__export-button class-settings-modal__save-button"
+                      variant="outline"
                       onClick={() => void saveSprints()}
                       // An unchanged schedule can be sent again: every team whose sprints lag behind it
                       // (a team whose sprints were not made, a change that stopped partway) catches up.
-                      disabled={sprintsShown === null || sprintsPastLastDay || isSavingSprints}
+                      disabled={sprintsShown === null || sprintsPastLastDay}
+                      loading={isSavingSprints}
+                      loadingLabel="Saving…"
                     >
-                      {isSavingSprints ? 'Saving…' : "Save and update every team's sprints"}
-                    </button>
-                    {/* Always on the page, so a screen reader announces the text when it appears */}
-                    <span className="class-settings-modal__link-notice" role="status">
-                      {sprintsNotice}
-                    </span>
+                      Save and update every team's sprints
+                    </Button>
+                    <SavedNotice>{sprintsNotice}</SavedNotice>
                   </div>
-                  {sprintsSaveError && (
-                    <p className="class-settings-modal__export-error" role="alert">
-                      {sprintsSaveError}
-                    </p>
-                  )}
-                </>
-              )}
-            </section>
+                  <SettingError>{sprintsSaveError}</SettingError>
+                </div>
+              </Fold>
+            </div>
+          </section>
 
-            <section className="class-settings-modal__section">
-              <div className="class-settings-modal__section-heading">
-                <h2 className="class-settings-modal__label">
-                  <label htmlFor="class-settings-tasks-url">Tasks - External link</label>
-                </h2>
-                <p id="class-settings-tasks-url-hint" className="class-settings-modal__hint">
-                  Your class&apos;s task board elsewhere. Everyone in the class sees it as Tasks&nbsp;-&nbsp;External in
-                  the sidebar. Leave it empty to hide it.
-                </p>
-              </div>
-              <input
-                ref={tasksUrlInput}
-                id="class-settings-tasks-url"
-                type="text"
-                inputMode="url"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                className="class-settings-modal__input"
-                placeholder="https://tasks.example.com/your-class"
-                value={tasksUrl}
-                onChange={(e) => {
-                  setTasksUrl(e.target.value);
-                  setTasksUrlSaveError(null);
-                  setTasksUrlNotice(null);
-                }}
-                onBlur={() => setTasksUrlChecked(true)}
-                aria-invalid={tasksUrlProblem ? true : undefined}
-                aria-describedby={
-                  tasksUrlProblem
-                    ? 'class-settings-tasks-url-hint class-settings-tasks-url-error'
-                    : 'class-settings-tasks-url-hint'
-                }
-              />
-              {tasksUrlProblem && (
-                <p id="class-settings-tasks-url-error" className="class-settings-modal__export-error">
-                  {tasksUrlProblem}
-                </p>
-              )}
-              <div className="class-settings-modal__link-actions">
+          <section className="class-settings-modal__section">
+            <div className="class-settings-modal__section-heading">
+              <h2 className="class-settings-modal__label">
+                <label htmlFor="class-settings-tasks-url">Tasks - External link</label>
+              </h2>
+              <p id="class-settings-tasks-url-hint" className="class-settings-modal__hint">
+                Your class&apos;s task board elsewhere. Everyone in the class sees it as Tasks&nbsp;-&nbsp;External in
+                the sidebar. Leave it empty to hide it.
+              </p>
+            </div>
+            <input
+              ref={tasksUrlInput}
+              id="class-settings-tasks-url"
+              type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              className="class-settings-modal__input"
+              placeholder="https://tasks.example.com/your-class"
+              value={tasksUrl}
+              onChange={(e) => {
+                setTasksUrl(e.target.value);
+                setTasksUrlSaveError(null);
+                setTasksUrlNotice(null);
+              }}
+              onBlur={() => setTasksUrlChecked(true)}
+              aria-invalid={tasksUrlProblem ? true : undefined}
+              aria-describedby={
+                tasksUrlProblem
+                  ? 'class-settings-tasks-url-hint class-settings-tasks-url-error'
+                  : 'class-settings-tasks-url-hint'
+              }
+            />
+            <SettingError id="class-settings-tasks-url-error">{tasksUrlProblem}</SettingError>
+            <div className="class-settings-modal__link-actions">
+              <Button
+                variant="outline"
+                onClick={handleSaveTasksUrl}
+                disabled={!tasksUrlChanged}
+                loading={isSavingTasksUrl}
+                loadingLabel="Saving…"
+              >
+                Save link
+              </Button>
+              {savedTasksUrl && (
                 <button
                   type="button"
-                  className="class-settings-modal__export-button class-settings-modal__save-button"
-                  onClick={handleSaveTasksUrl}
-                  disabled={!tasksUrlChanged || isSavingTasksUrl}
+                  className="class-settings-modal__text-button"
+                  onClick={() => void saveTasksUrl(null)}
+                  disabled={isSavingTasksUrl}
                 >
-                  {isSavingTasksUrl ? 'Saving…' : 'Save link'}
+                  Remove link
                 </button>
-                {savedTasksUrl && (
-                  <button
-                    type="button"
-                    className="class-settings-modal__text-button"
-                    onClick={() => void saveTasksUrl(null)}
-                    disabled={isSavingTasksUrl}
-                  >
-                    Remove link
-                  </button>
-                )}
-                {/* Always on the page, so a screen reader announces the text when it appears */}
-                <span className="class-settings-modal__link-notice" role="status">
-                  {tasksUrlNotice}
-                </span>
-              </div>
-              {tasksUrlSaveError && (
-                <p className="class-settings-modal__export-error" role="alert">
-                  {tasksUrlSaveError}
-                </p>
               )}
-            </section>
+              <SavedNotice>{tasksUrlNotice}</SavedNotice>
+            </div>
+            <SettingError>{tasksUrlSaveError}</SettingError>
+          </section>
 
-            <section className="class-settings-modal__section">
-              <h2 className="class-settings-modal__label">Export</h2>
-              <button
-                type="button"
-                className="class-settings-modal__export-button"
-                onClick={() => void handleExport()}
-                disabled={isExporting}
-              >
-                <Download size={18} aria-hidden />
-                {isExporting ? 'Exporting…' : 'Export class data'}
-              </button>
-              <p className="class-settings-modal__hint class-settings-modal__hint--inline">
-                Download a CSV with student names, roster email, GrepThink email, and project.
-              </p>
-              {exportError && (
-                <p className="class-settings-modal__export-error" role="alert">
-                  {exportError}
-                </p>
-              )}
-            </section>
+          <section className="class-settings-modal__section">
+            <h2 className="class-settings-modal__label">Export</h2>
+            <button
+              type="button"
+              className="class-settings-modal__export-button"
+              onClick={() => void handleExport()}
+              disabled={isExporting}
+            >
+              <Download size={18} aria-hidden />
+              {isExporting ? 'Exporting…' : 'Export class data'}
+            </button>
+            <p className="class-settings-modal__hint class-settings-modal__hint--inline">
+              Download a CSV with student names, roster email, GrepThink email, and project.
+            </p>
+            <SettingError>{exportError}</SettingError>
+          </section>
 
-            <section className="class-settings-modal__section class-settings-modal__section--danger">
-              <h2 className="class-settings-modal__label">Hide class</h2>
-              <p className="class-settings-modal__hint">
-                Hides this class from My Classes and the sidebar in this browser only. The class and its
-                data stay in GrepThink, and it still shows in your other browsers.
-              </p>
-              <button
-                type="button"
-                className="class-settings-modal__delete-button"
-                onClick={() => setShowDeleteConfirm(true)}
-              >
-                <EyeOff size={18} aria-hidden />
-                Hide from my classes
-              </button>
-            </section>
-          </div>
+          <section className="class-settings-modal__section class-settings-modal__section--danger">
+            <h2 className="class-settings-modal__label">Hide class</h2>
+            <p className="class-settings-modal__hint">
+              Hides this class from My Classes and the sidebar in this browser only. The class and its
+              data stay in GrepThink, and it still shows in your other browsers.
+            </p>
+            <button
+              type="button"
+              className="class-settings-modal__delete-button"
+              onClick={() => setShowDeleteConfirm(true)}
+            >
+              <EyeOff size={18} aria-hidden />
+              Hide from my classes
+            </button>
+          </section>
         </div>
-      </div>
+      </Modal>
 
       <ConfirmDialog
         open={showDeleteConfirm}
         destructive
         title="Hide from my classes?"
-        message={`Hide "${classItem.name}" from My Classes and the sidebar in this browser? The class is not deleted and still shows in your other browsers, but this browser can't show it again.`}
+        message={`Hide "${shownClass.name}" from My Classes and the sidebar in this browser? The class is not deleted and still shows in your other browsers, but this browser can't show it again.`}
         confirmLabel="Hide from my classes"
         onCancel={() => setShowDeleteConfirm(false)}
         onConfirm={handleDeleteConfirm}

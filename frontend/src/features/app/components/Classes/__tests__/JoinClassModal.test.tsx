@@ -9,7 +9,7 @@ import { deferred } from '@/test/deferred';
 import { Where } from '@/test/Where';
 
 const api = vi.hoisted(() => ({ joinClass: vi.fn() }));
-const classes = vi.hoisted(() => ({ refreshClasses: vi.fn(), setSuccessMessage: vi.fn() }));
+const classes = vi.hoisted(() => ({ refreshClasses: vi.fn() }));
 vi.mock('@/lib/api', () => ({ api }));
 vi.mock('@/lib/classContext', () => ({ useClass: () => classes }));
 
@@ -141,7 +141,9 @@ describe('JoinClassModal', () => {
     const user = await renderOpen();
     await user.keyboard('ABCD1234');
 
-    await waitFor(() => expect(classes.setSuccessMessage).toHaveBeenCalledExactlyOnceWith(said));
+    // Over the page the join went to.
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/browse-projects'));
+    expect(screen.getByText(said).closest('.gt-toast--success')).toBeInTheDocument();
   });
 
   it('reloads the classes with the new one selected before it closes', async () => {
@@ -168,7 +170,7 @@ describe('JoinClassModal', () => {
     await user.keyboard('ABCD1234');
     expect(screen.getByText('Joining class...')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Close modal' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('dialog', { name: 'Join Class' })).toBeInTheDocument();
     await user.click(backdrop());
     expect(screen.getByRole('dialog', { name: 'Join Class' })).toBeInTheDocument();
@@ -188,7 +190,7 @@ describe('JoinClassModal', () => {
     await user.type(boxes()[0], 'X');
     expect(code()).not.toEqual(EMPTY);
 
-    await user.click(screen.getByRole('button', { name: 'Close modal' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await open(user);
 

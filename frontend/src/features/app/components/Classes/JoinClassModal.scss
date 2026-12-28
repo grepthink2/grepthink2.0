@@ -1,51 +1,10 @@
 @use '@styles/index.scss' as *;
 
-.join-class-modal-backdrop {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: var(--gt-scrim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
-  backdrop-filter: blur(4px);
-}
-
+// Inside the kit's Modal, for a dialog with one thing to fill in: Join Class, and Settings' two email dialogs.
 .join-class-modal {
-  background: var(--gt-surface-raised);
-  border-radius: 12px;
-  padding: 2rem;
-  max-width: 500px;
-  width: 90%;
-  position: relative;
-  box-shadow: var(--gt-shadow-modal);
-
-  &__close {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-    background: transparent;
-    border: none;
-    color: var(--gt-text-secondary);
-    cursor: pointer;
-    padding: 0.25rem;
-    border-radius: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    @include gt-transition(background-color);
-
-    &:hover:not(:disabled) {
-      background-color: var(--gt-fill-quiet);
-    }
-
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
+  // No footer under the body.
+  .gt-modal__body {
+    padding-bottom: 32px;
   }
 
   &__content {
@@ -53,14 +12,7 @@
     flex-direction: column;
     align-items: center;
     gap: 1rem;
-  }
-
-  &__title {
-    font-size: 1.75rem;
-    font-weight: 600;
-    color: var(--gt-text-primary);
-    margin: 0;
-    font-family: $primary-font;
+    --fold-gap: 1rem;
   }
 
   &__subtitle {
@@ -96,7 +48,28 @@
     font-family: $primary-font;
   }
 
+  // The panel over the boxes it takes over from.
+  &__success--verified {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: $spacing-sm;
+    @include gt-fade;
+  }
+
+  &__code-slot {
+    display: grid;
+    align-items: center;
+    width: 100%;
+  }
+
+  &__code-container--done {
+    @include gt-fade-leave(var(--gt-dur-fast));
+  }
+
   &__code-container {
+    grid-area: 1 / 1;
     display: flex;
     gap: 0.5rem;
     justify-content: center;
@@ -137,11 +110,14 @@
     color: var(--gt-text-secondary);
     font-family: $primary-font;
     margin: 0;
+    text-align: center;
   }
 
   @media (max-width: 480px) {
-    padding: 1.5rem 1rem;
-    width: 95%;
+    .gt-modal__body {
+      padding-inline: 16px;
+      padding-bottom: 24px;
+    }
 
     &__code-container {
       gap: 0.3rem;
@@ -153,10 +129,6 @@
       height: 42px;
       font-size: 1.15rem;
       border-radius: 6px;
-    }
-
-    &__title {
-      font-size: 1.4rem;
     }
   }
 }

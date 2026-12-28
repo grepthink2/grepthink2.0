@@ -1,8 +1,11 @@
-import React, { useState, useRef, useEffect, useId } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { Modal } from '@/components/Modal/Modal';
+import { ToastStack } from '@/components/Toast/Toast';
+import { useToasts } from '@/components/Toast/useToasts';
 import { api } from '@/lib/api';
 import { useClass } from '@/lib/classContext';
+import { GapFold } from './GapFold';
 import './JoinClassModal.scss';
 
 interface JoinClassModalProps {
@@ -11,14 +14,14 @@ interface JoinClassModalProps {
 }
 
 const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
-  const titleId = useId();
   const [code, setCode] = useState(['', '', '', '', '', '', '', '']);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
-  // Use setSuccessMessage to display mint green "Successfully enrolled" popup on MyClasses page
   const navigate = useNavigate();
-  const { refreshClasses, setSuccessMessage } = useClass();
+  const { refreshClasses } = useClass();
+  // Shown from here, in the shell, so that it is over the page a join goes to.
+  const { toasts, push, dismiss } = useToasts();
 
   // Reset state when modal opens. The modal stays mounted between opens, so
   // this is adjusted during render when isOpen flips rather than in an effect.
@@ -28,17 +31,9 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
     if (isOpen) {
       setCode(['', '', '', '', '', '', '', '']);
       setError(null);
+      setIsSubmitting(false);
     }
   }
-
-  useEffect(() => {
-    if (isOpen) {
-      // Focus first input after a brief delay
-      setTimeout(() => {
-        inputRefs.current[0]?.focus();
-      }, 100);
-    }
-  }, [isOpen]);
 
   // A refused code is typed again from the first box, which takes focus only once it is enabled.
   useEffect(() => {
@@ -114,62 +109,38 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
         ?.toLowerCase()
         .includes('already enrolled');
 
-      setSuccessMessage(
-        alreadyEnrolled
-          ? `Already enrolled in ${className}`
-          : `Successfully enrolled in ${className}`,
-      );
-
       await refreshClasses(false, joinedClassId);
+      // The code and "Joining class..." stay as they are while the dialog leaves, over the next page.
       onClose();
       navigate('/app/browse-projects');
+      push('success', alreadyEnrolled ? `Already enrolled in ${className}` : `Successfully enrolled in ${className}`);
     } catch (err) {
       console.error('Failed to join class:', err);
       setError(err instanceof Error ? err.message : 'Failed to join class');
       // Clear the code on error
       setCode(['', '', '', '', '', '', '', '']);
-    } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleClose = () => {
-    if (!isSubmitting) {
-      onClose();
-    }
-  };
-
-  if (!isOpen) return null;
-
   return (
-    <div className="join-class-modal-backdrop" onClick={handleClose}>
-      <div
+    <>
+      <Modal
+        open={isOpen}
+        onClose={onClose}
+        closeDisabled={isSubmitting}
+        variant="message"
+        title="Join Class"
+        subtitle="Enter the 8-character class code provided by your instructor"
+        width={520}
         className="join-class-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onClick={(e) => e.stopPropagation()}
       >
-        <button
-          className="join-class-modal__close"
-          onClick={handleClose}
-          disabled={isSubmitting}
-          aria-label="Close modal"
-        >
-          <X size={24} />
-        </button>
-
         <div className="join-class-modal__content">
-          <h1 className="join-class-modal__title" id={titleId}>Join Class</h1>
-          <p className="join-class-modal__subtitle">
-            Enter the 8-character class code provided by your instructor
-          </p>
-
-          {error && (
-            <div className="join-class-modal__error">
+          <GapFold open={error !== null} gap="after">
+            <div className="join-class-modal__error" role="alert">
               {error}
             </div>
-          )}
+          </GapFold>
 
           <div className="join-class-modal__code-container">
             {code.map((char, index) => (
@@ -189,12 +160,13 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
             ))}
           </div>
 
-          {isSubmitting && (
+          <GapFold open={isSubmitting}>
             <p className="join-class-modal__status">Joining class...</p>
-          )}
+          </GapFold>
         </div>
-      </div>
-    </div>
+      </Modal>
+      <ToastStack toasts={toasts} onDismiss={dismiss} />
+    </>
   );
 };
 
