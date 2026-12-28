@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
-import { canAnimate, motionTokens, play, whenOnScreen } from '@/components/hooks/motion';
+import { canAnimate, motionTokens, play } from '@/components/hooks/motion';
+import { whenOnScreen } from '@/components/hooks/whenOnScreen';
 
 /** Which of a page's charts have drawn. The page keeps it, so a chart that gives way to its table does not draw again. */
 export type DrawnCharts = Set<string>;

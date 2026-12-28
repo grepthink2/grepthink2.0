@@ -71,7 +71,8 @@ describe('useDrawIn', () => {
     const { container, rerender } = render(<Chart />);
     const root = container.querySelector('.root');
     expect(root).toHaveAttribute('data-undrawn');
-    expect(cssRules('[data-undrawn] .gt-draw')[0].visibility).toBe('hidden');
+    expect(cssRules('[data-undrawn] .gt-draw')[0].opacity).toBe('0');
+    expect(cssRules('[data-undrawn] .gt-draw')[0].visibility).toBe('');
     rerender(<Chart marks={4} />);
     act(() => reach());
     expect(root).not.toHaveAttribute('data-undrawn');

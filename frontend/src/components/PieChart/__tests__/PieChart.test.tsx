@@ -169,6 +169,15 @@ describe('PieChart drawing', () => {
 describe('PieChart tip', () => {
   const tips = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>('.gt-pie__tip'));
 
+  it('stays away when a slice that went from under the pointer comes back', () => {
+    const { container, rerender } = render(pie({ tooltip: true, slices: [slice('a', 4)] }));
+    fireEvent.pointerEnter(drawn(container)[0]);
+    expect(tips(container)).toHaveLength(1);
+    rerender(pie({ tooltip: true, slices: [] }));
+    rerender(pie({ tooltip: true, slices: [slice('a', 4)] }));
+    expect(tips(container)).toHaveLength(0);
+  });
+
   it('names the slice under the pointer, for the pointer only, inside the chart', () => {
     const { container } = render(pie({ tooltip: true }));
     expect(tips(container)).toHaveLength(0);

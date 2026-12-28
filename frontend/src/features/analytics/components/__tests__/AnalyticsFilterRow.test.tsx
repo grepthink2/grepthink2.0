@@ -80,17 +80,23 @@ describe('AnalyticsFilterRow', () => {
     await userEvent.click(apply);
     expect(onChange).not.toHaveBeenCalled();
   });
-  it('folds the reason in as a date breaks the range', async () => {
+  it('folds the reason in as a date breaks the range, and out as one mends it', async () => {
     const motion = stubMotion();
     try {
-      render(<AnalyticsFilterRow {...base} range={{ preset: 'custom', from: '2026-09-20', to: '2026-09-10' }} onChange={vi.fn()} />);
+      render(<AnalyticsFilterRow {...base} range={{ preset: 'custom', from: '2024-09-15', to: '2026-09-10' }} onChange={vi.fn()} />);
       await userEvent.click(screen.getByRole('radio', { name: /^Custom/ }));
-      const reason = screen.getByText('To must be on or after From');
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
+      expect(document.querySelector('.gt-filter__reason')).toBeEmptyDOMElement();
+      await userEvent.click(screen.getByLabelText('To'));
+      await userEvent.click(screen.getByRole('button', { name: /September 30th, 2026/ }));
+      const reason = screen.getByText('A range may span at most 2 years');
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
       expect(reason.closest('[role="status"]')).toHaveClass('gt-filter__reason');
-      await userEvent.click(screen.getByLabelText('From'));
+      await motion.finish();
+      await userEvent.click(screen.getByLabelText('To'));
       await userEvent.click(screen.getByRole('button', { name: /September 1st, 2026/ }));
       expect(reason.closest('.gt-fold__content')).toHaveAttribute('inert');
-      expect(reason).toHaveTextContent('To must be on or after From');
+      expect(reason).toHaveTextContent('A range may span at most 2 years');
       expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
       await motion.finish();
       expect(reason).not.toBeInTheDocument();

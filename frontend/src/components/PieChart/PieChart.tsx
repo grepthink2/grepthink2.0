@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { canAnimate, settled, whenOnScreen } from '@/components/hooks/motion';
+import { canAnimate, settled } from '@/components/hooks/motion';
+import { whenOnScreen } from '@/components/hooks/whenOnScreen';
 import { usePresence } from '@/components/hooks/usePresence';
 import './PieChart.scss';
 
@@ -108,6 +109,8 @@ export function PieChart({
   if (ready && !known) setKnown(true);
 
   const arcs = known ? arcsOf(slices) : [];
+  // A slice that goes from under the pointer sends no leave: it must not bring its tip along when it comes back.
+  if (hovered !== null && !arcs.some(({ slice }) => slice.key === hovered)) setHovered(null);
   const { phase, rootRef, sweepRef } = useDrawnOnce(ready && arcs.length > 0, still);
 
   const centre = size / 2;

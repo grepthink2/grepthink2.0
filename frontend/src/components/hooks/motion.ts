@@ -68,10 +68,6 @@ export function canAnimate(): boolean {
   return typeof Element.prototype.getAnimations === 'function';
 }
 
-// In a file of its own: this one is in the first download, for the shell's cards, and only charts and lists wait for the
-// screen.
-export { whenOnScreen } from './whenOnScreen';
-
 /** How far outside the window an item still moves, in px: a small scroll during the move shows it. */
 const NEAR = 100;
 

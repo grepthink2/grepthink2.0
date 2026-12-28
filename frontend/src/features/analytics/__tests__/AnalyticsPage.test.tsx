@@ -392,8 +392,14 @@ describe('AnalyticsPage motion', () => {
     renderPage();
     await loaded();
     const before = drawings();
+    const lines = () => Array.from(document.querySelectorAll('.gt-trend__svg path'), (path) => path.getAttribute('d')).join();
+    const was = lines();
+    getAnalyticsDashboard.mockResolvedValue({
+      ...DASHBOARD,
+      trends: { ...DASHBOARD.trends, panels: DASHBOARD.trends.panels.map((panel) => ({ ...panel, current: panel.current.slice(1) })) },
+    });
     await userEvent.click(screen.getByRole('radio', { name: '7d' }));
-    await waitFor(() => expect(getAnalyticsDashboard).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(lines()).not.toBe(was));
     for (const name of ['Conversations as a table', 'Board as a table', 'Trends as a table']) {
       await userEvent.click(screen.getByRole('button', { name }));
       await userEvent.click(screen.getByRole('button', { name }));

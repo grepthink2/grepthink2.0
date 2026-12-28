@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
-import { whenOnScreen } from '@/components/hooks/motion';
+import { whenOnScreen } from '@/components/hooks/whenOnScreen';
 import { PieChart } from '@/components/PieChart/PieChart';
 import { Slider } from '@/components/Slider/Slider';
 import { SwapLabel } from '@/components/SwapLabel/SwapLabel';

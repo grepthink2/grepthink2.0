@@ -1,3 +1,6 @@
+// In a file of its own: motion.ts is in the first download, for the shell's cards, and only charts and lists wait for
+// the screen.
+
 /** Whether any of the element's box is in the window. An element that is not drawn has no box. */
 function inWindow(el: Element): boolean {
   if (el.getClientRects().length === 0) return false;

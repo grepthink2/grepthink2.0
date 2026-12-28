@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type HTMLAttributes, type Ref } from 'react';
-import { canAnimate, motionTokens, play, whenOnScreen } from '@/components/hooks/motion';
+import { canAnimate, motionTokens, play } from '@/components/hooks/motion';
+import { whenOnScreen } from '@/components/hooks/whenOnScreen';
 import './ProgressBar.scss';
 
 export interface ProgressBarProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'role'> {

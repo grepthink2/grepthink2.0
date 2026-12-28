@@ -75,7 +75,8 @@
   &__value { color: var(--gt-text-primary); font-weight: 600; font-variant-numeric: tabular-nums; } }
 
 // The marks of a chart that has not been reached yet (utils/useDrawIn.ts, which uncovers them).
-[data-undrawn] .gt-draw { visibility: hidden; }
+// By opacity, so a screen reader still finds the split bar, whose name is on the marks themselves.
+[data-undrawn] .gt-draw { opacity: 0; }
 
 .gt-line { position: relative; width: 100%;
   &__svg { width: 100%; height: auto; display: block; } // focus: the house ring (index.css `[tabindex]:focus-visible`, 2px accent)
