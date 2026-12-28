@@ -102,8 +102,7 @@ $ta-placeholder: #9a9a9a;
   &::placeholder { color: $ta-placeholder; }
 
   &:focus {
-    outline: none;
-    border-color: var(--gt-accent);
+    @include gt-field-focus;
   }
 }
 

@@ -102,8 +102,7 @@
     }
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-primary);
+      @include gt-field-focus;
     }
   }
 

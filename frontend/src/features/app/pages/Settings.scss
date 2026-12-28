@@ -269,8 +269,7 @@ $settings-close-size: 30px;
     @include gt-transition(border-color);
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-primary-text);
+      @include gt-field-focus;
     }
 
     &--readonly {
@@ -340,7 +339,7 @@ $settings-close-size: 30px;
     @include gt-transition(border-color);
 
     &:focus-within {
-      border-color: var(--gt-primary-text);
+      @include gt-field-focus;
     }
   }
 

@@ -34,10 +34,8 @@
   }
 
   &:focus {
-    outline: none;
-    border-color: var(--gt-primary);
+    @include gt-field-focus;
     background: var(--gt-surface);
-    box-shadow: 0 0 0 3px var(--gt-primary-soft);
   }
 }
 

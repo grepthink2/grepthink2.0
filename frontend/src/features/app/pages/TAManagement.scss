@@ -214,6 +214,8 @@
       font-size: $font-size-sm;
       color: var(--gt-text-primary);
       background: var(--gt-surface);
+
+      &:focus { @include gt-field-focus; }
     }
   }
 

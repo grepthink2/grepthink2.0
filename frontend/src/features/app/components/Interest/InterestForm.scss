@@ -132,8 +132,7 @@
   &::placeholder { color: var(--gt-text-tertiary); }
 
   &:focus {
-    border-color: var(--gt-primary);
-    box-shadow: 0 0 0 3px var(--gt-primary-soft);
+    @include gt-field-focus;
   }
 
   &--with-icon { padding-left: 36px; }
@@ -171,8 +170,7 @@
   &::placeholder { color: var(--gt-text-tertiary); }
 
   &:focus {
-    border-color: var(--gt-primary);
-    box-shadow: 0 0 0 3px var(--gt-primary-soft);
+    @include gt-field-focus;
   }
 
   &:disabled {
@@ -205,7 +203,7 @@
     box-shadow: none;
   }
 
-  &:focus-within { border-color: var(--gt-primary); }
+  &:focus-within { @include gt-field-focus; }
 
   &--disabled {
     background: var(--gt-canvas);
@@ -222,7 +220,7 @@
   color: var(--gt-text-primary);
   outline: none;
 
-  &:focus { box-shadow: none; } // focus opens the list, and the box around the field turns green
+  &:focus { box-shadow: none; } // focus opens the list, and the box around the field shows the focus
   &::placeholder { color: var(--gt-text-tertiary); }
   &:disabled { cursor: not-allowed; color: var(--gt-text-tertiary); }
 }
@@ -379,10 +377,10 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   overflow: visible;
   min-width: 0;
 
-  .if-slot--filled &,
-  &:has(.if-slot__search:focus) {
-    border-color: var(--gt-primary);
-  }
+  .if-slot--filled & { border-color: var(--gt-primary); }
+
+  // The card is the box of both its borderless fields, the project search and the reasoning.
+  &:has(.if-slot__search:focus, .if-slot__reasoning:focus) { @include gt-field-focus; }
 }
 
 .if-slot__picker {
@@ -392,8 +390,8 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   .if-slot__trigger {
     border: none;
     border-radius: 0;
-    box-shadow: none;
     background: transparent;
+    &, &:focus-within { box-shadow: none; }
 
     &--open { border: none; box-shadow: none; }
     &:hover { border: none; }
@@ -467,7 +465,7 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   background: transparent;
   box-shadow: none;
 
-  &:focus { box-shadow: none; }
+  &:focus { box-shadow: none; } // the card shows the focus
 
   &:disabled {
     background: transparent;

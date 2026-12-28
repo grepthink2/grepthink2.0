@@ -71,6 +71,11 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   text field matches `:focus-visible` on a click too, so a field with no border of its own gets a blue
   square around it. Set `box-shadow: none` on the field's `:focus` (`outline: none` does nothing here), and
   show the focus on the box around it with `:focus-within`, as `components/Input/Input.scss` does.
+- **A field shows one focus mark.** Use the kit's fields. A field that a feature still draws itself takes
+  `@include gt-field-focus` on its `:focus` (`gt-field-focus-error` while in error, `gt-underline-focus` when it
+  has only a line under it; `src/styles/_mixins.scss`): the kit's accent border and tight ring. A border colour
+  with no `box-shadow` leaves the global ring outside it, two marks at once, and
+  `scripts/__tests__/fieldFocus.test.mjs` fails. In a scrolling box, leave the ring 2px of room at the edges.
 - **Links from emails open from a fresh sign-in.** `ProtectedRoute` sends a signed-out reader through
   `/login` and back, its query string and hash included (a password login only: a Google sign-in
   lands on Home, since `lib/returnTo.ts` remembers only the consent page). `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and

@@ -3,6 +3,7 @@ import { parse, isValid } from 'date-fns';
 import { X, FileText, Globe } from 'lucide-react';
 import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
 import { DATETIME_FORMAT } from '@/components/DatePickerField/dateFormats';
+import { Input } from '@/components/Input/Input';
 import { useNow } from '@/lib/useNow';
 import './CreateAssignmentModal.scss';
 
@@ -142,16 +143,12 @@ const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
           <div className="create-assignment-modal__field">
             <h3 className="create-assignment-modal__label">Assignment Details</h3>
             <div className="create-assignment-modal__details">
-              <div className="create-assignment-modal__input-group">
-                <label className="create-assignment-modal__sublabel">Assignment Name</label>
-                <input
-                  type="text"
-                  className="create-assignment-modal__input"
-                  placeholder="e.g., Team Status Report 1"
-                  value={assignmentName}
-                  onChange={e => setAssignmentName(e.target.value)}
-                />
-              </div>
+              <Input
+                label="Assignment Name"
+                placeholder="e.g., Team Status Report 1"
+                value={assignmentName}
+                onChange={e => setAssignmentName(e.target.value)}
+              />
 
               <DatePickerField
                 label="Open Date & Time"

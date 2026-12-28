@@ -255,7 +255,7 @@
     color: var(--gt-text-primary);
     cursor: pointer;
 
-    &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
+    &:focus { @include gt-field-focus; }
     &:disabled { color: var(--gt-text-tertiary); cursor: not-allowed; }
   }
 

@@ -117,9 +117,7 @@
     background: var(--gt-surface);
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-primary);
-      box-shadow: 0 0 0 3px var(--gt-primary-soft);
+      @include gt-field-focus;
     }
 
     &:disabled {

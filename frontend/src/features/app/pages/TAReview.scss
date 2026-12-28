@@ -63,6 +63,8 @@
     font-size: $font-size-base;
     color: var(--gt-text-primary);
     background: var(--gt-surface);
+
+    &:focus { @include gt-field-focus; }
   }
 
   // The chosen assignment's deadline and late window, with "Accept late submissions…" beside it.

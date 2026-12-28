@@ -117,7 +117,7 @@
     color: var(--gt-text-primary);
     cursor: pointer;
 
-    &:focus { outline: none; border-color: var(--gt-accent); }
+    &:focus { @include gt-field-focus; }
     &:disabled { opacity: 0.6; cursor: default; }
   }
 }

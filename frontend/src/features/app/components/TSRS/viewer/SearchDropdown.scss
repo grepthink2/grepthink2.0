@@ -70,7 +70,7 @@
     gap: $spacing-xs;
     padding: 8px 10px;
     border-bottom: 1px solid var(--gt-border-subtle);
-    &:focus-within { border-bottom-color: var(--gt-primary); }
+    &:focus-within { @include gt-underline-focus; }
   }
 
   &__search-icon { color: var(--gt-text-tertiary); flex-shrink: 0; }
