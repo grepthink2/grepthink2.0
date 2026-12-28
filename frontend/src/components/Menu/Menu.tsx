@@ -67,6 +67,8 @@ export function Menu({ children, onClose: _onClose, ariaLabel, autoFocus = false
 
 export interface MenuItemProps extends Omit<HTMLAttributes<HTMLButtonElement>, 'onSelect'> {
   icon?: ReactNode;
+  /** A second line under the label, in the secondary text colour. It describes the row and is not part of its name. */
+  description?: string;
   shortcut?: string;
   /**
    * A slot at the row's end for a marker (the profile menu's "New" Badge on "What's new"). Pass it
@@ -92,9 +94,10 @@ export interface MenuItemProps extends Omit<HTMLAttributes<HTMLButtonElement>, '
 
 /** Single row: an action, or with `checked` a checkbox or radio row. */
 export function MenuItem({
-  icon, children, shortcut, trailing, destructive = false, disabled = false, checked, radio = false, onSelect,
-  className = '', ...rest
+  icon, children, description, shortcut, trailing, destructive = false, disabled = false, checked, radio = false, onSelect,
+  className = '', 'aria-describedby': describedByProp, ...rest
 }: MenuItemProps) {
+  const descriptionId = useId();
   const checkable = checked !== undefined;
   const checkableRole = radio ? 'menuitemradio' : 'menuitemcheckbox';
   return (
@@ -106,10 +109,12 @@ export function MenuItem({
         'gt-menu__item',
         destructive ? 'gt-menu__item--destructive' : '',
         checkable && checked ? 'gt-menu__item--checked' : '',
+        description ? 'gt-menu__item--described' : '',
         className,
       ].filter(Boolean).join(' ')}
       disabled={disabled}
       onClick={onSelect}
+      aria-describedby={[describedByProp, description ? descriptionId : ''].filter(Boolean).join(' ') || undefined}
       {...rest}
     >
       {icon ? (
@@ -117,7 +122,13 @@ export function MenuItem({
       ) : (
         checkable && <span className="gt-menu__check">{checked ? <Check size={14} strokeWidth={2.4} aria-hidden="true" /> : null}</span>
       )}
-      <span className="gt-menu__label">{children}</span>
+      {description ? (
+        <span className="gt-menu__text">
+          <span className="gt-menu__label">{children}</span>
+          {/* Hidden, it stays out of the row's name; aria-describedby still reads it. */}
+          <span className="gt-menu__description" id={descriptionId} aria-hidden="true">{description}</span>
+        </span>
+      ) : <span className="gt-menu__label">{children}</span>}
       {trailing && <span className="gt-menu__trailing">{trailing}</span>}
       {shortcut && <span className="gt-menu__shortcut">{shortcut}</span>}
     </button>
