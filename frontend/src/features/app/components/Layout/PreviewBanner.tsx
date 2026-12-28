@@ -1,6 +1,8 @@
-import React, { startTransition, useEffect, useState } from 'react';
+import React, { startTransition, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, X, Lock } from 'lucide-react';
+import { ToastStack } from '@/components/Toast/Toast';
+import { usePresence } from '@/components/hooks/usePresence';
 import { usePreview } from '@/lib/previewContext';
 import './PreviewBanner.scss';
 
@@ -13,24 +15,23 @@ import './PreviewBanner.scss';
 const PreviewBanner: React.FC = () => {
   const { isPreviewing, exitPreview } = usePreview();
   const navigate = useNavigate();
-  const [blockedToast, setBlockedToast] = useState(false);
+  const bannerRef = useRef<HTMLDivElement>(null);
+  const { mounted, leaving } = usePresence(isPreviewing, bannerRef);
+  // The refusal on show, by number: another blocked write puts a new toast in its place.
+  const [refusal, setRefusal] = useState<{ on: boolean; id: number }>({ on: false, id: 0 });
 
   useEffect(() => {
     if (!isPreviewing) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const onBlocked = () => {
-      setBlockedToast(true);
-      clearTimeout(timer);
-      timer = setTimeout(() => setBlockedToast(false), 2600);
-    };
+    const onBlocked = () => setRefusal(({ id }) => ({ on: true, id: id + 1 }));
     window.addEventListener('preview:blocked', onBlocked);
     return () => {
       window.removeEventListener('preview:blocked', onBlocked);
-      clearTimeout(timer);
+      // It speaks of the preview, so it goes with it.
+      setRefusal(({ id }) => ({ on: false, id }));
     };
   }, [isPreviewing]);
 
-  if (!isPreviewing) return null;
+  if (!mounted) return null;
 
   const handleExit = () => {
     // Back to Home, which every role may open, in one transition with the preview's end: the
@@ -44,7 +45,7 @@ const PreviewBanner: React.FC = () => {
 
   return (
     <>
-      <div className="preview-banner" role="status">
+      <div ref={bannerRef} className={`preview-banner${leaving ? ' preview-banner--leaving' : ''}`} role="status">
         <span className="preview-banner__label">
           <Eye size={16} className="preview-banner__eye" />
           Previewing as student
@@ -58,12 +59,10 @@ const PreviewBanner: React.FC = () => {
         </button>
       </div>
 
-      {blockedToast && (
-        <div className="preview-banner__toast" role="alert">
-          <Lock size={14} />
-          Read-only preview — changes are disabled.
-        </div>
-      )}
+      <ToastStack
+        toasts={refusal.on ? [{ id: refusal.id, variant: 'info', message: 'Read-only preview — changes are disabled.' }] : []}
+        onDismiss={() => setRefusal(({ id }) => ({ on: false, id }))}
+      />
     </>
   );
 };

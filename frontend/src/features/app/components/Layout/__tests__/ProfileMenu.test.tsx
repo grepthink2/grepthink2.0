@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { School } from '@/lib/classContext';
+import { stubMotion } from '@/test/motion';
 import { Where } from '@/test/Where';
 import { APP_VERSION } from '@features/releases/version';
 import { SEEN_KEY } from '@features/releases/seenStore';
@@ -321,5 +322,30 @@ describe('ProfileMenu: Log Out', () => {
     expect(screen.getByTestId('where').textContent).toBe('/app/home');
     finish();
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/'));
+  });
+});
+
+describe('ProfileMenu: leaving', () => {
+  it('keeps the rows it had until it has gone, whatever the pick changed', async () => {
+    const motion = stubMotion();
+    try {
+      localStorage.removeItem(SEEN_KEY);
+      const props = { avatarUrl: null, onOpenSettings: vi.fn() };
+      const { rerender } = render(<MemoryRouter><ProfileMenu {...props} /></MemoryRouter>);
+      await userEvent.click(trigger());
+      const before = rows();
+      const list = menu();
+      await userEvent.click(screen.getByRole('menuitem', { name: 'View class as student' }));
+      state.preview.isPreviewing = true;
+      state.ctx.selectedClass = null;
+      rerender(<MemoryRouter><ProfileMenu {...props} /></MemoryRouter>);
+      expect(trigger()).toHaveFocus();
+      expect(list).toBeInTheDocument();
+      expect(rows()).toEqual(before);
+      await motion.finish();
+      expect(list).not.toBeInTheDocument();
+    } finally {
+      motion.restore();
+    }
   });
 });
