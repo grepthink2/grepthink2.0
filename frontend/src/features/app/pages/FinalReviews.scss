@@ -55,7 +55,7 @@
   font-weight: $font-weight-medium;
   color: var(--gt-text-tertiary);
 
-  &--open { color: var(--gt-primary-text); }
+  &__label--open { color: var(--gt-primary-text); }
 }
 
 // ── Shared Zoom room bar ────────────────────────────────────────
@@ -86,6 +86,23 @@
   svg { color: var(--gt-primary-text); }
 }
 
+// The room and its form crossfade in one place. The one that leaves takes no room, so the bar has its new height at once.
+.fr-zoom__swap {
+  flex: 1;
+  min-width: min(240px, 100%);
+
+  .gt-swap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
+  .gt-swap__layer { display: block; }
+  .gt-swap__layer--out { position: absolute; inset: 0 0 auto; }
+}
+
+.fr-zoom__read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
 .fr-zoom__link {
   color: var(--gt-text-link);
   text-decoration: none;
@@ -98,8 +115,6 @@
   display: flex;
   align-items: center;
   gap: $spacing-sm;
-  flex: 1;
-  min-width: 240px;
   flex-wrap: wrap;
 }
 
@@ -124,29 +139,7 @@
 }
 
 // ── Action-failure banner ───────────────────────────────────────
-.fr-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: $spacing-sm;
-  margin-bottom: $spacing-md;
-  padding: $spacing-sm $spacing-md;
-  border: 1px solid var(--gt-error);
-  border-radius: $border-radius-md;
-  background: var(--gt-error-soft);
-  color: var(--gt-error-text);
-  // 13px rounded down to the 12px caption step.
-  font-size: var(--gt-text-caption);
-}
-
-.fr-error__close {
-  display: inline-flex;
-  border: none;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  padding: 2px;
-}
+.fr-error { margin-bottom: $spacing-md; }
 
 // ── Day sections ────────────────────────────────────────────────
 .fr-day {
@@ -167,8 +160,9 @@
   color: var(--gt-text-primary);
 }
 
+.fr-day__join { margin-left: auto; }
+
 .fr-day__zoom {
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   // 6px sits equidistant between the xs/sm steps; rounded up to match the
@@ -234,6 +228,8 @@
   // 3px rounds down to the xs step (nearest of xs/sm).
   gap: var(--gt-space-xs);
   min-width: 0;
+
+  .gt-swap { justify-items: start; }
 }
 
 .fr-row__label {
@@ -392,8 +388,6 @@
   .fr-row__cell--time { order: -1; }
   .fr-row__cell--reviewer { grid-column: 1 / -1; }
   .fr-row__open-btn { grid-column: 1 / -1; justify-content: center; }
-
-  .fr-day__zoom { margin-left: auto; }
 }
 
 @media (max-width: 480px) {

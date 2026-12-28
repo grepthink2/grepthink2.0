@@ -389,20 +389,13 @@
 }
 
 // ── Sticky save bar — the ONLY save surface (no more per-card buttons) ───
-.frd__savebar {
+// Its place is always there, so the page keeps its height as the bar comes and goes.
+.frd__savebar-place {
   position: sticky;
   bottom: $spacing-md;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: $spacing-sm;
-  padding: $spacing-sm $spacing-md;
-  background: var(--gt-surface-raised);
-  border: 1px solid var(--gt-border);
-  border-radius: $border-radius-md;
-  box-shadow: var(--gt-shadow-pop);
   z-index: 5;
-  @include gt-popover-enter;
+  min-height: 48px;
+  pointer-events: none;
 
   // The floating Messages tab (Messages.scss .message-widget--tab) is
   // position: fixed; bottom: 0; right: 24px; 48px tall on >=768px viewports
@@ -415,12 +408,34 @@
   }
 }
 
+.frd__savebar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $spacing-sm;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: $spacing-sm $spacing-md;
+  background: var(--gt-surface-raised);
+  border: 1px solid var(--gt-border);
+  border-radius: $border-radius-md;
+  box-shadow: var(--gt-shadow-pop);
+  pointer-events: auto;
+  @include gt-settle(0, 1);
+
+  &--leaving { @include gt-settle-leave; }
+}
+
+.frd__savebar-actions { gap: $spacing-sm; }
+
 .frd__savebar-msg {
   margin-right: auto;
   // 13px rounded down to the 12px caption step (nearest of caption/body).
   font-size: var(--gt-text-caption);
   font-weight: $font-weight-medium;
   color: var(--gt-text-secondary);
+
+  .gt-swap { justify-items: start; }
 }
 
 .frd__savebar-undo {

@@ -1,18 +1,26 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarCheck, ChevronRight, Clock, Video, X } from 'lucide-react';
+import { CalendarCheck, ChevronRight, Clock, Video } from 'lucide-react';
 import { useClass, useSelectedClassRole } from '@/lib/classContext';
 import { useAuth } from '@/lib/auth';
 import { api, type ApiClassTA, type ApiFinalReviewSchedule, type ApiFinalReviewTeam } from '@/lib/api';
 import { getInitials } from '@features/app/utils/memberUtils';
 import { formatReviewTime as formatTime } from './finalReviewTemplate';
 import { groupByDay } from './finalReviewsGrouping';
+import { Alert } from '@/components/Alert/Alert';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
+import { useStagger } from '@/components/hooks/useStagger';
+import { Fade } from '../components/TAManagement/Fade';
 import '../components/TAManagement/TAManagement.scss';
 import './FinalReviews.scss';
 
 /** Why a TA can't sign up to review a team yet: the backend's refusal, word for word. */
 const NO_SLOT_HINT = "This team hasn't booked a review slot yet.";
+
+/** Both states of the sign-ups, and both buttons that change them: neither changes width with its label. */
+const WINDOW_LABELS = ['Sign-ups open', 'Sign-ups closed'];
+const WINDOW_ACTIONS = ['Close sign-ups', 'Open sign-ups'];
 
 const Avatar: React.FC<{ name: string; email?: string | null }> = ({ name, email }) => (
   <span className="fr-avatar" aria-hidden="true">{getInitials(name || '', email || '')}</span>
@@ -152,6 +160,17 @@ const FinalReviews: React.FC = () => {
 
   const groups = useMemo(() => groupByDay(schedule?.teams ?? []), [schedule]);
 
+  const daysRef = useRef<HTMLDivElement>(null);
+  useStagger(daysRef, !loading && groups.length > 0, { arrivalKey: loaded?.classId });
+
+  /** Names what a TA sees in a Review TA cell. Another name is another state, which crossfades. */
+  const seatState = (team: ApiFinalReviewTeam): string => {
+    if (team.review_ta) return team.review_ta.user_id;
+    if (viewerId && team.home_ta?.user_id === viewerId) return 'meeting-ta';
+    if (!schedule?.review_period_open) return 'closed';
+    return team.final_review_at ? 'open' : 'no-slot';
+  };
+
   /** The Review-TA cell + its action for one row, by viewer role/state. */
   const renderReviewTaCell = (team: ApiFinalReviewTeam) => {
     const reviewer = team.review_ta;
@@ -272,6 +291,7 @@ const FinalReviews: React.FC = () => {
   }
 
   const zoomUrl = schedule.review_zoom_url;
+  const windowState = schedule.review_period_open ? 'open' : 'closed';
 
   return (
     <div className="ta-page final-reviews">
@@ -287,8 +307,12 @@ const FinalReviews: React.FC = () => {
           )}
         </div>
         <div className="ta-page__topbar-actions">
-          <span className={`fr-window ${schedule.review_period_open ? 'fr-window--open' : ''}`}>
-            {schedule.review_period_open ? 'Sign-ups open' : 'Sign-ups closed'}
+          <span className="fr-window">
+            <SwapLabel name={windowState} widest={WINDOW_LABELS}>
+              <span className={`fr-window__label--${windowState}`}>
+                {schedule.review_period_open ? 'Sign-ups open' : 'Sign-ups closed'}
+              </span>
+            </SwapLabel>
           </span>
           {isInstructor && (
             <button
@@ -297,7 +321,9 @@ const FinalReviews: React.FC = () => {
               disabled={busy === 'window'}
               onClick={handleToggleWindow}
             >
-              {schedule.review_period_open ? 'Close sign-ups' : 'Open sign-ups'}
+              <SwapLabel name={windowState} widest={WINDOW_ACTIONS}>
+                {schedule.review_period_open ? 'Close sign-ups' : 'Open sign-ups'}
+              </SwapLabel>
             </button>
           )}
         </div>
@@ -305,51 +331,50 @@ const FinalReviews: React.FC = () => {
 
       <div className="fr-zoom">
         <span className="fr-zoom__label"><Video size={16} /> Shared Zoom room</span>
-        {zoomEditing ? (
-          <span className="fr-zoom__edit">
-            <input
-              type="url"
-              className="fr-zoom__input"
-              placeholder="https://ucsc.zoom.us/j/…"
-              value={zoomDraft}
-              onChange={(e) => setZoomDraft(e.target.value)}
-              autoFocus
-            />
-            <button type="button" className="fr-btn fr-btn--primary" disabled={busy === 'zoom'} onClick={handleSaveZoom}>
-              Save
-            </button>
-            <button type="button" className="fr-btn" onClick={() => setZoomEditing(false)}>
-              Cancel
-            </button>
-          </span>
-        ) : (
-          <>
-            {zoomUrl ? (
-              <a className="fr-zoom__link" href={zoomUrl} target="_blank" rel="noreferrer">{zoomUrl}</a>
+        <div className="fr-zoom__swap">
+          <SwapLabel name={zoomEditing ? 'edit' : 'read'}>
+            {zoomEditing ? (
+              <span className="fr-zoom__edit">
+                <input
+                  type="url"
+                  className="fr-zoom__input"
+                  placeholder="https://ucsc.zoom.us/j/…"
+                  value={zoomDraft}
+                  onChange={(e) => setZoomDraft(e.target.value)}
+                  autoFocus
+                />
+                <button type="button" className="fr-btn fr-btn--primary" disabled={busy === 'zoom'} onClick={handleSaveZoom}>
+                  Save
+                </button>
+                <button type="button" className="fr-btn" onClick={() => setZoomEditing(false)}>
+                  Cancel
+                </button>
+              </span>
             ) : (
-              <span className="fr-row__hint">Not set yet — all reviews use one shared room.</span>
+              <span className="fr-zoom__read">
+                {zoomUrl ? (
+                  <a className="fr-zoom__link" href={zoomUrl} target="_blank" rel="noreferrer">{zoomUrl}</a>
+                ) : (
+                  <span className="fr-row__hint">Not set yet — all reviews use one shared room.</span>
+                )}
+                {isInstructor && (
+                  <button
+                    type="button"
+                    className="fr-btn"
+                    onClick={() => { setZoomDraft(zoomUrl ?? ''); setZoomEditing(true); }}
+                  >
+                    {zoomUrl ? 'Edit' : 'Set Zoom room'}
+                  </button>
+                )}
+              </span>
             )}
-            {isInstructor && (
-              <button
-                type="button"
-                className="fr-btn"
-                onClick={() => { setZoomDraft(zoomUrl ?? ''); setZoomEditing(true); }}
-              >
-                {zoomUrl ? 'Edit' : 'Set Zoom room'}
-              </button>
-            )}
-          </>
-        )}
+          </SwapLabel>
+        </div>
       </div>
 
-      {actionError && (
-        <div className="fr-error" role="alert">
-          <span>{actionError}</span>
-          <button type="button" className="fr-error__close" onClick={() => setActionError(null)} aria-label="Dismiss">
-            <X size={14} />
-          </button>
-        </div>
-      )}
+      <Alert open={actionError !== null} tone="error" className="fr-error" onDismiss={() => setActionError(null)}>
+        {actionError}
+      </Alert>
 
       <div className="ta-page__divider" />
 
@@ -360,63 +385,69 @@ const FinalReviews: React.FC = () => {
           </p>
         </div>
       ) : (
-        groups.map((group) => (
-          <section key={group.key} className="fr-day">
-            <div className="fr-day__head">
-              <span className="fr-day__title">{group.label ?? 'Unscheduled'}</span>
-              <span className="ta-page__count">{group.teams.length}</span>
-              {group.label && zoomUrl && (
-                <a className="fr-day__zoom" href={zoomUrl} target="_blank" rel="noreferrer">
-                  <Video size={14} /> Join Zoom
-                </a>
-              )}
-            </div>
-            <div className="fr-day__list">
-              {group.teams.map((team) => {
-                const when = team.final_review_at ? new Date(team.final_review_at) : null;
-                return (
-                  <div key={team.project_id} className="fr-row">
-                    <div className="fr-row__cell fr-row__cell--time">
-                      <span className="fr-row__label">Time</span>
-                      <span className="fr-row__value">
-                        <Clock size={15} className="fr-row__icon" />
-                        {when ? formatTime(when) : <span className="fr-row__hint">Not scheduled</span>}
-                      </span>
-                    </div>
-                    <div className="fr-row__cell fr-row__cell--team">
-                      <span className="fr-row__label">Team</span>
-                      <span className="fr-row__value fr-row__team">{team.name ?? 'Untitled team'}</span>
-                    </div>
-                    <div className="fr-row__cell">
-                      <span className="fr-row__label">Meeting TA</span>
-                      {team.home_ta ? (
+        <div ref={daysRef}>
+          {groups.map((group) => (
+            <section key={group.key} className="fr-day">
+              <div className="fr-day__head">
+                <span className="fr-day__title">{group.label ?? 'Unscheduled'}</span>
+                <span className="ta-page__count">{group.teams.length}</span>
+                {group.label && (
+                  <Fade open={!!zoomUrl} className="fr-day__join">
+                    <a className="fr-day__zoom" href={zoomUrl ?? undefined} target="_blank" rel="noreferrer">
+                      <Video size={14} /> Join Zoom
+                    </a>
+                  </Fade>
+                )}
+              </div>
+              <div className="fr-day__list">
+                {group.teams.map((team) => {
+                  const when = team.final_review_at ? new Date(team.final_review_at) : null;
+                  return (
+                    <div key={team.project_id} className="fr-row">
+                      <div className="fr-row__cell fr-row__cell--time">
+                        <span className="fr-row__label">Time</span>
                         <span className="fr-row__value">
-                          <Avatar name={team.home_ta.name ?? 'TA'} email={team.home_ta.email} />
-                          {team.home_ta.name ?? 'TA'}
-                          {viewerId && team.home_ta.user_id === viewerId && <span className="fr-row__you"> (you)</span>}
+                          <Clock size={15} className="fr-row__icon" />
+                          {when ? formatTime(when) : <span className="fr-row__hint">Not scheduled</span>}
                         </span>
-                      ) : (
-                        <span className="fr-row__hint">Unassigned</span>
-                      )}
+                      </div>
+                      <div className="fr-row__cell fr-row__cell--team">
+                        <span className="fr-row__label">Team</span>
+                        <span className="fr-row__value fr-row__team">{team.name ?? 'Untitled team'}</span>
+                      </div>
+                      <div className="fr-row__cell">
+                        <span className="fr-row__label">Meeting TA</span>
+                        {team.home_ta ? (
+                          <span className="fr-row__value">
+                            <Avatar name={team.home_ta.name ?? 'TA'} email={team.home_ta.email} />
+                            {team.home_ta.name ?? 'TA'}
+                            {viewerId && team.home_ta.user_id === viewerId && <span className="fr-row__you"> (you)</span>}
+                          </span>
+                        ) : (
+                          <span className="fr-row__hint">Unassigned</span>
+                        )}
+                      </div>
+                      <div className="fr-row__cell fr-row__cell--reviewer">
+                        <span className="fr-row__label">Review TA</span>
+                        {isInstructor
+                          ? renderReviewTaCell(team)
+                          : <SwapLabel name={seatState(team)}>{renderReviewTaCell(team)}</SwapLabel>}
+                      </div>
+                      <button
+                        type="button"
+                        className="fr-row__open-btn"
+                        title="Open scores & review notes"
+                        onClick={() => navigate(`/app/ta-review/final-reviews/${team.project_id}`)}
+                      >
+                        Review <ChevronRight size={15} />
+                      </button>
                     </div>
-                    <div className="fr-row__cell fr-row__cell--reviewer">
-                      <span className="fr-row__label">Review TA</span>
-                      {renderReviewTaCell(team)}
-                    </div>
-                    <button
-                      type="button"
-                      className="fr-row__open-btn"
-                      title="Open scores & review notes"
-                      onClick={() => navigate(`/app/ta-review/final-reviews/${team.project_id}`)}
-                    >
-                      Review <ChevronRight size={15} />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        ))
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
       )}
     </div>
   );
