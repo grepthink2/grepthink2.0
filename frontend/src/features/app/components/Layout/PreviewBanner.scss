@@ -18,7 +18,7 @@
   left: 0;
   right: 0;
   height: var(--preview-banner-h);
-  z-index: var(--gt-z-sidebar); // with the sidebar and header, which begin below it: a dialog's own top must show
+  z-index: var(--gt-z-sidebar); // above the header, level with the sidebar, and under every dialog, whose own top must show
 
   display: flex;
   align-items: center;

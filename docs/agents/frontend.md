@@ -389,7 +389,8 @@ page's lazy chunk.
 
 - **When a page a guide shows changes, look at the Help Center.** A step's picture is a **scene**: a piece of that page
   drawn again from the kit with invented data, not a screenshot. Search `content/guides/` for the file you changed (a
-  scene's `from`), and open those guides as their role: `gtbox browse <role> /app/help-center/<guide id>`.
+  scene's `from`), and open those guides at `/app/help-center/<guide id>`, signed in as
+  their role.
 - **The scene test** (`content/__tests__/content.test.tsx`) fails when a word in a scene's `says` is no longer in its
   `from` file: correct the scene and the step's sentence, not only `says`. It cannot see a control that moved, or a word
   that is still in the file and no longer shown.

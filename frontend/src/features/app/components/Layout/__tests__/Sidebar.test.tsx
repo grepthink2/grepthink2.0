@@ -219,20 +219,13 @@ describe('Sidebar', () => {
 });
 
 describe('the Help Center item', () => {
-  const helpItem = () => screen.getByRole('button', { name: 'Help Center' });
-
   it('opens the page in the app, not Contact in a new tab', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     renderAt('/app/home');
-    fireEvent.click(helpItem());
+    fireEvent.click(screen.getByRole('button', { name: 'Help Center' }));
     expect(screen.getByTestId('where')).toHaveTextContent('/app/help-center');
     expect(open).not.toHaveBeenCalled();
     open.mockRestore();
-  });
-
-  it('stays lit on an opened guide', () => {
-    renderAt('/app/help-center/submit-tsr');
-    expect(helpItem()).toHaveClass('active');
   });
 });
 

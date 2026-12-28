@@ -288,7 +288,7 @@ $full: 10px; // the bar at its thickest, the size its parts are drawn at
     scale(clamp(0, calc(var(--stalk-out) * 2), 1));
 }
 
-// "View class as student" has a banner across the top of the window, over the bar: its height in AppView.scss.
+// "View class as student" has a banner across the top of the window, and the bar begins below it: its height in AppView.scss.
 html:has(.app-view--previewing) .page-scrollbar {
   top: 44px;
 }
