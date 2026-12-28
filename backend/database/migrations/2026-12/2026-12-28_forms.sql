@@ -98,7 +98,7 @@ ALTER TABLE public.forms ADD CONSTRAINT forms_draft_size
 
 CREATE UNIQUE INDEX IF NOT EXISTS forms_one_review_per_class
   ON public.forms (class_id) WHERE use = 'final_review';
--- A class's forms (the list, the cascade from classes); an instructor's earlier forms (the starting points).
+-- A class's forms (the list, the starting points, the cascade from classes), and the cascade from profiles.
 CREATE INDEX IF NOT EXISTS forms_class_idx ON public.forms (class_id);
 CREATE INDEX IF NOT EXISTS forms_created_by_idx ON public.forms (created_by);
 
