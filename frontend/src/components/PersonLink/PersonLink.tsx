@@ -15,14 +15,16 @@ const WINDOW_EDGE = 8;
 
 /**
  * Puts the card under the name, or above it when only there is room, and inside the window. The
- * card is `position: fixed`, so a table cell or a card that clips its contents cannot cut it.
+ * card is `position: fixed`, so a table cell or a card that clips its contents cannot cut it. Returns
+ * the side it took, which is where it settles from.
  */
-function placeCard(name: HTMLElement, card: HTMLElement) {
+function placeCard(name: HTMLElement, card: HTMLElement): 'top' | 'bottom' {
   const box = name.getBoundingClientRect();
   const { offsetWidth: width, offsetHeight: height } = card;
   const under = box.bottom + CARD_GAP;
   const over = box.top - CARD_GAP - height;
-  const top = under + height > window.innerHeight - WINDOW_EDGE && over >= WINDOW_EDGE ? over : under;
+  const above = under + height > window.innerHeight - WINDOW_EDGE && over >= WINDOW_EDGE;
+  const top = above ? over : under;
   const left = Math.max(WINDOW_EDGE, Math.min(box.left, window.innerWidth - width - WINDOW_EDGE));
   // Fixed coordinates start at the window's corner, unless an ancestor (a transform, a container
   // query) moves where they start: measure that, with the opening animation's offset out of the way.
@@ -33,6 +35,7 @@ function placeCard(name: HTMLElement, card: HTMLElement) {
   card.style.animation = '';
   card.style.top = `${top - origin.top}px`;
   card.style.left = `${left - origin.left}px`;
+  return above ? 'top' : 'bottom';
 }
 
 export interface PersonLinkProps extends Omit<LinkProps, 'to' | 'children'> {
@@ -62,6 +65,7 @@ export interface PersonLinkProps extends Omit<LinkProps, 'to' | 'children'> {
  */
 export function PersonLink({ person, to, card, variant = 'plain', children, className = '', onClick, ...rest }: PersonLinkProps) {
   const [open, setOpen] = useState(false);
+  const [side, setSide] = useState<'top' | 'bottom'>('bottom');
   const wrapRef = useRef<HTMLSpanElement>(null);
   const openTimer = useRef<number | undefined>(undefined);
   const closeTimer = useRef<number | undefined>(undefined);
@@ -79,7 +83,7 @@ export function PersonLink({ person, to, card, variant = 'plain', children, clas
     if (!open) return;
     const name = wrapRef.current?.querySelector<HTMLElement>('.gt-person-link');
     const popover = wrapRef.current?.querySelector<HTMLElement>('.gt-person-link__popover');
-    if (name && popover) placeCard(name, popover);
+    if (name && popover) setSide(placeCard(name, popover));
     // Placed once, where the name was: when the page moves under it, it goes.
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
@@ -117,7 +121,7 @@ export function PersonLink({ person, to, card, variant = 'plain', children, clas
   };
   return (
     <span ref={wrapRef} className="gt-person-link-wrap" onPointerEnter={enter} onPointerLeave={leave}>
-      <Popover open={open} onClose={close} size="sm" className="gt-person-link__popover" anchor={link}>
+      <Popover open={open} onClose={close} placement={side} size="sm" className="gt-person-link__popover" anchor={link}>
         <PersonHoverCard person={person} roleLine={card.roleLine} teamLine={card.teamLine} to={target} />
       </Popover>
     </span>

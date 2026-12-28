@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
 import { Popover } from '@/components/Popover/Popover';
 import { DatePickerField, type DatePickerFieldProps } from '../DatePickerField';
 
@@ -461,6 +462,30 @@ describe('DatePickerField', () => {
     });
   });
 
+  it('takes no Esc while it leaves: the next one is the dialog’s around it', async () => {
+    const motion = stubMotion();
+    const behind = vi.fn();
+    document.addEventListener('keydown', behind);
+    try {
+      render(<Field />);
+      await user.click(trigger());
+      const leaving = calendar();
+      await user.keyboard('{Escape}');
+      expect(leaving).toHaveClass('dpf__popover--leaving');
+      expect(leaving).toHaveAttribute('inert');
+      expect(trigger()).toHaveFocus();
+      expect(trigger()).toHaveAttribute('aria-expanded', 'false');
+      expect(behind).not.toHaveBeenCalled();
+      await user.keyboard('{Escape}');
+      expect(behind).toHaveBeenCalledTimes(1);
+      await motion.finish();
+      expect(leaving).not.toBeInTheDocument();
+    } finally {
+      document.removeEventListener('keydown', behind);
+      motion.restore();
+    }
+  });
+
   it('passes ref to the trigger, and id and className to the field', () => {
     const ref = createRef<HTMLButtonElement>();
     const { container } = render(<DatePickerField id="due" label="Due date" value="" onChange={() => {}} className="x" ref={ref} />);
@@ -483,7 +508,7 @@ describe('DatePickerField', () => {
     expect(nav.getPropertyValue('width')).toBe('44px');
     expect(nav.getPropertyValue('height')).toBe('44px');
     const [reduced] = cssRules('.dpf__popover', 'prefers-reduced-motion');
-    expect(reduced.getPropertyValue('animation')).toContain('gt-fade-in');
+    expect(reduced.getPropertyPriority('animation-duration')).toBe('important');
   });
 
   it('drops the month buttons’ transition under reduced motion', () => {

@@ -13,7 +13,7 @@ A one-line label that shows on hover and on keyboard focus, for naming an icon o
 - `side`, default `top`: `bottom`, `left` or `right`.
 - `focusable`, default `true`: the trigger joins the tab order so a keyboard can show the bubble. Pass `false` when the trigger sits inside another control (a card that is itself a button); the bubble then shows while that control has keyboard focus.
 
-The bubble is dark with white text and appears at once. It describes its trigger (`role="tooltip"`), Esc hides it without closing a dialog around it, and pressing the trigger hides it too.
+The bubble is dark with white text and fades in with no wait, and out quicker. It describes its trigger (`role="tooltip"`), Esc hides it without closing a dialog around it, and pressing the trigger hides it too.
 
 ## The consumer supplies
 

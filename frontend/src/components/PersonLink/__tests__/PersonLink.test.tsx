@@ -155,6 +155,9 @@ describe('PersonLink', () => {
       it('goes above the name when there is no room under it', () => {
         const popover = openAt(100, window.innerHeight - 40);
         expect(popover.style.top).toBe(`${window.innerHeight - 40 - 6 - 120}px`);
+        // It settles from the name's side, and the class that says so does not move it.
+        expect(popover).toHaveClass('gt-popover--top');
+        expect(cssRules('.gt-popover.gt-person-link__popover')[0].getPropertyValue('bottom')).toBe('auto');
       });
 
       it('stays under the name when there is no room above either', () => {

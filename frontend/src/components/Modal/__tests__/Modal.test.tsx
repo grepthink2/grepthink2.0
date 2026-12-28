@@ -1,15 +1,12 @@
 import { createRef, useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
 import { Button } from '@/components/Button/Button';
 import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
 import { Modal } from '../Modal';
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 /** The dialog moves focus in a moment after it opens: let that moment pass. */
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
@@ -94,15 +91,39 @@ describe('Modal', () => {
     expect(screen.getByRole('textbox', { name: 'Class code' })).toHaveFocus();
   });
 
-  it('stays mounted with --closing for the exit, then unmounts', () => {
-    vi.useFakeTimers();
-    const { rerender } = render(<Modal open title="Edit project" />);
-    rerender(<Modal open={false} title="Edit project" />);
-    expect(screen.getByRole('dialog').parentElement).toHaveClass('gt-modal-backdrop--closing');
-    act(() => {
-      vi.advanceTimersByTime(150);
+  describe('with animations', () => {
+    let motion: ReturnType<typeof stubMotion>;
+    beforeEach(() => {
+      motion = stubMotion();
     });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    afterEach(() => {
+      motion.restore();
+      vi.restoreAllMocks();
+    });
+
+    it('leaves inert with --closing on its scrim, and goes when its animation ends', async () => {
+      const { rerender } = render(<Modal open title="Edit project" />);
+      const sheet = screen.getByRole('dialog');
+      rerender(<Modal open={false} title="Edit project" />);
+      expect(sheet.parentElement).toHaveClass('gt-modal-backdrop--closing');
+      expect(sheet).toHaveAttribute('inert');
+      await motion.finish();
+      expect(sheet).not.toBeInTheDocument();
+    });
+
+    it('glides to a new height when glideKey changes, and not as its content does', () => {
+      // jsdom lays nothing out: the sheet is as tall as the text it holds.
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        return { height: this.textContent.length * 10 } as DOMRect;
+      });
+      const sheet = (tab: string, text: string) => <Modal open hideClose title="Edit" glideKey={tab}>{text}</Modal>;
+      const { rerender } = render(sheet('details', 'Name'));
+      rerender(sheet('details', 'Name, longer'));
+      expect(motion.played).toEqual([]);
+      rerender(sheet('members', 'Ada, Bo and Cy'));
+      expect(motion.played.map(({ el }) => el)).toEqual([screen.getByRole('dialog')]);
+      expect(motion.played[0].frames[1]).toEqual({ height: '180px' });
+    });
   });
 
   it('takes its name from ariaLabel when it has no title, and alertdialog as its role', () => {
@@ -214,14 +235,14 @@ describe('Modal', () => {
     expect(cssRules('.gt-modal__footer')[0].getPropertyValue('flex-shrink')).toBe('0');
   });
 
-  it('keeps 12px margins on phones and stretches the footer buttons; under reduced motion the exit is instant', () => {
+  it('keeps 12px margins on phones and stretches the footer buttons; under reduced motion it keeps its fades', () => {
     render(<Modal open title="Edit project" />);
     const [scrim] = cssRules('.gt-modal-backdrop', 'max-width: 767px');
     expect(scrim.getPropertyValue('padding')).toBe('12px');
     const [buttons] = cssRules('.gt-modal__footer .gt-button', 'max-width: 767px');
     expect(buttons.getPropertyValue('flex')).toBe('1 1 auto');
     const [closing] = cssRules('.gt-modal-backdrop--closing', 'prefers-reduced-motion');
-    expect(closing.getPropertyValue('opacity')).toBe('0');
+    expect(closing.getPropertyPriority('animation-duration')).toBe('important');
   });
 });
 

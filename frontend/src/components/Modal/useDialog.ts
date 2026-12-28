@@ -1,5 +1,7 @@
-import { useEffect, useEffectEvent, useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { usePresence } from '@/components/hooks/usePresence';
 import { isTopDialog, popDialog, pushDialog } from './dialogStack';
+import { closeScrim, openScrim } from './scrimSwap';
 import { lockBodyScroll } from './scrollLock';
 
 /** What Tab stops on inside a sheet, as the trap counts it. */
@@ -23,25 +25,20 @@ export interface UseDialogOptions {
   closeDisabled?: boolean;
   /** Takes focus on open, ahead of `[data-autofocus]`, the first field and the sheet. */
   initialFocusRef?: RefObject<HTMLElement | null>;
-  /** The sheet: the element with the dialog role, which Tab stays inside. */
+  /** The sheet: the element with the dialog role, which Tab stays inside. Its parent element is the scrim. */
   sheetRef: RefObject<HTMLElement | null>;
-  /** How long the sheet stays mounted for its closing fade. @default 150 */
-  exitMs?: number;
   /** Rendered in place (galleries, harness pages): no stack, trap, scroll lock or focus move. @default false */
   inPlace?: boolean;
 }
 
 export interface UseDialogResult {
-  /** Whether to render the dialog: it is open, or fading out. */
+  /** Whether to render the dialog: it is open, or leaving. */
   mounted: boolean;
-  /** Fading out, for the `--closing` classes. */
+  /** Leaving, for the `--closing` classes. The sheet is inert meanwhile. */
   closing: boolean;
   /** The scrim's `onMouseDown`. */
   onScrimDown: (e: MouseEvent) => void;
 }
-
-const reducedMotion = () =>
-  typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Whether focus can land on an element: outside hidden and inert subtrees, and drawn. The browser's
@@ -138,8 +135,12 @@ function trapTab(e: KeyboardEvent, sheet: HTMLElement) {
  * - The scrim closes the dialog only for a mousedown that starts on the scrim itself: one inside the
  *   sheet, or in a layer portaled out of it, bubbles through the scrim's handler as React events do.
  * - The page behind does not scroll while any dialog is open (scrollLock).
- * - After `open` turns false the sheet stays mounted `exitMs` with `closing` set, for the fade, and
- *   unmounts at once under reduced motion.
+ * - After `open` turns false the sheet stays mounted, inert and with `closing` set, until the browser
+ *   says its leaving animation is over (usePresence). Focus has gone back by then: that happens as
+ *   `open` turns false.
+ * - A dialog that opens in the commit that closes another takes over its scrim: both scrims carry
+ *   `data-swap` before the paint, so the new one is there at once, the old one is clear, and only the
+ *   sheets move (scrimSwap).
  *
  * An Esc or Tab whose default was prevented is left alone; the trap counts stops as the browser does
  * (drawn, in the tab order, a radio group once); a field inside that takes focus as it mounts
@@ -147,25 +148,24 @@ function trapTab(e: KeyboardEvent, sheet: HTMLElement) {
  * dialog closes stays where it went.
  */
 export function useDialog({
-  open, onClose, closeDisabled = false, initialFocusRef, sheetRef, exitMs = 150, inPlace = false,
+  open, onClose, closeDisabled = false, initialFocusRef, sheetRef, inPlace = false,
 }: UseDialogOptions): UseDialogResult {
-  // The exit: `closing` keeps the sheet up for the fade once `open` turns false. And the element
-  // that had focus as the dialog opened, read while rendering the open, before anything inside (a
-  // field with autoFocus) can take focus. Both adjusted while rendering the change rather than in an
-  // effect, so they hold from the commit that opens or closes the dialog.
-  const [closing, setClosing] = useState(false);
+  const { mounted, leaving: closing } = usePresence(open, sheetRef);
+  // The element that had focus as the dialog opened, read while rendering the open, before anything
+  // inside (a field with autoFocus) can take focus.
   const [opener, setOpener] = useState<Element | null>(() => (open ? document.activeElement : null));
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    setClosing(!open && !reducedMotion());
     if (open) setOpener(document.activeElement);
   }
-  useEffect(() => {
-    if (!closing) return undefined;
-    const timer = window.setTimeout(() => setClosing(false), exitMs);
-    return () => window.clearTimeout(timer);
-  }, [closing, exitMs]);
+
+  useLayoutEffect(() => {
+    const scrim = sheetRef.current?.parentElement;
+    if (!open || inPlace || !scrim) return undefined;
+    openScrim(scrim);
+    return () => closeScrim(scrim);
+  }, [open, inPlace, sheetRef]);
 
   // This dialog's place on the stack while it is open.
   const token = useRef<symbol | null>(null);
@@ -236,5 +236,5 @@ export function useDialog({
     if (open && !inPlace && self && isTopDialog(self)) onClose?.();
   };
 
-  return { mounted: open || closing, closing, onScrimDown };
+  return { mounted, closing, onScrimDown };
 }

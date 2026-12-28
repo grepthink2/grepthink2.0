@@ -1,5 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
+import { Menu, MenuItem } from '@/components/Menu/Menu';
 import { Popover } from '../Popover';
 
 describe('Popover', () => {
@@ -49,5 +52,61 @@ describe('Popover', () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.mouseDown(screen.getByText('Elsewhere'));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with animations', () => {
+    let motion: ReturnType<typeof stubMotion>;
+    beforeEach(() => {
+      motion = stubMotion();
+    });
+    afterEach(() => motion.restore());
+
+    it('leaves an inert panel until its animation ends, and takes no Esc or press meanwhile', async () => {
+      const onClose = vi.fn();
+      const behind = vi.fn();
+      document.addEventListener('keydown', behind);
+      const popover = (open: boolean) => <Popover open={open} onClose={onClose} anchor={<button>Open</button>}>Body</Popover>;
+      const { rerender } = render(popover(true));
+      rerender(popover(false));
+      const panel = screen.getByText('Body');
+      expect(panel).toHaveAttribute('inert');
+      expect(panel).toHaveClass('gt-popover--leaving');
+
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      fireEvent.mouseDown(document.body);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(behind).toHaveBeenCalledTimes(1);
+      document.removeEventListener('keydown', behind);
+
+      await motion.finish();
+      expect(screen.queryByText('Body')).toBeNull();
+    });
+
+    it('opened again as it leaves, puts focus in its menu again', () => {
+      const popover = (open: boolean) => (
+        <Popover open={open} anchor={<button>Open</button>}><Menu ariaLabel="Actions" autoFocus><MenuItem>Rename</MenuItem></Menu></Popover>
+      );
+      const { rerender } = render(popover(true));
+      rerender(popover(false));
+      screen.getByRole('button', { name: 'Open' }).focus();
+      rerender(popover(true));
+      expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveFocus();
+    });
+
+    it('opened again as it leaves, stays and is usable', async () => {
+      const { rerender } = render(<Popover open>Body</Popover>);
+      rerender(<Popover open={false}>Body</Popover>);
+      rerender(<Popover open>Body</Popover>);
+      await motion.finish();
+      expect(screen.getByText('Body')).not.toHaveAttribute('inert');
+      expect(screen.getByText('Body')).not.toHaveClass('gt-popover--leaving');
+    });
+  });
+
+  it('still fades both ways under reduced motion', () => {
+    for (const selector of ['.gt-popover--bottom', '.gt-popover--top', '.gt-popover--leaving']) {
+      const [rule] = cssRules(selector, 'prefers-reduced-motion');
+      expect(rule.getPropertyPriority('animation-duration')).toBe('important');
+    }
   });
 });

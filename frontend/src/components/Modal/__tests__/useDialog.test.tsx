@@ -1,8 +1,9 @@
-import { createRef, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { StrictMode, createRef, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { stubMotion } from '@/test/motion';
 import { Popover } from '@/components/Popover/Popover';
 import { Tooltip } from '@/components/Tooltip/Tooltip';
 import { useDialog } from '../useDialog';
@@ -403,7 +404,7 @@ describe('useDialog', () => {
     }
     render(<Two />);
     fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(screen.getByTestId('Delete? scrim')).toHaveAttribute('data-closing', 'true');
+    expect(screen.queryByTestId('Delete? scrim')).not.toBeInTheDocument();
     // Still held: the key repeats.
     fireEvent.keyDown(document.body, { key: 'Escape', repeat: true });
     fireEvent.keyDown(document.body, { key: 'Escape', repeat: true });
@@ -593,44 +594,90 @@ describe('useDialog', () => {
     expect(screen.getByRole('button', { name: 'New row' })).toHaveFocus();
   });
 
-  it('stays mounted while it closes, then unmounts; reopening during the fade keeps it', () => {
-    vi.useFakeTimers();
-    const { rerender } = render(<TestDialog open><input aria-label="Name" /></TestDialog>);
-    rerender(<TestDialog open={false}><input aria-label="Name" /></TestDialog>);
-    expect(screen.getByTestId('Dialog scrim')).toHaveAttribute('data-closing', 'true');
+  describe('with animations', () => {
+    let motion: ReturnType<typeof stubMotion>;
+    beforeEach(() => {
+      motion = stubMotion();
+    });
+    afterEach(() => motion.restore());
+    const scrim = (label = 'Dialog') => screen.getByTestId(`${label} scrim`);
 
-    act(() => {
-      vi.advanceTimersByTime(100);
-    });
-    rerender(<TestDialog open><input aria-label="Name" /></TestDialog>);
-    expect(screen.getByTestId('Dialog scrim')).not.toHaveAttribute('data-closing');
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-
-    rerender(<TestDialog open={false}><input aria-label="Name" /></TestDialog>);
-    act(() => {
-      vi.advanceTimersByTime(149);
-    });
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('unmounts at once under reduced motion', () => {
-    const matchMedia = vi.fn((query: string) => ({ matches: query.includes('reduce') }) as MediaQueryList);
-    vi.stubGlobal('matchMedia', matchMedia);
-    try {
+    it('stays while it leaves, then goes; opened again meanwhile, it stays', async () => {
       const { rerender } = render(<TestDialog open />);
       rerender(<TestDialog open={false} />);
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
-    } finally {
-      vi.unstubAllGlobals();
-    }
+      expect(scrim()).toHaveAttribute('data-closing', 'true');
+      rerender(<TestDialog open />);
+      expect(scrim()).not.toHaveAttribute('data-closing');
+      await motion.finish();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+      rerender(<TestDialog open={false} />);
+      await motion.finish();
+      expect(screen.queryByTestId('Dialog scrim')).not.toBeInTheDocument();
+    });
+
+    it('gives focus back, the page its scroll and the next Esc to what is behind, as it starts to leave', async () => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      render(<Opener onClose={onClose}><input aria-label="Name" /></Opener>);
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      await user.keyboard('{Escape}');
+      expect(scrim()).toHaveAttribute('data-closing', 'true');
+      expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
+      expect(document.body.style.overflow).toBe('');
+      await user.keyboard('{Escape}');
+      fireEvent.mouseDown(scrim());
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes focus in again when it is opened as it leaves', async () => {
+      const user = userEvent.setup();
+      render(<Opener><input aria-label="Name" /></Opener>);
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      await user.keyboard('{Escape}');
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      await settle();
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+    });
+
+    const pair = (a: boolean, b: boolean) => (
+      <>
+        <TestDialog open={a} label="A" />
+        <TestDialog open={b} label="B" />
+      </>
+    );
+
+    it('one dialog replacing another marks both scrims', () => {
+      const { rerender } = render(pair(true, false));
+      expect(scrim('A')).not.toHaveAttribute('data-swap');
+      rerender(pair(false, true));
+      expect(scrim('A')).toHaveAttribute('data-swap');
+      expect(scrim('B')).toHaveAttribute('data-swap');
+    });
+
+    it('a dialog over an open one, or after one that closed before, marks neither', async () => {
+      const { rerender } = render(pair(true, false));
+      rerender(pair(true, true));
+      expect(scrim('A')).not.toHaveAttribute('data-swap');
+      expect(scrim('B')).not.toHaveAttribute('data-swap');
+      rerender(pair(true, false));
+      await settle();
+      rerender(pair(true, true));
+      expect(scrim('B')).not.toHaveAttribute('data-swap');
+    });
+
+    it('a dialog that arrived by a swap still fades its scrim when it closes on its own', () => {
+      const { rerender } = render(pair(true, false));
+      rerender(pair(false, true));
+      rerender(pair(false, false));
+      expect(scrim('B')).toHaveAttribute('data-closing', 'true');
+      expect(scrim('B')).not.toHaveAttribute('data-swap');
+    });
+
+    it('is no swap when React runs a new dialog’s effects twice', () => {
+      render(<StrictMode><TestDialog open /></StrictMode>);
+      expect(scrim()).not.toHaveAttribute('data-swap');
+    });
   });
 
   it('in place, joins no stack and moves no focus, scroll or keys', async () => {

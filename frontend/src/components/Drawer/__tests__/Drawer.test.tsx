@@ -1,14 +1,11 @@
 import { createRef } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
 import { Button } from '@/components/Button/Button';
 import { Drawer } from '../Drawer';
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 /** The dialog moves focus in a moment after it opens: let that moment pass. */
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
@@ -82,19 +79,19 @@ describe('Drawer', () => {
     expect(cssRules('.gt-drawer__body')[0].getPropertyValue('overflow-y')).toBe('auto');
   });
 
-  it('slides out over 0.2s, then unmounts', () => {
-    vi.useFakeTimers();
-    const { rerender } = render(<Drawer open title="Edit" />);
-    rerender(<Drawer open={false} title="Edit" />);
-    expect(screen.getByRole('dialog').parentElement).toHaveClass('gt-drawer-backdrop--closing');
-    act(() => {
-      vi.advanceTimersByTime(199);
-    });
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  it('leaves inert, and goes when its animation ends', async () => {
+    const motion = stubMotion();
+    try {
+      const { rerender } = render(<Drawer open title="Edit" />);
+      const sheet = screen.getByRole('dialog');
+      rerender(<Drawer open={false} title="Edit" />);
+      expect(sheet.parentElement).toHaveClass('gt-drawer-backdrop--closing');
+      expect(sheet).toHaveAttribute('inert');
+      await motion.finish();
+      expect(sheet).not.toBeInTheDocument();
+    } finally {
+      motion.restore();
+    }
   });
 
   it('renders in place with portal={false}', () => {
@@ -114,11 +111,11 @@ describe('Drawer', () => {
     expect(drawer).not.toHaveAttribute('aria-label');
   });
 
-  it('is full width on phones, and only fades under reduced motion', () => {
+  it('is full width on phones, and keeps its fade under reduced motion', () => {
     render(<Drawer open title="Edit" />);
     expect(cssRules('.gt-drawer', 'max-width: 767px')[0].getPropertyValue('width')).toBe('100%');
     expect(cssRules('.gt-drawer__footer .gt-button', 'max-width: 767px')[0].getPropertyValue('flex')).toBe('1 1 auto');
     const [sheet] = cssRules('.gt-drawer', 'prefers-reduced-motion');
-    expect(sheet.getPropertyValue('animation')).toContain('gt-drawer-fade-in');
+    expect(sheet.getPropertyPriority('animation-duration')).toBe('important');
   });
 });
