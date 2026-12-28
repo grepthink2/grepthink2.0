@@ -95,7 +95,7 @@ describe('Spotlight', () => {
     expect(Number(steps)).toBeGreaterThan(66);
   });
 
-  it('fixes the sheet to the window past a phone, on a screen, where motion is allowed', () => {
+  it('fixes the sheet to the window at every width, on a screen, where motion is allowed', () => {
     renderBand();
     const sheet = (property: string) =>
       cssRules('.spotlight__sheet')
@@ -112,9 +112,8 @@ describe('Spotlight', () => {
     const moving = cssRules('.spotlight__sheet::before', 'prefers-reduced-motion: no-preference');
     expect(moving).toHaveLength(1);
     expect(moving[0].getPropertyValue('position')).toBe('fixed');
-    for (const condition of ['screen', 'min-width: 768px']) {
-      expect(cssRules('.spotlight__sheet::before', condition)[0], condition).toBe(moving[0]);
-    }
+    expect(cssRules('.spotlight__sheet::before', 'screen')[0]).toBe(moving[0]);
+    expect(cssRules('.spotlight__sheet::before', 'min-width')).toHaveLength(0);
     expect(cssRules('.spotlight__stage--live::before')).toHaveLength(0);
   });
 
