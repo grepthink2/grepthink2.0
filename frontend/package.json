@@ -28,7 +28,6 @@
     "react-gradient-animation": "^1.0.14",
     "react-markdown": "^10.1.0",
     "react-router-dom": "^7.18.8",
-    "recharts": "^3.11.3",
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {

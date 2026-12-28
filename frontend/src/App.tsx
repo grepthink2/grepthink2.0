@@ -52,7 +52,7 @@ const CreateProject = lazy(() => import('@features/app/pages/CreateProject'));
 // profile, fully isolated component subtree (no other route imports it).
 const Assign = lazy(() => import('@features/app/components/Project/Assign/Assign'));
 const Staffing = lazy(() => import('@features/app/components/Project/Assign/Staffing'));
-// AssignmentDetail pulls in TSRS.tsx (recharts via ContributionsTab),
+// AssignmentDetail pulls in TSRS.tsx (the pie via ContributionsTab),
 // InterestForm, and FeedbackForm depending on assignment type — the
 // heaviest single leaf in the app after FinalReviewDetail.
 const AssignmentDetail = lazy(() => import('@features/app/pages/AssignmentDetail'));

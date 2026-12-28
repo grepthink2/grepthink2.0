@@ -1,6 +1,9 @@
 import React from 'react';
-import { PieChart, Pie, Cell } from 'recharts';
 import { AlertCircle } from 'lucide-react';
+import { whenOnScreen } from '@/components/hooks/motion';
+import { PieChart } from '@/components/PieChart/PieChart';
+import { Slider } from '@/components/Slider/Slider';
+import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import { CHART_COLORS } from './chartColors';
 import type { TeamMember, ContributionMap } from './tsrsTypes';
 import './ContributionsTab.scss';
@@ -11,6 +14,15 @@ interface ContributionsTabProps {
   onContributionChange: (c: ContributionMap) => void;
   onNext: () => void;
   error?: string | null;
+}
+
+/** The teams whose pie has drawn since the page loaded, each its members' ids. */
+const drawnTeams = new Set<string>();
+
+/** Lets a team's pie draw again, for tests. */
+// oxlint-disable-next-line react/only-export-components -- the memory is this step's own, and only a test clears it
+export function forgetDrawnPies() {
+  drawnTeams.clear();
 }
 
 /**
@@ -175,13 +187,26 @@ const ContributionsTab: React.FC<ContributionsTabProps> = ({
 
   const total = Object.values(contributions).reduce((sum, v) => sum + v, 0);
 
-  const pieData = members.map((m) => ({
-    name: m.name,
+  const slices = members.map((m, i) => ({
+    key: m.id,
+    label: m.name,
     value: contributions[m.id] ?? 0,
+    color: CHART_COLORS[i % CHART_COLORS.length],
   }));
+
+  // The step unmounts when another one opens. Opened again, its pie is whole from the first frame.
+  const chartRef = React.useRef<HTMLDivElement>(null);
+  const team = members.map((m) => m.id).join(' ');
+  const [still] = React.useState(() => drawnTeams.has(team));
+  const hasShares = total > 0;
+  React.useEffect(() => {
+    if (!hasShares || !chartRef.current) return undefined;
+    return whenOnScreen(chartRef.current, () => drawnTeams.add(team));
+  }, [team, hasShares]);
 
   // Show remaining % needed as a hint inside the left panel
   const remaining = 100 - total;
+  const note = error ? 'error' : remaining !== 0 ? 'remaining' : 'none';
 
   return (
     <div className="contributions-tab">
@@ -196,58 +221,55 @@ const ContributionsTab: React.FC<ContributionsTabProps> = ({
         <div className="contributions-tab__sliders">
           {members.map((member, i) => {
             const currentVal = contributions[member.id] ?? 0;
-            
+
             return (
               <div className="contributions-tab__member" key={member.id}>
-                <div className="contributions-tab__member-name">
-                  {member.name}
-                  {member.isCurrentUser && (
-                    <span className="contributions-tab__you-label"> (You)</span>
-                  )}
-                </div>
-                <div className="contributions-tab__slider-row">
+                <Slider
+                  className="contributions-tab__slider"
+                  label={member.isCurrentUser
+                    ? <>{member.name} <span className="contributions-tab__you-label">(You)</span></>
+                    : member.name}
+                  value={currentVal}
+                  onChange={(val) => handleSlider(member.id, val)}
+                  unit="%"
+                  color={CHART_COLORS[i % CHART_COLORS.length]}
+                />
+                <div className="contributions-tab__input-group">
                   <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={currentVal}
-                    onChange={(e) => handleSlider(member.id, Number(e.target.value))}
-                    className="contributions-tab__slider"
-                    style={{ '--thumb-color': CHART_COLORS[i % CHART_COLORS.length] } as React.CSSProperties}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={3}
+                    value={getInputValue(member.id)}
+                    onChange={(e) => handleNumberChange(member.id, e.target.value)}
+                    onFocus={() => handleNumberFocus(member.id)}
+                    onBlur={() => handleNumberBlur(member.id)}
+                    className="contributions-tab__number-input"
+                    aria-label={`${member.name} contribution percent`}
                   />
-                  <div className="contributions-tab__input-group">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={3}
-                      value={getInputValue(member.id)}
-                      onChange={(e) => handleNumberChange(member.id, e.target.value)}
-                      onFocus={() => handleNumberFocus(member.id)}
-                      onBlur={() => handleNumberBlur(member.id)}
-                      className="contributions-tab__number-input"
-                      aria-label={`${member.name} contribution percent`}
-                    />
-                    <span className="contributions-tab__percent">%</span>
-                  </div>
+                  <span className="contributions-tab__percent">%</span>
                 </div>
               </div>
             );
           })}
         </div>
 
-        {/* Remaining / error indicator */}
-        {error ? (
-          <div className="contributions-tab__error">
-            <AlertCircle size={14} />
-            <span>{error}</span>
-          </div>
-        ) : remaining !== 0 ? (
-          <div className="contributions-tab__remaining">
-            {remaining > 0
-              ? `${remaining}% remaining to allocate`
-              : `${Math.abs(remaining)}% over — reduce some members`}
-          </div>
-        ) : null}
+        {/* What is left, or the error. The line keeps its room at 100%, so nothing moves under a held slider. */}
+        <div className="contributions-tab__note">
+          <SwapLabel name={note}>
+            {note === 'error' ? (
+              <span className="contributions-tab__error">
+                <AlertCircle size={14} />
+                <span>{error}</span>
+              </span>
+            ) : note === 'remaining' ? (
+              <span className="contributions-tab__remaining">
+                {remaining > 0
+                  ? `${remaining}% remaining to allocate`
+                  : `${Math.abs(remaining)}% over — reduce some members`}
+              </span>
+            ) : '\u00a0'}
+          </SwapLabel>
+        </div>
       </div>
 
       {/* ── Right: Pie Chart ── */}
@@ -259,23 +281,8 @@ const ContributionsTab: React.FC<ContributionsTabProps> = ({
           </p>
         </div>
 
-        <div className="contributions-tab__chart-wrapper">
-          <PieChart width={260} height={260}>
-            {/* The gaps between slices take the theme's surface; Recharts draws them white otherwise. */}
-            <Pie
-              data={pieData}
-              cx={130}
-              cy={130}
-              outerRadius={120}
-              dataKey="value"
-              labelLine={false}
-              stroke="var(--gt-surface)"
-            >
-              {pieData.map((_, idx) => (
-                <Cell key={`cell-${idx}`} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
-              ))}
-            </Pie>
-          </PieChart>
+        <div ref={chartRef} className="contributions-tab__chart-wrapper">
+          <PieChart label="Contribution Breakdown" slices={slices} size={260} still={still} />
         </div>
 
         <div className="contributions-tab__legend">
