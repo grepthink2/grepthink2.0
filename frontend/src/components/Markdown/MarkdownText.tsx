@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import type { Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { inlineMarks } from './inlineMarks';
+import { onlyHttpLinks } from './readInline';
 import './MarkdownText.scss';
 
 interface Props {
@@ -12,8 +13,8 @@ interface Props {
   /** 'compact' (default) is the dense look of scrum cards and comments; 'document' is a full page body (the project description). */
   variant?: 'compact' | 'document';
   /**
-   * 'inline' renders bold, italics, inline code, links and paragraphs only: everything else shows as typed, and a
-   * bare address is not a link. @default 'all'
+   * 'inline' renders bold, italics, inline code, links and paragraphs only: everything else shows as typed. A
+   * bare address is not a link, and a link goes to an http(s) address. @default 'all'
    */
   marks?: 'all' | 'inline';
 }
@@ -73,7 +74,12 @@ export default function MarkdownText({ children, className = '', variant = 'comp
   return (
     <div className={`${root} ${className}`.trim()}>
       {marks === 'inline' ? (
-        <ReactMarkdown allowedElements={INLINE_ELEMENTS} unwrapDisallowed components={COMPONENTS}>
+        <ReactMarkdown
+          remarkPlugins={[onlyHttpLinks(children)]}
+          allowedElements={INLINE_ELEMENTS}
+          unwrapDisallowed
+          components={COMPONENTS}
+        >
           {inlineMarks(children)}
         </ReactMarkdown>
       ) : (

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { hasInlineMark, inlineMarks } from '../inlineMarks';
+import { inlineMarks } from '../inlineMarks';
+import { hasInlineMark } from '../readInline';
 
 describe('inlineMarks', () => {
   it('leaves the four marks and plain text as they are', () => {
@@ -37,10 +38,10 @@ describe('inlineMarks', () => {
 });
 
 describe('hasInlineMark', () => {
-  it.each(['a **b** c', '*b*', '_b_', 'a `b`', '[a](https://x.y)', '[a \\[1\\]](https://x.y)'])('finds the mark in %j', (text) => {
+  it.each(['a **b** c', '**a\nb**', '[a](https://x.y "t")', '[a](<https://x.y>)', '*b*', '_b_', 'a `b`', '[a](https://x.y)', '[a \\[1\\]](https://x.y)'])('finds the mark in %j', (text) => {
     expect(hasInlineMark(text)).toBe(true);
   });
-  it.each(['', 'plain', '3 * 4 * 5', 'a snake_case_name', '* one', 'an ` alone', '[x] done', '****', 'a\n\nb'])('finds none in %j', (text) => {
+  it.each(['', 'plain', '3 * 4 * 5', 'a snake_case_name', '* one', 'an ` alone', '![a](https://x.y)', '```\na\n```', '`a\n\nb`', '[a](example.edu)', '\\*a\\*', '[x] done', '****', 'a\n\nb'])('finds none in %j', (text) => {
     expect(hasInlineMark(text)).toBe(false);
   });
 });

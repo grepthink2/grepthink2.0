@@ -18,9 +18,21 @@ const BACKTICK_FENCE = /^(`{3,})[^`]*$/;
 const ENTITY = /^&(?:#\d{1,7}|#x[\da-f]{1,6}|[a-z][a-z\d]*);/i;
 const PUNCTUATION = /[!-/:-@[-`{-~]/;
 
+/** The escaped text, and where each of its characters (and its end) is in the text as typed. */
+export interface EscapedText {
+  text: string;
+  at: number[];
+}
+
+/** Characters of the escaped text, and where they were typed. */
+interface Piece {
+  out: string;
+  from: number;
+}
+
 interface Bracket {
-  /** Where its `[` is in the pieces written so far. */
-  at: number;
+  /** Its `[` among the pieces. */
+  piece: number;
   image: boolean;
   startsLine: boolean;
 }
@@ -32,18 +44,27 @@ function backticksAt(text: string, at: number): number {
   return end - at;
 }
 
-function escapeParagraph(text: string): string {
-  const out: string[] = [];
+/** Escapes one paragraph, which starts at `offset` in the text as typed. */
+function escapeParagraph(text: string, offset: number): Piece[] {
+  const pieces: Piece[] = [];
   const brackets: Bracket[] = [];
+  const push = (out: string, at: number) => pieces.push({ out, from: offset + at });
   let lineStart = true;
+  /** Where the address of a link would start: after the "](" of its words. */
+  let address = -1;
   let i = 0;
   while (i < text.length) {
     if (lineStart) {
+      // An indent would make the line code, or part of a list: it goes.
+      if (text[i] === ' ' || text[i] === '\t') {
+        i += 1;
+        continue;
+      }
       const end = text.indexOf('\n', i);
       const line = text.slice(i, end === -1 ? undefined : end);
       const fence = BACKTICK_FENCE.exec(line);
       if (fence) {
-        out.push('\\`'.repeat(fence[1].length));
+        for (let k = 0; k < fence[1].length; k += 1) push('\\`', i + k);
         i += fence[1].length;
         lineStart = false;
         continue;
@@ -51,7 +72,8 @@ function escapeParagraph(text: string): string {
       const block = BLOCK_STARTS.map((start) => start.exec(line)).find(Boolean);
       if (block) {
         const before = block[1].length;
-        out.push(line.slice(0, before), '\\', line[before]);
+        for (let k = 0; k < before; k += 1) push(line[k], i + k);
+        push(`\\${line[before]}`, i + before);
         i += before + 1;
         lineStart = false;
         continue;
@@ -68,65 +90,70 @@ function escapeParagraph(text: string): string {
       while (close < text.length && !(text[close] === '`' && backticksAt(text, close) === run)) {
         close += backticksAt(text, close) || 1;
       }
-      const code = text.slice(i, close < text.length ? close + run : i + run);
-      // A line end inside code reads as a space. As a space, it cannot start a block either.
-      out.push(code.replace(/\n/g, ' '));
-      i += code.length;
+      const end = close < text.length ? close + run : i + run;
+      while (i < end) {
+        // A line end inside code reads as a space. As a space, it cannot start a block either.
+        push(text[i] === '\n' ? ' ' : text[i], i);
+        i += 1;
+      }
     } else if (c === '\\') {
       const next = text[i + 1] ?? '';
       if (PUNCTUATION.test(next)) {
-        out.push(c, next);
+        push(c, i);
+        push(next, i + 1);
         i += 2;
       } else {
         // At the end of a line it would be a line break, and not show.
-        out.push(next === '\n' ? '\\\\' : c);
+        push(next === '\n' ? '\\\\' : c, i);
         i += 1;
       }
     } else if (c === '!' && text[i + 1] === '[') {
-      brackets.push({ at: out.length + 1, image: true, startsLine: false });
-      out.push('!', '\\[');
+      brackets.push({ piece: pieces.length + 1, image: true, startsLine: false });
+      push('!', i);
+      push('\\[', i + 1);
       i += 2;
     } else if (c === '[') {
-      brackets.push({ at: out.length, image: false, startsLine });
-      out.push(c);
+      brackets.push({ piece: pieces.length, image: false, startsLine });
+      push(c, i);
       i += 1;
     } else if (c === ']') {
       const open = brackets.pop();
       // "[note]: https://…" gives an address a name, and would not show.
       const names = !!open?.startsLine && text[i + 1] === ':';
-      if (open && names) out[open.at] = '\\[';
-      out.push(names || open?.image ? '\\]' : c);
+      if (open && names) pieces[open.piece].out = '\\[';
+      push(names || open?.image ? '\\]' : c, i);
+      if (open && !open.image && text[i + 1] === '(') address = i + 2;
       i += 1;
     } else {
       // "<" opens HTML and <https://…>, except around the address of a link.
-      const opens = c === '<' && text.slice(i - 2, i) !== '](';
-      out.push(opens || (c === '&' && ENTITY.test(text.slice(i, i + 40))) ? `\\${c}` : c);
+      const opens = c === '<' && i !== address;
+      push(opens || (c === '&' && ENTITY.test(text.slice(i, i + 40))) ? `\\${c}` : c, i);
       i += 1;
     }
   }
-  return out.join('');
+  return pieces;
+}
+
+/** The text with everything but the four marks and paragraphs escaped, and where its characters were typed. */
+export function escapeForInline(markdown: string): EscapedText {
+  const text = markdown.replace(/\r\n?/g, '\n');
+  let out = '';
+  const at: number[] = [];
+  let offset = 0;
+  // The odd parts are the blank lines between the paragraphs.
+  text.split(/(\n(?:[ \t]*\n)+)/).forEach((part, k) => {
+    const pieces = k % 2 ? [{ out: '\n\n', from: offset }] : escapeParagraph(part, offset);
+    for (const piece of pieces) {
+      out += piece.out;
+      for (let n = 0; n < piece.out.length; n += 1) at.push(piece.from);
+    }
+    offset += part.length;
+  });
+  at.push(text.length);
+  return { text: out, at };
 }
 
 /** The text with everything but the four marks and paragraphs escaped. */
 export function inlineMarks(markdown: string): string {
-  return markdown
-    .replace(/\r\n?/g, '\n')
-    // An indent would make a line code, or part of a list.
-    .replace(/^[ \t]+/gm, '')
-    .split(/(\n{2,})/)
-    .map((part) => (part.startsWith('\n\n') ? part : escapeParagraph(part)))
-    .join('');
-}
-
-const MARKS = [
-  /\*[^\s*](?:[^\n]*?[^\s*])?\*/, // bold and italics
-  /(?:^|\W)_[^\s_](?:[^\n]*?[^\s_])?_(?!\w)/,
-  /(?:^|\W)__[^\s_](?:[^\n]*?[^\s_])?__(?!\w)/,
-  /`[^`]+`/,
-  /\[(?:\\.|[^\\\]])+\]\([^)\s]+\)/,
-];
-
-/** Whether the text has one of the four marks, so that it reads differently from how it was typed. */
-export function hasInlineMark(markdown: string): boolean {
-  return MARKS.some((mark) => mark.test(markdown));
+  return escapeForInline(markdown).text;
 }

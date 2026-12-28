@@ -187,10 +187,19 @@ describe('MarkdownText marks="inline"', () => {
     expect(link).toHaveAttribute('rel', 'noreferrer');
   });
 
-  it('drops the link of an unsafe address and keeps its words', () => {
-    const body = inline('[x](javascript:alert(1))');
+  it.each([
+    '[x](javascript:alert(1))', '[x](example.edu)', '[x](/app/home)', '[x](mailto:ana@example.edu)', '[x]()', '[](https://x.y)',
+    '](<https://x.y>', '![a](<https://x.y>)',
+  ])('shows %s as typed: a link goes to an http(s) address, and has words', (text) => {
+    const body = inline(text);
     expect(body.querySelector('a')).toBeNull();
-    expect(body.textContent).toBe('x');
+    expect(body.textContent).toBe(text);
+  });
+
+  it('keeps the marks in the words of a link it shows as typed', () => {
+    const body = inline('[a **b**](example.edu "t")');
+    expect(body.querySelector('strong')).toHaveTextContent('b');
+    expect(body.textContent).toBe('[a b](example.edu "t")');
   });
 
   it('is unchanged without the prop', () => {
