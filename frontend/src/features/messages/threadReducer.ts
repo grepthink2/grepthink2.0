@@ -1,7 +1,30 @@
 import type { ApiMessage } from '@/lib/api';
 
+/** A message of the open thread, with what the page alone knows of it. */
+export interface ThreadMessage extends ApiMessage {
+  /** The temporary id one of my messages was sent under, kept once it has the server's. */
+  clientId?: string;
+  /** It joined an open thread, sent here or by itself: its bubble arrives. Left out for one that was loaded. */
+  arrival?: 'sent' | 'live';
+  /** It could not be sent, and is on its way out of the thread. */
+  failed?: boolean;
+}
+
+/** A message's React key: the same from sending to sent, so its bubble is never built again. */
+export const messageKey = (m: ThreadMessage): string => m.clientId ?? m.id;
+
 /** True for the client-side ids minted by addOptimisticMessage. */
-const isPending = (id: string) => id.startsWith('temp-');
+export const isPending = (m: ThreadMessage): boolean => m.id.startsWith('temp-');
+
+/** The server's row in the bubble that already shows the message. */
+const inPlaceOf = (shown: ThreadMessage, row: ApiMessage): ThreadMessage =>
+  ({ ...row, clientId: messageKey(shown), arrival: shown.arrival });
+
+const replaceAt = (list: ThreadMessage[], at: number, m: ThreadMessage) => list.map((was, i) => (i === at ? m : was));
+
+/** One of my messages still being sent, that `row` may be the server's copy of. */
+const waitingFor = (row: ApiMessage) => (m: ThreadMessage): boolean =>
+  isPending(m) && !m.failed && m.sender_id === row.sender_id && m.body === row.body;
 
 /**
  * Apply a realtime INSERT.
@@ -17,44 +40,59 @@ const isPending = (id: string) => id.startsWith('temp-');
  * converges on the server row.
  */
 export function applyIncoming(
-  prev: ApiMessage[],
+  prev: ThreadMessage[],
   msg: ApiMessage,
   meId?: string,
-): ApiMessage[] {
+): ThreadMessage[] {
   if (prev.some(x => x.id === msg.id)) return prev;
   if (meId && msg.sender_id === meId) {
-    const idx = prev.findIndex(
-      x => isPending(x.id) && x.sender_id === meId && x.body === msg.body,
-    );
-    if (idx !== -1) {
-      const next = [...prev];
-      next[idx] = msg;
-      return next;
-    }
+    const idx = prev.findIndex(waitingFor(msg));
+    if (idx !== -1) return replaceAt(prev, idx, inPlaceOf(prev[idx], msg));
   }
-  return [...prev, msg];
+  return [...prev, { ...msg, arrival: 'live' }];
 }
 
 /** Replace an optimistic temp message with the server row (or append if the
  *  temp was already dropped), never duplicating the server id. */
 export function reconcileOptimistic(
-  prev: ApiMessage[],
+  prev: ThreadMessage[],
   tempId: string,
   real: ApiMessage,
-): ApiMessage[] {
+): ThreadMessage[] {
   if (prev.some(x => x.id === real.id)) {
     return prev.filter(x => x.id !== tempId);
   }
-  const idx = prev.findIndex(x => x.id === tempId);
+  const idx = prev.findIndex(x => messageKey(x) === tempId);
   if (idx === -1) return [...prev, real];
-  const next = [...prev];
-  next[idx] = real;
+  const next = replaceAt(prev, idx, inPlaceOf(prev[idx], real));
+  const other = prev[idx];
+  if (isPending(other)) return next;
+  // Two messages with the same words, answered out of order: this bubble had taken the other one's row, which goes to
+  // the bubble still waiting for it.
+  const waiting = next.findIndex(waitingFor(other));
+  return waiting === -1 ? [...next, { ...other, clientId: undefined }] : replaceAt(next, waiting, inPlaceOf(next[waiting], other));
+}
+
+/**
+ * The latest page, asked for again (the live connection came back), in place of what is shown. A message sent from here
+ * keeps its bubble, and one still being sent stays until its own answer comes.
+ */
+export function applyLatestPage(prev: ThreadMessage[], page: ApiMessage[]): ThreadMessage[] {
+  const shown = new Map(prev.map(m => [m.id, m]));
+  let next = page.map((row): ThreadMessage => {
+    const was = shown.get(row.id);
+    return was?.clientId ? inPlaceOf(was, row) : row;
+  });
+  for (const m of prev.filter(isPending)) {
+    const idx = m.failed ? -1 : next.findIndex(row => !shown.has(row.id) && !row.clientId && waitingFor(row)(m));
+    next = idx === -1 ? [...next, m] : replaceAt(next, idx, inPlaceOf(m, next[idx]));
+  }
   return next;
 }
 
 /** Prepend an older (chronological) page, dropping any overlap with the
  *  current window. */
-export function prependOlder(prev: ApiMessage[], older: ApiMessage[]): ApiMessage[] {
+export function prependOlder(prev: ThreadMessage[], older: ApiMessage[]): ThreadMessage[] {
   const seen = new Set(prev.map(x => x.id));
   return [...older.filter(x => !seen.has(x.id)), ...prev];
 }

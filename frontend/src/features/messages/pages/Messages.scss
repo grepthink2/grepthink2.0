@@ -16,6 +16,10 @@
   justify-content: center;
 }
 
+/* A line or a control that comes and goes (components/Fade.tsx). */
+.messages-fade--in { @include gt-fade; }
+.messages-fade--out { @include gt-fade-leave; }
+
 /* Two-pane layout — fills the route's viewport area below the header. */
 .messages-page {
   display: grid;
@@ -467,6 +471,22 @@
     color: var(--gt-text-tertiary);
     font-size: 0.75rem;
     margin-top: $spacing-xs;
+
+    /* Leaving, it takes no room: the message that ends it stands where it stood from the first frame. */
+    &.messages-fade--out {
+      height: 0;
+      margin-bottom: -($spacing-xs + $spacing-sm);
+    }
+  }
+
+  /* A message that failed to send. The list's gap before it is inside the fold, and goes with it. */
+  &__failed { margin-top: -$spacing-sm; }
+
+  &__failed-row {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-sm;
+    padding-top: $spacing-sm;
   }
 }
 
@@ -502,7 +522,7 @@
   max-width: 72%;
   padding: 8px 12px;
   border-radius: var(--gt-radius-md);
-  animation: gt-rise-in 0.2s ease both;
+  @include gt-transition(opacity); // from sending to sent
 
   &--mine {
     align-self: flex-end;
@@ -516,7 +536,7 @@
     border: 1px solid var(--gt-border);
     color: var(--gt-text-primary);
   }
-  &--pending { opacity: 0.9; animation: none; } // a slight fade: the text stays readable while it sends
+  &--pending { opacity: 0.9; } // a slight fade: the text stays readable while it sends
 
   &__author {
     font-size: var(--gt-text-caption);
