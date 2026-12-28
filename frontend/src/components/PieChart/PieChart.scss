@@ -1,0 +1,32 @@
+// PieChart: the slices, the mask that uncovers them, and the pointer's tip.
+@use '@styles/motion' as *;
+
+.gt-pie { position: relative; max-width: 100%; }
+.gt-pie__svg { display: block; width: 100%; height: auto; }
+.gt-pie__empty { fill: none; stroke: var(--gt-border-subtle); stroke-width: 1; }
+.gt-pie__slice { stroke-width: 1; }
+
+// A stroke as wide as the pie, 100 long (its pathLength), shifted back out of sight. Without motion the shift is 0,
+// so the pie is whole from the first frame.
+.gt-pie__sweep {
+  fill: none;
+  stroke: white; // the mask's "show"
+  stroke-dasharray: 100px 100px;
+  stroke-dashoffset: calc(100px * var(--gt-motion));
+}
+.gt-pie__sweep--drawn {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset calc(var(--gt-dur-slow) * var(--gt-motion)) var(--gt-ease-glide);
+}
+
+.gt-pie__tip {
+  position: absolute; z-index: 1; box-sizing: border-box; width: max-content; max-width: 100%;
+  display: flex; align-items: center; gap: 8px; padding: 7px 12px; pointer-events: none;
+  background: var(--gt-surface-raised); border: 1px solid var(--gt-border); border-radius: var(--gt-radius-sm);
+  box-shadow: var(--gt-shadow-hover); font-family: var(--gt-font-sans); font-size: var(--gt-text-body); color: var(--gt-text-primary);
+  @include gt-fade;
+}
+.gt-pie__tip--leaving { @include gt-fade-leave; }
+.gt-pie__tip-dot { flex-shrink: 0; width: 10px; height: 10px; border-radius: 50%; }
+.gt-pie__tip-label { min-width: 0; font-weight: var(--gt-weight-medium); }
+.gt-pie__tip-value { margin-left: auto; padding-left: 8px; font-weight: var(--gt-weight-semibold); font-variant-numeric: tabular-nums; }
