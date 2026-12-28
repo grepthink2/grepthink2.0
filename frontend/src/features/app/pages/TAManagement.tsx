@@ -1,10 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GraduationCap, Plus, X, UserMinus, Search } from 'lucide-react';
 import { useClass } from '@/lib/classContext';
 import { api } from '@/lib/api';
 import type { ApiClassTA, ApiProject, ApiStudent } from '@/lib/api';
+import { Alert } from '@/components/Alert/Alert';
+import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { Toggle } from '@/components/Toggle/Toggle';
+import { useHeld } from '@/components/hooks/usePresence';
+import { useReorder } from '@/components/hooks/useReorder';
+import { useStagger } from '@/components/hooks/useStagger';
+import { FadeList } from '@features/app/components/TAManagement/Fade';
+import { useAfterDialog } from '@features/app/components/TAManagement/useAfterDialog';
 import './TAManagement.scss';
 
 function studentName(s: ApiStudent): string {
@@ -19,6 +26,9 @@ function lateWindowsCopy(n: number): string {
   return `${n} late windows opened`;
 }
 
+/** What each person's change is waiting for: its own answer, or the load of the lists with this number. */
+type Busy = Record<string, 'saving' | number>;
+
 const TAManagement: React.FC = () => {
   const { selectedClass } = useClass();
   const classId = selectedClass?.id ?? null;
@@ -26,33 +36,41 @@ const TAManagement: React.FC = () => {
   const [projects, setProjects] = useState<ApiProject[]>([]);
   const [tas, setTas] = useState<ApiClassTA[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   // Per-TA selected project in the "assign to project" dropdown.
   const [assignSelections, setAssignSelections] = useState<Record<string, string>>({});
 
-  // Bumped after a successful action so the lists load again (a late-window switch patches its
-  // card in place instead).
-  const [reloadCount, setReloadCount] = useState(0);
-  const loadKey = classId ? `${classId}:${reloadCount}` : null;
-  /** The load that last settled, and its error. */
-  const [loaded, setLoaded] = useState<{ key: string; error: string | null } | null>(null);
-  const loading = loadKey !== null && loaded?.key !== loadKey;
+  // `count` numbers the loads of the lists: a successful action asks for one more (a late-window
+  // switch patches its card in place instead). A person stays busy until the load that shows their
+  // change has landed, so nobody acts on a row that is out of date.
+  const [work, setWork] = useState<{ count: number; busy: Busy }>({ count: 0, busy: {} });
+  const loadCount = work.count;
+  /** The load that last settled. The lists stay on screen while the next one runs. */
+  const [loaded, setLoaded] = useState<{ classId: string; count: number; error: string | null; moved: string | null } | null>(null);
+  const loading = classId !== null && loaded?.classId !== classId;
   const error = loading ? null : (loaded?.error ?? null);
+  /** Whom the last promotion or removal moves to the other list, until a load has shown it. */
+  const movedRef = useRef<string | null>(null);
 
-  // No class selected: drop the previous class's lists.
+  const isBusy = (id: string): boolean => {
+    const waitsFor = work.busy[id];
+    return waitsFor === 'saving' || (waitsFor !== undefined && (loaded?.count ?? 0) < waitsFor);
+  };
+
+  // Another class, or none: drop the last one's lists.
   const [prevClassId, setPrevClassId] = useState(classId);
   if (prevClassId !== classId) {
     setPrevClassId(classId);
-    if (!classId) {
-      setStudents([]);
-      setProjects([]);
-      setTas([]);
-    }
+    setActionError(null);
+    setStudents([]);
+    setProjects([]);
+    setTas([]);
+    // Coming back to the class starts as a first load too.
+    setLoaded(null);
   }
 
   useEffect(() => {
-    if (!classId || !loadKey) return;
+    if (!classId) return;
     let cancelled = false;
     Promise.all([
       api.getClassStudents(classId),
@@ -64,19 +82,23 @@ const TAManagement: React.FC = () => {
         setStudents(studentsRes.students ?? []);
         setProjects(projectsRes.projects ?? []);
         setTas(tasRes.tas ?? []);
-        setLoaded({ key: loadKey, error: null });
+        const moved = movedRef.current;
+        movedRef.current = null;
+        setLoaded({ classId, count: loadCount, error: null, moved });
       })
       .catch((err) => {
         if (cancelled) return;
         setLoaded({
-          key: loadKey,
+          classId,
+          count: loadCount,
           error: err instanceof Error ? err.message : 'Failed to load TA data',
+          moved: null,
         });
       });
     return () => {
       cancelled = true;
     };
-  }, [classId, loadKey]);
+  }, [classId, loadCount]);
 
   const taIds = useMemo(() => new Set(tas.map((t) => t.id)), [tas]);
 
@@ -97,31 +119,75 @@ const TAManagement: React.FC = () => {
       .sort((a, b) => studentName(a).localeCompare(studentName(b)));
   }, [students, taIds, search]);
 
+  const listsRef = useRef<HTMLDivElement>(null);
+  const tasRef = useRef<HTMLUListElement>(null);
+  const studentsRef = useRef<HTMLUListElement>(null);
+  const shownClassId = loaded?.classId;
+  useStagger(tasRef, !loading, { arrivalKey: shownClassId });
+  useStagger(studentsRef, !loading, { arrivalKey: shownClassId });
+  // One root for both lists: a person goes from their row in one to their place in the other.
+  useReorder(listsRef, {
+    order: `${tas.map((ta) => ta.id).join()}|${eligibleStudents.map((s) => s.id).join()}`,
+    moved: loaded?.moved,
+    resetKey: `${shownClassId ?? ''}|${search}`,
+  });
+
+  const startWork = (id: string) => {
+    setWork((now) => ({ ...now, busy: { ...now.busy, [id]: 'saving' } }));
+    setActionError(null);
+  };
+  /** The change has been answered. With `reload`, the lists are read again, and the person waits for them. */
+  const endWork = (id: string, reload: boolean) =>
+    setWork(({ count, busy }) => {
+      if (reload) return { count: count + 1, busy: { ...busy, [id]: count + 1 } };
+      return { count, busy: Object.fromEntries(Object.entries(busy).filter(([other]) => other !== id)) };
+    });
+
   const runAction = async (
     id: string,
     fn: () => Promise<unknown>,
     { reload = true }: { reload?: boolean } = {},
   ) => {
     if (!selectedClass?.id) return;
-    setBusyId(id);
-    setActionError(null);
+    startWork(id);
     try {
       await fn();
-      if (reload) setReloadCount((n) => n + 1);
+      endWork(id, reload);
     } catch (err) {
+      endWork(id, false);
       setActionError(err instanceof Error ? err.message : 'Action failed');
-    } finally {
-      // A slower earlier action must not re-enable a card whose own request is still running.
-      setBusyId((prev) => (prev === id ? null : prev));
     }
   };
 
   const handlePromote = (student: ApiStudent) =>
-    runAction(student.id, () => api.promoteToTA(selectedClass!.id, student.id));
+    runAction(student.id, async () => {
+      await api.promoteToTA(selectedClass!.id, student.id);
+      movedRef.current = student.id;
+    });
 
-  const handleDemote = (ta: ApiClassTA) => {
-    if (!window.confirm(`Remove ${ta.name} as a TA for this class?`)) return;
-    void runAction(ta.id, () => api.demoteTA(selectedClass!.id, ta.id));
+  /** The TA the dialog asks about. */
+  const [removing, setRemoving] = useState<ApiClassTA | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const removed = useHeld(removing);
+  const { sheetRef, after } = useAfterDialog(removing !== null);
+
+  const handleRemove = async () => {
+    if (!removing || !classId) return;
+    const { id } = removing;
+    setRemoveError(null);
+    startWork(id);
+    try {
+      await api.demoteTA(classId, id);
+      // Under the dialog the row would move unseen.
+      after(() => {
+        movedRef.current = id;
+        endWork(id, true);
+      });
+      setRemoving(null);
+    } catch (err) {
+      endWork(id, false);
+      setRemoveError(err instanceof Error ? err.message : 'Could not remove the TA');
+    }
   };
 
   const handleAssign = (ta: ApiClassTA) => {
@@ -176,13 +242,11 @@ const TAManagement: React.FC = () => {
         </p>
       </header>
 
-      {(error || actionError) && (
-        <div className="ta-management__error" role="alert">
-          {error ?? actionError}
-        </div>
-      )}
+      <Alert open={error !== null || actionError !== null} tone="error" className="ta-management__error">
+        {error ?? actionError}
+      </Alert>
 
-      <div className="ta-management__layout">
+      <div className="ta-management__layout" ref={listsRef}>
         {/* Current TAs */}
         <section className="ta-management__panel">
           <div className="ta-management__panel-header">
@@ -210,9 +274,9 @@ const TAManagement: React.FC = () => {
               No TAs yet. Promote a student from the list on the right.
             </p>
           ) : (
-            <ul className="ta-management__list">
+            <ul className="ta-management__list" ref={tasRef}>
               {tas.map((ta) => (
-                <li key={ta.id} className="ta-card">
+                <li key={ta.id} className="ta-card" data-reorder-id={ta.id}>
                   <div className="ta-card__top">
                     <div className="ta-card__identity">
                       <span className="ta-card__name" id={`ta-${ta.id}-name`}>{ta.name}</span>
@@ -221,8 +285,8 @@ const TAManagement: React.FC = () => {
                     <button
                       type="button"
                       className="ta-card__demote"
-                      onClick={() => handleDemote(ta)}
-                      disabled={busyId === ta.id}
+                      onClick={() => { setRemoveError(null); setRemoving(ta); }}
+                      disabled={isBusy(ta.id)}
                     >
                       <UserMinus size={15} /> Remove TA
                     </button>
@@ -234,7 +298,7 @@ const TAManagement: React.FC = () => {
                       aria-labelledby={`ta-${ta.id}-name`}
                       aria-describedby={`ta-${ta.id}-late-count`}
                       checked={ta.can_extend_deadlines}
-                      disabled={busyId === ta.id}
+                      disabled={isBusy(ta.id)}
                       onChange={(e) => handleLateWindowPermission(ta, e.target.checked)}
                     />
                     <span className="ta-card__late-count" id={`ta-${ta.id}-late-count`}>
@@ -243,23 +307,24 @@ const TAManagement: React.FC = () => {
                   </div>
 
                   <div className="ta-card__projects">
-                    {ta.projects.length === 0 ? (
-                      <span className="ta-card__no-projects">No assigned projects</span>
-                    ) : (
-                      ta.projects.map((p) => (
-                        <span key={p.id} className="ta-chip">
+                    <FadeList
+                      items={ta.projects}
+                      itemKey={(p) => p.id}
+                      empty={<span className="ta-card__no-projects">No assigned projects</span>}
+                      renderItem={(p) => (
+                        <span className="ta-chip">
                           {p.name ?? 'Project'}
                           <button
                             type="button"
                             aria-label={`Unassign from ${p.name ?? 'project'}`}
                             onClick={() => handleUnassign(ta, p.id)}
-                            disabled={busyId === ta.id}
+                            disabled={isBusy(ta.id)}
                           >
                             <X size={13} />
                           </button>
                         </span>
-                      ))
-                    )}
+                      )}
+                    />
                   </div>
 
                   <div className="ta-card__assign">
@@ -268,7 +333,7 @@ const TAManagement: React.FC = () => {
                       onChange={(e) =>
                         setAssignSelections((prev) => ({ ...prev, [ta.id]: e.target.value }))
                       }
-                      disabled={busyId === ta.id || projects.length === 0}
+                      disabled={isBusy(ta.id) || projects.length === 0}
                     >
                       <option value="">Assign to project…</option>
                       {projects
@@ -283,7 +348,7 @@ const TAManagement: React.FC = () => {
                       type="button"
                       className="ta-card__assign-btn"
                       onClick={() => handleAssign(ta)}
-                      disabled={busyId === ta.id || !assignSelections[ta.id]}
+                      disabled={isBusy(ta.id) || !assignSelections[ta.id]}
                     >
                       <Plus size={15} /> Assign
                     </button>
@@ -323,9 +388,9 @@ const TAManagement: React.FC = () => {
           ) : eligibleStudents.length === 0 ? (
             <p className="ta-management__hint">No eligible students found.</p>
           ) : (
-            <ul className="ta-management__list">
+            <ul className="ta-management__list" ref={studentsRef}>
               {eligibleStudents.map((s) => (
-                <li key={s.id} className="student-row">
+                <li key={s.id} className="student-row" data-reorder-id={s.id}>
                   <div className="student-row__identity">
                     <span className="student-row__name">{studentName(s)}</span>
                     {s.email && <span className="student-row__email">{s.email}</span>}
@@ -334,7 +399,7 @@ const TAManagement: React.FC = () => {
                     type="button"
                     className="student-row__promote"
                     onClick={() => handlePromote(s)}
-                    disabled={busyId === s.id}
+                    disabled={isBusy(s.id)}
                   >
                     <GraduationCap size={15} /> Make TA
                   </button>
@@ -344,6 +409,19 @@ const TAManagement: React.FC = () => {
           )}
         </section>
       </div>
+
+      <ConfirmDialog
+        open={removing !== null}
+        destructive
+        title={`Remove ${removed?.name ?? ''} as a TA?`}
+        message="Their teams are left without a meeting TA, and their final review sign-ups and office hours in this class are removed."
+        confirmLabel="Remove"
+        busyLabel="Removing…"
+        onConfirm={handleRemove}
+        onCancel={() => setRemoving(null)}
+        error={removeError}
+        ref={sheetRef}
+      />
     </div>
   );
 };
