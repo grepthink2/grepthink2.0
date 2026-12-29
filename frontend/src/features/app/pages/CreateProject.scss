@@ -689,8 +689,13 @@
       margin-bottom: 0.5rem;
     }
 
-    &__mode-toggle {
-      width: 100%;
+    // "Edit template" takes a line of its own when the three do not fit in one.
+    &__mode-toggle-wrapper {
+      flex-wrap: wrap;
+    }
+
+    &__refresh-description {
+      flex-shrink: 0;
     }
 
     &__mode-button {

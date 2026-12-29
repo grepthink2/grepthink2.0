@@ -221,3 +221,17 @@ instructor edits it at `/app/forms/project`.
   `answered_by` and no `team_note_md`. A draft with anything else is malformed.
 - **A class with none published gets GrepThink's start** from the same route, with `version` null. A draft is never
   served. What is served is built from `project_template._FIELDS`: a new block field reaches nobody until it is there.
+- **The start's headings must not change** (`templates._PROJECT_DESCRIPTION`: `Project Overview`, `Problem Statement`,
+  `Project Goals`, `Scope of Work`, `Tech Stack`). Descriptions written before this use existed have them, and Template
+  mode finds an answer by its heading.
+- **The description's shape** (`features/forms/model/describe.ts`): `### <title>` and the introduction for a Section,
+  `#### <question>` and the answer for a question, a blank line between each. A Choice writes its labels, joined by
+  `, `. A Text and an unanswered question write nothing, and nothing answered is an empty description. `describe`
+  writes it; `readBack` reads it, and says with `fits` whether every word has a prompt to go to. When `fits` is false,
+  going to Template mode asks first: never drop typed text without that dialog.
+- **What is typed outlives the template** (`features/app/hooks/`): `useProjectTemplate` reads a class's template once
+  while the page is open, so one published meanwhile changes nothing under the student. `useProjectDescription` holds
+  what was typed: picking another class puts it in the new prompts if it fits, else keeps it whole as Markdown, and a
+  template that did not load leaves Markdown mode with a way to try again.
+- **One component draws the prompts**, `components/describe/DescriptionPrompts`, in Create Project and in the
+  builder's Preview. Create Project loads it lazily.
