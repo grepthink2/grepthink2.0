@@ -126,6 +126,7 @@ def test_the_roles_are_stored_trimmed_once_and_in_the_order_sent(db, write, sent
         (["Sound\tDesigner"], projects.ROLE_LABEL_DETAIL),
         (["Sound" + chr(0) + "Designer"], projects.ROLE_LABEL_DETAIL),
         (["Sound" + chr(0x2028) + "Designer"], projects.ROLE_LABEL_DETAIL),
+        (["Sound" + chr(0x2029) + "Designer"], projects.ROLE_LABEL_DETAIL),
         (["Sound" + chr(0xD800)], projects.ROLE_LABEL_DETAIL),
     ],
     ids=[
@@ -138,6 +139,7 @@ def test_the_roles_are_stored_trimmed_once_and_in_the_order_sent(db, write, sent
         "tab",
         "nul",
         "line-separator",
+        "paragraph-separator",
         "surrogate",
     ],
 )
@@ -172,6 +174,24 @@ def test_anyone_else_is_refused_and_nothing_is_written(client, db, uid, roles):
     assert res.status_code == 403
     assert db.writes() == []
     assert _row(db)["looking_for_roles"] == STORED
+
+
+def test_a_signed_out_caller_is_refused(client, db):
+    res = client.patch(f"/api/projects/{PROJECT}", json={"looking_for_roles": ["security"]})
+    assert res.status_code == 401
+    assert db.writes() == []
+
+
+@pytest.mark.parametrize("uid", [OWNER, PO, ADMIN])
+def test_a_role_on_one_team_changes_nothing_on_another(client, db, uid):
+    res = _patch(client, uid, {"looking_for_roles": ["security"]}, project_id=OTHER_PROJECT)
+    assert res.status_code == 403
+    assert db.writes() == []
+
+
+def test_a_project_that_does_not_exist_is_not_found(client, db):
+    res = _patch(client, PO, {"looking_for_roles": ["security"]}, project_id=OTHER_CLASS)
+    assert (res.status_code, res.json()["detail"]) == (404, "Project not found")
 
 
 def test_an_empty_list_clears_the_roles(client, db):
