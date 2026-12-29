@@ -389,6 +389,16 @@ def test_a_day_saved_before_hours_were_kept_is_left_out_in_hours(make):
     assert [d["day"] for d in read(INSTR, "burnup")["burnup"]["days"]] == ["2026-12-10"]
 
 
+def test_days_saved_after_the_sprint_ended_are_not_its_burnup(make, clock):
+    """The board saves a day whenever it is opened, and its own chart leaves those out too."""
+    late = [*HELD["sprint_burnup_days"], day("sp-2", "2026-12-16", (3, 3), (12, 12))]
+    make(**HELD | {"sprints": [sprint(2, "2026-12-09", "2026-12-15")], "sprint_burnup_days": late})
+    clock(datetime(2026, 12, 20, 20, tzinfo=UTC))
+    found = read(INSTR, "burnup")["burnup"]
+    assert [d["day"] for d in found["days"]] == ["2026-12-09", "2026-12-10"]
+    assert (found["done"], found["total"]) == (4, 10)
+
+
 # --------------------------------------------------------------- attendance ----
 
 

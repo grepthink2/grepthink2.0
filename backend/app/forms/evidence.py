@@ -138,8 +138,9 @@ def _test_report(client, project: dict) -> dict:
 
 
 def _burnup(client, project: dict) -> dict:
-    """The sprint the board opens on, in the unit it opens in: its live values, and the days already saved
-    for it. A day saved before hours were kept holds none (``holds_unit``)."""
+    """The sprint the board opens on, in the unit it opens in: its live values, and the days of it that were
+    saved, as the board's chart takes them. The board goes on saving a day at each view after a sprint has
+    ended: those are not the sprint's. One saved before hours were kept holds none (``holds_unit``)."""
     sprints = (
         client.table("sprints")
         .select(
@@ -166,7 +167,11 @@ def _burnup(client, project: dict) -> dict:
     totals = burnup_totals(stories, done_tasks(stories))
     unit = default_unit(totals, project["progress_unit"] or "points")
     live = totals.values()
-    saved = sorted(sprint["sprint_burnup_days"], key=lambda row: str(row["day"]))
+    first, last = str(sprint["starts_at"]), str(sprint["ends_at"])  # ISO dates, which sort as text
+    saved = sorted(
+        (row for row in sprint["sprint_burnup_days"] if first <= str(row["day"]) <= last),
+        key=lambda row: str(row["day"]),
+    )
     return {
         "state": "data",
         "sprint": {key: sprint[key] for key in ("name", "starts_at", "ends_at")},

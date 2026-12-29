@@ -93,7 +93,8 @@ The thread that builds the editor fills this in.
 - **Evidence must never** write (so not `scrum.controller.get_board`, which saves a snapshot and records a view),
   select a repository's `access_token`, or widen who reads attendance: it is the instructor's and the Meeting TA's,
   and anyone else gets `{"state": "withheld"}` without its being read. The burnup follows the board: its sprint
-  (`select_sprint`) and its unit (`default_unit`, which knows `projects.progress_unit`).
+  (`select_sprint`), its unit (`default_unit`, which knows `projects.progress_unit`) and only the days within the sprint,
+  though the board goes on saving one at each view after it ends.
 - **The guide is built from the published version only**, field by field: a section's title, a question and its note.
   Never add a block to it whole: guidelines, `answered_by` and placeholders are not for students. The switch
   (`team_page_on`) and the title are the form's own and act at once.

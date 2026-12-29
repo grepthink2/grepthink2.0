@@ -1,6 +1,7 @@
-"""What students read before their final review, "How you'll be reviewed": ``GET /api/classes/{class_id}/review-guide``.
+"""What students read before their final review: ``GET /api/classes/{class_id}/review-guide``.
 
-The form is the design's 115B sample."""
+The form is the design's 115B sample.
+"""
 
 from __future__ import annotations
 
