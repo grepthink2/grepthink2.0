@@ -197,6 +197,18 @@
     margin-bottom: 0.75rem;
   }
 
+  &__logo-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  &__logo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
   // Description Section
   &__description-section {
     background: var(--gt-canvas);

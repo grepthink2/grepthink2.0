@@ -5,11 +5,13 @@ import { Alert } from '@/components/Alert/Alert';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
 import ProjectHeader from '../components/CreateProject/ProjectHeader';
 import DescriptionEditor from '../components/CreateProject/DescriptionEditor';
+import LogoSection from '../components/CreateProject/LogoSection';
 import TeamSidePanel from '../components/CreateProject/TeamSidePanel';
 import ProjectFooter from '../components/CreateProject/ProjectFooter';
 import { PRESET_SKILLS } from '../components/CreateProject/constants';
-import { generateTemplateMarkdown, parseTemplateFromMarkdown } from '../utils/projectDescriptionTemplate';
+import { generateTemplateMarkdown, parseTemplateFromMarkdown, publishedDescription } from '../utils/projectDescriptionTemplate';
 import { api } from '@/lib/api';
+import { uploadProjectLogo } from '@/lib/projectLogo';
 import { useClass, useSelectedClassRole, type Class, type ClassRole } from '@/lib/classContext';
 import './CreateProject.scss';
 
@@ -29,6 +31,10 @@ const CreateProject: React.FC = () => {
   const [markdownContent, setMarkdownContent] = useState('');
   const [showClearDescriptionModal, setShowClearDescriptionModal] = useState(false);
   const [showSwitchToTemplateWarningModal, setShowSwitchToTemplateWarningModal] = useState(false);
+  // The picked logo and the address the page shows it at, until the project exists to upload it to.
+  const [logo, setLogo] = useState<{ file: File; url: string } | null>(null);
+  // The project was created but its logo was not saved: the page says so instead of creating another.
+  const [createdWithoutLogo, setCreatedWithoutLogo] = useState<{ id: string; name: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [classError, setClassError] = useState<string | null>(null);
@@ -85,6 +91,11 @@ const CreateProject: React.FC = () => {
       isMounted = false;
     };
   }, [selectedClass, classRole]);
+
+  useEffect(() => {
+    if (!logo) return undefined;
+    return () => URL.revokeObjectURL(logo.url);
+  }, [logo]);
 
   const filteredSkills = PRESET_SKILLS.filter(
     (skill) =>
@@ -178,13 +189,20 @@ const CreateProject: React.FC = () => {
     performSwitchToTemplate();
   };
 
+  // What Live Preview shows is what Create Project saves.
+  const description = publishedDescription(
+    descriptionMode === 'markdown'
+      ? markdownContent
+      : generateTemplateMarkdown(problemStatement, projectGoals, workingOn, techStack),
+  );
+
   const handleCreateProject = async () => {
     setTitleError(null);
     setClassError(null);
     setTeamSizeError(null);
     setApiError(null);
 
-    if (existingProject) {
+    if (existingProject || createdWithoutLogo) {
       return;
     }
 
@@ -206,11 +224,6 @@ const CreateProject: React.FC = () => {
       return;
     }
 
-    const description =
-      descriptionMode === 'markdown'
-        ? markdownContent.trim()
-        : generateTemplateMarkdown(problemStatement, projectGoals, workingOn, techStack).trim();
-
     setSubmitting(true);
     try {
       const project = await api.createProject({
@@ -221,6 +234,15 @@ const CreateProject: React.FC = () => {
         looking_for_roles: selectedRoles.length > 0 ? selectedRoles : undefined,
         skills: skills.length > 0 ? skills : undefined,
       });
+      if (logo) {
+        // The logo is stored under the project's id, so it can only follow the project.
+        try {
+          await api.updateProject(project.id, { image_url: await uploadProjectLogo(project.id, logo.file) });
+        } catch {
+          setCreatedWithoutLogo({ id: project.id, name: project.name });
+          return;
+        }
+      }
       navigate(`/app/projects/${project.id}`, { replace: true });
     } catch (err) {
       setApiError(err instanceof Error ? err.message : 'Failed to create project');
@@ -245,6 +267,15 @@ const CreateProject: React.FC = () => {
           )}
         </Alert>
         <Alert open={apiError !== null} tone="error" className="create-project__banner">{apiError}</Alert>
+        <Alert open={createdWithoutLogo !== null} tone="error" className="create-project__banner">
+          {createdWithoutLogo && (
+            <>
+              <strong>{createdWithoutLogo.name}</strong> was created, but its logo couldn’t be saved.{' '}
+              <Link to={`/app/projects/${createdWithoutLogo.id}`} replace>Go to your project</Link>{' '}
+              and add it with Edit Project/Roles.
+            </>
+          )}
+        </Alert>
 
         <ProjectHeader
           projectTitle={projectTitle}
@@ -259,12 +290,9 @@ const CreateProject: React.FC = () => {
       {isPreview ? (
         <ProjectView
           projectTitle={projectTitle}
+          logoUrl={logo?.url}
           teamSize={teamSize}
-          descriptionMarkdown={
-            descriptionMode === 'markdown'
-              ? markdownContent
-              : generateTemplateMarkdown(problemStatement, projectGoals, workingOn, techStack)
-          }
+          descriptionMarkdown={description}
           skills={skills}
           selectedRoles={selectedRoles}
         />
@@ -302,13 +330,19 @@ const CreateProject: React.FC = () => {
             filteredSkills={filteredSkills}
             selectedRoles={selectedRoles}
             onToggleRole={toggleRole}
-          />
+          >
+            <LogoSection
+              projectTitle={projectTitle}
+              logoUrl={logo?.url ?? null}
+              onLogoChange={(file) => setLogo(file && { file, url: URL.createObjectURL(file) })}
+            />
+          </TeamSidePanel>
         </div>
       )}
 
       <ProjectFooter
         submitting={submitting}
-        isDisabled={submitting || !selectedClass || membershipLoading || !!existingProject}
+        isDisabled={submitting || !selectedClass || membershipLoading || !!existingProject || !!createdWithoutLogo}
         onCreateProject={handleCreateProject}
       />
 
