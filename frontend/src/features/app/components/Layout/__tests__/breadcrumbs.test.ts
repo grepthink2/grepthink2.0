@@ -102,3 +102,14 @@ describe('buildBreadcrumbs — the form builder', () => {
     expect(labels(null)).toEqual(['Modules', 'Assignment', 'Form']);
   });
 });
+
+describe('buildBreadcrumbs — a custom form’s responses', () => {
+  it('sits under Modules, named when the link carried its name', () => {
+    const crumbs = (state: { assignmentName: string } | null) =>
+      buildBreadcrumbs('/app/modules/custom/a1', 'instructor', CLASS, state)?.slice(1);
+    expect(crumbs({ assignmentName: 'Sponsor check-in' })).toEqual([
+      { label: 'Modules', path: '/app/modules' }, { label: 'Sponsor check-in' },
+    ]);
+    expect(crumbs(null)?.map((c) => c.label)).toEqual(['Modules', 'Form responses']);
+  });
+});

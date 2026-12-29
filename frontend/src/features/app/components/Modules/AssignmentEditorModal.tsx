@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { parse, isValid } from 'date-fns';
+import { Link } from 'react-router-dom';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { InlineConfirm } from '@/components/ConfirmDialog/ConfirmDialog';
@@ -14,6 +15,7 @@ import { RadioGroup } from '@/components/RadioGroup/RadioGroup';
 import { pickerTextToIso, toPickerText } from '@/lib/dateUtils';
 import { useNow } from '@/lib/useNow';
 import { useAlive } from '@features/app/hooks/useAlive';
+import { assignmentKind } from '@features/app/assignmentKind';
 import { type Assignment, type AssignmentStatus } from './AssignmentList';
 import './AssignmentEditorModal.scss';
 
@@ -97,6 +99,9 @@ const AssignmentEditorModal: React.FC<AssignmentEditorModalProps> = ({
   const now = useNow(30000);
   const deadlinePassed =
     shown?.status !== 'draft' && Boolean(shown?.dueAt) && new Date(shown!.dueAt!) <= now;
+
+  // A custom assignment has nothing to show students until its form is published.
+  const needsForm = assignmentKind(shown?.assignmentType) === 'custom' && shown?.form?.status !== 'published';
 
   const isDirty =
     name.trim() !== origName.trim() ||
@@ -304,10 +309,19 @@ const AssignmentEditorModal: React.FC<AssignmentEditorModalProps> = ({
           {
             value: 'published',
             label: 'Published',
-            description: 'Assignment is live and students can submit once the open date passes',
+            description: needsForm
+              ? 'Publish the form first'
+              : 'Assignment is live and students can submit once the open date passes',
+            disabled: needsForm,
           },
         ]}
       />
+      {needsForm && shown && (
+        <p className="aem__hint">
+          Its questions are not published yet.{' '}
+          <Link to={`/app/forms/assignment/${shown.id}`} state={{ assignmentName: shown.title }}>Go to the form</Link>
+        </p>
+      )}
 
       <Alert ref={errorRef} open={error !== null} tone="error" className="aem__error">{error}</Alert>
     </Drawer>

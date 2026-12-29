@@ -25,6 +25,15 @@ describe('deadlineHref', () => {
     ['instructor', 'feedback', '/app/modules/feedback/a1'],
     ['instructor', 'interest_form', undefined],
     ['instructor', null, undefined],
+    ['student', null, '/app/assignments/a1'],
+    // A custom assignment opens by lens.
+    ['student', 'custom', '/app/assignments/a1'],
+    ['ta', 'custom', undefined],
+    ['instructor', 'custom', '/app/modules/custom/a1'],
+    // A type this client does not know opens nothing.
+    ['student', 'quiz', undefined],
+    ['ta', 'quiz', undefined],
+    ['instructor', 'quiz', undefined],
   ])('links a %s to a %s deadline at %s', (lens, type, href) => {
     expect(deadlineHref(lens, deadline(type))).toBe(href);
   });

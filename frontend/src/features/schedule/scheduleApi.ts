@@ -4,21 +4,30 @@
  * endpoint sends ids, never paths, so the routes live here with the rest of the web client.
  */
 import type { ApiSchedule, ApiScheduleItem, ApiScheduleLens, ApiSchedulePerson } from '@/lib/api';
+import { assignmentKind } from '@features/app/assignmentKind';
 import type { ScheduleItemData, SchedulePerson, ScheduleReviewer } from './scheduleModel';
 
 /**
  * Where a deadline's title goes: the student's submission, a TA's TSR review, the instructor's view.
  * TA Review lists TSRs only (any other id falls back to the first TSR), so a TA's other deadlines
- * have no link.
+ * have no link. Nor has a type this client does not know, for anyone.
  */
 export function deadlineHref(lens: ApiScheduleLens, item: ApiScheduleItem): string | undefined {
   const id = item.assignment_id;
   if (!id) return undefined;
+  const kind = assignmentKind(item.assignment_type);
+  if (kind === 'unknown') return undefined;
   if (lens === 'student') return `/app/assignments/${id}`;
-  if (lens === 'ta') return item.assignment_type === 'tsr' ? `/app/ta-review/${id}` : undefined;
-  if (item.assignment_type === 'tsr') return `/app/modules/tsr/${id}`;
-  if (item.assignment_type === 'feedback') return `/app/modules/feedback/${id}`;
-  return undefined; // an interest form has no instructor page of its own
+  if (!item.assignment_type) return undefined; // sent without its type: no staff page to name
+  if (lens === 'ta') return kind === 'tsr' ? `/app/ta-review/${id}` : undefined;
+  switch (kind) {
+    case 'tsr':
+    case 'feedback':
+    case 'custom':
+      return `/app/modules/${kind}/${id}`;
+    case 'interest_form':
+      return undefined; // it has no instructor page of its own
+  }
 }
 
 function person(p: ApiSchedulePerson): SchedulePerson {

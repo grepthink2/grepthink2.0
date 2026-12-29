@@ -1,11 +1,12 @@
 /** Modules' first tab: the rows stay on screen while the list is read again, and what changed is what moves. */
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAssignment } from '@/lib/api';
 import { deferred } from '@/test/deferred';
 import { stubMotion } from '@/test/motion';
+import { Where } from '@/test/Where';
 
 const api = vi.hoisted(() => ({
   getAssignments: vi.fn(), getClassTurnInStats: vi.fn(), deleteAssignment: vi.fn(), updateAssignment: vi.fn(),
@@ -15,14 +16,24 @@ vi.mock('@/lib/api', () => ({ api }));
 // The real form needs its date pickers filled in, and has tests of its own.
 vi.mock('../CreateAssignmentModal', () => ({
   default: ({ onCreateAssignment }: { onCreateAssignment: (data: object) => Promise<void> }) => (
-    <button
-      type="button"
-      onClick={() => void onCreateAssignment({
-        name: 'Form 2', openDate: '2026-10-01 00:00', dueDate: '2026-10-12 23:59', template: 'Project Interest Form', status: 'draft',
-      })}
-    >
-      Create it
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => void onCreateAssignment({
+          name: 'Form 2', openDate: '2026-10-01 00:00', dueDate: '2026-10-12 23:59', template: 'Project Interest Form', status: 'draft',
+        })}
+      >
+        Create it
+      </button>
+      <button
+        type="button"
+        onClick={() => void onCreateAssignment({
+          name: 'Check-in', openDate: '2026-10-01 00:00', dueDate: '2026-10-12 23:59', template: 'Custom form', status: 'draft',
+        })}
+      >
+        Create a custom form
+      </button>
+    </>
   ),
 }));
 
@@ -215,5 +226,25 @@ describe('ModulesAssignments', () => {
     render(tab());
     expect(await screen.findByText('Not your class')).toBeInTheDocument();
     expect(skeleton()).not.toBeInTheDocument();
+  });
+});
+
+it('creating a custom form makes a draft and opens its editor', async () => {
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter initialEntries={['/app/modules']}>
+      <Routes>
+        <Route path="/app/modules" element={<ModulesAssignments classId="c1" active onChanged={() => {}} />} />
+        <Route path="*" element={<Where />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  await screen.findByText('Form 1');
+  await user.click(screen.getByRole('button', { name: 'Add Assignment' }));
+  api.createAssignment.mockResolvedValue({ id: 'cf' });
+  await user.click(await screen.findByRole('button', { name: 'Create a custom form' }));
+  expect(await screen.findByTestId('where')).toHaveTextContent('/app/forms/assignment/cf');
+  expect(api.createAssignment).toHaveBeenCalledWith({
+    class_id: 'c1', title: 'Check-in', open_date: '2026-10-01', close_date: '2026-10-12', status: 'draft', assignment_type: 'custom',
   });
 });

@@ -114,6 +114,18 @@ $bar-orange: #e6a817;
   color: var(--gt-text-primary);
 }
 
+// The kind of a row that names it, under its title.
+.assignment-list__kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  font-weight: $font-weight-normal;
+  color: var(--gt-text-tertiary);
+}
+
 .assignment-list__title-link {
   background: none;
   border: none;
@@ -359,6 +371,8 @@ $bar-orange: #e6a817;
   font-weight: $font-weight-medium;
   cursor: pointer;
   border-radius: $border-radius-sm;
+  text-decoration: none;
+  white-space: nowrap;
   @include gt-transition(background-color);
 
   &:hover {

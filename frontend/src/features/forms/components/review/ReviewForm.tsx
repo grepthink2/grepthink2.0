@@ -1,6 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert } from '@components/Alert/Alert';
-import { Button } from '@components/Button/Button';
 import { Card } from '@components/Card/Card';
 import { EmptyState } from '@components/EmptyState/EmptyState';
 import { SegmentedControl } from '@components/SegmentedControl/SegmentedControl';
@@ -13,6 +10,7 @@ import type { EvidenceLink } from '../read/EvidenceCard';
 import { FormPaper } from '../read/FormPaper';
 import { paperOf } from '../read/paper';
 import { EarlierAnswers } from './EarlierAnswers';
+import { StaleAlert } from './StaleAlert';
 import './review.scss';
 
 export interface ReviewFormProps {
@@ -42,53 +40,6 @@ function linksFor(projectId: string, evidence: EvidenceMap): Partial<Record<Evid
   return links;
 }
 
-/** The form or the team changed under the page: the way on, then what the new form has no place for. */
-function StaleAlert({ state, disabled, onReloaded }: { state: ReviewFormState; disabled: boolean; onReloaded?: () => void }) {
-  const { stale, reload, dismissDropped } = state;
-  const [trying, setTrying] = useState<'busy' | 'failed' | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-  const needsReload = stale?.needsReload ?? false;
-  // The save was pressed at the foot of the page, and this is at the head of the form.
-  useEffect(() => {
-    if (needsReload) ref.current?.scrollIntoView?.({ block: 'center' });
-  }, [needsReload]);
-
-  const again = async () => {
-    setTrying('busy');
-    try {
-      await reload();
-      setTrying(null);
-      onReloaded?.();
-    } catch {
-      setTrying('failed');
-    }
-  };
-  return (
-    <div ref={ref} className="fb-review__stale">
-      <Alert
-        open={needsReload}
-        tone="warning"
-        title="The form or the team has changed since you opened this page"
-        actions={<Button size="sm" variant="outline" loading={trying === 'busy'} disabled={disabled} onClick={() => void again()}>Reload the form</Button>}
-      >
-        Your answers are not saved yet. Reload the form to go on: what you typed stays wherever the question is still asked the same way.
-        {trying === 'failed' ? ' It could not be reloaded. Try again.' : null}
-      </Alert>
-      <Alert
-        open={Boolean(stale?.dropped.length)}
-        tone="warning"
-        title="Not everything you typed fits the new form"
-        onDismiss={dismissDropped}
-      >
-        These were not saved. Copy what you want to keep.
-        <dl className="fb-earlier">
-          {stale?.dropped.map((d, i) => <div key={`${i}-${d.name}`}><dt>{d.name}</dt><dd>{d.words}</dd></div>)}
-        </dl>
-      </Alert>
-    </div>
-  );
-}
-
 /** The class's review form on a team's review page: what the viewer answers, and what everyone else did. */
 export default function ReviewForm({ state, teamName, projectId, disabled = false, onReloaded }: ReviewFormProps) {
   const { form, viewerRole, as, setAs, values, others, people, missing, setValue } = state;
@@ -113,7 +64,7 @@ export default function ReviewForm({ state, teamName, projectId, disabled = fals
           </div>
         ) : null}
       </header>
-      <StaleAlert state={state} disabled={disabled} onReloaded={onReloaded} />
+      <StaleAlert {...state} disabled={disabled} onReloaded={onReloaded} />
       {nothing ? (
         <Card><EmptyState variant="card" title="Nobody has answered yet" description="Nothing in this form is yours to answer. What others answer shows here once it is saved." /></Card>
       ) : (

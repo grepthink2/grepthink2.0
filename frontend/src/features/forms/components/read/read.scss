@@ -23,6 +23,8 @@
 .fb-saved dt { font-size: 12px; line-height: 18px; color: var(--gt-text-tertiary); }
 .fb-saved dd { margin: 0; font-size: 13px; line-height: 20px; color: var(--gt-text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
 
+.fb-read { margin: 0; font-size: 13px; line-height: 20px; color: var(--gt-text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* ── Asked of each member, side by side ── */
 .fb-table { min-width: 0; }
 /* the hidden labels are positioned: without a frame in the scroller they widen the page on a phone */

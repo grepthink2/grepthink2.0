@@ -95,6 +95,14 @@ export function buildBreadcrumbs(
     ];
   }
 
+  if (pathname.startsWith('/app/modules/custom/')) {
+    return [
+      classSegment,
+      { label: 'Modules', path: '/app/modules' },
+      { label: state?.assignmentName ?? 'Form responses' },
+    ];
+  }
+
   // ── Pages for the class's staff and students alike ───────────────────────
   if (pathname === '/app/ta-meetings') return [classSegment, { label: 'TA Meetings' }];
   if (pathname === '/app/review-guide') return [classSegment, { label: 'How you’ll be reviewed' }];

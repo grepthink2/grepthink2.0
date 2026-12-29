@@ -240,3 +240,80 @@ describe('Assignments with no team', () => {
     await expectNoPicture();
   });
 });
+
+describe('Assignments, custom forms', () => {
+  const FORM: ApiAssignment = { ...OPENING, id: 'a-form', Title: 'Check-in', assignment_type: 'custom', form_filled_in_by: 'each_student' };
+  const TEAM_FORM: ApiAssignment = { ...FORM, id: 'a-team', Title: 'Team form', form_filled_in_by: 'team' };
+  const TEAMS = [{ id: 'p1', name: 'Team Kestrel' }, { id: 'p2', name: 'Team Osprey' }];
+  const rows = () => screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
+  const serve = (assignments: ApiAssignment[], projects = TEAMS) => {
+    api.getAssignments.mockResolvedValue({ assignments });
+    api.getProjects.mockResolvedValue({ projects });
+  };
+  const seen = async (name: string) => expect((await screen.findAllByText(name)).length).toBeGreaterThan(0);
+
+  it('a student on two teams has a row per team, one submitted and one not, each opening its own', async () => {
+    serve([FORM]);
+    api.getMySubmissions.mockResolvedValue({ tsrs: [], feedback_assignment_ids: [], custom: [{ assignment_id: 'a-form', project_id: 'p1' }] });
+    renderAssignments();
+    await seen('Check-in');
+    await waitFor(() => expect(rows().map(([, , team, status, action]) => [team, status, action])).toEqual([
+      ['Team Kestrel', 'Submitted', 'Edit'], ['Team Osprey', 'Not started', 'Start'],
+    ]));
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(JSON.parse((await screen.findByTestId('location-state')).textContent ?? 'null')).toMatchObject({ projectId: 'p2', projectName: 'Team Osprey' });
+  });
+
+  it('a student on no team: a row for an each-student form, a blocked row for a team form', async () => {
+    serve([FORM, TEAM_FORM], []);
+    renderAssignments();
+    await seen('Check-in');
+    await waitFor(() => expect(within(rowOf('Check-in')).getByRole('button', { name: 'Start' })).toBeEnabled());
+    expect(within(rowOf('Team form')).getByRole('button', { name: 'Join a team to fill this in' })).toBeDisabled();
+    // The picture beside the list is of a TSR.
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  });
+
+  it('a submission with no team is the row of a student on none', async () => {
+    serve([FORM], []);
+    api.getMySubmissions.mockResolvedValue({ tsrs: [], feedback_assignment_ids: [], custom: [{ assignment_id: 'a-form', project_id: null }] });
+    renderAssignments();
+    await seen('Check-in');
+    expect(within(rowOf('Check-in')).getByText('Submitted')).toBeInTheDocument();
+  });
+
+  it('a missing custom key in my-submissions means nothing submitted', async () => {
+    serve([FORM]);
+    renderAssignments();
+    await seen('Check-in');
+    expect(screen.getAllByText('Not started')).toHaveLength(2);
+  });
+
+  it('a TA has one row to read, never submitted or late, whatever the time', async () => {
+    viewer.role = 'ta';
+    serve([{ ...FORM, open_date: LATE.open_date, close_date: LATE.close_date, due_at: LATE.due_at, accept_until: LATE.accept_until }, { ...TEAM_FORM, open_date: '2026-11-05' }]);
+    renderAssignments();
+    await seen('Check-in');
+    expect(rows().map(([, , team, status, action]) => [team, status, action])).toEqual([['—', '—', 'Read'], ['—', '—', 'Read']]);
+    expect(screen.queryByText(/Late submissions/)).not.toBeInTheDocument();
+    fireEvent.click(within(rowOf('Team form')).getByRole('button', { name: 'Read' }));
+    expect(await screen.findByTestId('location-state')).toBeInTheDocument();
+  });
+
+  it('"View class as student" opens a team form that nobody is on', async () => {
+    viewer.isPreviewing = true;
+    serve([TEAM_FORM], []);
+    renderAssignments();
+    await seen('Team form');
+    await waitFor(() => expect(within(rowOf('Team form')).getByRole('button', { name: 'Start' })).toBeEnabled());
+    expect(screen.getByText('Preview Mode')).toBeInTheDocument();
+  });
+
+  it('a type this client does not know has one row that opens nothing', async () => {
+    serve([{ ...FORM, Title: 'Quiz 1', assignment_type: 'quiz' as never }]);
+    renderAssignments();
+    await seen('Quiz 1');
+    expect(rows()).toEqual([['Quiz 1', formatDeadline(FORM), '—', '—', '']]);
+    expect(within(rowOf('Quiz 1')).queryByRole('button')).not.toBeInTheDocument();
+  });
+});

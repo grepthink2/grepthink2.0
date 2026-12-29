@@ -11,14 +11,20 @@ import { useNow } from '@/lib/useNow';
 import { useAlive } from '@features/app/hooks/useAlive';
 import './CreateAssignmentModal.scss';
 
-type AssignmentTemplate = 'Team Status Report' | 'Project Interest Form' | 'Post Feedback';
+export type AssignmentTemplate = 'Team Status Report' | 'Project Interest Form' | 'Post Feedback' | 'Custom form';
 export type CreateAssignmentStatus = 'draft' | 'published';
 
 const ASSIGNMENT_TEMPLATES: AssignmentTemplate[] = [
   'Team Status Report',
   'Project Interest Form',
   'Post Feedback',
+  'Custom form',
 ];
+
+/** What a template is, where its name does not say it. */
+const TEMPLATE_ABOUT: Partial<Record<AssignmentTemplate, string>> = {
+  'Custom form': 'Your own questions, built from blocks.',
+};
 
 interface CreateAssignmentModalProps {
   isOpen: boolean;
@@ -79,7 +85,8 @@ const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
         openDate,
         dueDate,
         template: selectedTemplate,
-        status,
+        // It has no questions yet, so there is nothing to publish.
+        status: custom ? 'draft' : status,
       });
       setCreated(true);
       if (alive.current) onClose();
@@ -90,6 +97,7 @@ const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
     }
   };
 
+  const custom = selectedTemplate === 'Custom form';
   const openDateObj = openDate ? parse(openDate, DATETIME_FORMAT, now) : undefined;
 
   return (
@@ -124,10 +132,14 @@ const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
               <button
                 key={template}
                 type="button"
+                aria-pressed={selectedTemplate === template}
                 className={`create-assignment-modal__template-button${selectedTemplate === template ? ' active' : ''}`}
                 onClick={() => setSelectedTemplate(template)}
               >
                 {template}
+                {TEMPLATE_ABOUT[template] && (
+                  <span className="create-assignment-modal__template-about">{TEMPLATE_ABOUT[template]}</span>
+                )}
               </button>
             ))}
           </div>
@@ -161,16 +173,20 @@ const CreateAssignmentModal: React.FC<CreateAssignmentModalProps> = ({
           </div>
         </div>
 
-        <RadioGroup
-          legend="Status"
-          variant="card"
-          value={status}
-          onChange={(value) => setStatus(value as CreateAssignmentStatus)}
-          options={[
-            { value: 'draft', label: 'Draft', description: 'Saved but not visible to students' },
-            { value: 'published', label: 'Published', description: 'Live for students once the open date passes' },
-          ]}
-        />
+        {custom ? (
+          <p className="create-assignment-modal__draft">It starts as a draft. You publish it from its form.</p>
+        ) : (
+          <RadioGroup
+            legend="Status"
+            variant="card"
+            value={status}
+            onChange={(value) => setStatus(value as CreateAssignmentStatus)}
+            options={[
+              { value: 'draft', label: 'Draft', description: 'Saved but not visible to students' },
+              { value: 'published', label: 'Published', description: 'Live for students once the open date passes' },
+            ]}
+          />
+        )}
       </div>
     </Modal>
   );

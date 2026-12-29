@@ -189,5 +189,16 @@ rules live in `app/assignments/controller.py`; reading, submitting and the instr
 - **Counts** (`custom_form_counts`) are of the class's `student` enrollments, or its teams with a student on them, as
   they are now. A student with two teams counts once there, and is in `not_submitted` once per team. One
   who submitted and then changed team still counts as submitted, and their new place is in `not_submitted`.
+- **In the web client**, `features/app/assignmentKind.ts` decides what an assignment is. A row with no type is a TSR; a
+  type this client does not know is `unknown`, which draws as a title and a due date and opens nothing. Never let
+  either fall through to TSR code: switch on the kind, or ask for `'tsr'` by name.
+- **The pages.** Creating one makes the draft and opens its editor (`/app/forms/assignment/:id`). A student fills it in at
+  `/app/assignments/:id` (`components/fill/CustomFormFill`, a lazy chunk), where a TA reads it. The instructor reads
+  the submissions at `/app/modules/custom/:id` (`pages/CustomResponsesPage`), and is sent there from the student's address.
+- **A row in the student's list is a place:** one per team, or one with no team. It is submitted when `my-submissions`'
+  `custom` has its assignment and team, and it opens the form on that team (`projectId` in the link's state). With
+  no state the form opens on the first place not yet submitted. A TA has one row, to read.
+- **Typed answers are kept until submitted** (there is no draft on the server). Leaving or changing team asks first; a
+  new version, people who changed, or (one per team) a teammate's submit since the page was read, asks for a reload, which keeps what `refit` says still fits and shows the rest to copy.
 - **No reminder email.** `custom` stays out of `REMINDED_TYPES` (`app/outbox/reminders.py`): the last branch there
   means "interest form", and would tell a student to rank projects.

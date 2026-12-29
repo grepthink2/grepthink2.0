@@ -1,0 +1,31 @@
+@use '@styles/index.scss' as *;
+
+// The instructor's read of a custom assignment. A submission's paper is in ../components/read/read.scss.
+
+.fb-responses {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+  font-family: var(--gt-font-sans);
+  color: var(--gt-text-primary);
+  @include bottom-clearance-for-message-widget(24px);
+}
+.fb-responses .fb-skeleton { display: flex; flex-direction: column; gap: 14px; }
+.fb-responses__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; }
+.fb-responses__head h1 { margin: 0 0 4px; font-size: 22px; line-height: 30px; font-weight: var(--gt-weight-semibold); letter-spacing: var(--gt-tracking-tight); overflow-wrap: anywhere; }
+.fb-responses__head p { margin: 0; font-size: 13px; line-height: 20px; color: var(--gt-text-tertiary); }
+.fb-responses__head .fb-responses__facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 4px; color: var(--gt-text-secondary); }
+.fb-responses__when { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.fb-responses .fb-responses__read { text-align: right; }
+.fb-responses__missing { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 8px 16px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; }
+.fb-responses__one { display: flex; flex-direction: column; gap: 16px; }
+
+@media (max-width: 767px) {
+  .fb-responses { padding: 16px; }
+  // The four columns fit a phone, a name breaking between words only.
+  .fb-responses .fb-responses__cell { min-width: 72px; padding-inline: 10px; }
+  .fb-responses .fb-responses__read { min-width: 0; padding-inline: 0 4px; }
+}

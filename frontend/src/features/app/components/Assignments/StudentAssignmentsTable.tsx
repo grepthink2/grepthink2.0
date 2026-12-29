@@ -13,10 +13,14 @@ export type StudentAssignmentAction =
   | 'closed'
   | 'opens_later'
   | 'join_team'
-  | 'students_only';
+  | 'students_only'
+  /** Opens to read, with nothing to submit: a custom form for a TA. */
+  | 'read'
+  /** Opens nothing, and says nothing: a type this client does not know. */
+  | 'none';
 
 /** Discriminator for which form component to render on the detail page. */
-export type AssignmentType = 'tsrs' | 'interest_form' | 'feedback';
+export type AssignmentType = 'tsrs' | 'interest_form' | 'feedback' | 'custom' | 'unknown';
 
 export interface StudentAssignment {
   id: string;
@@ -33,7 +37,8 @@ export interface StudentAssignment {
   /** End of the late window for display, while submissions are accepted past the deadline. */
   lateUntil?: string;
   projectName: string;
-  status: StudentAssignmentStatus;
+  /** Null for a row with nothing for its reader to submit. */
+  status: StudentAssignmentStatus | null;
   action: StudentAssignmentAction;
   /** Type of assignment — determines which form component is shown. */
   type: AssignmentType;
@@ -71,17 +76,20 @@ const actionLabel: Record<StudentAssignmentAction, string> = {
   opens_later: 'Opens',
   join_team: 'Join a team first',
   students_only: 'Students only',
+  read: 'Read',
+  none: '',
 };
 
 function formatActionText(assignment: StudentAssignment): string {
   if (assignment.action === 'opens_later' && assignment.openDateIso) {
     return `Opens ${format(parseISO(assignment.openDateIso), 'MMM d')}`;
   }
+  if (assignment.action === 'join_team' && assignment.type === 'custom') return 'Join a team to fill this in';
   return actionLabel[assignment.action];
 }
 
 function isActionDisabled(action: StudentAssignmentAction): boolean {
-  return action !== 'start' && action !== 'edit_submission';
+  return action !== 'start' && action !== 'edit_submission' && action !== 'read';
 }
 
 /** Open, but not for this person: the row says why, on phones too. */
@@ -101,7 +109,7 @@ const SORT_ACCESSORS: SortAccessors<StudentAssignment, AssignmentSortKey> = {
   name: (a) => a.name,
   dueDate: (a) => a.dueDateIso,
   projectName: (a) => a.projectName,
-  status: (a) => statusLabel[a.status],
+  status: (a) => (a.status ? statusLabel[a.status] : ''),
 };
 
 const StudentAssignmentsTable: React.FC<StudentAssignmentsTableProps> = ({
@@ -117,7 +125,7 @@ const StudentAssignmentsTable: React.FC<StudentAssignmentsTableProps> = ({
   );
 
   const handleActionClick = (assignment: StudentAssignment) => {
-    if (assignment.action === 'start') {
+    if (assignment.action === 'start' || assignment.action === 'read') {
       onStart?.(assignment);
     } else if (assignment.action === 'edit_submission') {
       onEditSubmission?.(assignment);
@@ -174,17 +182,19 @@ const StudentAssignmentsTable: React.FC<StudentAssignmentsTableProps> = ({
                   </td>
                   <td className="student-assignments__td-project">{assignment.projectName || '—'}</td>
                   <td className="student-assignments__td-status">
-                    <Badge status={statusBadge[assignment.status]} />
+                    {assignment.status ? <Badge status={statusBadge[assignment.status]} /> : '—'}
                   </td>
                   <td className="student-assignments__td-actions">
-                    <button
-                      type="button"
-                      className={`student-assignments__action-btn student-assignments__action-btn--${assignment.action}`}
-                      onClick={() => handleActionClick(assignment)}
-                      disabled={isActionDisabled(assignment.action)}
-                    >
-                      {formatActionText(assignment)}
-                    </button>
+                    {assignment.action !== 'none' && (
+                      <button
+                        type="button"
+                        className={`student-assignments__action-btn student-assignments__action-btn--${assignment.action}`}
+                        onClick={() => handleActionClick(assignment)}
+                        disabled={isActionDisabled(assignment.action)}
+                      >
+                        {formatActionText(assignment)}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

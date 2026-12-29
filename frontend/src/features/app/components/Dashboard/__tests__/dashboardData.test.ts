@@ -103,3 +103,19 @@ describe('mapDashboardAssignment', () => {
     expect(row.total).toBe(22);
   });
 });
+
+describe('mapDashboardAssignment, by kind', () => {
+  const row = (rest: object) =>
+    mapDashboardAssignment({ id: 'a', Title: 'A', open_date: '2026-10-01', close_date: '2026-10-20', status: 'publish', class_id: 'c', has_tsr_responses: true, teams_total: 9, ...rest } as ApiAssignment);
+
+  it('counts a custom assignment by its own totals and opens its responses', () => {
+    expect(row({ assignment_type: 'custom', form_submitted: 3, form_total: 12 })).toMatchObject({
+      submitted: 3, total: 12, responsesPath: '/app/modules/custom/a',
+    });
+  });
+
+  it('opens nothing for a type it does not know, and a TSR for a row with none', () => {
+    expect(row({ assignment_type: 'quiz' })).toMatchObject({ submitted: 0, total: 0, responsesPath: null });
+    expect(row({}).responsesPath).toBe('/app/modules/tsr/a');
+  });
+});

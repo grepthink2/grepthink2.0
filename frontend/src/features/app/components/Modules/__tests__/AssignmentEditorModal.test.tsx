@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubMotion } from '@/test/motion';
 import AssignmentEditorModal from '../AssignmentEditorModal';
@@ -278,5 +279,28 @@ describe('AssignmentEditorModal — what moves', () => {
     await motion.finish();
     expect(scrolled.mock.contexts).toContain(screen.getByRole('alert'));
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+});
+
+describe('AssignmentEditorModal, a custom assignment', () => {
+  const CUSTOM: Assignment = { ...TSR_1, id: 'cf', title: 'Sponsor check-in', status: 'draft', assignmentType: 'custom' };
+  const editor = (status: 'none' | 'draft' | 'published') => (
+    <MemoryRouter>
+      <AssignmentEditorModal assignment={{ ...CUSTOM, form: { status, hasChanges: false, byTeam: false } }} onClose={() => {}} />
+    </MemoryRouter>
+  );
+
+  it.each(['none', 'draft'] as const)('cannot be published while its form is %s: it says so, and leads to the form', (status) => {
+    render(editor(status));
+    const published = screen.getByRole('radio', { name: 'Published' });
+    expect(published).toBeDisabled();
+    expect(published).toHaveAccessibleDescription('Publish the form first');
+    expect(screen.getByRole('link', { name: 'Go to the form' })).toHaveAttribute('href', '/app/forms/assignment/cf');
+  });
+
+  it('can be published once its form is', () => {
+    render(editor('published'));
+    expect(screen.getByRole('radio', { name: 'Published' })).toBeEnabled();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });
