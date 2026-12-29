@@ -25,4 +25,7 @@
 
 @media (max-width: 767px) {
   .fb-responses { padding: 16px; }
+  // The four columns fit a phone, a name breaking between words only.
+  .fb-responses .fb-responses__cell { min-width: 72px; padding-inline: 10px; }
+  .fb-responses .fb-responses__read { min-width: 0; padding-inline: 0 4px; }
 }

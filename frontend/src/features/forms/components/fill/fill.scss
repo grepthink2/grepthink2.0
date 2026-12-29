@@ -7,6 +7,8 @@
 .fb-fill__foot { display: flex; flex-direction: column; gap: 12px; }
 .fb-fill__submit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .fb-fill__submit p { margin: 0; }
+// An answer the page moves to, or the keyboard reaches, stops below the sticky header with its question in sight.
+.fb-fill :is(input, textarea) { scroll-margin-block: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px) + 72px) 32px; }
 
 @media (max-width: 767px) {
   .fb-fill__team, .fb-fill__team > .gt-segmented { width: 100%; }

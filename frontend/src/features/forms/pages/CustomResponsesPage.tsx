@@ -40,19 +40,25 @@ function Submission({ form, row }: { form: ApiPublishedForm; row: ApiFormSubmiss
   );
 }
 
+/** "Submitted <when>, last changed <when>": the second only when it reads as another time. */
+function whenOf(row: ApiFormSubmissionRow): string {
+  const [first, last] = [formatInstant(row.submitted_at), formatInstant(row.updated_at)];
+  return `Submitted ${first}${last === first ? '' : `, last changed ${last}`}`;
+}
+
 function Submissions({ form, rows, onRead }: { form: ApiPublishedForm; rows: ApiFormSubmissionRow[]; onRead: (row: ApiFormSubmissionRow) => void }) {
-  const team: TableColumn<ApiFormSubmissionRow> = { key: 'team', label: 'Team', rowHeader: form.filled_in_by === 'team', render: teamOf };
+  const team: TableColumn<ApiFormSubmissionRow> = { key: 'team', label: 'Team', className: 'fb-responses__cell', rowHeader: form.filled_in_by === 'team', render: teamOf };
   const columns: TableColumn<ApiFormSubmissionRow>[] = [
     ...(form.filled_in_by === 'team' ? [team] : [
       {
-        key: 'student', label: 'Student', rowHeader: true,
+        key: 'student', label: 'Student', className: 'fb-responses__cell', rowHeader: true,
         render: (row: ApiFormSubmissionRow) =>
           (row.respondent ? <PersonLink person={{ id: row.respondent.user_id, name: row.respondent.name }} /> : '—'),
       },
       team,
     ]),
     {
-      key: 'submitted', label: 'Submitted',
+      key: 'submitted', label: 'Submitted', className: 'fb-responses__cell',
       render: (row) => (
         <span className="fb-responses__when">
           {formatInstant(row.submitted_at)}
@@ -61,7 +67,7 @@ function Submissions({ form, rows, onRead }: { form: ApiPublishedForm; rows: Api
       ),
     },
     {
-      key: 'read', label: <span className="gt-visually-hidden">Answers</span>, className: 'fb-responses__read',
+      key: 'read', label: <span className="gt-visually-hidden">Answers</span>, className: 'fb-responses__cell fb-responses__read',
       render: (row) => (
         <Button size="sm" variant="ghost" onClick={() => onRead(row)}>
           Read{' '}<span className="gt-visually-hidden">the answers of {nameOfRow(row)}{row.respondent ? `, ${teamOf(row)}` : ''}</span>
@@ -164,8 +170,7 @@ export default function CustomResponsesPage() {
         onClose={() => setOpen(null)}
         width={640}
         title={shown ? nameOfRow(shown) : ''}
-        subtitle={shown ? `${shown.respondent ? `${teamOf(shown)}. ` : ''}Submitted ${formatInstant(shown.submitted_at)}${
-          shown.updated_at !== shown.submitted_at ? `, last changed ${formatInstant(shown.updated_at)}` : ''}` : ''}
+        subtitle={shown ? `${shown.respondent ? `${teamOf(shown)}. ` : ''}${whenOf(shown)}` : ''}
       >
         {form && shown ? <Submission form={form} row={shown} /> : null}
       </Drawer>
