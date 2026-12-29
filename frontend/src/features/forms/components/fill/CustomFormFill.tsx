@@ -142,7 +142,7 @@ export default function CustomFormFill({ assignmentId, projectId, preview = fals
         />
       ) : (
         <>
-          <StaleAlert stale={fill.stale} reload={fill.reload} dismissDropped={fill.dismissDropped} disabled={submitting} />
+          <StaleAlert stale={fill.stale} reload={fill.reload} dismissDropped={fill.dismissDropped} disabled={submitting} overtaken={fill.overtaken} />
           <div ref={paper}>
             <FormPaper
               key={place?.project_id ?? ''}

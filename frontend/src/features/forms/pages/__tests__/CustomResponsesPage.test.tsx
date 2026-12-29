@@ -91,6 +91,14 @@ describe('CustomResponsesPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('names a question about each member that nobody was answered about', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    mocked.getFormSubmissions.mockResolvedValue(served({ submissions: [row({ people: [], answers: [answer('c-hours', 7.5)] })] }));
+    show();
+    await user.click(await screen.findByRole('button', { name: /^Read the answers/ }));
+    expect(screen.getByText('Asked about each member, with no answer: “One thing this teammate did for the sponsor this week”')).toBeInTheDocument();
+  });
+
   it('lists who has not submitted, a student once per team and counted once', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     show();

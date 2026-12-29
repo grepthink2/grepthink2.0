@@ -86,6 +86,7 @@ vi.mock('@features/forms/components/fill/CustomFormFill', () => ({
     <>
       <pre data-testid="custom">{JSON.stringify(props)}</pre>
       <button type="button" onClick={() => onUnsaved(true)}>Type</button>
+      <button type="button" onClick={() => onUnsaved(false)}>Submitted</button>
       <button type="button" onClick={onStay}>Stay</button>
     </>
   ),
@@ -326,6 +327,15 @@ describe('AssignmentDetail, a custom form', () => {
     expect(store.picks).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: 'Stay' }));
     expect(store.picks).toEqual([HOME.id]);
+  });
+
+  it('leaves the other class selected when the answers are submitted on the way there', async () => {
+    renderAt('/app/assignments/a-cf');
+    await screen.findByTestId('custom');
+    await userEvent.click(screen.getByRole('button', { name: 'Type' }));
+    act(() => store.select(OTHER.id));
+    await userEvent.click(screen.getByRole('button', { name: 'Submitted' }));
+    expect(store.picks).toEqual([]);
   });
 
   it('says so for a type it does not know', async () => {

@@ -91,7 +91,8 @@ function KindLine({ assignment }: { assignment: Assignment }) {
 /** A custom form's submissions, once it is published. */
 function FormSubmissions({ assignment, pct, drawn }: { assignment: Assignment; pct: number; drawn: boolean }) {
   const { submitted, total, status, form } = assignment;
-  if (status === 'draft') return <span className="submissions__label">—</span>;
+  // Back to a draft after students answered, it still has what they sent.
+  if (status === 'draft' && !submitted) return <span className="submissions__label">—</span>;
   return (
     <>
       <span className="submissions__label">

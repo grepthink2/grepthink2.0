@@ -291,10 +291,15 @@ describe('AssignmentList, a custom form', () => {
     [{ status: 'draft', hasChanges: false, byTeam: false }, 'Draft'],
     [{ status: 'published', hasChanges: true, byTeam: false }, 'Published, with changes'],
   ] as const)('a draft assignment names where its form stands (%o) and has no responses to open', (form, words) => {
-    const tr = show(custom({ status: 'draft', form }));
+    const tr = show(custom({ status: 'draft', submitted: 0, form }));
     expect(tr.querySelector('.assignment-list__kind')).toHaveTextContent(words);
     expect(within(tr).queryByRole('link', { name: 'Responses' })).toBeNull();
     expect(within(tr).getByRole('link', { name: 'Edit form' })).toBeInTheDocument();
+  });
+
+  it('back to a draft after students answered, its responses still open', () => {
+    const tr = show(custom({ status: 'draft' }));
+    expect(within(tr).getByRole('link', { name: 'Responses' })).toBeInTheDocument();
   });
 
   it('a type this client does not know shows its title and date, and opens nothing', () => {

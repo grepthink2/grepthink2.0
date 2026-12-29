@@ -22,6 +22,7 @@ import { EarlierAnswers } from '../components/review/EarlierAnswers';
 import { FoldedCard } from '../components/review/FoldedCard';
 import { useFormSubmissions } from '../hooks/useFormSubmissions';
 import { toMap } from '../model/answers';
+import { isQuestion, nameOf } from '../model/blocks';
 import { plural } from '../model/words';
 import './responses.scss';
 
@@ -32,9 +33,14 @@ const nameOfRow = (row: ApiFormSubmissionRow) => row.respondent?.name ?? teamOf(
 /** One submission: every question with its answer, then what was answered to a question that has changed since. */
 function Submission({ form, row }: { form: ApiPublishedForm; row: ApiFormSubmissionRow }) {
   const nameOfPerson = (id: string) => row.people.find((p) => p.user_id === id)?.name ?? 'A former member';
+  // The people are those it says something about, so a question about each member that nobody answered is on no card.
+  const skipped = row.people.length ? [] : form.blocks.filter((b) => isQuestion(b) && b.asked === 'each_member');
   return (
     <div className="fb-responses__one">
       <FormPaper readOnly blocks={form.blocks} use="assignment" teamName={teamOf(row)} people={row.people} values={toMap(row.answers)} />
+      {skipped.length ? (
+        <p className="fb-what">Asked about each member, with no answer: {skipped.map((b) => `“${nameOf(b)}”`).join(', ')}</p>
+      ) : null}
       <EarlierAnswers answers={row.earlier} nameOfPerson={nameOfPerson} />
     </div>
   );

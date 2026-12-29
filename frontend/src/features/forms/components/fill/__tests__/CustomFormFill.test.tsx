@@ -322,3 +322,64 @@ describe('CustomFormFill: what is typed is not lost', () => {
     expect(submitButton('Submit again')).toBeEnabled();
   });
 });
+
+describe('CustomFormFill: a teammate, a reload, a team joined', () => {
+  const team = (rest: Partial<ApiFormPlace> = {}) => served({ places: [place({ people: TIDEPOOL, ...rest })] }, { filled_in_by: 'team' });
+  const THEIRS: Partial<ApiFormPlace> = {
+    ...DONE, submitted_by: JONAH, answers: [...DONE.answers!, answer('c-asked', 'They asked for CSV export')],
+  };
+
+  it('a team form a teammate has submitted since is read again first, and what they wrote is sent with mine', async () => {
+    const { user } = await open(team());
+    await fillRequired(user);
+    mocked.getAssignmentForm.mockResolvedValue(team(THEIRS));
+    await user.click(submitButton());
+    expect(await screen.findByText('A teammate has submitted this since you opened this page')).toBeInTheDocument();
+    expect(mocked.submitAssignmentForm).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Reload the form' }));
+    await waitFor(() => expect(box(/^What did the sponsor ask/)).toHaveValue('They asked for CSV export'));
+    await user.clear(box(MET));
+    await user.type(box(MET), 'Jan 20');
+    await user.click(submitButton('Submit again'));
+    await screen.findByText('Submitted');
+    const sent = mocked.submitAssignmentForm.mock.calls[0][1].answers;
+    expect(sent).toContainEqual({ block_id: 'c-last-met', subject_id: null, value: 'Jan 20' });
+    expect(sent).toContainEqual({ block_id: 'c-asked', subject_id: null, value: 'They asked for CSV export' });
+  });
+
+  it('the same time written another way is not a teammate’s submit', async () => {
+    const { user } = await open(team({ ...DONE, updated_at: '2027-01-21T18:00:00.120000+00:00' }));
+    mocked.getAssignmentForm.mockResolvedValue(team({ ...DONE, updated_at: '2027-01-21T18:00:00.12+00:00' }));
+    await user.click(submitButton('Submit again'));
+    expect(await screen.findByText('Submitted')).toBeInTheDocument();
+  });
+
+  it('what a reload could not put back stays to copy after a submit, until it is dismissed', async () => {
+    const { user } = await open(served({ places: [place(DONE), KELP] }), { projectId: 'p-1' });
+    await user.clear(box(HOURS));
+    await user.type(box(HOURS), '9');
+    mocked.submitAssignmentForm.mockRejectedValueOnce(new ApiError(409, 'The form changed.', '', 'FORM_VERSION_CHANGED'));
+    await user.click(submitButton('Submit again'));
+    mocked.getAssignmentForm.mockResolvedValue(served({ places: [place(DONE), KELP] }, { version: 3, blocks: checkin().filter((b) => b.id !== 'c-hours') }));
+    await user.click(await screen.findByRole('button', { name: 'Reload the form' }));
+    await screen.findByText('9 h');
+    await user.click(submitButton('Submit again'));
+    await screen.findByText('Submitted');
+    expect(screen.getByText('9 h')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Kelp' }));
+    expect(screen.getByText('9 h')).toBeInTheDocument();
+  });
+
+  it('what I typed on no team follows me to the team I have joined since', async () => {
+    const { user } = await open(served({ places: [place({ project_id: null, project_name: null, people: [] })] }));
+    await fillRequired(user);
+    mocked.submitAssignmentForm.mockRejectedValueOnce(new ApiError(400, 'Choose the team this is for', ''));
+    mocked.getAssignmentForm.mockResolvedValue(served());
+    await user.click(submitButton());
+    await user.click(await screen.findByRole('button', { name: 'Reload the form' }));
+    await screen.findByText(/about your work on Tidepool/);
+    expect(box(MET)).toHaveValue(' Jan 19 ');
+    expect(box(HOURS)).toHaveValue('7.5');
+    expect(screen.queryByText('Not everything you typed fits the new form')).not.toBeInTheDocument();
+  });
+});

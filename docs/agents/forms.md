@@ -199,6 +199,6 @@ rules live in `app/assignments/controller.py`; reading, submitting and the instr
   `custom` has its assignment and team, and it opens the form on that team (`projectId` in the link's state). With
   no state the form opens on the first place not yet submitted. A TA has one row, to read.
 - **Typed answers are kept until submitted** (there is no draft on the server). Leaving or changing team asks first; a
-  new version, or people who changed, asks for a reload, which keeps what `refit` says still fits and shows the rest to copy.
+  new version, people who changed, or (one per team) a teammate's submit since the page was read, asks for a reload, which keeps what `refit` says still fits and shows the rest to copy.
 - **No reminder email.** `custom` stays out of `REMINDED_TYPES` (`app/outbox/reminders.py`): the last branch there
   means "interest form", and would tell a student to rank projects.

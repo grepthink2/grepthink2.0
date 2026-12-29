@@ -6,12 +6,14 @@ import './review.scss';
 
 export interface StaleAlertProps extends Pick<ReviewFormState, 'stale' | 'reload' | 'dismissDropped'> {
   disabled?: boolean;
+  /** Someone else on the team submitted it, which is why it has to be read again. */
+  overtaken?: boolean;
   /** The form was read again. */
   onReloaded?: () => void;
 }
 
 /** The form or the team changed under the page: the way on, then what the new form has no place for. */
-export function StaleAlert({ stale, reload, dismissDropped, disabled = false, onReloaded }: StaleAlertProps) {
+export function StaleAlert({ stale, reload, dismissDropped, disabled = false, overtaken = false, onReloaded }: StaleAlertProps) {
   const [trying, setTrying] = useState<'busy' | 'failed' | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const needsReload = stale?.needsReload ?? false;
@@ -35,10 +37,12 @@ export function StaleAlert({ stale, reload, dismissDropped, disabled = false, on
       <Alert
         open={needsReload}
         tone="warning"
-        title="The form or the team has changed since you opened this page"
+        title={overtaken ? 'A teammate has submitted this since you opened this page' : 'The form or the team has changed since you opened this page'}
         actions={<Button size="sm" variant="outline" loading={trying === 'busy'} disabled={disabled} onClick={() => void again()}>Reload the form</Button>}
       >
-        Your answers are not saved yet. Reload the form to go on: what you typed stays wherever the question is still asked the same way.
+        {overtaken
+          ? 'Your answers are not submitted yet. Reload the form to see theirs: what you typed stays, over what they wrote.'
+          : 'Your answers are not saved yet. Reload the form to go on: what you typed stays wherever the question is still asked the same way.'}
         {trying === 'failed' ? ' It could not be reloaded. Try again.' : null}
       </Alert>
       <Alert

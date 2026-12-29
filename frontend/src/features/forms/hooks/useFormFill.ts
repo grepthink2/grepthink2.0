@@ -42,6 +42,8 @@ export interface FormFillState {
   /** Why the last submit was refused. */
   failure: string | null;
   stale: Stale | null;
+  /** It is stale because someone else on the team has submitted it since it was read. */
+  overtaken: boolean;
   /** Reads the form again and puts back what was typed, where it still fits. It rejects when it cannot be read. */
   reload: () => Promise<void>;
   reloading: boolean;
@@ -69,6 +71,7 @@ interface Held {
   submitting: boolean;
   failure: string | null;
   stale: Stale | null;
+  overtaken: boolean;
   reloading: boolean;
 }
 
@@ -79,6 +82,9 @@ const NOBODY: Person[] = [];
 const placeIn = (data: ApiAssignmentForm | null, projectId: string | null) =>
   data?.places.find((p) => p.project_id === projectId) ?? null;
 
+/** When the place was last submitted. The API writes one instant in more than one way, so it is compared as a number. */
+const instantOf = (place: ApiFormPlace) => (place.updated_at ? Date.parse(place.updated_at) : null);
+
 /** The place the row was for, else the first that is not submitted, else the first. */
 function firstPlace({ places }: ApiAssignmentForm, wanted?: string): string | null {
   const place = places.find((p) => p.project_id === wanted) ?? places.find((p) => !p.submitted_at) ?? places[0];
@@ -87,8 +93,11 @@ function firstPlace({ places }: ApiAssignmentForm, wanted?: string): string | nu
 
 const start = (assignmentId: string, data: ApiAssignmentForm | null, error: string | null, wanted?: string): Held => ({
   assignmentId, data, error, projectId: data && firstPlace(data, wanted), typed: {}, asked: false, refused: [], heldBack: 0,
-  submitting: false, failure: null, stale: null, reloading: false,
+  submitting: false, failure: null, stale: null, overtaken: false, reloading: false,
 });
+
+/** What a reload could not put back stays on screen, to copy, until the reader dismisses it. */
+const stillDropped = ({ stale }: Held): Stale | null => (stale?.dropped.length ? { needsReload: false, dropped: stale.dropped } : null);
 
 /** What was typed that differs from what the place holds. */
 function changesIn({ data, projectId, typed }: Held): Typed[] {
@@ -122,7 +131,8 @@ function answersOf(blocks: Block[], people: Person[], values: AnswerMap): Submit
 /** What was typed, over a fresh read of the form. */
 function reloaded(held: Held, data: ApiAssignmentForm): Held {
   const before = placeIn(held.data, held.projectId);
-  const after = placeIn(data, held.projectId);
+  // Someone who was on no team has joined one: what they typed is for their new place.
+  const after = placeIn(data, held.projectId) ?? (held.projectId === null ? placeIn(data, firstPlace(data)) : null);
   const [loaded, fresh] = [before, after].map((p) => toMap(p?.answers ?? []));
   const kept: Record<string, Typed> = {};
   const dropped: Dropped[] = [];
@@ -145,12 +155,13 @@ function reloaded(held: Held, data: ApiAssignmentForm): Held {
   return {
     ...held,
     data,
-    projectId: after ? held.projectId : firstPlace(data),
+    projectId: after ? after.project_id : firstPlace(data),
     typed: kept,
     asked: false,
     refused: [],
     failure: null,
     reloading: false,
+    overtaken: false,
     stale: lost.length ? { needsReload: false, dropped: lost } : null,
   };
 }
@@ -219,12 +230,20 @@ export function useFormFill(assignmentId: string, wanted?: string): FormFillStat
     sending.current = true;
     patch(() => ({ submitting: true, failure: null }));
     try {
+      if (data.form.filled_in_by === 'team') {
+        // A submit replaces the whole place, so one over a page read earlier would delete what a teammate has written since.
+        const now = placeIn(await api.getAssignmentForm(assignmentId), place.project_id);
+        if (now && instantOf(now) !== instantOf(place)) {
+          patch((h) => ({ submitting: false, overtaken: true, stale: { needsReload: true, dropped: h.stale?.dropped ?? [] } }));
+          return false;
+        }
+      }
       const saved = await api.submitAssignmentForm(assignmentId, {
         project_id: place.project_id, version: data.form.version, answers: answersOf(blocks, people, values),
       });
       patch((now) => ({
         data: now.data && { ...now.data, places: now.data.places.map((p) => (p.project_id === saved.project_id ? saved : p)) },
-        typed: {}, asked: false, refused: [], stale: null, submitting: false,
+        typed: {}, asked: false, refused: [], stale: stillDropped(now), submitting: false,
       }));
       return true;
     } catch (err) {
@@ -267,7 +286,9 @@ export function useFormFill(assignmentId: string, wanted?: string): FormFillStat
     canSubmit: data?.can_submit ?? false,
     places: data?.places ?? NO_PLACES,
     place,
-    choose: (projectId) => patch(() => ({ projectId, typed: {}, asked: false, refused: [], failure: null, stale: null })),
+    choose: (projectId) => patch((now) => ({
+      projectId, typed: {}, asked: false, refused: [], failure: null, stale: stillDropped(now), overtaken: false,
+    })),
     values,
     setValue: (key, value) => patch((now) => ({
       typed: { ...now.typed, [keyOf(key)]: { key, value } },
@@ -281,6 +302,7 @@ export function useFormFill(assignmentId: string, wanted?: string): FormFillStat
     submitting: mine?.submitting ?? false,
     failure: mine?.failure ?? null,
     stale: mine?.stale ?? null,
+    overtaken: mine?.overtaken ?? false,
     reload,
     reloading: mine?.reloading ?? false,
     dismissDropped: () => patch((now) => ({ stale: now.stale?.needsReload ? { ...now.stale, dropped: [] } : null })),

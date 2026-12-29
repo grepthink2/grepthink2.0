@@ -1,4 +1,4 @@
-import React, { lazy, startTransition, Suspense, useEffect, useState } from 'react';
+import React, { lazy, startTransition, Suspense, useEffect, useRef, useState } from 'react';
 import { useParams, useLocation, Navigate } from 'react-router-dom';
 import { FileX } from 'lucide-react';
 import { api, ApiError, type ApiAssignmentDetail, type ApiAssignmentTeam } from '@/lib/api';
@@ -110,8 +110,12 @@ const AssignmentDetail: React.FC = () => {
 
   // Select the assignment's class, so the shell is in it. One transition, as the class switchers do. Over answers that
   // are not submitted, another class was picked: the form asks before the page goes there, and Stay selects this one.
+  // Once those are submitted the page is on its way to that class, so it is left selected.
+  const leaving = useRef(false);
   useEffect(() => {
-    if (needsClass && cls && !unsaved) startTransition(() => setSelectedClass(cls));
+    if (!needsClass) leaving.current = false;
+    else if (unsaved) leaving.current = true;
+    else if (cls && !leaving.current) startTransition(() => setSelectedClass(cls));
   }, [needsClass, cls, unsaved, setSelectedClass]);
 
   if (!assignmentId) return <Navigate to="/app/assignments" replace />;
