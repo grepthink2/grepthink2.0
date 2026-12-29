@@ -11,6 +11,7 @@ import type {
   ApiFormSubmissions,
   ApiFormSummary,
   ApiFormUse,
+  ApiProjectTemplate,
   ApiReviewForm,
   ApiReviewGuide,
   CreateFormInput,
@@ -22,7 +23,7 @@ import type {
 export const formsApi = {
   // authoring
 
-  /** The class's review form and its custom assignments' forms (the class instructor). */
+  /** The class's review form, its description template and its custom assignments' forms (the class instructor). */
   getClassForms: async (classId: string) => {
     return apiRequest<{ forms: ApiFormSummary[] }>(`/api/classes/${classId}/forms`);
   },
@@ -32,7 +33,7 @@ export const formsApi = {
     return apiRequest<{ starts: ApiFormStart[] }>(`/api/classes/${classId}/form-starts?use=${use}`);
   },
 
-  /** Start a form from a copy of its start. 409 when the class has a review form, or the assignment a form. */
+  /** Start a form from a copy of its start. 409 when the class has a form of that use, or the assignment a form. */
   createForm: async (classId: string, body: CreateFormInput) => {
     return apiRequest<ApiForm>(`/api/classes/${classId}/forms`, {
       method: 'POST',
@@ -111,6 +112,13 @@ export const formsApi = {
   /** What students read before their review; null while there is nothing to show. */
   getReviewGuide: async (classId: string) => {
     return apiRequest<{ guide: ApiReviewGuide | null }>(`/api/classes/${classId}/review-guide`);
+  },
+
+  // the description template in use
+
+  /** What Create Project asks in this class: its published description template, or GrepThink's own. */
+  getProjectTemplate: async (classId: string) => {
+    return apiRequest<{ template: ApiProjectTemplate }>(`/api/classes/${classId}/project-template`);
   },
 
   // custom assignments

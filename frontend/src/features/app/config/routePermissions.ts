@@ -9,6 +9,7 @@ export const instructorOnlyPaths: readonly string[] = [
   '/app/modules',
   '/app/ta-management',
   '/app/forms/review',
+  '/app/forms/project',
 ];
 
 /** Class pages for students and TAs (TAs keep the student pages). */

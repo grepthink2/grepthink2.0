@@ -41,6 +41,26 @@ const from = (blocks: Block[], id: string) => blocks.find((b) => b.id === id) as
 const box = (name: string) => screen.getByRole('textbox', { name });
 const review = (rest: Partial<QuestionBlock> = {}) => q({ answered_by: ['review_ta'], team_note_md: '', ...rest });
 
+describe('a prompt of a description template', () => {
+  it('has no "who answers", no "how often" and no note: its last line is the kind and Required', async () => {
+    const { user, block } = setup(q({ id: 'p' }), { use: 'project_description' });
+    const line = screen.getByRole('button', { name: /^Kind/ }).closest('.fb-sentence');
+    expect(line).toHaveTextContent('Answered with aLong answerRequired');
+    expect(screen.queryByRole('button', { name: /^(Asked|Answered by)/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add a note for the team' })).not.toBeInTheDocument();
+    expect(box('Guidelines')).toHaveAccessibleDescription(/to whoever creates a project\./);
+    await user.click(screen.getByRole('button', { name: /^Kind/ }));
+    expect(screen.getAllByRole('menuitemradio').map((o) => o.textContent)).toEqual(['Short answer', 'Long answer', 'Choice']);
+    await user.click(screen.getByRole('menuitemradio', { name: 'Choice' }));
+    expect(block()).toMatchObject({ kind: 'choice', asked: 'once', multiple: false });
+  });
+
+  it('is offered nothing GrepThink holds', () => {
+    setup(q({ id: 'p', question: 'Sprint report' }), { use: 'project_description' });
+    expect(screen.queryByRole('button', { name: 'Show it here' })).not.toBeInTheDocument();
+  });
+});
+
 describe('a question', () => {
   it('has its question, its guidelines, and a sentence that says who gives what, and how often', () => {
     setup(from(draft115b(), 'b-testing'));

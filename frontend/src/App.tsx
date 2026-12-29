@@ -154,7 +154,8 @@ function App() {
               <Route path="modules/feedback/:assignmentId" element={<FeedbackViewPage />} />
               <Route path="modules/custom/:assignmentId" element={<CustomResponsesPage />} />
               <Route path="forms/review" element={<FormBuilderPage />} />
-              <Route path="forms/assignment/:assignmentId" element={<FormBuilderPage />} />
+              <Route path="forms/project" element={<FormBuilderPage use="project_description" />} />
+              <Route path="forms/assignment/:assignmentId" element={<FormBuilderPage use="assignment" />} />
               <Route path="review-guide" element={<ReviewGuidePage />} />
               <Route path="ta-management" element={<TAManagement />} />
               <Route path="ta-meetings" element={<TAMeetings />} />

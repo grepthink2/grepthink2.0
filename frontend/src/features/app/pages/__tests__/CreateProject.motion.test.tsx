@@ -1,10 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubMotion } from '@/test/motion';
 
-const api = vi.hoisted(() => ({ getProjects: vi.fn(), getClassProjects: vi.fn(), createProject: vi.fn() }));
+const api = vi.hoisted(() => ({ getProjects: vi.fn(), getClassProjects: vi.fn(), createProject: vi.fn(), getProjectTemplate: vi.fn() }));
 vi.mock('@/lib/api', () => ({ api }));
 const role = vi.hoisted(() => ({ current: 'instructor' }));
 const CLASS = vi.hoisted(() => ({ id: 'c1', name: 'CSE 115A' }));
@@ -14,11 +14,13 @@ vi.mock('@/lib/classContext', () => ({
 }));
 
 import CreateProject from '../CreateProject';
+import { GREPTHINKS } from './projectTemplate';
 
 let motion: ReturnType<typeof stubMotion>;
 beforeEach(() => {
   vi.resetAllMocks();
   role.current = 'instructor';
+  api.getProjectTemplate.mockResolvedValue({ template: GREPTHINKS });
   motion = stubMotion();
 });
 afterEach(() => motion.restore());
@@ -34,6 +36,7 @@ describe('CreateProject: its errors', () => {
   it('folds a field\'s error under it, and moves focus there', async () => {
     const user = userEvent.setup();
     open();
+    await waitFor(() => expect(create()).toBeEnabled());
     await user.click(create());
     expect(title()).toHaveFocus();
     expect(title()).toHaveAccessibleDescription('Project title is required');
@@ -55,6 +58,7 @@ describe('CreateProject: its errors', () => {
     open();
     await user.type(title(), 'Trailhead');
     await user.type(teamSize(), '4');
+    await waitFor(() => expect(create()).toBeEnabled());
     await user.click(create());
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The class is closed');

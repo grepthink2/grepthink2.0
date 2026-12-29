@@ -4,6 +4,8 @@ import { EmptyState } from '@components/EmptyState/EmptyState';
 import { useClass } from '@/lib/classContext';
 import { useSchoolTimezone } from '@/lib/institutions';
 import type { CreateFormInput } from '@/lib/api';
+import { NOUN } from '../model/labels';
+import type { FormUse } from '../model/types';
 import { datesLine } from '../components/edit/dates';
 import { FormSkeleton } from '../components/edit/FormSkeleton';
 import { FormWorkspace } from '../components/edit/FormWorkspace';
@@ -18,11 +20,11 @@ function bodyOf({ from, id = '', blocks = [] }: StartChoice): CreateFormInput['s
 }
 
 /**
- * The form builder: the selected class's final review form (`/app/forms/review`), or one assignment's form
- * (`/app/forms/assignment/:assignmentId`). It shows where a form can start while there is none. The route guard keeps
+ * The form builder: the selected class's final review form (`/app/forms/review`), its description template
+ * (`/app/forms/project`), or one assignment's form (`/app/forms/assignment/:assignmentId`). It shows where a form can start while there is none. The route guard keeps
  * it to the class instructor.
  */
-export default function FormBuilderPage() {
+export default function FormBuilderPage({ use = 'final_review' }: { use?: FormUse }) {
   const { assignmentId = null } = useParams<{ assignmentId: string }>();
   const { selectedClass: picked, setSelectedClass } = useClass();
   // Another class can be picked with no change of address, which the leave guard would not see. So the page stays on its
@@ -34,15 +36,15 @@ export default function FormBuilderPage() {
   const selectedClass = switching && dirty ? shown : picked;
   const zone = useSchoolTimezone(selectedClass?.institution_id);
   const classId = selectedClass?.id ?? null;
-  const entry = useFormEntry(classId, assignmentId);
-  const classTeams = useClassTeams(classId);
-  const use = assignmentId ? 'assignment' : 'final_review';
+  const entry = useFormEntry(classId, use, assignmentId);
+  // A description template is shown with no team.
+  const classTeams = useClassTeams(use === 'project_description' ? null : classId);
   const { assignment } = entry;
 
   let content;
   if (entry.loading) content = <FormSkeleton />;
   else if (entry.error) {
-    content = <EmptyState variant="error" titleAs="h2" title="The form could not be loaded" description={entry.error} onRetry={entry.reload} />;
+    content = <EmptyState variant="error" titleAs="h2" title={`The ${NOUN[use]} could not be loaded`} description={entry.error} onRetry={entry.reload} />;
   } else if (!entry.formId) {
     content = (
       <Start
@@ -51,7 +53,7 @@ export default function FormBuilderPage() {
         busy={entry.creating}
         error={entry.createError}
         onPick={(start, title) => {
-          // An assignment's form that begins from nothing is named after the assignment, which the server knows.
+          // The server names an assignment's form after the assignment, and a description template, when they begin from nothing.
           const named = use === 'final_review' || start.from === 'template' || start.from === 'form';
           void entry.create(bodyOf(start), named ? title : undefined);
         }}

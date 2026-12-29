@@ -137,6 +137,9 @@ export function buildBreadcrumbs(
     if (pathname === '/app/forms/review') {
       return [classSegment, { label: 'Final Reviews', path: '/app/ta-review/final-reviews' }, { label: 'Review form' }];
     }
+    if (pathname === '/app/forms/project') {
+      return [classSegment, { label: 'Projects', path: '/app/projects' }, { label: 'Description template' }];
+    }
     if (pathname.startsWith('/app/forms/assignment/')) {
       return [classSegment, { label: 'Modules', path: '/app/modules' }, { label: state?.assignmentName ?? 'Assignment' }, { label: 'Form' }];
     }

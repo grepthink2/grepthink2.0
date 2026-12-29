@@ -49,7 +49,7 @@ export function FormPaper({
     <>
       <h3>{nameOf(b)}{b.required ? <>{' '}<span className="fb-what">Required</span></> : null}</h3>
       <Md>{b.guidelines_md}</Md>
-      {readOnly ? <ReadAnswers block={b} people={people} values={values} /> : <AnswerInput block={b} {...typing} />}
+      {readOnly ? <ReadAnswers block={b} people={people} values={values} /> : <AnswerInput block={b} anyLength={use === 'project_description'} {...typing} />}
       <SavedAnswers block={b} people={people} answers={saved.filter((a) => a.block_id === b.id)} />
     </>
   );

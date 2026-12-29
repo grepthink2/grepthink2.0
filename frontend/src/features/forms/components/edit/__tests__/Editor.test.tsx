@@ -324,3 +324,24 @@ describe('edits after answers', () => {
     expect(row('new')).toHaveTextContent('New');
   });
 });
+
+describe('a description template', () => {
+  it('offers its five kinds, and adds a prompt asked once with nobody named', async () => {
+    const { user, blocks } = renderEditor([q({ id: 'a', question: 'Goals' })], { use: 'project_description', team: null });
+    await user.click(screen.getAllByRole('button', { name: 'Add a block' })[0]);
+    expect(screen.getAllByRole('menuitem').map((m) => m.getAttribute('aria-label') ?? m.textContent)).toEqual([
+      expect.stringContaining('Section'), expect.stringContaining('Short answer'), expect.stringContaining('Long answer'),
+      expect.stringContaining('Choice'), expect.stringContaining('Text'),
+    ]);
+    await pick(user, 'Short answer');
+    expect(blocks()[1]).toMatchObject({ kind: 'short_answer', asked: 'once' });
+    expect(blocks()[1]).not.toHaveProperty('answered_by');
+  });
+
+  it('says a removed prompt is gone, and nothing of answers', () => {
+    renderEditor([q({ id: 'a', question: 'Goals' })], {
+      use: 'project_description', team: null, published: [q({ id: 'a', question: 'Goals' }), q({ id: 'b', question: 'Risks' })],
+    });
+    expect(screen.getByText('Risks').closest('.fb-gone')).toHaveTextContent('Risks is removed. Put it back');
+  });
+});

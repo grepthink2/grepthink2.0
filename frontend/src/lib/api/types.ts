@@ -2039,7 +2039,8 @@ export interface OfficeHoursInput {
 // Forms
 
 /** What a form is for: the class's final review, or one custom assignment. */
-export type ApiFormUse = 'final_review' | 'assignment';
+/** `project_description`: the class's description template, the prompts of Create Project. */
+export type ApiFormUse = 'final_review' | 'assignment' | 'project_description';
 export type ApiFormRole = 'meeting_ta' | 'review_ta' | 'instructor';
 export type ApiFormSource =
   | 'sprint_report'
@@ -2114,8 +2115,8 @@ export interface ApiForm {
   blocks: ApiFormBlock[];
   /** What people use now; null until the first publish. */
   published_blocks: ApiFormBlock[] | null;
-  /** Of the class's teams (or students) as it is now. */
-  answers: { answered: number; total: number; unit: 'teams' | 'students' };
+  /** Of the class's teams (or students) as it is now; zero `projects` on a description template, which keeps no answers. */
+  answers: { answered: number; total: number; unit: 'teams' | 'students' | 'projects' };
   /** How many answered each block, earlier versions of it included. */
   answers_by_block: Record<string, number>;
 }
@@ -2190,6 +2191,30 @@ export interface ApiFormAnswer {
 
 /** An answer to a question that has changed since, or about someone who left the team, with the block as it was asked. */
 export type ApiEarlierAnswer = ApiFormAnswer & { block: ApiFormBlock };
+
+// the description template in use
+
+interface ApiProjectPrompt {
+  id: string;
+  question: string;
+  guidelines_md: string;
+  required: boolean;
+}
+
+/** One block of a description template, as whoever creates a project reads it. */
+export type ApiProjectTemplateBlock =
+  | { id: string; kind: 'section'; title: string; intro_md: string }
+  | (ApiProjectPrompt & { kind: 'short_answer' | 'long_answer'; placeholder: string })
+  | (ApiProjectPrompt & ApiFormChoiceSettings & { kind: 'choice' })
+  | { id: string; kind: 'text'; body_md: string };
+
+/** What Create Project asks in a class: GET /api/classes/:classId/project-template. */
+export interface ApiProjectTemplate {
+  /** Null for GrepThink's own, while the class has none published. */
+  version: number | null;
+  title: string;
+  blocks: ApiProjectTemplateBlock[];
+}
 
 // the review form in use
 

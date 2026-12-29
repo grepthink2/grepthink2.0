@@ -157,7 +157,8 @@ backend/app/<feature>/{url,views,controller,models}.py   # one module per featur
   calendar_feed/     # a person's private .ics link (calendar_feeds): signed token, the feed built from schedule's builder
   mcp/               # scrum board MCP connector at /mcp (mcp SDK): tools, its own OAuth server, fill controller
   documents/         # a team's documents: kinds registry, revisions, finalize with a frozen snapshot, Markdown
-  forms/             # an instructor's review form and custom assignments: blocks, versions, the answer store
+  forms/             # an instructor's review form, custom assignments and description template (what Create Project
+                     # asks): blocks, versions, the answer store
   chat/              # a team's chat channels, one per service: providers/ (Discord), the install (signed state),
                      # and the reminders the dispatch tick plans from the schedule and posts (CHAT_REMINDERS)
   outbox/             # email outbox: enqueue, dispatcher, kinds, preferences, Maileroo webhook, and its
@@ -191,7 +192,8 @@ frontend/src/
   features/app/assignmentKind.ts # assignmentKind(type): the one reading of an assignment's type (none = TSR, a new one = unknown)
   features/app/lookingForRoles.ts # the roles a project can look for (id, label, icon) and a typed label's limits, which the API
                       # repeats; drawn by components/RolePicker on Create Project and in the edit dialog
-  features/forms/     # the form builder (/app/forms/review, /app/forms/assignment/:id), the review form and custom assignments in use:
+  features/forms/     # the form builder (/app/forms/review, /app/forms/project, /app/forms/assignment/:id), the review form, custom
+                      # assignments and Create Project's description template in use:
                       # model/ (a form as data, no React and no API), hooks/ (the draft that saves itself),
                       # components/read/ (FormPaper: a form as its reader meets it), components/edit/ (start, edit, publish),
                       # components/review/ (the form on a team's review page, lazy; the card to /app/review-guide),
@@ -318,7 +320,8 @@ Routers are registered in `app/main.py` under these prefixes: `/api` (auth: `log
 meetings), `/api/projects/{project_id}/tsrs` (one team's TSRs, for staff; `app/assignments`), `/api/search` (`index`), `/api/schedule` (a caller's items in one class for a range), `/api/classes/{class_id}/office-hours` and `/api/office-hours/{id}` (office hours and their cancelled dates), `/api/calendar/feed` (the caller's calendar subscription link: show, create or reset, turn off), `/api/projects/{project_id}/documents`,
 `/api/documents` and `/api/classes/{class_id}/documents` (a team's project documents), `/api/classes/{class_id}/forms`,
 `/api/classes/{class_id}/form-starts` and `/api/forms/{form_id}` (an instructor's forms), `/api/projects/{project_id}/review-form`,
-`/api/projects/{project_id}/evidence` and `/api/classes/{class_id}/review-guide` (the review form in use), `/api/projects/{project_id}/chat`
+`/api/projects/{project_id}/evidence` and `/api/classes/{class_id}/review-guide` (the review form in use),
+`/api/classes/{class_id}/project-template` (what Create Project asks), `/api/projects/{project_id}/chat`
 and `/api/chat/connections` (a team's chat channels), `/api/mcp` (the MCP connector's consent
 page answers and the caller's connected apps, Settings → Connected apps), plus attendance routes
 under `/api`. Outside the signed-in surface: `GET /api/calendar/{token}.ics`, the public calendar feed, whose signed token is its only credential (`app/calendar_feed`). Outside `/api`:

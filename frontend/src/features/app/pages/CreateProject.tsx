@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import ProjectView from '../components/Project/ProjectView';
 import { Alert } from '@/components/Alert/Alert';
@@ -9,7 +9,7 @@ import LogoSection from '../components/CreateProject/LogoSection';
 import TeamSidePanel from '../components/CreateProject/TeamSidePanel';
 import ProjectFooter from '../components/CreateProject/ProjectFooter';
 import { PRESET_SKILLS } from '../components/CreateProject/constants';
-import { generateTemplateMarkdown, parseTemplateFromMarkdown, publishedDescription } from '../utils/projectDescriptionTemplate';
+import { useProjectDescription, type DescriptionMode } from '../hooks/useProjectDescription';
 import { api } from '@/lib/api';
 import { uploadProjectLogo } from '@/lib/projectLogo';
 import { useClass, useSelectedClassRole, type Class, type ClassRole } from '@/lib/classContext';
@@ -18,23 +18,21 @@ import './CreateProject.scss';
 const CreateProject: React.FC = () => {
   const [projectTitle, setProjectTitle] = useState('');
   const [isPreview, setIsPreview] = useState(false);
-  const [descriptionMode, setDescriptionMode] = useState<'template' | 'markdown'>('template');
-  const [problemStatement, setProblemStatement] = useState('');
-  const [projectGoals, setProjectGoals] = useState('');
-  const [workingOn, setWorkingOn] = useState('');
-  const [techStack, setTechStack] = useState('');
   const [teamSize, setTeamSize] = useState('');
   const [skills, setSkills] = useState<string[]>([]);
   const [skillInput, setSkillInput] = useState('');
   const [showSkillSuggestions, setShowSkillSuggestions] = useState(false);
   const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
-  const [markdownContent, setMarkdownContent] = useState('');
   const [showClearDescriptionModal, setShowClearDescriptionModal] = useState(false);
   const [showSwitchToTemplateWarningModal, setShowSwitchToTemplateWarningModal] = useState(false);
   // The picked logo and the address the page shows it at, until the project exists to upload it to.
   const [logo, setLogo] = useState<{ file: File; url: string } | null>(null);
   // The project was created but its logo was not saved: the page says so instead of creating another.
   const [createdWithoutLogo, setCreatedWithoutLogo] = useState<{ id: string; name: string } | null>(null);
+  /** The class in which Create Project stopped on a required prompt: only its prompts are marked. */
+  const [stoppedIn, setStoppedIn] = useState<string | null>(null);
+  /** The first of the marked prompts is to take focus. */
+  const [focusPrompt, setFocusPrompt] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [classError, setClassError] = useState<string | null>(null);
@@ -54,6 +52,7 @@ const CreateProject: React.FC = () => {
   const navigate = useNavigate();
   const { selectedClass } = useClass();
   const classRole = useSelectedClassRole();
+  const description = useProjectDescription(selectedClass?.id);
 
   // A student or TA already on a project in this class may not create another one.
   const checksMembership =
@@ -115,80 +114,20 @@ const CreateProject: React.FC = () => {
     setSkills(skills.filter((s) => s !== skillToRemove));
   };
 
-  /** True if the user changed headers or overview text (markdown differs from canonical template). */
-  const markdownDiffersFromTemplate = (md: string): boolean => {
-    const trimmed = md.trim();
-    if (!trimmed) return false;
-    const parsed = parseTemplateFromMarkdown(trimmed);
-    const canonical = generateTemplateMarkdown(
-      parsed.problemStatement,
-      parsed.projectGoals,
-      parsed.workingOn,
-      parsed.techStack
-    );
-    const normalize = (s: string) =>
-      s
-        .trim()
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .join('\n')
-        .replace(/\n{3,}/g, '\n\n');
-    return normalize(trimmed) !== normalize(canonical);
-  };
+  const promptFocused = useCallback(() => setFocusPrompt(false), []);
 
   const clearDescriptionContent = () => {
-    setProblemStatement('');
-    setProjectGoals('');
-    setWorkingOn('');
-    setTechStack('');
-    setMarkdownContent('');
+    description.clear();
+    setStoppedIn(null);
   };
 
-  const performSwitchToTemplate = () => {
-    if (markdownContent.trim()) {
-      const parsed = parseTemplateFromMarkdown(markdownContent);
-      setProblemStatement(parsed.problemStatement);
-      setProjectGoals(parsed.projectGoals);
-      setWorkingOn(parsed.workingOn);
-      setTechStack(parsed.techStack);
-    }
-    setDescriptionMode('template');
-  };
-
-  const switchToMarkdown = () => {
-    if (descriptionMode === 'template') {
-      const hasAnyTemplateContent =
-        problemStatement.trim() !== '' ||
-        projectGoals.trim() !== '' ||
-        workingOn.trim() !== '' ||
-        techStack.trim() !== '';
-      setMarkdownContent(
-        hasAnyTemplateContent
-          ? generateTemplateMarkdown(problemStatement, projectGoals, workingOn, techStack)
-          : ''
-      );
-    }
-    setDescriptionMode('markdown');
-  };
-
-  const switchToTemplate = () => {
-    if (
-      descriptionMode === 'markdown' &&
-      markdownContent.trim() &&
-      markdownDiffersFromTemplate(markdownContent)
-    ) {
+  const switchMode = (mode: DescriptionMode) => {
+    if (mode === 'template' && description.mode === 'markdown' && !description.fits()) {
       setShowSwitchToTemplateWarningModal(true);
       return;
     }
-    performSwitchToTemplate();
+    description.setMode(mode);
   };
-
-  // What Live Preview shows is what Create Project saves.
-  const description = publishedDescription(
-    descriptionMode === 'markdown'
-      ? markdownContent
-      : generateTemplateMarkdown(problemStatement, projectGoals, workingOn, techStack),
-  );
 
   const handleCreateProject = async () => {
     setTitleError(null);
@@ -218,12 +157,20 @@ const CreateProject: React.FC = () => {
       return;
     }
 
+    if (description.missing.length > 0) {
+      // Live Preview has no prompts to mark.
+      setIsPreview(false);
+      setStoppedIn(selectedClass.id);
+      setFocusPrompt(true);
+      return;
+    }
+
     setSubmitting(true);
     try {
       const project = await api.createProject({
         class_id: selectedClass.id,
         name,
-        description: description || undefined,
+        description: description.text || undefined,
         team_size: teamSizeNum,
         looking_for_roles: selectedRoles.length > 0 ? selectedRoles : undefined,
         skills: skills.length > 0 ? skills : undefined,
@@ -286,27 +233,28 @@ const CreateProject: React.FC = () => {
           projectTitle={projectTitle}
           logoUrl={logo?.url}
           teamSize={teamSize}
-          descriptionMarkdown={description}
+          descriptionMarkdown={description.text}
           skills={skills}
           selectedRoles={selectedRoles}
         />
       ) : (
         <div className="create-project__content">
           <DescriptionEditor
-            descriptionMode={descriptionMode}
-            onSwitchToTemplate={switchToTemplate}
-            onSwitchToMarkdown={switchToMarkdown}
-            onClearRequest={() => setShowClearDescriptionModal(true)}
-            problemStatement={problemStatement}
-            onProblemStatementChange={setProblemStatement}
-            projectGoals={projectGoals}
-            onProjectGoalsChange={setProjectGoals}
-            workingOn={workingOn}
-            onWorkingOnChange={setWorkingOn}
-            techStack={techStack}
-            onTechStackChange={setTechStack}
-            markdownContent={markdownContent}
-            onMarkdownContentChange={setMarkdownContent}
+            mode={description.mode}
+            onMode={switchMode}
+            onClear={() => setShowClearDescriptionModal(true)}
+            blocks={description.blocks}
+            values={description.values}
+            onChange={description.setValues}
+            markdown={description.markdown}
+            onMarkdown={description.setMarkdown}
+            errors={stoppedIn !== null && stoppedIn === selectedClass?.id ? Object.fromEntries(description.missing.map((id) => [id, 'Answer this prompt'])) : {}}
+            focusError={focusPrompt}
+            onErrorFocused={promptFocused}
+            status={description.status}
+            onRetry={description.retry}
+            carriedOver={description.carriedOver}
+            canEditTemplate={classRole === 'instructor'}
           />
 
           <TeamSidePanel
@@ -336,7 +284,7 @@ const CreateProject: React.FC = () => {
 
       <ProjectFooter
         submitting={submitting}
-        isDisabled={submitting || !selectedClass || membershipLoading || !!existingProject || !!createdWithoutLogo}
+        isDisabled={submitting || !selectedClass || membershipLoading || description.status === 'loading' || !!existingProject || !!createdWithoutLogo}
         onCreateProject={handleCreateProject}
       />
 
@@ -358,12 +306,12 @@ const CreateProject: React.FC = () => {
         open={showSwitchToTemplateWarningModal}
         destructive
         title="Switch to Template?"
-        message="The current markdown uses custom formatting (headings or the overview text). Switching back to Template will map only the standard sections (Problem Statement, Project Goals, Scope of Work, Tech Stack) and will reset and drop other content."
+        message="Some of this text does not fit the template’s prompts: a heading or an introduction was changed, or text stands outside every prompt. Switching to Template keeps what is under the prompts’ headings and drops the rest."
         confirmLabel="Switch to template"
         cancelLabel="Stay"
         onCancel={() => setShowSwitchToTemplateWarningModal(false)}
         onConfirm={() => {
-          performSwitchToTemplate();
+          description.setMode('template');
           setShowSwitchToTemplateWarningModal(false);
         }}
       />

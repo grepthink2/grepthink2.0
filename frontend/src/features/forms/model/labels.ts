@@ -2,7 +2,7 @@ import {
   CalendarCheck, ClipboardCheck, Database, FileText, FolderGit2, Hash, List, ListChecks, Menu, MessageSquareText, Minus,
   TrendingUp, type LucideIcon,
 } from 'lucide-react';
-import type { BlockKind, EvidenceSource, Role } from './types';
+import type { BlockKind, EvidenceSource, FormUse, Role } from './types';
 
 export const KIND_LABEL: Record<BlockKind, string> = {
   section: 'Section',
@@ -13,6 +13,18 @@ export const KIND_LABEL: Record<BlockKind, string> = {
   text: 'Text',
   evidence: 'From GrepThink',
 };
+
+const KINDS = Object.keys(KIND_LABEL) as BlockKind[];
+
+/** The kinds of block a form of each use may have, in the order they are offered. The server refuses the others. */
+export const KINDS_OF_USE: Record<FormUse, readonly BlockKind[]> = {
+  final_review: KINDS,
+  assignment: KINDS.filter((k) => k !== 'evidence'),
+  project_description: ['section', 'short_answer', 'long_answer', 'choice', 'text'],
+};
+
+/** What its instructor calls it. */
+export const NOUN: Record<FormUse, string> = { final_review: 'form', assignment: 'form', project_description: 'template' };
 
 /** What each kind is for, under its name where a block is added. */
 export const KIND_ABOUT: Record<BlockKind, string> = {

@@ -11,7 +11,7 @@ import { Select } from '@components/Select/Select';
 import { Textarea } from '@components/Textarea/Textarea';
 import { Toggle } from '@components/Toggle/Toggle';
 import { isQuestion, nameOf, ownerOf, range, withKind } from '../../model/blocks';
-import { KIND_ICON, KIND_LABEL, ROLE_LABEL, SOURCE_LABEL } from '../../model/labels';
+import { KIND_ICON, KIND_LABEL, KINDS_OF_USE, ROLE_LABEL, SOURCE_LABEL } from '../../model/labels';
 import { LIMITS } from '../../model/limits';
 import { evidenceFor } from '../../model/load';
 import type {
@@ -27,7 +27,8 @@ import { NumberRange } from './NumberRange';
 import { Options } from './Options';
 
 const QUESTION_KINDS: QuestionKind[] = ['short_answer', 'long_answer', 'number', 'choice'];
-const KIND_OPTIONS = QUESTION_KINDS.map((value) => ({ value, label: KIND_LABEL[value] }));
+const kindOptions = (use: FormUse) =>
+  QUESTION_KINDS.filter((k) => KINDS_OF_USE[use].includes(k)).map((value) => ({ value, label: KIND_LABEL[value] }));
 const ASKED: { value: QuestionBlock['asked']; label: string }[] = [
   { value: 'once', label: 'Once' },
   { value: 'each_member', label: 'For each team member' },
@@ -105,6 +106,7 @@ function SectionPart({ block, blocks, use, errors, onChange, onSection, onLine, 
 
 function QuestionPart({ block, blocks, use, errors, showErrors, onChange, onAddEvidence, onLine, first }: PartProps<QuestionBlock>) {
   const review = use === 'final_review';
+  const describes = use === 'project_description';
   const [from] = useState(block.kind);
   const [noteOpen, setNoteOpen] = useState(Boolean(block.team_note_md));
   const [noteAsked, setNoteAsked] = useState(false);
@@ -113,7 +115,7 @@ function QuestionPart({ block, blocks, use, errors, showErrors, onChange, onAddE
     if (noteAsked) note.current?.focus();
   }, [noteAsked]);
   const answeredBy = block.answered_by ?? [];
-  const readers = review ? listOf(answeredBy.map((r) => (r === 'instructor' ? 'you' : `the ${ROLE_LABEL[r]}`))) : 'the students';
+  const readers = review ? listOf(answeredBy.map((r) => (r === 'instructor' ? 'you' : `the ${ROLE_LABEL[r]}`))) : describes ? 'whoever creates a project' : 'the students';
   const aside = from !== block.kind ? kept(from, block) : null;
   const offer = review ? evidenceFor(blocks, block) : null;
   const hasNote = noteOpen || Boolean(block.team_note_md);
@@ -186,12 +188,11 @@ function QuestionPart({ block, blocks, use, errors, showErrors, onChange, onAddE
         </div>
       ) : null}
       <div className="fb-sentence">
-        {review
-          ? <AnsweredBy value={answeredBy} onChange={(roles) => onChange({ answered_by: roles })} />
-          : <span className="fb-sentence__who">Students</span>}
-        <span>{!review ? 'give' : answeredBy.length > 1 ? 'each give' : 'gives'} a</span>
-        <Dropdown compact label="Kind" value={block.kind} options={KIND_OPTIONS} onChange={(kind) => onChange(withKind(block, kind))} />
-        <Dropdown compact label="Asked" value={block.asked} options={ASKED} onChange={(asked) => onChange({ asked })} />
+        {review ? <AnsweredBy value={answeredBy} onChange={(roles) => onChange({ answered_by: roles })} /> : null}
+        {!review && !describes ? <span className="fb-sentence__who">Students</span> : null}
+        <span>{describes ? 'Answered with a' : `${!review ? 'give' : answeredBy.length > 1 ? 'each give' : 'gives'} a`}</span>
+        <Dropdown compact label="Kind" value={block.kind} options={kindOptions(use)} onChange={(kind) => onChange(withKind(block, kind))} />
+        {describes ? null : <Dropdown compact label="Asked" value={block.asked} options={ASKED} onChange={(asked) => onChange({ asked })} />}
         <Toggle label="Required" checked={block.required} onChange={(e) => onChange({ required: e.target.checked })} />
       </div>
       {aside ? <p className="fb-hint" role="status">{aside}: choose {KIND_LABEL[from]} again and it comes back.</p> : null}

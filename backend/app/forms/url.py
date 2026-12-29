@@ -28,3 +28,6 @@ router.get("/classes/{class_id}/review-guide")(review_views.get_review_guide)
 router.get("/assignments/{assignment_id}/form")(assignment_views.get_assignment_form)
 router.put("/assignments/{assignment_id}/form/submission")(assignment_views.submit_form)
 router.get("/assignments/{assignment_id}/form/submissions")(assignment_views.list_submissions)
+
+# the description template in use
+router.get("/classes/{class_id}/project-template")(views.get_project_template)

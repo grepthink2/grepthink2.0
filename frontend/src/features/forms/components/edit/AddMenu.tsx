@@ -3,13 +3,11 @@ import { Info, Plus } from 'lucide-react';
 import { Button } from '@components/Button/Button';
 import { Menu, MenuItem } from '@components/Menu/Menu';
 import { Popover } from '@components/Popover/Popover';
-import { KIND_ABOUT, KIND_ICON, KIND_LABEL } from '../../model/labels';
+import { KIND_ABOUT, KIND_ICON, KIND_LABEL, KINDS_OF_USE } from '../../model/labels';
 import { LIMITS } from '../../model/limits';
 import type { BlockKind, FormUse } from '../../model/types';
 
 export const FULL = `${LIMITS.blocks} blocks is the most a form can have.`;
-
-const KINDS = Object.keys(KIND_LABEL) as BlockKind[];
 
 export interface AddMenuProps {
   use: FormUse;
@@ -26,7 +24,7 @@ export interface AddMenuProps {
 export function AddMenu({ use, onAdd, full = false, label = 'Add a block', variant = 'outline', sections = true }: AddMenuProps) {
   const [open, setOpen] = useState(false);
   if (full) return <p className="fb-full"><Info size={16} aria-hidden="true" /> {FULL} Delete one to add another.</p>;
-  const kinds = KINDS.filter((k) => (sections || k !== 'section') && (use === 'final_review' || k !== 'evidence'));
+  const kinds = KINDS_OF_USE[use].filter((k) => sections || k !== 'section');
   return (
     <Popover
       open={open}
