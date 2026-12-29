@@ -1,6 +1,6 @@
 """Application-wide error types and exception handling.
 
-Failures reach the client in one of three ways:
+Failures reach the client in one of four ways:
 
 * ``DatabaseError`` and its subclasses: a request to the database failed.
   PostgREST rejected it (a constraint, a missing column, a permission) or the
@@ -10,6 +10,9 @@ Failures reach the client in one of three ways:
   ``database_conflict``, ``database_read_failed``, ``database_write_failed``).
   PostgREST's code and message go to the log only.
 * ``HTTPException`` raised deliberately by a route: answered as raised.
+* A request that does not fit its model: FastAPI's 422, without the ``input`` it would repeat. What was
+  sent may be a student's answer, and one that JSON cannot hold (``NaN``, half a surrogate pair) would
+  fail the response and reach the log with the traceback.
 * Anything else is a bug. It is reported to Sentry (when ``SENTRY_DSN`` is set),
   logged with the request method and path, and answered with
   ``{"detail": "Internal server error", "code": "internal_error"}``.
@@ -29,6 +32,8 @@ import logging
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.core.sentry import redact_feed_token, report_unhandled_exception
@@ -172,6 +177,11 @@ async def _app_error(request: Request, exc: AppError) -> JSONResponse:
     )
 
 
+async def _invalid_request(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    errors = [{key: part for key, part in e.items() if key != "input"} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
+
+
 async def _unhandled_exception(request: Request, exc: Exception) -> JSONResponse:
     # Report first (a no-op without SENTRY_DSN): Sentry then records the error as
     # unhandled, where the log call below would file it as handled. It also waits for
@@ -192,4 +202,5 @@ async def _unhandled_exception(request: Request, exc: Exception) -> JSONResponse
 def install_exception_handlers(app: FastAPI) -> None:
     """Register the handlers on ``app``. Called once from ``app.main``."""
     app.add_exception_handler(AppError, _app_error)
+    app.add_exception_handler(RequestValidationError, _invalid_request)
     app.add_exception_handler(Exception, _unhandled_exception)

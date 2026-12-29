@@ -75,7 +75,7 @@ Read this before changing attendance, TA assignment, team meetings, final review
   (`isSubmittedLate` in that file), so the note and the badge agree.
   After a published assignment's `due_at` passes, moving
   `close_date` or unpublishing is refused (400): set `accept_until`. A draft can always be
-  rescheduled. `create_tsr`, `update_tsr_entry` (students) and `submit_feedback` enforce the window
+  rescheduled. `create_tsr`, `update_tsr_entry` (students), `submit_feedback` and `submit_form` enforce the window
   (403 `"This assignment is not open yet"` / `"This assignment is closed"`).
   `app.assignments.deadlines` holds the arithmetic and the clock (`now_utc`, patched in tests).
   A deadline reminder (`app/outbox/reminders.py`, off until `EMAIL_DEADLINE_REMINDERS`) is due at

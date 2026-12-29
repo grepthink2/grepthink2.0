@@ -673,6 +673,9 @@ export interface UpdateAssignmentTsrPayload {
   scrum_master_notes?: string;
 }
 
+/** `custom` is an assignment whose questions are a form; it never becomes another type, nor another type it. */
+export type ApiAssignmentType = 'tsr' | 'interest_form' | 'feedback' | 'custom';
+
 export interface ApiAssignment {
   id: string;
   /** Backend uses capital T for this column */
@@ -681,7 +684,7 @@ export interface ApiAssignment {
   close_date: string;
   status: 'draft' | 'publish';
   class_id: string;
-  assignment_type?: string;
+  assignment_type?: ApiAssignmentType;
   created_at?: string;
   /** Instructor list: any TSR row exists for this assignment */
   has_tsr_responses?: boolean;
@@ -695,6 +698,15 @@ export interface ApiAssignment {
   students_submitted?: number;
   feedback_submitted?: number;
   feedback_total?: number;
+  /** Custom assignments only, for every reader; null while there is no form (the instructor's list). */
+  form_filled_in_by?: 'each_student' | 'team' | null;
+  /** Instructor list, custom assignments only: how its form stands. It can be published once the form is. */
+  form_status?: 'none' | 'draft' | 'published';
+  /** Published, and its draft differs from what is published. */
+  form_has_changes?: boolean;
+  /** Of `form_total`: students, or teams with a student on them when the form is filled in one per team. */
+  form_submitted?: number;
+  form_total?: number;
   /**
    * The deadline instant: the first moment after close_date in the school's time zone. Null for an
    * assignment stored without one, which the database allows, and missing from a feedback overview's
@@ -721,7 +733,7 @@ export interface ApiAssignmentTeam {
 export interface ApiAssignmentDetail {
   id: string;
   Title: string;
-  assignment_type?: string | null;
+  assignment_type?: ApiAssignmentType | null;
   status: 'draft' | 'publish';
   class_id: string;
   open_date: string;
@@ -729,6 +741,8 @@ export interface ApiAssignmentDetail {
   due_at?: string | null;
   accept_until?: string | null;
   teams: ApiAssignmentTeam[];
+  /** A custom assignment only; null while it has no form, which only the instructor sees. */
+  form_filled_in_by?: 'each_student' | 'team' | null;
 }
 
 /** The caller's own submissions across a class's assignments (GET /api/assignments/my-submissions). */
@@ -737,10 +751,12 @@ export interface ApiMySubmissions {
   tsrs: { assignment_id: string; project_id: string | null }[];
   /** Feedback assignments the caller has answered. */
   feedback_assignment_ids: string[];
+  /** One entry per place of a custom assignment the caller, or their team, submitted; no team is null. */
+  custom: { assignment_id: string; project_id: string | null }[];
 }
 
 /** Fallback when the submissions read fails: treat everything as not yet submitted. */
-export const emptyMySubmissions = (): ApiMySubmissions => ({ tsrs: [], feedback_assignment_ids: [] });
+export const emptyMySubmissions = (): ApiMySubmissions => ({ tsrs: [], feedback_assignment_ids: [], custom: [] });
 
 /** Roster alerts for one class the caller created (GET /api/classes/attention-summary). */
 export interface ApiClassAttention {
@@ -764,8 +780,9 @@ export interface CreateAssignmentPayload {
   title: string;
   open_date: string;
   close_date: string;
+  /** A custom assignment is created as a draft. */
   status?: 'draft' | 'publish';
-  assignment_type?: string;
+  assignment_type?: ApiAssignmentType;
 }
 
 export interface UpdateAssignmentPayload {
@@ -773,7 +790,7 @@ export interface UpdateAssignmentPayload {
   open_date?: string;
   close_date?: string;
   status?: 'draft' | 'publish';
-  assignment_type?: string;
+  assignment_type?: ApiAssignmentType;
   /** An ISO instant with its offset (e.g. `date.toISOString()`): the backend reads a value without one as UTC. */
   accept_until?: string;
   clear_accept_until?: boolean;
@@ -2266,4 +2283,95 @@ export interface ApiReviewGuide {
   title: string;
   /** A null title: questions before the form's first section. */
   sections: { title: string | null; items: { question: string; note_md: string }[] }[];
+}
+
+// custom assignments
+
+/** A team member a question is asked about, or who submitted. */
+export interface ApiFormPerson {
+  user_id: string;
+  name: string;
+}
+
+/**
+ * Where one submission of a custom assignment goes: one of the student's teams, or no team for a student
+ * on none (`people` is then empty, and nothing asked for each member is asked).
+ */
+export interface ApiFormPlace {
+  project_id: string | null;
+  project_name: string | null;
+  /** Who "for each team member" is: the teammates, and the student too on a form filled in one per team. */
+  people: ApiFormPerson[];
+  /** The first time; null until it is submitted. */
+  submitted_at: string | null;
+  updated_at: string | null;
+  /** The last to submit it. */
+  submitted_by: ApiFormPerson | null;
+  answers: ApiFormAnswer[];
+  /** Read only. Those about someone who left the team are here too, and `subject_name` names them. */
+  earlier: (ApiEarlierAnswer & { subject_name: string | null })[];
+}
+
+/** A published form as whoever fills it in reads it. */
+export interface ApiPublishedForm {
+  id: string;
+  title: string;
+  version: number;
+  filled_in_by: 'each_student' | 'team';
+  blocks: ApiFormBlock[];
+}
+
+/** GET /api/assignments/:id/form. */
+export interface ApiAssignmentForm {
+  form: ApiPublishedForm;
+  window: { open_date: string | null; close_date: string | null; due_at: string | null; accept_until: string | null };
+  /** True for a student of the class, whatever the window; false for the instructor and a TA. */
+  can_submit: boolean;
+  /** A student's only. Empty for a student on no team when the form is filled in one per team. */
+  places: ApiFormPlace[];
+}
+
+/** PUT /api/assignments/:id/form/submission: every answer of one place. What is left out is cleared. */
+export interface SubmitAssignmentFormInput {
+  /** Null only for a student on no team. */
+  project_id: string | null;
+  /** The version of the form that was answered. */
+  version: number;
+  answers: { block_id: string; subject_id: string | null; value: ApiFormAnswer['value'] }[];
+}
+
+/** One entry of the `detail` a submission with a required question left empty (422) answers with. */
+export interface ApiFormMissingAnswer {
+  block_id: string;
+  subject_id: string | null;
+  message: string;
+}
+
+export interface ApiFormSubmissionRow {
+  project_id: string | null;
+  project_name: string | null;
+  /** The student; null on a form filled in one per team. */
+  respondent: ApiFormPerson | null;
+  /** Who its answers are about, on the team still or not. */
+  people: ApiFormPerson[];
+  submitted_at: string;
+  updated_at: string;
+  /** First submitted at or after the deadline. */
+  late: boolean;
+  version: number;
+  answers: ApiFormAnswer[];
+  earlier: ApiEarlierAnswer[];
+}
+
+/** GET /api/assignments/:id/form/submissions (the class instructor). */
+export interface ApiFormSubmissions {
+  /** Null until the form is published. */
+  form: ApiPublishedForm | null;
+  /** By team, then by name. */
+  submissions: ApiFormSubmissionRow[];
+  /** Students, once per team of theirs; on a form filled in one per team, teams. Empty while a draft. */
+  not_submitted: (Partial<ApiFormPerson> & { project_id: string | null; project_name: string | null })[];
+  /** Of `total_count`: the class's students, or its teams with a student on them. */
+  submitted_count: number;
+  total_count: number;
 }

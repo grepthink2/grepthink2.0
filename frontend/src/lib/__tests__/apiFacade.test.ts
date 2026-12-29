@@ -62,7 +62,7 @@ describe('api facade', () => {
   });
 
   it('re-exports the shared values and the error type', () => {
-    expect(emptyMySubmissions()).toEqual({ tsrs: [], feedback_assignment_ids: [] });
+    expect(emptyMySubmissions()).toEqual({ tsrs: [], feedback_assignment_ids: [], custom: [] });
     expect(new ApiError(404, 'Not found', 'Request failed')).toBeInstanceOf(Error);
   });
 });

@@ -219,7 +219,7 @@ describe('AssignmentDetail', () => {
     ['tsr', '/app/modules/tsr/a-tsr'],
     ['feedback', '/app/modules/feedback/a-tsr'],
     ['interest_form', '/app/modules'],
-  ])("sends the class instructor to their view of a %s", async (type, path) => {
+  ] as const)("sends the class instructor to their view of a %s", async (type, path) => {
     store.roles[HOME.id] = 'instructor';
     vi.mocked(api.getAssignment).mockResolvedValue({ ...TSR, assignment_type: type, teams: [] });
     renderAt('/app/assignments/a-tsr');
