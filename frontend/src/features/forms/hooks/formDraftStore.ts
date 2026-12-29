@@ -30,9 +30,12 @@ export const NO_DRAFT: DraftState = {
 
 const isStale = (err: unknown) => err instanceof ApiError && err.code === 'FORM_DRAFT_STALE';
 
+/** The draft could not be saved, so nothing was published. Its message says why. */
+class NotSavedError extends Error {}
+
 /** The server's words, or that it could not be asked. */
 export const reasonOf = (err: unknown): string =>
-  err instanceof ApiError ? err.message : 'GrepThink could not be reached. Check your connection.';
+  err instanceof ApiError || err instanceof NotSavedError ? err.message : 'GrepThink could not be reached. Check your connection.';
 
 /** The `detail` of a refused publish: a list of errors, one for each thing to fix. */
 function publishErrorsOf(err: unknown): ApiFormPublishError[] | null {
@@ -202,7 +205,7 @@ export class FormDraftStore {
   /** Runs a write that answers the whole form, which `keep` may then change. It rejects with what to say. */
   private async rewrite(send: () => Promise<ApiForm>, keep: (was: DraftState, typed: boolean) => void): Promise<void> {
     while (this.writing) await this.writing;
-    if (this.state.saving === 'stale') throw new Error(this.state.saveError ?? '');
+    if (this.state.saving === 'stale') throw new NotSavedError(this.state.saveError ?? '');
     const seen = this.changes;
     await this.write(async () => {
       try {
@@ -220,7 +223,7 @@ export class FormDraftStore {
   }
 
   readonly publish = async (): Promise<PublishResult> => {
-    if (!(await this.flush())) throw new Error(this.state.saveError ?? '');
+    if (!(await this.flush())) throw new NotSavedError(this.state.saveError ?? '');
     try {
       await this.rewrite(() => api.publishForm(this.id, this.rev), ({ blocks, title, filledInBy }, typed) => {
         // What was typed while it ran is a change to what came back.
