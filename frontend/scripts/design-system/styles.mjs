@@ -4,7 +4,7 @@
  * 1. The token stylesheets' root and theme blocks, less the custom properties tokens.json carries (the
  *    page declares those from tokens.json), so a token the format cannot hold is still declared.
  * 2. A base layer scoped to the kit's own elements, standing in for what the app's index.css gives
- *    every element: the border-box sizing on kit elements and everything inside them, and the root
+ *    every element: the border-box sizing and the selected-text colours on kit elements and everything inside them, and the root
  *    font, line height and text colour on the outermost kit element (only there, since the three
  *    inherit: set on every kit element, they would override a colour or font a kit element
  *    inherits from the one around it). Every selector is inside `:where()`, so the layer has no
@@ -262,6 +262,7 @@ export function baseLayer(selectors, rootValues = readRootValues()) {
     "/* Base layer: what the app's index.css gives every element, here for kit elements only, with no specificity. */",
     `${sizing.join(',\n')} { box-sizing: border-box; }`,
     `${kit}, ${kit} * { scrollbar-width: thin; scrollbar-color: var(--gt-border-control) transparent; }`,
+    `@media (forced-colors: none) { ${kit}::selection, ${kit} *::selection { background-color: var(--gt-selection); color: var(--gt-on-selection); } ${kit}:where(img)::selection, ${kit} :where(img)::selection { background-color: color-mix(in srgb, var(--gt-selection) 50%, transparent); } }`,
     `:where(${kit}:not(${kit} *)) { font-family: var(--gt-font-sans); line-height: ${rootValues.lineHeight}; color: ${rootValues.color}; }`,
   ].join('\n');
 }

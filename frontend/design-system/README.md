@@ -92,6 +92,8 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Press:** slight translateY(0.5px) on a button and on a card that is one; no shrink effects.
 - **Motion:** has a section of its own, below.
 - **Focus:** always-visible 2px accent-blue ring (`--gt-focus-ring`), tight variant for fields.
+- **Selected text:** accent blue, `--gt-on-selection` on `--gt-selection`: dark text on a light blue in
+  light, white on a deep blue in dark. One pair on every ground, set globally; a component never sets its own.
 - **Layout:** fixed sidebar 256px (64px collapsed; off-canvas drawer < 768px), canvas
   content column, floating messages tab bottom-right (48px clearance). Tables collapse into
   2-col grid cards on mobile.
