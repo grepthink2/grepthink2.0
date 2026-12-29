@@ -23,6 +23,7 @@ const TEXT = [
   [['segment-count'], SELECTED],
   [['text-link'], ['surface', 'canvas', 'surface-muted', 'surface-sunken', 'surface-raised']],
   [['text-inverse'], ['surface-inverse']],
+  [['on-selection'], ['selection/surface', 'selection/surface-raised', 'selection/primary', 'selection/sidebar', 'selection/dark-surface']],
   [['on-primary'], ['primary', 'primary-hover']],
   [['on-fill'], [
     'success', 'error', 'error-hover', 'info', 'sidebar', 'amber-700', 'gray-600',

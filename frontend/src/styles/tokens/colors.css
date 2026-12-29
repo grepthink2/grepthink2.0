@@ -155,6 +155,11 @@
   --gt-focus-ring-gap:   var(--gt-gray-0);
   --gt-focus-ring-color: var(--gt-blue-500);
 
+  /* Selected text (index.css ::selection): the accent blue, never the brand green, which is the fill of buttons and the sidebar.
+     The fill is 99% on purpose: Safari makes an opaque one translucent, and its text is then unreadable on a dark or green ground. */
+  --gt-selection:    rgba(163, 194, 255, 0.99);   /* blue-200 */
+  --gt-on-selection: var(--gt-gray-900);
+
   /* Overlay / scrim */
   --gt-scrim: rgba(0, 0, 0, 0.5);
 
@@ -260,6 +265,10 @@
   /* Focus ring parts */
   --gt-focus-ring-gap:   var(--gt-night-850);
   --gt-focus-ring-color: var(--gt-blue-300);   /* 6.3:1 on a card */
+
+  /* Selected text */
+  --gt-selection:    rgba(27, 87, 214, 0.99);   /* blue-600 */
+  --gt-on-selection: var(--gt-gray-0);
 
   /* Overlay / scrim */
   --gt-scrim: rgba(3, 8, 6, 0.66);
