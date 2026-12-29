@@ -164,9 +164,19 @@ describe('FinalReviewDetail: a class with a review form', () => {
     expect(screen.queryByRole('button', { name: 'Save all' })).not.toBeInTheDocument();
     await user.click(button('Reload the form'));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Reload the form' })).not.toBeInTheDocument());
+    expect(screen.queryByText('The form was published again')).not.toBeInTheDocument();
     await user.click(button('Save answers'));
     expect(await screen.findByText('Answers saved')).toBeInTheDocument();
     expect(mocked.saveFinalReviewScores).toHaveBeenCalledTimes(1);
+  });
+
+  it('says at the save bar that a marked answer holds the save back', async () => {
+    const user = await open('review', [{ ...ask('n', 'Hours', ['review_ta']), kind: 'number', min: 1, max: 5, step: 1, unit: '' } as ApiFormBlock]);
+    await user.type(await box('Hours'), '9');
+    expect(screen.getByText('Unsaved changes · Fix the marked answers first')).toBeInTheDocument();
+    await user.click(button('Save answers'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Fix the marked answers first');
+    expect(mocked.saveReviewAnswers).not.toHaveBeenCalled();
   });
 
   it('the Meeting TA gets the save bar for an answer that is theirs', async () => {

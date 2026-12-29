@@ -11,6 +11,7 @@ export function FoldedCard({ title, subtitle, children }: { title: string; subti
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
     <Card
+      className="fb-folded-card"
       title={title}
       subtitle={subtitle}
       divided={open}

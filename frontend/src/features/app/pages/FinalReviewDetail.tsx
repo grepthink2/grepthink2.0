@@ -16,7 +16,7 @@ import {
   formatReviewTime,
 } from './finalReviewTemplate';
 import { EarlierNotes } from '@features/forms/components/review/EarlierNotes';
-import { useReviewForm } from '@features/forms/hooks/useReviewForm';
+import { FIX_FIRST, useReviewForm } from '@features/forms/hooks/useReviewForm';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
@@ -758,7 +758,8 @@ const FinalReviewDetail: React.FC = () => {
   const showSavebar = pending || savedFlash !== null;
   const savebarMessage = scoresBlocked
     ? blockReasons.join(' · ')
-    : pending ? 'Unsaved changes' : savedFlash;
+    // Said here too: the page's own alert is far above the form.
+    : pending ? (reviewForm.invalid.length ? `Unsaved changes · ${FIX_FIRST}` : 'Unsaved changes') : savedFlash;
 
   return (
     <div className="ta-page final-reviews frd">
@@ -1023,7 +1024,13 @@ const FinalReviewDetail: React.FC = () => {
         <div className="frd__form">
           <ErrorBoundary resetKey={projectId} fallback={<Alert tone="error">The review form could not be shown. Reload the page to try again.</Alert>}>
             <Suspense fallback={<NotesLines />}>
-              <ReviewForm state={reviewForm} teamName={detail.project.name ?? 'The team'} projectId={projectId} disabled={saving} />
+              <ReviewForm
+                state={reviewForm}
+                teamName={detail.project.name ?? 'The team'}
+                projectId={projectId}
+                disabled={saving}
+                onReloaded={() => setActionError(null)}
+              />
             </Suspense>
           </ErrorBoundary>
           <EarlierNotes content={detail.notes?.content} members={detail.members} />

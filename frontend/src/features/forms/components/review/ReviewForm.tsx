@@ -21,6 +21,8 @@ export interface ReviewFormProps {
   projectId: string;
   /** While a save is on its way. */
   disabled?: boolean;
+  /** The form was read again, after a save it refused. */
+  onReloaded?: () => void;
 }
 
 const FILL_IN_AS: { value: FormRole; label: string }[] =
@@ -41,7 +43,7 @@ function linksFor(projectId: string, evidence: EvidenceMap): Partial<Record<Evid
 }
 
 /** The form or the team changed under the page: the way on, then what the new form has no place for. */
-function StaleAlert({ state, disabled }: { state: ReviewFormState; disabled: boolean }) {
+function StaleAlert({ state, disabled, onReloaded }: { state: ReviewFormState; disabled: boolean; onReloaded?: () => void }) {
   const { stale, reload, dismissDropped } = state;
   const [trying, setTrying] = useState<'busy' | 'failed' | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -56,6 +58,7 @@ function StaleAlert({ state, disabled }: { state: ReviewFormState; disabled: boo
     try {
       await reload();
       setTrying(null);
+      onReloaded?.();
     } catch {
       setTrying('failed');
     }
@@ -87,7 +90,7 @@ function StaleAlert({ state, disabled }: { state: ReviewFormState; disabled: boo
 }
 
 /** The class's review form on a team's review page: what the viewer answers, and what everyone else did. */
-export default function ReviewForm({ state, teamName, projectId, disabled = false }: ReviewFormProps) {
+export default function ReviewForm({ state, teamName, projectId, disabled = false, onReloaded }: ReviewFormProps) {
   const { form, viewerRole, as, setAs, values, others, people, missing, setValue } = state;
   const evidence = useEvidence(projectId, form?.blocks);
   if (!form) return null;
@@ -110,7 +113,7 @@ export default function ReviewForm({ state, teamName, projectId, disabled = fals
           </div>
         ) : null}
       </header>
-      <StaleAlert state={state} disabled={disabled} />
+      <StaleAlert state={state} disabled={disabled} onReloaded={onReloaded} />
       {nothing ? (
         <Card><EmptyState variant="card" title="Nobody has answered yet" description="Nothing in this form is yours to answer. What others answer shows here once it is saved." /></Card>
       ) : (

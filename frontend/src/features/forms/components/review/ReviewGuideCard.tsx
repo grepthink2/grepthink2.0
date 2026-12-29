@@ -15,8 +15,8 @@ export default function ReviewGuideCard({ classId }: { classId: string }) {
     if (own && selectedClass?.id !== classId) setSelectedClass(own);
   };
   return (
-    <Card title="How you’ll be reviewed">
-      <div className="fb-guide-card">
+    <Card className="fb-guide-card" title="How you’ll be reviewed" divided={false}>
+      <div>
         <p>Your instructor wrote what the review looks at.</p>
         <Button to="/app/review-guide" size="sm" variant="outline" onClick={openClass}>Read it</Button>
       </div>

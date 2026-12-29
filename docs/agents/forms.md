@@ -131,6 +131,29 @@ one lazy page), for the class instructor only: the route guard sends everyone el
   Never add a block to it whole: guidelines, `answered_by` and placeholders are not for students. The switch
   (`team_page_on`) and the title are the form's own and act at once.
 
+**On the page.** `FinalReviewDetail` asks for the team's form beside the review itself. While the class has none
+published it draws the "Review notes" worksheet and saves it as it always did; with one, the form stands in its place,
+the notes route is not called, and notes saved before are folded under the form ("Earlier notes"). A form that cannot
+be read never holds up the scores.
+
+| File (`frontend/src/features/forms/`) | Holds |
+| --- | --- |
+| `hooks/useReviewForm.ts` | what the server has, what is typed over it, and sending the difference |
+| `hooks/useEvidence.ts` | the evidence a form's blocks show about one team: each source asked for once (the editor uses it too) |
+| `components/review/ReviewForm.tsx` | the form on the page: "Fill in as", the paper, the way on when the form changed |
+| `components/review/EarlierAnswers.tsx`, `EarlierNotes.tsx` | the two folded, read-only cards |
+| `pages/ReviewGuidePage.tsx`, `components/review/ReviewGuideCard.tsx` | `/app/review-guide`, and the card on a team's page that leads to it |
+
+- **The save bar's notes half reads the form** (`dirty`, `save`). It sends what differs from what was loaded, for every
+  role it was typed as, at most 200 answers a request. "Save all" sends the scores first; answers refused after that stay
+  typed and unsaved.
+- **What was typed is kept apart from what was loaded** (`Held.typed`). A fresh read replaces only the second, and a value
+  typed and put back is let go of then, so it cannot overwrite a colleague's newer answer.
+- **A change of the form under the page** (409 `FORM_VERSION_CHANGED`, or an answer about someone who has left the team)
+  offers "Reload the form". `reload()` puts back each typed value whose question still takes it (same `kind` and `asked`, a
+  role that still answers, an option that still says the same) and shows the text of the rest, to copy.
+- **Roles:** use `ApiReviewForm.viewer_role` for the form and the review's own `viewer_role` for the scores.
+
 ## Custom assignments
 
 The thread that builds custom assignments fills this in.
