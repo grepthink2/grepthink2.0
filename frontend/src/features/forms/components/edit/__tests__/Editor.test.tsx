@@ -168,6 +168,7 @@ describe('deleting and duplicating', () => {
     expect(view.ids()).toEqual(before);
     expect(question(view.blocks(), 'b-code-review').question).toBe('Code review!');
     expect(view.said()).toBe('Testing & CI/CD, 3 of 3 in Code');
+    expect(screen.getByRole('button', { name: 'Edit Testing & CI/CD' })).toHaveFocus();
   });
 
   it('deletes the block that is open', async () => {
@@ -279,8 +280,8 @@ describe('edits after answers', () => {
   });
 
   it('counts the students of an assignment each student fills in', () => {
-    renderEditor(checkin(), { use: 'assignment', published: checkin(), answers: { 'c-hours': 1 } });
-    expect(screen.getByText('1 team answered')).toBeInTheDocument();
+    renderEditor(checkin(), { use: 'assignment', published: checkin(), answers: { 'c-hours': 1 }, unit: 'student' });
+    expect(screen.getByText('1 student answered')).toBeInTheDocument();
   });
 
   it('leaves a line where a removed question was, and puts it back', async () => {
@@ -290,6 +291,7 @@ describe('edits after answers', () => {
     expect(view.row('b-style-guides')).toHaveTextContent('Definition of Done is removed. Nobody had answered it.');
     await view.user.click(screen.getByRole('button', { name: 'Put back Use of AI tools' }));
     expect(view.ids()).toEqual(draft115b().map((b) => b.id).filter((id) => id !== 'b-dod'));
+    expect(screen.getByRole('button', { name: 'Edit Use of AI tools' })).toHaveFocus();
   });
 
   it('marks an edit that touches answers, and takes it back', async () => {

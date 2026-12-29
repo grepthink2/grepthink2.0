@@ -46,6 +46,8 @@ export interface EditorProps {
   unit?: Unit;
   openId: string | null;
   setOpenId: Dispatch<SetStateAction<string | null>>;
+  /** The block that is open as the editor appears takes focus: the page went to it. @default false */
+  goToOpen?: boolean;
   /** The blocks whose errors may show: opened and closed again, or all of them once Publish was pressed. */
   seen: ReadonlySet<string>;
   setSeen: Dispatch<SetStateAction<ReadonlySet<string>>>;
@@ -71,14 +73,14 @@ const runsFor = (items: Block[], people: Person[]): Run[] => (people.length ? ru
  * in the margin, so editing never changes the form's own shape.
  */
 export function Editor({
-  use, blocks, setBlocks, team, people, published, changes, answersByBlock, unit = 'team', openId, setOpenId, seen, setSeen,
-  toasts, evidence, rail, onRemoveAnswered,
+  use, blocks, setBlocks, team, people, published, changes, answersByBlock, unit = 'team', openId, setOpenId,
+  goToOpen = false, seen, setSeen, toasts, evidence, rail, onRemoveAnswered,
 }: EditorProps) {
   const root = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState('');
   const [moved, setMoved] = useState<string | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
-  const [focusKey, setFocusKey] = useState(0);
+  const [focusKey, setFocusKey] = useState(goToOpen ? 1 : 0);
   const [panel, setPanel] = useState<'sections' | 'about' | null>(null);
   const current = useSectionInView();
   const teamName = team?.name ?? 'The team';
@@ -191,6 +193,8 @@ export function Editor({
       return;
     }
     setMoved(null);
+    // The button pressed goes with its toast, or with the line it was on.
+    focusNext.current = linkOf(id);
     setBlocks((bs) => putBack(was, bs, id));
     setSaid(whereabouts(next, id));
   };
@@ -218,6 +222,8 @@ export function Editor({
   const place = (next: Block[], id: string) => {
     if (next === blocks) return;
     setMoved(id);
+    // An open block that lands in another Section is drawn anew there, and must not take focus as if it had just opened.
+    setFocusKey(0);
     setBlocks(next);
     unfold(next, id);
     setSaid(whereabouts(next, id));

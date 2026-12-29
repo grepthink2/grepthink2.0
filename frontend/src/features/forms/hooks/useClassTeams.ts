@@ -17,8 +17,8 @@ function teamsOf(projects: ApiProject[], students: ApiStudent[]): Team[] {
       id: p.id,
       name: p.name,
       members: students
-        .filter((s) => s.project_id === p.id && s.enrollment_role !== 'ta' && s.user_id)
-        .map((s) => ({ user_id: s.user_id as string, name: [s.first_name, s.last_name].filter(Boolean).join(' ') || 'A student' })),
+        .filter((s) => s.project_id === p.id && s.enrollment_role !== 'ta')
+        .map((s) => ({ user_id: s.id, name: [s.first_name, s.last_name].filter(Boolean).join(' ') || 'A student' })),
     }))
     .filter((t) => t.members.length > 0)
     .sort((a, b) => a.name.localeCompare(b.name));

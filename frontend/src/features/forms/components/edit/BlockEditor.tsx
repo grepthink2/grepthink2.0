@@ -63,7 +63,7 @@ export interface BlockEditorProps {
   onUndoChange: () => void;
   /** Its `OrderControls`. */
   order: ReactNode;
-  /** A new value puts focus in the block's first field. */
+  /** A new value puts focus in the block's first field, or the first with an error. */
   focusKey: number;
   evidence: EvidenceMap;
   teamName: string;
@@ -238,9 +238,11 @@ function Part(props: PartProps<Block>) {
  */
 export function BlockEditor(props: BlockEditorProps) {
   const { block, showErrors, change, unit, onClose, onDuplicate, onDelete, onAddLike, onUndoChange, order, focusKey } = props;
+  const root = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    const el = first.current;
+    // Straight to what is wrong, when that may be said.
+    const el = root.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? first.current;
     if (!focusKey || !el) return;
     el.focus({ preventScroll: true });
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.setSelectionRange(el.value.length, el.value.length);
@@ -259,7 +261,7 @@ export function BlockEditor(props: BlockEditorProps) {
   const name = nameOf(block);
 
   return (
-    <div className="fb-open">
+    <div ref={root} className="fb-open">
       <div className="fb-open__bar">
         {order}
         <span className="fb-open__kind"><Icon size={16} aria-hidden="true" />{KIND_LABEL[block.kind]}</span>

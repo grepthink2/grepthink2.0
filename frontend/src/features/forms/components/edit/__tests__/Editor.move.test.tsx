@@ -38,6 +38,17 @@ describe('moving by keyboard', () => {
     expect(screen.getByRole('textbox', { name: 'Question' })).toBeInTheDocument();
   });
 
+  it('keeps focus on the button as an open block goes into another Section', async () => {
+    const view = renderEditor(draft115b());
+    await press(view, 'Edit Testing & CI/CD');
+    expect(screen.getByRole('textbox', { name: 'Question' })).toHaveFocus();
+    await press(view, 'Move Testing & CI/CD down');
+    expect(view.said()).toBe('Testing & CI/CD, 1 of 3 in Team');
+    expect(screen.getByRole('button', { name: 'Move Testing & CI/CD down' })).toHaveFocus();
+    await press(view, 'Edit Code review');
+    expect(screen.getByRole('textbox', { name: 'Question' })).toHaveFocus();
+  });
+
   it('moves a Section with its blocks; the first cannot go up', async () => {
     const view = renderEditor(draft115b());
     expect(screen.getByRole('button', { name: 'Move Scope up' })).toHaveAttribute('aria-disabled', 'true');

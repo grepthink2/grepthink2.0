@@ -8,7 +8,7 @@ import { useToasts } from '@components/Toast/useToasts';
 import { changesOf } from '../../../model/changes';
 import type { Block, FormUse, Person, Team } from '../../../model/types';
 import { TIDEPOOL } from '../../../model/__tests__/sample';
-import { Editor } from '../Editor';
+import { Editor, type EditorProps } from '../Editor';
 
 export interface HostOptions {
   use?: FormUse;
@@ -18,6 +18,7 @@ export interface HostOptions {
   people?: Person[];
   open?: string | null;
   seen?: string[];
+  unit?: EditorProps['unit'];
 }
 
 export const TEAM: Team = { id: 'p-1', name: 'Tidepool', members: TIDEPOOL };
@@ -43,6 +44,7 @@ export function renderEditor(start: Block[], options: HostOptions = {}) {
           published={published}
           changes={changesOf(published, blocks, answers)}
           answersByBlock={answers}
+          unit={options.unit}
           openId={openId}
           setOpenId={setOpenId}
           seen={seen}

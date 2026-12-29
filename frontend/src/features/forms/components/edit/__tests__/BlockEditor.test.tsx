@@ -127,8 +127,6 @@ describe('a question', () => {
   });
 
   it('shows what is wrong only once it may', () => {
-    const { unmount } = render(<span />);
-    unmount();
     setup(from(withErrors(), 'x-empty'));
     expect(screen.queryByText('Write the question')).not.toBeInTheDocument();
   });

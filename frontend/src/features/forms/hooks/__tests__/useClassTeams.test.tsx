@@ -4,8 +4,9 @@ import { deferred } from '@/test/deferred';
 import { useClassTeams } from '../useClassTeams';
 
 const project = (id: string, name: string) => ({ id, name }) as ApiProject;
-const student = (user_id: string | undefined, project_id: string | null, rest: Partial<ApiStudent> = {}) =>
-  ({ id: `e-${user_id}`, user_id, project_id, enrollment_role: 'student', first_name: 'Ada', last_name: user_id, ...rest }) as ApiStudent;
+/** As the endpoint answers it: `id` is the person's own. */
+const student = (id: string, project_id: string | null, rest: Partial<ApiStudent> = {}) =>
+  ({ id, project_id, enrollment_role: 'student', first_name: 'Ada', last_name: id, ...rest }) as ApiStudent;
 
 describe('useClassTeams', () => {
   beforeEach(() => vi.restoreAllMocks());
@@ -15,7 +16,7 @@ describe('useClassTeams', () => {
       projects: [project('p-2', 'Tidepool'), project('p-3', 'Empty'), project('p-1', 'Driftwood')],
       students: [
         student('u-1', 'p-2'), student('u-2', 'p-1', { first_name: undefined, last_name: undefined }), student('u-3', null),
-        student('u-4', 'p-3', { enrollment_role: 'ta' }), student(undefined, 'p-3'),
+        student('u-4', 'p-3', { enrollment_role: 'ta' }),
       ],
     });
     const { result } = renderHook(() => useClassTeams('c-1'));
