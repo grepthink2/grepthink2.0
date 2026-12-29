@@ -7,19 +7,26 @@ const press = (view: ReturnType<typeof renderEditor>, name: string) => view.user
 const column = (id: string, name: string) =>
   q({ id, kind: 'number', question: name, asked: 'each_member', answered_by: ['review_ta'], min: 0, max: 10, step: 1, unit: '' });
 
-/** jsdom has no DataTransfer, and gives a drag event no pointer place. */
-function drag(view: ReturnType<typeof renderEditor>, from: string, over: Element, half: 'upper' | 'lower') {
+/** jsdom has no DataTransfer, no layout, and gives a drag event no pointer place: each row is 100px tall here. */
+function drag(view: ReturnType<typeof renderEditor>, from: string, over: Element, half: 'upper' | 'lower', at: Element = over) {
   vi.useFakeTimers();
-  const dataTransfer = { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' };
+  const dataTransfer = { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '', dropEffect: '' };
   const grip = view.row(from).querySelector('.gt-order__grip') as Element;
   fireEvent.dragStart(grip, { dataTransfer });
   act(() => vi.runAllTimers());
   vi.useRealTimers();
-  over.getBoundingClientRect = () => ({ top: 100, height: 100 }) as DOMRect;
-  const event = createEvent.dragOver(over, { dataTransfer });
-  Object.defineProperty(event, 'clientY', { value: half === 'upper' ? 110 : 190 });
-  fireEvent(over, event);
-  return { drop: () => fireEvent.drop(over, { dataTransfer }), end: () => fireEvent.dragEnd(grip) };
+  const rows = Array.from(view.container.querySelectorAll('[data-drop-before]'));
+  rows.forEach((row, i) => {
+    row.getBoundingClientRect = () => ({ top: i * 100, height: 100 }) as DOMRect;
+  });
+  const fire = (kind: 'dragOver' | 'drop') => {
+    const event = createEvent[kind](at, { dataTransfer });
+    Object.defineProperty(event, 'clientY', { value: rows.indexOf(over) * 100 + (half === 'upper' ? 10 : 90) });
+    fireEvent(at, event);
+    return event;
+  };
+  const taken = fire('dragOver').defaultPrevented;
+  return { taken, drop: () => fire('drop'), end: () => fireEvent.dragEnd(grip) };
 }
 
 describe('moving by keyboard', () => {
@@ -102,6 +109,16 @@ describe('moving by hand', () => {
     drop();
     const at = view.ids().indexOf('s-demo');
     expect(view.ids().slice(at - 1, at + 3)).toEqual(['b-testing', 's-demo', 'b-demo', 's-team']);
+  });
+
+  it('takes a drop beside the rows, in the margin the grips stand in', () => {
+    const view = renderEditor(draft115b());
+    const margin = view.container.querySelector('.fb-form') as Element;
+    const { taken, drop } = drag(view, 's-demo', view.row('s-scope'), 'upper', margin);
+    expect(taken).toBe(true);
+    expect(view.row('s-scope')).toHaveTextContent('Demo and its blocks');
+    drop();
+    expect(view.ids().slice(0, 3)).toEqual(['s-demo', 'b-demo', 's-scope']);
   });
 
   it('drops at the form’s end, and nowhere when it is let go of', () => {

@@ -233,13 +233,12 @@ export function Editor({
     focusNext.current = `[data-block-id="${id}"] [data-direction="${direction}"]`;
     place(move(blocks, id, direction), id);
   };
-  const dragging = useDragging(blocks, (id, before) => place(dropAt(blocks, id, before), id));
+  const dragging = useDragging(root, blocks, (id, before) => place(dropAt(blocks, id, before), id));
   const landing = (id: string | null) => (dragging.lifted && dragging.landsBefore(id) ? (
     <div className="fb-landing" aria-hidden="true">
       <span>{dragging.lifted.kind === 'section' ? `${nameOf(dragging.lifted)} and its blocks` : `Into ${landsIn(blocks, id)}`}</span>
     </div>
   ) : null);
-  const nextOf = (id: string) => blocks[blocks.findIndex((b) => b.id === id) + 1]?.id ?? null;
   const order = (b: Block, inline = false) => (
     <OrderControls
       inline={inline}
@@ -359,7 +358,7 @@ export function Editor({
       data-block-id={b.id}
       data-reorder-id={b.id}
       data-open-block={openId === b.id ? '' : undefined}
-      {...dragging.target(b.id, nextOf(b.id))}
+      {...dragging.target(b.id)}
     >
       {landing(b.id)}
       {openId === b.id ? editor(b) : <><span className="fb-margin">{order(b)}</span>{atRest(b)}</>}
@@ -372,7 +371,7 @@ export function Editor({
     const last = columns[columns.length - 1];
     const opened = columns.find((b) => b.id === openId);
     return (
-      <div key={`table-${head.id}`} className="fb-row fb-row--table" data-reorder-id={`table-${head.id}`} {...dragging.target(head.id, nextOf(last.id))}>
+      <div key={`table-${head.id}`} className="fb-row fb-row--table" data-reorder-id={`table-${head.id}`} {...dragging.target(head.id)}>
         {landing(head.id)}
         <div className="fb-sheet">
           <div className="fb-sheet__head">
@@ -408,7 +407,7 @@ export function Editor({
         data-block-id={section.id}
         data-reorder-id={section.id}
         data-open-block={openId === section.id ? '' : undefined}
-        {...dragging.target(section.id, nextOf(section.id))}
+        {...dragging.target(section.id)}
       >
         {landing(section.id)}
         {openId === section.id ? editor(section) : (
@@ -508,7 +507,7 @@ export function Editor({
           </div>
         )}
         {blocks.length ? (
-          <div className="fb-end" {...dragging.target(null, null)}>
+          <div className="fb-end" {...dragging.target(null)}>
             {landing(null)}
             <Button variant="outline" iconLeft={<Plus size={16} aria-hidden="true" />} disabled={full} onClick={() => add('section', blocks.length)}>Add a section</Button>
           </div>
