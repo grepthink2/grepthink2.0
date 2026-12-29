@@ -40,6 +40,7 @@ it('finds what is missing or too long', () => {
     [q({ question: 'x'.repeat(201) }), { question: messages.question_long }],
     [q({ question: 'x'.repeat(200) }), {}],
     [q({ kind: 'number' }), { range: messages.range }],
+    [q({ kind: 'number', min: null, max: 5, step: 1, unit: '' }), { range: messages.range }],
     [q({ kind: 'choice' }), { options: messages.options_few }],
   ];
   blocks.forEach(([b, errors]) => expect(errorsOf(b)).toEqual(errors));

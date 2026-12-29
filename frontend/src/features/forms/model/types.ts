@@ -4,63 +4,22 @@
  * docs/superpowers/specs/2026-12-28-form-builder-design.md.
  */
 
-export type BlockKind = 'section' | 'short_answer' | 'long_answer' | 'number' | 'choice' | 'text' | 'evidence';
-export type QuestionKind = 'short_answer' | 'long_answer' | 'number' | 'choice';
-export type Role = 'meeting_ta' | 'review_ta' | 'instructor';
-export type Asked = 'once' | 'each_member';
-export type FormUse = 'final_review' | 'assignment';
-export type EvidenceSource = 'sprint_report' | 'release_summary' | 'test_report' | 'burnup' | 'attendance' | 'repositories';
+import type { ApiFormBlock, ApiFormOption, ApiFormRole, ApiFormSource, ApiFormUse } from '@/lib/api';
 
-export interface SectionBlock {
-  id: string;
-  kind: 'section';
-  title: string;
-  intro_md: string;
-}
+export type Role = ApiFormRole;
+export type FormUse = ApiFormUse;
+export type EvidenceSource = ApiFormSource;
+export type Option = ApiFormOption;
 
-export interface TextBlock {
-  id: string;
-  kind: 'text';
-  body_md: string;
-}
-
-export interface EvidenceBlock {
-  id: string;
-  kind: 'evidence';
-  source: EvidenceSource;
-}
-
-export interface Option {
-  id: string;
-  label: string;
-}
-
+export type Block = ApiFormBlock;
+export type BlockKind = Block['kind'];
+export type QuestionKind = Exclude<BlockKind, 'section' | 'text' | 'evidence'>;
+export type SectionBlock = Extract<Block, { kind: 'section' }>;
 /**
  * A question. A draft may be incomplete, and it keeps the settings of a kind it used to have (a Number
  * turned into a Long answer keeps its range), so choosing that kind again brings them back.
  */
-export interface QuestionBlock {
-  id: string;
-  kind: QuestionKind;
-  question: string;
-  guidelines_md: string;
-  /** What students read before the review. On a review form only. */
-  team_note_md?: string;
-  placeholder?: string;
-  required: boolean;
-  asked: Asked;
-  /** On a review form only. */
-  answered_by?: Role[];
-  min?: number;
-  max?: number;
-  step?: number;
-  unit?: string;
-  options?: Option[];
-  /** A Choice of several. */
-  multiple?: boolean;
-}
-
-export type Block = SectionBlock | TextBlock | EvidenceBlock | QuestionBlock;
+export type QuestionBlock = Exclude<Block, { kind: 'section' | 'text' | 'evidence' }>;
 
 export interface Person {
   user_id: string;

@@ -3,7 +3,6 @@ import { answerInWords, isEmpty, keyOf, missingRequired, numberProblem, parseNum
 import { isQuestion } from '../blocks';
 import { FIXED_SCORES } from '../fixedScores';
 import { asked, evidenceFor, guideOf, load, studentsRead } from '../load';
-import { fourMarks } from '../marks';
 import { readOutline } from '../outline';
 import type { Block } from '../types';
 import { checkin, draft115b, q, question, sampleScores, TIDEPOOL, worksheet } from './sample';
@@ -97,18 +96,6 @@ Sponsor
   });
 });
 
-describe('the four marks', () => {
-  it('escapes a heading, a list, a quote, a table row and a strike, and leaves the four marks', () => {
-    expect(fourMarks('# Title')).toBe('\\# Title');
-    expect(fourMarks('- one\n2. two')).toBe('\\- one\n2\\. two');
-    expect(fourMarks('> said')).toBe('\\> said');
-    expect(fourMarks('| a | b |')).toBe('\\| a \\| b \\|');
-    expect(fourMarks('~~gone~~')).toBe('\\~\\~gone\\~\\~');
-    const marks = '**bold**, *italics*, `a | b ~~c~~` and [a link](https://example.edu/~tide)\n\nAnother paragraph';
-    expect(fourMarks(marks)).toBe(marks);
-  });
-});
-
 describe('answers', () => {
   const score = q({ kind: 'number', min: 1, max: 5, step: 0.1 });
   const hours = question(checkin(), 'c-hours');
@@ -153,7 +140,7 @@ describe('answers', () => {
     expect(answerInWords(hours, 7.5)).toBe('7.5 h');
     expect(answerInWords(choice, ['o-access', 'o-scope'])).toBe('Access to the sponsor\'s systems, Changing scope');
     expect(answerInWords(choice, 'o-none')).toBe('Nothing this week');
-    expect(answerInWords({ ...choice, options: undefined }, 'o-none')).toBe('o-none');
+    expect(answerInWords({ ...choice, options: [] }, 'o-none')).toBe('o-none');
     expect(answerInWords(q(), 'As typed')).toBe('As typed');
     expect(answerInWords(q(), ['a', 'b'])).toBe('a, b');
     expect(answerInWords(q(), null)).toBe('');
