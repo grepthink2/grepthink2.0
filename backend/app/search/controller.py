@@ -374,10 +374,10 @@ def _assignment_href(role: str, kind: str | None, assignment_id: str) -> str:
         if kind in ("tsr", "feedback", "custom"):
             return f"/app/modules/{kind}/{assignment_id}"
         return "/app/modules"
+    if kind == "custom":  # its page loads the form by the assignment's id; a TA reads it there
+        return f"/app/assignments/{assignment_id}"
     if role == "ta":
         return f"/app/ta-review/{assignment_id}" if kind == "tsr" else "/app/ta-review"
-    if kind == "custom":  # its page loads the form by the assignment's id
-        return f"/app/assignments/{assignment_id}"
     # The class's list: the detail page (/app/assignments/<id>) reads the type, project and dates
     # from router state, which a link cannot carry.
     return "/app/assignments"
