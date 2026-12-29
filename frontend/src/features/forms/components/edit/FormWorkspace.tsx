@@ -15,6 +15,7 @@ import { isQuestion, nameOf } from '../../model/blocks';
 import { changesInWords, changesOf, orderChanged } from '../../model/changes';
 import type { Block, FormUse } from '../../model/types';
 import { firstError, type PublishError } from '../../model/validate';
+import { NOUN } from '../../model/labels';
 import messages from '../../model/messages.json';
 import { listOf, plural } from '../../model/words';
 import { Editor } from './Editor';
@@ -70,6 +71,7 @@ export function FormWorkspace({ formId, use, classLine, classTeams, assignment =
   }, [held, flush]);
 
   const { teams } = classTeams;
+  const noun = NOUN[use];
   const team = teams.find((t) => t.id === teamId) ?? teams[0] ?? null;
   // An assignment's form shows nothing GrepThink holds about a team.
   const evidence = useEvidence(use === 'final_review' ? team?.id : undefined, blocks);
@@ -82,7 +84,7 @@ export function FormWorkspace({ formId, use, classLine, classTeams, assignment =
 
   if (!form) {
     if (!draft.loadError) return <FormSkeleton />;
-    return <EmptyState variant="error" titleAs="h2" title="The form could not be loaded" description={draft.loadError} onRetry={draft.reload} />;
+    return <EmptyState variant="error" titleAs="h2" title={`The ${noun} could not be loaded`} description={draft.loadError} onRetry={draft.reload} />;
   }
 
   const moved = orderChanged(published, blocks);
@@ -155,7 +157,7 @@ export function FormWorkspace({ formId, use, classLine, classTeams, assignment =
     setOpenId(null);
     setTold(null);
     setSettled((n) => n + 1);
-    push('neutral', 'Back to the published form');
+    push('neutral', `Back to the published ${noun}`);
   };
 
   const rail = (
@@ -204,7 +206,7 @@ export function FormWorkspace({ formId, use, classLine, classTeams, assignment =
         onFilledInBy={draft.setFilledInBy}
         settled={settled}
       />
-      <Alert open={saving === 'stale' && draft.loadError !== null} tone="error" title="The form could not be reloaded">{draft.loadError}</Alert>
+      <Alert open={saving === 'stale' && draft.loadError !== null} tone="error" title={`The ${noun} could not be reloaded`}>{draft.loadError}</Alert>
       <Alert
         open={told === 'errors' && wrong.length > 0}
         tone="error"
@@ -214,9 +216,9 @@ export function FormWorkspace({ formId, use, classLine, classTeams, assignment =
         {listOf(wrong.map((b) => `“${nameOf(b)}”`))}.
       </Alert>
       <Alert open={told === 'none' && !blocks.some(isQuestion)} tone="error" title={messages.no_question}>
-        There is nothing to answer in this form yet.
+        There is nothing to answer in this {noun} yet.
       </Alert>
-      <Alert open={Array.isArray(told)} tone="error" title="The form is not ready to publish" onDismiss={() => setTold(null)}>
+      <Alert open={Array.isArray(told)} tone="error" title={`The ${noun} is not ready to publish`} onDismiss={() => setTold(null)}>
         {Array.isArray(told) ? `${[...new Set(told.map((e) => e.message))].join('. ')}.` : null}
       </Alert>
       <Alert

@@ -95,6 +95,12 @@ describe('buildBreadcrumbs — the form builder', () => {
     ]);
   });
 
+  it('sits under Projects for the class’s description template', () => {
+    expect(buildBreadcrumbs('/app/forms/project', 'instructor', CLASS, null)?.slice(1)).toEqual([
+      { label: 'Projects', path: '/app/projects' }, { label: 'Description template' },
+    ]);
+  });
+
   it('sits under Modules and its assignment, named when the link carried its name', () => {
     const labels = (state: { assignmentName: string } | null) =>
       buildBreadcrumbs('/app/forms/assignment/a1', 'instructor', CLASS, state)?.slice(1).map((c) => c.label);

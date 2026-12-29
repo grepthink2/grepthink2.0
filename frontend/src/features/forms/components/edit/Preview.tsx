@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { Alert } from '@components/Alert/Alert';
 import { Avatar } from '@components/Avatar/Avatar';
+import { Card } from '@components/Card/Card';
+import MarkdownText from '@components/Markdown/MarkdownText';
 import { SegmentedControl } from '@components/SegmentedControl/SegmentedControl';
 import { Toggle } from '@components/Toggle/Toggle';
 import { keyOf } from '../../model/answers';
+import { describe } from '../../model/describe';
 import { FIXED_SCORES } from '../../model/fixedScores';
 import { ROLE_LABEL } from '../../model/labels';
 import { guideOf, studentsRead } from '../../model/load';
 import type { AnswerMap, Block, EvidenceMap, FormUse, Person, Role, Team } from '../../model/types';
+import DescriptionPrompts from '../describe/DescriptionPrompts';
 import { FormPaper, type FormPaperProps } from '../read/FormPaper';
 import type { FormFactsProps } from './FormFacts';
 import { studentsLine } from './facts';
@@ -47,8 +51,29 @@ function TryIt(props: Omit<FormPaperProps, 'values' | 'onChange'>) {
   return <FormPaper {...props} values={values} onChange={(key, value) => setValues((v) => ({ ...v, [keyOf(key)]: value }))} />;
 }
 
+const NOT_SAVED = 'Try it: this is a preview, and nothing you type here is saved.';
+
+/** A description template as Create Project asks it, and the description that makes. */
+function TryDescription({ blocks }: { blocks: Block[] }) {
+  const [values, setValues] = useState<AnswerMap>({});
+  const made = describe(blocks, values);
+  return (
+    <div className="fb-preview">
+      <Alert tone="info">{NOT_SAVED}</Alert>
+      <Card title="Project Description" titleAs="h2"><DescriptionPrompts blocks={blocks} values={values} onChange={setValues} /></Card>
+      <Card title="The description this makes" titleAs="h2">
+        {made ? <MarkdownText variant="document">{made}</MarkdownText> : <p className="fb-hint">Answer a prompt to see it.</p>}
+      </Card>
+    </div>
+  );
+}
+
 /** The form as one of its readers gets it. */
-export function Preview({ use, title, form, blocks, team, teams, onTeam, people, evidence, viewer, onViewer, onTeamPage }: PreviewProps) {
+export function Preview(props: PreviewProps) {
+  return props.use === 'project_description' ? <TryDescription blocks={props.blocks} /> : <PreviewWithTeam {...props} />;
+}
+
+function PreviewWithTeam({ use, title, form, blocks, team, teams, onTeam, people, evidence, viewer, onViewer, onTeamPage }: PreviewProps) {
   const review = use === 'final_review';
   const asStudent = review && viewer === 'student';
   const first = team?.members[0];
@@ -69,7 +94,7 @@ export function Preview({ use, title, form, blocks, team, teams, onTeam, people,
       <Alert tone="info">
         {asStudent
           ? `${studentsLine({ on: form.teamPageOn, published: form.published, read })} They never see guidelines, scores or answers.`
-          : 'Try it: this is a preview, and nothing you type here is saved.'}
+          : NOT_SAVED}
         {!asStudent && !team ? ' The class has no team yet, so what is asked for each team member is not here.' : null}
       </Alert>
       {asStudent ? (

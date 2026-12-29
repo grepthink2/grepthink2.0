@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { checkin, draft115b, q } from '../../../model/__tests__/sample';
@@ -36,6 +36,28 @@ function preview(rest: Partial<PreviewProps> = {}) {
   return { ...calls, user: userEvent.setup(), untouched: () => expect(blocks).toEqual(before) };
 }
 const as = (name: string) => screen.getByRole('radio', { name });
+
+describe('Preview of a description template', () => {
+  it('takes answers, and shows the description they make', async () => {
+    const { user, untouched } = preview({
+      use: 'project_description',
+      blocks: [
+        { id: 's', kind: 'section', title: 'Product', intro_md: 'What it is.' }, { id: 't', kind: 'text', body_md: 'Be brief.' },
+        q({ id: 'a', question: 'Who is it for?', required: true }),
+      ],
+    });
+    const made = screen.getByText('The description this makes').closest('.gt-card') as HTMLElement;
+    expect(screen.getByText('Try it: this is a preview, and nothing you type here is saved.')).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Seen as' })).not.toBeInTheDocument();
+    expect(made).toHaveTextContent('Answer a prompt to see it.');
+    await user.type(screen.getByRole('textbox', { name: 'Who is it for?' }), 'Surfers');
+    expect(within(made).getByRole('heading', { name: 'Product' })).toBeInTheDocument();
+    expect(within(made).getByRole('heading', { name: 'Who is it for?' })).toBeInTheDocument();
+    expect(made).toHaveTextContent('Surfers');
+    expect(made).not.toHaveTextContent('Be brief.');
+    untouched();
+  });
+});
 
 describe('Preview', () => {
   it('is the Review TA’s paper; what is typed is not saved and changes nothing in the form', async () => {

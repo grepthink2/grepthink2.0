@@ -181,3 +181,14 @@ describe('making', () => {
     made.forEach((id) => expect(id).toMatch(/^[A-Za-z0-9_-]{1,40}$/));
   });
 });
+
+describe('a prompt of a description template', () => {
+  it('starts asked once with nobody named, whatever is above it', () => {
+    const like = { ...(blankBlock('short_answer', undefined, 'final_review') as QuestionBlock), asked: 'each_member' as const };
+    const b = blankBlock('long_answer', like, 'project_description');
+    expect(b).toMatchObject({ asked: 'once' });
+    expect(b).not.toHaveProperty('answered_by');
+    expect(b).not.toHaveProperty('team_note_md');
+    expect(summary({ ...b, required: true } as QuestionBlock, 'project_description')).toBe('Long answer · Required');
+  });
+});

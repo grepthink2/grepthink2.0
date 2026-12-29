@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { groups } from '../../../model/blocks';
-import { checkin, draft115b } from '../../../model/__tests__/sample';
+import { checkin, draft115b, q } from '../../../model/__tests__/sample';
 import { studentsLine } from '../facts';
 import { FormFacts, type FormFactsProps } from '../FormFacts';
 import { SectionsOutline } from '../SectionsOutline';
@@ -45,6 +45,15 @@ describe('SectionsOutline', () => {
     expect(screen.getByRole('button', { name: 'Scope a block here is open' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Sponsor/ }));
     expect(onJump).toHaveBeenCalledWith('s-sponsor');
+  });
+});
+
+describe('FormFacts of a description template', () => {
+  it('counts its prompts, with no team and no load', () => {
+    facts({ use: 'project_description', blocks: [q({ id: 'a' }), q({ id: 'b', required: true }), { id: 't', kind: 'text', body_md: 'Hi' }], team: null, teams: [] });
+    expect(screen.getByText('2 prompts, 1 required')).toBeInTheDocument();
+    expect(screen.queryByText('Shown with')).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 });
 

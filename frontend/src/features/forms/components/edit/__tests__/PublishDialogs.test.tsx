@@ -19,6 +19,19 @@ function ask(rest: Partial<PublishDialogsProps> = {}) {
   return { ...props, user: userEvent.setup(), dialog: screen.getByRole('alertdialog') };
 }
 
+describe('publishing a description template', () => {
+  it('says whom it is for from now, with what changed', () => {
+    const published = [q({ id: 'a', question: 'Scope' })];
+    const blocks = [q({ id: 'a', question: 'Scope of Work' })];
+    const { dialog } = ask({
+      use: 'project_description', title: '', status: 'changed', blocks, changes: changesOf(published, blocks, {}), answers: { answered: 0, total: 0 },
+    });
+    expect(dialog).toHaveTextContent('1 block reworded.');
+    expect(dialog).toHaveTextContent('From now on, new projects in this class are described with this template. Projects that exist keep their description.');
+    expect(dialog).not.toHaveTextContent(/answered|fill/);
+  });
+});
+
 describe('publishing a review form', () => {
   it('says who fills it in and what students will read', () => {
     const { dialog } = ask();

@@ -74,7 +74,7 @@ const instructorClassGroups: SidebarGroup[] = [
     title: 'Teams',
     items: [
       // The instructor has no Create Project item, so Projects owns that flow too.
-      { label: 'Projects', path: '/app/projects', icon: FolderKanban, alsoActiveOn: ['/app/create-project'] },
+      { label: 'Projects', path: '/app/projects', icon: FolderKanban, alsoActiveOn: ['/app/create-project', '/app/forms/project'] },
       { label: 'Roster', path: '/app/roster', icon: Users },
     ],
   },
