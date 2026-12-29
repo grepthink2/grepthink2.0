@@ -432,6 +432,11 @@ One read per team and request, with one `fan_out`, no write and no event:
 The burnup never comes from `get_board`, which saves a snapshot and records a view. A card links to the
 document or the board it describes. The same route serves the editor, for the team it borrows.
 
+*Amended 2026-12-29:* the burnup's unit is the one the board opens in, so `projects.progress_unit` counts, and its
+`days` are only those within the sprint: the board saves one at every view, after the sprint's end too. The test
+report's counts are its scenarios', in the finalized revision when there is one, which is what staff open; one not
+run yet counts as not passed.
+
 ### Custom assignments
 
 - **The type** is `custom`, added to the three allowlists. A custom assignment is created as a draft; it cannot

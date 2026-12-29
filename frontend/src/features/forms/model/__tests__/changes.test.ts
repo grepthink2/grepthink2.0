@@ -111,3 +111,11 @@ it('puts the changes in words', () => {
   expect(changesInWords([], false)).toBe('');
   expect(changesInWords([changes[3], changes[3], changes[4]], false)).toBe('2 blocks added, 1 removed');
 });
+
+it('counts neither an option with no words yet nor spaces around a text', () => {
+  const was = q({ id: 'c', kind: 'choice', question: 'Met?', multiple: false, options: [{ id: 'y', label: 'Yes' }, { id: 'n', label: 'No' }] });
+  const now = { ...was, guidelines_md: ' ', options: [...(was.options ?? []), { id: 'x', label: '  ' }] } as typeof was;
+  expect(changesOf([was], [now], { c: 3 })).toEqual([]);
+  expect(changesOf([was], [{ ...now, options: [...(was.options ?? []), { id: 'x', label: 'Partly' }] } as typeof was], { c: 3 }))
+    .toMatchObject([{ change: 'options', line: 'when the options were Yes, No' }]);
+});

@@ -848,6 +848,10 @@ def _load_review_context(client, user_id: str, project_id: UUID, *, also=None) -
     }
 
 
+#: For app/forms: who the caller is on a team's final review.
+review_context = _load_review_context
+
+
 def get_final_review_detail(user_id: str, project_id: UUID) -> dict:
     """One team's full final-review workspace (instructor or any class TA).
 

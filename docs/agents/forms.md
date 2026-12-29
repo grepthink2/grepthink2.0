@@ -67,11 +67,69 @@ Events, logs and exceptions hold ids only: never a title, a question or an answe
 
 ## The editor
 
-The thread that builds the editor fills this in.
+`/app/forms/review` and `/app/forms/assignment/:assignmentId` (`frontend/src/features/forms/pages/FormBuilderPage.tsx`,
+one lazy page), for the class instructor only: the route guard sends everyone else away before anything is asked for.
+
+| File (`frontend/src/features/forms/`) | Holds |
+| --- | --- |
+| `hooks/useFormEntry.ts` | which form the address means, or what one can start from |
+| `hooks/formDraftStore.ts`, `useFormDraft.ts` | the draft on screen, the server's `rev`, and every write of either |
+| `components/edit/FormWorkspace.tsx` | one form: which block is open, the view, publishing, the leave guard |
+| `components/edit/Editor.tsx`, `BlockEditor.tsx` | the form on its sheet, and the block that is open |
+| `components/edit/Preview.tsx`, `StudentGuide.tsx` | the form as a reader gets it; "How you'll be reviewed" |
+
+- **`FormDraftStore` owns saving.** It sends the whole draft 800 ms after the last change, with the `rev` it has. Saves,
+  publishes and discards run one at a time, since each moves `rev`: send none past it. A component calls `setBlocks`
+  and never the API.
+- **A failed save keeps what is on screen**, and the next change or "Try again" sends all of it. **A stale one stops
+  saving** until the form is loaded again: sending it with a newer `rev` would overwrite the other tab's work.
+- **A save whose answer is lost is not somebody else's.** After a 409 the store reads the form again, and goes on only when
+  the server holds exactly what was sent from here (`landed`). Anything else is stale.
+- **Another class can be picked with no change of address**, so the page stays on its class while something is not saved,
+  and asks. It does not ask when the pick also ends the reader's right to the page (a class they TA, "View class as
+  student"): the route guard takes the page away, and the draft is sent once on the way out.
+- **Publishing saves first**, and publishes only what was saved. An assignment's form goes out before the assignment;
+  if only the first lands, "Try again" sends only the second.
+- **An edit keeps the block's id.** A copy and a new block get one of their own (`newId`), options too. Undo and "Put it
+  back" bring the block back with its old id, so its answers are its own again.
+- **`openId` belongs to the page**, not to a block, because a block that moves into another Section is mounted again.
+  Moving returns focus to the button that was pressed: change `focusNext` in `Editor.tsx` with a test.
+- **The team it is shown with** is only for show: nothing of it is saved.
+- The design's own sources (`Editor.jsx`, `Screen.jsx`, `Preview.jsx`) are in
+  `docs/superpowers/handoffs/2026-12-28-form-builder-claude-design/design-answer/reference/`. The spec wins over them.
 
 ## The review form in use
 
-The thread that puts the review form on the team's review page fills this in.
+| File (`backend/app/forms/`) | Holds |
+| --- | --- |
+| `review.py` | a team's published form with its answers, and saving them |
+| `evidence.py` | what GrepThink holds about a team: one reader per source |
+| `guide.py` | "How you'll be reviewed", what students read |
+| `review_views.py`, `review_models.py` | their views and request models |
+
+- **Who may.** The class instructor and any class TA read a team's form, every role's answers, and the evidence.
+  The instructor answers as any role, the Meeting TA as `meeting_ta`, the Review TA as `review_ta`, another class TA
+  as none. The guide is for the instructor and anyone enrolled.
+- **The role names change at the edge.** `tas.controller.review_context` says who the caller is, on every request, as
+  `home`, `review`, `instructor` or `ta`; `review.ROLE_OF` maps that to `viewer_role`. Never store `home` or
+  `review` in an answer.
+- **Current against earlier.** `answers` holds what still belongs to the published form. `earlier` holds the answers
+  whose question has changed since (`answers.split_earlier`) and those about someone who left the team, each with
+  the block as it was asked; `people` names everyone an answer is about. Reading rewrites nothing.
+- **A save sends only what changed**, because three people fill in one review at once. It names the version on
+  screen (409 `FORM_VERSION_CHANGED`), and every answer is checked before the first write: one refused, nothing
+  saved. `required` is not enforced. There is no transaction: a publish that lands between that check and the
+  write leaves an answer under the older version, and a database failure between the delete and the upsert leaves
+  the cleared answers cleared and the rest unsaved (the caller gets the error and can send it all again).
+- **Evidence must never** write (so not `scrum.controller.get_board`, which saves a snapshot and records a view),
+  select a repository's `access_token`, or widen who reads attendance: it is the instructor's and the Meeting TA's,
+  and anyone else gets `{"state": "withheld"}` without its being read. A test report's
+  counts come from the revision that was handed in, the one staff open, else the head. The burnup follows the board: its sprint
+  (`select_sprint`), its unit (`default_unit`, which knows `projects.progress_unit`) and only the days within the sprint,
+  though the board goes on saving one at each view after it ends.
+- **The guide is built from the published version only**, field by field: a section's title, a question and its note.
+  Never add a block to it whole: guidelines, `answered_by` and placeholders are not for students. The switch
+  (`team_page_on`) and the title are the form's own and act at once.
 
 ## Custom assignments
 

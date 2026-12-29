@@ -34,6 +34,6 @@ export function question(blocks: Block[], id: string): QuestionBlock {
 }
 
 /** A question with nothing in it, for a test to fill. */
-export const q = (rest: Partial<QuestionBlock> = {}): QuestionBlock => ({
+export const q = (rest: Partial<QuestionBlock> = {}) => ({
   id: 'q', kind: 'long_answer', question: 'How did it go?', guidelines_md: '', required: false, asked: 'once', ...rest,
-});
+}) as QuestionBlock;

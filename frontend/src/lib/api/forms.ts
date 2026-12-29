@@ -2,14 +2,20 @@
 import { apiRequest } from './client';
 import type {
   ApiAssignmentForm,
+  ApiEvidenceMap,
   ApiForm,
+  ApiFormAnswer,
   ApiFormPlace,
+  ApiFormSource,
   ApiFormStart,
   ApiFormSubmissions,
   ApiFormSummary,
   ApiFormUse,
+  ApiReviewForm,
+  ApiReviewGuide,
   CreateFormInput,
   SaveFormDraftInput,
+  SaveReviewAnswersInput,
   SubmitAssignmentFormInput,
 } from './types';
 
@@ -79,6 +85,33 @@ export const formsApi = {
   },
 
   // the review form in use
+
+  /** A team's published review form with every role's answers (the instructor and the class's TAs). */
+  getReviewForm: async (projectId: string) => {
+    return apiRequest<ApiReviewForm>(`/api/projects/${projectId}/review-form`);
+  },
+
+  /**
+   * Save the answers sent, and no other; one that is refused refuses them all. Answers the team's current
+   * ones. 409 `FORM_VERSION_CHANGED` when the form was published again since: nothing is saved.
+   */
+  saveReviewAnswers: async (projectId: string, body: SaveReviewAnswersInput) => {
+    return apiRequest<{ answers: ApiFormAnswer[] }>(`/api/projects/${projectId}/review-form/answers`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  },
+
+  /** What GrepThink holds about a team, for its reviewers: the sources asked for, or all six. */
+  getEvidence: async (projectId: string, sources?: ApiFormSource[]) => {
+    const query = sources ? `?sources=${sources.join(',')}` : '';
+    return apiRequest<{ evidence: ApiEvidenceMap }>(`/api/projects/${projectId}/evidence${query}`);
+  },
+
+  /** What students read before their review; null while there is nothing to show. */
+  getReviewGuide: async (classId: string) => {
+    return apiRequest<{ guide: ApiReviewGuide | null }>(`/api/classes/${classId}/review-guide`);
+  },
 
   // custom assignments
 

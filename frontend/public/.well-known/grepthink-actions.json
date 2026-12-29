@@ -407,6 +407,28 @@
       "note": "Clears the team's review time and drops its Review TA; answers {released: false} when it held no slot. Same rules as book_review_slot."
     },
     {
+      "id": "get_review_form", "title": "Read a team's final review form, with its answers", "role": "instructor|ta",
+      "method": "GET", "endpoint": "/api/projects/{project_id}/review-form",
+      "note": "Returns {form: {id, title, version, blocks} as it is published (null while the class has none in use), viewer_role (instructor|meeting_ta|review_ta|ta), people: [{user_id, name, on_team}], answers, earlier}. Each answer is {block_id, role, subject_id (the member it is about, on a question asked for each one), value, version, updated_by, updated_at}; earlier holds those whose question has changed since and those about someone who left the team, each with block, the question as it was asked. Anyone but the class instructor and its TAs gets 403 'Only the instructor or class TAs can access final-review details'; 404 'Project not found'."
+    },
+    {
+      "id": "save_review_answers", "title": "Answer a team's final review form", "role": "instructor|meeting-ta|ta",
+      "method": "PUT", "endpoint": "/api/projects/{project_id}/review-form/answers", "rateLimit": "30/min per user",
+      "params": {"version": "int! (the version get_review_form gave)", "answers": "object[]! (1-200 of {block_id, role: meeting_ta|review_ta|instructor, subject_id: a member of the team on an each_member question and null on a once one, value: a string, a number, an option's id, or a list of them on a choice of several; null clears the answer})"},
+      "note": "Who writes what: the team's meeting TA as meeting_ta, its Review TA as review_ta, the instructor as any role, another TA nothing (403 'You cannot answer as that role on this team'). Send only what changed: every other answer stays. Returns {answers}, the team's current ones. One answer refused refuses the save, and nothing is written: 409 'This class has no published review form'; 409 'The form changed. Reload it to go on.' (code FORM_VERSION_CHANGED); 400 'That question is not in the form', 'That block takes no answer', 'That role does not answer this question', 'Answer this question once for the team', 'Answer this question for a member of the team', 'Each answer once', or what is wrong with the value. A required question may be left empty."
+    },
+    {
+      "id": "get_team_evidence", "title": "Read what GrepThink holds about a team, for its review", "role": "instructor|ta",
+      "method": "GET", "endpoint": "/api/projects/{project_id}/evidence",
+      "params": {"sources": "string (query: names separated by commas, of sprint_report, release_summary, test_report, burnup, attendance, repositories; all six without it)"},
+      "note": "Returns {evidence: {<source>: {state, ...}}}: a document's state (none|draft|final), dates and document_id, with sprint_name, made and sprints for the newest sprint report, and tests_passed and tests_total (null until a scenario has a result) for the test report; the burnup of the sprint the board opens on {sprint, unit, done, total, days}; weekly TA meeting attendance {meetings, by_member: [{user_id, present, late, absent}]}; repositories {repos: [{repo_url, provider}]}. Attendance is only for the instructor and the team's meeting TA: anyone else gets {state: 'withheld'}. Writes nothing. Anyone but the class instructor and its TAs gets 403 'Only the instructor or a class TA can read this'; 422 'Unknown evidence source'; 404 'Project not found'."
+    },
+    {
+      "id": "get_review_guide", "title": "Read how your team will be reviewed", "role": "any",
+      "method": "GET", "endpoint": "/api/classes/{class_id}/review-guide",
+      "note": "Returns {guide: {title, sections: [{title (null before the first section), items: [{question, note_md}]}]}}: the published review form's questions that have a note for the team. guide is null while the form is not published, is not shown to students, or has no note. For the class instructor and anyone enrolled; others get 403 'You do not have access to this class'; 404 'Class not found'."
+    },
+    {
       "id": "assign_meeting_ta", "title": "Assign the meeting TA for a project", "role": "instructor",
       "method": "POST", "endpoint": "/api/projects/{project_id}/assign-ta",
       "params": {"ta_id": "uuid (null to clear)"}, "note": "Sets projects.assigned_ta_id — who runs the weekly meeting, takes attendance and reviews the team's TSRs."

@@ -45,6 +45,7 @@ const ScrumBoardPage = lazy(() => import('@features/scrum/pages/ScrumBoardPage')
 // A team's document, and the address a link that knows only the document opens it by.
 const DocumentPage = lazy(() => import('@features/documents/pages/DocumentPage'));
 const DocumentRedirect = lazy(() => import('@features/documents/pages/DocumentRedirect'));
+const FormBuilderPage = lazy(() => import('@features/forms/pages/FormBuilderPage'));
 const AnalyticsPage = lazy(() => import('@features/analytics/pages/AnalyticsPage'));
 const PersonPage = lazy(() => import('@features/people/pages/PersonPage'));
 const CreateProject = lazy(() => import('@features/app/pages/CreateProject'));
@@ -148,6 +149,8 @@ function App() {
               <Route path="modules" element={<Modules />} />
               <Route path="modules/tsr/:assignmentId" element={<Modules />} />
               <Route path="modules/feedback/:assignmentId" element={<FeedbackViewPage />} />
+              <Route path="forms/review" element={<FormBuilderPage />} />
+              <Route path="forms/assignment/:assignmentId" element={<FormBuilderPage />} />
               <Route path="ta-management" element={<TAManagement />} />
               <Route path="ta-meetings" element={<TAMeetings />} />
               <Route path="ta-review" element={<TAReview />} />

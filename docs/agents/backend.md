@@ -122,7 +122,7 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   sits on the auth routes, contact, the issue form, `GET /api/institutions`, message sending, the
   `/api/email` dispatch, webhook and unsubscribe routes, the scrum board's PR refresh and AI drafts,
   analytics, the search index, a document's save and finalize, a form's draft, publish, discard, create and
-  delete, a custom assignment's submission, a person's profile, the
+  delete, saving a review form's answers, a custom assignment's submission, a person's profile, the
   calendar feed, the check of TSR answers, and starting or finishing a chat install and its test
   message. The scrum board's, the search index's, the documents', the forms', the profile's, the TSR check's and
   team chat's limits are per signed-in user
