@@ -1,0 +1,13 @@
+// A custom assignment's form on the student's page. The paper itself is in ../read/read.scss.
+
+.fb-fill { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 800px; margin: 0 auto; font-family: var(--gt-font-sans); color: var(--gt-text-primary); }
+.fb-fill__head h1 { margin: 0 0 4px; font-size: 22px; line-height: 30px; font-weight: var(--gt-weight-semibold); letter-spacing: var(--gt-tracking-tight); overflow-wrap: anywhere; }
+.fb-fill__head p { margin: 0; font-size: 13px; line-height: 20px; color: var(--gt-text-tertiary); overflow-wrap: anywhere; }
+.fb-fill__team { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.fb-fill__foot { display: flex; flex-direction: column; gap: 12px; }
+.fb-fill__submit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.fb-fill__submit p { margin: 0; }
+
+@media (max-width: 767px) {
+  .fb-fill__team, .fb-fill__team > .gt-segmented { width: 100%; }
+}

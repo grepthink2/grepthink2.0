@@ -65,3 +65,27 @@ export function missingRequired(blocks: Block[], values: AnswerMap, people: Pers
       });
   });
 }
+
+/** Whether two values would be saved the same. */
+export function sameAnswer(a: AnswerValue | undefined, b: AnswerValue | undefined): boolean {
+  if (isEmpty(a) && isEmpty(b)) return true;
+  if (typeof a === 'string' && typeof b === 'string') return a.trim() === b.trim();
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((id) => b.includes(id));
+  return a === b;
+}
+
+export const questionIn = (blocks: Block[], id: string): QuestionBlock | undefined => blocks.filter(isQuestion).find((b) => b.id === id);
+
+/** A typed value as an answer to the question as it is asked now; undefined when it is none. */
+export function refit(value: AnswerValue, was: QuestionBlock, now: QuestionBlock): AnswerValue | undefined {
+  if (was.kind !== now.kind || was.asked !== now.asked) return undefined;
+  if (isEmpty(value)) return value;
+  // A 4 out of 5 is not a 4 out of 100.
+  if (now.kind === 'number') return was.min === now.min && was.max === now.max && was.step === now.step ? value : undefined;
+  if (now.kind !== 'choice') return value;
+  if (Array.isArray(value) !== Boolean(now.multiple)) return undefined;
+  const label = (b: QuestionBlock, id: string) => b.options?.find((o) => o.id === id)?.label;
+  // The same option under other words is another answer.
+  return [value].flat().every((id) => label(now, String(id)) !== undefined && label(now, String(id)) === label(was, String(id)))
+    ? value : undefined;
+}

@@ -325,3 +325,17 @@ describe('MemberTable', () => {
     expect(table({ columns: [] }).container).toBeEmptyDOMElement();
   });
 });
+
+describe('FormPaper, read only', () => {
+  it('shows answers as text under their questions, about whom, and says where there is none', () => {
+    paper({
+      blocks: checkin(), use: 'assignment', readOnly: true,
+      values: { 'c-hours||': 7.5, 'c-clarity||': 'o-clear', [keyOf({ block_id: 'c-teammate', role: null, subject_id: TIDEPOOL[1].user_id })]: 'Ran the demo' },
+    });
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByText('Clear')).toBeInTheDocument();
+    expect(screen.getByText('Ran the demo')).toBeInTheDocument();
+    expect(screen.getAllByText('No answer').length).toBeGreaterThan(0);
+  });
+});

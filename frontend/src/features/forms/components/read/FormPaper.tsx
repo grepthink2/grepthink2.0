@@ -10,7 +10,7 @@ import { EvidenceCard, type EvidenceLink } from './EvidenceCard';
 import { Md } from './Md';
 import { MemberTable } from './MemberTable';
 import { paperOf } from './paper';
-import { SavedAnswers } from './SavedAnswers';
+import { ReadAnswers, SavedAnswers } from './SavedAnswers';
 import './read.scss';
 
 export interface FormPaperProps {
@@ -25,6 +25,8 @@ export interface FormPaperProps {
   values: AnswerMap;
   /** Without it the paper is inert. A Number is reported as its text until that reads as an answer. */
   onChange?: OnAnswer;
+  /** The answers in words, whole, in place of the inputs: a submission someone else reads. @default false */
+  readOnly?: boolean;
   /** Other roles' saved answers, drawn read-only. */
   others?: Answer[];
   evidence?: EvidenceMap;
@@ -38,7 +40,7 @@ const NOBODY: Answer[] = [];
 
 /** A form as the person filling it in meets it: a card for each Section. */
 export function FormPaper({
-  blocks, use, teamName, people, roles, values, onChange, others = NOBODY, evidence = {}, evidenceLinks = {}, disabled, errors,
+  blocks, use, teamName, people, roles, values, onChange, readOnly = false, others = NOBODY, evidence = {}, evidenceLinks = {}, disabled, errors,
 }: FormPaperProps) {
   const saved = others.filter((a) => !isEmpty(a.value) && !(a.role && roles?.includes(a.role)));
   const typing = { people, roles: use === 'final_review' ? roles : undefined, values, onChange, disabled, errors };
@@ -47,7 +49,7 @@ export function FormPaper({
     <>
       <h3>{nameOf(b)}{b.required ? <>{' '}<span className="fb-what">Required</span></> : null}</h3>
       <Md>{b.guidelines_md}</Md>
-      <AnswerInput block={b} {...typing} />
+      {readOnly ? <ReadAnswers block={b} people={people} values={values} /> : <AnswerInput block={b} {...typing} />}
       <SavedAnswers block={b} people={people} answers={saved.filter((a) => a.block_id === b.id)} />
     </>
   );
@@ -58,7 +60,7 @@ export function FormPaper({
           {r.columns.filter((b) => b.guidelines_md.trim()).map((b) => (
             <div key={b.id}><h3>{nameOf(b)}</h3><Md>{b.guidelines_md}</Md></div>
           ))}
-          <MemberTable columns={r.columns} others={saved} {...typing} />
+          <MemberTable columns={r.columns} others={saved} readOnly={readOnly} {...typing} />
         </div>
       );
     }

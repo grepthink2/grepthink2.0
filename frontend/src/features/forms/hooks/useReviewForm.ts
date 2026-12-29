@@ -2,9 +2,9 @@
 import { useEffect, useState } from 'react';
 import { api, type ApiEarlierAnswer, type ApiReviewForm, type SaveReviewAnswersInput } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
-import { answerInWords, isEmpty, keyOf, missingRequired, toMap } from '../model/answers';
+import { answerInWords, isEmpty, keyOf, missingRequired, questionIn, refit, sameAnswer, toMap } from '../model/answers';
 import { isQuestion, nameOf } from '../model/blocks';
-import type { Answer, AnswerKey, AnswerMap, AnswerValue, Block, Person, QuestionBlock, Role } from '../model/types';
+import type { Answer, AnswerKey, AnswerMap, AnswerValue, Block, Person, Role } from '../model/types';
 
 export type FormRole = Role;
 
@@ -102,23 +102,13 @@ function firstRole({ form, viewer_role }: ApiReviewForm): FormRole | null {
   return roles.find((role) => asks(form?.blocks ?? NOTHING, role)) ?? roles[0] ?? null;
 }
 
-/** Whether two values would be saved the same. */
-function same(a: AnswerValue | undefined, b: AnswerValue | undefined): boolean {
-  if (isEmpty(a) && isEmpty(b)) return true;
-  if (typeof a === 'string' && typeof b === 'string') return a.trim() === b.trim();
-  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((id) => b.includes(id));
-  return a === b;
-}
-
 /** What was typed that differs from what was loaded, or may differ from what the server has. */
 function changesIn({ data, typed, unsure }: Held): Typed[] {
   const loaded = toMap(data?.answers ?? NO_ANSWERS);
-  return Object.values(typed).filter(({ key, value }) => unsure.includes(keyOf(key)) || !same(value, loaded[keyOf(key)]));
+  return Object.values(typed).filter(({ key, value }) => unsure.includes(keyOf(key)) || !sameAnswer(value, loaded[keyOf(key)]));
 }
 
 const byKey = (typed: Typed[]) => Object.fromEntries(typed.map((t) => [keyOf(t.key), t]));
-
-const questionIn = (blocks: Block[], id: string): QuestionBlock | undefined => blocks.filter(isQuestion).find((b) => b.id === id);
 
 const findName = (data: ApiReviewForm | null, userId: string | null) =>
   data?.people.find((p) => p.user_id === userId)?.name || 'A former member';
@@ -127,7 +117,7 @@ const findName = (data: ApiReviewForm | null, userId: string | null) =>
 function landed(held: Held, sent: Typed[], answers: ApiReviewForm['answers']): Held {
   if (!held.data) return held;
   const went = byKey(sent);
-  const left = changesIn(held).filter(({ key, value }) => !(keyOf(key) in went) || !same(value, went[keyOf(key)].value));
+  const left = changesIn(held).filter(({ key, value }) => !(keyOf(key) in went) || !sameAnswer(value, went[keyOf(key)].value));
   // An answer given again takes the place of the one from before.
   const earlier = held.data.earlier.filter((a) => !(keyOf(a) in went));
   return {
@@ -138,20 +128,6 @@ function landed(held: Held, sent: Typed[], answers: ApiReviewForm['answers']): H
     // The server took it, so this is the form and the team it has.
     stale: held.stale?.dropped.length ? { ...held.stale, needsReload: false } : null,
   };
-}
-
-/** A typed value as an answer to the question as it is asked now; undefined when it is none. */
-function refit(value: AnswerValue, was: QuestionBlock, now: QuestionBlock): AnswerValue | undefined {
-  if (was.kind !== now.kind || was.asked !== now.asked) return undefined;
-  if (isEmpty(value)) return value;
-  // A 4 out of 5 is not a 4 out of 100.
-  if (now.kind === 'number') return was.min === now.min && was.max === now.max && was.step === now.step ? value : undefined;
-  if (now.kind !== 'choice') return value;
-  if (Array.isArray(value) !== Boolean(now.multiple)) return undefined;
-  const label = (b: QuestionBlock, id: string) => b.options?.find((o) => o.id === id)?.label;
-  // The same option under other words is another answer.
-  return [value].flat().every((id) => label(now, String(id)) !== undefined && label(now, String(id)) === label(was, String(id)))
-    ? value : undefined;
 }
 
 /** What was typed, over a fresh read of the form. */
@@ -167,7 +143,7 @@ function reloaded(held: Held, data: ApiReviewForm): Held {
     if (!was || !key.role) return;
     // What was cleared here is not what a colleague has written there since.
     const at = keyOf(key);
-    if (isEmpty(value) && !held.unsure.includes(at) && !same(fresh[at], loaded[at])) return;
+    if (isEmpty(value) && !held.unsure.includes(at) && !sameAnswer(fresh[at], loaded[at])) return;
     const now = questionIn(after, key.block_id);
     const there = key.subject_id === null || data.people.some((p) => p.on_team && p.user_id === key.subject_id);
     const fits = now?.answered_by?.includes(key.role) && roles.includes(key.role) && there ? refit(value, was, now) : undefined;

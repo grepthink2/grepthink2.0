@@ -1,6 +1,6 @@
-import { answerInWords } from '../../model/answers';
+import { answerInWords, isEmpty, keyOf } from '../../model/answers';
 import { ROLE_LABEL } from '../../model/labels';
-import type { Answer, Person, QuestionBlock } from '../../model/types';
+import type { Answer, AnswerMap, Person, QuestionBlock } from '../../model/types';
 
 /** What other roles answered to a question, read-only: each with its role, and whom it is about. */
 export function SavedAnswers({ block, answers, people }: { block: QuestionBlock; answers: Answer[]; people: Person[] }) {
@@ -18,6 +18,20 @@ export function SavedAnswers({ block, answers, people }: { block: QuestionBlock;
           </div>
         );
       })}
+    </dl>
+  );
+}
+
+/** What a respondent answered to a question, in words: once, or about each person, in their order. */
+export function ReadAnswers({ block, people, values }: { block: QuestionBlock; people: Person[]; values: AnswerMap }) {
+  const words = (subject_id: string | null) => {
+    const value = values[keyOf({ block_id: block.id, role: null, subject_id })];
+    return value === undefined || isEmpty(value) ? <span className="fb-what">No answer</span> : answerInWords(block, value);
+  };
+  if (block.asked === 'once') return <p className="fb-read">{words(null)}</p>;
+  return (
+    <dl className="fb-saved">
+      {people.map((p) => <div key={p.user_id}><dt>{p.name}</dt><dd>{words(p.user_id)}</dd></div>)}
     </dl>
   );
 }

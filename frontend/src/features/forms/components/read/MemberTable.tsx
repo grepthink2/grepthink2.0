@@ -21,6 +21,8 @@ export interface MemberTableProps {
   /** Without it the inputs are inert. */
   onChange?: OnAnswer;
   disabled?: boolean;
+  /** The answers in words, in place of the inputs. @default false */
+  readOnly?: boolean;
   /** What other roles answered, read-only in its cell. */
   others?: Answer[];
   /** The block that is open, in the editor. */
@@ -54,7 +56,7 @@ function whoAnswers({ block, by }: Column): string {
 
 /** Questions asked for each member, side by side: a row for each person, a column for each block. */
 export function MemberTable({
-  columns, people, roles, values = {}, onChange, disabled, others = [], openId, onOpen, errors = {}, marks = {},
+  columns, people, roles, values = {}, onChange, disabled, readOnly = false, others = [], openId, onOpen, errors = {}, marks = {},
 }: MemberTableProps) {
   if (!people.length || !columns.length) return null;
 
@@ -78,6 +80,12 @@ export function MemberTable({
   };
 
   const cell = ({ block, by }: Column, person: Person) => {
+    if (readOnly) {
+      const value = values[keyOf({ block_id: block.id, role: null, subject_id: person.user_id })];
+      return value === undefined || isEmpty(value)
+        ? <span className="fb-what">–<span className="gt-visually-hidden"> no answer</span></span>
+        : <span className="fb-cell__saved">{answerInWords(block, value)}</span>;
+    }
     const may = answerersAmong(block, roles).filter((r) => by.includes(r));
     // At rest a column that several roles share shows what each answered, or one empty input: a picture of the column.
     const filled = may.filter((role) => !isEmpty(values[keyOf({ block_id: block.id, role, subject_id: person.user_id })]));
