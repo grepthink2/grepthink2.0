@@ -134,7 +134,8 @@ one lazy page), for the class instructor only: the route guard sends everyone el
 **On the page.** `FinalReviewDetail` asks for the team's form beside the review itself. While the class has none
 published it draws the "Review notes" worksheet and saves it as it always did; with one, the form stands in its place,
 the notes route is not called, and notes saved before are folded under the form ("Earlier notes"). A form that cannot
-be read never holds up the scores.
+be read never holds up the scores, but the notes can then only be read: so the forms tables must be there before this
+page ships.
 
 | File (`frontend/src/features/forms/`) | Holds |
 | --- | --- |
@@ -151,7 +152,9 @@ be read never holds up the scores.
   typed and put back is let go of then, so it cannot overwrite a colleague's newer answer.
 - **A change of the form under the page** (409 `FORM_VERSION_CHANGED`, or an answer about someone who has left the team)
   offers "Reload the form". `reload()` puts back each typed value whose question still takes it (same `kind` and `asked`, a
-  role that still answers, an option that still says the same) and shows the text of the rest, to copy.
+  role that still answers, an option that still says the same, a Number on the same scale) and shows the text of the rest, to copy.
+- **A save that was never answered may have landed**, so its answers count as changed until a later save or a reload settles
+  them (`Held.unsure`).
 - **Roles:** use `ApiReviewForm.viewer_role` for the form and the review's own `viewer_role` for the scores.
 
 ## Custom assignments

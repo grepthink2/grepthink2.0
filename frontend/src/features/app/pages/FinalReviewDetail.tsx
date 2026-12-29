@@ -1012,13 +1012,16 @@ const FinalReviewDetail: React.FC = () => {
       {/* ── The class's review form, or the review notes ───────── */}
       {reviewForm.status === 'loading' && <NotesLines />}
       {reviewForm.status === 'error' && (
-        <Alert
-          tone="error"
-          title="The review form could not be loaded"
-          actions={<Button size="sm" variant="outline" onClick={reviewForm.retry}>Try again</Button>}
-        >
-          You can still read and save the scores.
-        </Alert>
+        <div className="frd__form">
+          <Alert
+            tone="error"
+            title="The review form could not be loaded"
+            actions={<Button size="sm" variant="outline" onClick={reviewForm.retry}>Try again</Button>}
+          >
+            You can still read and save the scores.
+          </Alert>
+          <EarlierNotes title="Review notes" subtitle="As they were last saved" content={detail.notes?.content} members={detail.members} />
+        </div>
       )}
       {hasForm && projectId && (
         <div className="frd__form">
@@ -1112,7 +1115,7 @@ const FinalReviewDetail: React.FC = () => {
 
             <Fade open={showScoresBtn || showNotesBtn} className="frd__savebar-actions">
               {showCombined ? (
-                <button type="button" className="fr-btn fr-btn--primary" disabled={saving} onClick={() => void handleSaveAll()}>
+                <button type="button" className="fr-btn fr-btn--primary" disabled={saving || reviewForm.reloading} onClick={() => void handleSaveAll()}>
                   {saving ? 'Saving…' : 'Save all'}
                 </button>
               ) : (
@@ -1128,7 +1131,7 @@ const FinalReviewDetail: React.FC = () => {
                     </button>
                   )}
                   {showNotesBtn && (
-                    <button type="button" className="fr-btn fr-btn--primary" disabled={saving} onClick={() => void handleSaveNotes()}>
+                    <button type="button" className="fr-btn fr-btn--primary" disabled={saving || reviewForm.reloading} onClick={() => void handleSaveNotes()}>
                       {saving ? 'Saving…' : hasForm ? 'Save answers' : 'Save notes'}
                     </button>
                   )}

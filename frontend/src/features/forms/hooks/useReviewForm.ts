@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api, type ApiEarlierAnswer, type ApiReviewForm, type SaveReviewAnswersInput } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
-import { answerInWords, isEmpty, keyOf, missingRequired, parseNumber, toMap } from '../model/answers';
+import { answerInWords, isEmpty, keyOf, missingRequired, toMap } from '../model/answers';
 import { isQuestion, nameOf } from '../model/blocks';
 import type { Answer, AnswerKey, AnswerMap, AnswerValue, Block, Person, QuestionBlock, Role } from '../model/types';
 
@@ -52,6 +52,8 @@ export interface ReviewFormState {
   stale: Stale | null;
   /** Reads the form again and puts back what was typed, where it still fits. */
   reload: () => Promise<void>;
+  /** A reload is on its way: nothing may be typed or saved until it is there. */
+  reloading: boolean;
   dismissDropped: () => void;
   /** Loads again after a failure. */
   retry: () => void;
@@ -70,6 +72,9 @@ interface Held {
   typed: Record<string, Typed>;
   as: FormRole | null;
   stale: Stale | null;
+  /** Sent, with no word on whether it was saved, by `keyOf()`: `data` may no longer be what the server has. */
+  unsure: string[];
+  reloading: boolean;
 }
 
 export const FIX_FIRST = 'Fix the marked answers first';
@@ -105,10 +110,10 @@ function same(a: AnswerValue | undefined, b: AnswerValue | undefined): boolean {
   return a === b;
 }
 
-/** What was typed that differs from what was loaded. */
-function changesIn({ data, typed }: Held): Typed[] {
+/** What was typed that differs from what was loaded, or may differ from what the server has. */
+function changesIn({ data, typed, unsure }: Held): Typed[] {
   const loaded = toMap(data?.answers ?? NO_ANSWERS);
-  return Object.values(typed).filter(({ key, value }) => !same(value, loaded[keyOf(key)]));
+  return Object.values(typed).filter(({ key, value }) => unsure.includes(keyOf(key)) || !same(value, loaded[keyOf(key)]));
 }
 
 const byKey = (typed: Typed[]) => Object.fromEntries(typed.map((t) => [keyOf(t.key), t]));
@@ -125,15 +130,22 @@ function landed(held: Held, sent: Typed[], answers: ApiReviewForm['answers']): H
   const left = changesIn(held).filter(({ key, value }) => !(keyOf(key) in went) || !same(value, went[keyOf(key)].value));
   // An answer given again takes the place of the one from before.
   const earlier = held.data.earlier.filter((a) => !(keyOf(a) in went));
-  return { ...held, data: { ...held.data, answers, earlier }, typed: byKey(left) };
+  return {
+    ...held,
+    data: { ...held.data, answers, earlier },
+    typed: byKey(left),
+    unsure: held.unsure.filter((key) => !(key in went)),
+    // The server took it, so this is the form and the team it has.
+    stale: held.stale?.dropped.length ? { ...held.stale, needsReload: false } : null,
+  };
 }
 
 /** A typed value as an answer to the question as it is asked now; undefined when it is none. */
 function refit(value: AnswerValue, was: QuestionBlock, now: QuestionBlock): AnswerValue | undefined {
   if (was.kind !== now.kind || was.asked !== now.asked) return undefined;
   if (isEmpty(value)) return value;
-  // Out of the new range it goes back to its text, which the input marks.
-  if (now.kind === 'number') return parseNumber(String(value), now) ?? String(value);
+  // A 4 out of 5 is not a 4 out of 100.
+  if (now.kind === 'number') return was.min === now.min && was.max === now.max && was.step === now.step ? value : undefined;
   if (now.kind !== 'choice') return value;
   if (Array.isArray(value) !== Boolean(now.multiple)) return undefined;
   const label = (b: QuestionBlock, id: string) => b.options?.find((o) => o.id === id)?.label;
@@ -147,11 +159,15 @@ function reloaded(held: Held, data: ApiReviewForm): Held {
   const before = held.data?.form?.blocks ?? NOTHING;
   const after = data.form?.blocks ?? NOTHING;
   const roles = MAY_ANSWER_AS[data.viewer_role];
+  const [loaded, fresh] = [held.data?.answers ?? NO_ANSWERS, data.answers].map(toMap);
   const kept: Typed[] = [];
   const dropped: Dropped[] = [];
   changesIn(held).forEach(({ key, value }) => {
     const was = questionIn(before, key.block_id);
     if (!was || !key.role) return;
+    // What was cleared here is not what a colleague has written there since.
+    const at = keyOf(key);
+    if (isEmpty(value) && !held.unsure.includes(at) && !same(fresh[at], loaded[at])) return;
     const now = questionIn(after, key.block_id);
     const there = key.subject_id === null || data.people.some((p) => p.on_team && p.user_id === key.subject_id);
     const fits = now?.answered_by?.includes(key.role) && roles.includes(key.role) && there ? refit(value, was, now) : undefined;
@@ -166,6 +182,8 @@ function reloaded(held: Held, data: ApiReviewForm): Held {
     ...held,
     data,
     typed: byKey(kept),
+    unsure: [],
+    reloading: false,
     as: held.as && roles.includes(held.as) ? held.as : firstRole(data),
     stale: lost.length ? { needsReload: false, dropped: lost } : null,
   };
@@ -195,7 +213,7 @@ export function useReviewForm(projectId: string | undefined): ReviewFormState {
     if (!projectId) return undefined;
     let current = true;
     const start = (data: ApiReviewForm | null) =>
-      current && setHeld({ projectId, data, typed: {}, as: data && firstRole(data), stale: null });
+      current && setHeld({ projectId, data, typed: {}, as: data && firstRole(data), stale: null, unsure: [], reloading: false });
     api.getReviewForm(projectId).then(start, () => start(null));
     return () => {
       current = false;
@@ -239,6 +257,10 @@ export function useReviewForm(projectId: string | undefined): ReviewFormState {
         const saved = await api.saveReviewAnswers(projectId, { version: form.version, answers });
         patch((now) => landed(now, sent, saved.answers));
       } catch (err) {
+        // With no answer, or a failure on the way back, it may have been saved all the same.
+        if (!(err instanceof ApiError) || err.status >= 500) {
+          patch((now) => ({ ...now, unsure: [...new Set([...now.unsure, ...sent.map(({ key }) => keyOf(key))])] }));
+        }
         if (await isOutdated(err, projectId, sent)) {
           patch((now) => ({ ...now, stale: { needsReload: true, dropped: now.stale?.dropped ?? [] } }));
         }
@@ -249,8 +271,14 @@ export function useReviewForm(projectId: string | undefined): ReviewFormState {
 
   const reload = async () => {
     if (!projectId) return;
-    const fresh = await api.getReviewForm(projectId);
-    patch((now) => reloaded(now, fresh));
+    patch((now) => ({ ...now, reloading: true }));
+    try {
+      const fresh = await api.getReviewForm(projectId);
+      patch((now) => reloaded(now, fresh));
+    } catch (err) {
+      patch((now) => ({ ...now, reloading: false }));
+      throw err;
+    }
   };
 
   let status: ReviewFormState['status'] = 'loading';
@@ -274,6 +302,7 @@ export function useReviewForm(projectId: string | undefined): ReviewFormState {
     save,
     stale: mine?.stale ?? null,
     reload,
+    reloading: mine?.reloading ?? false,
     dismissDropped: () => patch((now) => ({ ...now, stale: now.stale?.needsReload ? { ...now.stale, dropped: [] } : null })),
     retry: () => {
       setHeld(null);

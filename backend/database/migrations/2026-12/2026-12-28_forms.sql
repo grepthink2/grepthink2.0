@@ -31,7 +31,8 @@
 --
 -- EXPAND, idempotent, one transaction: a re-run skips the tables and the indexes, and drops each CHECK and adds
 -- it again by name. Nothing reads these tables before the code that uses them deploys, and until this is
--- applied the forms routes answer a database error while everything else works. Apply on DEV before the branch
+-- applied the forms routes answer a database error, and a team's final review page cannot write its review notes,
+-- since it cannot tell whether the class has a form. Everything else works. Apply on DEV before the branch
 -- is tested there, and on PROD before the release that ships it. Update supabase/schema.sql once it is applied.
 --
 -- Applied: DEV — 2026-12-28 (by Claude, via the Supabase connector, after a rolled-back rehearsal; catalog check)

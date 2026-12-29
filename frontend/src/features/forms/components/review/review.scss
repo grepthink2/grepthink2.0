@@ -2,7 +2,7 @@
 
 .fb-review { display: flex; flex-direction: column; gap: 16px; font-family: var(--gt-font-sans); color: var(--gt-text-primary); }
 .fb-review__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 20px; }
-.fb-review__head h3 { margin: 0; font-size: 18px; line-height: 26px; font-weight: var(--gt-weight-semibold); overflow-wrap: anywhere; }
+.fb-review__head h2 { margin: 0; font-size: 18px; line-height: 26px; font-weight: var(--gt-weight-semibold); overflow-wrap: anywhere; }
 .fb-review__head p { margin: 0; }
 .fb-review__head strong { color: var(--gt-text-secondary); font-weight: var(--gt-weight-semibold); }
 .fb-review__as { display: flex; align-items: center; gap: 8px; }
@@ -15,7 +15,7 @@
 .fb-earlier dt { font-size: 13px; line-height: 20px; font-weight: var(--gt-weight-semibold); overflow-wrap: anywhere; }
 .fb-earlier dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fb-earlier dd:not(.fb-what) { font-size: 13px; line-height: 20px; }
-.gt-alert .fb-earlier { gap: 8px; margin-top: 8px; }
+.fb-review__stale .fb-earlier { gap: 8px; margin-top: 8px; }
 
 /* ── How you'll be reviewed: the page, and the card that leads to it ── */
 .fb-guide-page { max-width: 800px; margin: 0 auto; padding: 24px; font-family: var(--gt-font-sans); color: var(--gt-text-primary); }

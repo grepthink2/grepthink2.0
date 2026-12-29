@@ -144,6 +144,18 @@ describe('useReviewForm', () => {
     expect(now()).toMatchObject({ dirty: true, stale: null, values: { 'b-demo|review_ta|': 'Worked' } });
   });
 
+  it('sends an answer put back as it was, when the save before it was never answered', async () => {
+    const { now, type, fails, save } = await load(reviewForm({ answers: [answer('b-demo', 'review_ta', 'Mine')] }));
+    type('b-demo', 'Other');
+    mocked.saveReviewAnswers.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await fails();
+    type('b-demo', 'Mine');
+    expect(now().dirty).toBe(true);
+    await save();
+    expect(sent()[1].answers).toEqual([{ ...key('b-demo'), value: 'Mine' }]);
+    expect(now().dirty).toBe(false);
+  });
+
   it('keeps what is typed while a save is on its way', async () => {
     const { now, type } = await load(reviewForm());
     type('b-demo', 'Worked');
@@ -240,16 +252,42 @@ describe('useReviewForm: the form changed while the page was open', () => {
     ]);
   });
 
-  it('marks a number the new range does not take', async () => {
-    const number = q({ id: 'n', kind: 'number', min: 1, max: 10, step: 1, unit: '', answered_by: ['review_ta'] });
+  it('drops a number whose scale is another one now', async () => {
+    const number = q({ id: 'n', kind: 'number', question: 'Effort', min: 1, max: 5, step: 1, unit: '', answered_by: ['review_ta'] });
     const { now, type, fails } = await load(reviewForm({}, [number]));
-    type('n', 8);
+    type('n', 4);
     mocked.saveReviewAnswers.mockRejectedValueOnce(changed());
     await fails();
-    mocked.getReviewForm.mockResolvedValue(reviewForm({}, [{ ...number, max: 5 }]));
+    mocked.getReviewForm.mockResolvedValue(reviewForm({}, [{ ...number, max: 100 }]));
     await act(() => now().reload());
-    expect(now().values).toEqual({ 'n|review_ta|': '8' });
-    expect(now().invalid).toHaveLength(1);
+    expect(now()).toMatchObject({ dirty: false, stale: { dropped: [{ name: 'Effort', words: '4' }] } });
+  });
+
+  it('a cleared answer gives way to what a colleague wrote since', async () => {
+    const { now, type, fails } = await load(reviewForm({ answers: [answer('b-demo', 'review_ta', 'Mine'), answer('b-testing', 'review_ta', 'Same')] }));
+    type('b-demo', null);
+    type('b-testing', null);
+    mocked.saveReviewAnswers.mockRejectedValueOnce(changed());
+    await fails();
+    mocked.getReviewForm.mockResolvedValue(reviewForm({ answers: [answer('b-demo', 'review_ta', 'Theirs'), answer('b-testing', 'review_ta', 'Same')] }));
+    await act(() => now().reload());
+    expect(now().values).toEqual({ 'b-demo|review_ta|': 'Theirs', 'b-testing|review_ta|': null });
+  });
+
+  it('is reloading until the form is there, and no longer stale once a save lands', async () => {
+    const { now, type, fails, save } = await load(reviewForm());
+    type('b-demo', 'Worked');
+    mocked.saveReviewAnswers.mockRejectedValueOnce(changed());
+    await fails();
+    const reply = deferred<ApiReviewForm>();
+    mocked.getReviewForm.mockReturnValueOnce(reply.promise);
+    let reloading = Promise.resolve();
+    act(() => { reloading = now().reload(); });
+    expect(now().reloading).toBe(true);
+    await act(async () => { reply.reject(new Error('Down')); await reloading.catch(() => {}); });
+    expect(now()).toMatchObject({ reloading: false, stale: { needsReload: true } });
+    await save();
+    expect(now()).toMatchObject({ stale: null, dirty: false });
   });
 
   it('a member who left does not hold back the other answers', async () => {

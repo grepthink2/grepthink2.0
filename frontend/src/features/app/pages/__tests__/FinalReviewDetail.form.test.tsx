@@ -209,10 +209,12 @@ describe('FinalReviewDetail: a class with a review form', () => {
 
   it('the form failing to load leaves the scores usable', async () => {
     mocked.getReviewForm.mockRejectedValueOnce(new Error('Down'));
-    const user = await open('review');
+    const user = await open('review', BLOCKS, { content: { comments: 'Strong demo' }, template_version: 1 });
     const told = await screen.findByRole('alert');
     expect(told).toHaveTextContent('could not be loaded');
-    expect(screen.queryByRole('heading', { name: 'Review notes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Closing comments' })).not.toBeInTheDocument();
+    await user.click(button('Show “Review notes”'));
+    expect(screen.getByText('Strong demo')).toBeInTheDocument();
     await user.type(score('Review overall for Ann Lee'), '4');
     await user.click(button('Save scores'));
     expect(await screen.findByText('Scores saved')).toBeInTheDocument();

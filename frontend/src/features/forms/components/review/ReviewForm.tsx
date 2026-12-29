@@ -100,7 +100,7 @@ export default function ReviewForm({ state, teamName, projectId, disabled = fals
     <div className="fb-review">
       <header className="fb-review__head">
         <div>
-          <h3>{form.title}</h3>
+          <h2>{form.title}</h2>
           <p className="fb-what">
             {as ? `You answer as the ${ROLE_LABEL[as]}.` : 'Filled in by the team’s TAs and the instructor.'}
             {missing.length ? <>{' '}<strong>{plural(missing.length, 'required answer')} left</strong></> : null}
@@ -128,7 +128,7 @@ export default function ReviewForm({ state, teamName, projectId, disabled = fals
           others={others}
           evidence={evidence}
           evidenceLinks={linksFor(projectId, evidence)}
-          disabled={disabled}
+          disabled={disabled || state.reloading}
         />
       )}
       <EarlierAnswers answers={state.earlier} nameOfPerson={state.nameOf} />

@@ -587,7 +587,7 @@ describe('ProjectView — the way to "How you’ll be reviewed"', () => {
   it('is there for a member of the team, with the class of the team', async () => {
     renderView({ projectMembers: [teammate, me], userRoleOnProject: 'member' });
     const card = await screen.findByTestId('guide-card');
-    expect(card).not.toBeEmptyDOMElement();
+    expect(card).toHaveTextContent('c1');
     expect(card.closest('.project-view__aside')).not.toBeNull();
   });
 

@@ -21,14 +21,16 @@ function notesIn(content: Record<string, unknown>, members: { user_id: string; n
 }
 
 /** Notes saved before the class had a review form, read-only. Nothing when there are none. */
-export function EarlierNotes({ content, members }: {
+export function EarlierNotes({ content, members, title = 'Earlier notes', subtitle = 'Written before this class had a review form' }: {
+  title?: string;
+  subtitle?: string;
   content: Record<string, unknown> | null | undefined;
   members: { user_id: string; name: string | null }[];
 }) {
   const notes = notesIn(content ?? {}, members);
   if (!notes.length) return null;
   return (
-    <FoldedCard title="Earlier notes" subtitle="Written before this class had a review form">
+    <FoldedCard title={title} subtitle={subtitle}>
       <dl className="fb-earlier">
         {notes.map((n) => <div key={n.key}><dt>{n.label}</dt><dd>{n.text}</dd></div>)}
       </dl>
