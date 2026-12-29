@@ -85,6 +85,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   is selected and the page holds itself to the class's students and TAs. `/app/settings/<section>` (an
   email's "Email settings") is a lazy route that goes Home and calls `openSettings`: lazy, so the shell
   is already listening when it asks. `/app/settings` alone opens Settings on Profile.
+- **What an assignment is comes from `assignmentKind(type)`** (`features/app/assignmentKind.ts`), never from comparing
+  `assignment_type` in place: no type is a TSR, and a type this client does not know is `unknown` and opens nothing.
 - **Everything under `/app` belongs to one person.** `ProtectedRoute` keys it by the user's id, so another
   account signing in from another tab starts the app afresh, and a page needn't clear its own state for
   that. A renewed token changes nothing. What outlives a visit in `localStorage` still has to carry the

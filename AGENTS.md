@@ -188,10 +188,12 @@ frontend/src/
   features/chat/      # a team's chat reminders: ChatCard (lazy, on the team's page for its members), the dialog its
                       # Manage button opens (ChatSettingsModal, a ProviderPanel per service), the installs' callback
                       # (ChatCallback, /app/discord/callback, lazy) and chatModel.ts (services, toggles, the way back)
-  features/forms/     # the form builder (/app/forms/review, /app/forms/assignment/:id) and the review form in use:
+  features/app/assignmentKind.ts # assignmentKind(type): the one reading of an assignment's type (none = TSR, a new one = unknown)
+  features/forms/     # the form builder (/app/forms/review, /app/forms/assignment/:id), the review form and custom assignments in use:
                       # model/ (a form as data, no React and no API), hooks/ (the draft that saves itself),
                       # components/read/ (FormPaper: a form as its reader meets it), components/edit/ (start, edit, publish),
-                      # components/review/ (the form on a team's review page, lazy; the card to /app/review-guide)
+                      # components/review/ (the form on a team's review page, lazy; the card to /app/review-guide),
+                      # components/fill/ (a student fills in a custom assignment, lazy), pages/CustomResponsesPage (its submissions)
   features/releases/  # release notes: notes/<version>.md (the newest = package.json's version), parser, version,
                       # seenStore + useWhatsNew (the per-browser dot), WhatsNewModal (its feed is a lazy chunk)
   features/scrollbar/ # the page's own scrollbar on every route: PageScrollBar (which windows get it, in the entry chunk),
