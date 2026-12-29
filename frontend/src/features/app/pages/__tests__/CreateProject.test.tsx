@@ -346,6 +346,53 @@ describe('CreateProject — the description its class asks for', () => {
     expect(await screen.findByRole('textbox', { name: 'Who is it for?' })).toHaveFocus();
   });
 
+  it('takes focus to the prompt it stopped on once, not each time Live Preview closes', async () => {
+    ours();
+    const user = userEvent.setup();
+    await renderPage();
+    await nameIt(user);
+    await press(user, 'Create Project');
+    expect(box('Who is it for?')).toHaveFocus();
+    await press(user, 'Toggle preview');
+    await press(user, 'Toggle preview');
+    expect(box('Who is it for?')).not.toHaveFocus();
+    await press(user, 'Create Project');
+    expect(box('Who is it for?')).toHaveFocus();
+  });
+
+  it('marks nothing in a class where Create Project was not pressed', async () => {
+    ours();
+    const user = userEvent.setup();
+    const { rerender } = await renderPage();
+    await nameIt(user);
+    await press(user, 'Create Project');
+    expect(screen.getAllByText('Answer this prompt')).toHaveLength(2);
+    ctx.classId = 'c2';
+    rerender(<MemoryRouter><CreateProject /></MemoryRouter>);
+    await loaded();
+    expect(box('Who is it for?')).toBeInTheDocument();
+    expect(screen.queryByText('Answer this prompt')).not.toBeInTheDocument();
+  });
+
+  it('creates from Markdown nobody edited when its answers are all there', async () => {
+    const goals = (id: string, required: boolean) =>
+      ({ id, kind: 'long_answer', question: 'Goals', guidelines_md: '', placeholder: id, required });
+    getProjectTemplate.mockResolvedValue({ template: { version: 1, title: 'x', blocks: [goals('first', false), goals('second', true)] } });
+    const user = userEvent.setup();
+    await renderPage();
+    await nameIt(user);
+    await user.type(screen.getByPlaceholderText('second'), 'A map');
+    await press(user, 'Markdown');
+    await press(user, 'Create Project');
+    expect(sent()).toBe('#### Goals\n\nA map');
+  });
+
+  it('cuts no text, however long', async () => {
+    await renderPage();
+    expect(problem()).not.toHaveAttribute('maxlength');
+    expect(box('Tech Stack')).not.toHaveAttribute('maxlength');
+  });
+
   it('switching to Markdown and back keeps every answer', async () => {
     ours();
     const user = userEvent.setup();
@@ -411,6 +458,7 @@ describe('CreateProject — the description its class asks for', () => {
     expect(screen.getByRole('button', { name: 'Create Project' })).toBeDisabled();
     await press(user, 'Markdown');
     fireEvent.change(markdown(), { target: { value: 'Ours' } });
+    expect(screen.getByRole('button', { name: 'Template' })).toBeDisabled();
     reading.resolve({ template: GREPTHINKS });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Create Project' })).toBeEnabled());
     expect(markdown()).toHaveValue('Ours');
@@ -480,12 +528,13 @@ describe('CreateProject — the description its class asks for', () => {
 
   it('shows "Edit template" to the instructor only', async () => {
     const { unmount } = await renderPage();
-    expect(screen.getByRole('link', { name: 'Edit template' })).toHaveAttribute('href', '/app/forms/project');
+    expect(screen.getByRole('link', { name: /^Edit template/ })).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('link', { name: /^Edit template/ })).toHaveAttribute('href', '/app/forms/project');
     unmount();
     for (const role of ['student', 'ta']) {
       ctx.role = role;
       const view = await renderPage();
-      expect(screen.queryByRole('link', { name: 'Edit template' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /^Edit template/ })).not.toBeInTheDocument();
       view.unmount();
     }
   });

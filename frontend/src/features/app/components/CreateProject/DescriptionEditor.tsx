@@ -20,8 +20,9 @@ interface DescriptionEditorProps {
   onMarkdown: (markdown: string) => void;
   /** Messages by a prompt's id. */
   errors: AnswerErrors;
-  /** Goes up each time Create Project stopped on `errors`: the first of them takes focus. */
-  stopped: number;
+  /** Create Project stopped on `errors`: the first of them takes focus, once. */
+  focusError: boolean;
+  onErrorFocused: () => void;
   /** Whether the template is there. */
   status: 'loading' | 'ready' | 'error';
   onRetry: () => void;
@@ -48,14 +49,15 @@ const PromptsSkeleton = () => (
 
 /** The Project Description section: the template's prompts, or the whole text as Markdown. */
 export default function DescriptionEditor({
-  mode, onMode, onClear, blocks, values, onChange, markdown, onMarkdown, errors, stopped, status, onRetry, carriedOver, canEditTemplate,
+  mode, onMode, onClear, blocks, values, onChange, markdown, onMarkdown, errors, focusError, onErrorFocused, status, onRetry, carriedOver, canEditTemplate,
 }: DescriptionEditorProps) {
   const section = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!stopped) return;
+    if (!focusError) return;
     const marked = [...(section.current?.querySelectorAll('.fb-input') ?? [])].find((el) => el.querySelector('[aria-invalid="true"], .fb-error'));
     (marked ?? section.current)?.querySelector<HTMLElement>('input, textarea')?.focus();
-  }, [stopped]);
+    onErrorFocused();
+  }, [focusError, onErrorFocused]);
   const wanted = blocks.filter((b) => errors[b.id]).map(placeOf).filter((place) => place !== null);
   const inMarkdown = mode === 'markdown';
 
@@ -65,7 +67,12 @@ export default function DescriptionEditor({
         <div className="create-project__section-header">
           <h2>Project Description</h2>
           <div className="create-project__mode-toggle-wrapper">
-            {canEditTemplate ? <Button size="sm" variant="ghost" to="/app/forms/project">Edit template</Button> : null}
+            {canEditTemplate ? (
+              // A new tab, so that a project half filled in stays as it is.
+              <Button size="sm" variant="ghost" to="/app/forms/project" target="_blank" aria-label="Edit template (opens in a new tab)">
+                Edit template
+              </Button>
+            ) : null}
             <button
               type="button"
               className="create-project__refresh-description"
@@ -82,7 +89,8 @@ export default function DescriptionEditor({
                   type="button"
                   className={`create-project__mode-button ${mode === value ? 'active' : ''}`}
                   aria-pressed={mode === value}
-                  disabled={value === 'template' && status === 'error'}
+                  // Without the prompts, going to them would drop the text.
+                  disabled={value === 'template' && inMarkdown && status !== 'ready'}
                   onClick={() => onMode(value)}
                 >
                   {label}

@@ -1,5 +1,5 @@
 import { keyOf } from '../answers';
-import { describe as write, missing, readBack } from '../describe';
+import { describe as write, missing, missingIn, readBack } from '../describe';
 import type { AnswerMap, AnswerValue, Block } from '../types';
 import { q } from './sample';
 
@@ -165,6 +165,40 @@ describe('readBack', () => {
   it('reads an introduction that has headings of its own', () => {
     const blocks = [section('s', 'Plan', 'Read this:\n\n#### How to\n\nBriefly.'), q({ id: 'a', question: 'Notes' })];
     expect(readBack(blocks, write(blocks, answers({ a: 'One' })))).toEqual({ values: answers({ a: 'One' }), fits: true });
+  });
+});
+
+describe('what else a text may hold', () => {
+  const options = [{ id: 'w', label: 'Web' }, { id: 'm', label: 'Mobile' }, { id: 'both', label: 'Web, Mobile' }];
+
+  it('reads a single Choice whose label is two others, joined', () => {
+    const blocks = [q({ id: 'c', kind: 'choice', question: 'Where?', options, multiple: false })];
+    const given = answers({ c: 'both' });
+    expect(readBack(blocks, write(blocks, given))).toEqual({ values: given, fits: true });
+  });
+
+  it('says it does not fit when several options can be read in two ways', () => {
+    const blocks = [q({ id: 'c', kind: 'choice', question: 'Where?', options, multiple: true })];
+    expect(readBack(blocks, write(blocks, answers({ c: ['both'] })))).toEqual({ values: answers({ c: ['both'] }), fits: false });
+    expect(readBack(blocks, write(blocks, answers({ c: ['m', 'w'] })))).toEqual({ values: answers({ c: ['m', 'w'] }), fits: true });
+  });
+
+  it.each(['```', '~~~'])('leaves a prompt’s heading in fenced code (%s) where it is, and says it does not fit', (fence) => {
+    const given = answers({ 'd-problem': `Example:\n${fence}md\n#### Project Goals\nnot one\n${fence}\nDone`, 'd-goals': 'A map' });
+    expect(readBack(START, write(START, given))).toEqual({ values: given, fits: false });
+  });
+
+  it('still finds the prompts after a fence that is never closed', () => {
+    const given = answers({ 'd-problem': 'Example:\n```\nx', 'd-goals': 'A map' });
+    expect(readBack(START, write(START, given))).toEqual({ values: given, fits: true });
+  });
+});
+
+describe('missingIn', () => {
+  it('takes an answer under a heading two prompts of a Section share for either', () => {
+    const blocks = [q({ id: 'a', question: 'Goals', required: false }), q({ id: 'b', question: 'Goals', required: true })];
+    expect(missingIn(blocks, '#### Goals\n\nA map')).toEqual([]);
+    expect(missingIn(blocks, 'Something else')).toEqual(['b']);
   });
 });
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { describe, missing, readBack } from '@features/forms/model/describe';
+import { describe, missing, missingIn, readBack } from '@features/forms/model/describe';
 import type { AnswerMap, Block } from '@features/forms/model/types';
 import { useProjectTemplate, type ProjectTemplate } from './useProjectTemplate';
 
@@ -66,6 +66,9 @@ export function useProjectDescription(classId: string | undefined): ProjectDescr
     setWritten(withoutTemplate(written));
   }
 
+  /** The answers the Markdown was made from, while nobody has edited it. */
+  const unedited = mode === 'markdown' && written.madeFrom?.markdown === markdown ? written.madeFrom.values : null;
+
   const setMode = (next: DescriptionMode) => {
     if (next === mode) return;
     const rest = { mode: next, fellBack: false, carriedOver: false };
@@ -73,9 +76,14 @@ export function useProjectDescription(classId: string | undefined): ProjectDescr
       const text = describe(blocks, values);
       change({ ...rest, markdown: text, madeFrom: { markdown: text, values } });
     } else {
-      const { madeFrom } = written;
-      change({ ...rest, values: madeFrom?.markdown === markdown ? madeFrom.values : readBack(blocks, markdown).values });
+      change({ ...rest, values: unedited ?? readBack(blocks, markdown).values });
     }
+  };
+
+  const notAnswered = () => {
+    if (template.status !== 'ready') return [];
+    if (mode === 'markdown' && !unedited) return missingIn(blocks, markdown);
+    return missing(blocks, unedited ?? values);
   };
 
   return {
@@ -84,7 +92,7 @@ export function useProjectDescription(classId: string | undefined): ProjectDescr
     blocks, mode, values, markdown,
     carriedOver: written.carriedOver,
     text: mode === 'markdown' ? markdown.trim() : describe(blocks, values),
-    missing: template.status === 'ready' ? missing(blocks, mode === 'markdown' ? readBack(blocks, markdown).values : values) : [],
+    missing: notAnswered(),
     fits: () => readBack(blocks, markdown).fits,
     setMode,
     setValues: (next) => change({ values: next }),

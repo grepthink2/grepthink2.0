@@ -22,13 +22,15 @@ export interface OneInputProps {
   /** Without it the input is inert: the editor draws a block at rest with it. */
   onChange?: (value: string | string[]) => void;
   disabled?: boolean;
+  /** The text may be of any length: it is not stored as an answer. @default false */
+  anyLength?: boolean;
   /** Marks the input; a string says why. */
   invalid?: boolean | string;
 }
 
 /** One input of the block's kind. A draft's block may have no options yet, or a value of another kind. */
 export function OneInput({
-  block, label, hideLabel = false, compact = false, value, onChange, disabled = false, invalid = false,
+  block, label, hideLabel = false, compact = false, value, onChange, disabled = false, anyLength = false, invalid = false,
 }: OneInputProps) {
   const errorId = useId();
   const text = typeof value === 'string' ? value : '';
@@ -41,15 +43,15 @@ export function OneInput({
 
   let input;
   if (block.kind === 'short_answer') {
-    input = <Input {...field} compact={compact} placeholder={block.placeholder} maxLength={LIMITS.short} />;
+    input = <Input {...field} compact={compact} placeholder={block.placeholder} maxLength={anyLength ? undefined : LIMITS.short} />;
   } else if (block.kind === 'long_answer') {
     input = (
       <Textarea
         {...field}
         rows={compact ? 2 : 3}
         placeholder={block.placeholder}
-        maxLength={LIMITS.long}
-        showCount={text.length >= LIMITS.long * 0.8}
+        maxLength={anyLength ? undefined : LIMITS.long}
+        showCount={!anyLength && text.length >= LIMITS.long * 0.8}
       />
     );
   } else if (block.kind === 'number') {

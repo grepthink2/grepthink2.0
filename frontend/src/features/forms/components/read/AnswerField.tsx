@@ -14,6 +14,7 @@ interface AnswerFieldProps {
   values: AnswerMap;
   onChange?: OnAnswer;
   disabled?: boolean;
+  anyLength?: boolean;
   errors: AnswerErrors;
 }
 
@@ -22,7 +23,7 @@ interface AnswerFieldProps {
  * then; an emptied input is null.
  */
 export function AnswerField({
-  block, answerKey, label, hideLabel, compact, values, onChange, disabled, errors,
+  block, answerKey, label, hideLabel, compact, values, onChange, disabled, anyLength, errors,
 }: AnswerFieldProps) {
   const key = keyOf(answerKey);
   const value = values[key] ?? null;
@@ -50,6 +51,7 @@ export function AnswerField({
       value={shown}
       onChange={onChange ? report : undefined}
       disabled={disabled}
+      anyLength={anyLength}
       invalid={unread ?? errors[key]}
     />
   );

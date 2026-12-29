@@ -17,12 +17,14 @@ export interface AnswerInputProps {
   /** Without it the inputs are inert. */
   onChange?: OnAnswer;
   disabled?: boolean;
+  /** Its text may be of any length. @default false */
+  anyLength?: boolean;
   /** Messages by `keyOf()`, or by the block's id for the whole question. */
   errors?: AnswerErrors;
 }
 
 /** The whole answer of one question: once, or one for each person; an input for each role the viewer types as. */
-export function AnswerInput({ block, people, roles, values, onChange, disabled, errors = {} }: AnswerInputProps) {
+export function AnswerInput({ block, people, roles, values, onChange, disabled, anyLength, errors = {} }: AnswerInputProps) {
   const mine = answerersAmong(block, roles);
   if (!mine.length || (block.asked === 'each_member' && !people.length)) return null;
 
@@ -45,6 +47,7 @@ export function AnswerInput({ block, people, roles, values, onChange, disabled, 
         values={values}
         onChange={onChange}
         disabled={disabled}
+        anyLength={anyLength}
         errors={errorsByKey}
       />
     ));

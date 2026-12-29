@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import ProjectView from '../components/Project/ProjectView';
 import { Alert } from '@/components/Alert/Alert';
@@ -29,8 +29,10 @@ const CreateProject: React.FC = () => {
   const [logo, setLogo] = useState<{ file: File; url: string } | null>(null);
   // The project was created but its logo was not saved: the page says so instead of creating another.
   const [createdWithoutLogo, setCreatedWithoutLogo] = useState<{ id: string; name: string } | null>(null);
-  /** Counts the times Create Project stopped on a required prompt; until the first, none is marked. */
-  const [stopped, setStopped] = useState(0);
+  /** The class in which Create Project stopped on a required prompt: only its prompts are marked. */
+  const [stoppedIn, setStoppedIn] = useState<string | null>(null);
+  /** The first of the marked prompts is to take focus. */
+  const [focusPrompt, setFocusPrompt] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [classError, setClassError] = useState<string | null>(null);
@@ -112,9 +114,11 @@ const CreateProject: React.FC = () => {
     setSkills(skills.filter((s) => s !== skillToRemove));
   };
 
+  const promptFocused = useCallback(() => setFocusPrompt(false), []);
+
   const clearDescriptionContent = () => {
     description.clear();
-    setStopped(0);
+    setStoppedIn(null);
   };
 
   const switchMode = (mode: DescriptionMode) => {
@@ -156,7 +160,8 @@ const CreateProject: React.FC = () => {
     if (description.missing.length > 0) {
       // Live Preview has no prompts to mark.
       setIsPreview(false);
-      setStopped((n) => n + 1);
+      setStoppedIn(selectedClass.id);
+      setFocusPrompt(true);
       return;
     }
 
@@ -243,8 +248,9 @@ const CreateProject: React.FC = () => {
             onChange={description.setValues}
             markdown={description.markdown}
             onMarkdown={description.setMarkdown}
-            errors={stopped > 0 ? Object.fromEntries(description.missing.map((id) => [id, 'Answer this prompt'])) : {}}
-            stopped={stopped}
+            errors={stoppedIn !== null && stoppedIn === selectedClass?.id ? Object.fromEntries(description.missing.map((id) => [id, 'Answer this prompt'])) : {}}
+            focusError={focusPrompt}
+            onErrorFocused={promptFocused}
             status={description.status}
             onRetry={description.retry}
             carriedOver={description.carriedOver}

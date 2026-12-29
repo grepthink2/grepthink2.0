@@ -39,27 +39,46 @@ export function describe(blocks: Block[], values: AnswerMap): string {
   return blocks.some((b) => isQuestion(b) && answerText(b, values[keyFor(b)])) ? write(blocks, values) : '';
 }
 
-/** The options a text names, in its order; null when it says anything else. A label may have a comma of its own. */
-function optionsIn(text: string, options: { id: string; label: string }[]): string[] | null {
+/**
+ * The options a text names, in its order, each way it can be read: a label may have a comma of its own. The option
+ * that is the whole text comes first, and two ways are enough to know that it is not certain.
+ */
+function optionsIn(text: string, options: { id: string; label: string }[]): string[][] {
+  const readings = options.filter((o) => o.label === text).map((o) => [o.id]);
   for (const { id, label } of options) {
-    if (text === label) return [id];
-    if (text.startsWith(`${label}, `)) {
-      const rest = optionsIn(text.slice(label.length + 2), options.filter((o) => o.id !== id));
-      if (rest) return [id, ...rest];
-    }
+    if (readings.length > 1) break;
+    if (!text.startsWith(`${label}, `)) continue;
+    readings.push(...optionsIn(text.slice(label.length + 2), options.filter((o) => o.id !== id)).map((rest) => [id, ...rest]));
   }
-  return null;
+  return readings.slice(0, 2);
 }
 
-function answerIn(b: QuestionBlock, lines: string[]): AnswerValue {
-  if (b.kind === 'long_answer') return lines.join('\n').trim() || null;
+/** The answer under a question's heading, and whether it can be read in one way only. */
+function answerIn(b: QuestionBlock, lines: string[]): { value: AnswerValue; sure: boolean } {
+  if (b.kind === 'long_answer') return { value: lines.join('\n').trim() || null, sure: true };
   // One line, whatever stands there: its input holds no more.
   const text = lines.map((l) => l.trim()).filter(Boolean).join(' ');
-  if (b.kind !== 'choice') return text || null;
-  const picked = optionsIn(oneLine(text), optionsOf(b));
-  if (!picked) return null;
-  if (b.multiple) return picked;
-  return picked.length === 1 ? picked[0] : null;
+  if (b.kind !== 'choice') return { value: text || null, sure: true };
+  if (!b.multiple) return { value: optionsOf(b).find((o) => o.label === oneLine(text))?.id ?? null, sure: true };
+  const readings = optionsIn(oneLine(text), optionsOf(b));
+  return { value: readings[0] ?? null, sure: readings.length < 2 };
+}
+
+/** The lines of fenced code, by their place. A fence that is never closed is none. */
+function fencedIn(lines: string[]): Set<number> {
+  const fenced = new Set<number>();
+  let open: { mark: string; at: number } | null = null;
+  lines.forEach((line, i) => {
+    const [, mark, rest] = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
+    if (!mark) return;
+    if (!open) {
+      if (mark[0] === '~' || !rest.includes('`')) open = { mark, at: i };
+    } else if (mark.startsWith(open.mark) && !rest.trim()) {
+      for (let n = open.at; n <= i; n += 1) fenced.add(n);
+      open = null;
+    }
+  });
+  return fenced;
 }
 
 /** How many of `lines` are the introduction, blank ones around it included; 0 when they are something else. */
@@ -85,6 +104,7 @@ export function readBack(blocks: Block[], markdown: string): { values: AnswerMap
   const lines = markdown.replace(OLD_TOKENS, '').split(/\r?\n/);
   const headed = blocks.filter(isHeaded);
   const headings = headed.map(headingOf);
+  const fenced = fencedIn(lines);
   const parts: { of: Headed | null; lines: string[] }[] = [{ of: null, lines: [] }];
   const read = new Set<number>();
   let certain = true;
@@ -92,7 +112,8 @@ export function readBack(blocks: Block[], markdown: string): { values: AnswerMap
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = oneLine(lines[i]);
-    const unread = headings.flatMap((h, at) => (h === line && !read.has(at) ? [at] : []));
+    // A heading in fenced code is code, though it may also be a prompt's, between two fences left open.
+    const unread = fenced.has(i) ? [] : headings.flatMap((h, at) => (h === line && !read.has(at) ? [at] : []));
     const at = unread.find((n) => n > last) ?? unread[0];
     if (at === undefined) {
       // A heading like a prompt's that is none, or one that was read already.
@@ -115,7 +136,8 @@ export function readBack(blocks: Block[], markdown: string): { values: AnswerMap
     const text = under.join('\n');
     if (b && isQuestion(b)) {
       if (!text.trim()) return [];
-      const value = answerIn(b, under);
+      const { value, sure } = answerIn(b, under);
+      if (!sure) certain = false;
       if (!isEmpty(value)) values[keyFor(b)] = value;
     }
     return b ? [headingOf(b), text] : [text];
@@ -126,3 +148,16 @@ export function readBack(blocks: Block[], markdown: string): { values: AnswerMap
 /** The ids of the required questions left empty. */
 export const missing = (blocks: Block[], values: AnswerMap): string[] =>
   missingRequired(blocks, values, [], null).map((k) => k.block_id);
+
+/**
+ * The ids of the required questions without an answer in a description. When questions of one Section share a heading,
+ * an answer under it is as good for each: which one it was written for cannot be told.
+ */
+export function missingIn(blocks: Block[], markdown: string): string[] {
+  const { values } = readBack(blocks, markdown);
+  const answered = (b: Block) => !isEmpty(values[keyFor(b)]);
+  return missing(blocks, values).filter((id) => {
+    const b = blocks.find((x) => x.id === id) as QuestionBlock;
+    return !ownerOf(blocks, id)?.items.some((x) => isQuestion(x) && headingOf(x) === headingOf(b) && answered(x));
+  });
+}
