@@ -13,6 +13,7 @@ import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
 import { Fold } from '@/components/Fold/Fold';
 import { Input } from '@/components/Input/Input';
 import { Modal } from '@/components/Modal/Modal';
+import { useModalTurn } from '@/components/Modal/useModalTurn';
 import { Select } from '@/components/Select/Select';
 import {
   DEFAULT_SPRINT_COUNT,
@@ -304,6 +305,8 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     closeAndGo('/app/dashboard');
   };
 
+  const view = rosterNotUploaded ? 'failed' : rosterRowsSkipped ? 'skipped' : 'form';
+  const sheetRef = useModalTurn({ view, turn: 'next', open: isOpen });
   return (
     <Modal
       open={isOpen}
@@ -313,7 +316,8 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
       width={600}
       className="create-class-modal"
       // The class was made and only its roster needs a word: no form, so no second Create Class.
-      glideKey={rosterNotUploaded ? 'failed' : rosterRowsSkipped ? 'skipped' : 'form'}
+      ref={sheetRef}
+      glideKey={view}
       footer={created ? (
         <>
           <Button variant="outline" onClick={() => closeAndGo('/app/dashboard')}>

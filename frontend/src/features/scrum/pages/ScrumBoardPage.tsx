@@ -321,6 +321,12 @@ export default function ScrumBoardPage() {
     }, { replace: true });
   };
   const setTaskParam = (taskId: string | null) => setParams({ task: taskId });
+  /**
+   * The last step between two cards, for the side they take: back to this story from one of its tasks, or on from this
+   * task (none: a new one) to another. By id, since a search or a link opens a card without a step.
+   */
+  const [step, setStep] = useState<{ backTo: string } | { onFrom: string | null } | null>(null);
+  const wentOnFrom = (taskId: string | null) => step !== null && 'onFrom' in step && step.onFrom === taskId;
   /** The story modal is URL state too (?story=, a search deep link), like ?task=. */
   const setStoryParam = (storyId: string | null) => setParams({ story: storyId });
 
@@ -334,6 +340,7 @@ export default function ScrumBoardPage() {
   };
 
   const closeStory = () => {
+    setStep(null);
     // Any ?task= left here names no task on this board (else its editor would show); it goes too.
     setParams({ story: null, task: null });
   };
@@ -342,6 +349,7 @@ export default function ScrumBoardPage() {
   const openTask = (task: ApiScrumTask) => {
     setParams({ story: null, task: task.id });
     setAddTaskStoryId(null);
+    setStep(null);
   };
 
   /**
@@ -351,6 +359,7 @@ export default function ScrumBoardPage() {
    */
   const openTaskRef = (ref: ApiTaskRef) => {
     setAddTaskStoryId(null);
+    setStep({ onFrom: openTaskId });
     const otherSprint = ref.sprint_id && ref.sprint_id !== board?.sprint_id ? ref.sprint_id : null;
     setParams({ story: null, task: ref.id, sprint: otherSprint });
   };
@@ -364,6 +373,7 @@ export default function ScrumBoardPage() {
     startTransition(() => {
       setParams({ task: null, story: storyId });
       setAddTaskStoryId(null);
+      setStep({ backTo: storyId });
     });
   };
 
@@ -448,6 +458,7 @@ export default function ScrumBoardPage() {
     startTransition(() => {
       setCreatingStory(false);
       setStoryParam(created.id);
+      setStep(null);
     });
   };
 
@@ -784,6 +795,7 @@ export default function ScrumBoardPage() {
           sprints={board.sprints}
           taskIndex={board.task_index}
           onOpenRef={openTaskRef}
+          wentOn={wentOnFrom(taskPair.task.id)}
           // Staff see both lists and change neither.
           onAddDependency={canWrite ? (id) => addDependency(taskPair.task.id, id) : undefined}
           onRemoveDependency={canWrite ? (id) => removeDependency(taskPair.task.id, id) : undefined}
@@ -805,6 +817,7 @@ export default function ScrumBoardPage() {
           sprints={board.sprints}
           taskIndex={board.task_index}
           onOpenRef={openTaskRef}
+          wentOn={wentOnFrom(null)}
         />
       )}
 
@@ -812,6 +825,7 @@ export default function ScrumBoardPage() {
         <StoryModal
           key={storyDetail.key}
           open={storyDetail.open}
+          cameBack={step !== null && 'backTo' in step && step.backTo === detailStory.id}
           story={detailStory}
           members={members}
           sprints={board.sprints}

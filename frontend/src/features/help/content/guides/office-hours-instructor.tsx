@@ -76,7 +76,7 @@ export const scenes: Record<string, DrawnScene> = {
     spotlight: { target: `${SPOT} select`, tag: 'Set this', align: 'end' },
     anchor: 'top',
     draw: () => (
-      <Modal {...dialog} title="Add office hours">
+      <Modal {...dialog} title="Add office hours" onBack={noop}>
         <div className="gt-scene-stack">
           <div className="gt-scene-row" style={{ alignItems: 'flex-start' }}>
             <div className="gt-scene-grow" data-spot="">
@@ -103,6 +103,7 @@ export const scenes: Record<string, DrawnScene> = {
       <Modal
         {...dialog}
         title="Add office hours"
+        onBack={noop}
         footer={<><Button variant="outline">Cancel</Button><Button data-spot="">Add office hours</Button></>}
       >
         <div className="gt-scene-stack">

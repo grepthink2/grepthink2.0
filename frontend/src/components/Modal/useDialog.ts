@@ -45,7 +45,7 @@ export interface UseDialogResult {
  * `checkVisibility` answers the last part where it exists; elsewhere (Safari before 17.4, jsdom) the
  * computed styles do: not `visibility: hidden`, and no `display: none` on it or on a box around it.
  */
-function canTakeFocus(el: HTMLElement): boolean {
+export function canTakeFocus(el: HTMLElement): boolean {
   if (el.closest('[hidden], [inert]')) return false;
   if (typeof el.checkVisibility === 'function') return el.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true });
   if (window.getComputedStyle(el).visibility === 'hidden') return false;
@@ -80,7 +80,7 @@ function tabStops(sheet: HTMLElement): HTMLElement[] {
  * Focus on open: `initialFocusRef`, else `[data-autofocus]`, else the first field that takes it (a
  * file input styled away does not), else the sheet.
  */
-function focusInside(sheet: HTMLElement, initial: HTMLElement | null | undefined) {
+export function focusInside(sheet: HTMLElement, initial: HTMLElement | null | undefined) {
   const candidates = [initial, sheet.querySelector<HTMLElement>('[data-autofocus]'), ...sheet.querySelectorAll<HTMLElement>(FIELDS)];
   for (const el of candidates) {
     if (!el || !canTakeFocus(el)) continue;

@@ -25,6 +25,8 @@ import './StoryModal.scss';
 export interface StoryModalProps {
   /** False while it leaves: the page keeps it, and its story, until it has gone. @default true */
   open?: boolean;
+  /** It takes the place of a task it holds, by that task's Back, so it settles from the side it went to. @default false */
+  cameBack?: boolean;
   story: ApiScrumStory;
   members: MemberMap;
   sprints: ApiScrumSprint[];
@@ -63,7 +65,7 @@ type EditFocus = 'title' | 'description' | 'criteria';
  * keyboard/assistive path (HTML5 drag and drop is mouse-only).
  */
 export default function StoryModal({
-  open = true, story, members, sprints, scale, canWrite = true,
+  open = true, cameBack = false, story, members, sprints, scale, canWrite = true,
   onClose, onUpdateStory, onOpenTask, onAddTask, onDeleteTask, onDeleteStory, deleting = false,
   onCommentError, onCommentPosted,
 }: StoryModalProps) {
@@ -173,7 +175,7 @@ export default function StoryModal({
       open={open}
       onClose={onClose}
       width={640}
-      className="story-modal"
+      className={cameBack ? 'story-modal story-modal--came-back' : 'story-modal'}
       // The sheet, not its first field: that is the comment box, at the end of the story.
       initialFocusRef={sheetRef}
       glideKey={editing ? 'edit' : 'read'}

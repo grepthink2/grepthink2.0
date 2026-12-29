@@ -31,19 +31,23 @@ function listOf(el: HTMLElement, root: HTMLElement): Element {
   return list;
 }
 
-/** Where everything in or near the window is, by id, with `moved` wherever it is. */
-function placesIn(root: HTMLElement, moved: string | null | undefined): Map<string, Place> {
+/** The elements in or near the window, of every list under the root. */
+function nearIn(root: HTMLElement, all: HTMLElement[]): HTMLElement[] {
   const lists = new Map<Element, HTMLElement[]>();
-  const all = movable(root);
   for (const el of all) {
     const list = listOf(el, root);
     const rows = lists.get(list);
     if (rows) rows.push(el);
     else lists.set(list, [el]);
   }
+  return Array.from(lists.values()).flatMap((rows) => nearWindow(rows));
+}
+
+/** Where everything in or near the window is, by id, with `moved` wherever it is. */
+function placesIn(root: HTMLElement, moved: string | null | undefined): Map<string, Place> {
+  const all = movable(root);
   const frame = root.getBoundingClientRect();
-  const near = Array.from(lists.values()).flatMap((rows) => nearWindow(rows));
-  const measured = [...near, ...all.filter((el) => idOf(el) === moved)].filter(isDrawn);
+  const measured = [...nearIn(root, all), ...all.filter((el) => idOf(el) === moved)].filter(isDrawn);
   return new Map(measured.map((el) => [idOf(el), placeOf(el, frame)]));
 }
 
@@ -52,14 +56,18 @@ function placesIn(root: HTMLElement, moved: string | null | undefined): Map<stri
  * `moved` settles last, ringed. Without it, only the neighbours glide. A new `resetKey` moves nothing: a sort, a filter,
  * another class. Ids may sit in different columns under one root.
  *
+ * `sorted` is for a list whose `order` names its sort ("name asc"), not its items: an item with both places in the window
+ * glides, one that comes into the window fades in, and one that leaves it is gone at once. Anything else that changes the
+ * rows (a filter, a page) leaves `order` as it was, and so moves nothing.
+ *
  * Give `moved` with the order that moves it, and clear it for a change that is not the person's: it rings again
  * whenever its place changes. Places are measured against the root, whose own top left corner should not move with its
  * rows. Under reduced motion the places are taken at once, and the ring stays for the same time.
  */
 export function useReorder(
-  rootRef: RefObject<HTMLElement | null>, options: { order: string; moved?: string | null; resetKey?: string },
+  rootRef: RefObject<HTMLElement | null>, options: { order: string; moved?: string | null; resetKey?: string; sorted?: boolean },
 ): void {
-  const { order, moved, resetKey } = options;
+  const { order, moved, resetKey, sorted = false } = options;
   const last = useRef<{ order: string; resetKey: string | undefined } | null>(null);
   const before = useRef<Map<string, Place> | null>(null);
   const gliding = useRef(new Map<string, Glide>());
@@ -89,7 +97,10 @@ export function useReorder(
     if (!old || !root) return;
 
     const frame = root.getBoundingClientRect();
-    const moves = movable(root).flatMap((el) => {
+    const all = movable(root);
+    const shown = sorted ? nearIn(root, all) : all;
+    const arrived = sorted ? shown.filter((el) => !old.has(idOf(el)) && isDrawn(el)) : [];
+    const moves = shown.flatMap((el) => {
       const from = old.get(idOf(el));
       if (!from || !isDrawn(el)) return [];
       const to = placeOf(el, frame);
@@ -99,6 +110,19 @@ export function useReorder(
     });
 
     const { on, ms, ease, stagger } = motionTokens();
+    const track = (el: HTMLElement, id: string, animation: Animation) => {
+      gliding.current.set(id, { el, animation });
+      const rest = () => {
+        if (gliding.current.get(id)?.animation !== animation) return;
+        gliding.current.delete(id);
+        el.classList.remove('gt-moved');
+      };
+      animation.finished.then(rest, rest);
+    };
+    for (const el of on ? arrived : []) {
+      const animation = play(el, [{ offset: 0, opacity: 0 }], { duration: ms.fast, easing: 'linear' });
+      if (animation) track(el, idOf(el), animation);
+    }
     for (const { el, id, x, y } of moves) {
       const isMoved = id === moved;
       if (!on && !isMoved) continue;
@@ -107,14 +131,8 @@ export function useReorder(
         ? { duration: ms.slow, delay: stagger, easing: ease.settle, fill: 'backwards' }
         : { duration: ms.steady, easing: ease.glide });
       if (!animation) continue;
-      gliding.current.set(id, { el, animation });
+      track(el, id, animation);
       if (isMoved) el.classList.add('gt-moved');
-      const rest = () => {
-        if (gliding.current.get(id)?.animation !== animation) return;
-        gliding.current.delete(id);
-        el.classList.remove('gt-moved');
-      };
-      animation.finished.then(rest, rest);
     }
-  }, [rootRef, order, moved, resetKey]);
+  }, [rootRef, order, moved, resetKey, sorted]);
 }

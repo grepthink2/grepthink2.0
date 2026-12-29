@@ -2,6 +2,12 @@
 
 // Story detail, 640px wide, in the kit's Modal: what scrolls is the Modal's body.
 .story-modal {
+  // A story and its tasks take each other's place as a card turns (useTurn): the story goes left and comes back from there,
+  // the task (TaskEditorModal.scss) comes from the right and goes back. data-swap: one dialog took over from the other;
+  // inert: this is the one that leaves.
+  [data-swap] > &[inert],
+  [data-swap] > &--came-back { --gt-from-x: -1; --gt-from-y: 0; }
+
   &__body { display: flex; flex-direction: column; gap: 14px; }
 
   // The story's text and the form over it crossfade here; the height is at once the one of whichever comes.

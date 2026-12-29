@@ -126,6 +126,19 @@ describe('Modal', () => {
     });
   });
 
+  it('has an arrow back only with onBack, first in the sheet, named for where it goes and held with the ×', async () => {
+    const onBack = vi.fn();
+    const { rerender } = render(<Modal open title="Settings" />);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    rerender(<Modal open title="Change email" onBack={onBack} backLabel="Back to Settings" />);
+    const back = screen.getByRole('button', { name: 'Back to Settings' });
+    expect(screen.getAllByRole('button')[0]).toBe(back);
+    await userEvent.click(back);
+    expect(onBack).toHaveBeenCalledExactlyOnceWith();
+    rerender(<Modal open title="Change email" onBack={onBack} closeDisabled />);
+    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
+  });
+
   it('takes its name from ariaLabel when it has no title, and alertdialog as its role', () => {
     const { rerender } = render(<Modal open ariaLabel="Preview" />);
     expect(screen.getByRole('dialog', { name: 'Preview' })).not.toHaveAttribute('aria-labelledby');

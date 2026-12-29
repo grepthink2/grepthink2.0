@@ -1,6 +1,6 @@
 import { useId, useImperativeHandle, useRef, type HTMLAttributes, type ReactNode, type Ref, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import { IconButton } from '@/components/IconButton/IconButton';
 import { useGlideHeight } from '@/components/hooks/useGlideHeight';
 import { useDialog } from './useDialog';
@@ -33,8 +33,15 @@ export interface ModalProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'
   tone?: 'light' | 'dark';
   /** Holds the dialog open while it saves: the × is disabled, and Esc and the scrim do nothing. @default false */
   closeDisabled?: boolean;
-  /** Names the content (the tab, the step): when it changes, the sheet glides to its new height. */
+  /**
+   * Names the content (the tab, the step): when it changes, the sheet glides to its new height. A step that is a view of
+   * its own also turns: useModalTurn.
+   */
   glideKey?: string;
+  /** Shows a back arrow left of the title: for a view of this dialog, or a dialog opened from another one. */
+  onBack?: () => void;
+  /** The arrow's name, which says where it goes: "Back to Settings". @default 'Back' */
+  backLabel?: string;
   /** Takes focus on open (otherwise `[data-autofocus]`, then the first field, then the sheet). */
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** @default false */
@@ -73,7 +80,7 @@ export interface ModalProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'
  * lg 760; `width` overrides the max width. Its behaviour is useDialog's: the dialog stack, focus moved
  * in, trapped and given back, Esc and the scrim for the topmost dialog only, and the scroll lock. The sheet
  * settles in from below and goes back the same way while the scrim fades (only fades under reduced motion). The × is IconButton md, "Close", disabled with
- * `closeDisabled`. `tone="dark"` is the landing page's look (the What's new modal); the app stays light.
+ * `closeDisabled`. `onBack` puts an arrow left of the title, held with the ×. `tone="dark"` is the landing page's look (the What's new modal); the app stays light.
  *
  * A caller's `aria-describedby` follows the subtitle in the description. Native props and `ref` reach
  * the sheet. Codebase-side: `ariaLabel` names a dialog with no title (as Drawer's does), and `bodyLabel`
@@ -82,7 +89,7 @@ export interface ModalProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'
  */
 export function Modal({
   open = false, onClose, title, subtitle, children, footer, tabs, size = 'md', width, variant = 'form', tone = 'light',
-  closeDisabled = false, glideKey, initialFocusRef, hideClose = false, role = 'dialog', portal = true, ariaLabel, bodyLabel, bodyRef,
+  closeDisabled = false, glideKey, onBack, backLabel = 'Back', initialFocusRef, hideClose = false, role = 'dialog', portal = true, ariaLabel, bodyLabel, bodyRef,
   className = '', style, 'aria-describedby': describedBy, ref, ...rest
 }: ModalProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -120,7 +127,12 @@ export function Modal({
         tabIndex={-1}
         style={width ? { ...style, maxWidth: width } : style}
       >
-        <div className="gt-modal__head">
+        <div className={onBack ? 'gt-modal__head gt-modal__head--back' : 'gt-modal__head'}>
+          {onBack && (
+            <IconButton className="gt-modal__back" ariaLabel={backLabel} tooltip={false} onClick={() => onBack()} disabled={closeDisabled}>
+              <ArrowLeft size={18} aria-hidden="true" />
+            </IconButton>
+          )}
           {title && <h2 className="gt-modal__title" id={titleId}>{title}</h2>}
           {subtitle && <p className="gt-modal__subtitle" id={subtitleId}>{subtitle}</p>}
           {!hideClose && (
