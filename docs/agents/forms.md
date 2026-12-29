@@ -75,4 +75,33 @@ The thread that puts the review form on the team's review page fills this in.
 
 ## Custom assignments
 
-The thread that builds custom assignments fills this in.
+A fourth assignment type, `custom` (`assignments.assignment_type`), whose questions are its form. The type's own
+rules live in `app/assignments/controller.py`; reading, submitting and the instructor's read in
+`app/forms/submissions.py`, with routes of their own (`assignment_views.py`, `assignment_models.py`).
+
+- **The type.** Created as a draft only; published only once its form has a published version; never changed to or
+  from `custom` (all 400). A published form cannot be deleted or unpublished, so a published custom assignment
+  always has one, and the student-facing reads still leave out one that does not. Deleting the assignment deletes
+  its form, answers and submissions (foreign keys).
+- **The lists** read `forms` in a query of their own, and only when the class has a custom assignment. Don't embed
+  `forms` in the read of `assignments`: every class's list would then depend on the forms tables.
+- **A place** is where one submission goes, `(form, team, student)`. *Each student:* one per team they are on in the
+  class, its `people` the teammates; a student on no team has one with no team and nobody, where per-member questions
+  are not asked. *One per team:* one per team, its `people` every member; a student on no team has none. Places follow
+  the teams as they are now: someone who left a team loses its place, and what they submitted stays with the
+  instructor.
+- **Who may, in this order:** the assignment exists (404), is custom, is published (400), the caller is enrolled, is
+  a student (to submit), is on the team named (403), and the window is open, last, so an outsider never learns
+  its state. Then the version (409 `FORM_VERSION_CHANGED`), what does not fit (400), and required questions left
+  empty (422, once per person). The instructor and TAs read the form with no place; only the instructor reads the
+  submissions.
+- **A submit is the whole place.** A current answer the body leaves out is deleted. Answers from an earlier version,
+  and answers about someone no longer among the place's people, are `earlier`: kept, read-only, until the same
+  question is answered again. Everything is checked before the first write; answers are written before the submission,
+  so a submit that stopped half-way is repaired by sending it again.
+- **What a student reads** is built from `READER_FIELDS`. A new block field reaches nobody until it is added there.
+  Classmates are named by `profile_name`, never by email; the instructor's read falls back on the email.
+- **Counts** (`custom_form_counts`) are of the class's `student` enrollments, or its teams with a student on them, as
+  they are now. A student with two teams counts once there, and is in `not_submitted` once per team.
+- **No reminder email.** `custom` stays out of `REMINDED_TYPES` (`app/outbox/reminders.py`): the last branch there
+  means "interest form", and would tell a student to rank projects.

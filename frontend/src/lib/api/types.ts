@@ -2190,3 +2190,100 @@ export interface ApiFormAnswer {
 
 /** An answer to a question that has changed since, with the block as it was asked. */
 export type ApiEarlierAnswer = ApiFormAnswer & { block: ApiFormBlock };
+
+// custom assignments
+
+/** A team member a question is asked about, or who submitted. */
+export interface ApiFormPerson {
+  user_id: string;
+  name: string;
+}
+
+/** An answer whose question has changed since, or that is about someone who left the team: read only. */
+export interface ApiFormEarlierAnswer extends ApiFormAnswer {
+  /** The question as it was asked. */
+  block: ApiFormBlock;
+}
+
+/**
+ * Where one submission of a custom assignment goes: one of the student's teams, or no team for a student
+ * on none (`people` is then empty, and nothing asked for each member is asked).
+ */
+export interface ApiFormPlace {
+  project_id: string | null;
+  project_name: string | null;
+  /** Who "for each team member" is: the teammates, and the student too on a form filled in one per team. */
+  people: ApiFormPerson[];
+  /** The first time; null until it is submitted. */
+  submitted_at: string | null;
+  updated_at: string | null;
+  /** The last to submit it. */
+  submitted_by: ApiFormPerson | null;
+  answers: ApiFormAnswer[];
+  /** `subject_name` names who the answer is about, who may have left the team. */
+  earlier: (ApiFormEarlierAnswer & { subject_name: string | null })[];
+}
+
+/** A published form as whoever fills it in reads it. */
+export interface ApiPublishedForm {
+  id: string;
+  title: string;
+  version: number;
+  filled_in_by: 'each_student' | 'team';
+  blocks: ApiFormBlock[];
+}
+
+/** GET /api/assignments/:id/form. */
+export interface ApiAssignmentForm {
+  form: ApiPublishedForm;
+  window: { open_date: string | null; close_date: string | null; due_at: string | null; accept_until: string | null };
+  /** True for a student of the class, whatever the window; false for the instructor and a TA. */
+  can_submit: boolean;
+  /** A student's only. Empty for a student on no team when the form is filled in one per team. */
+  places: ApiFormPlace[];
+}
+
+/** PUT /api/assignments/:id/form/submission: every answer of one place. What is left out is cleared. */
+export interface SubmitAssignmentFormInput {
+  /** Null only for a student on no team. */
+  project_id: string | null;
+  /** The version of the form that was answered. */
+  version: number;
+  answers: { block_id: string; subject_id: string | null; value: ApiFormAnswer['value'] }[];
+}
+
+/** One entry of the `detail` a submission with a required question left empty (422) answers with. */
+export interface ApiFormMissingAnswer {
+  block_id: string;
+  subject_id: string | null;
+  message: string;
+}
+
+export interface ApiFormSubmissionRow {
+  project_id: string | null;
+  project_name: string | null;
+  /** The student; null on a form filled in one per team. */
+  respondent: ApiFormPerson | null;
+  /** Who its answers are about, on the team still or not. */
+  people: ApiFormPerson[];
+  submitted_at: string;
+  updated_at: string;
+  /** First submitted at or after the deadline. */
+  late: boolean;
+  version: number;
+  answers: ApiFormAnswer[];
+  earlier: ApiFormEarlierAnswer[];
+}
+
+/** GET /api/assignments/:id/form/submissions (the class instructor). */
+export interface ApiFormSubmissions {
+  /** Null until the form is published. */
+  form: ApiPublishedForm | null;
+  /** By team, then by name. */
+  submissions: ApiFormSubmissionRow[];
+  /** Students, once per team of theirs; on a form filled in one per team, teams. Empty while a draft. */
+  not_submitted: (Partial<ApiFormPerson> & { project_id: string | null; project_name: string | null })[];
+  /** Of `total_count`: the class's students, or its teams with a student on them. */
+  submitted_count: number;
+  total_count: number;
+}

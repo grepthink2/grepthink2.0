@@ -1,12 +1,16 @@
 /** Forms: endpoint methods spread into the `api` object in lib/api.ts. */
 import { apiRequest } from './client';
 import type {
+  ApiAssignmentForm,
   ApiForm,
+  ApiFormPlace,
   ApiFormStart,
+  ApiFormSubmissions,
   ApiFormSummary,
   ApiFormUse,
   CreateFormInput,
   SaveFormDraftInput,
+  SubmitAssignmentFormInput,
 } from './types';
 
 export const formsApi = {
@@ -77,4 +81,26 @@ export const formsApi = {
   // the review form in use
 
   // custom assignments
+
+  /** A published custom assignment's form, its window, and the caller's places with what they submitted. */
+  getAssignmentForm: async (assignmentId: string) => {
+    return apiRequest<ApiAssignmentForm>(`/api/assignments/${assignmentId}/form`);
+  },
+
+  /**
+   * Submit one place, or submit it again (a student of the class, while the window is open): the body is every
+   * answer, and what it leaves out is cleared. 422 with `detail: ApiFormMissingAnswer[]`; 409
+   * `FORM_VERSION_CHANGED` when the form was published since it was read: nothing is saved.
+   */
+  submitAssignmentForm: async (assignmentId: string, body: SubmitAssignmentFormInput) => {
+    return apiRequest<ApiFormPlace>(`/api/assignments/${assignmentId}/form/submission`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  },
+
+  /** Who submitted what, and who has not (the class instructor). */
+  getFormSubmissions: async (assignmentId: string) => {
+    return apiRequest<ApiFormSubmissions>(`/api/assignments/${assignmentId}/form/submissions`);
+  },
 };
