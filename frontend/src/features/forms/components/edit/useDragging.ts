@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type HTMLAttributes } from 'react';
+import { useEffect, useState, type DragEvent, type HTMLAttributes, type RefObject } from 'react';
 import type { Block } from '../../model/types';
 import { nextSection } from './places';
 
@@ -14,14 +14,54 @@ export interface Dragging {
   /** Whether a drop now would land before `id` (null: at the end). */
   landsBefore: (id: string | null) => boolean;
   grip: (id: string) => HTMLAttributes<HTMLSpanElement>;
-  /** For a row: its upper half lands before `id`, its lower half before `next`. */
-  target: (id: string | null, next: string | null) => Pick<HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDrop'>;
+  /** For a row: a drop above its middle, and below the middle of the row before it, lands before `id` (null: the end). */
+  target: (id: string | null) => { 'data-drop-before': string };
 }
 
-/** Dragging a block by its grip. Nothing else starts one, so text can be selected and a card pressed. */
-export function useDragging(blocks: Block[], onDrop: (id: string, before: string | null) => void): Dragging {
+/** The block a drop at this height lands before: the first row whose middle is below it, or null for the form's end. */
+function rowBelow(root: HTMLElement | null, y: number): string | null {
+  const row = Array.from(root?.querySelectorAll<HTMLElement>('[data-drop-before]') ?? []).find((el) => {
+    const box = el.getBoundingClientRect();
+    return y < box.top + box.height / 2;
+  });
+  return row?.dataset.dropBefore || null;
+}
+
+/**
+ * Dragging a block by its grip. Nothing else starts one, so text can be selected and a card pressed. Only the pointer's
+ * height says where it lands, and the whole page takes the drop: the grips stand in the margin, off the rows, and a
+ * drop there or between two Sections must land where the line shows.
+ */
+export function useDragging(
+  root: RefObject<HTMLElement | null>, blocks: Block[], onDrop: (id: string, before: string | null) => void,
+): Dragging {
   const [drag, setDrag] = useState<Drag | null>(null);
   const lifted = drag ? blocks.find((b) => b.id === drag.id) : undefined;
+
+  useEffect(() => {
+    if (!drag || !lifted) return undefined;
+    const landing = (e: globalThis.DragEvent) => {
+      const below = rowBelow(root.current, e.clientY);
+      return lifted.kind === 'section' ? nextSection(blocks, below) : below;
+    };
+    const over = (e: globalThis.DragEvent) => {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      const before = landing(e);
+      if (before !== drag.before) setDrag({ ...drag, before });
+    };
+    const drop = (e: globalThis.DragEvent) => {
+      e.preventDefault();
+      setDrag(null);
+      onDrop(drag.id, landing(e));
+    };
+    document.addEventListener('dragover', over);
+    document.addEventListener('drop', drop);
+    return () => {
+      document.removeEventListener('dragover', over);
+      document.removeEventListener('drop', drop);
+    };
+  }, [root, blocks, drag, lifted, onDrop]);
 
   return {
     lifted,
@@ -37,21 +77,6 @@ export function useDragging(blocks: Block[], onDrop: (id: string, before: string
       },
       onDragEnd: () => setDrag(null),
     }),
-    target: (id, next) => ({
-      onDragOver: (e) => {
-        if (!drag || !lifted) return;
-        e.preventDefault();
-        const box = e.currentTarget.getBoundingClientRect();
-        const over = e.clientY < box.top + box.height / 2 ? id : next;
-        const before = lifted.kind === 'section' ? nextSection(blocks, over) : over;
-        if (before !== drag.before) setDrag({ ...drag, before });
-      },
-      onDrop: (e) => {
-        if (!drag || drag.before === undefined) return;
-        e.preventDefault();
-        setDrag(null);
-        onDrop(drag.id, drag.before);
-      },
-    }),
+    target: (id) => ({ 'data-drop-before': id ?? '' }),
   };
 }
