@@ -275,22 +275,15 @@
     }
   }
 
-  // Template Fields
-  &__template-fields {
+  // While the class's template loads
+  &__prompts-loading {
     display: flex;
     flex-direction: column;
     gap: 1rem;
   }
 
-  &__field-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-  }
-
-  &__field {
-    display: flex;
-    flex-direction: column;
+  &__description-alert {
+    margin-bottom: 1rem;
   }
 
   &__textarea {
@@ -703,15 +696,6 @@
     &__mode-button {
       padding: 0.4rem 0.75rem;
       font-size: 0.8125rem;
-    }
-
-    &__template-fields {
-      gap: 0.75rem;
-    }
-
-    &__field-row {
-      grid-template-columns: 1fr;
-      gap: 0.75rem;
     }
 
     &__textarea {

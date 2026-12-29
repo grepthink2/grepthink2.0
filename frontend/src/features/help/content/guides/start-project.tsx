@@ -16,7 +16,7 @@ export const guide: Guide = {
   open: { to: '/app/create-project', label: 'Create Project' },
   steps: [
     { text: 'Open **Create Project** and type your project\'s title.', scene: 'start-project-1' },
-    { text: 'Write what problem you are solving under **Project Description**.', scene: 'start-project-2' },
+    { text: 'Answer the prompts under **Project Description**.', scene: 'start-project-2' },
     { text: 'Type your team\'s size, counting yourself, under **Team Size**.', scene: 'start-project-3' },
     { text: 'Press **Create Project**, and classmates can ask to join.', scene: 'start-project-4' },
   ],
@@ -27,12 +27,12 @@ const PROBLEM = 'What problem are you solving?';
 const SIZE = 'How Many People?';
 const PITCH = 'Beachgoers get caught by the tide. We show it for any beach, a week ahead.';
 
-/** The page's fields have no visible label: a heading or their placeholder says what they are. */
+/** The first of GrepThink's prompts, which a class asks until its instructor publishes a template of their own. */
 const description = (value: string, spot = false) => (
   <Card>
     <h4 className="gt-scene-heading" style={{ marginBottom: spot ? 34 : 14 }}>Project Description</h4>
     <div data-spot={spot ? '' : undefined}>
-      <Textarea hideLabel label={PROBLEM} placeholder={PROBLEM} value={value} onChange={noop} rows={3} />
+      <Textarea label="Problem Statement" placeholder={PROBLEM} value={value} onChange={noop} rows={3} />
     </div>
   </Card>
 );
@@ -56,7 +56,7 @@ export const scenes: Record<string, DrawnScene> = {
   'start-project-2': {
     place: 'Create Project',
     from: 'features/app/components/CreateProject/DescriptionEditor.tsx',
-    says: ['>Project Description</h2>', PROBLEM],
+    says: ['>Project Description</h2>', '<DescriptionPrompts'],
     spotlight: { target: `${SPOT} textarea`, tag: 'Type here', align: 'end' },
     draw: () => <Page>{description('', true)}</Page>,
   },
