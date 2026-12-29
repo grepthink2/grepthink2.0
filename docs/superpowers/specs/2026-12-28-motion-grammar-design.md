@@ -206,14 +206,17 @@ wherever one is reached from another, and motion for a change of sort. The detai
   they settle from the left. The old view goes at once, the actions at the foot and the × change in place, and a title
   that stays the same does not move. It is the move a Help Center guide makes on Next and Back.
 - **Focus turns with it:** into the new view, and back to the button that opened it. The new view starts at its top, and
-  the way back brings that button into view.
+  the way back brings that button into view. A key still held down from the turn does nothing in the new view: held, the
+  Enter that opened a conversation would send the draft in its message box.
 - **A dialog over a dialog** settles as any dialog does, and the one under it stays still. It is for a question or a
   short form that returns to the same place; a longer way on is a turn.
 - **A back arrow** stands left of the title of a view or a form reached from another card, and its name says where it
   goes. Office hours' three views have it, and Settings' two forms. A question has Cancel instead, and what Add New Class
-  says of its roster has neither: the class is made. The × still closes the card.
+  says of its roster has neither: the class is made. The × still closes the card. The school email's form has the arrow
+  in Settings only, and not on sign-up, where it opens from a page; it goes back with the address as it was typed.
 - **The scrum board's story and task** keep to their sides: the task comes from the right and goes back there, and the
-  story leaves to the left and comes back from it.
+  story leaves to the left and comes back from it. A task opened from another task's link comes from the right as well,
+  and the first one leaves to the left; its arrow goes to its own story, as before.
 - **Sort:** a row with both places on screen glides between them, `--gt-dur-steady`, `--gt-ease-glide`, all together. A
   row that comes into view fades in, `--gt-dur-fast`; one that leaves it is gone at once, so that none crosses the window
   to a place out of it. No ring, and no stagger. Under reduced motion the rows take their places at once. A filter, a

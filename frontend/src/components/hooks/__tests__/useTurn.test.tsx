@@ -1,6 +1,6 @@
 import { useRef } from 'react';
-import { act, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubMotion } from '@/test/motion';
 import { useTurn, type Turn } from '../useTurn';
 
@@ -76,6 +76,7 @@ describe('useTurn', () => {
   it('moves focus into the view once the key is over, and back to what turned the card', async () => {
     const { rerender } = render(<Card />);
     opener().focus();
+    fireEvent.keyDown(opener(), { key: 'Enter' });
     rerender(<Card view="form" turn="next" />);
     expect(opener()).toHaveFocus();
     await settle();
@@ -83,6 +84,35 @@ describe('useTurn', () => {
     rerender(<Card view="list" turn="back" />);
     await settle();
     expect(opener()).toHaveFocus();
+  });
+
+  it('goes back to the button a click turned it with, which Safari does not focus', async () => {
+    const { rerender } = render(<Card />);
+    fireEvent.click(opener());
+    expect(document.body).toHaveFocus();
+    rerender(<Card view="form" turn="next" />);
+    await settle();
+    rerender(<Card view="list" turn="back" />);
+    await settle();
+    expect(opener()).toHaveFocus();
+  });
+
+  it('keeps the key that turned the card, still held down, from the new view', async () => {
+    const onKeyDown = vi.fn();
+    const card = (props: { view?: string; turn?: Turn }) => <div onKeyDown={(e) => onKeyDown(e.repeat)}><Card {...props} /></div>;
+    const { rerender } = render(card({}));
+    opener().focus();
+    fireEvent.keyDown(opener(), { key: 'Enter' });
+    rerender(card({ view: 'form', turn: 'next' }));
+    await settle();
+    onKeyDown.mockClear();
+    const field = () => document.activeElement!;
+    expect(fireEvent.keyDown(field(), { key: 'Enter', repeat: true })).toBe(false);
+    expect(onKeyDown).not.toHaveBeenCalled();
+    // Let go and pressed again, it is the view's, and so is a key held there.
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(fireEvent.keyDown(field(), { key: 'Enter', repeat: true })).toBe(true);
+    expect(onKeyDown.mock.calls).toEqual([[false], [true]]);
   });
 
   it('leaves focus that was moved out of the card where it is', async () => {

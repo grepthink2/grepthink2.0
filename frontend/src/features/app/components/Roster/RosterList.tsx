@@ -41,8 +41,8 @@ interface RosterListProps {
   /** The TA list: the class has no TAs at all, rather than none that match the search. */
   noTas?: boolean;
   /**
-   * What narrows the list (the search, the filter). A new value swaps the rows at once and goes back to page 1, as a
-   * change of sort does. Only the student list pages; the TA list always shows in full.
+   * What narrows the list (the search, the filter). A new value swaps the rows at once and goes back to page 1. So does
+   * a change of sort, whose rows glide. Only the student list pages; the TA list always shows in full.
    */
   pageResetKey?: string;
   /** The heading, for focus to go to when the row it was in has left. The TA list has none. */

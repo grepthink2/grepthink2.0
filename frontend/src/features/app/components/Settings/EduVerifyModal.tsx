@@ -11,6 +11,8 @@ interface EduVerifyModalProps {
   eduEmail: string;
   onVerified: () => void;
   onClose: () => void;
+  /** Shows the arrow back to Settings, for when that is what this opened from. Not on sign-up, which is a page. */
+  onBack?: () => void;
   /**
    * The server has no mail settings (a developer machine), so it wrote the code to its
    * log instead of emailing it. Deployments answer 503 in that case and never get here.
@@ -23,6 +25,7 @@ const EduVerifyModal: React.FC<EduVerifyModalProps> = ({
   eduEmail,
   onVerified,
   onClose,
+  onBack,
   codeWasLogged = false,
 }) => {
   const [code, setCode] = useState(['', '', '', '', '', '']);
@@ -109,7 +112,7 @@ const EduVerifyModal: React.FC<EduVerifyModalProps> = ({
       open={isOpen}
       // Closed before it closes itself, a verified address still counts.
       onClose={success ? finish : onClose}
-      onBack={success ? finish : onClose}
+      onBack={onBack && (success ? finish : onBack)}
       backLabel="Back to Settings"
       closeDisabled={submitting}
       variant="message"

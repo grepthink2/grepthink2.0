@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
 import { Fold, FoldList } from '@/components/Fold/Fold';
 import { useHeld } from '@/components/hooks/usePresence';
 import { Input } from '@/components/Input/Input';
+import type { Turn } from '@/components/hooks/useTurn';
 import { Modal } from '@/components/Modal/Modal';
 import { Select } from '@/components/Select/Select';
 import { Spinner } from '@/components/Spinner/Spinner';
@@ -73,8 +74,8 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [view, setView] = useState<View>(LIST);
-  /** Whether this opening has left the list: the list then comes back with a turn, and not as it loads. */
-  const [turned, setTurned] = useState(false);
+  /** Which way the last change of view went. None as the list loads, which is not a view of its own. */
+  const [turn, setTurn] = useState<Turn>();
   const [removing, setRemoving] = useState<ApiOfficeHours | null>(null);
   const [busy, setBusy] = useState(false);
   // The slot in question; the question keeps its words while it leaves.
@@ -84,7 +85,7 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
     setWasOpen(open);
     if (open) {
       setView(LIST);
-      setTurned(false);
+      setTurn(undefined);
       setAttempt(attempt + 1);
     }
   }
@@ -93,10 +94,12 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
   useEffect(() => {
     if (!open) return undefined;
     let live = true;
-    api.listOfficeHours(classId).then(
-      (res) => { if (live) setLoaded({ key, slots: res.office_hours }); },
-      () => { if (live) setLoaded({ key, slots: null }); },
-    );
+    const show = (loadedSlots: ApiOfficeHours[] | null) => {
+      if (!live) return;
+      setLoaded({ key, slots: loadedSlots });
+      setTurn(undefined);
+    };
+    api.listOfficeHours(classId).then((res) => show(res.office_hours), () => show(null));
     return () => { live = false; };
   }, [open, key, classId]);
 
@@ -107,7 +110,7 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
 
   const turnTo = (next: View) => {
     setView(next);
-    setTurned(true);
+    setTurn(next.kind === 'list' ? 'back' : 'next');
   };
 
   const saved = (slot: ApiOfficeHours) => {
@@ -117,7 +120,7 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
       return { key: prev?.key ?? '', slots: next };
     });
     announceScheduleChanged(classId);
-    setView(LIST);
+    turnTo(LIST);
   };
 
   const removed = (id: string) => {
@@ -144,12 +147,12 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
         now={now}
         onBusy={setBusy}
         onSaved={saved}
-        onCancel={() => setView(LIST)}
+        onCancel={() => turnTo(LIST)}
       />
     );
     footer = (
       <>
-        <Button variant="outline" onClick={() => setView(LIST)} disabled={busy}>Cancel</Button>
+        <Button variant="outline" onClick={() => turnTo(LIST)} disabled={busy}>Cancel</Button>
         <Button type="submit" form="gt-oh-form" loading={busy} loadingLabel="Saving…">
           {view.slot ? 'Save changes' : 'Add office hours'}
         </Button>
@@ -245,8 +248,8 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
         subtitle={view.kind === 'list' ? undefined : viewSubtitle(view, vz, schoolZone, now)}
         footer={footer}
         glideKey={view.kind === 'list' ? `list ${status}` : `${view.kind} ${view.slot?.id ?? 'new'}`}
-        turn={view.kind !== 'list' ? 'next' : turned ? 'back' : undefined}
-        onBack={view.kind === 'list' ? undefined : () => setView(LIST)}
+        turn={turn}
+        onBack={view.kind === 'list' ? undefined : () => turnTo(LIST)}
         backLabel="Back to your office hours"
       >
         {/* Under the form and the dates too, unseen: a slot added there folds in as the list comes back. */}

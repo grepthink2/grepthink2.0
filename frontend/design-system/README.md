@@ -139,7 +139,7 @@ panel do not move it, even where the tab has an address of its own.
 
 **A card within a card.** Two ways on from a card that is open, and each has a way back.
 - **Turn,** for a card that moves on to a view of its own (Office hours to "Add office hours", the inbox to a
-  conversation, a form to what came of it): the card and its scrim stay, its height glides, and the new view's title
+  conversation, a form to "We sent a confirmation link"): the card and its scrim stay, its height glides, and the new view's title
   and body settle from the right, `--gt-travel` in `--gt-dur-base` on `--gt-ease-settle`. Back settles them from the
   left. The old view goes at once; the actions at the foot, the × and a title that says the same stay where they are.
   Focus goes into the new view, and on the way back to the button that opened it.
@@ -149,7 +149,8 @@ panel do not move it, even where the tab has an address of its own.
   goes: "Back to Settings". A question has Cancel instead, and a step that cannot be undone has neither. The arrow and
   the × are two things: the × closes the card.
 - **Dialogs that lead to one another** and replace each other on one scrim keep to their sides: on the scrum board a
-  task comes from the right of its story and goes back there, and the story leaves to the left and comes back from it.
+  task comes from the right of its story and goes back there, and the story leaves to the left and comes back from it. A
+  task opened from another task's link comes from the right too, and the first one leaves to the left.
 
 **A page arriving.** The page's column arrives; the sidebar, the header, open toasts and the chat window stay still.
 - **Across** (the sidebar, search, the bell, the profile menu, a class switch): a fade, `--gt-dur-fast`, linear.

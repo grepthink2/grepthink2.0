@@ -353,6 +353,22 @@ describe('the office hours dialog’s motion', () => {
     expect(turns()).toEqual([]);
   });
 
+  it('does not turn as a late answer comes to the list it went back to', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(modal(true));
+    await yours();
+    rerender(modal(false));
+    let fail = () => {};
+    api.listOfficeHours.mockReturnValueOnce(new Promise((_, reject) => { fail = () => reject(new Error('down')); }));
+    rerender(modal(true));
+    await user.click(within(await yours()).getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Back to your office hours' }));
+    motion.played.length = 0;
+    fail();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(motion.played.filter(({ el }) => el.matches('.gt-modal__body'))).toEqual([]);
+  });
+
   it('folds a deleted slot away as the question leaves with its words', async () => {
     api.deleteOfficeHours.mockResolvedValue({});
     const user = userEvent.setup();

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,6 +67,14 @@ describe('AccountDetails — school email beyond .edu', () => {
     const field = screen.getByLabelText('School email');
     expect(field).toHaveValue('ann@istinye.edu.tr');
     expect(field).toHaveAttribute('readonly');
+  });
+
+  it('asks for the code with no way back to Settings, which the student has not seen', async () => {
+    render(page({ email: 'ann@gmail.com', userType: 'student' }));
+    await continueWithRosterEmail('ann@ucsc.edu');
+    const dialog = await screen.findByRole('dialog', { name: 'Verify school email' });
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /back/i })).not.toBeInTheDocument();
   });
 
   it('refuses a roster email that is not a school email while the list is known', async () => {

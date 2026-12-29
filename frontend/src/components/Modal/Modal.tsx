@@ -120,16 +120,20 @@ export function Modal({
     focus: (way, { opener }) => {
       const sheet = sheetRef.current;
       if (!sheet) return;
-      const body = sheet.querySelector('.gt-modal__body');
-      if (body && way === 'next') body.scrollTop = 0;
       if (way === 'back' && opener instanceof HTMLElement && sheet.contains(opener) && canTakeFocus(opener)) opener.focus();
-      else focusInside(sheet, null);
+      // On the way there, and when the opener has gone or is off now (a list that has filled up).
+      if (way === 'next' || document.activeElement !== opener) focusInside(sheet, null);
     },
   });
   // After the turn above, on every commit: what the head said is what it is compared with next time.
   useLayoutEffect(() => {
     headTexts.current = headLines(sheetRef.current).map((line) => line.textContent);
   });
+  // A view of its own starts at its top, from its first frame.
+  useLayoutEffect(() => {
+    const body = sheetRef.current?.querySelector('.gt-modal__body');
+    if (body && turn === 'next') body.scrollTop = 0;
+  }, [glideKey, turn]);
   // The caller's ref follows the sheet, which mounts and unmounts with the dialog: set on every commit.
   useImperativeHandle(ref, () => sheetRef.current as HTMLDivElement);
   if (!mounted) return null;

@@ -232,6 +232,7 @@ describe('the dialogs leaving', () => {
     [old, now] = dialogs();
     expect(old).toHaveTextContent('Edit T-1');
     expect(old).toHaveAttribute('inert');
+    expect(old).not.toHaveClass('task-editor--went-on');
     for (const sheet of [old, now]) expect(sheet.parentElement).toHaveAttribute('data-swap');
     // It went to the left for its task, and settles from there.
     expect(now).toHaveClass('story-modal--came-back');
@@ -250,7 +251,10 @@ describe('the dialogs leaving', () => {
     const old = dialogs().find((sheet) => sheet.hasAttribute('inert'))!;
     expect(old).toHaveTextContent('Edit T-1');
     expect(old.parentElement).toHaveAttribute('data-swap');
+    // On to the next, so it leaves to the left; back to its story, it leaves to the right.
+    expect(old).toHaveClass('task-editor--went-on');
     const now = screen.getByRole('dialog', { name: 'Edit T-2' });
+    expect(now).not.toHaveClass('task-editor--went-on');
     expect(now).not.toHaveAttribute('inert');
     expect(within(now).getByLabelText('Title')).toHaveValue('Wire session');
     await motion.finish();

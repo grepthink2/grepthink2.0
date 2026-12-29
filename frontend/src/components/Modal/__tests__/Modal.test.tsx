@@ -156,19 +156,19 @@ describe('Modal', () => {
   });
 
   it('turns with focus: to the first field of the view, at its top, and back to the button that opened it', async () => {
-    function Sheet() {
+    function Sheet({ full = false }: { full?: boolean }) {
       const [form, setForm] = useState(false);
       return (
         <Modal
           open title="Hours" glideKey={form ? 'form' : 'list'} turn={form ? 'next' : 'back'}
           onBack={form ? () => setForm(false) : undefined}
         >
-          <div hidden={form}><button type="button" onClick={() => setForm(true)}>Add</button></div>
+          <div hidden={form}><button type="button" disabled={full} onClick={() => setForm(true)}>Add</button></div>
           {form && <input aria-label="Room" />}
         </Modal>
       );
     }
-    render(<Sheet />);
+    const { rerender } = render(<Sheet />);
     await settle();
     const body = screen.getByRole('dialog').querySelector('.gt-modal__body')!;
     body.scrollTop = 80;
@@ -177,6 +177,14 @@ describe('Modal', () => {
     expect(body.scrollTop).toBe(0);
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add' })).toHaveFocus());
+
+    // The button that opened it is off by the time the view comes back: focus stays in the dialog all the same.
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(screen.getByLabelText('Room')).toHaveFocus());
+    rerender(<Sheet full />);
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await settle();
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
   });
 
   it('takes its name from ariaLabel when it has no title, and alertdialog as its role', () => {

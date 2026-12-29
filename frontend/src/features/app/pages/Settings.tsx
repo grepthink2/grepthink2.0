@@ -230,10 +230,9 @@ const SettingsContent: React.FC<{ open: boolean; initialSection: SettingsSection
     announceProfileSaved();
   };
 
-  const handleEduVerifyClosed = () => {
-    // Closed without a valid code: the saved address is still the old one, so show that.
+  const leaveEduVerify = (shownAddress: string) => {
     if (verifyingEduEmail && originalEduEmailRef.current !== verifyingEduEmail) {
-      setEduEmail(originalEduEmailRef.current);
+      setEduEmail(shownAddress);
       setSaveStatus('error');
       setErrorMessage('Your school email was not changed because it was not verified.');
     }
@@ -506,7 +505,10 @@ const SettingsContent: React.FC<{ open: boolean; initialSection: SettingsSection
         eduEmail={verifyingEduEmail ?? ''}
         codeWasLogged={codeWasLogged}
         onVerified={handleEduVerified}
-        onClose={handleEduVerifyClosed}
+        // Closed without a valid code: the saved address is still the old one, so show that.
+        onClose={() => leaveEduVerify(originalEduEmailRef.current)}
+        // Back to the form: the address stays as typed, to put right and send again.
+        onBack={() => leaveEduVerify(eduEmail)}
       />
     </>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react';
 import { motionTokens, play } from './motion';
 
 /** The way a card turns: on to a view of its own, or back to the one it came from. */
@@ -7,7 +7,7 @@ export type Turn = 'next' | 'back';
 export interface TurnFrom {
   /** The view that was left. */
   view: string | undefined;
-  /** What had focus as the card last turned on: what a turn back gives it to, if it is still there. */
+  /** What was pressed as the card last turned on: what a turn back gives focus to, if it is still there. */
   opener: Element | null;
 }
 
@@ -30,14 +30,40 @@ export interface TurnOptions {
  * fades in. The animations run on the elements as they are, so a view kept under another (hidden) keeps its state.
  */
 export function useTurn(cardRef: RefObject<HTMLElement | null>, { view, turn, open = true, parts, focus }: TurnOptions): void {
-  // Read while rendering the turn, before the button that was pressed is hidden or gone.
-  const [now, setNow] = useState<{ view: string | undefined; opener: Element | null }>({ view, opener: null });
-  if (view !== now.view) setNow({ view, opener: open && turn === 'next' ? document.activeElement : now.opener });
-
   const last = useRef({ view, open });
   const moves = useRef<Animation[]>([]);
+  /** What the last press was on. */
+  const pressed = useRef<Element | null>(null);
+  /** What was pressed to open the view on show. */
+  const opener = useRef<Element | null>(null);
+  /** No key has gone down since the turn: one that repeats is the one that turned the card. */
+  const held = useRef(false);
   /** The turn whose focus is still to move. */
   const turned = useRef<{ turn: Turn; from: TurnFrom } | null>(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    // Not what has focus: Safari gives a button none when it is clicked.
+    const onClick = (e: MouseEvent) => {
+      pressed.current = e.target instanceof Element ? e.target.closest('button, a, [role="button"]') : null;
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat && held.current) {
+        // Held down, the Enter that opened a conversation would go on to send the draft in its message box.
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      held.current = false;
+      pressed.current = document.activeElement;
+    };
+    document.addEventListener('click', onClick, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('click', onClick, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [open]);
 
   const settle = useEffectEvent((way: Turn) => {
     for (const move of moves.current) move.cancel();
@@ -53,9 +79,11 @@ export function useTurn(cardRef: RefObject<HTMLElement | null>, { view, turn, op
     const was = last.current;
     last.current = { view, open };
     if (was.view === view || !was.open || !open || !turn) return;
-    turned.current = { turn, from: { view: was.view, opener: now.opener } };
+    if (turn === 'next') opener.current = pressed.current;
+    held.current = true;
+    turned.current = { turn, from: { view: was.view, opener: opener.current } };
     settle(turn);
-  }, [view, open, turn, now.opener]);
+  }, [view, open, turn]);
 
   const moveFocus = useEffectEvent((way: Turn, from: TurnFrom) => {
     const active = document.activeElement;
