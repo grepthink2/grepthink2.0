@@ -83,3 +83,18 @@ describe('buildBreadcrumbs — a project document', () => {
     expect(crumbs?.map((c) => c.label)).toEqual([CLASS, 'Browse Projects', 'Project', 'Documents', 'Document']);
   });
 });
+
+describe('buildBreadcrumbs — the form builder', () => {
+  it('sits under Final Reviews for the class’s review form', () => {
+    expect(buildBreadcrumbs('/app/forms/review', 'instructor', CLASS, null)?.slice(1)).toEqual([
+      { label: 'Final Reviews', path: '/app/ta-review/final-reviews' }, { label: 'Review form' },
+    ]);
+  });
+
+  it('sits under Modules and its assignment, named when the link carried its name', () => {
+    const labels = (state: { assignmentName: string } | null) =>
+      buildBreadcrumbs('/app/forms/assignment/a1', 'instructor', CLASS, state)?.slice(1).map((c) => c.label);
+    expect(labels({ assignmentName: 'Sponsor check-in' })).toEqual(['Modules', 'Sponsor check-in', 'Form']);
+    expect(labels(null)).toEqual(['Modules', 'Assignment', 'Form']);
+  });
+});

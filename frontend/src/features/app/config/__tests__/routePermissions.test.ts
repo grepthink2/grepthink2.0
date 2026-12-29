@@ -20,6 +20,15 @@ describe('class route rules', () => {
     expect(isPathAllowedForClassRole('/app/staff-projects', 'student')).toBe(false);
   });
 
+  it('keeps the form builder to the class instructor', () => {
+    ['/app/forms/review', '/app/forms/assignment/a1'].forEach((path) => {
+      expect(isPathAllowedForClassRole(path, 'instructor')).toBe(true);
+      expect(isPathAllowedForClassRole(path, 'ta')).toBe(false);
+      expect(isPathAllowedForClassRole(path, 'student')).toBe(false);
+    });
+    expect(detailPageList('/app/forms/assignment/a1')).toBe('/app/modules');
+  });
+
   it('opens student pages to students and TAs', () => {
     expect(isPathAllowedForClassRole('/app/my-project', 'student')).toBe(true);
     expect(isPathAllowedForClassRole('/app/my-project', 'ta')).toBe(true);
