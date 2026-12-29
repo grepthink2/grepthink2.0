@@ -500,19 +500,32 @@ const ProjectView: React.FC<ProjectViewProps> = ({
               </>
             )}
           </div>
-          <div className="project-view__header-right">
-            {canManageProject ? (
-              <div className="project-view__instructor-actions">
-                <button
-                  type="button"
-                  className="project-view__request-button"
-                  onClick={() => projectId && project && classId && setMemberManagerOpen(true)}
-                  // Team Management lists the members it is given: none to give after a failed read.
-                  disabled={!projectId || !project || !classId || membersUnavailable}
-                >
-                  <UserPlus size={18} />
-                  Add/Drop Members
-                </button>
+          {/* The Create Project preview has no project yet, so nothing to join or manage. */}
+          {projectId && (
+            <div className="project-view__header-right">
+              {canManageProject ? (
+                <div className="project-view__instructor-actions">
+                  <button
+                    type="button"
+                    className="project-view__request-button"
+                    onClick={() => projectId && project && classId && setMemberManagerOpen(true)}
+                    // Team Management lists the members it is given: none to give after a failed read.
+                    disabled={!projectId || !project || !classId || membersUnavailable}
+                  >
+                    <UserPlus size={18} />
+                    Add/Drop Members
+                  </button>
+                  <button
+                    type="button"
+                    className="project-view__request-button"
+                    onClick={() => projectId && project && setEditProjectTab('details')}
+                    disabled={!projectId || !project}
+                  >
+                    <SquarePen size={18} />
+                    Edit Project/Roles
+                  </button>
+                </div>
+              ) : canManageAdmins ? (
                 <button
                   type="button"
                   className="project-view__request-button"
@@ -520,103 +533,93 @@ const ProjectView: React.FC<ProjectViewProps> = ({
                   disabled={!projectId || !project}
                 >
                   <SquarePen size={18} />
-                  Edit Project/Roles
+                  Manage Admins
                 </button>
-              </div>
-            ) : canManageAdmins ? (
-              <button
-                type="button"
-                className="project-view__request-button"
-                onClick={() => projectId && project && setEditProjectTab('details')}
-                disabled={!projectId || !project}
-              >
-                <SquarePen size={18} />
-                Manage Admins
-              </button>
-            ) : userRoleOnProject != null && userRoleOnProject !== '' ? (
-              <Popover
-                open={joinedOpen}
-                onClose={closeJoined}
-                align="end"
-                padded={false}
-                anchor={
-                  <button
-                    ref={joinedButtonRef}
-                    type="button"
-                    className="project-view__request-button project-view__joined-btn"
-                    aria-haspopup="menu"
-                    aria-expanded={joinedOpen}
-                    onClick={() => setJoinedOpen((o) => !o)}
-                  >
-                    <Users size={18} />
-                    Joined
-                    <ChevronDown size={16} />
-                  </button>
-                }
-              >
-                <Menu
-                  ariaLabel="Project membership"
-                  autoFocus
+              ) : userRoleOnProject != null && userRoleOnProject !== '' ? (
+                <Popover
+                  open={joinedOpen}
                   onClose={closeJoined}
-                  className="project-view__joined-menu"
+                  align="end"
+                  padded={false}
+                  anchor={
+                    <button
+                      ref={joinedButtonRef}
+                      type="button"
+                      className="project-view__request-button project-view__joined-btn"
+                      aria-haspopup="menu"
+                      aria-expanded={joinedOpen}
+                      onClick={() => setJoinedOpen((o) => !o)}
+                    >
+                      <Users size={18} />
+                      Joined
+                      <ChevronDown size={16} />
+                    </button>
+                  }
                 >
-                  <MenuItem
-                    destructive
-                    icon={<LogOut size={15} aria-hidden="true" />}
-                    onSelect={() => {
-                      closeJoined();
-                      void handleLeave();
-                    }}
+                  <Menu
+                    ariaLabel="Project membership"
+                    autoFocus
+                    onClose={closeJoined}
+                    className="project-view__joined-menu"
                   >
-                    Leave project
-                  </MenuItem>
-                </Menu>
-              </Popover>
-            ) : (
-              <div className="project-view__instructor-actions">
-                {/* One button before and after a request, so the focus on it stays. */}
-                <button
-                  type="button"
-                  className={[
-                    'project-view__request-button',
-                    pendingRequestId ? 'project-view__request-button--requested' : '',
-                    unsending ? 'project-view__request-button--unsend' : '',
-                  ].filter(Boolean).join(' ')}
-                  aria-disabled={cancellingRequest || undefined}
-                  onMouseEnter={() => setRequestedHovered(true)}
-                  onMouseLeave={() => setRequestedHovered(false)}
-                  onClick={() => {
-                    if (pendingRequestId) void handleCancelRequest();
-                    else setRequestModalOpen(true);
-                  }}
-                >
-                  {/* Hovered and busy are the same label's own words, which change at once. */}
-                  <SwapLabel name={pendingRequestId ? 'requested' : 'join'} widest={REQUEST_LABELS}>
-                    {!pendingRequestId
-                      ? JOIN_LABEL
-                      : cancellingRequest
-                        ? CANCELLING_LABEL
-                        : unsending
-                          ? UNSEND_LABEL
-                          : REQUESTED_LABEL}
-                  </SwapLabel>
-                </button>
-                {!pendingRequestId && canDeleteEmptyProject && (
+                    <MenuItem
+                      destructive
+                      icon={<LogOut size={15} aria-hidden="true" />}
+                      onSelect={() => {
+                        closeJoined();
+                        void handleLeave();
+                      }}
+                    >
+                      Leave project
+                    </MenuItem>
+                  </Menu>
+                </Popover>
+              ) : (
+                <div className="project-view__instructor-actions">
+                  {/* One button before and after a request, so the focus on it stays. */}
                   <button
                     type="button"
-                    className="project-view__request-button project-view__request-button--danger"
+                    className={[
+                      'project-view__request-button',
+                      pendingRequestId ? 'project-view__request-button--requested' : '',
+                      unsending ? 'project-view__request-button--unsend' : '',
+                    ].filter(Boolean).join(' ')}
+                    aria-disabled={cancellingRequest || undefined}
+                    onMouseEnter={() => setRequestedHovered(true)}
+                    onMouseLeave={() => setRequestedHovered(false)}
                     onClick={() => {
-                      setDeleteError(null);
-                      setConfirmDeleteOpen(true);
+                      if (pendingRequestId) void handleCancelRequest();
+                      else setRequestModalOpen(true);
                     }}
                   >
-                    <Trash2 size={18} />
-                    Delete Project
+                    {/* Hovered and busy are the same label's own words, which change at once. */}
+                    <SwapLabel name={pendingRequestId ? 'requested' : 'join'} widest={REQUEST_LABELS}>
+                      {!pendingRequestId
+                        ? JOIN_LABEL
+                        : cancellingRequest
+                          ? CANCELLING_LABEL
+                          : unsending
+                            ? UNSEND_LABEL
+                            : REQUESTED_LABEL}
+                    </SwapLabel>
                   </button>
-                )}
-              </div>
-            )}
-          </div>
+                  {!pendingRequestId && canDeleteEmptyProject && (
+                    <button
+                      type="button"
+                      className="project-view__request-button project-view__request-button--danger"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setConfirmDeleteOpen(true);
+                      }}
+                    >
+                      <Trash2 size={18} />
+                      Delete Project
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </header>
 

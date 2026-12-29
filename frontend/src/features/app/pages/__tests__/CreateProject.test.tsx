@@ -110,6 +110,13 @@ describe('CreateProject — the logo', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:logo');
   });
 
+  it('opens the file picker from its button', async () => {
+    renderPage();
+    const opened = vi.spyOn(picker() as HTMLInputElement, 'click');
+    await userEvent.click(screen.getByRole('button', { name: 'Upload logo' }));
+    expect(opened).toHaveBeenCalledOnce();
+  });
+
   it('refuses a file that is not an image', () => {
     renderPage();
     fireEvent.change(picker(), { target: { files: [new File(['x'], 'notes.pdf', { type: 'application/pdf' })] } });
@@ -131,6 +138,41 @@ describe('CreateProject — the logo', () => {
     expect(screen.getByRole('link', { name: 'Go to your project' })).toHaveAttribute('href', '/app/projects/p1');
     expect(screen.getByRole('button', { name: 'Create Project' })).toBeDisabled();
     expect(updateProject).not.toHaveBeenCalled();
+  });
+});
+
+describe('CreateProject — Live Preview', () => {
+  const preview = () => userEvent.click(screen.getByRole('button', { name: 'Toggle preview' }));
+
+  it('has no buttons to join or manage a project that does not exist yet', async () => {
+    renderPage();
+    await preview();
+    expect(screen.getByRole('heading', { level: 1, name: 'Project Title' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Request to Join|Add\/Drop Members|Edit Project/ })).not.toBeInTheDocument();
+  });
+
+  it('says there is no description while nothing is written', async () => {
+    renderPage();
+    await preview();
+    expect(screen.getByText('No description yet.')).toBeInTheDocument();
+  });
+
+  it('shows, and saves, only the sections that were written', async () => {
+    createProject.mockResolvedValue({ id: 'p1', name: 'Trailhead' });
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByPlaceholderText('Your Project Title Here'), 'Trailhead');
+    await user.type(screen.getByPlaceholderText('How Many People?'), '4');
+    await user.type(problem(), 'Bikes are hard to find');
+    await preview();
+    expect(await screen.findByText('Bikes are hard to find')).toBeInTheDocument();
+    expect(screen.queryByText('Project Goals')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('{{');
+
+    await user.click(screen.getByRole('button', { name: 'Create Project' }));
+    const { description } = createProject.mock.lastCall![0];
+    expect(description).toContain('#### Problem Statement\n\nBikes are hard to find');
+    expect(description).not.toMatch(/\{\{|Project Goals|Scope of Work|Tech Stack/);
   });
 });
 

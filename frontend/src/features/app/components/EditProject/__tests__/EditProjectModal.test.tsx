@@ -11,6 +11,8 @@ const deleteProject = vi.hoisted(() => vi.fn());
 const assignProductOwner = vi.hoisted(() => vi.fn());
 const removeProductOwner = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api', () => ({ api: { updateProject, deleteProject, assignProductOwner, removeProductOwner } }));
+const uploadProjectLogo = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/projectLogo', () => ({ uploadProjectLogo }));
 
 import EditProjectModal, { type EditProjectModalProps } from '../EditProjectModal';
 
@@ -375,6 +377,19 @@ describe('EditProjectModal — the project logo', () => {
     fireEvent.change(picker(), { target: { files: [file('logo.png', 'image/png')] } });
     expect(screen.queryByText('Please upload an image file')).not.toBeInTheDocument();
     expect(picture()).toHaveAttribute('src', 'blob:new');
+  });
+
+  it('uploads the picked logo and saves the address it got', async () => {
+    const user = userEvent.setup();
+    uploadProjectLogo.mockResolvedValue('https://files.test/p1/logo.png');
+    updateProject.mockResolvedValue({});
+    const { onClose } = renderModal();
+    const logo = file('logo.png', 'image/png');
+    fireEvent.change(picker(), { target: { files: [logo] } });
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(uploadProjectLogo).toHaveBeenCalledWith('p1', logo);
+    expect(updateProject).toHaveBeenCalledWith('p1', expect.objectContaining({ image_url: 'https://files.test/p1/logo.png' }));
   });
 
   it('changes its label in place, and gives Remove’s focus to it', async () => {

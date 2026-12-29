@@ -9,7 +9,7 @@ import LogoSection from '../components/CreateProject/LogoSection';
 import TeamSidePanel from '../components/CreateProject/TeamSidePanel';
 import ProjectFooter from '../components/CreateProject/ProjectFooter';
 import { PRESET_SKILLS } from '../components/CreateProject/constants';
-import { generateTemplateMarkdown, parseTemplateFromMarkdown } from '../utils/projectDescriptionTemplate';
+import { generateTemplateMarkdown, parseTemplateFromMarkdown, publishedDescription } from '../utils/projectDescriptionTemplate';
 import { api } from '@/lib/api';
 import { uploadProjectLogo } from '@/lib/projectLogo';
 import { useClass, useSelectedClassRole, type Class, type ClassRole } from '@/lib/classContext';
@@ -189,6 +189,13 @@ const CreateProject: React.FC = () => {
     performSwitchToTemplate();
   };
 
+  // What Live Preview shows is what Create Project saves.
+  const description = publishedDescription(
+    descriptionMode === 'markdown'
+      ? markdownContent
+      : generateTemplateMarkdown(problemStatement, projectGoals, workingOn, techStack),
+  );
+
   const handleCreateProject = async () => {
     setTitleError(null);
     setClassError(null);
@@ -216,11 +223,6 @@ const CreateProject: React.FC = () => {
       teamSizeRef.current?.focus();
       return;
     }
-
-    const description =
-      descriptionMode === 'markdown'
-        ? markdownContent.trim()
-        : generateTemplateMarkdown(problemStatement, projectGoals, workingOn, techStack).trim();
 
     setSubmitting(true);
     try {
@@ -290,11 +292,7 @@ const CreateProject: React.FC = () => {
           projectTitle={projectTitle}
           logoUrl={logo?.url}
           teamSize={teamSize}
-          descriptionMarkdown={
-            descriptionMode === 'markdown'
-              ? markdownContent
-              : generateTemplateMarkdown(problemStatement, projectGoals, workingOn, techStack)
-          }
+          descriptionMarkdown={description}
           skills={skills}
           selectedRoles={selectedRoles}
         />
