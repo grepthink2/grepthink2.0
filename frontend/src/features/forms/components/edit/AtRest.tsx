@@ -19,6 +19,8 @@ export interface AtRestProps extends MarksProps {
   use: FormUse;
   teamName: string;
   people: Person[];
+  /** There is a team, of the one person who answers. */
+  alone: boolean;
   evidence: EvidenceMap;
   onOpen: () => void;
   onDuplicate: () => void;
@@ -52,7 +54,7 @@ function MoreMenu({ name, onDuplicate, onDelete }: { name: string } & Pick<AtRes
 }
 
 /** What the block's reader will meet. */
-function Reads({ block, teamName, people, evidence }: Pick<AtRestProps, 'block' | 'teamName' | 'people' | 'evidence'>) {
+function Reads({ block, teamName, people, alone, evidence }: Pick<AtRestProps, 'block' | 'teamName' | 'people' | 'alone' | 'evidence'>) {
   if (block.kind === 'section') return <Md>{block.intro_md}</Md>;
   if (block.kind === 'text') return <Md>{block.body_md.trim() ? block.body_md : 'Nothing written yet.'}</Md>;
   if (block.kind === 'evidence') return <EvidenceCard source={block.source} data={evidence[block.source]} teamName={teamName} people={people} />;
@@ -60,7 +62,7 @@ function Reads({ block, teamName, people, evidence }: Pick<AtRestProps, 'block' 
     <>
       <Md>{block.guidelines_md}</Md>
       {block.asked === 'each_member' && !people.length
-        ? <p className="fb-what">An answer for each student, once the class has a team.</p>
+        ? <p className="fb-what">{alone ? `An answer for each teammate. ${teamName} has one person.` : 'An answer for each student, once the class has a team.'}</p>
         : <AnswerInput block={block} people={people} values={NO_VALUES} />}
       {block.team_note_md?.trim() ? (
         <div className="fb-note">
@@ -73,7 +75,7 @@ function Reads({ block, teamName, people, evidence }: Pick<AtRestProps, 'block' 
 }
 
 /** A block at rest: what its reader will meet, drawn inert. The whole of it is one button, which opens it. */
-export function AtRest({ block, use, teamName, people, evidence, onOpen, onDuplicate, onDelete, ...marks }: AtRestProps) {
+export function AtRest({ block, use, teamName, people, alone, evidence, onOpen, onDuplicate, onDelete, ...marks }: AtRestProps) {
   const section = block.kind === 'section';
   const blank = section ? !block.title.trim() : isQuestion(block) && !block.question.trim();
   const title = section || isQuestion(block) ? nameOf(block) : KIND_LABEL[block.kind];
@@ -89,7 +91,7 @@ export function AtRest({ block, use, teamName, people, evidence, onOpen, onDupli
       actions={<><Marks {...marks} /><MoreMenu name={nameOf(block)} onDuplicate={onDuplicate} onDelete={onDelete} /></>}
     >
       <div inert className="fb-block__reads">
-        <Reads block={block} teamName={teamName} people={people} evidence={evidence} />
+        <Reads block={block} teamName={teamName} people={people} alone={alone} evidence={evidence} />
       </div>
     </Card>
   );

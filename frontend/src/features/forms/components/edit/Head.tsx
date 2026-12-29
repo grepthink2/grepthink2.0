@@ -37,7 +37,7 @@ export interface HeadProps {
   assignment?: { published: boolean; dates: string } | null;
   filledInBy?: FilledInBy | null;
   onFilledInBy?: (value: FilledInBy) => void;
-  /** Counts the times the form was published or put back: its name then takes the focus of a button that is off or gone. */
+  /** Counts the times a button here was pressed that is off or gone after it: the form's name then takes focus. */
   settled?: number;
 }
 

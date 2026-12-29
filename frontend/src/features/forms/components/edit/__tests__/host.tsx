@@ -39,6 +39,7 @@ export function renderEditor(start: Block[], options: HostOptions = {}) {
           use={use}
           blocks={blocks}
           setBlocks={setBlocks}
+          getBlocks={() => latest.blocks}
           team={team}
           people={people}
           published={published}

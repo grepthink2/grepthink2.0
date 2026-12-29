@@ -279,6 +279,19 @@ describe('edits after answers', () => {
     expect(row('b-testing')).not.toHaveTextContent('answered');
   });
 
+  it('puts an answered question back as it was, and focus in it', async () => {
+    const edited = draft115b().map((b) => (b.id === 'b-sponsor-satisfaction' ? { ...b, max: 10 } as QuestionBlock : b));
+    const view = renderEditor(edited, { published: published(), answers });
+    await view.user.click(screen.getByRole('button', { name: 'Edit Sponsor satisfaction' }));
+    await view.user.click(screen.getByRole('button', { name: 'Put it back as it was' }));
+    expect(screen.getByRole('textbox', { name: 'Question' })).toHaveFocus();
+  });
+
+  it('says what is asked of each teammate when the team has the one person', () => {
+    renderEditor(checkin(), { use: 'assignment', people: [] });
+    expect(screen.getAllByText('An answer for each teammate. Tidepool has one person.').length).toBeGreaterThan(0);
+  });
+
   it('counts the students of an assignment each student fills in', () => {
     renderEditor(checkin(), { use: 'assignment', published: checkin(), answers: { 'c-hours': 1 }, unit: 'student' });
     expect(screen.getByText('1 student answered')).toBeInTheDocument();

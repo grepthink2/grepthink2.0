@@ -28,6 +28,18 @@ export const NO_DRAFT: DraftState = {
   form: null, loading: false, loadError: null, blocks: [], title: '', filledInBy: null, saving: 'idle', saveError: null, dirty: false,
 };
 
+/** Whether what the server holds is what was sent to it. It adds the settings a block may leave out. */
+function holds(stored: unknown, sent: unknown): boolean {
+  if (Array.isArray(sent)) return Array.isArray(stored) && stored.length === sent.length && sent.every((x, i) => holds(stored[i], x));
+  if (sent === null || typeof sent !== 'object') return stored === sent;
+  if (stored === null || typeof stored !== 'object') return false;
+  const kept = stored as Record<string, unknown>;
+  return Object.entries(sent).every(([key, value]) => value === undefined || holds(kept[key], value));
+}
+
+/** Whether a write may have reached the server, though its answer did not say so. */
+const isUnanswered = (err: unknown) => !(err instanceof ApiError) || err.status >= 500;
+
 const isStale = (err: unknown) => err instanceof ApiError && err.code === 'FORM_DRAFT_STALE';
 
 /** The draft could not be saved, so nothing was published. Its message says why. */
@@ -61,6 +73,8 @@ export class FormDraftStore {
   /** A save came due while another write was going on. */
   private due = false;
   private reading = false;
+  /** Drafts sent since the last save that landed, and never answered: the server may have any of them. */
+  private unanswered: Pick<DraftState, 'title' | 'blocks'>[] = [];
   private teamPageAsks = 0;
   private readonly id: string;
 
@@ -76,6 +90,8 @@ export class FormDraftStore {
   };
 
   readonly getState = () => this.state;
+
+  readonly getBlocks = () => this.state.blocks;
 
   private set(patch: Partial<DraftState>) {
     this.state = { ...this.state, ...patch };
@@ -114,6 +130,7 @@ export class FormDraftStore {
     this.changes = 0;
     this.savedChanges = 0;
     this.due = false;
+    this.unanswered = [];
     clearTimeout(this.timer);
     this.set({ form, blocks: form.blocks, title: form.title, filledInBy: form.filled_in_by, dirty: false });
   }
@@ -159,10 +176,15 @@ export class FormDraftStore {
       // Who fills it in is settled by the first publish.
       const settles = form?.use === 'assignment' && form.status === 'draft' && filledInBy;
       try {
-        const { rev, saved_at } = await api.saveFormDraft(this.id, {
+        const send = () => api.saveFormDraft(this.id, {
           rev: this.rev, title, blocks, ...(settles ? { filled_in_by: filledInBy } : {}),
         });
+        const { rev, saved_at } = await send().catch(async (err: unknown) => {
+          if (isStale(err) && (await this.landed())) return send();
+          throw err;
+        });
         this.rev = rev;
+        this.unanswered = [];
         this.savedChanges = sent;
         const dirty = this.changes > sent;
         this.set({
@@ -170,10 +192,23 @@ export class FormDraftStore {
         });
         return true;
       } catch (err) {
+        if (isUnanswered(err)) this.unanswered.push({ title, blocks });
         this.fail(err);
         return false;
       }
     });
+  }
+
+  /**
+   * After a refusal as stale: whether what moved the draft on was a save from here whose answer was lost. What is on
+   * screen is built on that one, so nobody's work is under it and it may go on from the server's `rev`.
+   */
+  private async landed(): Promise<boolean> {
+    if (!this.unanswered.length) return false;
+    const { rev, title, blocks } = await api.getForm(this.id);
+    if (!this.unanswered.some((sent) => holds({ title, blocks }, sent))) return false;
+    this.rev = rev;
+    return true;
   }
 
   private fail(err: unknown) {
@@ -206,7 +241,8 @@ export class FormDraftStore {
   private async rewrite(send: () => Promise<ApiForm>, keep: (was: DraftState, typed: boolean) => void): Promise<void> {
     while (this.writing) await this.writing;
     if (this.state.saving === 'stale') throw new NotSavedError(this.state.saveError ?? '');
-    const seen = this.changes;
+    // What the server has. A change made while a save was waited for is not part of it.
+    const seen = this.savedChanges;
     await this.write(async () => {
       try {
         const form = await send();
@@ -241,10 +277,16 @@ export class FormDraftStore {
     // What waits to be saved is about to go.
     clearTimeout(this.timer);
     this.due = false;
-    await this.rewrite(() => api.discardFormChanges(this.id, this.rev), ({ title }) => {
-      // The title is not part of what was published: it stays as it is here.
-      if (title !== this.state.title) this.change({ title });
-    });
+    try {
+      await this.rewrite(() => api.discardFormChanges(this.id, this.rev), ({ title }) => {
+        // The title is not part of what was published: it stays as it is here.
+        if (title !== this.state.title) this.change({ title });
+      });
+    } catch (err) {
+      // Nothing went, so what waited is saved after all.
+      if (this.state.dirty && this.state.saving !== 'stale') this.saveSoon();
+      throw err;
+    }
   };
 
   /** Acts at once, on a published form too. It is not part of the draft. */

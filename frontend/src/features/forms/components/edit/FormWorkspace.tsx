@@ -32,13 +32,17 @@ export interface FormWorkspaceProps {
   /** An assignment's form: the assignment, and what to do once it is published. */
   assignment?: { id: string; published: boolean; dates: string } | null;
   onAssignmentPublished?: () => void;
+  /** Whether something here is not saved yet, each time that changes. */
+  onDirty: (dirty: boolean) => void;
+  /** Another class was picked while something was not saved: the way on to it, and the way back. */
+  leaving?: { proceed: () => void; stay: () => void } | null;
 }
 
 /** What GrepThink holds about the team shown. Nothing is asked for yet, so each card has its name alone. */
 const NO_EVIDENCE: EvidenceMap = {};
 
 /** One form: its head, its editor or its preview, and everything asked before it is published. */
-export function FormWorkspace({ formId, use, classLine, classTeams, assignment = null, onAssignmentPublished }: FormWorkspaceProps) {
+export function FormWorkspace({ formId, use, classLine, classTeams, assignment = null, onAssignmentPublished, onDirty, leaving = null }: FormWorkspaceProps) {
   const draft = useFormDraft(formId);
   const { form, blocks, title, published, answersByBlock, filledInBy, saving, dirty, setBlocks, flush } = draft;
   const [openId, setOpenId] = useState<string | null>(null);
@@ -57,10 +61,15 @@ export function FormWorkspace({ formId, use, classLine, classTeams, assignment =
   const toasts = useToasts();
   const { push } = toasts;
   const guard = useLeaveGuard(dirty);
-  // Held on the way out, a change does not wait for its turn; once it is saved, the guard lets go by itself.
   useEffect(() => {
-    if (guard.blocked) void flush();
-  }, [guard.blocked, flush]);
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [onDirty, dirty]);
+  // Held on the way out, a change does not wait for its turn; once it is saved, the way is free by itself.
+  const held = guard.blocked || leaving !== null;
+  useEffect(() => {
+    if (held) void flush();
+  }, [held, flush]);
 
   const { teams } = classTeams;
   const team = teams.find((t) => t.id === teamId) ?? teams[0] ?? null;
@@ -177,9 +186,13 @@ export function FormWorkspace({ formId, use, classLine, classTeams, assignment =
         changesLine={changesInWords(changes, moved)}
         saving={saving}
         saveError={draft.saveError}
-        onRetry={draft.retry}
+        onRetry={() => {
+          draft.retry();
+          setSettled((n) => n + 1);
+        }}
         onReload={() => {
           setOpenId(null);
+          setSettled((n) => n + 1);
           draft.reload();
         }}
         view={view}
@@ -236,6 +249,7 @@ export function FormWorkspace({ formId, use, classLine, classTeams, assignment =
           use={use}
           blocks={blocks}
           setBlocks={setBlocks}
+          getBlocks={draft.getBlocks}
           team={team}
           people={people}
           published={published}
@@ -261,6 +275,8 @@ export function FormWorkspace({ formId, use, classLine, classTeams, assignment =
           setAsk(null);
           setOpenId(null);
           setBlocks((bs) => bs.filter((b) => b.id !== block.id));
+          // The line it leaves, once the dialog has let go of the focus.
+          requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-put-back="${block.id}"]`)?.focus());
         }}
         use={use}
         title={title}
@@ -276,14 +292,20 @@ export function FormWorkspace({ formId, use, classLine, classTeams, assignment =
         filledInBy={filledInBy}
       />
       <ConfirmDialog
-        open={guard.blocked}
+        open={held}
         title="Leave before your changes are saved?"
         message="Your last changes are not on the server yet. If you leave now, they may be lost."
         confirmLabel="Leave"
         cancelLabel="Stay"
         destructive
-        onConfirm={guard.proceed}
-        onCancel={guard.stay}
+        onConfirm={() => {
+          guard.proceed();
+          leaving?.proceed();
+        }}
+        onCancel={() => {
+          guard.stay();
+          leaving?.stay();
+        }}
       />
       <ToastStack toasts={toasts.toasts} onDismiss={toasts.dismiss} />
     </>

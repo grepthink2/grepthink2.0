@@ -312,3 +312,61 @@ it('says who fills in an assignment’s form until it is published', async () =>
   await wait();
   expect(sent(1)).not.toHaveProperty('filled_in_by');
 });
+
+describe('a save whose answer is lost', () => {
+  /** The server takes the save, and its answer never arrives. The next ones are refused at the old `rev`. */
+  function lose(stored: Partial<ApiForm>) {
+    mocked.saveFormDraft.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(STALE);
+    mocked.getForm.mockResolvedValue({ ...FORM, rev: 5, ...stored });
+  }
+
+  it('goes on from it when the server has what was sent, and sends what was typed since', async () => {
+    const { result } = await open();
+    lose({ blocks: [{ ...C, guidelines_md: '', placeholder: '' }] });
+    act(() => result.current.setBlocks([C]));
+    await wait();
+    act(() => result.current.setBlocks([C, A]));
+    await wait();
+    expect(sent(2)).toMatchObject({ rev: 5, blocks: [C, A] });
+    expect(result.current).toMatchObject({ saving: 'saved', dirty: false, blocks: [C, A] });
+  });
+
+  it('is stale all the same when somebody else’s draft is there', async () => {
+    const { result } = await open();
+    lose({ blocks: [B] });
+    act(() => result.current.setBlocks([C]));
+    await wait();
+    act(() => result.current.setBlocks([C, A]));
+    await wait();
+    expect(result.current).toMatchObject({ saving: 'stale', blocks: [C, A] });
+    expect(mocked.saveFormDraft).toHaveBeenCalledTimes(2);
+  });
+});
+
+it('saves what waited after a discard that failed', async () => {
+  const { result } = await open();
+  mocked.discardFormChanges.mockRejectedValue(new ApiError(500, 'The database is busy', ''));
+  act(() => result.current.setBlocks([C]));
+  await act(async () => expect(result.current.discard()).rejects.toThrow('The database is busy'));
+  await wait();
+  expect(sent(0)).toMatchObject({ blocks: [C] });
+  expect(result.current).toMatchObject({ saving: 'saved', dirty: false });
+});
+
+it('keeps a change made while a publish waits for its save', async () => {
+  const { result } = await open();
+  const save = deferred<{ rev: number; saved_at: string }>();
+  mocked.saveFormDraft.mockReturnValueOnce(save.promise);
+  mocked.publishForm.mockResolvedValue({ ...FORM, rev: 9, blocks: [A], published_blocks: [A] });
+  act(() => result.current.setBlocks([A]));
+  let publishing: Promise<unknown> = Promise.resolve();
+  act(() => { publishing = result.current.publish(); });
+  act(() => result.current.setBlocks([A, C]));
+  await act(async () => {
+    save.resolve(saved(5));
+    await publishing;
+  });
+  expect(result.current.blocks).toEqual([A, C]);
+  await wait();
+  expect(mocked.saveFormDraft.mock.lastCall?.[1]).toMatchObject({ blocks: [A, C] });
+});

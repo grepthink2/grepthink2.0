@@ -83,6 +83,11 @@ one lazy page), for the class instructor only: the route guard sends everyone el
   and never the API.
 - **A failed save keeps what is on screen**, and the next change or "Try again" sends all of it. **A stale one stops
   saving** until the form is loaded again: sending it with a newer `rev` would overwrite the other tab's work.
+- **A save whose answer is lost is not somebody else's.** After a 409 the store reads the form again, and goes on only when
+  the server holds exactly what was sent from here (`landed`). Anything else is stale.
+- **Another class can be picked with no change of address**, so the page stays on its class while something is not saved,
+  and asks. It does not ask when the pick also ends the reader's right to the page (a class they TA, "View class as
+  student"): the route guard takes the page away, and the draft is sent once on the way out.
 - **Publishing saves first**, and publishes only what was saved. An assignment's form goes out before the assignment;
   if only the first lands, "Try again" sends only the second.
 - **An edit keeps the block's id.** A copy and a new block get one of their own (`newId`), options too. Undo and "Put it

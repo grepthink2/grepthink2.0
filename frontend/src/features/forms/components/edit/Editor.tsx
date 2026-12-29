@@ -35,6 +35,8 @@ export interface EditorProps {
   use: FormUse;
   blocks: Block[];
   setBlocks: (next: Block[] | ((blocks: Block[]) => Block[])) => void;
+  /** The blocks as they are now, for an Undo pressed some edits later, in another view even. */
+  getBlocks: () => Block[];
   /** The team the form is shown with; null while the class has none. */
   team: Team | null;
   /** Whom its questions "for each team member" are about. */
@@ -73,7 +75,7 @@ const runsFor = (items: Block[], people: Person[]): Run[] => (people.length ? ru
  * in the margin, so editing never changes the form's own shape.
  */
 export function Editor({
-  use, blocks, setBlocks, team, people, published, changes, answersByBlock, unit = 'team', openId, setOpenId,
+  use, blocks, setBlocks, getBlocks, team, people, published, changes, answersByBlock, unit = 'team', openId, setOpenId,
   goToOpen = false, seen, setSeen, toasts, evidence, rail, onRemoveAnswered,
 }: EditorProps) {
   const root = useRef<HTMLDivElement>(null);
@@ -107,12 +109,6 @@ export function Editor({
   useEffect(() => {
     if (focusKey) root.current?.querySelector('[data-open-block]')?.scrollIntoView?.({ block: 'nearest' });
   }, [focusKey]);
-
-  // The blocks as they are now, for an Undo pressed some edits later.
-  const latest = useRef(blocks);
-  useLayoutEffect(() => {
-    latest.current = blocks;
-  }, [blocks]);
 
   const markSeen = (id: string) => setSeen((s) => (s.has(id) ? s : new Set(s).add(id)));
   const close = (returnFocus: boolean) => {
@@ -161,7 +157,10 @@ export function Editor({
     setBlocks((bs) => [...bs.slice(0, at), ...added, ...bs.slice(at)]);
   };
   const add = (kind: BlockKind, at: number, asked?: QuestionBlock['asked']) => {
-    if (full) return;
+    if (full) {
+      toasts.push('info', `${FULL} Delete one to add another.`);
+      return;
+    }
     const like = blocks.slice(0, at).reverse().find(isQuestion);
     const blank = blankBlock(kind, like, use);
     const block = asked && isQuestion(blank) ? { ...blank, asked } : blank;
@@ -187,7 +186,7 @@ export function Editor({
     setSaid('Duplicated');
   };
   const restore = (was: Block[], id: string) => {
-    const next = putBack(was, latest.current, id);
+    const next = putBack(was, getBlocks(), id);
     if (next.length > LIMITS.blocks) {
       toasts.push('info', `${FULL} Delete one to put this one back.`);
       return;
@@ -195,6 +194,8 @@ export function Editor({
     setMoved(null);
     // The button pressed goes with its toast, or with the line it was on.
     focusNext.current = linkOf(id);
+    // An editor drawn since takes the focus itself.
+    if (!root.current) requestAnimationFrame(() => document.querySelector<HTMLElement>(linkOf(id))?.focus());
     setBlocks((bs) => putBack(was, bs, id));
     setSaid(whereabouts(next, id));
   };
@@ -292,7 +293,9 @@ export function Editor({
             toasts.push('info', `${FULL} Delete one to add another.`);
             return;
           }
-          insert([{ ...blankBlock('evidence', undefined, use), source } as Block], blocks.indexOf(b) + 1);
+          const card = { ...blankBlock('evidence', undefined, use), source } as Block;
+          focusNext.current = linkOf(card.id);
+          insert([card], blocks.indexOf(b) + 1);
           setSaid('Added under the question');
         }}
         onSection={(roles) => {
@@ -301,7 +304,9 @@ export function Editor({
         }}
         onUndoChange={() => {
           const was = byId.get(b.id)?.was;
-          if (was) setBlocks((bs) => bs.map((x) => (x.id === b.id ? structuredClone(was) : x)));
+          if (!was) return;
+          setBlocks((bs) => bs.map((x) => (x.id === b.id ? structuredClone(was) : x)));
+          setFocusKey((n) => n + 1);
         }}
         order={order(b, true)}
         focusKey={focusKey}
@@ -317,6 +322,7 @@ export function Editor({
       use={use}
       teamName={teamName}
       people={people}
+      alone={team !== null && !people.length}
       evidence={evidence}
       error={errors[b.id]}
       change={byId.get(b.id)}
@@ -339,7 +345,7 @@ export function Editor({
             {c.teams ? `${plural(c.teams, unit)} answered it: their answers are kept, as from an earlier version.` : 'Nobody had answered it.'}
           </span>
         </span>
-        <Button size="sm" variant="outline" aria-label={`Put back ${c.name}`} onClick={() => published && restore(published, c.id)}>Put it back</Button>
+        <Button size="sm" variant="outline" data-put-back={c.id} aria-label={`Put back ${c.name}`} onClick={() => published && restore(published, c.id)}>Put it back</Button>
       </div>
     ));
   const between = (last: Block) => (full ? <div className="fb-between" /> : (

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { EmptyState } from '@components/EmptyState/EmptyState';
 import { useClass } from '@/lib/classContext';
@@ -23,7 +24,14 @@ function bodyOf({ from, id = '', blocks = [] }: StartChoice): CreateFormInput['s
  */
 export default function FormBuilderPage() {
   const { assignmentId = null } = useParams<{ assignmentId: string }>();
-  const { selectedClass } = useClass();
+  const { selectedClass: picked, setSelectedClass } = useClass();
+  // Another class can be picked with no change of address, which the leave guard would not see. So the page stays on its
+  // class while something is not saved, and the form asks about it.
+  const [shown, setShown] = useState(picked);
+  const [dirty, setDirty] = useState(false);
+  const switching = picked?.id !== shown?.id;
+  if (switching && !dirty) setShown(picked);
+  const selectedClass = switching && dirty ? shown : picked;
   const zone = useSchoolTimezone(selectedClass?.institution_id);
   const classId = selectedClass?.id ?? null;
   const entry = useFormEntry(classId, assignmentId);
@@ -59,6 +67,8 @@ export default function FormBuilderPage() {
         classTeams={classTeams}
         assignment={assignment ? { id: assignment.id, published: assignment.status === 'publish', dates: datesLine(assignment, zone) } : null}
         onAssignmentPublished={entry.setAssignmentPublished}
+        onDirty={setDirty}
+        leaving={switching && dirty ? { proceed: () => setShown(picked), stay: () => setSelectedClass(shown) } : null}
       />
     );
   }

@@ -4,21 +4,23 @@ import { KIND_LABEL, ROLE_LABEL } from './labels';
 import type { Block, Change, QuestionBlock } from './types';
 import { listOf, plural } from './words';
 
-const labels = (b: QuestionBlock) => (b.options ?? []).map((o) => o.label).join(', ');
+/** The options as they are published: a blank one is not. */
+const optionsOf = (b: QuestionBlock) => (b.options ?? []).map((o) => ({ ...o, label: o.label.trim() })).filter((o) => o.label);
+const labels = (b: QuestionBlock) => optionsOf(b).map((o) => o.label).join(', ');
 const roles = (b: QuestionBlock) => [...(b.answered_by ?? [])].sort().join();
 /** The options whatever their order, which no answer depends on. */
-const optionSet = (b: QuestionBlock) => JSON.stringify((b.options ?? []).map((o) => [o.id, o.label]).sort());
+const optionSet = (b: QuestionBlock) => JSON.stringify(optionsOf(b).map((o) => [o.id, o.label]).sort());
 
-/** What a block says and no answer depends on. Settings left over from another kind are not part of it. */
+/** What a block says and no answer depends on. Settings left over from another kind, and spaces around a text, are not part of it. */
 function words(b: Block): string {
-  if (b.kind === 'section') return b.intro_md;
-  if (b.kind === 'text') return b.body_md;
+  if (b.kind === 'section') return b.intro_md.trim();
+  if (b.kind === 'text') return b.body_md.trim();
   if (b.kind === 'evidence') return b.source;
   return JSON.stringify([
-    b.guidelines_md, b.team_note_md ?? '', b.required,
-    b.kind === 'short_answer' || b.kind === 'long_answer' ? b.placeholder ?? '' : '',
-    b.kind === 'number' ? b.unit ?? '' : '',
-    b.kind === 'choice' ? (b.options ?? []).map((o) => o.id) : [],
+    b.guidelines_md.trim(), (b.team_note_md ?? '').trim(), b.required,
+    b.kind === 'short_answer' || b.kind === 'long_answer' ? (b.placeholder ?? '').trim() : '',
+    b.kind === 'number' ? (b.unit ?? '').trim() : '',
+    b.kind === 'choice' ? optionsOf(b).map((o) => o.id) : [],
   ]);
 }
 

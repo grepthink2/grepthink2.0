@@ -152,7 +152,8 @@ function QuestionPart({ block, blocks, use, errors, showErrors, onChange, onAddE
           value={block.placeholder ?? ''}
           maxLength={LIMITS.placeholder}
           showCount={(block.placeholder ?? '').length > LIMITS.placeholder * 0.8}
-          onChange={(e) => onChange({ placeholder: e.target.value })}
+          // Cut like a one-line text's: the server takes no draft with a longer one.
+          onChange={(e) => onChange({ placeholder: e.target.value.slice(0, LIMITS.placeholder) })}
         />
       ) : null}
       {block.kind === 'number' ? <NumberRange block={block} error={errors.range} onChange={onChange} /> : null}

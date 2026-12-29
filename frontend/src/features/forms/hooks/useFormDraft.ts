@@ -8,6 +8,8 @@ export { SAVE_DELAY_MS, type FilledInBy, type PublishResult, type Saving } from 
 
 export interface FormDraft extends DraftState {
   setBlocks: (next: Block[] | ((blocks: Block[]) => Block[])) => void;
+  /** The blocks as they are now, for what runs some edits after it was drawn. */
+  getBlocks: () => Block[];
   setTitle: (title: string) => void;
   setFilledInBy: (value: FilledInBy) => void;
   /** What people use now; null before the first publish. */
@@ -41,6 +43,7 @@ export function useFormDraft(formId: string | null): FormDraft {
 
   const actions = useMemo(() => ({
     setBlocks: (next: Block[] | ((blocks: Block[]) => Block[])) => store?.setBlocks(next),
+    getBlocks: () => store?.getBlocks() ?? NO_DRAFT.blocks,
     setTitle: (title: string) => store?.change({ title }),
     setFilledInBy: (filledInBy: FilledInBy) => store?.change({ filledInBy }),
     retry: () => store?.retry(),

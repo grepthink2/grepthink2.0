@@ -1,3 +1,4 @@
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -11,8 +12,9 @@ import type { Block } from '../../model/types';
 import FormBuilderPage from '../FormBuilderPage';
 
 const ctx = vi.hoisted(() => ({ role: 'instructor' as ClassRole }));
+const CLASSES = { k: { id: 'k', name: 'CSE 115B', term: 'Winter', institution_id: 'i' }, z: { id: 'z', name: 'CSE 115C', term: 'Spring', institution_id: 'i' } };
 vi.mock('@/lib/classContext', () => ({
-  useClass: () => ({ selectedClass: { id: 'k', name: 'CSE 115B', term: 'Winter', institution_id: 'i' } }),
+  useClass: () => useContext(Picked),
   useSelectedClassRole: () => ctx.role,
 }));
 vi.mock('@/lib/institutions', () => ({ useSchoolTimezone: () => 'Etc/GMT+8' }));
@@ -53,16 +55,32 @@ function serve(first: ApiForm) {
   mocked.discardFormChanges.mockImplementation(async () => (now = { ...now, blocks: now.published_blocks ?? [], rev: now.rev + 1 }));
 }
 
+type PickedClass = { selectedClass: { id: string }; setSelectedClass: (c: { id: string }) => void };
+const Picked = createContext<PickedClass>({ selectedClass: CLASSES.k, setSelectedClass: () => {} });
+/** The shell's class switcher, which changes no address. */
+function Shell({ children }: { children: ReactNode }) {
+  const [selectedClass, setSelectedClass] = useState<{ id: string }>(CLASSES.k);
+  return (
+    <Picked value={{ selectedClass, setSelectedClass }}>
+      {children}
+      <button type="button" onClick={() => setSelectedClass(CLASSES.z)}>Pick 115C</button>
+      <output data-testid="picked">{selectedClass.id}</output>
+    </Picked>
+  );
+}
+
 function open(path = '/app/forms/review') {
   render(
     <MemoryRouter initialEntries={[path]}>
-      <ClassRouteGuard>
-        <Routes>
-          <Route path="/app/forms/review" element={<FormBuilderPage />} />
-          <Route path="/app/forms/assignment/:assignmentId" element={<FormBuilderPage />} />
-          <Route path="*" element={null} />
-        </Routes>
-      </ClassRouteGuard>
+      <Shell>
+        <ClassRouteGuard>
+          <Routes>
+            <Route path="/app/forms/review" element={<FormBuilderPage />} />
+            <Route path="/app/forms/assignment/:assignmentId" element={<FormBuilderPage />} />
+            <Route path="*" element={null} />
+          </Routes>
+        </ClassRouteGuard>
+      </Shell>
       <Link to="/app/home">Home</Link>
       <Where />
     </MemoryRouter>,
@@ -267,6 +285,7 @@ describe('a published form', () => {
     await user.click(button('Delete Demo'));
     await confirm(user, 'Remove');
     expect(screen.getByText(/3 teams answered it: their answers are kept/)).toBeInTheDocument();
+    await waitFor(() => expect(button('Put back Demo')).toHaveFocus());
     await user.click(button('Put back Demo'));
     expect(button('Edit Demo')).toBeInTheDocument();
   });
@@ -286,6 +305,33 @@ describe('a published form', () => {
 });
 
 describe('saving', () => {
+  it('gives the form’s name focus as a save is tried again', async () => {
+    serve(form());
+    mocked.saveFormDraft.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const user = open();
+    await ready();
+    await ask(user, 'Scope', '!');
+    await user.click(await screen.findByRole('button', { name: 'Try again' }, { timeout: 3000 }));
+    expect(screen.getByRole('heading', { name: /^Final review form/ })).toHaveFocus();
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument());
+  });
+
+  it('holds sixty blocks to the limit when an Undo comes after another view', async () => {
+    const many = Array.from({ length: 58 }, (_, i) => q({ id: `m${i}`, question: `More ${i}`, answered_by: ['review_ta'] }));
+    serve(form({ blocks: [A, B, ...many] }));
+    const user = open();
+    await ready();
+    await user.click(button('Edit Demo'));
+    await user.click(button('Delete Demo'));
+    await user.click(screen.getByRole('radio', { name: 'Preview' }));
+    await user.click(screen.getByRole('radio', { name: 'Edit' }));
+    await user.click(button('Edit Scope'));
+    await user.click(button('Duplicate Scope'));
+    await user.click(button('Undo'));
+    expect(await screen.findByText(/Delete one to put this one back/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Demo' })).not.toBeInTheDocument();
+  }, 20_000);
+
   it('stops at a draft saved somewhere else, and goes on from the server’s once it is reloaded', async () => {
     serve(form());
     mocked.saveFormDraft.mockRejectedValueOnce(new ApiError(409, 'Changed', '', 'FORM_DRAFT_STALE'));
@@ -314,6 +360,46 @@ describe('saving', () => {
     expect(mocked.saveFormDraft).toHaveBeenCalledOnce();
     save.resolve({ rev: 2, saved_at: '2027-03-09T18:00:00Z' });
     await waitFor(() => expect(at()).toBe('/app/home'));
+  });
+
+  it('moves to another class at once when everything is saved', async () => {
+    serve(form());
+    const user = open();
+    await ready();
+    await user.click(button('Pick 115C'));
+    expect(await screen.findByText('CSE 115C · Spring')).toBeInTheDocument();
+    expect(mocked.getClassForms).toHaveBeenLastCalledWith('z');
+  });
+
+  it('saves a change before it moves to another class', async () => {
+    serve(form());
+    const save = deferred<{ rev: number; saved_at: string }>();
+    mocked.saveFormDraft.mockReturnValue(save.promise);
+    const user = open();
+    await ready();
+    await ask(user, 'Scope', '!');
+    await user.click(button('Pick 115C'));
+    expect(await screen.findByRole('alertdialog')).toHaveAccessibleName('Leave before your changes are saved?');
+    expect(mocked.getClassForms).not.toHaveBeenCalledWith('z');
+    save.resolve({ rev: 2, saved_at: '2027-03-09T18:00:00Z' });
+    await waitFor(() => expect(mocked.getClassForms).toHaveBeenCalledWith('z'));
+  });
+
+  it('asks before another class takes the place of a change that could not be saved', async () => {
+    serve(form());
+    mocked.saveFormDraft.mockRejectedValue(new TypeError('Failed to fetch'));
+    const user = open();
+    await ready();
+    await ask(user, 'Scope', '!');
+    await user.click(button('Pick 115C'));
+    await confirm(user, 'Stay');
+    expect(screen.getByTestId('picked')).toHaveTextContent('k');
+    expect(button('Edit Scope!')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await user.click(button('Pick 115C'));
+    await confirm(user, 'Leave');
+    await waitFor(() => expect(mocked.getClassForms).toHaveBeenCalledWith('z'));
+    expect(await screen.findByText('CSE 115C · Spring')).toBeInTheDocument();
   });
 
   it('stays, or leaves, when the save does not land', async () => {
