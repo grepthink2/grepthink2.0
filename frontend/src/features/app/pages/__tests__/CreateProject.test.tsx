@@ -63,6 +63,25 @@ describe('CreateProject — creating the project', () => {
   });
 });
 
+describe('CreateProject — Looking for', () => {
+  it('previews and sends the chosen roles, a label of your own among them', async () => {
+    createProject.mockResolvedValue({ id: 'p1', name: 'Trailhead' });
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByPlaceholderText('Your Project Title Here'), 'Trailhead');
+    await user.type(screen.getByPlaceholderText('How Many People?'), '4');
+    await user.click(screen.getByRole('button', { name: 'QA / Testing' }));
+    await user.type(screen.getByRole('textbox', { name: 'Add your own' }), 'Biologist{Enter}');
+
+    await user.click(screen.getByRole('button', { name: 'Toggle preview' }));
+    const needed = within(screen.getByRole('region', { name: 'Roles needed' }));
+    expect(needed.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['QA / Testing', 'Biologist']);
+
+    await user.click(screen.getByRole('button', { name: 'Create Project' }));
+    expect(createProject).toHaveBeenLastCalledWith(expect.objectContaining({ looking_for_roles: ['qa', 'Biologist'] }));
+  });
+});
+
 describe('CreateProject — the logo', () => {
   const LOGO = new File(['x'], 'logo.png', { type: 'image/png' });
   const picker = () => screen.getByLabelText('Project logo');

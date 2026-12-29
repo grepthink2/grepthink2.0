@@ -126,7 +126,7 @@
     {
       "id": "create_project", "title": "Create a project", "role": "instructor|ta|student",
       "method": "POST", "endpoint": "/api/projects",
-      "params": {"class_id": "uuid!", "name": "string!", "description": "string (markdown)", "team_size": "int!", "looking_for_roles": "string[]", "skills": "string[]", "sponsor_name": "string", "sponsor_company": "string", "sponsor_email": "string", "sponsor_website": "string", "sponsor_description": "string"},
+      "params": {"class_id": "uuid!", "name": "string!", "description": "string (markdown)", "team_size": "int!", "looking_for_roles": "string[] (at most 10, each 2-40 characters)", "skills": "string[]", "sponsor_name": "string", "sponsor_company": "string", "sponsor_email": "string", "sponsor_website": "string", "sponsor_description": "string"},
       "uiRoute": "/app/create-project", "multiStep": true
     },
     {
@@ -142,7 +142,8 @@
     {
       "id": "edit_project", "title": "Edit a project", "role": "owner|product owner|admin|instructor",
       "method": "PATCH", "endpoint": "/api/projects/{project_id}",
-      "params": {"name": "string", "description": "string (markdown)", "team_size": "int", "image_url": "string", "sponsor_*": "string"}, "multiStep": true
+      "params": {"name": "string", "description": "string (markdown)", "team_size": "int", "image_url": "string", "looking_for_roles": "string[] (at most 10, each 2-40 characters)", "sponsor_*": "string"}, "multiStep": true,
+      "note": "At least one field; the others stay as they are. looking_for_roles replaces the whole list, and [] clears it: each entry is a role's id or a label of your own, trimmed, and one given twice (whatever its case) is kept once. 400 'A project can look for at most 10 roles' or 'A role must be 2 to 40 characters, with no line breaks or control characters'. Answers the project row."
     },
     {
       "id": "delete_project", "title": "Delete a project", "role": "product owner|admin|instructor",

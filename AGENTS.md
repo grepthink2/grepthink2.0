@@ -189,6 +189,8 @@ frontend/src/
                       # Manage button opens (ChatSettingsModal, a ProviderPanel per service), the installs' callback
                       # (ChatCallback, /app/discord/callback, lazy) and chatModel.ts (services, toggles, the way back)
   features/app/assignmentKind.ts # assignmentKind(type): the one reading of an assignment's type (none = TSR, a new one = unknown)
+  features/app/lookingForRoles.ts # the roles a project can look for (id, label, icon) and a typed label's limits, which the API
+                      # repeats; drawn by components/RolePicker on Create Project and in the edit dialog
   features/forms/     # the form builder (/app/forms/review, /app/forms/assignment/:id), the review form and custom assignments in use:
                       # model/ (a form as data, no React and no API), hooks/ (the draft that saves itself),
                       # components/read/ (FormPaper: a form as its reader meets it), components/edit/ (start, edit, publish),

@@ -159,10 +159,7 @@ describe('Assign', () => {
   });
 
   it('clears the error when the next seat change starts', async () => {
-    vi.mocked(api.updateProject).mockResolvedValue({
-      message: 'Project updated',
-      project: ROBOT_ARM_WITH_4_SEATS,
-    });
+    vi.mocked(api.updateProject).mockResolvedValue(ROBOT_ARM_WITH_4_SEATS);
     const user = userEvent.setup();
     render(assignPage());
     await failSeatChange(user, 'Add a seat');

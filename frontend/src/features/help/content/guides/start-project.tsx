@@ -3,7 +3,7 @@ import { Card } from '@components/Card/Card';
 import { FilterChip } from '@components/FilterChip/FilterChip';
 import { Input } from '@components/Input/Input';
 import { Textarea } from '@components/Textarea/Textarea';
-import { ROLE_OPTIONS } from '@features/app/components/CreateProject/constants';
+import { ROLE_OPTIONS } from '@features/app/lookingForRoles';
 import type { DrawnScene, Guide } from '../../guideTypes';
 import { Page } from '../parts/Page';
 import { noop, SPOT } from '../parts/stage';
@@ -63,7 +63,7 @@ export const scenes: Record<string, DrawnScene> = {
   'start-project-3': {
     place: 'Create Project',
     from: 'features/app/components/CreateProject/TeamSidePanel.tsx',
-    says: ['>Team Size</h3>', SIZE, '>Looking for</h3>', 'ROLE_OPTIONS.map'],
+    says: ['>Team Size</h3>', SIZE, '>Looking for</h3>', '<RolePicker'],
     spotlight: { target: `${SPOT} input`, tag: 'Type here', align: 'end' },
     anchor: 'top',
     draw: () => (
@@ -75,7 +75,8 @@ export const scenes: Record<string, DrawnScene> = {
         <Card>
           <h4 className="gt-scene-heading" style={{ marginBottom: 10 }}>Looking for</h4>
           <div className="gt-scene-row" style={{ flexWrap: 'wrap' }}>
-            {ROLE_OPTIONS.map(({ id, label }, i) => <FilterChip key={id} size="sm" className={i < 2 ? undefined : 'gt-scene-wide'}>{label}</FilterChip>)}
+            {/* The first two rows: the picture ends there. */}
+            {ROLE_OPTIONS.slice(0, 6).map(({ id, label }, i) => <FilterChip key={id} size="sm" className={i < 2 ? undefined : 'gt-scene-wide'}>{label}</FilterChip>)}
           </div>
         </Card>
       </Page>
