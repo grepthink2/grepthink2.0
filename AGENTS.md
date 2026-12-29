@@ -311,7 +311,8 @@ Routers are registered in `app/main.py` under these prefixes: `/api` (auth: `log
 `/api/projects/{id}/scrum` (scrum board), `/api/projects/{project_id}/meetings` (a team's one-off
 meetings), `/api/projects/{project_id}/tsrs` (one team's TSRs, for staff; `app/assignments`), `/api/search` (`index`), `/api/schedule` (a caller's items in one class for a range), `/api/classes/{class_id}/office-hours` and `/api/office-hours/{id}` (office hours and their cancelled dates), `/api/calendar/feed` (the caller's calendar subscription link: show, create or reset, turn off), `/api/projects/{project_id}/documents`,
 `/api/documents` and `/api/classes/{class_id}/documents` (a team's project documents), `/api/classes/{class_id}/forms`,
-`/api/classes/{class_id}/form-starts` and `/api/forms/{form_id}` (an instructor's forms), `/api/projects/{project_id}/chat`
+`/api/classes/{class_id}/form-starts` and `/api/forms/{form_id}` (an instructor's forms), `/api/projects/{project_id}/review-form`,
+`/api/projects/{project_id}/evidence` and `/api/classes/{class_id}/review-guide` (the review form in use), `/api/projects/{project_id}/chat`
 and `/api/chat/connections` (a team's chat channels), `/api/mcp` (the MCP connector's consent
 page answers and the caller's connected apps, Settings → Connected apps), plus attendance routes
 under `/api`. Outside the signed-in surface: `GET /api/calendar/{token}.ics`, the public calendar feed, whose signed token is its only credential (`app/calendar_feed`). Outside `/api`:

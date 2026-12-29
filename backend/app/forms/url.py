@@ -3,7 +3,7 @@
 
 from fastapi import APIRouter
 
-from app.forms import views
+from app.forms import review_views, views
 
 router = APIRouter(prefix="/api", tags=["forms"])
 
@@ -19,5 +19,9 @@ router.post("/forms/{form_id}/discard")(views.discard_changes)
 router.delete("/forms/{form_id}", status_code=204)(views.delete_form)
 
 # the review form in use
+router.get("/projects/{project_id}/review-form")(review_views.get_review_form)
+router.put("/projects/{project_id}/review-form/answers")(review_views.save_review_answers)
+router.get("/projects/{project_id}/evidence")(review_views.get_evidence)
+router.get("/classes/{class_id}/review-guide")(review_views.get_review_guide)
 
 # custom assignments
