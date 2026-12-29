@@ -17,7 +17,7 @@ class CreateAssignmentRequest(BaseModel):
     open_date: datetime.date
     close_date: datetime.date
     status: Literal["draft", "publish"] = "draft"
-    assignment_type: Literal["tsr", "interest_form", "feedback"] | None = None
+    assignment_type: Literal["tsr", "interest_form", "feedback", "custom"] | None = None
 
 
 class UpdateAssignmentRequest(BaseModel):
@@ -33,7 +33,7 @@ class UpdateAssignmentRequest(BaseModel):
     open_date: datetime.date | None = None
     close_date: datetime.date | None = None
     status: Literal["draft", "publish"] | None = None
-    assignment_type: Literal["tsr", "interest_form", "feedback"] | None = None
+    assignment_type: Literal["tsr", "interest_form", "feedback", "custom"] | None = None
     accept_until: datetime.datetime | None = None
     clear_accept_until: bool = False
 

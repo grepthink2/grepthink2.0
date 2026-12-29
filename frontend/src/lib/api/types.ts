@@ -673,6 +673,9 @@ export interface UpdateAssignmentTsrPayload {
   scrum_master_notes?: string;
 }
 
+/** `custom` is an assignment whose questions are a form; it never becomes another type, nor another type it. */
+export type ApiAssignmentType = 'tsr' | 'interest_form' | 'feedback' | 'custom';
+
 export interface ApiAssignment {
   id: string;
   /** Backend uses capital T for this column */
@@ -681,7 +684,7 @@ export interface ApiAssignment {
   close_date: string;
   status: 'draft' | 'publish';
   class_id: string;
-  assignment_type?: string;
+  assignment_type?: ApiAssignmentType;
   created_at?: string;
   /** Instructor list: any TSR row exists for this assignment */
   has_tsr_responses?: boolean;
@@ -695,6 +698,15 @@ export interface ApiAssignment {
   students_submitted?: number;
   feedback_submitted?: number;
   feedback_total?: number;
+  /** Custom assignments only, for every reader; null while there is no form (the instructor's list). */
+  form_filled_in_by?: 'each_student' | 'team' | null;
+  /** Instructor list, custom assignments only: how its form stands. It can be published once the form is. */
+  form_status?: 'none' | 'draft' | 'published';
+  /** Published, and its draft differs from what is published. */
+  form_has_changes?: boolean;
+  /** Of `form_total`: students, or teams with a student on them when the form is filled in one per team. */
+  form_submitted?: number;
+  form_total?: number;
   /**
    * The deadline instant: the first moment after close_date in the school's time zone. Null for an
    * assignment stored without one, which the database allows, and missing from a feedback overview's
@@ -721,7 +733,7 @@ export interface ApiAssignmentTeam {
 export interface ApiAssignmentDetail {
   id: string;
   Title: string;
-  assignment_type?: string | null;
+  assignment_type?: ApiAssignmentType | null;
   status: 'draft' | 'publish';
   class_id: string;
   open_date: string;
@@ -729,6 +741,8 @@ export interface ApiAssignmentDetail {
   due_at?: string | null;
   accept_until?: string | null;
   teams: ApiAssignmentTeam[];
+  /** A custom assignment only; null while it has no form, which only the instructor sees. */
+  form_filled_in_by?: 'each_student' | 'team' | null;
 }
 
 /** The caller's own submissions across a class's assignments (GET /api/assignments/my-submissions). */
@@ -737,10 +751,12 @@ export interface ApiMySubmissions {
   tsrs: { assignment_id: string; project_id: string | null }[];
   /** Feedback assignments the caller has answered. */
   feedback_assignment_ids: string[];
+  /** One entry per place of a custom assignment the caller, or their team, submitted; no team is null. */
+  custom: { assignment_id: string; project_id: string | null }[];
 }
 
 /** Fallback when the submissions read fails: treat everything as not yet submitted. */
-export const emptyMySubmissions = (): ApiMySubmissions => ({ tsrs: [], feedback_assignment_ids: [] });
+export const emptyMySubmissions = (): ApiMySubmissions => ({ tsrs: [], feedback_assignment_ids: [], custom: [] });
 
 /** Roster alerts for one class the caller created (GET /api/classes/attention-summary). */
 export interface ApiClassAttention {
@@ -764,8 +780,9 @@ export interface CreateAssignmentPayload {
   title: string;
   open_date: string;
   close_date: string;
+  /** A custom assignment is created as a draft. */
   status?: 'draft' | 'publish';
-  assignment_type?: string;
+  assignment_type?: ApiAssignmentType;
 }
 
 export interface UpdateAssignmentPayload {
@@ -773,7 +790,7 @@ export interface UpdateAssignmentPayload {
   open_date?: string;
   close_date?: string;
   status?: 'draft' | 'publish';
-  assignment_type?: string;
+  assignment_type?: ApiAssignmentType;
   /** An ISO instant with its offset (e.g. `date.toISOString()`): the backend reads a value without one as UTC. */
   accept_until?: string;
   clear_accept_until?: boolean;

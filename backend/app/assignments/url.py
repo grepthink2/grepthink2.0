@@ -10,12 +10,12 @@ router = APIRouter(prefix="/api/assignments", tags=["assignments"])
 #: One team's TSRs, under its project. No path here equals one the projects router registers.
 team_router = APIRouter(prefix="/api/projects", tags=["assignments"])
 
-router.post("")(views.create_assignment)
+router.post("", status_code=201)(views.create_assignment)
 # Static paths before the /{assignment_id} routes.
 router.get("/my-submissions")(views.get_my_submissions)
 router.get("/{assignment_id}")(views.get_assignment)
 router.patch("/{assignment_id}")(views.update_assignment)
-router.delete("/{assignment_id}")(views.delete_assignment)
+router.delete("/{assignment_id}", status_code=204)(views.delete_assignment)
 # The late window alone: the class instructor, or a TA with the class's late-window permission.
 router.put("/{assignment_id}/late-window")(views.set_late_window)
 router.get("/{assignment_id}/tsr-overview")(views.get_tsr_overview)

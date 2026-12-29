@@ -13,6 +13,7 @@ Supported:
         .not_.eq/.in_/.is_(col, v)
         .or_("a.eq.1,b.in.(x,y),and(c.eq.2,d.is.null)")
         .order(col, desc=False).limit(n).range(a, b)
+        .order(col, foreign_table="embed").limit(n, foreign_table="embed")   # per parent row
         .single() / .maybe_single()
         .execute()
     table(t).insert(dict | list).execute()
@@ -257,6 +258,8 @@ class _Query:
         self._filters: list[Any] = []
         self._order: list[tuple[str, bool]] = []
         self._limit: int | None = None
+        self._embed_order: dict[str, list[tuple[str, bool]]] = {}
+        self._embed_limit: dict[str, int] = {}
         self._range: tuple[int, int] | None = None
         self._single: str | None = None  # None | "single" | "maybe"
         self._shaped = False  # a select chained on a write
@@ -340,12 +343,18 @@ class _Query:
         self._filters.append(("or", _parse_or(expr)))
         return self
 
-    def order(self, col: str, desc: bool = False, **_k):
-        self._order.append((col, desc))
+    def order(self, col: str, desc: bool = False, foreign_table: str | None = None, **_k):
+        if foreign_table is not None:
+            self._embed_order.setdefault(foreign_table, []).append((col, desc))
+        else:
+            self._order.append((col, desc))
         return self
 
-    def limit(self, n: int):
-        self._limit = n
+    def limit(self, n: int, *, foreign_table: str | None = None):
+        if foreign_table is not None:
+            self._embed_limit[foreign_table] = n
+        else:
+            self._limit = n
         return self
 
     def range(self, start: int, end: int):
@@ -385,8 +394,8 @@ class _Query:
                     return False
         return True
 
-    def _sorted(self, rows: list[dict]) -> list[dict]:
-        for col, desc in reversed(self._order):
+    def _sorted(self, rows: list[dict], order: list[tuple[str, bool]] | None = None) -> list[dict]:
+        for col, desc in reversed(self._order if order is None else order):
             values = [r.get(col) for r in rows]
             numeric = all(isinstance(v, int | float) for v in values if v is not None)
 
@@ -424,12 +433,15 @@ class _Query:
         out = dict(row) if columns is None else {key: row.get(src) for key, src in columns}
         for alias, target, hint, inner in embeds:
             local_col, remote_col, many = self._relation(table, target, hint)
-            matches = [
-                self._embed(target, r, inner, store)
+            related = [
+                r
                 for r in store.get(target, [])
                 if _compare(r.get(remote_col), "eq", row.get(local_col))
                 and row.get(local_col) is not None
             ]
+            related = self._sorted(related, self._embed_order.get(alias, []))
+            related = related[: self._embed_limit.get(alias)]
+            matches = [self._embed(target, r, inner, store) for r in related]
             out[alias] = matches if many else (matches[0] if matches else None)
         return out
 

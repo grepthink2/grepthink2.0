@@ -34,14 +34,14 @@ export const assignmentsApi = {
     return apiRequest<ApiAssignmentDetail>(`/api/assignments/${assignmentId}`);
   },
 
-  /** Student: own TSR + feedback submissions for every assignment in a class, in one request. */
+  /** Student: own TSR, feedback and custom form submissions for every assignment in a class, in one request. */
   getMySubmissions: async (classId: string) => {
     return apiRequest<ApiMySubmissions>(`/api/assignments/my-submissions?class_id=${classId}`);
   },
 
-  /** Create an assignment (instructor only — POST /api/assignments) */
+  /** Create an assignment (instructor only — POST /api/assignments); answers the created assignment. */
   createAssignment: async (data: CreateAssignmentPayload) => {
-    return apiRequest<{ message: string; assignment: ApiAssignment }>('/api/assignments', {
+    return apiRequest<ApiAssignment>('/api/assignments', {
       method: 'POST',
       body: JSON.stringify(data),
     });
@@ -67,11 +67,9 @@ export const assignmentsApi = {
     });
   },
 
-  /** Delete an assignment (instructor only — DELETE /api/assignments/:id) */
+  /** Delete an assignment, and a custom one's form and answers (instructor only — DELETE /api/assignments/:id, 204) */
   deleteAssignment: async (assignmentId: string) => {
-    return apiRequest<{ message: string }>(`/api/assignments/${assignmentId}`, {
-      method: 'DELETE',
-    });
+    return apiRequest<void>(`/api/assignments/${assignmentId}`, { method: 'DELETE' });
   },
 
   /** Student's TSR submissions for an assignment (GET /api/assignments/:id/tsrs) */

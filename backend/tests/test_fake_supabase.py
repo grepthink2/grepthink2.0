@@ -289,6 +289,21 @@ def test_embedded_select_alias_and_fk_hint():
     assert rows[0]["inviter"] == {"email": "b@x"}
 
 
+def test_an_embeds_order_and_limit_count_per_parent_row():
+    rows = (
+        _db()
+        .table("projects")
+        .select("id, project_members(user_id)")
+        .order("user_id", desc=True, foreign_table="project_members")
+        .limit(1, foreign_table="project_members")
+        .execute()
+        .data
+    )
+    found = {row["id"]: [m["user_id"] for m in row["project_members"]] for row in rows}
+    assert found["p1"] == ["u2"]
+    assert found["p2"] == []
+
+
 def test_unregistered_embed_raises_instead_of_returning_flat_rows():
     db = _db()
     with pytest.raises(KeyError):
