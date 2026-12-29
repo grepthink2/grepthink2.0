@@ -45,7 +45,7 @@ export function blankBlock(kind: BlockKind, like: QuestionBlock | undefined, use
   if (kind === 'section') return { id, kind, title: '', intro_md: '' };
   if (kind === 'text') return { id, kind, body_md: '' };
   if (kind === 'evidence') return { id, kind, source: 'sprint_report' };
-  const b: QuestionBlock = { id, kind, question: '', guidelines_md: '', required: false, asked: like?.asked ?? 'once' };
+  const b = { id, kind, question: '', guidelines_md: '', required: false, asked: like?.asked ?? 'once' } as QuestionBlock;
   if (use === 'final_review') {
     b.team_note_md = '';
     b.answered_by = like?.answered_by?.length ? [...like.answered_by] : ['review_ta'];
@@ -152,7 +152,7 @@ export function whereabouts(blocks: Block[], id: string): string {
 }
 
 /** A Number's value as it is read: one decimal place where the step has one, "…" where a draft has none yet. */
-export const formatNumber = (n: number | undefined, step: number | undefined): string =>
+export const formatNumber = (n: number | null | undefined, step: number | undefined): string =>
   n === undefined || n === null || Number.isNaN(Number(n)) ? '…' : step === 0.1 ? Number(n).toFixed(1) : String(n);
 
 /** "1.0 to 5.0", "0 to 40 h". */

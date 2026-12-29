@@ -124,6 +124,13 @@ export function buildBreadcrumbs(
     if (pathname === '/app/create-project') {
       return [classSegment, { label: 'Projects', path: '/app/projects' }, { label: 'Create Project' }];
     }
+    // The form builder
+    if (pathname === '/app/forms/review') {
+      return [classSegment, { label: 'Final Reviews', path: '/app/ta-review/final-reviews' }, { label: 'Review form' }];
+    }
+    if (pathname.startsWith('/app/forms/assignment/')) {
+      return [classSegment, { label: 'Modules', path: '/app/modules' }, { label: state?.assignmentName ?? 'Assignment' }, { label: 'Form' }];
+    }
     // Project subroutes
     if (pathname === '/app/assign-projects') {
       return [classSegment, { label: 'Projects', path: '/app/projects' }, { label: 'Assign Projects' }];

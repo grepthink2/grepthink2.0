@@ -216,9 +216,9 @@ describe('FormPaper', () => {
   it('draws a draft block with no options and with another kind’s leftovers', () => {
     const bare = { id: 'x', question: '', guidelines_md: '', required: false, asked: 'once' } as const;
     const blocks: Block[] = [
-      { ...bare, id: '1', kind: 'choice' }, { ...bare, id: '2', kind: 'choice', multiple: true, options: [] },
-      { ...bare, id: '3', kind: 'choice', options: [{ id: 'o', label: '' }], min: 5, max: 1 },
-      { ...bare, id: '4', kind: 'number', options: [], placeholder: 'left over' },
+      { ...bare, id: '1', kind: 'choice', multiple: false, options: [] }, { ...bare, id: '2', kind: 'choice', multiple: true, options: [] },
+      { ...bare, id: '3', kind: 'choice', multiple: false, options: [{ id: 'o', label: '' }], min: 5, max: 1 },
+      { ...bare, id: '4', kind: 'number', min: null, max: null, step: 1, unit: '', options: [], placeholder: 'left over' },
       { ...bare, id: '5', kind: 'long_answer', min: 1, max: 5, answered_by: [] },
       { ...bare, id: '6', kind: 'choice', multiple: true, options: [{ id: 'o', label: '' }] },
     ];

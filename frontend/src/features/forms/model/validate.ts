@@ -41,7 +41,8 @@ export function errorsOf(b: Block): Partial<Record<ErrorField, string>> {
   } else if (isQuestion(b)) {
     if (!b.question.trim()) errors.question = messages.question_empty;
     else if (b.question.length > LIMITS.question) errors.question = messages.question_long;
-    if (b.kind === 'number' && !(Number(b.min) < Number(b.max))) errors.range = messages.range;
+    // An emptied side is null, which Number() would read as 0.
+    if (b.kind === 'number' && (b.min === null || b.max === null || !(Number(b.min) < Number(b.max)))) errors.range = messages.range;
     if (b.kind === 'choice') {
       const wrong = optionErrors(b.options ?? []);
       if (wrong) errors.options = wrong.message;
