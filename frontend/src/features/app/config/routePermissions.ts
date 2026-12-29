@@ -31,6 +31,7 @@ const DETAIL_PAGES: readonly { prefix: string; list: string }[] = [
   { prefix: '/app/assignments/', list: '/app/assignments' },
   { prefix: '/app/modules/tsr/', list: '/app/modules' },
   { prefix: '/app/modules/feedback/', list: '/app/modules' },
+  { prefix: '/app/modules/custom/', list: '/app/modules' },
   { prefix: '/app/forms/assignment/', list: '/app/modules' },
   { prefix: '/app/ta-review/', list: '/app/ta-review' },
 ];

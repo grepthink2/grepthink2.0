@@ -46,6 +46,8 @@ const ScrumBoardPage = lazy(() => import('@features/scrum/pages/ScrumBoardPage')
 const DocumentPage = lazy(() => import('@features/documents/pages/DocumentPage'));
 const DocumentRedirect = lazy(() => import('@features/documents/pages/DocumentRedirect'));
 const FormBuilderPage = lazy(() => import('@features/forms/pages/FormBuilderPage'));
+// Who submitted a custom assignment, and what.
+const CustomResponsesPage = lazy(() => import('@features/forms/pages/CustomResponsesPage'));
 const ReviewGuidePage = lazy(() => import('@features/forms/pages/ReviewGuidePage'));
 const AnalyticsPage = lazy(() => import('@features/analytics/pages/AnalyticsPage'));
 const PersonPage = lazy(() => import('@features/people/pages/PersonPage'));
@@ -150,6 +152,7 @@ function App() {
               <Route path="modules" element={<Modules />} />
               <Route path="modules/tsr/:assignmentId" element={<Modules />} />
               <Route path="modules/feedback/:assignmentId" element={<FeedbackViewPage />} />
+              <Route path="modules/custom/:assignmentId" element={<CustomResponsesPage />} />
               <Route path="forms/review" element={<FormBuilderPage />} />
               <Route path="forms/assignment/:assignmentId" element={<FormBuilderPage />} />
               <Route path="review-guide" element={<ReviewGuidePage />} />
