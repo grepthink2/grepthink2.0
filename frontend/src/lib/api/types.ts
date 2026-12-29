@@ -2199,12 +2199,6 @@ export interface ApiFormPerson {
   name: string;
 }
 
-/** An answer whose question has changed since, or that is about someone who left the team: read only. */
-export interface ApiFormEarlierAnswer extends ApiFormAnswer {
-  /** The question as it was asked. */
-  block: ApiFormBlock;
-}
-
 /**
  * Where one submission of a custom assignment goes: one of the student's teams, or no team for a student
  * on none (`people` is then empty, and nothing asked for each member is asked).
@@ -2220,8 +2214,8 @@ export interface ApiFormPlace {
   /** The last to submit it. */
   submitted_by: ApiFormPerson | null;
   answers: ApiFormAnswer[];
-  /** `subject_name` names who the answer is about, who may have left the team. */
-  earlier: (ApiFormEarlierAnswer & { subject_name: string | null })[];
+  /** Read only. Those about someone who left the team are here too, and `subject_name` names them. */
+  earlier: (ApiEarlierAnswer & { subject_name: string | null })[];
 }
 
 /** A published form as whoever fills it in reads it. */
@@ -2272,7 +2266,7 @@ export interface ApiFormSubmissionRow {
   late: boolean;
   version: number;
   answers: ApiFormAnswer[];
-  earlier: ApiFormEarlierAnswer[];
+  earlier: ApiEarlierAnswer[];
 }
 
 /** GET /api/assignments/:id/form/submissions (the class instructor). */

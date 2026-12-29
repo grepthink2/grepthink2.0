@@ -144,19 +144,22 @@ def _teams_of(client, user_id, class_id) -> list[dict]:
         .eq("user_id", str(user_id))
         .execute()
     ).data or []
-    teams = [
-        {
-            "id": str(row["projects"]["id"]),
-            "name": row["projects"]["name"] or "",
+    # By id, both: nothing in the database stops a person from being on a team twice.
+    teams = {
+        str(team["id"]): {
+            "id": str(team["id"]),
+            "name": team["name"] or "",
             "members": _by_name(
-                {"user_id": str(m["user_id"]), "name": _classmate(m["profile"])}
-                for m in row["projects"]["project_members"]
+                {"user_id": user, "name": _classmate(profile)}
+                for user, profile in {
+                    str(m["user_id"]): m["profile"] for m in team["project_members"]
+                }.items()
             ),
         }
-        for row in rows
-        if row["projects"] and str(row["projects"]["class_id"]) == str(class_id)
-    ]
-    return sorted(teams, key=lambda team: (team["name"].lower(), team["id"]))
+        for team in (row["projects"] for row in rows)
+        if team and str(team["class_id"]) == str(class_id)
+    }
+    return sorted(teams.values(), key=lambda team: (team["name"].lower(), team["id"]))
 
 
 def _classmate(profile: dict | None) -> str:
@@ -508,9 +511,9 @@ def _not_submitted(form: dict, people: dict, submissions: list[dict]) -> list[di
     done = {(row["project_id"], row["respondent_id"]) for row in submissions}
     teams_of: dict[str, list[dict]] = {student: [] for student in people["students"]}
     for team in people["teams"]:
-        for member in team["project_members"]:
-            if str(member["user_id"]) in teams_of:
-                teams_of[str(member["user_id"])].append(team)
+        for user in {str(member["user_id"]) for member in team["project_members"]}:
+            if user in teams_of:
+                teams_of[user].append(team)
     missing = [
         {
             **_person(student, people["students"][student]),

@@ -97,11 +97,13 @@ rules live in `app/assignments/controller.py`; reading, submitting and the instr
   submissions.
 - **A submit is the whole place.** A current answer the body leaves out is deleted. Answers from an earlier version,
   and answers about someone no longer among the place's people, are `earlier`: kept, read-only, until the same
-  question is answered again. Everything is checked before the first write; answers are written before the submission,
-  so a submit that stopped half-way is repaired by sending it again.
+  question is answered again about the same person (the same derived id). Everything is checked before the
+  first write; answers are written before the submission, so a submit that stopped half-way is repaired by sending
+  it again.
 - **What a student reads** is built from `READER_FIELDS`. A new block field reaches nobody until it is added there.
   Classmates are named by `profile_name`, never by email; the instructor's read falls back on the email.
 - **Counts** (`custom_form_counts`) are of the class's `student` enrollments, or its teams with a student on them, as
-  they are now. A student with two teams counts once there, and is in `not_submitted` once per team.
+  they are now. A student with two teams counts once there, and is in `not_submitted` once per team. One
+  who submitted and then changed team still counts as submitted, and their new place is in `not_submitted`.
 - **No reminder email.** `custom` stays out of `REMINDED_TYPES` (`app/outbox/reminders.py`): the last branch there
   means "interest form", and would tell a student to rank projects.

@@ -302,6 +302,18 @@ def test_a_student_who_left_a_team_no_longer_has_its_place(db):
     refused(submit, 403, "You are not on that team")
 
 
+def test_someone_on_a_team_twice_is_one_person_with_one_place(db):
+    for user in (S1, S2):
+        db.rows("project_members").append({"id": f"x-{user}", "project_id": ALPHA, "user_id": user})
+
+    assert [(p["project_name"], p["people"]) for p in read()["places"]] == [
+        ("Alpha", [SARA]),
+        ("Beta", [SID]),
+    ]
+    missing = submissions.list_submissions(INSTR, CUSTOM)["not_submitted"]
+    assert [r["project_name"] for r in missing if r["user_id"] == S1] == ["Alpha", "Beta"]
+
+
 def test_reading_stays_within_its_budget(db):
     submit()
     db.reset_counter()
@@ -517,6 +529,32 @@ def test_an_event_with_ids_only(db, caplog):
     assert "Shipped it" not in caplog.text and "Sara" not in caplog.text
 
 
+def test_a_malformed_submission_repeats_nothing_and_logs_nothing(db, client, caplog):
+    # Python's json reads NaN and half a surrogate pair, and cannot write either back into a response.
+    answer = '{"value": "my secret ' + chr(92) + 'ud800"}'
+    for body in (
+        f'{{"project_id": "{ALPHA}", "version": 1, "answers": [{answer}]}}',
+        '{"version": NaN, "answers": []}',
+    ):
+        res = client.put(
+            f"/api/assignments/{CUSTOM}/form/submission", content=body, headers=header_for(sub=S1)
+        )
+        assert res.status_code == 422, res.text
+        assert all("input" not in error for error in res.json()["detail"])
+    assert "my secret" not in caplog.text
+
+
+def test_submitting_is_limited_per_person(db, client):
+    url = f"/api/assignments/{CUSTOM}/form/submission"
+    mine = {"project_id": ALPHA, "version": 1, "answers": said()}
+
+    spent = [client.put(url, json=mine, headers=header_for(sub=S1)).status_code for _ in range(31)]
+
+    assert spent == [200] * 30 + [429]
+    theirs = mine | {"answers": said(mates=[S1])}
+    assert client.put(url, json=theirs, headers=header_for(sub=S2)).status_code == 200
+
+
 def test_submit_is_three_writes_at_most(db):
     submit(answers=said(mood=4))
     db.reset_counter()
@@ -576,6 +614,14 @@ def test_who_has_not_submitted_counts_students_only(db):
     }
     in_list = get_assignments_for_class(INSTR, CLASS)[0]
     assert (in_list["form_submitted"], in_list["form_total"]) == (1, 5)
+
+
+def test_a_student_who_joined_a_team_after_submitting_counts_and_has_a_place_left(db):
+    submit(S4, None, said(mates=()))
+    db.rows("project_members").append({"id": "m", "project_id": GAMMA, "user_id": S4})
+    out = listing()
+    assert (out["submitted_count"], len(out["submissions"])) == (1, 1)
+    assert [r["project_name"] for r in out["not_submitted"] if r["user_id"] == S4] == ["Gamma"]
 
 
 def test_a_student_on_two_teams_is_missing_once_per_team(db):
