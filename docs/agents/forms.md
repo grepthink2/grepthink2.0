@@ -71,7 +71,32 @@ The thread that builds the editor fills this in.
 
 ## The review form in use
 
-The thread that puts the review form on the team's review page fills this in.
+| File (`backend/app/forms/`) | Holds |
+| --- | --- |
+| `review.py` | a team's published form with its answers, and saving them |
+| `evidence.py` | what GrepThink holds about a team: one reader per source |
+| `guide.py` | "How you'll be reviewed", what students read |
+| `review_views.py`, `review_models.py` | their views and request models |
+
+- **Who may.** The class instructor and any class TA read a team's form, every role's answers, and the evidence.
+  The instructor answers as any role, the Meeting TA as `meeting_ta`, the Review TA as `review_ta`, another class TA
+  as none. The guide is for the instructor and anyone enrolled.
+- **The role names change at the edge.** `tas.controller.review_context` says who the caller is, on every request, as
+  `home`, `review`, `instructor` or `ta`; `review.ROLE_OF` maps that to `viewer_role`. Never store `home` or
+  `review` in an answer.
+- **Current against earlier.** `answers` holds what still belongs to the published form. `earlier` holds the answers
+  whose question has changed since (`answers.split_earlier`) and those about someone who left the team, each with
+  the block as it was asked; `people` names everyone an answer is about. Reading rewrites nothing.
+- **A save sends only what changed**, because three people fill in one review at once. It names the version on
+  screen (409 `FORM_VERSION_CHANGED`), and every answer is checked before the first write: one refused, nothing
+  saved. `required` is not enforced.
+- **Evidence must never** write (so not `scrum.controller.get_board`, which saves a snapshot and records a view),
+  select a repository's `access_token`, or widen who reads attendance: it is the instructor's and the Meeting TA's,
+  and anyone else gets `{"state": "withheld"}` without its being read. The burnup follows the board: its sprint
+  (`select_sprint`) and its unit (`default_unit`, which knows `projects.progress_unit`).
+- **The guide is built from the published version only**, field by field: a section's title, a question and its note.
+  Never add a block to it whole: guidelines, `answered_by` and placeholders are not for students. The switch
+  (`team_page_on`) and the title are the form's own and act at once.
 
 ## Custom assignments
 

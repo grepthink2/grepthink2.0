@@ -1868,6 +1868,7 @@ board_place = _board_place
 school_today = _today
 school_day = _school_day
 sprint_days = _sprint_days
+select_sprint = _select_sprint
 with_status = _with_status
 as_date = _as_date
 check_class_dates = _check_class_dates

@@ -2173,3 +2173,94 @@ export interface ApiFormAnswer {
 
 /** An answer to a question that has changed since, with the block as it was asked. */
 export type ApiEarlierAnswer = ApiFormAnswer & { block: ApiFormBlock };
+
+// the review form in use
+
+/** A team's review form with every role's answers: GET /api/projects/:projectId/review-form. */
+export interface ApiReviewForm {
+  /** As it is published; null while the class has none in use. */
+  form: { id: string; title: string; version: number; blocks: ApiFormBlock[] } | null;
+  /** `ta`: a TA of the class with no part in this team, who reads and answers nothing. */
+  viewer_role: ApiFormRole | 'ta';
+  /** The team's members, then anyone else an answer is about. */
+  people: { user_id: string; name: string; on_team: boolean }[];
+  answers: ApiFormAnswer[];
+  /** Given under a version whose question has changed since, or about someone who left the team. */
+  earlier: ApiEarlierAnswer[];
+}
+
+/** PUT /api/projects/:projectId/review-form/answers: only what changed, at most 200. */
+export interface SaveReviewAnswersInput {
+  /** The version of the form on screen. */
+  version: number;
+  answers: {
+    block_id: string;
+    role: ApiFormRole;
+    /** Null on a question asked once, a member of the team on one asked for each. */
+    subject_id: string | null;
+    /** Null clears the answer. */
+    value: ApiFormAnswer['value'];
+  }[];
+}
+
+export interface ApiDocumentEvidence {
+  state: 'none' | 'draft' | 'final';
+  updated_at: string | null;
+  finalized_at: string | null;
+  document_id: string | null;
+}
+
+/** The newest sprint that has a report; `made` of the project's `sprints` have one. */
+export interface ApiSprintReportEvidence extends ApiDocumentEvidence {
+  sprint_name: string | null;
+  made: number;
+  sprints: number;
+}
+
+/** The report's scenarios. Null while none has been run; one that has not been run has not passed. */
+export interface ApiTestReportEvidence extends ApiDocumentEvidence {
+  tests_passed: number | null;
+  tests_total: number | null;
+}
+
+/** The sprint the board opens on, in the unit it opens in. `none` before the first one starts. */
+export interface ApiBurnupEvidence {
+  state: 'none' | 'data';
+  sprint: { name: string; starts_at: string; ends_at: string } | null;
+  unit: 'points' | 'hours';
+  done: number;
+  total: number;
+  /** The days that were saved, oldest first: there can be gaps. */
+  days: { day: string; scope: number; completed: number }[];
+}
+
+/** Weekly TA meetings. Withheld from everyone but the instructor and the team's Meeting TA. */
+export type ApiAttendanceEvidence =
+  | { state: 'withheld' }
+  | {
+      state: 'none' | 'data';
+      meetings: number;
+      by_member: { user_id: string; present: number; late: number; absent: number }[];
+    };
+
+export interface ApiRepositoriesEvidence {
+  state: 'none' | 'data';
+  repos: { repo_url: string; provider: 'github' | 'gitlab' }[];
+}
+
+/** GET /api/projects/:projectId/evidence: the sources that were asked for. */
+export interface ApiEvidenceMap {
+  sprint_report?: ApiSprintReportEvidence;
+  release_summary?: ApiDocumentEvidence;
+  test_report?: ApiTestReportEvidence;
+  burnup?: ApiBurnupEvidence;
+  attendance?: ApiAttendanceEvidence;
+  repositories?: ApiRepositoriesEvidence;
+}
+
+/** "How you'll be reviewed": the published questions that have a note for the team, under their sections. */
+export interface ApiReviewGuide {
+  title: string;
+  /** A null title: questions before the form's first section. */
+  sections: { title: string | null; items: { question: string; note_md: string }[] }[];
+}

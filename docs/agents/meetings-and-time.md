@@ -57,6 +57,8 @@ Read this before changing attendance, TA assignment, team meetings, final review
   it open at once, and the API takes a student's whole row and the whole worksheet. `FinalReviewDetail`
   reads the review again before each save and changes only what this person changed. Save through
   those functions, never straight from what the page loaded.
+  Answers to a class's review form are saved one by one instead (`PUT /api/projects/{id}/review-form/answers`,
+  `docs/agents/forms.md`): send only the ones this person changed.
 - **Deadlines are instants.** `assignments.due_at` (first moment after `close_date` in the school's
   zone, derived by the backend) is the deadline; `accept_until` is a late window. A TA the instructor
   has granted `can_extend_deadlines` may set it too, on TSR assignments, through
