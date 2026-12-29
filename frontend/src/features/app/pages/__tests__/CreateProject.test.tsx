@@ -1,13 +1,23 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const createProject = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/api', () => ({ api: { getProjects: vi.fn(), getClassProjects: vi.fn(), createProject } }));
+const { createProject, updateProject, upload } = vi.hoisted(() => ({
+  createProject: vi.fn(), updateProject: vi.fn(), upload: vi.fn(),
+}));
+vi.mock('@/lib/api', () => ({ api: { getProjects: vi.fn(), getClassProjects: vi.fn(), createProject, updateProject } }));
+vi.mock('@/lib/supabaseClient', () => ({
+  supabase: {
+    storage: { from: () => ({ upload, getPublicUrl: (path: string) => ({ data: { publicUrl: `https://files.test/${path}` } }) }) },
+  },
+}));
+vi.mock('@/lib/institutions', () => ({ useSchoolTimezone: () => undefined }));
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 // The class's instructor: no team membership to check first.
 vi.mock('@/lib/classContext', () => ({
-  useClass: () => ({ selectedClass: { id: 'c1', name: 'CSE 115A' } }),
+  useClass: () => ({ selectedClass: { id: 'c1', name: 'CSE 115A' }, classes: [] }),
+  useClassRole: () => 'instructor',
   useSelectedClassRole: () => 'instructor',
 }));
 
@@ -50,6 +60,77 @@ describe('CreateProject — creating the project', () => {
     expect(createProject).toHaveBeenCalledWith(
       expect.objectContaining({ class_id: 'c1', name: 'Trailhead', team_size: 4 }),
     );
+  });
+});
+
+describe('CreateProject — the logo', () => {
+  const LOGO = new File(['x'], 'logo.png', { type: 'image/png' });
+  const picker = () => screen.getByLabelText('Project logo');
+  const shown = () => document.querySelector('img.gt-avatar');
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    createProject.mockResolvedValue({ id: 'p1', name: 'Trailhead' });
+    updateProject.mockResolvedValue({});
+    upload.mockResolvedValue({ error: null });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:logo');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+  });
+
+  const createWithLogo = async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/app/create-project']}>
+        <Routes>
+          <Route path="/app/create-project" element={<CreateProject />} />
+          <Route path="/app/projects/:projectId" element={<OpenedProject />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await user.type(screen.getByPlaceholderText('Your Project Title Here'), 'Trailhead');
+    await user.type(screen.getByPlaceholderText('How Many People?'), '4');
+    fireEvent.change(picker(), { target: { files: [LOGO] } });
+    await user.click(screen.getByRole('button', { name: 'Create Project' }));
+  };
+
+  it('shows the picked picture in the form and in the preview, until it is removed', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    fireEvent.change(picker(), { target: { files: [LOGO] } });
+    expect(shown()).toHaveAttribute('src', 'blob:logo');
+
+    const toggle = screen.getByRole('button', { name: 'Toggle preview' });
+    await user.click(toggle);
+    expect(document.querySelector('.project-view img.gt-avatar')).toHaveAttribute('src', 'blob:logo');
+    await user.click(toggle);
+
+    await user.click(screen.getByRole('button', { name: 'Remove logo' }));
+    expect(shown()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Upload logo' })).toHaveFocus();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:logo');
+  });
+
+  it('refuses a file that is not an image', () => {
+    renderPage();
+    fireEvent.change(picker(), { target: { files: [new File(['x'], 'notes.pdf', { type: 'application/pdf' })] } });
+    expect(screen.getByRole('button', { name: 'Upload logo' })).toHaveAccessibleDescription('Please upload an image file');
+    expect(shown()).toBeNull();
+  });
+
+  it('saves the logo on the project it created, then opens it', async () => {
+    await createWithLogo();
+    expect(await screen.findByText('Opened project p1')).toBeInTheDocument();
+    expect(upload).toHaveBeenCalledWith('p1/logo.png', LOGO, { upsert: true, contentType: 'image/png' });
+    expect(updateProject).toHaveBeenCalledWith('p1', { image_url: 'https://files.test/p1/logo.png' });
+  });
+
+  it('says so when only the logo failed, and does not offer to create the project again', async () => {
+    upload.mockResolvedValue({ error: new Error('too large') });
+    await createWithLogo();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Trailhead was created, but its logo couldn’t be saved.');
+    expect(screen.getByRole('link', { name: 'Go to your project' })).toHaveAttribute('href', '/app/projects/p1');
+    expect(screen.getByRole('button', { name: 'Create Project' })).toBeDisabled();
+    expect(updateProject).not.toHaveBeenCalled();
   });
 });
 

@@ -1,9 +1,11 @@
-import React, { type RefObject } from 'react';
+import React, { type ReactNode, type RefObject } from 'react';
 import { FieldShell } from '@/components/FieldShell/FieldShell';
 import SkillsSection from './SkillsSection';
 import { ROLE_OPTIONS } from './constants';
 
 interface TeamSidePanelProps {
+  /** The column's first section, above the team's. */
+  children?: ReactNode;
   teamSize: string;
   onTeamSizeChange: (value: string) => void;
   teamSizeError: string | null;
@@ -21,6 +23,7 @@ interface TeamSidePanelProps {
 }
 
 const TeamSidePanel: React.FC<TeamSidePanelProps> = ({
+  children,
   teamSize,
   onTeamSizeChange,
   teamSizeError,
@@ -38,6 +41,8 @@ const TeamSidePanel: React.FC<TeamSidePanelProps> = ({
 }) => {
   return (
     <div className="create-project__right-column">
+      {children}
+
       <div className="create-project__section">
         <h3 className="create-project__section-title">Team Size</h3>
         <FieldShell label="Team size" hideLabel error={teamSizeError}>

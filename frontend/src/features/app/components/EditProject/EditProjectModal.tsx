@@ -15,7 +15,7 @@ import {
 } from '../TeamMeetings/TeamMeetingsList';
 import { emailToDisplayName } from '@/features/app/utils/memberUtils';
 import { api } from '@/lib/api';
-import { supabase } from '@/lib/supabaseClient';
+import { uploadProjectLogo } from '@/lib/projectLogo';
 import type { ApiProject, ApiProjectMember } from '@/lib/api';
 import type { MemberOption } from './types';
 import './EditProjectModal.scss';
@@ -227,14 +227,7 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
       let resolvedLogoUrl: string | null = logoUrl;
 
       if (canEditProjectDetails && pendingLogoFile) {
-        const ext = pendingLogoFile.name.split('.').pop() ?? 'jpg';
-        const path = `${projectId}/logo.${ext}`;
-        const { error: uploadError } = await supabase.storage
-          .from('project')
-          .upload(path, pendingLogoFile, { upsert: true, contentType: pendingLogoFile.type });
-        if (uploadError) throw uploadError;
-        const { data: urlData } = supabase.storage.from('project').getPublicUrl(path);
-        resolvedLogoUrl = urlData.publicUrl;
+        resolvedLogoUrl = await uploadProjectLogo(projectId, pendingLogoFile);
       } else if (canEditProjectDetails && logoRemoved) {
         resolvedLogoUrl = null;
       }

@@ -243,6 +243,8 @@ function loadFailureTitle({ project, members, tas }: ProjectLoadFailures = {}): 
 interface ProjectViewProps {
   projectId?: string;
   projectTitle: string;
+  /** The logo the Create Project preview shows, before there is a `project` to hold it. */
+  logoUrl?: string | null;
   teamSize?: string;
   /** The project's class, shown under the title when known. */
   className?: string;
@@ -288,6 +290,7 @@ interface ProjectViewProps {
 const ProjectView: React.FC<ProjectViewProps> = ({
   projectId,
   projectTitle,
+  logoUrl,
   teamSize: teamSizeInput = '',
   className = '',
   descriptionMarkdown,
@@ -460,7 +463,7 @@ const ProjectView: React.FC<ProjectViewProps> = ({
           <div className="project-view__header-left">
             {/* The project's logo, or its initials when it has none (or the image fails to load). */}
             <div className="project-view__identity">
-              <Avatar name={displayTitle} src={project?.image_url || undefined} size="xl" square decorative />
+              <Avatar name={displayTitle} src={project?.image_url || logoUrl || undefined} size="xl" square decorative />
               <div className="project-view__identity-text">
                 <h1 className="project-view__title">{displayTitle}</h1>
                 {className && <p className="project-view__class-name">{className}</p>}
