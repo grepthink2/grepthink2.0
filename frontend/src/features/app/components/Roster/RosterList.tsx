@@ -224,8 +224,8 @@ const RosterList: React.FC<RosterListProps> = ({
   });
   const visibleStudents = isTaList ? sortedStudents : paging.pageRows;
 
-  // A sort, a filter, a page or a reload that failed swaps the rows at once. While another class loads, `students` are
-  // still the last one's.
+  // A sort, a filter, a page or a reload that failed swaps the rows: none of them leaves or joins. While another class
+  // loads, `students` are still the last one's.
   const swapKey = [loading, error, pageResetKey, sort.key, sort.direction, paging.page, paging.pageSize].join('|');
   const { rows, drop, swaps } = useLeavingItems(visibleStudents, rowKey, swapKey);
   const tableRows = useRef<HTMLTableSectionElement>(null);
@@ -235,6 +235,8 @@ const RosterList: React.FC<RosterListProps> = ({
   useStagger(tableRows, ready);
   useStagger(cards, ready, { items: '.roster-list__mobile-card' });
   useReorder(tableRows, { order: rows.map((row) => row.key).join(' '), resetKey: String(swaps) });
+  // A swap to the line above. Of the swaps, only a sort moves the rows.
+  useReorder(tableRows, { order: `${sort.key} ${sort.direction}`, sorted: true });
 
   const [rowMenu, setRowMenu] = useState<RowMenu | null>(null);
   const shownMenu = useHeld(rowMenu);

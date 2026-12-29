@@ -41,6 +41,8 @@
   @include gt-settle(0, 1);
 
   .task-editor-backdrop--closing & { @include gt-settle-leave; }
+  // In its story's place, and back to it: from the right, as StoryModal.scss says.
+  .task-editor-backdrop[data-swap] & { --gt-from-x: 1; --gt-from-y: 0; }
 
   &__close {
     position: absolute;

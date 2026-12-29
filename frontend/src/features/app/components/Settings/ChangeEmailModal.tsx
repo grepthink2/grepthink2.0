@@ -89,6 +89,9 @@ const ChangeEmailModal: React.FC<ChangeEmailModalProps> = ({ isOpen, currentEmai
       width={500}
       className="join-class-modal"
       glideKey={sentTo ? 'sent' : 'form'}
+      turn="next"
+      onBack={onClose}
+      backLabel="Back to Settings"
     >
       {sentTo ? (
         <div className="join-class-modal__content">

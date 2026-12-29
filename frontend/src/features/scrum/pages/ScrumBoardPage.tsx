@@ -322,6 +322,8 @@ export default function ScrumBoardPage() {
   };
   const setTaskParam = (taskId: string | null) => setParams({ task: taskId });
   /** The story modal is URL state too (?story=, a search deep link), like ?task=. */
+  /** The story on show came back from one of its tasks, so it settles from that side. */
+  const [cameBack, setCameBack] = useState(false);
   const setStoryParam = (storyId: string | null) => setParams({ story: storyId });
 
   const setView = (next: BoardView) => {
@@ -364,6 +366,7 @@ export default function ScrumBoardPage() {
     startTransition(() => {
       setParams({ task: null, story: storyId });
       setAddTaskStoryId(null);
+      setCameBack(true);
     });
   };
 
@@ -448,6 +451,7 @@ export default function ScrumBoardPage() {
     startTransition(() => {
       setCreatingStory(false);
       setStoryParam(created.id);
+      setCameBack(false);
     });
   };
 
@@ -812,6 +816,7 @@ export default function ScrumBoardPage() {
         <StoryModal
           key={storyDetail.key}
           open={storyDetail.open}
+          cameBack={cameBack}
           story={detailStory}
           members={members}
           sprints={board.sprints}

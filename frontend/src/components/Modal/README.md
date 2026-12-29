@@ -28,6 +28,8 @@ The one dialog shell: a titled sheet over a dimmed page, for a short form or a m
 - `closeDisabled`: holds the dialog open while it saves. The × is disabled, and Esc and the scrim do nothing.
 - `initialFocusRef`: what takes focus on open. Without it, an element marked `data-autofocus`, then the first field, then the sheet.
 - `glideKey`: a name for what the sheet holds, such as the chosen tab. When it changes, the sheet glides to its new height.
+- `turn`, with a `glideKey`: for a dialog that moves on to a view of its own. `next` settles the new title and body from the right and puts focus in the view; `back` settles them from the left and gives focus back to the button that opened it. Leave it out for tabs, and for content that has loaded.
+- `onBack`: a back arrow left of the title, for a view of this dialog or a form opened from another one. `backLabel` names it (default "Back"), and says where it goes: "Back to Settings". `closeDisabled` holds it with the ×.
 - `hideClose` drops the ×; `role="alertdialog"` is for a confirmation (ConfirmDialog sets it).
 - `bodyLabel` makes a long read a named, focusable scroll region, so the keyboard can scroll it.
 - `tone="dark"` is the landing page's look (What's new). The app stays light.
@@ -45,7 +47,8 @@ The sheet settles in from below and goes back the same way while the scrim fades
 ## Do and don't
 
 - Do use one Modal per task, sized to its content.
-- Don't open a dialog over a dialog. A delete inside a dialog is an InlineConfirm row; a destructive action on a page is a ConfirmDialog.
+- Do give a second step a view of its own in the same dialog (`glideKey`, `turn`, `onBack`), and keep what was typed in the first.
+- Don't open a dialog over a dialog, but for a question or a short form that comes back to the same place, and then give the form an `onBack`. A delete inside a dialog is an InlineConfirm row; a destructive action on a page is a ConfirmDialog.
 - Don't use a Modal for a side panel that keeps the page in view: that is a Drawer.
 - Don't put the primary action anywhere but the footer.
 

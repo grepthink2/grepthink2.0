@@ -314,6 +314,7 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
       className="create-class-modal"
       // The class was made and only its roster needs a word: no form, so no second Create Class.
       glideKey={rosterNotUploaded ? 'failed' : rosterRowsSkipped ? 'skipped' : 'form'}
+      turn="next"
       footer={created ? (
         <>
           <Button variant="outline" onClick={() => closeAndGo('/app/dashboard')}>

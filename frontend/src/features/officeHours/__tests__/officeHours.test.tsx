@@ -327,6 +327,32 @@ describe('the office hours dialog’s motion', () => {
     await waitFor(() => expect(api.listOfficeHours).toHaveBeenCalledTimes(2));
   });
 
+  it('turns to the form and the dates and back, with focus, and not as the list loads or the dialog opens', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(modal(true));
+    const list = await yours();
+    const body = document.querySelector('.gt-modal__body');
+    const turns = () => motion.played.splice(0).filter(({ el }) => el === body).map(({ frames }) => frames[0].translate);
+    expect(turns()).toEqual([]);
+
+    const edit = within(list).getByRole('button', { name: 'Edit' });
+    await user.click(edit);
+    expect(turns()).toEqual(['8px 0px']);
+    await waitFor(() => expect(screen.getByLabelText('Day')).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Back to your office hours' }));
+    expect(turns()).toEqual(['-8px 0px']);
+    await waitFor(() => expect(edit).toHaveFocus());
+    expect(screen.queryByRole('button', { name: 'Back to your office hours' })).not.toBeInTheDocument();
+
+    await user.click(within(list).getByRole('button', { name: 'Cancel dates' }));
+    expect(turns()).toEqual(['8px 0px']);
+    // Opened again as it leaves: on the list, which is not a way back.
+    rerender(modal(false));
+    rerender(modal(true));
+    expect(screen.getByRole('heading', { name: 'Your office hours' })).toBeInTheDocument();
+    expect(turns()).toEqual([]);
+  });
+
   it('folds a deleted slot away as the question leaves with its words', async () => {
     api.deleteOfficeHours.mockResolvedValue({});
     const user = userEvent.setup();

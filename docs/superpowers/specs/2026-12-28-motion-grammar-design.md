@@ -180,42 +180,61 @@ comment each in `App.tsx` for 13 and 18. 1 comes first, then 2 and 3; from there
 - The sign-up pages and the landing page's scrolling.
 - A real 404 status from the server.
 
-## 9. Amendment, 2026-12-29: cards within cards
+## 9. Amendment, 2026-12-29: cards within cards, and a sort
 
-**Status:** proposed, not yet agreed.
+**Status:** the maintainer asked for all three parts on 2026-12-29: motion for a card within a card, a back button
+wherever one is reached from another, and motion for a change of sort. The details below are settled by the pull request.
 
-The grammar says how a dialog opens, leaves, replaces another and changes height. It does not say what a card does when
-it moves on to a view of its own, or what two dialogs on screen at once do. In the app on 2026-12-29:
+### What the app did
 
-| What happens | Where | Today |
+| What happens | Where | Before |
 | --- | --- | --- |
-| A card moves on to a view of its own | Office hours: the list to Add, Edit or Cancel dates, and back | One frame: 369px to 571px, nothing moves, and focus falls to the page |
-| | The chat window: the inbox to a conversation, and back | One frame, and focus falls to the page. Only the messages stagger, once loaded |
-| | Change email: the form to "We sent a confirmation link" | The height glides; the words cut |
-| | Add New Class: the form to what its roster needs | The height glides; the words cut |
-| A dialog opens over a dialog | Settings: Change email, Verify school email. Class Settings: Hide. Edit Project: Delete. Office hours: Delete or Remove | Moves already: it settles from below on a scrim of its own, and the one under it stays still |
-| A dialog replaces a dialog | Scrum board: a story, its tasks, a new task | Moves already, on one scrim |
-| A form replaces what it edits | A story's Edit | Crossfades already |
+| A card moves on to a view of its own | Office hours: the list to Add, Edit or Cancel dates, and back | One frame: 369px to 571px, nothing moved, and focus fell to the page. No arrow back |
+| | The chat window: the inbox to a conversation, and back | One frame, and focus fell to the page. It has an arrow |
+| | Change email: the form to "We sent a confirmation link" | The height glided; the words cut |
+| | Add New Class: the form to what its roster needs | The height glided; the words cut |
+| A dialog opens over a dialog | Settings: Change email, Verify school email | Settled from below on a scrim of its own. No arrow back |
+| | Class Settings: Hide. Edit Project: Delete. Office hours: Delete or Remove | The same. A question, with Cancel |
+| A dialog replaces a dialog | Scrum board: a story, its tasks, a new task | On one scrim, all of them from below. The task has an arrow |
+| A form replaces what it edits | A story's Edit | Crossfaded already |
+| A list is sorted | Roster (students, TAs), a student's Assignments, Projects, Staffing, the Analytics breakdown | One frame |
 
-**The rules, for the brand book's "Motion".**
+### The rules, for the brand book's "Motion"
 
 - **Turn,** for a card that moves on to a view of its own and back: the card and its scrim stay, the height glides, and
   the new view's title and body settle from the right, `--gt-travel`, `--gt-dur-base`, `--gt-ease-settle`. Going back
   they settle from the left. The old view goes at once, the actions at the foot and the × change in place, and a title
   that stays the same does not move. It is the move a Help Center guide makes on Next and Back.
 - **Focus turns with it:** into the new view, and back to the button that opened it. The new view starts at its top, and
-  the old one comes back where it was scrolled to.
+  the way back brings that button into view.
 - **A dialog over a dialog** settles as any dialog does, and the one under it stays still. It is for a question or a
   short form that returns to the same place; a longer way on is a turn.
+- **A back arrow** stands left of the title of a view or a form reached from another card, and its name says where it
+  goes. Office hours' three views have it, and Settings' two forms. A question has Cancel instead, and what Add New Class
+  says of its roster has neither: the class is made. The × still closes the card.
+- **The scrum board's story and task** keep to their sides: the task comes from the right and goes back there, and the
+  story leaves to the left and comes back from it.
+- **Sort:** a row with both places on screen glides between them, `--gt-dur-steady`, `--gt-ease-glide`, all together. A
+  row that comes into view fades in, `--gt-dur-fast`; one that leaves it is gone at once, so that none crosses the window
+  to a place out of it. No ring, and no stagger. Under reduced motion the rows take their places at once. A filter, a
+  search and another page still swap the list at once. *Changed: a sort did too.*
 - **Tabs** still do not move their panel, nor does a skeleton giving way to content.
 
 **D9. Back in a card moves, though Back on a page does not.** A page's Back is the browser's and has to be there at
 once. A card's Back is a button in the card, and a card goes back the way it came.
 
-**The shared part:** `useTurn(ref, key, turn)` in `components/hooks/`, and `turn` (`'next' | 'back'`) on Modal beside
-`glideKey`. A Modal with a `glideKey` and no `turn` does what it does today.
+**D10. A sort glides, and a filter does not.** A sort keeps the rows and changes their order, so there is a way from the
+old place to the new one to show. A filter or a page changes which rows there are, and has none.
 
-**One pull request:** the kit, the four places above, the brand book, Modal's guide and `docs/agents/frontend.md`.
+### The shared parts
 
-**Not in this:** Esc in a view of Office hours still closes the whole dialog, and dialogs over dialogs stay as they are,
-though Modal's guide advises against them.
+- `useTurn(cardRef, { view, turn, open, parts, focus })` in `components/hooks/`. A new `view` with a `turn` (`'next'` or
+  `'back'`) settles the `parts`, then `focus` gives focus its place, unless it was moved out of the card on purpose.
+- Modal: `turn` beside `glideKey`, `onBack` and `backLabel`. A Modal with a `glideKey` and no `turn` does what it did.
+- `useReorder`: `sorted`, for a list whose `order` names its sort. Table uses it for every table that sorts.
+
+**One pull request:** the kit, the places above, the brand book, the guides of Modal and Table, and
+`docs/agents/frontend.md`.
+
+**Not in this:** Esc in a view of Office hours still closes the whole dialog, as Esc does in every dialog. Rows shown as
+cards on a phone have no headers to sort by.

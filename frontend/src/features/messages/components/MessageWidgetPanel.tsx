@@ -1,6 +1,7 @@
-import { useLayoutEffect, type Ref } from 'react';
+import { useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
 import { ChevronDown as ChevronDownIcon, ChevronLeft as ChevronLeftIcon } from 'lucide-react';
 import { Avatar } from '@/components/Avatar/Avatar';
+import { useTurn } from '@/components/hooks/useTurn';
 import { UnreadBadge } from '@/components/UnreadBadge/UnreadBadge';
 import { useConversations } from '../hooks/useConversations';
 import { useUnreadTotal } from '../hooks/useUnreadTotal';
@@ -25,7 +26,7 @@ interface Props {
 
 /**
  * The floating message widget's open popover: the inbox, or one conversation with a way back.
- * MessageWidget loads it on first open, so the shell's first download carries none of it.
+ * It turns from one to the other as a dialog does to a view of its own. MessageWidget loads it on first open, so the shell's first download carries none of it.
  */
 export default function MessageWidgetPanel({ selectedId, onSelect, onMinimize, onShown, className, ref }: Props) {
   useLayoutEffect(() => onShown(), [onShown]);
@@ -41,9 +42,26 @@ export default function MessageWidgetPanel({ selectedId, onSelect, onMinimize, o
   const isChannel = selected ? selected.type !== 'dm' : false;
   const title = selected ? conversationTitle(selected) : '';
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  useImperativeHandle(ref, () => panelRef.current as HTMLDivElement);
+  useTurn(panelRef, {
+    view: selectedId ?? 'inbox',
+    turn: selectedId ? 'next' : 'back',
+    parts: () => panelRef.current?.querySelectorAll('.message-widget__header > [data-turns], .message-widget__body') ?? [],
+    // The message box, or the row of the conversation that was open.
+    focus: (way, from) => {
+      const panel = panelRef.current;
+      const rows = Array.from(panel?.querySelectorAll<HTMLElement>('[data-reorder-id]') ?? []);
+      const to = way === 'next'
+        ? panel?.querySelector<HTMLElement>('.messages-composer__input')
+        : rows.find((row) => row.dataset.reorderId === from.view);
+      (to ?? panel)?.focus();
+    },
+  });
+
   return (
     <div
-      ref={ref}
+      ref={panelRef}
       className={`message-widget message-widget--popover ${className}`.trim()}
       role="dialog"
       aria-label="Messages"
@@ -65,8 +83,9 @@ export default function MessageWidgetPanel({ selectedId, onSelect, onMinimize, o
               src={isChannel ? undefined : selected.other_user?.image_url ?? undefined}
               size="md"
               decorative
+              data-turns=""
             />
-            <span className="message-widget__title">{title}</span>
+            <span className="message-widget__title" data-turns="">{title}</span>
             <ConversationMenu
               conversationId={selected.id}
               onDeleted={() => onSelect(null)}
@@ -75,7 +94,7 @@ export default function MessageWidgetPanel({ selectedId, onSelect, onMinimize, o
           </>
         ) : (
           <>
-            <span className="message-widget__title">Messages</span>
+            <span className="message-widget__title" data-turns="">Messages</span>
             <UnreadBadge count={unreadTotal} />
           </>
         )}

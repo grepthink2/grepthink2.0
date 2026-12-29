@@ -1,6 +1,7 @@
-import React, { type RefObject } from 'react';
+import React, { useRef, type RefObject } from 'react';
 import { format, parseISO } from 'date-fns';
 import { Badge } from '@/components/Badge/Badge';
+import { useReorder } from '@/components/hooks/useReorder';
 import { SortableHeader } from '@/components/Table/SortableHeader';
 import { useTableSort, type SortAccessors } from '@/components/Table/useTableSort';
 import './StudentAssignmentsTable.scss';
@@ -114,7 +115,7 @@ const SORT_ACCESSORS: SortAccessors<StudentAssignment, AssignmentSortKey> = {
 
 const StudentAssignmentsTable: React.FC<StudentAssignmentsTableProps> = ({
   assignments,
-  bodyRef,
+  bodyRef: givenRef,
   onStart,
   onEditSubmission,
 }) => {
@@ -123,6 +124,10 @@ const StudentAssignmentsTable: React.FC<StudentAssignmentsTableProps> = ({
     SORT_ACCESSORS,
     { key: 'dueDate', direction: 'asc' },
   );
+
+  const ownRef = useRef<HTMLTableSectionElement>(null);
+  const bodyRef = givenRef ?? ownRef;
+  useReorder(bodyRef, { order: `${sort.key} ${sort.direction}`, sorted: true });
 
   const handleActionClick = (assignment: StudentAssignment) => {
     if (assignment.action === 'start' || assignment.action === 'read') {
@@ -157,6 +162,7 @@ const StudentAssignmentsTable: React.FC<StudentAssignmentsTableProps> = ({
                 // shows hover. On phones that button stretches over the card.
                 <tr
                   key={`${assignment.id}-${assignment.projectId ?? ''}`}
+                  data-reorder-id={`${assignment.id}-${assignment.projectId ?? ''}`}
                   className={rowClass(assignment.action)}
                 >
                   <td className="student-assignments__td-name">

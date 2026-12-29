@@ -109,6 +109,8 @@ const EduVerifyModal: React.FC<EduVerifyModalProps> = ({
       open={isOpen}
       // Closed before it closes itself, a verified address still counts.
       onClose={success ? finish : onClose}
+      onBack={success ? finish : onClose}
+      backLabel="Back to Settings"
       closeDisabled={submitting}
       variant="message"
       title="Verify school email"

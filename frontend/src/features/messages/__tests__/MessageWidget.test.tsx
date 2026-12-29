@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { ApiConversationSummary } from '@/lib/api';
+import { stubMotion } from '@/test/motion';
 import { MessageWidget } from '../components/MessageWidget';
 
 const inbox = vi.hoisted(() => ({ conversations: [] as ApiConversationSummary[], loading: false }));
@@ -10,7 +11,9 @@ vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
 vi.mock('../hooks/useConversations', () => ({ useConversations: () => inbox }));
 vi.mock('../hooks/useUnreadTotal', () => ({ useUnreadTotal: () => 0 }));
 // The open conversation's thread and the row menus reach for the inbox's live data; the header is the subject here.
-vi.mock('../components/ConversationThread', () => ({ ConversationThread: () => null }));
+vi.mock('../components/ConversationThread', () => ({
+  ConversationThread: () => <textarea className="messages-composer__input" aria-label="Message" />,
+}));
 vi.mock('../components/ConversationMenu', () => ({ ConversationMenu: () => null }));
 vi.mock('../components/NewConversationSearch', () => ({ NewConversationSearch: () => null }));
 
@@ -37,5 +40,30 @@ describe('MessageWidget', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Back to inbox' }));
     await userEvent.click(screen.getByText('Unknown'));
     expect(avatar()).toHaveTextContent(/^\?$/);
+  });
+
+  describe('between the inbox and a conversation', () => {
+    let motion: ReturnType<typeof stubMotion> | null = null;
+    afterEach(() => motion?.restore());
+
+    it('turns as a dialog does, with focus in the message box and back on the row', async () => {
+      motion = stubMotion();
+      inbox.conversations = [dm('c1', { id: 'u2', email: 'sam@ucsc.edu', name: 'Sam Lee' }), dm('c2', { id: 'u3', email: 'ida@ucsc.edu', name: 'Ida Moss' })];
+      const { container } = render(<MemoryRouter initialEntries={['/app']}><MessageWidget /></MemoryRouter>);
+      const turns = () => (motion?.played.splice(0) ?? [])
+        .filter(({ frames }) => frames[0]?.translate?.toString().endsWith(' 0px'))
+        .map(({ el, frames }) => [el.className.toString().split(' ')[0], frames[0].translate]);
+      await userEvent.click(screen.getByRole('button', { name: 'Open messages' }));
+      const row = () => container.querySelector('[data-reorder-id="c2"]');
+      await waitFor(() => expect(row()).toBeInTheDocument());
+      expect(turns()).toEqual([]);
+
+      await userEvent.click(row()!);
+      expect(turns()).toEqual([['gt-avatar', '8px 0px'], ['message-widget__title', '8px 0px'], ['message-widget__body', '8px 0px']]);
+      await waitFor(() => expect(screen.getByLabelText('Message')).toHaveFocus());
+      await userEvent.click(screen.getByRole('button', { name: 'Back to inbox' }));
+      expect(turns()).toEqual([['message-widget__title', '-8px 0px'], ['message-widget__body', '-8px 0px']]);
+      await waitFor(() => expect(row()).toHaveFocus());
+    });
   });
 });

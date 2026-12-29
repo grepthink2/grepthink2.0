@@ -62,7 +62,8 @@ const LIST: View = { kind: 'list' };
 /**
  * "Your office hours": the caller's weekly slots, an add/edit form, Delete with a confirm, and per slot
  * "Cancel dates", a checklist of its upcoming meetings saved in one request. The instructor also sees
- * the TAs' slots and may remove one. Each save updates the list in place (a new slot folds in, a deleted
+ * the TAs' slots and may remove one. The form and the dates are views of their own, which the dialog turns to and back
+ * from (its arrow, Cancel, a save). Each save updates the list in place (a new slot folds in, a deleted
  * one folds away) and tells the Home week to load again. Every opening starts on the list; closing
  * changes nothing, so the dialog leaves as it was. Loaded through lib/lazyModal.ts from OfficeHoursButton.
  */
@@ -72,6 +73,8 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [view, setView] = useState<View>(LIST);
+  /** Whether this opening has left the list: the list then comes back with a turn, and not as it loads. */
+  const [turned, setTurned] = useState(false);
   const [removing, setRemoving] = useState<ApiOfficeHours | null>(null);
   const [busy, setBusy] = useState(false);
   // The slot in question; the question keeps its words while it leaves.
@@ -81,6 +84,7 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
     setWasOpen(open);
     if (open) {
       setView(LIST);
+      setTurned(false);
       setAttempt(attempt + 1);
     }
   }
@@ -100,6 +104,11 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
   const slots = loaded?.slots ?? null;
   const settled = loaded?.key === key;
   const status = slots ? 'ready' : settled ? 'error' : 'loading';
+
+  const turnTo = (next: View) => {
+    setView(next);
+    setTurned(true);
+  };
 
   const saved = (slot: ApiOfficeHours) => {
     setLoaded((prev) => {
@@ -160,12 +169,9 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
       />
     );
     footer = (
-      <>
-        <Button variant="outline" onClick={() => setView(LIST)} disabled={busy}>Back</Button>
-        <Button type="submit" form="gt-oh-dates" loading={busy} loadingLabel="Saving…" disabled={!view.slot.occurrences.length}>
-          Save dates
-        </Button>
-      </>
+      <Button type="submit" form="gt-oh-dates" loading={busy} loadingLabel="Saving…" disabled={!view.slot.occurrences.length}>
+        Save dates
+      </Button>
     );
   } else {
     footer = <Button variant="outline" onClick={onClose}>Done</Button>;
@@ -186,7 +192,7 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
         <section className="gt-oh__section" aria-labelledby="gt-oh-mine">
           <div className="gt-oh__head">
             <h3 id="gt-oh-mine" className="gt-oh__title">Yours</h3>
-            <Button size="sm" variant="outline" disabled={atCap} onClick={() => setView({ kind: 'form', slot: null })}>
+            <Button size="sm" variant="outline" disabled={atCap} onClick={() => turnTo({ kind: 'form', slot: null })}>
               Add office hours
             </Button>
           </div>
@@ -201,8 +207,8 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
             empty={<p className="gt-oh__empty">You haven’t posted office hours in this class yet.</p>}
             renderItem={(slot) => (
               <SlotRow slot={slot} zone={vz} schoolZone={schoolZone} now={now}>
-                <Button size="sm" variant="ghost" onClick={() => setView({ kind: 'form', slot })}>Edit</Button>
-                <Button size="sm" variant="ghost" onClick={() => setView({ kind: 'dates', slot })}>Cancel dates</Button>
+                <Button size="sm" variant="ghost" onClick={() => turnTo({ kind: 'form', slot })}>Edit</Button>
+                <Button size="sm" variant="ghost" onClick={() => turnTo({ kind: 'dates', slot })}>Cancel dates</Button>
                 <Button size="sm" variant="danger-ghost" onClick={() => setRemoving(slot)}>Delete</Button>
               </SlotRow>
             )}
@@ -231,7 +237,18 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
   const removingOwn = asked?.host?.you ?? false;
   return (
     <>
-      <Modal open={open} onClose={onClose} closeDisabled={busy} title={title} subtitle={view.kind === 'list' ? undefined : viewSubtitle(view, vz, schoolZone, now)} footer={footer}>
+      <Modal
+        open={open}
+        onClose={onClose}
+        closeDisabled={busy}
+        title={title}
+        subtitle={view.kind === 'list' ? undefined : viewSubtitle(view, vz, schoolZone, now)}
+        footer={footer}
+        glideKey={view.kind === 'list' ? `list ${status}` : `${view.kind} ${view.slot?.id ?? 'new'}`}
+        turn={view.kind !== 'list' ? 'next' : turned ? 'back' : undefined}
+        onBack={view.kind === 'list' ? undefined : () => setView(LIST)}
+        backLabel="Back to your office hours"
+      >
         {/* Under the form and the dates too, unseen: a slot added there folds in as the list comes back. */}
         <div hidden={view.kind !== 'list'}>{list}</div>
         {body}

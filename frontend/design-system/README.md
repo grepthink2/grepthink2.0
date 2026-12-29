@@ -135,7 +135,21 @@ spinner, the skeleton) and the sign-up pages.
 A scrim only fades, `--gt-dur-fast` each way, and its sheet settles inside it. A dialog that replaces a dialog
 keeps the scrim: the old sheet leaves as the new one settles. A dialog or popover that changes height glides to it,
 `--gt-dur-base` on `--gt-ease-glide`, and its panel still swaps at once. Tabs and segmented controls switching a
-panel do not move it, even where the tab has an address of its own, nor do a card's own contents.
+panel do not move it, even where the tab has an address of its own.
+
+**A card within a card.** Two ways on from a card that is open, and each has a way back.
+- **Turn,** for a card that moves on to a view of its own (Office hours to "Add office hours", the inbox to a
+  conversation, a form to what came of it): the card and its scrim stay, its height glides, and the new view's title
+  and body settle from the right, `--gt-travel` in `--gt-dur-base` on `--gt-ease-settle`. Back settles them from the
+  left. The old view goes at once; the actions at the foot, the × and a title that says the same stay where they are.
+  Focus goes into the new view, and on the way back to the button that opened it.
+- **A dialog over a dialog,** for a question or a short form that returns to the same place: it settles from below on a
+  scrim of its own, as any dialog, and the one under it stays still.
+- **A back arrow** stands left of the title of a view or a form reached from another card, and its name says where it
+  goes: "Back to Settings". A question has Cancel instead, and a step that cannot be undone has neither. The arrow and
+  the × are two things: the × closes the card.
+- **Dialogs that lead to one another** and replace each other on one scrim keep to their sides: on the scrum board a
+  task comes from the right of its story and goes back there, and the story leaves to the left and comes back from it.
 
 **A page arriving.** The page's column arrives; the sidebar, the header, open toasts and the chat window stay still.
 - **Across** (the sidebar, search, the bell, the profile menu, a class switch): a fade, `--gt-dur-fast`, linear.
@@ -145,7 +159,7 @@ panel do not move it, even where the tab has an address of its own, nor do a car
 - The old page goes at once, and the new one can be used from its first frame. Focus and scroll are not motion's.
 - Once per arrival: not on a redirect, a change of `?…` or `#…`, a refetch, or a skeleton giving way to content.
 
-**Six more moves**
+**Seven more moves**
 - **Stagger,** a list arriving: each item fades in and travels `--gt-travel-sm`, `--gt-dur-base` on
   `--gt-ease-settle`, in reading order. The first gap is `--gt-stagger-base` and each later gap is half the one
   before, so thirty items take no longer than three. Every list does it once, when its data is there and it is
@@ -158,8 +172,11 @@ panel do not move it, even where the tab has an address of its own, nor do a car
 - **Reorder,** one item a person moves between two places on screen: its neighbours glide, `--gt-dur-steady` on
   `--gt-ease-glide`, and it settles last, `--gt-dur-slow` on `--gt-ease-settle` after `--gt-stagger-base`, ringed
   in the accent until it rests. So do a move made from a menu and an edit that re-sorts, when both places are on
-  screen and no dialog covers them; under a dialog the item takes its place at once. A sort or a filter swaps the
-  list at once.
+  screen and no dialog covers them; under a dialog the item takes its place at once.
+- **Sort,** a list put in another order by its header: each row with both places on screen glides from one to the other,
+  as a neighbour does and all together, a row that comes into view fades in, `--gt-dur-fast`, and one that leaves it is
+  gone at once. No row crosses the window to a place out of it, and none is ringed. A filter, a search and another page
+  swap the list at once: they change which rows there are, and not their order.
 - **Real time:** nothing the clock changes jumps. A label it flips crossfades in `--gt-dur-fast`, a place in a
   list glides as a neighbour does, and a count changes its text with no motion. The clock never takes focus,
   scrolls the page or raises a toast. A message, a notification or a row that arrives by itself fades in and
@@ -227,7 +244,8 @@ every distance and every size-change duration by it.
 **Today and still to come.**
 - **Today:** the kit's cards settle and leave at the values above: Popover (with Menu, Dropdown and InfoPopover),
   PersonHoverCard, the DatePickerField calendar, Modal, ConfirmDialog, Drawer and Toast. A dialog that replaces a
-  dialog keeps the scrim, and Modal and Popover glide to a new height when their `glideKey` changes. Tooltip and
+  dialog keeps the scrim, and Modal and Popover glide to a new height when their `glideKey` changes. Modal turns with
+  `turn` and draws the back arrow with `onBack`. Table glides its rows on a sort. Tooltip and
   IconButton's label fade. Fold and FoldList fold, and so do Alert and InlineConfirm with `open`, and a field's
   error line, which crossfades with its help line. SwapLabel crossfades a label, and DrawnCheck draws the check of a
   success Toast. A Scene settles from the side the reader turned to, then its veil fades in and its Spotlight's ring

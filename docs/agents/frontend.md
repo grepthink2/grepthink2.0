@@ -154,6 +154,10 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   - Popover, Modal and Drawer do this for their callers. Keep a dialog's `open` and its content apart: a dialog
     rendered as `{item && <Modal open …>}` goes in one frame, and one whose title comes from a cleared item goes
     blank as it leaves. `glideKey` (Modal, Popover) glides the height when the named content changes.
+  - A dialog that moves on to a view of its own takes `turn` (`'next' | 'back'`) beside its `glideKey`, and `onBack` for
+    the arrow left of its title. Set the turn in the same update as the view, and none for a skeleton giving way to
+    content: `OfficeHoursModal` is the example. A card that is not a Modal calls `useTurn` itself (`MessageWidgetPanel`),
+    says which elements settle and gives focus its place. A form opened over another dialog takes `onBack` too.
   - Content that opens in the page is a `Fold`, and a list whose items come and go a `FoldList`. A gap goes inside the
     fold, or it stays behind. Mount a FoldList when its data is there, and give a sort, a filter or a page as
     its `resetKey`; its empty message is its `empty`, so the message and the last row never stand together.
@@ -167,6 +171,9 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
     first render does not play. Its `arrivalKey` is the class of the rows on show, not of the selection. `useReorder(ref, { order, moved })` glides `[data-reorder-id]` elements; it reads the
     old places while rendering the new `order`, so the order must be in the state of the component that calls it, or
     above. Measure from a root whose top left corner stays put: one that shrinks from the top hides the move.
+  - A sort glides the rows it keeps on screen: `Table` does it by itself. A table drawn by hand gives its rows
+    `data-reorder-id` and calls `useReorder(ref, { order: 'name asc', sorted: true })`, with `order` naming the sort and
+    not the rows, so that a filter or a page still swaps them at once (`RosterList`, `StudentAssignmentsTable`).
   - A chart draws once, on its first data and on screen: `PieChart` by itself, a page's own SVG marks as
     `features/analytics/utils/useDrawIn.ts` does (a clip over each mark; the page remembers what has drawn, so a table
     toggle does not replay it). Show a skeleton until the first answer, or the drawing is spent on zeros.

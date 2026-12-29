@@ -19,7 +19,7 @@ The data table: real table semantics, sortable column headers, a link or button 
 ## Props that matter
 
 - `caption`, required: names the table for screen readers (visually hidden).
-- `columns` and `rows`. A row's key is its `id`, else its index, or `rowKey`.
+- `columns` and `rows`. A row's key is its `id`, else its index, or `rowKey`. In a table that sorts it must name the row and not its place: the rows glide to their new places by it.
 - `sort` (`{ key, dir }`) and `onSort`, which asks for the next sort: a new column ascending, the same column the other way. A `sortable` column's header is a button only when `onSort` is set. The table does not sort rows itself.
 - A row that opens something: `rowTo` (an in-app route), `rowHref` (another site) or `onRowClick` puts a link or button in its first cell, and the row shows hover. The preview's links only change the page's `#`.
 - `loading`: skeleton rows (`skeletonRows`, default 4) and the table marked busy.
