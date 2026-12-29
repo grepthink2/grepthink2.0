@@ -1,0 +1,21 @@
+// The review form on a team's review page: its head, and what is folded under it. The paper is in ../read/read.scss.
+
+.fb-review { display: flex; flex-direction: column; gap: 16px; font-family: var(--gt-font-sans); color: var(--gt-text-primary); }
+.fb-review__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 20px; }
+.fb-review__head h3 { margin: 0; font-size: 18px; line-height: 26px; font-weight: var(--gt-weight-semibold); overflow-wrap: anywhere; }
+.fb-review__head p { margin: 0; }
+.fb-review__head strong { color: var(--gt-text-secondary); font-weight: var(--gt-weight-semibold); }
+.fb-review__as { display: flex; align-items: center; gap: 8px; }
+.fb-review__stale:not(:has(> *)) { display: none; }
+
+/* ── What is only read: a question, and what was answered ── */
+.fb-folded { padding: 16px 20px; }
+.fb-earlier { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.fb-earlier dt { font-size: 13px; line-height: 20px; font-weight: var(--gt-weight-semibold); overflow-wrap: anywhere; }
+.fb-earlier dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fb-earlier dd:not(.fb-what) { font-size: 13px; line-height: 20px; }
+.gt-alert .fb-earlier { gap: 8px; margin-top: 8px; }
+
+@media (max-width: 767px) {
+  .fb-review__as { width: 100%; flex-direction: column; align-items: stretch; gap: 4px; }
+}
