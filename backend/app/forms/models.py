@@ -14,7 +14,7 @@ TITLE_MAX = 200
 #: ``forms.draft_rev`` is an integer column.
 _REV_MAX = 2_147_483_647
 
-FormUse = Literal["final_review", "assignment"]
+FormUse = Literal["final_review", "assignment", "project_description"]
 
 
 def _storable(text: str) -> str:

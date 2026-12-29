@@ -10,7 +10,7 @@ from fastapi import Depends, Query, Request, Response, status
 from slowapi.util import get_remote_address
 
 from app.dependencies import require_user
-from app.forms import controller
+from app.forms import controller, project_template
 from app.forms.models import (
     CreateFormRequest,
     DiscardRequest,
@@ -91,3 +91,10 @@ def discard_changes(
 def delete_form(request: Request, form_id: UUID, user_id: str = Depends(_caller)) -> Response:
     controller.delete_form(user_id, form_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# the description template in use
+
+
+def get_project_template(class_id: UUID, user_id: str = Depends(require_user)) -> dict:
+    return project_template.get_project_template(user_id, class_id)
