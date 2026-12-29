@@ -11,7 +11,7 @@ export interface StudentGuideProps {
   guide: Guide | null;
   /** "Show to students" is off, and this turns it on. */
   off?: () => void;
-  /** Under the heading: the reader's team. */
+  /** Under the form's title: the reader's team. */
   teamLine?: string;
 }
 
@@ -34,7 +34,7 @@ export function StudentGuide({ guide, off, teamLine }: StudentGuideProps) {
   return (
     <Card>
       <div className="fb-guide">
-        <header><h2>How you’ll be reviewed</h2>{teamLine ? <p>{teamLine}</p> : null}</header>
+        <header><h2>How you’ll be reviewed</h2><p>{guide.title}</p>{teamLine ? <p>{teamLine}</p> : null}</header>
         {guide.sections.map((s, i) => (
           <section key={`${i}-${s.title}`}>
             {s.title ? <h3>{s.title}</h3> : null}

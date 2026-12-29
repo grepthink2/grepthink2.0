@@ -43,6 +43,10 @@ describe('buildBreadcrumbs — TA pages and a student roster', () => {
     expect(labels('/app/ta-meetings', role)).toEqual([CLASS, 'TA Meetings']);
   });
 
+  it.each(['instructor', 'student'])('names what students read before a review for a class %s', (role) => {
+    expect(labels('/app/review-guide', role)).toEqual([CLASS, 'How you’ll be reviewed']);
+  });
+
   it.each(['instructor', 'student'])('names Final Reviews, and a review under it, for a class %s', (role) => {
     expect(labels('/app/ta-review/final-reviews', role)).toEqual([CLASS, 'Final Reviews']);
     const detail = buildBreadcrumbs('/app/ta-review/final-reviews/p1', role, CLASS, null);

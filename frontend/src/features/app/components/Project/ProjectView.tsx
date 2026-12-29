@@ -47,6 +47,7 @@ import { canUnseatProductOwner, getMemberCopyEmail } from '@/features/app/utils/
 
 // The team's chat card, for its members: a chunk of its own, loaded when one opens the page.
 const ChatCard = lazy(() => import('@features/chat/ChatCard'));
+const ReviewGuideCard = lazy(() => import('@features/forms/components/review/ReviewGuideCard'));
 /** The chat card's place until it knows whether there is one, so the card under it stays where it is. */
 const CHAT_SPACE = <div className="project-view__chat-space" aria-hidden="true" />;
 
@@ -365,7 +366,7 @@ const ProjectView: React.FC<ProjectViewProps> = ({
   // The class instructor and class TAs may manage project admins.
   const canManageAdmins = Boolean(classId) && (classRole === 'instructor' || classRole === 'ta');
 
-  // The chat card is for the team's own members (a row in the member list, whatever its role):
+  // The chat card, and the way to "How you'll be reviewed", are for the team's own members (a row in the member list, whatever its role):
   // the API answers anyone else, class staff included, with a 403.
   const viewerIsMember = Boolean(user?.id) && projectMembers.some((m) => m.user_id === user?.id);
 
@@ -663,6 +664,13 @@ const ProjectView: React.FC<ProjectViewProps> = ({
               <ErrorBoundary fallback={null} resetKey={projectId}>
                 <Suspense fallback={CHAT_SPACE}>
                   <ChatCard key={projectId} projectId={projectId} placeholder={CHAT_SPACE} />
+                </Suspense>
+              </ErrorBoundary>
+            )}
+            {projectId && classId && viewerIsMember && (
+              <ErrorBoundary fallback={null} resetKey={projectId}>
+                <Suspense fallback={null}>
+                  <ReviewGuideCard classId={classId} />
                 </Suspense>
               </ErrorBoundary>
             )}

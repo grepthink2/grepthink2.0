@@ -46,6 +46,7 @@ const ScrumBoardPage = lazy(() => import('@features/scrum/pages/ScrumBoardPage')
 const DocumentPage = lazy(() => import('@features/documents/pages/DocumentPage'));
 const DocumentRedirect = lazy(() => import('@features/documents/pages/DocumentRedirect'));
 const FormBuilderPage = lazy(() => import('@features/forms/pages/FormBuilderPage'));
+const ReviewGuidePage = lazy(() => import('@features/forms/pages/ReviewGuidePage'));
 const AnalyticsPage = lazy(() => import('@features/analytics/pages/AnalyticsPage'));
 const PersonPage = lazy(() => import('@features/people/pages/PersonPage'));
 const CreateProject = lazy(() => import('@features/app/pages/CreateProject'));
@@ -151,6 +152,7 @@ function App() {
               <Route path="modules/feedback/:assignmentId" element={<FeedbackViewPage />} />
               <Route path="forms/review" element={<FormBuilderPage />} />
               <Route path="forms/assignment/:assignmentId" element={<FormBuilderPage />} />
+              <Route path="review-guide" element={<ReviewGuidePage />} />
               <Route path="ta-management" element={<TAManagement />} />
               <Route path="ta-meetings" element={<TAMeetings />} />
               <Route path="ta-review" element={<TAReview />} />
