@@ -17,6 +17,26 @@
       min-width: 0;
       max-width: 100%;
     }
+
+    // Chosen, as the solid chips above are; and a long label wraps rather than being cut.
+    .gt-tag {
+      background: var(--gt-primary);
+      color: var(--gt-on-primary);
+    }
+
+    .gt-tag__text {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    // Room for each ×'s 44px hit area, so that one never lies over the next.
+    @media (max-width: 767px) {
+      gap: 10px;
+
+      .gt-tag {
+        padding-block: 9px;
+      }
+    }
   }
 
   &__count {

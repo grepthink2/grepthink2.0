@@ -75,7 +75,8 @@ export const scenes: Record<string, DrawnScene> = {
         <Card>
           <h4 className="gt-scene-heading" style={{ marginBottom: 10 }}>Looking for</h4>
           <div className="gt-scene-row" style={{ flexWrap: 'wrap' }}>
-            {ROLE_OPTIONS.map(({ id, label }, i) => <FilterChip key={id} size="sm" className={i < 2 ? undefined : 'gt-scene-wide'}>{label}</FilterChip>)}
+            {/* The first two rows: the picture ends there. */}
+            {ROLE_OPTIONS.slice(0, 6).map(({ id, label }, i) => <FilterChip key={id} size="sm" className={i < 2 ? undefined : 'gt-scene-wide'}>{label}</FilterChip>)}
           </div>
         </Card>
       </Page>
