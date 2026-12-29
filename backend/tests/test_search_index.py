@@ -712,15 +712,3 @@ def test_a_class_name_shared_by_two_classes_appears_once_in_a_subtitle():
         INSTR: "Instructor · CSE 115A",
         S2: "Student · CSE 115A",
     }
-
-
-@pytest.mark.parametrize(
-    ("role", "href"),
-    [
-        ("owner", "/app/modules/custom/a9"),
-        ("ta", "/app/assignments/a9"),
-        ("student", "/app/assignments/a9"),
-    ],
-)
-def test_a_custom_assignment_opens_its_own_page_for_every_role(role, href):
-    assert controller._assignment_href(role, "custom", "a9") == href

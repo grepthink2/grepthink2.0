@@ -313,7 +313,7 @@ def test_search_labels_it_and_links_each_role():
     assert {item["subtitle"] for item in found} == {"Custom form · due Dec 10"}
     assert {item["class_id"]: item["href"] for item in found} == {
         "owner": f"/app/modules/custom/{CUSTOM}",
-        "ta": "/app/ta-review",
+        "ta": f"/app/assignments/{CUSTOM}",  # to read, not the TSR review
         "student": f"/app/assignments/{CUSTOM}",
     }
 
