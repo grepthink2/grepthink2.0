@@ -235,33 +235,15 @@ const Dashboard: React.FC = () => {
           ) : (
             <ul ref={rowsRef} className="dashboard__assignment-list">
               {recentRows.map((a) => {
-                const isTsr =
-                  a.assignmentType !== 'interest_form' && a.assignmentType !== 'feedback';
-                const canViewTsr = isTsr && a.hasTsrResponses;
-                const isFeedback = a.assignmentType === 'feedback';
-                const canViewFeedback = isFeedback && a.hasFeedbackResponses;
-                const canView = canViewTsr || canViewFeedback;
-
-                const handleTitleClick = () => {
-                  if (canViewTsr) {
-                    navigate(`/app/modules/tsr/${a.id}`, {
-                      state: { assignmentName: a.title },
-                    });
-                  } else if (canViewFeedback) {
-                    navigate(`/app/modules/feedback/${a.id}`, {
-                      state: { assignmentName: a.title },
-                    });
-                  }
-                };
-
+                const { responsesPath } = a;
                 return (
                   <li key={a.id} className="dashboard__assignment-row">
                     <div className="dashboard__assignment-text">
-                      {canView ? (
+                      {responsesPath ? (
                         <button
                           type="button"
                           className="dashboard__assignment-title-link"
-                          onClick={handleTitleClick}
+                          onClick={() => navigate(responsesPath, { state: { assignmentName: a.title } })}
                         >
                           {a.title}
                         </button>

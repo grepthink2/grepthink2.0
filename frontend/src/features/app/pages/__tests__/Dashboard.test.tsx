@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterStudent } from '@/lib/api';
 import { stubMotion } from '@/test/motion';
+import { Where } from '@/test/Where';
 
 const chosen = vi.hoisted(() => ({ selectedClass: { id: 'c1', enrolled_count: 12 } }));
 const api = vi.hoisted(() => ({
@@ -191,5 +192,29 @@ describe('Dashboard motion', () => {
     await screen.findByText('c1 Atlas');
     const bars = motion.played.filter(({ el }) => el.matches('.gt-progress__fill'));
     expect(bars.map(({ frames }) => frames.map((frame) => frame.width))).toEqual([['0%', '80%']]);
+  });
+});
+
+describe('Dashboard, custom forms', () => {
+  it('counts a custom assignment by its own totals and opens its responses; an unknown type opens nothing', async () => {
+    const user = userEvent.setup();
+    api.getAssignments.mockResolvedValue({ assignments: [
+      { ...assignment('Sponsor check-in'), id: 'cf', assignment_type: 'custom', form_submitted: 3, form_total: 12 },
+      { ...assignment('Quiz 1'), assignment_type: 'quiz', has_tsr_responses: true },
+    ] });
+    render(
+      <MemoryRouter initialEntries={['/app/dashboard']}>
+        <Routes>
+          <Route path="/app/dashboard" element={<Dashboard />} />
+          <Route path="*" element={<Where />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const open = await screen.findByRole('button', { name: 'Sponsor check-in' });
+    expect(open.closest('li')).toHaveTextContent('3/12');
+    expect(screen.getByText('Quiz 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Quiz 1' })).not.toBeInTheDocument();
+    await user.click(open);
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/modules/custom/cf');
   });
 });
