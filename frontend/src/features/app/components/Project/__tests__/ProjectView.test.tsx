@@ -28,6 +28,9 @@ vi.mock('@/lib/classContext', () => ({
   useClassRole: () => 'student',
 }));
 vi.mock('@features/messages/components/MessageButton', () => ({ MessageButton: () => null }));
+vi.mock('@features/forms/components/review/ReviewGuideCard', () => ({
+  default: ({ classId }: { classId: string }) => <div data-testid="guide-card">{classId}</div>,
+}));
 // The chat card is a lazy chunk with its own requests: a stand-in says whether the page asks for it.
 vi.mock('@features/chat/ChatCard', () => ({
   default: ({ projectId }: { projectId: string }) => <div data-testid="chat-card">{projectId}</div>,
@@ -575,5 +578,22 @@ describe('ProjectView — the chat card', () => {
 
     await act(async () => {});
     expect(screen.queryByTestId('chat-card')).not.toBeInTheDocument();
+  });
+});
+
+describe('ProjectView — the way to "How you’ll be reviewed"', () => {
+  const me = { user_id: 'creator', project_role: 'member', joined_at: '2026-10-01' } as ApiProjectMember;
+
+  it('is there for a member of the team, with the class of the team', async () => {
+    renderView({ projectMembers: [teammate, me], userRoleOnProject: 'member' });
+    const card = await screen.findByTestId('guide-card');
+    expect(card).toHaveTextContent('c1');
+    expect(card.closest('.project-view__aside')).not.toBeNull();
+  });
+
+  it('the card is not shown to someone who is not on the team', async () => {
+    renderView({ projectMembers: [teammate], userRoleOnProject: null });
+    await act(async () => {});
+    expect(screen.queryByTestId('guide-card')).not.toBeInTheDocument();
   });
 });

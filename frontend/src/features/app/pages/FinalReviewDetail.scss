@@ -67,6 +67,9 @@
 }
 
 // ── Cards ───────────────────────────────────────────────────────
+// The class's review form, a card for each of its sections, and the earlier notes under them.
+.frd__form { display: flex; flex-direction: column; gap: 16px; }
+
 .frd__card {
   background: var(--gt-surface);
   border: 1px solid var(--gt-border);

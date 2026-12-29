@@ -97,6 +97,7 @@ export function buildBreadcrumbs(
 
   // ── Pages for the class's staff and students alike ───────────────────────
   if (pathname === '/app/ta-meetings') return [classSegment, { label: 'TA Meetings' }];
+  if (pathname === '/app/review-guide') return [classSegment, { label: 'How you’ll be reviewed' }];
 
   // Final Reviews lives under /app/ta-review/, so it precedes the TSRs case.
   if (pathname === '/app/ta-review/final-reviews') return [classSegment, { label: 'Final Reviews' }];

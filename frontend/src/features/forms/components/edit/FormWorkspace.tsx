@@ -9,10 +9,11 @@ import { useLeaveGuard } from '@features/documents/hooks/useLeaveGuard';
 import { api } from '@/lib/api';
 import { reasonOf } from '../../hooks/formDraftStore';
 import type { useClassTeams } from '../../hooks/useClassTeams';
+import { useEvidence } from '../../hooks/useEvidence';
 import { useFormDraft } from '../../hooks/useFormDraft';
 import { isQuestion, nameOf } from '../../model/blocks';
 import { changesInWords, changesOf, orderChanged } from '../../model/changes';
-import type { Block, EvidenceMap, FormUse } from '../../model/types';
+import type { Block, FormUse } from '../../model/types';
 import { firstError, type PublishError } from '../../model/validate';
 import messages from '../../model/messages.json';
 import { listOf, plural } from '../../model/words';
@@ -37,9 +38,6 @@ export interface FormWorkspaceProps {
   /** Another class was picked while something was not saved: the way on to it, and the way back. */
   leaving?: { proceed: () => void; stay: () => void } | null;
 }
-
-/** What GrepThink holds about the team shown. Nothing is asked for yet, so each card has its name alone. */
-const NO_EVIDENCE: EvidenceMap = {};
 
 /** One form: its head, its editor or its preview, and everything asked before it is published. */
 export function FormWorkspace({ formId, use, classLine, classTeams, assignment = null, onAssignmentPublished, onDirty, leaving = null }: FormWorkspaceProps) {
@@ -73,6 +71,8 @@ export function FormWorkspace({ formId, use, classLine, classTeams, assignment =
 
   const { teams } = classTeams;
   const team = teams.find((t) => t.id === teamId) ?? teams[0] ?? null;
+  // An assignment's form shows nothing GrepThink holds about a team.
+  const evidence = useEvidence(use === 'final_review' ? team?.id : undefined, blocks);
   // A student who answers for themself is not asked about themself.
   const people = useMemo(
     () => (use === 'assignment' && filledInBy !== 'team' ? team?.members.slice(1) : team?.members) ?? [],
@@ -237,7 +237,7 @@ export function FormWorkspace({ formId, use, classLine, classTeams, assignment =
           teams={teams}
           onTeam={setTeamId}
           people={people}
-          evidence={NO_EVIDENCE}
+          evidence={evidence}
           viewer={viewer}
           onViewer={setViewer}
           onTeamPage={setTeamPage}
@@ -261,7 +261,7 @@ export function FormWorkspace({ formId, use, classLine, classTeams, assignment =
           seen={seen}
           setSeen={setSeen}
           toasts={toasts}
-          evidence={NO_EVIDENCE}
+          evidence={evidence}
           rail={rail}
           onRemoveAnswered={(block) => setAsk({ kind: 'remove', block })}
         />

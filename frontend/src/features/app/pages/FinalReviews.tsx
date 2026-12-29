@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { CalendarCheck, ChevronRight, Clock, Video } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { CalendarCheck, ChevronRight, ClipboardList, Clock, Video } from 'lucide-react';
 import { useClass, useSelectedClassRole } from '@/lib/classContext';
 import { useAuth } from '@/lib/auth';
-import { api, type ApiClassTA, type ApiFinalReviewSchedule, type ApiFinalReviewTeam } from '@/lib/api';
+import { api, type ApiClassTA, type ApiFinalReviewSchedule, type ApiFinalReviewTeam, type ApiFormSummary } from '@/lib/api';
 import { getInitials } from '@features/app/utils/memberUtils';
 import { formatReviewTime as formatTime } from './finalReviewTemplate';
 import { groupByDay } from './finalReviewsGrouping';
 import { Alert } from '@/components/Alert/Alert';
+import { Badge } from '@/components/Badge/Badge';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import { useStagger } from '@/components/hooks/useStagger';
@@ -110,6 +111,21 @@ const FinalReviews: React.FC = () => {
     api.getClassTAs(classId)
       .then((res) => { if (!cancelled) setTaOptions(res.tas); })
       .catch(() => { if (!cancelled) setTaOptions([]); });
+    return () => {
+      cancelled = true;
+    };
+  }, [isInstructor, classId]);
+
+  // Instructor: how the class's review form stands. The page never waits for it, and does without when it fails.
+  const [reviewForm, setReviewForm] = useState<{ classId: string; form: ApiFormSummary | null } | null>(null);
+  useEffect(() => {
+    if (!isInstructor || !classId) return;
+    let cancelled = false;
+    api.getClassForms(classId)
+      .then(({ forms }) => {
+        if (!cancelled) setReviewForm({ classId, form: forms.find((f) => f.use === 'final_review') ?? null });
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -292,6 +308,8 @@ const FinalReviews: React.FC = () => {
 
   const zoomUrl = schedule.review_zoom_url;
   const windowState = schedule.review_period_open ? 'open' : 'closed';
+  const formRead = reviewForm?.classId === classId ? reviewForm : null;
+  const form = formRead?.form;
 
   return (
     <div className="ta-page final-reviews">
@@ -309,6 +327,16 @@ const FinalReviews: React.FC = () => {
           )}
         </div>
         <div className="ta-page__topbar-actions">
+          {isInstructor && (
+            <span className="fr-form">
+              {form && (
+                <Badge size="sm" status={form.status === 'draft' ? 'form.draft' : form.has_changes ? 'form.changed' : 'form.published'} />
+              )}
+              <Link className="ta-page__manage-btn" to="/app/forms/review">
+                <ClipboardList size={14} aria-hidden="true" /> {formRead && !form ? 'Set up the review form' : 'Review form'}
+              </Link>
+            </span>
+          )}
           <span className="fr-window">
             <SwapLabel name={windowState} widest={WINDOW_LABELS}>
               <span className={`fr-window__label--${windowState}`}>
