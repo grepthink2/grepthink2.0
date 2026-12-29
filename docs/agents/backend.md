@@ -17,7 +17,9 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
 - **Errors.** Raise `HTTPException` with a fixed `detail`; a failed database request raises
   `DatabaseError` (503 unavailable, 409 conflict, 500 read or write failure, each with a `code`),
   and `app/core/errors.py` logs anything else uncaught and answers
-  `{"detail": "Internal server error", "code": "internal_error"}`. In the web client a failed
+  `{"detail": "Internal server error", "code": "internal_error"}`. Cloudflare's 52x statuses count
+  as unavailable, and `app.core.db` sends a table read that never reached the database once more
+  (never a write or an `.rpc()`). In the web client a failed
   call throws `ApiError` (status, detail and the backend's `code`), and a 401 signs the user out
   locally.
 

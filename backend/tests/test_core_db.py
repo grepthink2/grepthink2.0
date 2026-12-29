@@ -11,10 +11,12 @@ from datetime import UTC, date, datetime, time
 from types import SimpleNamespace
 from uuid import UUID
 
+import httpx
 import pytest
+from postgrest import SyncPostgrestClient
 
 from app.core.db import DatabaseClient, fan_out, paged, retry_on_disconnect
-from app.core.errors import DatabaseUnavailableError
+from app.core.errors import DatabaseError, DatabaseUnavailableError
 from tests.fake_supabase import FakeSupabase
 
 
@@ -299,3 +301,83 @@ def test_without_a_count_paging_stops_at_an_empty_page(monkeypatch):
     build = lambda count: db.table("things").select("id").order("id")  # noqa: E731
     assert [row["id"] for row in paged(build)] == [0, 1, 2]
     assert db.executes == 3
+
+
+# Supabase sits behind Cloudflare, which answers a 52x status and an HTML page when it cannot get
+# an answer from the database's server. These run the real PostgREST client over a fake transport.
+
+
+class _Gateway:
+    """Answers each request with the next of ``statuses``: an HTML page, or an empty list for 200."""
+
+    def __init__(self, *statuses: int):
+        self._statuses = list(statuses)
+        self.methods: list[str] = []
+        self.urls: list[str] = []
+
+    def _answer(self, request: httpx.Request) -> httpx.Response:
+        self.methods.append(request.method)
+        self.urls.append(str(request.url))
+        status = self._statuses.pop(0)
+        if status == 200:
+            return httpx.Response(200, json=[{"id": 1}])
+        return httpx.Response(status, html="<!DOCTYPE html><html></html>")
+
+    def client(self) -> DatabaseClient:
+        session = httpx.Client(
+            transport=httpx.MockTransport(self._answer), base_url="http://db.test"
+        )
+        return DatabaseClient(SyncPostgrestClient("http://db.test", http_client=session))
+
+
+@pytest.mark.parametrize("status", [520, 521, 522, 523, 524, 525, 526])
+def test_a_cloudflare_error_is_an_outage(status):
+    """A write is asked once, whatever the status."""
+    gateway = _Gateway(status)
+    with pytest.raises(DatabaseUnavailableError) as err:
+        gateway.client().table("t").insert({"a": 1}).execute()
+    assert (err.value.status_code, err.value.pg_code) == (503, str(status))
+    assert gateway.methods == ["POST"]
+
+
+@pytest.mark.parametrize("status", [521, 522, 523, 525, 526])
+def test_a_read_that_never_reached_the_database_is_asked_again(status):
+    gateway = _Gateway(status, 200)
+    result = gateway.client().table("t").select("id").eq("id", 1).execute()
+    assert result.data == [{"id": 1}]
+    assert gateway.methods == ["GET", "GET"]
+    assert gateway.urls[0] == gateway.urls[1]
+
+
+def test_a_read_is_asked_again_only_once():
+    gateway = _Gateway(525, 525, 200)
+    with pytest.raises(DatabaseUnavailableError) as err:
+        gateway.client().table("t").select("id").execute()
+    assert err.value.retryable is False  # @retry_on_disconnect does not multiply the attempts
+    assert gateway.methods == ["GET", "GET"]
+
+
+@pytest.mark.parametrize("status", [500, 504, 524])
+def test_a_read_the_database_may_have_run_is_not_asked_again(status):
+    gateway = _Gateway(status, 200)
+    with pytest.raises(DatabaseError):
+        gateway.client().table("t").select("id").execute()
+    assert gateway.methods == ["GET"]
+
+
+@pytest.mark.parametrize("write", ["insert", "upsert", "update", "delete"])
+def test_a_write_is_never_asked_again(write):
+    gateway = _Gateway(525, 200)
+    builder = getattr(gateway.client().table("t"), write)
+    request = builder() if write == "delete" else builder({"a": 1})
+    with pytest.raises(DatabaseUnavailableError):
+        request.execute()
+    assert len(gateway.methods) == 1
+
+
+def test_a_function_call_is_never_asked_again():
+    """Its label is a read unless the caller says otherwise, and a function can write."""
+    gateway = _Gateway(525, 200)
+    with pytest.raises(DatabaseUnavailableError):
+        gateway.client().rpc("fn", {}).execute()
+    assert gateway.methods == ["POST"]
