@@ -16,6 +16,7 @@ vi.mock('@/lib/api', () => ({
   api: {
     getFinalReviewSchedule: vi.fn(),
     getClassTAs: vi.fn(),
+    getClassForms: vi.fn(),
     setReviewTA: vi.fn(),
     releaseReviewTA: vi.fn(),
     setReviewWindow: vi.fn(),
@@ -51,6 +52,7 @@ beforeEach(() => {
   };
   vi.mocked(api.getFinalReviewSchedule).mockImplementation(async () => structuredClone(stored));
   vi.mocked(api.getClassTAs).mockResolvedValue({ tas: [] });
+  vi.mocked(api.getClassForms).mockResolvedValue({ forms: [] });
 });
 afterEach(() => motion.restore());
 

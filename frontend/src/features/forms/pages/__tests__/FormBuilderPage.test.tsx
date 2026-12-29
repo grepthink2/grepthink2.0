@@ -22,6 +22,7 @@ vi.mock('@/lib/api', () => ({
   api: {
     getClassForms: vi.fn(), getFormStarts: vi.fn(), createForm: vi.fn(), getForm: vi.fn(), saveFormDraft: vi.fn(), publishForm: vi.fn(),
     discardFormChanges: vi.fn(), patchForm: vi.fn(), getAssignment: vi.fn(), updateAssignment: vi.fn(), getClassProjectsOverview: vi.fn(),
+    getEvidence: vi.fn(),
   },
 }));
 const mocked = vi.mocked(api);
@@ -103,6 +104,7 @@ beforeEach(() => {
   ctx.role = 'instructor';
   Object.values(mocked).forEach((fn) => vi.mocked(fn as () => unknown).mockReset());
   mocked.getClassProjectsOverview.mockResolvedValue({ projects: [], students: [] });
+  mocked.getEvidence.mockResolvedValue({ evidence: {} });
   mocked.getFormStarts.mockResolvedValue({ starts: [START] });
   mocked.getAssignment.mockResolvedValue(ASSIGNMENT);
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
@@ -183,6 +185,38 @@ describe('opening it', () => {
     open(path);
     expect(at()).toBe(landing);
     Object.values(mocked).forEach((fn) => expect(fn).not.toHaveBeenCalled());
+  });
+});
+
+describe('the team it is shown with', () => {
+  const REPOS: Block = { id: 'r', kind: 'evidence', source: 'repositories' };
+  beforeEach(() => mocked.getClassProjectsOverview.mockResolvedValue({
+    projects: [{ id: 'p1', name: 'Driftwood' }, { id: 'p2', name: 'Tidepool' }],
+    students: [{ id: 's1', first_name: 'Rhea', project_id: 'p1' }, { id: 's2', first_name: 'Jonah', project_id: 'p2' }],
+  } as never));
+
+  it('brings its evidence, asked again when the team changes, in the editor and the preview', async () => {
+    mocked.getEvidence.mockImplementation(async (id) => ({
+      evidence: { repositories: { state: 'data', repos: [{ repo_url: `https://github.com/${id}`, provider: 'github' }] } },
+    }));
+    serve(form({ blocks: [A, REPOS] }));
+    const user = open();
+    expect(await screen.findByText('github.com/p1')).toBeInTheDocument();
+    await user.click(button('Shown with Driftwood'));
+    await user.click(await screen.findByRole('button', { name: /^Team shown in the form/ }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Tidepool' }));
+    expect(await screen.findByText('github.com/p2')).toBeInTheDocument();
+    expect(mocked.getEvidence.mock.calls).toEqual([['p1', ['repositories']], ['p2', ['repositories']]]);
+    await user.click(screen.getByRole('radio', { name: 'Preview' }));
+    expect(await screen.findByText('github.com/p2')).toBeInTheDocument();
+  });
+
+  it('is asked for nothing by an assignment’s form', async () => {
+    serve(form({ use: 'assignment', assignment_id: 'as', blocks: [A, REPOS] }));
+    open('/app/forms/assignment/as');
+    await ready();
+    expect(await screen.findByText(/on Driftwood$/)).toBeInTheDocument();
+    expect(mocked.getEvidence).not.toHaveBeenCalled();
   });
 });
 
