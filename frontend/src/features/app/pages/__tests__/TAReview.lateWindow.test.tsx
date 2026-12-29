@@ -47,14 +47,16 @@ vi.mock('@features/schedule/scheduleModel', async (importOriginal) => ({
 }));
 // In the app the form's code loads on its first open, and React holds a Suspense reveal back, so a
 // check that no form shows could pass while one is still loading. Here it renders at once.
+const keepMounted = vi.hoisted(() => ({ now: false }));
 vi.mock('@/lib/lazyModal', () => ({
   lazyModal: (_load: unknown, isOpen: (props: LateWindowModalProps) => boolean) =>
     function LateWindowModalNow(props: LateWindowModalProps) {
-      return isOpen(props) ? <LateWindowModal {...props} /> : null;
+      return isOpen(props) || keepMounted.now ? <LateWindowModal {...props} /> : null;
     },
 }));
 
 import { api, ApiError } from '@/lib/api';
+import { stubMotion } from '@/test/motion';
 import { stubScrolling } from '@features/app/components/TSRS/viewer/__tests__/support';
 import TAReview from '../TAReview';
 
@@ -167,6 +169,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   zones.viewer = 'Etc/GMT+8';
   zones.school = 'Etc/GMT+8';
+  keepMounted.now = false;
 });
 
 afterEach(() => {
@@ -394,5 +397,56 @@ describe('TA Review — the late window form', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(api.setAssignmentLateWindow).not.toHaveBeenCalled();
+  });
+});
+
+describe('TA Review — the window line changes in sight', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => motion.restore());
+
+  it('keeps the old line until the form has gone, then crossfades to the new one', async () => {
+    const user = userEvent.setup();
+    serve();
+    const saved = { ...TSR3, accept_until: '2026-11-21T01:00:00+00:00' };
+    vi.mocked(api.setAssignmentLateWindow).mockResolvedValue(saved);
+    // The dialog has to be able to leave here, so it is not taken away with `open`.
+    keepMounted.now = true;
+    await renderPage();
+    await openForm(user);
+    await motion.finish();
+    await pickTime(user, new Date(2026, 10, 20), '17:00');
+    await motion.finish();
+    await user.click(within(formDialog()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByText('Accept late submissions')?.closest('[inert]')).not.toBeNull());
+    expect(windowLine().textContent).toBe(`Deadline ${formatDeadline(TSR3)} · No late window`);
+
+    await motion.finish();
+    expect(screen.queryByText('Accept late submissions')).toBeNull();
+    const until = `Late submissions until ${formatInstant(saved.accept_until)}`;
+    expect(within(windowLine()).getByText(until).closest('[inert]')).toBeNull();
+    expect(within(windowLine()).getByText('No late window').closest('[inert]')).not.toBeNull();
+    await motion.finish();
+    expect(windowLine().textContent).toBe(`Deadline ${formatDeadline(TSR3)} · ${until}`);
+  });
+
+  it('opens again as it leaves with the window just saved', async () => {
+    const user = userEvent.setup();
+    serve();
+    const saved = { ...TSR3, accept_until: new Date(2026, 10, 20, 17, 0).toISOString() };
+    vi.mocked(api.setAssignmentLateWindow).mockResolvedValue(saved);
+    keepMounted.now = true;
+    await renderPage();
+    await openForm(user);
+    await motion.finish();
+    await pickTime(user, new Date(2026, 10, 20), '17:00');
+    await motion.finish();
+    await user.click(within(formDialog()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByText('Accept late submissions')?.closest('[inert]')).not.toBeNull());
+    await user.click(screen.getByRole('button', { name: OPEN_FORM }));
+    expect(within(formDialog()).getByRole('button', { name: 'Remove late window' })).toBeInTheDocument();
+    expect(within(formDialog()).getByRole('button', { name: /^Accept late submissions until/ })).toHaveAccessibleName(/5:00 PM$/);
   });
 });

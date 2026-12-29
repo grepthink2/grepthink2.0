@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
-import { Copy, Check, Menu } from 'lucide-react';
+import { Copy, Menu } from 'lucide-react';
+import { DrawnCheck, SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import { useClass, useSelectedClassRole } from '@/lib/classContext';
 import { NotificationsBell } from '@features/notifications/components/NotificationsBell';
 import ProfileMenu from './ProfileMenu';
@@ -21,6 +22,7 @@ const pageTitles: Record<string, string> = {
 const prefixTitles: [prefix: string, title: string][] = [
   ['/app/messages/', 'Messages'],
   ['/app/people/', 'Profile'],
+  ['/app/help-center/', 'Help Center'],
 ];
 
 function standaloneTitleFor(path: string): string {
@@ -47,6 +49,8 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onToggleNav, onOpenSear
   const classRole = useSelectedClassRole();
 
   const [copiedCode, setCopiedCode] = useState(false);
+  const copiedTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
 
   const headerRef = useRef<HTMLElement>(null);
 
@@ -88,7 +92,9 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onToggleNav, onOpenSear
     if (selectedClass?.course_code) {
       navigator.clipboard.writeText(selectedClass.course_code);
       setCopiedCode(true);
-      setTimeout(() => setCopiedCode(false), 2000);
+      // A second press starts the two seconds again.
+      window.clearTimeout(copiedTimer.current);
+      copiedTimer.current = window.setTimeout(() => setCopiedCode(false), 2000);
     }
   };
 
@@ -156,7 +162,9 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onToggleNav, onOpenSear
                     }`}
                     aria-hidden="true"
                   >
-                    {copiedCode ? <Check size={14} /> : <Copy size={14} />}
+                    <SwapLabel name={copiedCode ? 'copied' : 'copy'}>
+                      {copiedCode ? <DrawnCheck size={14} /> : <Copy size={14} />}
+                    </SwapLabel>
                   </span>
                 </button>
               </>

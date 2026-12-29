@@ -63,6 +63,11 @@
       "note": "Answers {inserted_count, matched_count, removed_from_teams, skipped_rows: [{row, name}]}. A row with no email is not added; skipped_rows lists each by its line in the file, with the student's name or null."
     },
     {
+      "id": "get_class_roster", "title": "Read the class roster, students and TAs", "role": "student|ta|instructor",
+      "method": "GET", "endpoint": "/api/classes/{class_id}/roster", "uiRoute": "/app/roster",
+      "note": "The class instructor and anyone enrolled in the class. Answers {students: [...], uploaded_at}. A row with enrollment_role 'ta' is a TA: ta_projects names the teams they are the meeting TA of (empty for everyone else; a Review TA's teams are not listed). projects names the teams a person is a member of."
+    },
+    {
       "id": "roster_timeline", "title": "Enrollment and team-join timeline for roster students", "role": "instructor",
       "method": "GET", "endpoint": "/api/classes/{class_id}/roster/timeline", "uiRoute": "/app/roster"
     },
@@ -96,6 +101,19 @@
       "method": "PATCH", "endpoint": "/api/classes/{class_id}/end-date",
       "params": {"end_date": "date! (the last day of classes, before finals; from the class's start_date to 370 days after it, else 400; 409 when a week after the new last day already has attendance, or when the class's last sprint ends after the Sunday of the new last day's week, Monday to Sunday)"},
       "uiRoute": "/app/my-classes → Class Settings"
+    },
+    {
+      "id": "set_class_image", "title": "Set or replace a class's image", "role": "instructor",
+      "method": "POST", "endpoint": "/api/classes/{class_id}/image",
+      "params": {"file": "JPEG, PNG or WebP multipart! (at most 2 MB, else 413; any other file, SVG included, is a 400)"},
+      "uiRoute": "/app/my-classes → Class Settings",
+      "note": "Shown as the class card's banner, about 3:1. Answers the class; image_url is the image's public address."
+    },
+    {
+      "id": "remove_class_image", "title": "Remove a class's image", "role": "instructor",
+      "method": "DELETE", "endpoint": "/api/classes/{class_id}/image",
+      "uiRoute": "/app/my-classes → Class Settings",
+      "note": "The class card goes back to its gradient. Answers the class, with image_url null."
     },
     {
       "id": "update_class_sprints", "title": "Set or change a class's sprint schedule", "role": "instructor",
@@ -205,17 +223,18 @@
     },
 
     {
-      "id": "create_assignment", "title": "Create an assignment/module (TSR or feedback)", "role": "instructor",
+      "id": "create_assignment", "title": "Create an assignment/module (TSR, feedback, interest form or custom form)", "role": "instructor",
       "method": "POST", "endpoint": "/api/assignments",
-      "params": {"class_id": "uuid!", "title": "string!", "open_date": "date!", "close_date": "date!", "status": "enum(draft|publish) (default draft)", "assignment_type": "enum(tsr|feedback|interest_form)"},
-      "uiRoute": "/app/modules", "multiStep": true
+      "params": {"class_id": "uuid!", "title": "string!", "open_date": "date!", "close_date": "date!", "status": "enum(draft|publish) (default draft)", "assignment_type": "enum(tsr|feedback|interest_form|custom)"},
+      "uiRoute": "/app/modules", "multiStep": true,
+      "note": "Answers 201 with the assignment row. A custom assignment's questions are a form: create it as a draft (400 'A custom form is published from its form' with status publish), then create_form with its assignment_id, publish_form, and update_assignment with status publish."
     },
     {
       "id": "update_assignment", "title": "Edit an assignment (title, dates, status, late window)", "role": "instructor",
       "method": "PATCH", "endpoint": "/api/assignments/{assignment_id}",
-      "params": {"title": "string", "open_date": "date", "close_date": "date", "status": "enum(draft|publish)", "assignment_type": "enum(tsr|feedback|interest_form)", "accept_until": "datetime (ISO 8601 with offset, none = UTC; opens a late-submission window after the deadline)", "clear_accept_until": "bool"},
+      "params": {"title": "string", "open_date": "date", "close_date": "date", "status": "enum(draft|publish)", "assignment_type": "enum(tsr|feedback|interest_form|custom)", "accept_until": "datetime (ISO 8601 with offset, none = UTC; opens a late-submission window after the deadline)", "clear_accept_until": "bool"},
       "uiRoute": "/app/modules",
-      "note": "Once a published assignment's deadline (due_at, the end of close_date in the school's time zone) has passed, close_date cannot be moved and the assignment cannot be unpublished (400); set accept_until to accept late submissions instead. A draft can always be rescheduled. A TA with the late-window permission uses set_late_window instead."
+      "note": "Once a published assignment's deadline (due_at, the end of close_date in the school's time zone) has passed, close_date cannot be moved and the assignment cannot be unpublished (400); set accept_until to accept late submissions instead. A draft can always be rescheduled. A TA with the late-window permission uses set_late_window instead. A custom assignment is published only once its form is (400 'Publish the form first'), and no assignment changes its type to or from custom (400 'A custom form cannot become another type' / 'This assignment cannot become a custom form')."
     },
     {
       "id": "set_late_window", "title": "Set, move or remove an assignment's late window", "role": "instructor|ta",
@@ -227,12 +246,12 @@
     {
       "id": "list_assignments", "title": "List a class's assignments", "role": "student|ta|instructor",
       "method": "GET", "endpoint": "/api/assignments?class_id={class_id}", "uiRoute": "/app/assignments",
-      "note": "The class instructor sees every status; a student or TA of the class the published ones. Everyone else 403 'You are not enrolled in this class', and a class that does not exist is 404."
+      "note": "The class instructor sees every status; a student or TA of the class the published ones. A custom assignment also has form_filled_in_by (each_student|team), and for the instructor form_status (none|draft|published), form_has_changes, form_submitted and form_total (students, or teams with a student on them). Everyone else 403 'You are not enrolled in this class', and a class that does not exist is 404."
     },
     {
       "id": "get_assignment", "title": "Open one assignment, with my teams for a TSR", "role": "student|ta|instructor",
       "method": "GET", "endpoint": "/api/assignments/{assignment_id}", "uiRoute": "/app/assignments/{assignment_id}",
-      "note": "What a deadline reminder's link opens. The class instructor gets any status; a student or TA of the class a published assignment. A draft, and an assignment in a class the caller is not in, answer 404 'Assignment not found', as a missing one does. For a TSR, teams lists the caller's teams in the class, each with whether they have submitted for it and scrum_master_id: who answers its Scrum Master step (the team's scrum master when the TSR opened), or null."
+      "note": "What a deadline reminder's link opens. The class instructor gets any status; a student or TA of the class a published assignment. A draft, and an assignment in a class the caller is not in, answer 404 'Assignment not found', as a missing one does. For a TSR, teams lists the caller's teams in the class, each with whether they have submitted for it and scrum_master_id: who answers its Scrum Master step (the team's scrum master when the TSR opened), or null. A custom assignment has form_filled_in_by; read its form with get_assignment_form."
     },
     {
       "id": "submit_tsr", "title": "Submit a Team Status Report about a teammate", "role": "project-member",
@@ -262,6 +281,27 @@
       "method": "POST", "endpoint": "/api/assignments/{assignment_id}/tsr-text-checks", "rateLimit": "30/min per user",
       "params": {"question": "enum(went_well|to_improve)!", "pairs": "array! of {a: tsr_id!, b: tsr_id!} (1 to 40, two different answers each)"},
       "note": "Answers {checks: [{a, b, same_text}]}: same_text is a model's probability, 0 to 1, that both texts come from one piece of writing. A pair without an answer is left out, and checks is [] while the check is switched off. For whoever may read the answers in view_tsr_overview, with its refusals; both answers of a pair must be the latest ones of one team about one person, or the whole request is a 404 'These answers can't be compared'. The texts go to Cloudflare Workers AI with names, links, emails, handles and commit hashes replaced; nothing is stored."
+    },
+    {
+      "id": "delete_assignment", "title": "Delete an assignment", "role": "instructor",
+      "method": "DELETE", "endpoint": "/api/assignments/{assignment_id}", "uiRoute": "/app/modules",
+      "note": "Answers 204. A custom assignment's form, its answers and its submissions go with it. Anyone but the class instructor gets 403 'Only the class instructor can do this'; 404 'Assignment not found'."
+    },
+    {
+      "id": "get_assignment_form", "title": "Read a custom assignment's form, with my places and what I submitted", "role": "any",
+      "method": "GET", "endpoint": "/api/assignments/{assignment_id}/form",
+      "note": "For anyone enrolled in the class, and its instructor. Returns {form: {id, title, version, filled_in_by (each_student|team), blocks}, window: {open_date, close_date, due_at, accept_until}, can_submit, places}. Only a student has places and can_submit true; the instructor and a TA get [] and false. A place is where one submission goes: one per team of the student in the class (people are the teammates, or every member when the form is filled in one per team), or one with project_id null for a student on no team (none when it is one per team). Each is {project_id, project_name, people: [{user_id, name}], submitted_at, updated_at, submitted_by, answers: [{block_id, role (null), subject_id, value, version, updated_by, updated_at}], earlier}; earlier holds the answers whose question has changed since, or about someone who left the team, each with block (as it was asked) and subject_name. Readable outside the window too. Refusals, in this order: 404 'Assignment not found'; 400 'Assignment is not a custom form'; 400 'Assignment is not published' (the instructor reads a draft assignment, and gets 400 'Publish the form first' without a published form); 403 'You are not enrolled in this class'."
+    },
+    {
+      "id": "submit_assignment_form", "title": "Submit a custom assignment's form", "role": "student",
+      "method": "PUT", "endpoint": "/api/assignments/{assignment_id}/form/submission", "rateLimit": "30/min per user",
+      "params": {"project_id": "uuid (the team it is for; null only for a student on no team)", "version": "int! (form.version from get_assignment_form)", "answers": "array! of {block_id!, subject_id: uuid (the person, on a question asked each_member), value: string | number | option id | option ids | null} (at most 400)"},
+      "note": "Submits one place, or submits it again: the body is every answer of the place, and an answer it leaves out or sends empty is deleted. Answers the place as get_assignment_form gives it; submitted_at keeps the first time. Refusals, in this order, with nothing written: 404 'Assignment not found'; 400 'Assignment is not a custom form'; 400 'Assignment is not published'; 403 'You are not enrolled in this class'; 403 'Only students submit this' (the instructor, a TA); 403 'You are not on that team', or 400 'Choose the team this is for' without a project_id; 403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 409 'The form changed. Reload it to go on.' (code FORM_VERSION_CHANGED) when version is not the published one; 400 for an answer that does not fit its question; 422 with detail [{block_id, subject_id, message}] for required questions left empty, once per person where one is asked each_member."
+    },
+    {
+      "id": "list_form_submissions", "title": "Read who submitted a custom assignment, and what", "role": "instructor",
+      "method": "GET", "endpoint": "/api/assignments/{assignment_id}/form/submissions",
+      "note": "Returns {form (null until it is published), submissions, not_submitted, submitted_count, total_count}. submissions, by team then name: {project_id, project_name, respondent: {user_id, name} (null when one per team), people (whom the answers are about, on the team still or not), submitted_at, updated_at, late (first submitted at or after due_at), version, answers, earlier}. not_submitted: {user_id, name, project_id, project_name}, a student once per team of theirs, or {project_id, project_name} when one per team; empty while the assignment is a draft. The counts are of the class's students (never a TA), or its teams with a student on them. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Assignment not found'; 400 'Assignment is not a custom form'."
     },
 
     {
@@ -365,6 +405,28 @@
       "id": "release_review_slot", "title": "Release a team's final-review slot", "role": "product owner|instructor",
       "method": "POST", "endpoint": "/api/tas/projects/{project_id}/review-slot/release",
       "note": "Clears the team's review time and drops its Review TA; answers {released: false} when it held no slot. Same rules as book_review_slot."
+    },
+    {
+      "id": "get_review_form", "title": "Read a team's final review form, with its answers", "role": "instructor|ta",
+      "method": "GET", "endpoint": "/api/projects/{project_id}/review-form",
+      "note": "Returns {form: {id, title, version, blocks} as it is published (null while the class has none in use), viewer_role (instructor|meeting_ta|review_ta|ta), people: [{user_id, name, on_team}], answers, earlier}. Each answer is {block_id, role, subject_id (the member it is about, on a question asked for each one), value, version, updated_by, updated_at}; earlier holds those whose question has changed since and those about someone who left the team, each with block, the question as it was asked. Anyone but the class instructor and its TAs gets 403 'Only the instructor or class TAs can access final-review details'; 404 'Project not found'."
+    },
+    {
+      "id": "save_review_answers", "title": "Answer a team's final review form", "role": "instructor|meeting-ta|ta",
+      "method": "PUT", "endpoint": "/api/projects/{project_id}/review-form/answers", "rateLimit": "30/min per user",
+      "params": {"version": "int! (the version get_review_form gave)", "answers": "object[]! (1-200 of {block_id, role: meeting_ta|review_ta|instructor, subject_id: a member of the team on an each_member question and null on a once one, value: a string, a number, an option's id, or a list of them on a choice of several; null clears the answer})"},
+      "note": "Who writes what: the team's meeting TA as meeting_ta, its Review TA as review_ta, the instructor as any role, another TA nothing (403 'You cannot answer as that role on this team'). Send only what changed: every other answer stays. Returns {answers}, the team's current ones. One answer refused refuses the save, and nothing is written: 409 'This class has no published review form'; 409 'The form changed. Reload it to go on.' (code FORM_VERSION_CHANGED); 400 'That question is not in the form', 'That block takes no answer', 'That role does not answer this question', 'Answer this question once for the team', 'Answer this question for a member of the team', 'Each answer once', or what is wrong with the value. A required question may be left empty."
+    },
+    {
+      "id": "get_team_evidence", "title": "Read what GrepThink holds about a team, for its review", "role": "instructor|ta",
+      "method": "GET", "endpoint": "/api/projects/{project_id}/evidence",
+      "params": {"sources": "string (query: names separated by commas, of sprint_report, release_summary, test_report, burnup, attendance, repositories; all six without it)"},
+      "note": "Returns {evidence: {<source>: {state, ...}}}: a document's state (none|draft|final), dates and document_id, with sprint_name, made and sprints for the newest sprint report, and tests_passed and tests_total (null until a scenario has a result) for the test report; the burnup of the sprint the board opens on {sprint, unit, done, total, days}; weekly TA meeting attendance {meetings, by_member: [{user_id, present, late, absent}]}; repositories {repos: [{repo_url, provider}]}. Attendance is only for the instructor and the team's meeting TA: anyone else gets {state: 'withheld'}. Writes nothing. Anyone but the class instructor and its TAs gets 403 'Only the instructor or a class TA can read this'; 422 'Unknown evidence source'; 404 'Project not found'."
+    },
+    {
+      "id": "get_review_guide", "title": "Read how your team will be reviewed", "role": "any",
+      "method": "GET", "endpoint": "/api/classes/{class_id}/review-guide",
+      "note": "Returns {guide: {title, sections: [{title (null before the first section), items: [{question, note_md}]}]}}: the published review form's questions that have a note for the team. guide is null while the form is not published, is not shown to students, or has no note. For the class instructor and anyone enrolled; others get 403 'You do not have access to this class'; 404 'Class not found'."
     },
     {
       "id": "assign_meeting_ta", "title": "Assign the meeting TA for a project", "role": "instructor",
@@ -706,6 +768,57 @@
       "id": "list_class_documents", "title": "List every team's documents in a class", "role": "instructor|ta",
       "method": "GET", "endpoint": "/api/classes/{class_id}/documents",
       "note": "Returns {documents}: one row per document of the class's teams, team by team, each {id, kind, title, project_id, project_name, sprint_name, status, head_revision, finalized_revision, edited_since, updated_at}. Anyone but the class instructor and its TAs gets 403 'Only the instructor or a class TA can read the class's documents'; a class that does not exist is 404."
+    },
+    {
+      "id": "list_class_forms", "title": "List a class's forms", "role": "instructor",
+      "method": "GET", "endpoint": "/api/classes/{class_id}/forms",
+      "note": "Returns {forms}, oldest first: the class's final review form and its custom assignments' forms, each {id, use (final_review|assignment), title, status (draft|published), version (null until published), has_changes, assignment_id, saved_at}. has_changes: published, and its draft differs from what is published, in content or in order. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; a class that does not exist is 404."
+    },
+    {
+      "id": "list_form_starts", "title": "List what a new form can start from", "role": "instructor",
+      "method": "GET", "endpoint": "/api/classes/{class_id}/form-starts",
+      "params": {"use": "enum(final_review|assignment)! (query)"},
+      "note": "Returns {starts}: GrepThink's templates (from grepthink, id is the template's key), then the caller's own forms of that use in any of their classes that hold at least one block (from own, id is the form's), then blank. Each {id, from, title, about, class_label (an own form's class), sections, questions, section_names}. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; a class that does not exist is 404."
+    },
+    {
+      "id": "create_form", "title": "Start the class's review form, or a custom assignment's form", "role": "instructor",
+      "method": "POST", "endpoint": "/api/classes/{class_id}/forms", "rateLimit": "20/min per user",
+      "params": {"use": "enum(final_review|assignment)!", "assignment_id": "uuid (required for an assignment, refused for final_review)", "start": "object! ({from: template|form|outline|blank, id: a template's key or a form's id, blocks: an outline's blocks})", "title": "string (<= 200; by default 'Final review form' or the copied form's title, and an assignment's own title)"},
+      "note": "Copies the start into the new form's draft and answers 201 with the form as get_form does. Nobody but the instructor sees it until it is published. An assignment's form starts as filled in by each student. 409 'This class already has a review form' or 'This assignment already has a form'; 404 'Starting point not found' for a template of another use or a form that is not the caller's; 404 'Assignment not found' for one of another class; 400 'This assignment does not take a form' unless its type is custom; 422 for an outline's blocks that are not well-formed, or a body whose use and assignment_id disagree. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'."
+    },
+    {
+      "id": "get_form", "title": "Read a form as its instructor edits it", "role": "instructor",
+      "method": "GET", "endpoint": "/api/forms/{form_id}",
+      "note": "Returns {id, class_id, use, assignment_id, title, started_from, filled_in_by (each_student|team, an assignment's only), team_page_on, status, version, published_at, rev, saved_at, blocks (the draft), published_blocks (null until published), answers: {answered, total, unit (teams|students)}, answers_by_block: {block id: how many answered it}}. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
+    },
+    {
+      "id": "save_form_draft", "title": "Save a form's draft", "role": "instructor",
+      "method": "PUT", "endpoint": "/api/forms/{form_id}/draft", "rateLimit": "60/min per user",
+      "params": {"rev": "int! (the rev the edit started from)", "title": "string! (<= 200)", "blocks": "object[]! (the whole form, in order, at most 60, each with an id of its own (1-40 of A-Z a-z 0-9 _ -) that never changes, because answers are stored by it. section: {title, intro_md}; short_answer and long_answer: {question, guidelines_md, team_note_md, placeholder, required, asked: once|each_member, answered_by: at least one of meeting_ta|review_ta|instructor}; number: the same with {min, max, step: 1|0.5|0.1, unit}; choice: the same with {options: at most 12 of {id, label}, multiple}; text: {body_md}; evidence: {source: sprint_report|release_summary|test_report|burnup|attendance|repositories}. An assignment's blocks have no answered_by, team_note_md or evidence)", "filled_in_by": "enum(each_student|team) (an assignment's form, until its first publish)"},
+      "note": "Answers {rev, saved_at}. A draft may be incomplete; people keep using the published version until it is published again, but the title acts at once. 409 'This form was changed somewhere else. Reload it to go on.' (code FORM_DRAFT_STALE) when rev is not the stored one, and nothing is written; 422 for blocks that are not well-formed or take more than 200,000 bytes; 400 'Who fills in a form can't change once it is published' or 'Only an assignment's form says who fills it in'. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
+    },
+    {
+      "id": "update_form", "title": "Show a review form's notes to students, or stop", "role": "instructor",
+      "method": "PATCH", "endpoint": "/api/forms/{form_id}",
+      "params": {"team_page_on": "bool!"},
+      "note": "Acts at once, on a published form too, and keeps the notes while it is off. Answers the form as get_form does. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
+    },
+    {
+      "id": "publish_form", "title": "Publish a form", "role": "instructor",
+      "method": "POST", "endpoint": "/api/forms/{form_id}/publish", "rateLimit": "20/min per user",
+      "params": {"rev": "int! (the rev the caller is looking at)"},
+      "note": "Freezes the draft as the form's next version, which people use from then on, and answers the form as get_form does. A draft that changes nothing makes no version. Answers already given are kept: one whose question now asks for something else is shown as from an earlier version. 422 with detail [{block_id, field, message}] for a draft that is not ready (an empty question, a range upside down, fewer than two options, a link that is not http, no question at all); 409 'This form was changed somewhere else. Reload it to go on.' (code FORM_DRAFT_STALE) when rev is not the stored one, and nothing is written. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
+    },
+    {
+      "id": "discard_form_changes", "title": "Go back to the published form", "role": "instructor",
+      "method": "POST", "endpoint": "/api/forms/{form_id}/discard", "rateLimit": "20/min per user",
+      "params": {"rev": "int (the rev the caller is looking at; without it, whatever the draft is now is thrown away)"},
+      "note": "Copies the published blocks back into the draft (the title stays) and answers the form as get_form does. 409 'This form was never published'; 409 (code FORM_DRAFT_STALE) when rev is not the stored one, and nothing is written. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
+    },
+    {
+      "id": "delete_form", "title": "Delete a form that was never published", "role": "instructor",
+      "method": "DELETE", "endpoint": "/api/forms/{form_id}", "rateLimit": "20/min per user",
+      "note": "Answers 204. 409 'A published form can't be deleted'. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
     }
   ]
 }

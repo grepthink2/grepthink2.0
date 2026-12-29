@@ -3,6 +3,8 @@ import type { ComponentProps } from 'react';
 import ReactMarkdown from 'react-markdown';
 import type { Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { inlineMarks } from './inlineMarks';
+import { onlyHttpLinks } from './readInline';
 import './MarkdownText.scss';
 
 interface Props {
@@ -10,6 +12,11 @@ interface Props {
   className?: string;
   /** 'compact' (default) is the dense look of scrum cards and comments; 'document' is a full page body (the project description). */
   variant?: 'compact' | 'document';
+  /**
+   * 'inline' renders bold, italics, inline code, links and paragraphs only: everything else shows as typed. A
+   * bare address is not a link, and a link goes to an http(s) address. @default 'all'
+   */
+  marks?: 'all' | 'inline';
 }
 
 // True inside a rendered link (the `a` override provides it), where an image must not add a second <a>.
@@ -50,6 +57,9 @@ const COMPONENTS: Components = {
   ),
 };
 
+// What `marks="inline"` may render. The text is escaped first; this stands behind the escaping.
+const INLINE_ELEMENTS = ['p', 'strong', 'em', 'code', 'a'];
+
 /**
  * Shared markdown renderer for user-authored bodies (story/task descriptions,
  * comments). Styling comes from the `.gt-md` layer in MarkdownText.scss.
@@ -59,13 +69,24 @@ const COMPONENTS: Components = {
  * text: with `skipHtml` off and no rehype-raw, react-markdown renders it as
  * the literal characters typed.
  */
-export default function MarkdownText({ children, className = '', variant = 'compact' }: Props) {
+export default function MarkdownText({ children, className = '', variant = 'compact', marks = 'all' }: Props) {
   const root = variant === 'document' ? 'gt-md gt-md--document' : 'gt-md';
   return (
     <div className={`${root} ${className}`.trim()}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
-        {children}
-      </ReactMarkdown>
+      {marks === 'inline' ? (
+        <ReactMarkdown
+          remarkPlugins={[onlyHttpLinks(children)]}
+          allowedElements={INLINE_ELEMENTS}
+          unwrapDisallowed
+          components={COMPONENTS}
+        >
+          {inlineMarks(children)}
+        </ReactMarkdown>
+      ) : (
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
+          {children}
+        </ReactMarkdown>
+      )}
     </div>
   );
 }

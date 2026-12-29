@@ -1,6 +1,7 @@
 import { createRef } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { stubMotion } from '@/test/motion';
 import { FieldShell, type FieldShellContext } from '../FieldShell';
 
 /** A plain input wired to the shell the way the kit's controls wire theirs. */
@@ -192,5 +193,70 @@ describe('FieldShell', () => {
   it('renders no label element without a label', () => {
     const { container } = render(<FieldShell>{({ id }) => <input id={id} aria-label="Filter" />}</FieldShell>);
     expect(container.querySelector('label, .gt-field__label')).toBeNull();
+  });
+});
+
+describe('FieldShell, its line coming and going', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => motion.restore());
+  const shell = (props: { error?: string; helperText?: string; count?: number; max?: number }) => (
+    <FieldShell label="Title" {...props}>{control}</FieldShell>
+  );
+  const field = () => screen.getByRole('textbox', { name: 'Title' });
+  /** Every id the control names is one element, and it is on show. */
+  const describers = () => (field().getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((id) => {
+    const found = document.querySelectorAll(`[id="${id}"]`);
+    expect(found).toHaveLength(1);
+    expect(found[0].closest('[inert], [aria-hidden]')).toBeNull();
+    return found[0].textContent;
+  });
+
+  it('there from the start, does not move', () => {
+    render(shell({ error: 'Give it a title.' }));
+    expect(document.querySelector('[data-folding], .gt-swap__layer--in')).toBeNull();
+  });
+
+  it('folds an error in, and out with its last words, which no longer describe the control', async () => {
+    const { rerender } = render(shell({}));
+    rerender(shell({ error: 'Give it a title.' }));
+    expect(document.querySelectorAll('[data-folding]')).toHaveLength(1);
+    expect(describers()).toEqual(['Give it a title.']);
+    expect(field()).toHaveAttribute('aria-invalid', 'true');
+    await motion.finish();
+    rerender(shell({}));
+    expect(screen.getByText('Give it a title.').closest('[inert]')).not.toBeNull();
+    expect(field()).not.toHaveAttribute('aria-describedby');
+    expect(field()).not.toHaveAttribute('aria-invalid');
+    await motion.finish();
+    expect(screen.queryByText('Give it a title.')).toBeNull();
+  });
+
+  it('crossfades a help line and an error, there and back in a moment', async () => {
+    const { rerender } = render(shell({ helperText: 'Shown to your team' }));
+    rerender(shell({ helperText: 'Shown to your team', error: 'Give it a title.' }));
+    expect(screen.getByText('Shown to your team').closest('[inert]')).toHaveAttribute('aria-hidden', 'true');
+    expect(describers()).toEqual(['Give it a title.']);
+    expect(document.querySelector('[data-folding]')).toBeNull();
+    rerender(shell({ helperText: 'Shown to your team' }));
+    expect(describers()).toEqual(['Shown to your team']);
+    rerender(shell({ helperText: 'Shown to your team', error: 'Give it a title.' }));
+    expect(describers()).toEqual(['Give it a title.']);
+    await motion.finish();
+    expect(screen.queryByText('Shown to your team')).toBeNull();
+  });
+
+  it('folds an error in beside a counter that was there', async () => {
+    const { rerender } = render(shell({ count: 3, max: 80 }));
+    rerender(shell({ count: 3, max: 80, error: 'Too short.' }));
+    expect(document.querySelector('[data-folding]')).toHaveClass('gt-field__line');
+    expect(describers()).toEqual(['Too short.', '3 / 803 of 80 characters']);
+    rerender(shell({ count: 3, max: 80 }));
+    expect(describers()).toEqual(['3 / 803 of 80 characters']);
+    await motion.finish();
+    expect(screen.queryByText('Too short.')).toBeNull();
+    expect(screen.getByText('3 / 80')).toBeInTheDocument();
   });
 });

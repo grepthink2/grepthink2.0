@@ -1,4 +1,4 @@
-A short message that floats in at the bottom right after something happened (saved, moved, failed), with an optional action such as Undo, and fades away on its own.
+A short message that floats in at the bottom right after something happened (saved, moved, failed), with an optional action such as Undo, and goes away on its own.
 
 ## Use
 
@@ -29,6 +29,8 @@ One toast on its own, as the preview lays them out:
 - `onDismiss`: shows the × and lets the toast time out.
 - `duration` in ms: by default 5 seconds, 8 for an error, and an error with an action stays until dismissed. `0` keeps it.
 
+It settles in from the bottom edge and goes back the same way. A success draws its check once.
+
 An error toast is announced at once (`role="alert"`); the others politely.
 
 ## The consumer supplies
@@ -43,7 +45,7 @@ An error toast is announced at once (`role="alert"`); the others politely.
 
 ## ToastStack
 
-The fixed container at the bottom right of the window: newest first, at most three shown.
+The fixed container at the bottom right of the window: newest first, at most three shown. It draws into `<body>`, wherever you render it, and when a toast goes the ones above it glide down.
 
 - `toasts`: the queue (`{ id, variant, message, actionLabel?, onAction?, duration? }`); `onDismiss(id)`.
 

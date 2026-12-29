@@ -16,7 +16,7 @@ export interface ChartCardProps {
 const GENERIC_EMPTY = { icon: Inbox, title: 'Nothing to show', hint: 'There is no data for this view yet.' };
 
 /**
- * Every chart's container (brief §4 #3). Refetching keeps the previous content at 60% opacity; an error is an inline strip
+ * Every chart's container (brief §4 #3). A refetch a person asked for dims the previous content once it takes a moment; an error is an inline strip
  * (a status: the page's failure strip is its one alert, so a total failure does not raise five); an empty card never draws
  * its chart.
  */

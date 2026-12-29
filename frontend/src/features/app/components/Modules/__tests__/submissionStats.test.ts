@@ -1,5 +1,5 @@
 import type { ApiAssignment } from '@/lib/api';
-import { countOf, headerTotals, submissionsSummary, tsrStatsOf, type TsrStats } from '../submissionStats';
+import { countOf, headerTotals, submissionCounts, submissionsSummary, tsrStatsOf, type TsrStats } from '../submissionStats';
 
 function stats(
   teamsTotal: number,
@@ -78,5 +78,21 @@ describe('tsrStatsOf', () => {
 
   it('is undefined for a row without teams_total', () => {
     expect(tsrStatsOf(base)).toBeUndefined();
+  });
+});
+
+describe('what a kind counts', () => {
+  const row = (rest: Partial<ApiAssignment>) => ({ teams_total: 9, teams_complete: 4, ...rest }) as ApiAssignment;
+
+  it('counts a custom form by its own totals, and nothing for a type it does not know', () => {
+    expect(submissionCounts(row({ assignment_type: 'tsr' }))).toEqual({ submitted: 4, total: 9 });
+    expect(submissionCounts(row({ assignment_type: 'custom', form_submitted: 3, form_total: 12 }))).toEqual({ submitted: 3, total: 12 });
+    expect(submissionCounts(row({ assignment_type: 'quiz' as never }))).toEqual({ submitted: 0, total: 0 });
+  });
+
+  it('keeps TSR counts to TSRs', () => {
+    expect(tsrStatsOf(row({ assignment_type: 'custom' }))).toBeUndefined();
+    expect(tsrStatsOf(row({ assignment_type: 'quiz' as never }))).toBeUndefined();
+    expect(tsrStatsOf(row({}))?.teamsTotal).toBe(9);
   });
 });

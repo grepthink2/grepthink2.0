@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { stubMotion } from '@/test/motion';
 import { APP_VERSION } from '@features/releases/version';
 import { SEEN_KEY } from '@features/releases/seenStore';
 
@@ -181,5 +182,22 @@ describe('HeaderMenu', () => {
     await user.keyboard('{Escape}');
     expect(button()).toHaveFocus();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('crossfades its three lines and its x, the dot with the lines', async () => {
+    const motion = stubMotion();
+    try {
+      renderMenu();
+      await userEvent.click(button());
+      const layers = () => Array.from(button().querySelectorAll('.gt-swap__layer'));
+      expect(layers().map((el) => el.className.split('--')[1])).toEqual(['out', 'in']);
+      expect(layers()[0].querySelector('.gt-new-dot')).not.toBeNull();
+      expect(layers()[1].querySelector('.gt-new-dot')).toBeNull();
+      await motion.finish();
+      expect(layers()).toHaveLength(1);
+      expect(button().querySelector('.lucide-x')).not.toBeNull();
+    } finally {
+      motion.restore();
+    }
   });
 });

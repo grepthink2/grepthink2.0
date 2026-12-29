@@ -5,46 +5,98 @@
 // in place while the labels fade in beside it.
 $sidebar-rail-width: 64px;
 $sidebar-open-width: 256px;
+$sidebar-drawer-width: 264px;
 $sidebar-gutter: 0.75rem;
 $sidebar-item-pad-x: 0.6875rem;
+// The gutters and the row's own padding, which end a row's content short of the sidebar's width.
+$sidebar-row-inset: calc(2 * #{$sidebar-gutter} + #{$sidebar-item-pad-x});
 // The sidebar is a --gt-sidebar fill, green in both themes, so its labels, dividers and hovers are
 // --gt-on-fill at some strength. The open sidebar's and the drawer's shadows have no --gt-*
 // equivalent of the same value, so they stay raw rgba.
 $sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
 
+$sidebar-shadow: 8px 0 24px rgba(0, 0, 0, 0.18);
+
+// Everything that fades with the rail: the labels, the headings, the dividers, a count, the shadow. They keep
+// their fade under reduced motion, where index.css cuts every other transition with !important.
+@mixin rail-fade {
+  transition: opacity var(--gt-dur-fast) linear;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: var(--gt-dur-fast) !important;
+  }
+}
+
 .sidebar {
   background-color: var(--gt-sidebar);
   width: $sidebar-rail-width;
-  display: flex;
-  flex-direction: column;
   position: fixed;
   top: 0;
   bottom: 0;
   left: 0;
   z-index: $z-index-modal - 1; // over the page and its dropdowns, under every modal
   font-family: $primary-font; // Use Poppins from system
-  overflow: hidden; // the labels sit beside their icons at full width even while the rail is closed
-  @include gt-transition-medium(width, box-shadow);
+  transition: width calc(var(--gt-dur-base) * var(--gt-motion)) var(--gt-ease-glide);
+
+  // The open sidebar's shadow, on a layer that fades: a box-shadow does not animate.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1; // under the sidebar's content, over its fill, where an outer shadow draws nothing
+    box-shadow: $sidebar-shadow;
+    pointer-events: none;
+    opacity: 0;
+    @include rail-fade;
+  }
 
   // Open: over the page, which keeps its 64px gutter and never moves (see AppView.scss).
   &.expanded {
     width: $sidebar-open-width;
-    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.18);
+
+    &::after {
+      opacity: 1;
+    }
   }
 }
 
-/* Mobile: the sidebar is an off-canvas drawer, always open, toggled from the header */
+.sidebar-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden; // the labels sit beside their icons at full width even while the rail is closed
+}
+
+/* Mobile: the sidebar is a drawer at the left edge, always full width, toggled from the header. Closed it is hidden,
+   which takes it out of the tab order too; AppView keeps it `mobile-leaving` until it has gone. */
 @media (max-width: 768px) {
   .sidebar,
   .sidebar.expanded {
-    width: 264px;
-    transform: translateX(-100%);
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
-    @include gt-transition-medium(transform);
+    width: $sidebar-drawer-width;
+    visibility: hidden;
+    transition: none;
+
+    &::after {
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
+    }
   }
 
   .sidebar.mobile-open {
-    transform: translateX(0);
+    visibility: visible;
+    @include gt-settle(-1, 0);
+  }
+
+  // Beside mobile-open, which has the direction.
+  .sidebar.mobile-leaving {
+    @include gt-settle-leave;
+  }
+
+  // Under reduced motion index.css gives every element a 0.01ms transition of everything, `visibility` too, so the
+  // class tile would still be hidden in the frame the drawer opens, and refuse the focus a page asks for.
+  .sidebar-body,
+  .class-selector,
+  .class-selector .gt-popover-anchor {
+    transition: none;
   }
 }
 
@@ -78,7 +130,7 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
     width: 119px;
     height: auto;
     opacity: 0;
-    @include gt-transition(opacity);
+    @include rail-fade;
   }
 
   .sidebar.expanded &__wordmark {
@@ -128,12 +180,16 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
   min-width: 0;
   text-align: left;
   opacity: 0;
-  @include gt-transition(opacity);
+  @include rail-fade;
 }
 
 .class-selector-chevron {
   opacity: 0;
-  @include gt-transition(opacity, transform);
+  transition: opacity var(--gt-dur-fast) linear, transform var(--gt-transition-fast);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: var(--gt-dur-fast), 0.01ms !important;
+  }
 
   &.rotated {
     transform: rotate(180deg);
@@ -156,16 +212,13 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
   text-overflow: ellipsis;
 }
 
-.class-selector-dropdown {
-  position: absolute;
-  top: 100%;
-  left: 0;
+// The kit's Popover hangs off the tile, as wide as it is.
+.class-selector .gt-popover-anchor {
+  display: flex;
+}
+
+.class-selector .class-selector-menu {
   right: 0;
-  margin-top: 0.5rem;
-  background-color: var(--gt-surface-raised);
-  border-radius: 8px;
-  box-shadow: var(--gt-shadow-pop);
-  z-index: 1000;
   max-height: 300px;
   overflow-y: auto;
 }
@@ -177,34 +230,25 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
   font-size: 0.875rem;
 }
 
-.class-selector-item {
-  width: 100%;
+// A class takes two or three lines, where a menu's row has one. The current one is marked by its fill as well as its
+// check, which takes its room at the end of the row.
+.class-selector-menu .gt-menu__item {
+  flex-direction: row-reverse;
+  height: auto;
+  padding: 0.5rem 0.625rem;
+}
+
+.class-selector-menu .gt-menu__item--checked {
+  background: var(--gt-primary-soft);
+}
+
+.class-selector-menu .gt-menu__label {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 0.25rem;
-  padding: 0.75rem 1rem;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-  @include gt-transition(background-color);
-
-  &:hover {
-    background-color: var(--gt-fill-hover);
-  }
-
-  &.active {
-    background-color: var(--gt-primary-soft);
-  }
-
-  &:first-child {
-    border-radius: 8px 8px 0 0;
-  }
-
-  &:last-child {
-    border-radius: 0 0 8px 8px;
-  }
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .class-item-name {
@@ -281,7 +325,7 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
 
   span {
     opacity: 0;
-    @include gt-transition(opacity);
+    @include rail-fade;
   }
 
   &::before {
@@ -292,7 +336,7 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
     top: 50%;
     height: 1px;
     background: $sidebar-divider;
-    @include gt-transition(opacity);
+    @include rail-fade;
   }
 
   .sidebar.expanded & {
@@ -332,7 +376,7 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
     top: 0;
     height: 1px;
     background: $sidebar-divider;
-    @include gt-transition(opacity);
+    @include rail-fade;
   }
 
   .sidebar.expanded &::before {
@@ -373,29 +417,40 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
   &__label {
     min-width: 0;
     opacity: 0;
-    @include gt-transition(opacity);
+    @include rail-fade;
   }
 
   // The "opens in a new tab" arrow at the end of an external item, shown with the label.
   &__external {
     margin-left: auto;
     opacity: 0;
-    @include gt-transition(opacity);
+    @include rail-fade;
   }
 
-  // Unread message count badge — appears next to the Messages item.
-  // Polled every 15s via the ConversationsProvider.
-  &__badge {
-    margin-left: auto;
-    background: #ff3b30; // legacy badge red — kept verbatim from the design spec
-    color: var(--gt-on-fill);
-    font-size: 0.7rem;
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: 10px;
-    min-width: 18px;
-    text-align: center;
-    line-height: 1.4;
+  // The unread count (the kit's UnreadBadge), once on the icon's shoulder for the closed rail and once at the end of
+  // the row for the open one. Neither travels: as the rail opens one fades out in its place and the other in.
+  // Both are placed from the row's left, which does not move with the rail's width.
+  &__count {
+    position: absolute;
+    width: max-content; // so near the row's end, the room left would squeeze it
+    @include rail-fade;
+
+    &--rail {
+      top: 1px;
+      left: calc((#{$sidebar-rail-width} - 2 * #{$sidebar-gutter}) / 2 + 2px); // past the middle of the closed rail's row
+      transform: translateX(min(0px, 28px - 100%)); // "99+" stays inside the rail
+    }
+
+    &--row {
+      top: 50%;
+      left: calc(#{$sidebar-open-width} - #{$sidebar-row-inset});
+      transform: translate(-100%, -50%);
+      opacity: 0;
+
+      @media (max-width: 768px) {
+        left: calc(#{$sidebar-drawer-width} - #{$sidebar-row-inset});
+      }
+    }
   }
 
   &:hover {
@@ -425,7 +480,7 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
       border-radius: 0 8px 8px 0; // Rounded on the right side (facing the button)
       z-index: 1;
       opacity: 0;
-      @include gt-transition(opacity);
+      @include rail-fade;
     }
   }
 
@@ -438,20 +493,16 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
       opacity: 0.6;
     }
 
+    &__count--rail {
+      opacity: 0;
+    }
+
+    &__count--row {
+      opacity: 1;
+    }
+
     &.active::before {
       opacity: 1;
     }
-  }
-
-  // In the rail the count sits on the icon's shoulder.
-  .sidebar:not(.expanded) &__badge {
-    position: absolute;
-    top: 3px;
-    left: calc(50% + 2px);
-    margin: 0;
-    min-width: 16px;
-    padding: 0 4px;
-    font-size: 0.6rem;
-    line-height: 1.5;
   }
 }

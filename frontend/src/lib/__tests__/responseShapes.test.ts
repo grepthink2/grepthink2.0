@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  ApiAssignment,
   ApiAssignmentTsrEntry,
   ApiClass,
   ApiProject,
@@ -123,6 +124,15 @@ const PROJECT: ApiProject = {
   created_by: 'u1',
   created_at: '2026-10-23T12:00:00Z',
   team_size: 4,
+};
+const ASSIGNMENT: ApiAssignment = {
+  id: 'a1',
+  Title: 'Sponsor check-in',
+  open_date: '2026-12-01',
+  close_date: '2026-12-10',
+  status: 'draft',
+  class_id: 'c1',
+  assignment_type: 'custom',
 };
 const ENTRY: ApiAssignmentTsrEntry = {
   tsr_id: 'tsr1',
@@ -284,6 +294,32 @@ describe('createProject', () => {
     expect(path).toBe('/api/projects');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual(fields);
+  });
+});
+
+describe('createAssignment', () => {
+  it('answers the assignment itself', async () => {
+    apiRequest.mockResolvedValue(ASSIGNMENT);
+    const fields = {
+      class_id: 'c1',
+      title: 'Sponsor check-in',
+      open_date: '2026-12-01',
+      close_date: '2026-12-10',
+      assignment_type: 'custom' as const,
+    };
+    await expect(assignmentsApi.createAssignment(fields)).resolves.toEqual(ASSIGNMENT);
+    const [path, init] = apiRequest.mock.calls[0];
+    expect(path).toBe('/api/assignments');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual(fields);
+  });
+});
+
+describe('deleteAssignment', () => {
+  it('answers nothing: the backend sends 204', async () => {
+    apiRequest.mockResolvedValue(undefined);
+    await expect(assignmentsApi.deleteAssignment('a1')).resolves.toBeUndefined();
+    expect(apiRequest).toHaveBeenCalledWith('/api/assignments/a1', { method: 'DELETE' });
   });
 });
 

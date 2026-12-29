@@ -1,31 +1,29 @@
 @use '@styles/index.scss' as *;
 
-// The close button floats over the modal's top-right corner; the phone layout's nav row leaves room for it.
-$settings-close-size: 30px;
+// The kit's close button on a phone: it floats over the top-right corner, and the nav row leaves room for it.
+$settings-close-size: 44px;
 
 .settings-modal {
-  &__overlay {
-    position: fixed;
-    inset: 0;
-    background: var(--gt-scrim);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: $z-index-modal;
-    padding: $spacing-lg;
+  // The kit's Modal, with a layout of its own inside: the sections' nav beside the one on show.
+  &.gt-modal {
+    height: 620px;
+    max-height: calc(100vh - 48px);
+    overflow: hidden;
   }
 
-  position: relative;
-  display: flex;
-  width: 860px;
-  max-width: calc(100vw - 48px);
-  height: 620px;
-  max-height: calc(100vh - 48px);
-  background: var(--gt-surface-raised);
-  border-radius: $border-radius-md;
-  overflow: hidden;
-  box-shadow: var(--gt-shadow-modal);
-  font-family: $primary-font;
+  .gt-modal__head {
+    padding: 0;
+  }
+
+  .gt-modal__close {
+    z-index: 2;
+  }
+
+  .gt-modal__body {
+    display: flex;
+    padding: 0;
+    overflow: hidden;
+  }
 
   // ── Left nav ─────────────────────────────────────────────────────────────
 
@@ -104,35 +102,6 @@ $settings-close-size: 30px;
     overflow: hidden;
   }
 
-  &__close {
-    position: absolute;
-    top: $spacing-md;
-    right: $spacing-md;
-    width: $settings-close-size;
-    height: $settings-close-size;
-    // index.css gives every button padding: .6em 1.2em, which left this box no room for its icon.
-    padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: none;
-    border: none;
-    border-radius: $border-radius-sm;
-    color: var(--gt-text-tertiary);
-    cursor: pointer;
-    @include gt-transition(background, color);
-    z-index: 2;
-
-    svg {
-      flex-shrink: 0;
-    }
-
-    &:hover {
-      background: var(--gt-fill-quiet);
-      color: var(--gt-text-primary);
-    }
-  }
-
   &__section {
     flex: 1;
     overflow-y: auto;
@@ -140,6 +109,7 @@ $settings-close-size: 30px;
     display: flex;
     flex-direction: column;
     gap: $spacing-md;
+    --fold-gap: #{$spacing-md};
   }
 
   // The Email section's title takes focus after "Try again": it is as wide as its text, so the focus
@@ -242,7 +212,7 @@ $settings-close-size: 30px;
 
   &__row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: $spacing-md;
   }
 
@@ -269,8 +239,7 @@ $settings-close-size: 30px;
     @include gt-transition(border-color);
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-primary-text);
+      @include gt-field-focus;
     }
 
     &--readonly {
@@ -328,6 +297,7 @@ $settings-close-size: 30px;
     display: flex;
     flex-direction: column;
     gap: $spacing-md;
+    --fold-gap: #{$spacing-md};
     width: 100%;
   }
 
@@ -340,7 +310,7 @@ $settings-close-size: 30px;
     @include gt-transition(border-color);
 
     &:focus-within {
-      border-color: var(--gt-primary-text);
+      @include gt-field-focus;
     }
   }
 
@@ -383,6 +353,21 @@ $settings-close-size: 30px;
     }
   }
 
+  // A list whose rows fold away: every row keeps its padding and draws the line above it, so that no row
+  // above changes as one goes.
+  &__pref-list--folds {
+    margin: (-$spacing-md) 0;
+
+    .settings-modal__pref {
+      padding: $spacing-md 0;
+      border-bottom: none;
+    }
+
+    > li + li .settings-modal__pref {
+      border-top: 1px solid var(--gt-border);
+    }
+  }
+
   &__pref-text {
     display: flex;
     flex-direction: column;
@@ -404,6 +389,13 @@ $settings-close-size: 30px;
   }
 
   // The Calendar section: the link beside its Copy button, the how-to lines, the actions.
+  &__calendar-feed {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-md;
+    --fold-gap: #{$spacing-md};
+  }
+
   &__calendar-link {
     display: flex;
     align-items: flex-end;
@@ -532,36 +524,31 @@ $settings-close-size: 30px;
     display: flex;
     align-items: center;
     gap: 6px;
+    margin: 0;
     font-size: $font-size-sm;
     font-family: $primary-font;
     font-weight: $font-weight-medium;
-    animation: settingsFeedbackIn 0.2s ease;
+    color: var(--gt-error-text);
 
-    &--success {
-      color: var(--gt-primary-text);
+    svg {
+      flex-shrink: 0;
     }
-
-    &--error {
-      color: var(--gt-error-text);
-    }
-  }
-
-  @keyframes settingsFeedbackIn {
-    from { opacity: 0; transform: translateY(4px); }
-    to   { opacity: 1; transform: translateY(0); }
   }
 
   @media (max-width: 600px) {
-    flex-direction: column;
-    width: calc(100vw - 32px);
-    max-width: calc(100vw - 32px);
-    height: calc(100dvh - 48px);
-    max-height: calc(100dvh - 48px);
+    &.gt-modal {
+      height: calc(100dvh - 48px);
+      max-height: calc(100dvh - 48px);
+    }
+
+    .gt-modal__body {
+      flex-direction: column;
+    }
 
     &__nav {
       width: 100%;
       // Right padding: the close button's inset, its width and a gap, so no tab sits under it.
-      padding: $spacing-sm ($spacing-md + $settings-close-size + $spacing-sm) $spacing-sm $spacing-md;
+      padding: $spacing-sm ($spacing-sm + $settings-close-size + $spacing-sm) $spacing-sm $spacing-md;
       border-right: none;
       border-bottom: 1px solid var(--gt-border);
       flex-direction: row;
@@ -584,10 +571,10 @@ $settings-close-size: 30px;
       white-space: nowrap;
     }
 
-    // Centered on the row of tabs: the nav's top padding plus half of what a tab (37px: a 14px line
-    // at line-height 1.5, and the tab's 8px of padding above and below) has over this 30px box.
-    &__close {
-      top: $spacing-md - $spacing-xs;
+    // Centered on the row of tabs: the nav's top padding plus half of what this 44px box has over a tab (37px).
+    .gt-modal__close {
+      top: $spacing-xs;
+      right: $spacing-sm;
     }
 
     // The nav's only child in the flow is this list (the title is out of it), so the tabs wrap here:
@@ -609,28 +596,6 @@ $settings-close-size: 30px;
 
     &__footer {
       padding: $spacing-sm $spacing-md;
-    }
-  }
-
-  &__save {
-    padding: 10px $spacing-xl;
-    background: var(--gt-primary);
-    color: var(--gt-on-primary);
-    border: none;
-    border-radius: $border-radius-sm;
-    font-size: $font-size-base;
-    font-family: $primary-font;
-    font-weight: $font-weight-medium;
-    cursor: pointer;
-    @include gt-transition(background);
-
-    &:hover:not(:disabled) {
-      background: var(--gt-primary-hover);
-    }
-
-    &:disabled {
-      background: var(--gt-border-strong);
-      cursor: not-allowed;
     }
   }
 }

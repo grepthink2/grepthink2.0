@@ -468,9 +468,14 @@ def test_my_submissions_lists_only_the_callers_rows(db):
     assert out == {
         "tsrs": [{"assignment_id": A_TSR, "project_id": P1}],
         "feedback_assignment_ids": [A_FB],
+        "custom": [],
     }
     assert db.executes <= 5, db.trace()
-    assert assignments.get_my_submissions(S3, CLASS) == {"tsrs": [], "feedback_assignment_ids": []}
+    assert assignments.get_my_submissions(S3, CLASS) == {
+        "tsrs": [],
+        "feedback_assignment_ids": [],
+        "custom": [],
+    }
 
 
 CLASS_UUID = "cccccccc-0000-0000-0000-000000000001"

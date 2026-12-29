@@ -9,6 +9,8 @@ const api = vi.hoisted(() => ({
   updateClassStatus: vi.fn(),
   updateClassExternalTasksUrl: vi.fn(),
   updateClassEndDate: vi.fn(),
+  setClassImage: vi.fn(),
+  removeClassImage: vi.fn(),
   updateClassSprints: vi.fn(),
 }));
 const preview = vi.hoisted(() => ({ isPreviewing: false, exitPreview: vi.fn() }));
@@ -90,7 +92,7 @@ const SPRINTS = { sprint_count: 4, sprint_frequency: 'weekly', sprints_start_on:
 
 /** What pages do: refresh on a timer or with a spinner, join a class, change a class's status. */
 function Controls() {
-  const { refreshClasses, setClassLifecycleStatus, setClassExternalTasksUrl, setClassEndDate, setClassSprints } =
+  const { refreshClasses, setClassLifecycleStatus, setClassExternalTasksUrl, setClassEndDate, setClassImage, setClassSprints } =
     useClass();
   const [joined, setJoined] = useState(false);
   // What the last sprint schedule change wrote, as setClassSprints answers it.
@@ -107,6 +109,8 @@ function Controls() {
       <button onClick={() => void setClassLifecycleStatus('x', 'complete')}>complete x</button>
       <button onClick={() => void setClassExternalTasksUrl('x', 'https://tasks.example.org/x')}>link x</button>
       <button onClick={() => void setClassEndDate('x', '2026-12-04')}>last day x</button>
+      <button onClick={() => void setClassImage('x', new Blob(['x']))}>image x</button>
+      <button onClick={() => void setClassImage('x', null)}>no image x</button>
       <button
         onClick={() =>
           void setClassSprints('x', SPRINTS).then(({ teams, created, updated, deleted }) =>
@@ -547,6 +551,20 @@ describe('refreshes', () => {
     await act(async () => stale.resolve({ classes: [cls('x', { my_role: 'instructor', end_date: null })] }));
     expect(text('end-dates')).toBe(`x:${DAY}`);
     expect(text('selected-end-date')).toBe(DAY);
+  });
+
+  it("shows a class's new image at once, and its gradient once it is removed", async () => {
+    api.getClasses.mockResolvedValue({ classes: [cls('x', { my_role: 'instructor' })] });
+    api.setClassImage.mockResolvedValue(cls('x', { my_role: 'instructor', image_url: 'https://x.co/a.jpg' }));
+    api.removeClassImage.mockResolvedValue(cls('x', { my_role: 'instructor', image_url: null }));
+    const Image = () => <output data-testid="images">{useClass().classes.map((c) => c.image_url ?? '-').join()}</output>;
+    renderProvider(<><Controls /><Image /></>);
+    await waitFor(() => expect(text('images')).toBe('-'));
+    await act(async () => screen.getByText('image x').click());
+    expect(text('images')).toBe('https://x.co/a.jpg');
+    await act(async () => screen.getByText('no image x').click());
+    expect(api.removeClassImage).toHaveBeenCalledWith('x');
+    expect(text('images')).toBe('-');
   });
 
   it('shows a saved sprint schedule at once, keeps it when a refresh in flight answers the old one, and says what it wrote', async () => {

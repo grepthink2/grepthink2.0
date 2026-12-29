@@ -32,6 +32,7 @@ from app.scrum.controller import (
 )
 from app.scrum.schedule import Schedule, latest_sprint_end, schedule_end, schedule_problem
 from app.tas.controller import delete_office_hours_of
+from app.utils import class_image
 from app.utils.class_banner import upload_class_banner
 from app.utils.generators import generate_course_code, normalize_course_code
 
@@ -696,6 +697,69 @@ def update_class_external_tasks_url(
         raise HTTPException(status_code=500, detail="Failed to update the tasks link")
 
 
+def set_class_image(class_id: UUID, data: bytes, instructor_id: str) -> dict:
+    """Store ``data`` as the class's image, in place of the one it has.
+
+    Only the class instructor may (404 for a missing class, 403 for anyone else), checked before
+    anything is stored. The file must be a JPEG, PNG or WebP by its content (400) of at most
+    :data:`~app.utils.class_image.MAX_IMAGE_BYTES` (413).
+
+    The old file goes last, once the class points at the new one. When the update raises, the new
+    file stays: the write may have gone through, and the card would then show a deleted image.
+    Returns the updated class row.
+    """
+    client = get_client()
+    cid = str(class_id)
+    class_row = _require_owner(client, instructor_id, cid, columns=_CLASS_IMAGE_COLUMNS)
+
+    if len(data) > class_image.MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="The image is too large. The limit is 2 MB.")
+    extension = class_image.image_extension(data)
+    if extension is None:
+        raise HTTPException(status_code=400, detail="Choose a JPEG, PNG or WebP image.")
+
+    try:
+        image_url = class_image.store(client, cid, data, extension)
+    except Exception:
+        logger.exception("Error storing a class image | class_id=%s", cid)
+        raise HTTPException(status_code=500, detail="Failed to save the class image") from None
+
+    return _point_class_at_image(client, class_row, image_url, instructor_id)
+
+
+def remove_class_image(class_id: UUID, instructor_id: str) -> dict:
+    """Clear the class's image; the web client then draws the class's gradient itself.
+
+    Only the class instructor may (404 for a missing class, 403 for anyone else). Clearing a class
+    that has none is not an error. Returns the updated class row.
+    """
+    client = get_client()
+    class_row = _require_owner(client, instructor_id, class_id, columns=_CLASS_IMAGE_COLUMNS)
+    return _point_class_at_image(client, class_row, None, instructor_id)
+
+
+_CLASS_IMAGE_COLUMNS = f"{authz.CLASS_COLUMNS}, image_url"
+
+
+def _point_class_at_image(
+    client, class_row: dict, image_url: str | None, instructor_id: str
+) -> dict:
+    """Write ``image_url`` to the class, then delete the image it had. Returns the updated row."""
+    cid = str(class_row["id"])
+    result = client.table("classes").update({"image_url": image_url}).eq("id", cid).execute()
+    if not result.data:
+        class_image.delete_stored(client, cid, image_url)
+        raise HTTPException(status_code=500, detail="Failed to update the class image")
+    class_image.delete_stored(client, cid, class_row.get("image_url"))
+    logger.info(
+        "Class image %s | class_id=%s updated_by=%s",
+        "set" if image_url else "removed",
+        cid,
+        instructor_id,
+    )
+    return result.data[0]
+
+
 def _class_project_ids(client, class_id: str) -> list[str]:
     """The id of every project (team) in the class. One read."""
     rows = client.table("projects").select("id").eq("class_id", class_id).execute().data or []
@@ -1155,10 +1219,10 @@ def _enrollments_with_profiles(
 
 
 def _projects_with_member_ids(client, class_id: str) -> list[dict]:
-    """``id, name`` of every project in the class with ``project_members(user_id)``."""
+    """``id, name`` and meeting TA of every project in the class, with ``project_members(user_id)``."""
     return (
         client.table("projects")
-        .select("id, name, project_members(user_id)")
+        .select("id, name, assigned_ta_id, project_members(user_id)")
         .eq("class_id", class_id)
         .execute()
     ).data or []
@@ -1203,7 +1267,9 @@ def _roster_payload(roster_rows: list[dict], enrollments: list[dict], projects: 
 
     ``enrollments`` come from :func:`_enrollments_with_profiles` with
     ``_ROSTER_PROFILE_COLUMNS``; ``projects`` from :func:`_projects_with_member_ids`
-    (pass ``[]`` when project names are not needed). No database access, so the
+    (pass ``[]`` when project names are not needed). A TA's ``ta_projects`` are the
+    teams they are the meeting TA of (``projects.assigned_ta_id``; being a Review TA
+    does not count), and everyone else's are empty. No database access, so the
     attention summary counts exactly what the roster page shows.
     """
     enrollment_role_by_user = {
@@ -1215,13 +1281,20 @@ def _roster_payload(roster_rows: list[dict], enrollments: list[dict], projects: 
     roster_emails = {(r.get("email") or "").strip().lower() for r in roster_rows}
 
     projects_by_user: dict[str, list[str]] = {}
+    ta_projects_by_user: dict[str, list[str]] = {}
     for project in projects:
         pname = project.get("name")
         if not pname:
             continue
+        meeting_ta = project.get("assigned_ta_id")
+        if enrollment_role_by_user.get(meeting_ta) == "ta":
+            ta_projects_by_user.setdefault(meeting_ta, []).append(pname)
         for member in project.get("project_members") or []:
             if member.get("user_id") in enrollment_role_by_user:
                 projects_by_user.setdefault(member["user_id"], []).append(pname)
+
+    for names in ta_projects_by_user.values():
+        names.sort(key=str.casefold)
 
     students: list[dict] = []
 
@@ -1253,6 +1326,7 @@ def _roster_payload(roster_rows: list[dict], enrollments: list[dict], projects: 
                 if is_registered
                 else "student",
                 "projects": project_names,
+                "ta_projects": ta_projects_by_user.get(profile_id, []),
                 # Manual rows can be deleted directly by roster_entries.id
                 # regardless of whether the row's id above resolved to a
                 # matched profile.
@@ -1286,6 +1360,7 @@ def _roster_payload(roster_rows: list[dict], enrollments: list[dict], projects: 
                 "grepthink_status": "registered",
                 "enrollment_role": enrollment_role_by_user.get(uid, "student"),
                 "projects": project_names,
+                "ta_projects": ta_projects_by_user.get(uid, []),
                 "roster_entry_id": None,
             }
         )

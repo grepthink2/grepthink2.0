@@ -1,16 +1,21 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { api, type ApiConversationSummary } from '@/lib/api';
 import { useConversationMessages } from '../hooks/useConversationMessages';
 import { useConversations } from '../hooks/useConversations';
 import { conversationAvatarName, conversationTitle } from '../conversationTitle';
+import { messageKey } from '../threadReducer';
 import { MessageBubble } from './MessageBubble';
 import { MessageComposer } from './MessageComposer';
 import { ConversationMenu } from './ConversationMenu';
+import { Fade } from './Fade';
+import { FailedRow } from './FailedRow';
 import { Avatar } from '@/components/Avatar/Avatar';
+import { Button } from '@/components/Button/Button';
 import type { AvatarSize } from '@/components/Avatar/avatarHelpers';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { useStagger } from '@/components/hooks/useStagger';
 
 /** A few alternating bubble placeholders shown while the thread loads. */
 const THREAD_SKELETON_BUBBLES: Array<{ mine: boolean; width: number }> = [
@@ -20,6 +25,20 @@ const THREAD_SKELETON_BUBBLES: Array<{ mine: boolean; width: number }> = [
   { mine: true, width: 90 },
   { mine: false, width: 160 },
 ];
+
+/** The conversations opened since the app was loaded: each one's messages arrive once. */
+const openedThreads = new Set<string>();
+
+/** Marks what is on screen in the scroller, for the stagger to count from the first of it. */
+const ON_SCREEN = 'data-on-screen';
+function markOnScreen(scroller: HTMLElement) {
+  const top = scroller.getBoundingClientRect().top;
+  for (const row of scroller.children) {
+    row.toggleAttribute(ON_SCREEN, row.getBoundingClientRect().bottom >= top);
+  }
+}
+
+const dayOf = (iso: string) => new Date(iso).toDateString();
 
 interface Props {
   /** The conversation summary from the inbox cache. */
@@ -52,28 +71,39 @@ export const ConversationThread: React.FC<Props> = ({
     loading,
     loadingOlder,
     hasMore,
+    olderFailed,
     error,
     loadOlder,
     reload,
     addOptimisticMessage,
     confirmOptimistic,
-    dropOptimistic,
+    failOptimistic,
+    removeFailed,
   } = useConversationMessages(conversation.id);
-  const { refetch: refetchInbox, optimisticMarkRead } = useConversations();
+  const { refetch: refetchInbox, optimisticMarkRead, draftOf, keepDraft } = useConversations();
   const scrollRef = useRef<HTMLDivElement>(null);
   const topSentinelRef = useRef<HTMLDivElement>(null);
 
   // Scroll bookkeeping: initial open lands at the newest message; prepends
-  // stay anchored; bottom appends are handled by the nearBottom effect.
+  // stay anchored; a new message is followed when the reader is near the bottom.
   const prevFirstId = useRef<string | null>(null);
   const prevScrollHeight = useRef(0);
+  const prevCount = useRef(0);
+  const prevSeen = useRef(false);
   const didInitialScroll = useRef(false);
 
   useEffect(() => {
     didInitialScroll.current = false;
     prevFirstId.current = null;
     prevScrollHeight.current = 0;
+    prevCount.current = 0;
+    prevSeen.current = false;
   }, [conversation.id]);
+
+  const [opening, setOpening] = useState(() => ({ id: conversation.id, first: !openedThreads.has(conversation.id) }));
+  if (opening.id !== conversation.id) {
+    setOpening({ id: conversation.id, first: !openedThreads.has(conversation.id) });
+  }
 
   const isGroup = conversation.type !== 'dm';
   const senderNames = useMemo(() => {
@@ -87,6 +117,25 @@ export const ConversationThread: React.FC<Props> = ({
 
   const title = conversationTitle(conversation);
 
+  // Without one that failed to send and is on its way out.
+  const current = useMemo(() => messages.filter((m) => !m.failed), [messages]);
+  const userId = user?.id;
+  const myLatestSent = useMemo(() => current.filter((m) => m.sender_id === userId).at(-1), [current, userId]);
+
+  const seenAt =
+    conversation.type === 'dm' &&
+    conversation.other_user_last_read_at &&
+    myLatestSent &&
+    new Date(conversation.other_user_last_read_at) >= new Date(myLatestSent.created_at)
+      ? new Date(conversation.other_user_last_read_at)
+      : null;
+  const seen = seenAt !== null;
+  // The message "Seen" stands under. While it fades it stays there, and what was just sent takes its place.
+  const lastKey = current.length > 0 ? messageKey(current[current.length - 1]) : null;
+  const [seenUnder, setSeenUnder] = useState<string | null>(null);
+  if (seen && seenUnder !== lastKey) setSeenUnder(lastKey);
+  const seenRow = current.some((m) => messageKey(m) === seenUnder) ? seenUnder : lastKey;
+
   // Mark read on mount and whenever new messages arrive; also clears the
   // sidebar unread badge immediately instead of waiting on the next inbox
   // refetch. The server call stays unconditional (idempotent); the local
@@ -96,29 +145,20 @@ export const ConversationThread: React.FC<Props> = ({
       // Non-fatal — next mount will retry.
     });
     if (conversation.unread_count > 0) optimisticMarkRead(conversation.id);
-  }, [conversation.id, messages.length, conversation.unread_count, optimisticMarkRead]);
+  }, [conversation.id, current.length, conversation.unread_count, optimisticMarkRead]);
 
-  // Auto-scroll to bottom when new messages arrive (only if user is near bottom).
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 200;
-    if (nearBottom) {
-      el.scrollTop = el.scrollHeight;
-    }
-  }, [messages.length]);
-
-  // Load older history when the top sentinel scrolls into view.
+  // Load older history when the top sentinel scrolls into view. Not after a failure: the sentinel is
+  // still in view then, so it would ask again at once, without end.
   useEffect(() => {
     const sentinel = topSentinelRef.current;
     const scroller = scrollRef.current;
-    if (!sentinel || !scroller || !hasMore) return;
+    if (!sentinel || !scroller || !hasMore || olderFailed) return;
     const obs = new IntersectionObserver((entries) => {
       if (entries[0].isIntersecting && !loadingOlder) void loadOlder();
     }, { root: scroller, rootMargin: '120px' });
     obs.observe(sentinel);
     return () => obs.disconnect();
-  }, [hasMore, loadingOlder, loadOlder]);
+  }, [hasMore, olderFailed, loadingOlder, loadOlder]);
 
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
@@ -131,6 +171,7 @@ export const ConversationThread: React.FC<Props> = ({
       // sentinel out of view so it can't self-trigger a page fetch on open.
       scroller.scrollTop = scroller.scrollHeight;
       didInitialScroll.current = true;
+      markOnScreen(scroller);
     } else if (
       prevId !== null && firstId !== null && firstId !== prevId &&
       messages.some(m => m.id === prevId)
@@ -141,26 +182,26 @@ export const ConversationThread: React.FC<Props> = ({
       // answer can't consume the anchor, and a reconnect reload (prevId
       // absent) skips anchoring.
       scroller.scrollTop += scroller.scrollHeight - prevScrollHeight.current;
+    } else if (
+      (current.length !== prevCount.current || (seen && !prevSeen.current)) &&
+      prevScrollHeight.current - scroller.scrollTop - scroller.clientHeight < 200
+    ) {
+      // Measured from the bottom as it was before the message, or the "Seen" line, so a tall one is followed too.
+      scroller.scrollTop = scroller.scrollHeight;
     }
 
     prevFirstId.current = firstId;
     prevScrollHeight.current = scroller.scrollHeight;
-  }, [messages, loading]);
+    prevCount.current = current.length;
+    prevSeen.current = seen;
+  }, [messages, current, loading, seen]);
 
-  const userId = user?.id;
-  const myLatestSent = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].sender_id === userId) return messages[i];
-    }
-    return null;
-  }, [messages, userId]);
-
-  const seenAt =
-    conversation.other_user_last_read_at &&
-    myLatestSent &&
-    new Date(conversation.other_user_last_read_at) >= new Date(myLatestSent.created_at)
-      ? new Date(conversation.other_user_last_read_at)
-      : null;
+  // After the effect above, which scrolls to the newest message and marks what that leaves on screen.
+  const loaded = !loading && error === null;
+  useStagger(scrollRef, opening.first && loaded, { items: `[${ON_SCREEN}]`, arrivalKey: conversation.id });
+  useEffect(() => {
+    if (loaded) openedThreads.add(conversation.id);
+  }, [loaded, conversation.id]);
 
   const handleSend = async (body: string) => {
     const tempId = `temp-${Date.now()}`;
@@ -178,11 +219,45 @@ export const ConversationThread: React.FC<Props> = ({
       // INSERTs only.
       void refetchInbox();
     } catch (err) {
-      // Strip the optimistic message on failure so the thread reflects truth.
-      dropOptimistic(tempId);
+      // The message leaves the thread on failure, so the thread reflects truth.
+      failOptimistic(tempId);
       throw err;
     }
   };
+
+  const rows: React.ReactNode[] = [];
+  let day: string | null = null;
+  for (const m of messages) {
+    const key = messageKey(m);
+    const dayLine = dayOf(m.created_at) !== day && (
+      <div key={`day-${key}`} className="messages-thread__day">
+        {new Date(m.created_at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+      </div>
+    );
+    const bubble = (
+      <MessageBubble
+        key={key}
+        message={m}
+        isMine={m.sender_id === userId}
+        author={isGroup ? senderNames.get(m.sender_id) ?? 'Unknown' : null}
+      />
+    );
+    if (m.failed) {
+      rows.push(<FailedRow key={`failed-${key}`} onLeft={() => removeFailed(key)}>{dayLine}{bubble}</FailedRow>);
+      continue;
+    }
+    day = dayOf(m.created_at);
+    if (dayLine) rows.push(dayLine);
+    rows.push(bubble);
+    if (key === seenRow) {
+      rows.push(
+        <Fade key={`seen-${conversation.id}`} open={seen} className="messages-thread__seen">
+          Seen{' '}
+          {seenAt?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+        </Fade>,
+      );
+    }
+  }
 
   return (
     <div className="messages-thread">
@@ -218,6 +293,12 @@ export const ConversationThread: React.FC<Props> = ({
         {hasMore && (
           <div ref={topSentinelRef} className="messages-thread__older">
             {loadingOlder ? 'Loading earlier messages…' : ''}
+            {olderFailed && (
+              <>
+                Couldn't load earlier messages.{' '}
+                <Button variant="ghost" size="sm" onClick={() => void loadOlder()}>Try again</Button>
+              </>
+            )}
           </div>
         )}
         {loading && messages.length === 0 ? (
@@ -245,37 +326,14 @@ export const ConversationThread: React.FC<Props> = ({
             No messages yet. Send the first one below.
           </div>
         ) : (
-          messages.map((m, i) => {
-            const day = new Date(m.created_at).toDateString();
-            const prevDay = i > 0 ? new Date(messages[i - 1].created_at).toDateString() : null;
-            return (
-              <React.Fragment key={m.id}>
-                {day !== prevDay && (
-                  <div className="messages-thread__day">
-                    {new Date(m.created_at).toLocaleDateString([], {
-                      month: 'short', day: 'numeric', year: 'numeric',
-                    })}
-                  </div>
-                )}
-                <MessageBubble
-                  message={m}
-                  isMine={m.sender_id === user?.id}
-                  author={isGroup ? senderNames.get(m.sender_id) ?? 'Unknown' : null}
-                  pending={m.id.startsWith('temp-')}
-                />
-              </React.Fragment>
-            );
-          })
-        )}
-        {conversation.type === 'dm' && seenAt && (
-          <div className="messages-thread__seen">
-            Seen{' '}
-            {seenAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-          </div>
+          rows
         )}
       </div>
 
       <MessageComposer
+        key={conversation.id}
+        initialBody={() => draftOf(conversation.id)}
+        onBodyChange={(text) => keepDraft(conversation.id, text)}
         disabled={!conversation.can_send}
         disabledReason={isGroup
           ? "You're no longer in this team channel."

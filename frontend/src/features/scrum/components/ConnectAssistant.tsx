@@ -11,24 +11,24 @@ import './ConnectAssistant.scss';
  * add as a custom connector in Claude or ChatGPT, and the prompt for moving a board in. Team members
  * only: staff cannot add to a board. `ref` reaches the ⓘ that opens it.
  *
- * With `pulse`, the ⓘ fades in and out until it is clicked. Nothing remembers the click, so the next
- * board load pulses again.
+ * With `highlight`, the ⓘ is green until it is clicked. Nothing remembers the click, so it is green again
+ * the next time the page opens.
  */
 export default function ConnectAssistant({
   url = connectorUrl(API_BASE_URL, window.location.origin),
-  pulse = false,
+  highlight = false,
   ref,
 }: {
   url?: string;
-  pulse?: boolean;
+  highlight?: boolean;
   ref?: Ref<HTMLButtonElement>;
 }) {
   const [clicked, setClicked] = useState(false);
 
   return (
-    // Capture, so a click that opens the popover (the ⓘ, or the notice's button clicking it) stops the pulse.
+    // Capture, so a click that opens the popover (the ⓘ, or the notice's button clicking it) ends the highlight.
     <span
-      className={pulse && !clicked ? 'connect-assistant-trigger connect-assistant-trigger--pulse' : 'connect-assistant-trigger'}
+      className={highlight && !clicked ? 'connect-assistant-trigger connect-assistant-trigger--highlight' : 'connect-assistant-trigger'}
       onClickCapture={() => setClicked(true)}
     >
       <InfoPopover

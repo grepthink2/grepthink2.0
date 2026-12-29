@@ -125,3 +125,88 @@ describe('MarkdownText', () => {
     expect(body.querySelector('p')).toHaveTextContent('Find trails by name');
   });
 });
+
+describe('MarkdownText marks="inline"', () => {
+  const inline = (markdown: string): HTMLElement =>
+    render(<MarkdownText marks="inline">{markdown}</MarkdownText>).container;
+  const BLOCKS = 'h1, h2, h3, h4, h5, h6, ul, ol, li, blockquote, table, del, hr, pre, img, input';
+
+  it('renders bold, italics, inline code, a link and paragraphs', () => {
+    const body = inline('**Bold** and *italics*, `code` and [notes](https://example.edu/notes).\n\nA second paragraph.');
+    expect(body.querySelector('strong')).toHaveTextContent('Bold');
+    expect(body.querySelector('em')).toHaveTextContent('italics');
+    expect(body.querySelector('code')).toHaveTextContent('code');
+    expect(screen.getByRole('link', { name: 'notes' })).toHaveAttribute('href', 'https://example.edu/notes');
+    expect(body.querySelectorAll('p')).toHaveLength(2);
+  });
+
+  it.each([
+    ['# Title', '# Title'], ['- one', '- one'], ['* one', '* one'], ['+ one', '+ one'], ['1. one', '1. one'], ['2) two', '2) two'],
+    ['> said', '> said'], ['---', '---'], ['* * *', '* * *'], ['Title\n===', 'Title ==='], ['Title\n-', 'Title -'],
+    ['| a | b |', '| a | b |'], ['| a | b |\n| - | - |\n| 1 | 2 |', '| a | b | | - | - | | 1 | 2 |'],
+    ['~~gone~~', '~~gone~~'], ['- [x] done', '- [x] done'],
+    ['```js\nconst a = 1;\n```', '```js const a = 1; ```'], ['~~~\nx\n~~~', '~~~ x ~~~'], ['    indented', 'indented'],
+    ['[note]: https://x.y', '[note]: https://x.y'],
+  ])('shows %j as typed', (markdown, text) => {
+    const body = inline(markdown);
+    expect(body).toHaveTextContent(text, { normalizeWhitespace: true });
+    expect(body.textContent?.replace(/\s+/g, ' ').trim()).toBe(text);
+    expect(body.querySelector(BLOCKS)).toBeNull();
+    expect(body.querySelector('a, code')).toBeNull();
+  });
+
+  it('never renders an image, inside a link either', () => {
+    const body = inline('![a](https://x.y/a.png)');
+    expect(body.querySelector('img, a')).toBeNull();
+    expect(body.textContent).toBe('![a](https://x.y/a.png)');
+
+    const linked = inline('[![demo](https://x.y/d.png)](https://x.y/watch)');
+    expect(linked.querySelector('img')).toBeNull();
+    expect(linked.querySelector('a')).toHaveAttribute('href', 'https://x.y/watch');
+  });
+
+  it('does not turn a bare address into a link', () => {
+    for (const text of ['see https://x.y', 'see www.example.edu', 'write to ana@example.edu', 'see <https://x.y>']) {
+      const body = inline(text);
+      expect(body.querySelector('a')).toBeNull();
+      expect(body.textContent).toBe(text);
+    }
+  });
+
+  it('shows raw HTML as the characters typed, and reads the marks beside it', () => {
+    const body = inline('<b>hi</b> <script>alert(1)</script> **bold** &copy;');
+    expect(body.querySelector('b, script')).toBeNull();
+    expect(body.textContent).toBe('<b>hi</b> <script>alert(1)</script> bold &copy;');
+    expect(body.querySelector('strong')).toHaveTextContent('bold');
+  });
+
+  it('opens a link in a new tab, with the rel the component already gives', () => {
+    inline('[docs](https://example.com)');
+    const link = screen.getByRole('link', { name: 'docs' });
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noreferrer');
+  });
+
+  it.each([
+    '[x](javascript:alert(1))', '[x](example.edu)', '[x](/app/home)', '[x](mailto:ana@example.edu)', '[x]()', '[](https://x.y)',
+    '](<https://x.y>', '![a](<https://x.y>)',
+  ])('shows %s as typed: a link goes to an http(s) address, and has words', (text) => {
+    const body = inline(text);
+    expect(body.querySelector('a')).toBeNull();
+    expect(body.textContent).toBe(text);
+  });
+
+  it('keeps the marks in the words of a link it shows as typed', () => {
+    const body = inline('[a **b**](example.edu "t")');
+    expect(body.querySelector('strong')).toHaveTextContent('b');
+    expect(body.textContent).toBe('[a b](example.edu "t")');
+  });
+
+  it('is unchanged without the prop', () => {
+    const table = '| a | b |\n| - | - |\n| 1 | 2 |';
+    const plain = render(<MarkdownText>{table}</MarkdownText>).container;
+    const all = render(<MarkdownText marks="all">{table}</MarkdownText>).container;
+    expect(plain.querySelector('table')).not.toBeNull();
+    expect(all.innerHTML).toBe(plain.innerHTML);
+  });
+});

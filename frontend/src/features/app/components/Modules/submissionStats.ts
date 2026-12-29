@@ -1,4 +1,5 @@
 import type { ApiAssignment } from '@/lib/api';
+import { assignmentKind } from '@features/app/assignmentKind';
 
 /** One TSR's submissions: teams and students counted at its due date, and who submitted. */
 export interface TsrStats {
@@ -17,7 +18,7 @@ export interface TsrTotals {
 
 /** A TSR's counts, or undefined when the row carries none: only the TSRs of the instructor's list have them. */
 export function tsrStatsOf(a: ApiAssignment): TsrStats | undefined {
-  if (a.teams_total === undefined) return undefined;
+  if (assignmentKind(a.assignment_type) !== 'tsr' || a.teams_total === undefined) return undefined;
   return {
     teamsTotal: a.teams_total,
     teamsComplete: a.teams_complete ?? 0,
@@ -25,6 +26,21 @@ export function tsrStatsOf(a: ApiAssignment): TsrStats | undefined {
     studentsTotal: a.students_total ?? 0,
     studentsSubmitted: a.students_submitted ?? 0,
   };
+}
+
+/** Who submitted, of how many: teams for a TSR, students or teams for a custom form. 0 of 0 where nothing is counted. */
+export function submissionCounts(a: ApiAssignment): { submitted: number; total: number } {
+  switch (assignmentKind(a.assignment_type)) {
+    case 'tsr':
+      return { submitted: a.teams_complete ?? 0, total: a.teams_total ?? 0 };
+    case 'feedback':
+      return { submitted: a.feedback_submitted ?? 0, total: a.feedback_total ?? 0 };
+    case 'custom':
+      return { submitted: a.form_submitted ?? 0, total: a.form_total ?? 0 };
+    case 'interest_form':
+    case 'unknown':
+      return { submitted: 0, total: 0 };
+  }
 }
 
 /**

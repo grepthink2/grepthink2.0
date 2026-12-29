@@ -1,11 +1,14 @@
-import React, { startTransition, useEffect, useState } from 'react';
+import React, { lazy, startTransition, Suspense, useEffect, useRef, useState } from 'react';
 import { useParams, useLocation, Navigate } from 'react-router-dom';
 import { FileX } from 'lucide-react';
 import { api, ApiError, type ApiAssignmentDetail, type ApiAssignmentTeam } from '@/lib/api';
 import { useClass, useClassRole } from '@/lib/classContext';
+import { usePreview } from '@/lib/previewContext';
 import { useSchoolTimezone } from '@/lib/institutions';
 import { formatDeadline } from '@/lib/dateUtils';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
+import { Slug } from '@/components/Slug/Slug';
+import { assignmentKind } from '@features/app/assignmentKind';
 import PageFallback from '@features/app/components/PageFallback';
 import TSRS from '@features/app/components/TSRS/TSRS';
 import type { TsrsAssignment } from '@features/app/components/TSRS/TSRS';
@@ -15,8 +18,7 @@ import FeedbackForm from '@features/app/components/Feedback/FeedbackForm';
 import type { FeedbackFormAssignment } from '@features/app/components/Feedback/FeedbackForm';
 import './AssignmentDetail.scss';
 
-// Supported assignment types — extend here when new types are added.
-type AssignmentType = 'tsrs' | 'interest_form' | 'feedback';
+const CustomFormFill = lazy(() => import('@features/forms/components/fill/CustomFormFill'));
 
 /** What the Assignments table passes for the row that was opened; a link opens with none. */
 interface AssignmentDetailState {
@@ -30,18 +32,18 @@ interface AssignmentDetailState {
 /** The last answer for an assignment id: the assignment, or the status of the failed request (0: no answer). */
 type Load = { id: string; detail: ApiAssignmentDetail } | { id: string; status: number };
 
-function typeOf(detail: ApiAssignmentDetail): AssignmentType {
-  if (detail.assignment_type === 'feedback') return 'feedback';
-  if (detail.assignment_type === 'interest_form') return 'interest_form';
-  return 'tsrs';
-}
-
 /** Where the class instructor sees this assignment. */
 function instructorPath(detail: ApiAssignmentDetail): string {
-  const type = typeOf(detail);
-  if (type === 'tsrs') return `/app/modules/tsr/${detail.id}`;
-  if (type === 'feedback') return `/app/modules/feedback/${detail.id}`;
-  return '/app/modules';
+  const kind = assignmentKind(detail.assignment_type);
+  switch (kind) {
+    case 'tsr':
+    case 'feedback':
+    case 'custom':
+      return `/app/modules/${kind}/${detail.id}`;
+    case 'interest_form':
+    case 'unknown':
+      return '/app/modules';
+  }
 }
 
 /**
@@ -62,7 +64,7 @@ function teamFor(
 
 /**
  * `/app/assignments/:assignmentId`: one assignment's form (a TSR, a feedback form, an interest
- * form), for the class's students and TAs.
+ * form, the instructor's own form), for the class's students and TAs.
  *
  * It loads the assignment by its id and selects its class, so a link from an email opens it on a
  * fresh sign-in whatever class was selected; the class route guard lets this page through for that.
@@ -76,6 +78,9 @@ const AssignmentDetail: React.FC = () => {
   const { classes, visibleClasses, selectedClass, setSelectedClass, loading: classesLoading } = useClass();
   const [load, setLoad] = useState<Load | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const { isPreviewing } = usePreview();
+  /** The custom form on screen has answers that are not submitted. */
+  const [unsaved, setUnsaved] = useState(false);
 
   useEffect(() => {
     if (!assignmentId) return;
@@ -103,10 +108,15 @@ const AssignmentDetail: React.FC = () => {
   // A class the reader hid stays unselected (the class list would drop it again); the page works without.
   const needsClass = Boolean(classId) && visibleClasses.some((c) => c.id === classId) && selectedClass?.id !== classId;
 
-  // Select the assignment's class, so the shell is in it. One transition, as the class switchers do.
+  // Select the assignment's class, so the shell is in it. One transition, as the class switchers do. Over answers that
+  // are not submitted, another class was picked: the form asks before the page goes there, and Stay selects this one.
+  // Once those are submitted the page is on its way to that class, so it is left selected.
+  const leaving = useRef(false);
   useEffect(() => {
-    if (needsClass && cls) startTransition(() => setSelectedClass(cls));
-  }, [needsClass, cls, setSelectedClass]);
+    if (!needsClass) leaving.current = false;
+    else if (unsaved) leaving.current = true;
+    else if (cls && !leaving.current) startTransition(() => setSelectedClass(cls));
+  }, [needsClass, cls, unsaved, setSelectedClass]);
 
   if (!assignmentId) return <Navigate to="/app/assignments" replace />;
   if (!current) return <PageFallback />;
@@ -117,13 +127,14 @@ const AssignmentDetail: React.FC = () => {
     // in a class the reader is not in, so no id says more about itself; this says all three.
     if (status === 404 || status === 403) {
       return (
-        <div className="assignment-detail">
+        <div className="assignment-detail assignment-detail--missing">
           <EmptyState
             icon={<FileX size={28} />}
             titleAs="h1"
             title="This assignment is not here"
             description="It may have been deleted or not published yet, or it is in a class you are not in."
           />
+          <Slug visit={location.key} />
         </div>
       );
     }
@@ -155,7 +166,8 @@ const AssignmentDetail: React.FC = () => {
       </div>
     );
   }
-  if (role === undefined || needsClass) return <PageFallback />;
+  const kind = assignmentKind(detail.assignment_type);
+  if (role === undefined || (needsClass && !unsaved)) return <PageFallback />;
   if (role === 'instructor') return <Navigate to={instructorPath(detail)} replace />;
 
   const name = detail.Title || 'Assignment';
@@ -163,7 +175,40 @@ const AssignmentDetail: React.FC = () => {
   const dueAt = detail.due_at ?? null;
   const openDate = detail.open_date ?? null;
   const acceptUntil = detail.accept_until ?? null;
-  const type = typeOf(detail);
+
+  if (kind === 'custom') {
+    return (
+      <div className="assignment-detail">
+        <div className="assignment-detail__body">
+          <Suspense fallback={<PageFallback />}>
+            <CustomFormFill
+              key={`${detail.id}:${state.projectId ?? ''}`}
+              assignmentId={detail.id}
+              projectId={state.projectId}
+              preview={isPreviewing}
+              zone={zone}
+              onUnsaved={setUnsaved}
+              onStay={() => setSelectedClass(cls)}
+            />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
+  if (kind === 'unknown') {
+    return (
+      <div className="assignment-detail">
+        <EmptyState
+          icon={<FileX size={28} />}
+          titleAs="h1"
+          title={name}
+          description={`Due ${dueDate}. This page cannot show this kind of assignment yet. Reload GrepThink, or ask your instructor.`}
+        />
+      </div>
+    );
+  }
+
   const team = teamFor(detail.teams, state);
 
   const tsrsAssignment: TsrsAssignment = {
@@ -198,7 +243,7 @@ const AssignmentDetail: React.FC = () => {
   return (
     <div className="assignment-detail">
       <div className="assignment-detail__body">
-        {type === 'tsrs' && (
+        {kind === 'tsr' && (
           <TSRS
             key={`${detail.id}:${team.id}`}
             assignment={tsrsAssignment}
@@ -206,8 +251,8 @@ const AssignmentDetail: React.FC = () => {
             classRole={role === 'ta' ? 'ta' : 'student'}
           />
         )}
-        {type === 'interest_form' && <InterestForm assignment={interestAssignment} />}
-        {type === 'feedback' && (
+        {kind === 'interest_form' && <InterestForm assignment={interestAssignment} />}
+        {kind === 'feedback' && (
           <FeedbackForm assignment={feedbackAssignment} isSubmitted={state.isSubmitted ?? false} zone={zone} />
         )}
       </div>

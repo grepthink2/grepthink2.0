@@ -111,6 +111,19 @@ describe('Textarea', () => {
     expect(container.firstChild).toHaveClass('gt-field--disabled');
   });
 
+  it('autoGrow marks the textarea and keeps its rows; without it nothing changes', () => {
+    const { rerender } = render(<Textarea label="Note" rows={2} />);
+    const area = screen.getByRole('textbox', { name: 'Note' });
+    expect(area).toHaveAttribute('class', 'gt-textarea');
+    expect(area).not.toHaveAttribute('style');
+    rerender(<Textarea label="Note" rows={2} autoGrow />);
+    expect(area).toHaveClass('gt-textarea', 'gt-textarea--auto-grow');
+    expect(area).toHaveAttribute('rows', '2');
+    expect(area).not.toHaveAttribute('autogrow');
+    // A textarea sized by its text ignores `rows`, so the stylesheet's smallest height reads them.
+    expect(area.style.getPropertyValue('--gt-textarea-rows')).toBe('2');
+  });
+
   it('drops its transitions under reduced motion', () => {
     render(<Textarea label="Note" />);
     const [reduced] = cssRules('.gt-textarea', 'prefers-reduced-motion');

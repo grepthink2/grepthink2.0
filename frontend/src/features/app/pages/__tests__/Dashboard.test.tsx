@@ -1,9 +1,12 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterStudent } from '@/lib/api';
+import { stubMotion } from '@/test/motion';
+import { Where } from '@/test/Where';
 
+const chosen = vi.hoisted(() => ({ selectedClass: { id: 'c1', enrolled_count: 12 } }));
 const api = vi.hoisted(() => ({
   getProjects: vi.fn(),
   getAssignments: vi.fn(),
@@ -11,7 +14,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/api', () => ({ api }));
 vi.mock('@/lib/classContext', () => ({
-  useClass: () => ({ selectedClass: { id: 'c1', enrolled_count: 12 } }),
+  useClass: () => chosen,
 }));
 vi.mock('@features/app/hooks/useClassTurnInStats', () => ({
   useClassTurnInStats: () => ({
@@ -26,16 +29,18 @@ const student = (id: string, class_status: ApiRosterStudent['class_status']): Ap
   id, name: id, email: `${id}@ucsc.edu`, class_status, grepthink_status: 'registered', projects: [],
 });
 
-function renderDashboard() {
-  return render(
+const assignment = (title: string) => ({ id: title, Title: title, open_date: '2026-10-01', close_date: '2026-10-20', status: 'publish', assignment_type: 'tsr' });
+const project = (name: string) => ({ id: name, name, sentiment: 'positive' });
+
+const page = () => (
     <MemoryRouter initialEntries={['/app/dashboard']}>
       <Routes>
         <Route path="/app/dashboard" element={<Dashboard />} />
         <Route path="/app/projects" element={<p>Projects page</p>} />
       </Routes>
-    </MemoryRouter>,
-  );
-}
+    </MemoryRouter>
+);
+const renderDashboard = () => render(page());
 
 beforeEach(() => {
   api.getProjects.mockResolvedValue({ projects: [{ id: 'p1' }, { id: 'p2' }] });
@@ -130,5 +135,86 @@ describe('Dashboard', () => {
     api.getAssignments.mockRejectedValue(new Error('Network down'));
     renderDashboard();
     expect(await screen.findByRole('status')).toHaveTextContent("Couldn't load projects and assignments.");
+  });
+});
+
+describe('Dashboard motion', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+    chosen.selectedClass = { id: 'c1', enrolled_count: 12 };
+    api.getAssignments.mockImplementation(async (id: string) => ({ assignments: [assignment(`${id} TSR 1`), assignment(`${id} TSR 2`)] }));
+    api.getProjects.mockImplementation(async (id: string) => ({ projects: [project(`${id} Atlas`), project(`${id} Birch`)] }));
+  });
+  afterEach(() => {
+    motion.restore();
+    chosen.selectedClass = { id: 'c1', enrolled_count: 12 };
+  });
+  /** The rows and cards that arrived, by the class and name they show. */
+  const arrived = () => motion.played.filter(({ el }) => el.matches('.dashboard__assignment-row, .health-card')).map(({ el }) => el.textContent!.match(/c\d (TSR \d|Atlas|Birch)/)![0]);
+
+  it('holds the project health with skeletons, then its cards and the assignments arrive once', async () => {
+    const { rerender } = renderDashboard();
+    expect(screen.queryByText('Sentiment appears once teams submit status reports.')).toBeNull();
+    expect(document.querySelectorAll('.dashboard__health-skeleton .gt-skeleton')).not.toHaveLength(0);
+    await screen.findByText('c1 Atlas');
+    expect(arrived().sort()).toEqual(['c1 Atlas', 'c1 Birch', 'c1 TSR 1', 'c1 TSR 2']);
+    rerender(page());
+    expect(arrived()).toHaveLength(4);
+  });
+
+  it("plays another class's rows, not the last one's", async () => {
+    const { rerender } = renderDashboard();
+    await screen.findByText('c1 Atlas');
+    chosen.selectedClass = { id: 'c2', enrolled_count: 3 };
+    rerender(page());
+    await screen.findByText('c2 Atlas');
+    expect(arrived().slice(4).sort()).toEqual(['c2 Atlas', 'c2 Birch', 'c2 TSR 1', 'c2 TSR 2']);
+  });
+
+  it('folds the banner away on Try again, with its words, and the retry is a new arrival', async () => {
+    const user = userEvent.setup();
+    api.getClassRoster.mockRejectedValueOnce(new Error('Network down'));
+    renderDashboard();
+    const banner = await screen.findByRole('status');
+    await user.click(within(banner).getByRole('button', { name: 'Try again' }));
+    expect(banner).toBeInTheDocument();
+    expect(banner).toHaveTextContent("Couldn't load the roster.");
+    expect(banner.closest('.gt-fold__content')).toHaveAttribute('inert');
+    await motion.finish();
+    expect(banner).not.toBeInTheDocument();
+    await screen.findByText('c1 Atlas');
+    expect(arrived()).toHaveLength(8);
+  });
+
+  it("draws the TSR bar from 0", async () => {
+    renderDashboard();
+    await screen.findByText('c1 Atlas');
+    const bars = motion.played.filter(({ el }) => el.matches('.gt-progress__fill'));
+    expect(bars.map(({ frames }) => frames.map((frame) => frame.width))).toEqual([['0%', '80%']]);
+  });
+});
+
+describe('Dashboard, custom forms', () => {
+  it('counts a custom assignment by its own totals and opens its responses; an unknown type opens nothing', async () => {
+    const user = userEvent.setup();
+    api.getAssignments.mockResolvedValue({ assignments: [
+      { ...assignment('Sponsor check-in'), id: 'cf', assignment_type: 'custom', form_submitted: 3, form_total: 12 },
+      { ...assignment('Quiz 1'), assignment_type: 'quiz', has_tsr_responses: true },
+    ] });
+    render(
+      <MemoryRouter initialEntries={['/app/dashboard']}>
+        <Routes>
+          <Route path="/app/dashboard" element={<Dashboard />} />
+          <Route path="*" element={<Where />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const open = await screen.findByRole('button', { name: 'Sponsor check-in' });
+    expect(open.closest('li')).toHaveTextContent('3/12');
+    expect(screen.getByText('Quiz 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Quiz 1' })).not.toBeInTheDocument();
+    await user.click(open);
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/modules/custom/cf');
   });
 });

@@ -35,6 +35,20 @@ describe('MoveInModal', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
+  it('copies the address, at the same width and with the focus kept', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    renderModal();
+    const copy = screen.getByRole('button', { name: 'Copy' });
+    const held = () => Array.from(copy.querySelectorAll('.gt-swap__layer--reserve'), (label) => label.textContent);
+    expect(held()).toEqual(['Copy', 'Copied']);
+
+    await user.click(copy);
+    expect(copy).toHaveAccessibleName('Copied');
+    expect(copy).toHaveFocus();
+    expect(held()).toEqual(['Copy', 'Copied']);
+  });
+
   it('shows the prompt to copy by hand when the clipboard refuses', async () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));

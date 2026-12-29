@@ -95,6 +95,9 @@
 
   &__panel {
     min-height: 220px;
+
+    // The board on screen while another sprint or unit loads.
+    &--switching { opacity: 0.5; }
   }
 
   &__placeholder {
@@ -279,6 +282,9 @@
   flex-direction: column;
   justify-content: center;
   margin-right: 4px;
+
+  // One over the other on a phone too, where the kit sets them side by side: the card keeps its width.
+  &.gt-order .gt-order__buttons { flex-direction: column; }
 }
 
 // Keep the card's top row (key, estimate, points) clear of the open control: 24px button

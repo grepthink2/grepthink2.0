@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Button } from '@components/Button/Button';
+import { FoldList } from '@/components/Fold/Fold';
 import { api, type ApiMcpConnection } from '@/lib/api';
+import { GapFold } from '@features/app/components/Classes/GapFold';
 
 const LOAD_FAILED = "Couldn't load your connected apps.";
 
@@ -68,36 +70,36 @@ const ConnectedApps: React.FC = () => {
         app's access straight away.
       </p>
       {connections ? (
-        connections.length === 0 ? (
-          <p className="settings-modal__pref-status">No apps are connected.</p>
-        ) : (
-          <ul className="settings-modal__pref-list">
-            {connections.map((app) => (
-              <li key={app.client_id} className="settings-modal__pref">
-                <div className="settings-modal__pref-text">
-                  <span className="settings-modal__pref-label">{app.app_name}</span>
-                  <p className="settings-modal__pref-description">
-                    Connected {day(app.connected_at)}
-                    {app.last_used_at ? ` · last used ${day(app.last_used_at)}` : ''}
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="danger-ghost"
-                  aria-label={`Disconnect ${app.app_name}`}
-                  disabled={removing !== null}
-                  loading={removing === app.client_id}
-                  onClick={() => void disconnect(app)}
-                >
-                  Disconnect
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )
+        <FoldList
+          items={connections}
+          itemKey={(app) => app.client_id}
+          className="settings-modal__pref-list settings-modal__pref-list--folds"
+          empty={<p className="settings-modal__pref-status">No apps are connected.</p>}
+          renderItem={(app) => (
+            <div className="settings-modal__pref">
+              <div className="settings-modal__pref-text">
+                <span className="settings-modal__pref-label">{app.app_name}</span>
+                <p className="settings-modal__pref-description">
+                  Connected {day(app.connected_at)}
+                  {app.last_used_at ? ` · last used ${day(app.last_used_at)}` : ''}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="danger-ghost"
+                aria-label={`Disconnect ${app.app_name}`}
+                disabled={removing !== null}
+                loading={removing === app.client_id}
+                onClick={() => void disconnect(app)}
+              >
+                Disconnect
+              </Button>
+            </div>
+          )}
+        />
       ) : loadError ? (
         <>
-          <p className="settings-modal__feedback settings-modal__feedback--error" role="alert">
+          <p className="settings-modal__feedback" role="alert">
             <AlertCircle size={15} />
             {LOAD_FAILED}
           </p>
@@ -110,12 +112,12 @@ const ConnectedApps: React.FC = () => {
           Loading…
         </p>
       )}
-      {error && (
-        <p className="settings-modal__feedback settings-modal__feedback--error" role="alert">
+      <GapFold open={error !== null}>
+        <p className="settings-modal__feedback" role="alert">
           <AlertCircle size={15} />
           {error}
         </p>
-      )}
+      </GapFold>
     </>
   );
 };

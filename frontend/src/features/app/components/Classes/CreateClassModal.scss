@@ -1,138 +1,18 @@
 @use '@styles/index.scss' as *;
 
-// Modal Backdrop (dark overlay)
-.create-class-modal-backdrop {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: var(--gt-scrim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: $z-index-modal;
-  padding: $spacing-lg;
-  animation: fadeIn 0.2s ease-out;
-
-  &.closing {
-    animation: fadeOut 0.2s ease-out;
-  }
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes fadeOut {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
-// Modal Container
-.create-class-modal {
-  background-color: var(--gt-canvas);
-  border-radius: $border-radius-md;
-  width: 100%;
-  max-width: 600px;
-  max-height: 90vh;
-  overflow-y: auto;
-  box-shadow: var(--gt-shadow-modal);
-  animation: slideIn 0.2s ease-out;
-
-  &.closing {
-    animation: slideOut 0.2s ease-out;
-  }
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes slideOut {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-}
-
-// Modal Header
-.create-class-modal__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: $spacing-lg $spacing-xl;
-  background-color: var(--gt-surface-raised);
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-
-.create-class-modal__title {
-  font-size: $font-size-header;
-  font-weight: $font-weight-semibold;
-  font-family: $primary-font;
-  color: var(--gt-text-primary);
-  margin: 0;
-}
-
-.create-class-modal__close-button {
-  background: none;
-  border: none;
-  color: var(--gt-text-primary);
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: $border-radius-sm;
-
-  &:hover {
-    background-color: var(--gt-fill-quiet);
-  }
-
-  &:focus {
-    outline: none;
-  }
-
-  // Dead: the global :focus-visible rule (index.css) already forces a ring;
-  // no resting box-shadow here to layer with.
-}
-
 // Modal Content
 .create-class-modal__content {
-  padding: $spacing-xl;
-  padding-top: 0;
-  background-color: var(--gt-surface-raised);
   display: flex;
   flex-direction: column;
   gap: $spacing-lg;
+  --fold-gap: #{$spacing-lg};
 }
 
 .create-class-modal__field {
   display: flex;
   flex-direction: column;
   gap: $spacing-sm;
+  --fold-gap: #{$spacing-sm};
 }
 
 .create-class-modal__label {
@@ -174,12 +54,13 @@
   }
 
   &:focus {
-    outline: none;
-    border-color: var(--gt-accent);
+    @include gt-field-focus;
   }
 
   &[aria-invalid='true'] {
     border-color: var(--gt-error-icon);
+
+    &:focus { @include gt-field-focus-error; }
   }
 
   &--narrow {
@@ -338,105 +219,14 @@
   }
 }
 
-// Action Buttons Container
-.create-class-modal__actions {
-  display: flex;
-  gap: $spacing-md;
-  margin-top: $spacing-md;
-  justify-content: flex-end;
-}
-
-// Cancel Button
-.create-class-modal__cancel-button {
-  padding: 14px 24px;
-  background-color: var(--gt-surface-raised);
-  border: 1px solid var(--gt-border);
-  border-radius: $border-radius-sm;
-  font-size: $font-size-base;
-  font-weight: $font-weight-normal;
-  font-family: $primary-font;
-  color: var(--gt-text-primary);
-  cursor: pointer;
-
-  &:hover {
-    background-color: var(--gt-fill-quiet);
-  }
-
-  &:focus {
-    outline: none;
-  }
-
-  // Dead: the global :focus-visible rule (index.css) already forces a ring;
-  // no resting box-shadow here to layer with.
-}
-
-// Submit Button
-.create-class-modal__submit-button {
-  padding: 14px 24px;
-  background-color: var(--gt-primary);
-  border: none;
-  border-radius: $border-radius-sm;
-  font-size: $font-size-base;
-  font-weight: $font-weight-semibold;
-  font-family: $primary-font;
-  color: var(--gt-on-primary);
-  cursor: pointer;
-
-  &:hover {
-    background-color: var(--gt-primary-hover);
-  }
-
-  &:focus {
-    outline: none;
-  }
-
-  // Dead: the global :focus-visible rule (index.css) already forces a ring;
-  // no resting box-shadow here to layer with.
-
-  &:disabled {
-    background-color: var(--gt-border-strong);
-    cursor: not-allowed;
-  }
-}
-
 // Date picker styles live in components/DatePickerField/DatePickerField.scss (the shared component)
 
-// Error Message
+// What stops Create Class, in a row of its own above the footer's buttons. The space under it is the fold's.
+.create-class-modal__error-fold {
+  flex: 1 0 100%;
+  margin-bottom: -$spacing-sm;
+}
+
 .create-class-modal__error {
-  padding: 12px;
-  background-color: var(--gt-error-soft);
-  border: 1px solid var(--gt-error);
-  border-radius: $border-radius-sm;
-  color: var(--gt-error-text);
-  font-size: $font-size-sm;
-  margin-bottom: 16px;
-}
-
-// The schools list that failed to load: the message, then a Try again link-button beside it.
-.create-class-modal__error--with-action {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: $spacing-sm;
-}
-
-.create-class-modal__retry {
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: $border-radius-sm;
-  color: inherit;
-  font: inherit;
-  font-weight: $font-weight-semibold;
-  text-decoration: underline;
-  cursor: pointer;
-
-  &:focus {
-    outline: none;
-  }
-
-  &:focus-visible {
-    box-shadow: var(--gt-focus-ring-tight);
-  }
+  margin-bottom: $spacing-sm;
 }

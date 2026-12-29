@@ -23,6 +23,7 @@
   &__drawing {
     display: block;
     &--near { cursor: pointer; }
+    &--fades { @include gt-fade; }
   }
 
   &__question {
@@ -155,7 +156,10 @@
 }
 
 .tsr-line {
-  @include gt-transition(opacity);
+  // A fade, which keeps its time under reduced motion: index.css cuts every other transition.
+  transition: opacity var(--gt-dur-fast) linear;
+
+  @media (prefers-reduced-motion: reduce) { transition-duration: var(--gt-dur-fast) !important; }
 
   path { @include gt-transition(stroke-width); }
 
@@ -185,15 +189,11 @@
   to { stroke-dashoffset: 0; }
 }
 
-@keyframes tsr-line-appear {
-  from { opacity: 0; }
-}
-
 // Each line waits a little longer than the one before it, and the waits get shorter.
 .tsr-graph__columns--drawing {
   .tsr-line__ink,
   .tsr-line__ring {
-    animation: tsr-line-appear var(--gt-dur-slow) linear both;
+    animation: gt-fade-in var(--gt-dur-slow) linear both;
     animation-delay: calc(2 * var(--gt-stagger-base) * (1 - pow(0.5, var(--turn))));
   }
 
@@ -204,7 +204,13 @@
   }
 }
 
-// Beside the pointer, with the look of the app's chart tooltips.
+// Not on screen yet, or its card is still arriving: each line stays at its start.
+.tsr-graph__columns--held {
+  .tsr-line__ink,
+  .tsr-line__ring { animation-play-state: paused; }
+}
+
+// Beside the pointer, with the look of the app's chart tooltips. Its place never moves over time.
 .tsr-tip {
   position: absolute;
   z-index: 3; // over a TSR's header stuck to the top, under the app's
@@ -217,6 +223,9 @@
   line-height: 1.45;
   color: var(--gt-text-secondary);
   pointer-events: none;
+
+  &--arriving { @include gt-fade; }
+  &--leaving { @include gt-fade-leave; }
 
   &__who {
     font-weight: $font-weight-semibold;
@@ -264,7 +273,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tsr-line,
   .tsr-line path,
   .tsr-graph__name { transition: none; }
 

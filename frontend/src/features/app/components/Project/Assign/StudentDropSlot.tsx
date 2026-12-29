@@ -67,6 +67,7 @@ const StudentDropSlot: React.FC<StudentDropSlotProps> = ({
           className={`drop-slot__assigned${
             dragging ? ' drop-slot__assigned--dragging' : ''
           }`}
+          data-reorder-id={assignedStudent.id}
           draggable
           onDragStart={handleAssignedDragStart}
           onDragEnd={() => setDragging(false)}

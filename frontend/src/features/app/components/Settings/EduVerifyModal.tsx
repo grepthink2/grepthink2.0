@@ -1,6 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X } from 'lucide-react';
+import { useHeld } from '@/components/hooks/usePresence';
+import { Modal } from '@/components/Modal/Modal';
+import { DrawnCheck } from '@/components/SwapLabel/SwapLabel';
 import { api } from '@/lib/api';
+import { GapFold } from '@features/app/components/Classes/GapFold';
 import '@features/app/components/Classes/JoinClassModal.scss';
 
 interface EduVerifyModalProps {
@@ -27,9 +30,11 @@ const EduVerifyModal: React.FC<EduVerifyModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const verifiedTimer = useRef<number | undefined>(undefined);
+  // The caller clears the address as it closes the dialog, which still names it as it leaves.
+  const shownEmail = useHeld(isOpen ? eduEmail : null);
 
-  // Reset state each time the modal opens: adjusted during render when isOpen
-  // flips, while the delayed focus stays in an effect.
+  // Reset state each time the modal opens: adjusted during render when isOpen flips.
   const [wasOpen, setWasOpen] = useState(isOpen);
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen);
@@ -40,16 +45,16 @@ const EduVerifyModal: React.FC<EduVerifyModalProps> = ({
     }
   }
 
-  useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRefs.current[0]?.focus(), 100);
-    }
-  }, [isOpen]);
-
   // A refused code is typed again from the first box, which takes focus only once it is enabled.
   useEffect(() => {
     if (error && !submitting) inputRefs.current[0]?.focus();
   }, [error, submitting]);
+
+  const finish = () => {
+    window.clearTimeout(verifiedTimer.current);
+    onVerified();
+    onClose();
+  };
 
   const submit = async (codeStr: string) => {
     setSubmitting(true);
@@ -57,10 +62,7 @@ const EduVerifyModal: React.FC<EduVerifyModalProps> = ({
     try {
       await api.verifyEduEmail(eduEmail, codeStr);
       setSuccess(true);
-      setTimeout(() => {
-        onVerified();
-        onClose();
-      }, 1000);
+      verifiedTimer.current = window.setTimeout(finish, 1000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid code. Please try again.');
       setCode(['', '', '', '', '', '']);
@@ -102,37 +104,32 @@ const EduVerifyModal: React.FC<EduVerifyModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="join-class-modal-backdrop" onClick={onClose}>
-      <div className="join-class-modal" onClick={(e) => e.stopPropagation()}>
-        <button
-          className="join-class-modal__close"
-          onClick={onClose}
-          disabled={submitting}
-          aria-label="Close"
-        >
-          <X size={24} />
-        </button>
-
-        <div className="join-class-modal__content">
-          <h1 className="join-class-modal__title">Verify school email</h1>
+    <Modal
+      open={isOpen}
+      // Closed before it closes itself, a verified address still counts.
+      onClose={success ? finish : onClose}
+      closeDisabled={submitting}
+      variant="message"
+      title="Verify school email"
+      subtitle={<>Enter the 6-digit code sent to<br /><strong>{shownEmail}</strong></>}
+      width={500}
+      className="join-class-modal"
+    >
+      <div className="join-class-modal__content">
+        {codeWasLogged && (
           <p className="join-class-modal__subtitle">
-            Enter the 6-digit code sent to
-            <br />
-            <strong>{eduEmail}</strong>
+            This server has no email settings, so the code was written to the backend log instead.
           </p>
-          {codeWasLogged && (
-            <p className="join-class-modal__subtitle">
-              This server has no email settings, so the code was written to the backend log instead.
-            </p>
-          )}
+        )}
 
-          {error && <div className="join-class-modal__error">{error}</div>}
-          {success && <div className="join-class-modal__success">Email verified!</div>}
+        <GapFold open={error !== null} gap="after">
+          <div className="join-class-modal__error" role="alert">{error}</div>
+        </GapFold>
 
-          <div className="join-class-modal__code-container">
+        {/* The boxes keep their place under "Email verified!", so nothing moves. */}
+        <div className="join-class-modal__code-slot">
+          <div className={`join-class-modal__code-container${success ? ' join-class-modal__code-container--done' : ''}`}>
             {code.map((char, i) => (
               <input
                 key={i}
@@ -150,11 +147,19 @@ const EduVerifyModal: React.FC<EduVerifyModalProps> = ({
               />
             ))}
           </div>
-
-          {submitting && <p className="join-class-modal__status">Verifying…</p>}
+          {success && (
+            <div className="join-class-modal__success join-class-modal__success--verified" role="status">
+              <DrawnCheck />
+              Email verified!
+            </div>
+          )}
         </div>
+
+        <GapFold open={submitting}>
+          <p className="join-class-modal__status">Verifying…</p>
+        </GapFold>
       </div>
-    </div>
+    </Modal>
   );
 };
 

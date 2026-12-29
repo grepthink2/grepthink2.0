@@ -93,8 +93,7 @@
     box-sizing: border-box;
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-accent);
+      @include gt-field-focus;
     }
   }
 }
@@ -103,10 +102,6 @@
   // A grey tint of the border colour: grays have no --gt-*-soft pair.
   background: color-mix(in srgb, var(--gt-border) 35%, transparent);
   cursor: default;
-
-  &:focus {
-    border-color: var(--gt-border);
-  }
 }
 
 .buttonRectangle {

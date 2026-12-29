@@ -1,7 +1,7 @@
 @use '@styles/index.scss' as *;
 
-// The `&--purple` badge's fill and the round add button's shadow are left as raw
-// rgba: no --gt-* token has their light value. The team picker's arrow is an
+// The `&--purple` badge's fill is left as raw rgba: no --gt-* token has its light
+// value. The team picker's arrow is an
 // image, which cannot read a token, so its green stroke is written out.
 
 .student-home {
@@ -100,10 +100,7 @@
   text-align-last: left;
   flex-shrink: 1;
 
-  &:focus {
-    outline: none;
-  }
-
+  &:focus { @include gt-field-focus; }
 }
 
 // —— Requests ——
@@ -118,13 +115,11 @@
   border: 1px solid color-mix(in srgb, var(--gt-error) 25%, transparent);
 }
 
-.student-home__requests-list {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-md;
-}
+// The space under a card is its own, so it folds with the card. The list takes the last one's back.
+.student-home__requests-list { margin-bottom: -$spacing-md; }
 
 .student-home__request-card {
+  margin-bottom: $spacing-md;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-md;
   padding: $spacing-md;
@@ -213,74 +208,13 @@
 
 .student-home__request-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: $spacing-sm;
   margin-top: $spacing-md;
 }
 
-.student-home__btn-accept {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 18px;
-  border: none;
-  border-radius: $border-radius-sm;
-  background: var(--gt-primary);
-  color: var(--gt-on-primary);
-  font-family: $primary-font;
-  font-size: $font-size-base;
-  font-weight: $font-weight-semibold;
-  cursor: pointer;
-  transition: background-color $transition-fast;
-
-  &:hover:not(:disabled) {
-    background: var(--gt-primary-hover);
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.85;
-  }
-
-}
-
-.student-home__btn-deny {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 18px;
-  border: none;
-  border-radius: $border-radius-sm;
-  background: var(--gt-error);
-  color: var(--gt-on-fill);
-  font-family: $primary-font;
-  font-size: $font-size-base;
-  font-weight: $font-weight-semibold;
-  cursor: pointer;
-  transition: opacity $transition-fast;
-
-  &:hover:not(:disabled) {
-    opacity: 0.92;
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.85;
-  }
-
-}
-
-.student-home__btn-spinner {
-  flex-shrink: 0;
-  animation: student-home-spin 0.65s linear infinite;
-}
-
-@keyframes student-home-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
+// Each button keeps room for its longer busy label ("Accepting…"), and the two share this narrow column.
+.student-home__request-actions .gt-button { padding-inline: 8px; }
 
 .student-home__awaiting {
   display: flex;
@@ -339,16 +273,13 @@
   margin-top: 2px;
 }
 
+.student-home__empty--requests { padding-bottom: $spacing-md; }
+
 .student-home__empty {
   margin: 0;
   font-size: $font-size-base;
   color: var(--gt-text-secondary);
   line-height: 1.5;
-}
-
-.student-home__loading {
-  color: var(--gt-text-tertiary);
-  font-size: $font-size-base;
 }
 
 // —— Mobile polish ——
@@ -359,38 +290,5 @@
 
   .student-home__card {
     padding: $spacing-md;
-  }
-}
-
-// Floating help
-.student-home__fab {
-  position: fixed;
-  right: $spacing-lg;
-  bottom: $spacing-lg;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: none;
-  background: var(--gt-surface-inverse);
-  color: var(--gt-text-inverse);
-  font-size: 22px;
-  font-weight: $font-weight-semibold;
-  cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
-  z-index: $z-index-dropdown;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform $transition-fast, background-color $transition-fast;
-
-  &:hover {
-    background: var(--gt-text-secondary);
-    transform: scale(1.04);
-  }
-
-  &:focus-visible {
-    // Layered ring (A3 idiom): keep the resting elevation under the global
-    // ring so the shadow doesn't eclipse it (dead outline removed).
-    box-shadow: var(--gt-focus-ring), 0 4px 14px rgba(0, 0, 0, 0.2);
   }
 }

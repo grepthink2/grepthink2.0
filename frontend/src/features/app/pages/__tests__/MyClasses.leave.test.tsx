@@ -1,7 +1,8 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubMotion } from '@/test/motion';
 
 const ctx = vi.hoisted(() => ({
   visibleClasses: [
@@ -35,6 +36,9 @@ beforeEach(() => {
 
 const renderPage = () => render(<MemoryRouter><MyClasses /></MemoryRouter>);
 
+let restoreMotion = () => {};
+afterEach(() => restoreMotion());
+
 describe('My Classes — leaving a class', () => {
   it('asks first, waits busy while the class answers, then leaves and says so', async () => {
     const user = userEvent.setup();
@@ -62,6 +66,8 @@ describe('My Classes — leaving a class', () => {
   });
 
   it('keeps the question open with the reason when leaving fails, and Cancel leaves the class alone', async () => {
+    const motion = stubMotion();
+    restoreMotion = motion.restore;
     const user = userEvent.setup();
     leaveClass.mockRejectedValue(new Error('500'));
     renderPage();
@@ -75,9 +81,10 @@ describe('My Classes — leaving a class', () => {
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('button', { name: 'Leave CSE 115A' })).toHaveFocus();
-    // Its title holds while it fades out.
+    // Its title holds while it leaves.
     expect(screen.getByRole('alertdialog', { name: 'Leave CSE 115A?' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await motion.finish();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(ctx.refreshClasses).not.toHaveBeenCalled();
   });
 });

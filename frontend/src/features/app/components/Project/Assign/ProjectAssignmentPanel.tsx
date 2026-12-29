@@ -1,5 +1,7 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { FoldList } from '@/components/Fold/Fold';
 import type { AssignProject, Student } from './assignTypes';
+import type { Seat } from './seats';
 import ProjectSearchBar from './ProjectSearchBar';
 import FocusedProjectCard from './FocusedProjectCard';
 import StudentDropSlot from './StudentDropSlot';
@@ -12,14 +14,14 @@ interface ProjectAssignmentPanelProps {
   /** Maps a student id to all members of their group (including themselves). */
   groupByStudentId: Map<string, Student[]>;
   focusedProject: AssignProject | null;
-  /** Ordered student IDs (or null) for each slot of the focused project. */
-  slotAssignments: (string | null)[];
+  /** The focused project's seats, in order. */
+  seats: Seat[];
   onSelectProject: (project: AssignProject) => void;
   onAddSeat: () => void;
   onRemoveSeat: () => void;
-  onAssignStudent: (projectId: string, slotIndex: number, studentId: string) => void;
-  onAssignToFirstEmpty: (studentId: string) => void;
-  onUnassignStudent: (projectId: string, slotIndex: number) => void;
+  /** A student was dropped on an empty seat, or beside the seats (no `seatId`). */
+  onDropStudent: (studentId: string, seatId?: string) => void;
+  onUnassignStudent: (studentId: string) => void;
 }
 
 const ProjectAssignmentPanel: React.FC<ProjectAssignmentPanelProps> = ({
@@ -27,16 +29,35 @@ const ProjectAssignmentPanel: React.FC<ProjectAssignmentPanelProps> = ({
   students,
   groupByStudentId,
   focusedProject,
-  slotAssignments,
+  seats,
   onSelectProject,
   onAddSeat,
   onRemoveSeat,
-  onAssignStudent,
-  onAssignToFirstEmpty,
+  onDropStudent,
   onUnassignStudent,
 }) => {
   const [sectionDragOver, setSectionDragOver] = useState(false);
   useGlobalDragEnd(useCallback(() => setSectionDragOver(false), []));
+
+  // A removed student takes the focused button with them: focus goes to the one that moves up into its place,
+  // else to the last one, else to Add Seat. Holds the button's place in the list until then.
+  const panelRef = useRef<HTMLElement>(null);
+  const focusAt = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const at = focusAt.current;
+    focusAt.current = null;
+    if (at === null || !panelRef.current) return;
+    const buttons = panelRef.current.querySelectorAll<HTMLElement>('.drop-slot__remove');
+    const next = buttons[Math.min(at, buttons.length - 1)] ?? panelRef.current.querySelector('[aria-label="Add a seat"]');
+    next?.focus({ preventScroll: true });
+  }, [seats]);
+  const handleRemove = (studentId: string) => {
+    const buttons = Array.from(panelRef.current?.querySelectorAll('.drop-slot__remove') ?? []);
+    const at = buttons.findIndex((button) => button === document.activeElement);
+    focusAt.current = at === -1 ? null : at;
+    onUnassignStudent(studentId);
+  };
+
   const studentsById = useMemo(() => {
     const map = new Map<string, Student>();
     students.forEach((s) => map.set(s.id, s));
@@ -64,11 +85,11 @@ const ProjectAssignmentPanel: React.FC<ProjectAssignmentPanelProps> = ({
     setSectionDragOver(false);
     if (openSeatCount === 0) return;
     const studentId = e.dataTransfer.getData('text/plain');
-    if (studentId) onAssignToFirstEmpty(studentId);
+    if (studentId) onDropStudent(studentId);
   };
 
   return (
-    <section className="assignment-panel">
+    <section ref={panelRef} className="assignment-panel">
       <div className="assignment-panel__header">
         <h2 className="assignment-panel__title">Project Assignment</h2>
       </div>
@@ -95,28 +116,33 @@ const ProjectAssignmentPanel: React.FC<ProjectAssignmentPanelProps> = ({
             onDragLeave={handleSectionDragLeave}
             onDrop={handleSectionDrop}
           >
-            {Array.from({ length: focusedProject.totalSeats }).map((_, i) => {
-              const studentId = slotAssignments[i] ?? null;
-              const student = studentId ? studentsById.get(studentId) ?? null : null;
-              const groupMembers = student
-                ? (groupByStudentId.get(student.id) ?? [])
-                : [];
-              return (
-                <StudentDropSlot
-                  key={i}
-                  index={i + 1}
-                  assignedStudent={student}
-                  groupMembers={groupMembers}
-                  onDrop={(droppedId) => {
-                    // Clear the section highlight even though the child
-                    // slot's drop event stops propagation.
-                    setSectionDragOver(false);
-                    onAssignStudent(focusedProject.id, i, droppedId);
-                  }}
-                  onRemove={() => onUnassignStudent(focusedProject.id, i)}
-                />
-              );
-            })}
+            <FoldList
+              as="div"
+              className="assignment-panel__seats"
+              items={seats.map((seat, i) => ({ ...seat, number: i + 1 }))}
+              itemKey={(seat) => seat.id}
+              resetKey={focusedProject.id}
+              renderItem={(seat) => {
+                const student = seat.studentId ? studentsById.get(seat.studentId) ?? null : null;
+                return (
+                  <div className="assignment-panel__seat">
+                    <StudentDropSlot
+                      key={seat.studentId ?? 'empty'}
+                      index={seat.number}
+                      assignedStudent={student}
+                      groupMembers={student ? groupByStudentId.get(student.id) ?? [] : []}
+                      onDrop={(droppedId) => {
+                        // Clear the section highlight even though the child
+                        // slot's drop event stops propagation.
+                        setSectionDragOver(false);
+                        onDropStudent(droppedId, seat.id);
+                      }}
+                      onRemove={() => student && handleRemove(student.id)}
+                    />
+                  </div>
+                );
+              }}
+            />
           </div>
 
           <div className="assignment-panel__footer">

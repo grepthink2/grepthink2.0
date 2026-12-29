@@ -1,5 +1,7 @@
 import { BarChart3, Clock, Layers, MessageSquare, School, Table as TableIcon, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Alert } from '@/components/Alert/Alert';
+import { Fold } from '@/components/Fold/Fold';
 import { StatCard } from '@/components/StatCard/StatCard';
 import { useAuth } from '@/lib/auth';
 import type { AnalyticsSection, AnalyticsUnit, ApiAnalyticsDashboard } from '@/lib/api/types';
@@ -18,6 +20,7 @@ import { WeeklyLine } from '../components/WeeklyLine';
 import { useAnalyticsDashboard } from '../hooks/useAnalyticsDashboard';
 import { dateLabel, rangeLabel } from '../utils/analyticsFormat';
 import { downloadCsv, fileSlug, toCsv } from '../utils/csv';
+import type { DrawnCharts } from '../utils/useDrawIn';
 
 const FORBIDDEN = 'Analytics is available to instructors and maintainers.';
 const NO_CLASSES = 'Analytics appears once you teach a class.';
@@ -43,6 +46,7 @@ export default function AnalyticsPage() {
   const [conversationsTable, setConversationsTable] = useState(false);
   const [scrumTable, setScrumTable] = useState(false);
   const [trendsTable, setTrendsTable] = useState(false);
+  const [drawn] = useState<DrawnCharts>(() => new Set()); // the charts draw once a visit
 
   const institution = useMemo(
     () => scope?.institutions.find((i) => i.id === filters.institutionId) ?? null,
@@ -142,16 +146,21 @@ export default function AnalyticsPage() {
         {institution ? <span className="gt-analytics__badge">{institution.name}</span> : null}
         <button type="button" className="gt-analytics__refresh" onClick={refresh} disabled={refetching || scopeLoading}>Refresh</button>
       </header>
-      <AnalyticsFilterRow
-        institutions={scope?.institutions.map((i) => ({ id: i.id, name: i.name })) ?? []}
-        institutionId={filters.institutionId}
-        classes={classes}
-        classId={filters.classId}
-        range={{ preset: filters.window, from: filters.from, to: filters.to }}
-        onChange={setFilters}
-        disabled={scopeLoading || (loading && !d)}
-      />
-      {failureNote && <p className="gt-analytics__error" role="alert">{failureNote}</p>}
+      {/* One grid item, so the note's gap folds with it. */}
+      <div>
+        <AnalyticsFilterRow
+          institutions={scope?.institutions.map((i) => ({ id: i.id, name: i.name })) ?? []}
+          institutionId={filters.institutionId}
+          classes={classes}
+          classId={filters.classId}
+          range={{ preset: filters.window, from: filters.from, to: filters.to }}
+          onChange={setFilters}
+          disabled={scopeLoading || (loading && !d)}
+        />
+        <Fold open={failureNote !== null}>
+          <div className="gt-analytics__failure"><Alert tone="error">{failureNote}</Alert></div>
+        </Fold>
+      </div>
       <section className="gt-analytics__tiles" aria-label="Overview">
         <StatCard compact format="compact" label="Classes" value={o?.active_classes ?? null} icon={<School size={16} aria-hidden="true" />} hint={hintFor(o?.active_classes) ?? (o ? onRecord.classes : undefined)} loading={pending} />
         <StatCard compact format="compact" label="Teams" value={o?.teams ?? null} icon={<Layers size={16} aria-hidden="true" />} accent="blue" hint={hintFor(o?.teams) ?? (o ? onRecord.teams : undefined)} loading={pending} />
@@ -231,6 +240,7 @@ export default function AnalyticsPage() {
           ) : (
             <>
               <WeeklyLine
+                drawn={drawn}
                 ariaLabel="Messages per week, team channels and direct messages"
                 series={[
                   {
@@ -248,6 +258,7 @@ export default function AnalyticsPage() {
                 ]}
               />
               <SplitBar
+                drawn={drawn}
                 segments={[
                   { key: 'team', label: 'Team channels', value: d.conversations.team_members ?? 0, colorClass: 'gt-series--1' },
                   { key: 'dm', label: 'Direct', value: d.conversations.dm ?? 0, note: 'school-wide', colorClass: 'gt-series--2' },
@@ -299,8 +310,8 @@ export default function AnalyticsPage() {
             />
           ) : (
             <div className="gt-analytics__scrum">
-              <StackedBars unit={unit} rows={boardRows} />
-              <BarsBySprint panels={charsPanels} />
+              <StackedBars drawn={drawn} unit={unit} rows={boardRows} />
+              <BarsBySprint drawn={drawn} panels={charsPanels} />
             </div>
           )) : null}
         </ChartCard>
@@ -330,7 +341,7 @@ export default function AnalyticsPage() {
         >
           {d ? (trendsTable
             ? <TrendTable panels={d.trends.panels} asOf={d.trends.as_of} />
-            : <TrendLines panels={d.trends.panels} compare={compare} asOf={d.trends.as_of} />) : null}
+            : <TrendLines drawn={drawn} panels={d.trends.panels} compare={compare} asOf={d.trends.as_of} />) : null}
         </ChartCard>
         <ChartCard
           className="gt-chart-card--wide"

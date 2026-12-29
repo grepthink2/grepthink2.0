@@ -88,13 +88,14 @@
     }
   }
 
-  &__loading {
+  &__loading,
+  &__list {
     display: flex;
     flex-direction: column;
     gap: $spacing-md;
-
-    > * { display: block; }
   }
+
+  &__loading > * { display: block; }
 
   &__empty {
     font-size: $font-size-sm;
@@ -102,11 +103,12 @@
   }
 }
 
-// Where the View switch, too, takes the whole width.
+// Where the View switch, and a member's About and From, take the whole width too.
 @media (max-width: 767px) {
   .tsr-viewer__controls { padding: $spacing-md; }
 
   .tsr-viewer__control,
   .tsr-viewer__control--team,
-  .tsr-viewer__control--fit { flex: 1 1 100%; }
+  .tsr-viewer__control--fit,
+  .tsr-viewer__side { flex: 1 1 100%; }
 }

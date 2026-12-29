@@ -35,6 +35,10 @@
     margin: 0;
   }
 
+  &__error {
+    margin-bottom: $spacing-lg;
+  }
+
   &__continue-btn {
     display: inline-flex;
     align-items: center;

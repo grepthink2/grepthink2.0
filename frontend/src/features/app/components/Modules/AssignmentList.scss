@@ -105,9 +105,25 @@ $bar-orange: #e6a817;
   }
 }
 
+// A row that joined a list already on screen, and one on its way out of it.
+.assignment-list__row--added { @include gt-fade; }
+.assignment-list__row--leaving { @include gt-fade-leave; }
+
 .assignment-list__td-title {
   font-weight: $font-weight-medium;
   color: var(--gt-text-primary);
+}
+
+// The kind of a row that names it, under its title.
+.assignment-list__kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  font-weight: $font-weight-normal;
+  color: var(--gt-text-tertiary);
 }
 
 .assignment-list__title-link {
@@ -154,20 +170,6 @@ $bar-orange: #e6a817;
 
 .submissions__pct {
   color: var(--gt-text-tertiary);
-}
-
-.submissions__bar {
-  height: 5px;
-  background-color: var(--gt-fill-quiet);
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.submissions__bar-fill {
-  height: 100%;
-  background-color: $bar-orange;
-  border-radius: 10px;
-  @include gt-transition-medium(width);
 }
 
 // ── TSR submissions: complete, partial and no-submission teams ──
@@ -329,10 +331,6 @@ $bar-orange: #e6a817;
           font-size: 0.8rem;
           margin-bottom: 4px;
         }
-
-        .submissions__bar {
-          width: 100%;
-        }
       }
 
       // Status badge — top-right
@@ -373,6 +371,8 @@ $bar-orange: #e6a817;
   font-weight: $font-weight-medium;
   cursor: pointer;
   border-radius: $border-radius-sm;
+  text-decoration: none;
+  white-space: nowrap;
   @include gt-transition(background-color);
 
   &:hover {

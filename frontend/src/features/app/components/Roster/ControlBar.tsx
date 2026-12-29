@@ -1,11 +1,21 @@
-import React, { useCallback, useRef, useState } from 'react';
-import { Search, Mail, Upload, ChevronDown, Loader2, Clock } from 'lucide-react';
-import type { FilterOption } from './rosterTypes';
+import React, { useRef } from 'react';
+import { ListFilter, Mail, Upload, Loader2, Clock } from 'lucide-react';
+import { Dropdown } from '@/components/Dropdown/Dropdown';
+import { SearchField } from '@/components/SearchField/SearchField';
+import type { FilterOption, RosterTab } from './rosterTypes';
 import { FILTER_LABELS } from './rosterTypes';
-import { useClickOutside } from '@features/app/components/Interest/useClickOutside';
 import './ControlBar.scss';
 
+const FILTER_OPTIONS = (Object.keys(FILTER_LABELS) as FilterOption[]).map((value) => ({ value, label: FILTER_LABELS[value] }));
+
+const SEARCH_WORDS: Record<RosterTab, { label: string; placeholder: string }> = {
+  students: { label: 'Search students by name or email', placeholder: 'Search students…' },
+  tas: { label: 'Search TAs by name or email', placeholder: 'Search TAs…' },
+};
+
 interface ControlBarProps {
+  /** The open tab: the search names it, and the status filter and Invite All show for the students only. */
+  tab: RosterTab;
   search: string;
   onSearchChange: (v: string) => void;
   filter: FilterOption;
@@ -19,6 +29,7 @@ interface ControlBarProps {
 }
 
 const ControlBar: React.FC<ControlBarProps> = ({
+  tab,
   search,
   onSearchChange,
   filter,
@@ -29,17 +40,7 @@ const ControlBar: React.FC<ControlBarProps> = ({
   onRosterFileSelected,
   onShowTimeline,
 }) => {
-  const [filterOpen, setFilterOpen] = useState(false);
-  const filterRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const closeFilter = useCallback(() => setFilterOpen(false), []);
-  useClickOutside(filterRef, closeFilter);
-
-  const handleSelect = (key: FilterOption) => {
-    onFilterChange(key);
-    setFilterOpen(false);
-  };
 
   const handleUploadClick = () => {
     fileInputRef.current?.click();
@@ -55,53 +56,25 @@ const ControlBar: React.FC<ControlBarProps> = ({
 
   return (
     <div className="roster-control-bar">
-      <div className="roster-control-bar__search">
-        <Search size={15} className="roster-control-bar__search-icon" />
-        <input
-          type="text"
-          placeholder="Search students…"
-          aria-label="Search students by name or email"
-          value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-          className="roster-control-bar__search-input"
+      <SearchField
+        className="roster-control-bar__search"
+        label={SEARCH_WORDS[tab].label}
+        placeholder={SEARCH_WORDS[tab].placeholder}
+        value={search}
+        onChange={onSearchChange}
+      />
+
+      {tab === 'students' && (
+        <Dropdown
+          label="Status filter"
+          icon={<ListFilter size={15} />}
+          value={filter}
+          onChange={onFilterChange}
+          options={FILTER_OPTIONS}
         />
-      </div>
+      )}
 
-      {/* Custom filter dropdown */}
-      <div className="roster-control-bar__filter-wrap" ref={filterRef}>
-        <button
-          type="button"
-          className={`roster-control-bar__filter-trigger${filterOpen ? ' roster-control-bar__filter-trigger--open' : ''}`}
-          onClick={() => setFilterOpen((o) => !o)}
-        >
-          <span>{FILTER_LABELS[filter]}</span>
-          <ChevronDown
-            size={14}
-            className={`roster-control-bar__filter-chevron${filterOpen ? ' roster-control-bar__filter-chevron--open' : ''}`}
-          />
-        </button>
-
-        {filterOpen && (
-          <div className="roster-control-bar__filter-list">
-            {(Object.keys(FILTER_LABELS) as FilterOption[]).map((key) => (
-              <button
-                key={key}
-                type="button"
-                className={`roster-control-bar__filter-item${key === filter ? ' roster-control-bar__filter-item--active' : ''}`}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => handleSelect(key)}
-              >
-                {key === filter && (
-                  <span className="roster-control-bar__filter-check">✓</span>
-                )}
-                {FILTER_LABELS[key]}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {onInviteAll && (
+      {tab === 'students' && onInviteAll && (
         <button
           className="roster-control-bar__btn roster-control-bar__btn--invite"
           onClick={onInviteAll}

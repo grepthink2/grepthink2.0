@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '@/test/deferred';
+import { stubMotion } from '@/test/motion';
 
 type AuthListener = (event: string, session: object | null) => void;
 
@@ -131,7 +132,7 @@ describe('ResetPassword', () => {
     await user.click(screen.getAllByRole('button', { name: 'Show password' })[0]);
     for (const box of boxes) expect(box).toHaveAttribute('type', 'text');
 
-    await user.click(screen.getAllByRole('button', { name: 'Hide password' })[1]);
+    await user.click(screen.getAllByRole('button', { name: 'Show password', pressed: true })[1]);
     for (const box of boxes) expect(box).toHaveAttribute('type', 'password');
   });
 
@@ -142,5 +143,32 @@ describe('ResetPassword', () => {
 
     unmount();
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces a second mismatch in a row, though it says the same', async () => {
+    renderPage();
+    await enter('correct-horse-1', 'correct-horse-2');
+    const first = await screen.findByRole('alert');
+    await userEvent.click(submit());
+    expect(screen.getByRole('alert')).toHaveTextContent('Passwords do not match');
+    expect(screen.getByRole('alert')).not.toBe(first);
+  });
+
+  it('folds from checking an expired link to saying so', async () => {
+    const motion = stubMotion();
+    try {
+      supabase.auth.getSession.mockResolvedValue({ data: { session: null } });
+      renderPage();
+      const checking = screen.getByText('Checking reset link...');
+      expect(checking.closest('.gt-fold')).not.toHaveAttribute('data-folding');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(NO_SESSION);
+      expect(screen.getByRole('alert').closest('.gt-fold')).toHaveAttribute('data-folding');
+      expect(checking.closest('[inert]')).not.toBeNull();
+      await motion.finish();
+      expect(checking).not.toBeInTheDocument();
+    } finally {
+      motion.restore();
+    }
   });
 });

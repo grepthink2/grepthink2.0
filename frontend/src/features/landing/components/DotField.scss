@@ -17,6 +17,9 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  // A phone's URL bar comes and goes as the page scrolls. The canvas is as tall as without it, so that the dots
+  // are not laid out again on the way.
+  height: 100lvh;
 }
 
 @media screen {
@@ -84,8 +87,8 @@
         opacity: var(--gt-pill-fill);
       }
 
-      // A reader who is in the header by keyboard keeps a ground under it the whole way.
-      &:has(:focus-visible)::before {
+      // A reader who is in the header by keyboard, or has the phone menu open, keeps a ground under it the whole way.
+      &:has(:focus-visible, [aria-expanded='true'])::before {
         opacity: max(var(--gt-pill-bar), 1 - var(--gt-pill-fill));
       }
     }
@@ -96,7 +99,7 @@
       opacity: max(var(--gt-pill-bar), var(--gt-pill-fill));
     }
 
-    .landing-header__inner:has(:focus-visible) > * {
+    .landing-header__inner:has(:focus-visible, [aria-expanded='true']) > * {
       opacity: 1;
     }
 
@@ -141,6 +144,62 @@
 
       img {
         height: $narrow-pill-logo;
+      }
+    }
+  }
+}
+
+@media screen and (max-width: 700px) {
+  .landing-header[data-drawn] {
+    padding: $phone-pill-margin;
+
+    .landing-header__inner {
+      padding: $phone-pill-padding;
+    }
+  }
+}
+
+@media screen and (max-width: 400px) {
+  .landing-header[data-drawn] {
+    padding: $small-pill-margin;
+
+    .landing-header__inner {
+      padding: $small-pill-padding;
+
+      &::before {
+        min-height: $small-logo;
+        padding: $small-bar-padding;
+      }
+    }
+
+    .landing-header__logo {
+      --grow: 0;
+
+      img {
+        height: $small-logo;
+      }
+    }
+  }
+}
+
+@media screen and (max-width: 360px) {
+  .landing-header[data-drawn] {
+    padding: $least-pill-margin;
+
+    .landing-header__inner {
+      padding: $least-pill-padding;
+
+      &::before {
+        min-height: $least-logo;
+        padding: $least-bar-padding;
+      }
+    }
+
+    .landing-header__logo {
+      --grow: 0;
+
+      img {
+        height: $least-logo;
       }
     }
   }

@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { api } from '@/lib/api';
 import type { ApiFeedbackSubmission } from '@/lib/api';
 import NonSubmittersList from '@features/app/components/NonSubmittersList/NonSubmittersList';
+import { useStagger } from '@/components/hooks/useStagger';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import './FeedbackView.scss';
 
@@ -25,6 +26,9 @@ const FeedbackView: React.FC<FeedbackViewProps> = ({ assignmentId }) => {
   const [nonSubmitters, setNonSubmitters] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  useStagger(bodyRef, !loading && error === null, { arrivalKey: submissions[0]?.assignment_id });
 
   useEffect(() => {
     let cancelled = false;
@@ -57,7 +61,7 @@ const FeedbackView: React.FC<FeedbackViewProps> = ({ assignmentId }) => {
               <thead>
                 <tr>
                   <th className="feedback-view__th">Student</th>
-                  {QUESTIONS.slice(0, 2).map((q) => (
+                  {QUESTIONS.map((q) => (
                     <th key={q.key} className="feedback-view__th">{q.label}</th>
                   ))}
                 </tr>
@@ -66,7 +70,7 @@ const FeedbackView: React.FC<FeedbackViewProps> = ({ assignmentId }) => {
                 {Array.from({ length: 4 }).map((_, i) => (
                   <tr className="feedback-view__row" key={i}>
                     <td className="feedback-view__name"><Skeleton width="70%" height={13} /></td>
-                    {QUESTIONS.slice(0, 2).map((q) => (
+                    {QUESTIONS.map((q) => (
                       <td className="feedback-view__answer" key={q.key}><Skeleton width="85%" height={13} /></td>
                     ))}
                   </tr>
@@ -105,7 +109,7 @@ const FeedbackView: React.FC<FeedbackViewProps> = ({ assignmentId }) => {
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody ref={bodyRef}>
                 {submissions.map((sub) => (
                   <tr key={sub.id} className="feedback-view__row">
                     <td className="feedback-view__name">{sub.student_name || '—'}</td>

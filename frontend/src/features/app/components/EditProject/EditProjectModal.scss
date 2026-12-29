@@ -52,16 +52,14 @@
     }
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-primary);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--gt-primary) 12%, transparent);
+      @include gt-field-focus;
     }
 
     &--error {
       border-color: var(--gt-error-icon);
 
       &:focus {
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--gt-error) 12%, transparent);
+        @include gt-field-focus-error;
       }
     }
 
@@ -89,21 +87,13 @@
     }
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-primary);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--gt-primary) 12%, transparent);
+      @include gt-field-focus;
     }
   }
 
-  &__field-error {
-    font-size: 0.8125rem;
-    color: var(--gt-error-text);
-    margin: $spacing-xs 0 0;
-  }
-
-  // A refused save: the shared Alert, at the end of the body, above the actions.
+  // A refused save: the shared Alert, above the actions. The gap between them folds with it.
   &__save-error {
-    margin-top: $spacing-md;
+    margin-bottom: $spacing-md;
   }
 
   // ── Role rows (dropdowns) ──────────────────────────
@@ -168,8 +158,7 @@
     transition: border-color $transition-fast;
 
     &:focus {
-      outline: none;
-      border-color: var(--gt-primary);
+      @include gt-field-focus;
     }
 
     &:disabled {
@@ -206,6 +195,17 @@
     justify-content: center;
     flex-shrink: 0;
     overflow: hidden;
+
+    // The picture and the one it replaces both fill the circle.
+    .gt-swap,
+    .gt-swap__layer {
+      width: 100%;
+      height: 100%;
+    }
+
+    .gt-swap__layer {
+      justify-content: center;
+    }
   }
 
   &__logo-img {
@@ -222,7 +222,6 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: $spacing-xs;
   }
 
   &__logo-change,
@@ -247,7 +246,10 @@
     }
   }
 
+  // The gap above Remove folds with it.
   &__logo-remove {
+    display: block;
+    margin-top: $spacing-xs;
     color: var(--gt-text-secondary);
 
     &:hover {
@@ -406,9 +408,13 @@
   }
 
   // ── Footer (inside the Modal's pinned footer, which draws the rule) ──
+  &__foot {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
   // Delete Project on the left, the closing actions on the right.
   &__footer {
-    flex: 1 1 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -428,6 +434,11 @@
     line-height: var(--gt-leading-snug);
     color: var(--gt-text-secondary);
     text-align: right;
+    @include gt-fade;
+
+    &--leaving {
+      @include gt-fade-leave;
+    }
   }
 
   // With the hint, it sits beside the buttons when it fits (Done) and takes a line of its own above

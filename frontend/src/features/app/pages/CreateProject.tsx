@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import ProjectView from '../components/Project/ProjectView';
+import { Alert } from '@/components/Alert/Alert';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
 import ProjectHeader from '../components/CreateProject/ProjectHeader';
 import DescriptionEditor from '../components/CreateProject/DescriptionEditor';
@@ -39,6 +40,10 @@ const CreateProject: React.FC = () => {
     forRole: ClassRole | null;
     existingProject: { id: string; name: string } | null;
   } | null>(null);
+
+  // A field's error is said by the field, so it takes focus when Create Project finds one.
+  const titleRef = useRef<HTMLInputElement>(null);
+  const teamSizeRef = useRef<HTMLInputElement>(null);
 
   const navigate = useNavigate();
   const { selectedClass } = useClass();
@@ -186,6 +191,7 @@ const CreateProject: React.FC = () => {
     const name = projectTitle.trim();
     if (!name) {
       setTitleError('Project title is required');
+      titleRef.current?.focus();
       return;
     }
     if (!selectedClass) {
@@ -196,6 +202,7 @@ const CreateProject: React.FC = () => {
     const teamSizeNum = parseInt(teamSize.trim(), 10);
     if (!Number.isFinite(teamSizeNum) || teamSizeNum < 1) {
       setTeamSizeError('Team size must be a number greater than 0');
+      teamSizeRef.current?.focus();
       return;
     }
 
@@ -224,31 +231,30 @@ const CreateProject: React.FC = () => {
 
   return (
     <div className="create-project">
-      {classError && (
-        <div className="create-project__banner-error" role="alert">
-          {classError}
-        </div>
-      )}
-      {existingProject && (
-        <div className="create-project__banner-warning" role="alert">
-          You are already a member of <strong>{existingProject.name}</strong>.{' '}
-          <Link to={`/app/projects/${existingProject.id}`}>Go to your project</Link>{' '}
-          and leave the team before creating a new one.
-        </div>
-      )}
-      {apiError && (
-        <div className="create-project__banner-error" role="alert">
-          {apiError}
-        </div>
-      )}
+      {/* One block, so that a banner brings its own gap and leaves none behind. */}
+      <div>
+        <Alert open={classError !== null} tone="error" className="create-project__banner">{classError}</Alert>
+        {/* An error, not a warning: it stops the form, and has to be read out as it arrives. */}
+        <Alert open={existingProject !== null} tone="error" className="create-project__banner">
+          {existingProject && (
+            <>
+              You are already a member of <strong>{existingProject.name}</strong>.{' '}
+              <Link to={`/app/projects/${existingProject.id}`}>Go to your project</Link>{' '}
+              and leave the team before creating a new one.
+            </>
+          )}
+        </Alert>
+        <Alert open={apiError !== null} tone="error" className="create-project__banner">{apiError}</Alert>
 
-      <ProjectHeader
-        projectTitle={projectTitle}
-        onTitleChange={setProjectTitle}
-        titleError={titleError}
-        isPreview={isPreview}
-        onTogglePreview={() => setIsPreview(!isPreview)}
-      />
+        <ProjectHeader
+          projectTitle={projectTitle}
+          onTitleChange={setProjectTitle}
+          titleError={titleError}
+          titleRef={titleRef}
+          isPreview={isPreview}
+          onTogglePreview={() => setIsPreview(!isPreview)}
+        />
+      </div>
 
       {isPreview ? (
         <ProjectView
@@ -285,6 +291,7 @@ const CreateProject: React.FC = () => {
             teamSize={teamSize}
             onTeamSizeChange={setTeamSize}
             teamSizeError={teamSizeError}
+            teamSizeRef={teamSizeRef}
             skills={skills}
             skillInput={skillInput}
             onSkillInputChange={setSkillInput}

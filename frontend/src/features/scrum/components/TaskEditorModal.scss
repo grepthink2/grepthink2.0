@@ -13,6 +13,13 @@
   padding: 24px;
   overflow-y: auto;
   background: var(--gt-scrim);
+  backdrop-filter: blur(4px);
+  @include gt-fade;
+
+  // As the kit's Modal: a dialog that takes over from another keeps the scrim (components/Modal/scrimSwap.ts).
+  &--closing { @include gt-fade-leave(var(--gt-dur-fast)); }
+  &[data-swap] { animation: none; }
+  &--closing[data-swap] { background: transparent; backdrop-filter: none; transition: none; }
 }
 
 .task-editor {
@@ -30,6 +37,10 @@
   border-radius: var(--gt-radius-md);
   box-shadow: var(--gt-shadow-modal);
   font-family: $primary-font;
+  outline: none;
+  @include gt-settle(0, 1);
+
+  .task-editor-backdrop--closing & { @include gt-settle-leave; }
 
   &__close {
     position: absolute;
@@ -109,7 +120,17 @@
     color: var(--gt-text-tertiary);
   }
 
-  &__hint { font-size: 11px; color: var(--gt-text-tertiary); }
+  &__hint {
+    font-size: 11px;
+    color: var(--gt-text-tertiary);
+
+    &--error { color: var(--gt-error-text); }
+  }
+  // One cell for the hint and the error it turns into.
+  &__hint-line { display: grid; grid-template-columns: minmax(0, 1fr); }
+  // The gap above the alert folds with it: the margin takes back the editor's.
+  &__needs-hours { margin-top: -14px; }
+  &__needs-hours .gt-alert { margin-top: 14px; }
 
   // The hours box with its unit after it; the unit is decorative (the label names the field).
   &__hours {
@@ -197,10 +218,6 @@
     &[aria-invalid='true'] { border-color: var(--gt-error-icon); }
   }
 
-  input[aria-invalid='true'] + .task-editor__hint { color: var(--gt-error-text); }
-  // The hours hint follows the box's wrapper, not the input itself.
-  &__hours:has(input[aria-invalid='true']) + &__hint { color: var(--gt-error-text); }
-
   textarea { resize: vertical; line-height: var(--gt-leading-normal); }
   select { cursor: pointer; }
 
@@ -264,14 +281,11 @@
 
   &__dep-list {
     list-style: none;
-    margin: 0;
+    margin: 0 0 -4px; // the gap under a row folds with it, and the last one's is taken back
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
   }
 
-  &__dep { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; }
+  &__dep { display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 4px; font-size: 12.5px; }
 
   &__dep-key {
     font-family: var(--gt-font-mono);

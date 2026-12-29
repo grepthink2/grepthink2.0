@@ -11,6 +11,13 @@ interface ConversationsValue {
   error: string | null;
   refetch: () => Promise<void>;
   optimisticMarkRead: (conversationId: string) => void;
+  /** Takes a conversation the server has deleted out of the inbox, without waiting for a refetch. */
+  dropConversation: (conversationId: string) => void;
+  /** Changes when the whole inbox was loaded, at first or on a reconnect: what is new in it then did not just arrive. */
+  loadCount: number;
+  /** The text typed but not sent in a conversation, '' when there is none. */
+  draftOf: (id: string) => string;
+  keepDraft: (id: string, text: string) => void;
 }
 
 const ConversationsContext = createContext<ConversationsValue | undefined>(undefined);
@@ -36,6 +43,7 @@ export const ConversationsProvider: React.FC<{ children: ReactNode }> = ({ child
   // Signed out, there is nothing to load.
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<string | null>(null);
+  const [loadCount, setLoadCount] = useState(0);
   const cancelled = useRef(false);
 
   // Signing out empties the inbox. Adjusted while rendering; the effect below
@@ -55,18 +63,36 @@ export const ConversationsProvider: React.FC<{ children: ReactNode }> = ({ child
     );
   }, []);
 
+  const dropConversation = useCallback((conversationId: string) => {
+    setConversations(prev => prev.filter(c => c.id !== conversationId));
+  }, []);
+
+  // A ref, so typing doesn't render every reader of the inbox.
+  const drafts = useRef(new Map<string, string>());
+  const draftOf = useCallback((id: string) => drafts.current.get(id) ?? '', []);
+  const keepDraft = useCallback((id: string, text: string) => {
+    drafts.current.set(id, text);
+  }, []);
+
   // Monotonic ticket per refetch: only the latest-issued request may commit,
   // so a stale late-resolving response can't clobber fresher delta state.
   const requestSeq = useRef(0);
 
+  // A load of the whole inbox has been asked for and not come: the answer that does come, though it may be a later
+  // refetch's, stands for it.
+  const wholeOwed = useRef(false);
+
   // State is committed in the promise callbacks, once the request settles.
-  const refetch = useCallback(() => {
+  const load = useCallback((whole: boolean) => {
+    if (whole) wholeOwed.current = true;
     const seq = ++requestSeq.current;
     return api
       .getConversations()
       .then((res) => {
         if (cancelled.current || seq !== requestSeq.current) return;
         setConversations(res.conversations);
+        if (wholeOwed.current) setLoadCount(count => count + 1);
+        wholeOwed.current = false;
         setError(null);
         setLoading(false);
       })
@@ -79,6 +105,8 @@ export const ConversationsProvider: React.FC<{ children: ReactNode }> = ({ child
       });
   }, []);
 
+  const refetch = useCallback(() => load(false), [load]);
+
   // Point the realtime socket at this user's JWT. Read through an Effect Event
   // so a token refresh doesn't tear down and rebuild the channel.
   const authorizeRealtime = useEffectEvent(() => {
@@ -89,7 +117,7 @@ export const ConversationsProvider: React.FC<{ children: ReactNode }> = ({ child
     cancelled.current = false;
     if (!userId) return;
     authorizeRealtime();
-    refetch();
+    void load(true);
     // No column filter: the RLS policy messages_select_participant on `messages`
     // scopes delivery to rows this user can see server-side.
     const channel = supabase
@@ -107,17 +135,17 @@ export const ConversationsProvider: React.FC<{ children: ReactNode }> = ({ child
         },
       )
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED') refetch();
+        if (status === 'SUBSCRIBED') void load(true);
       });
     return () => {
       cancelled.current = true;
       supabase.removeChannel(channel);
     };
-  }, [userId, refetch]);
+  }, [userId, load, refetch]);
 
   const value = useMemo<ConversationsValue>(
-    () => ({ conversations, loading, error, refetch, optimisticMarkRead }),
-    [conversations, loading, error, refetch, optimisticMarkRead],
+    () => ({ conversations, loading, error, refetch, optimisticMarkRead, dropConversation, loadCount, draftOf, keepDraft }),
+    [conversations, loading, error, refetch, optimisticMarkRead, dropConversation, loadCount, draftOf, keepDraft],
   );
 
   return <ConversationsContext.Provider value={value}>{children}</ConversationsContext.Provider>;

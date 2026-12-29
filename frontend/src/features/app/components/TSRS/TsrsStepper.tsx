@@ -1,5 +1,6 @@
-import React from 'react';
-import { BarChart2, MessageSquare, Shield, Check } from 'lucide-react';
+import React, { useState } from 'react';
+import { BarChart2, MessageSquare, Shield } from 'lucide-react';
+import { DrawnCheck, SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import type { TsrsTab } from './tsrsTypes';
 import './TsrsStepper.scss';
 
@@ -24,6 +25,8 @@ const ALL_STEPS: Step[] = [
 
 const TsrsStepper: React.FC<TsrsStepperProps> = ({ activeTab, completedSteps, onTabClick, showScrumMaster }) => {
   const steps = showScrumMaster ? ALL_STEPS : ALL_STEPS.slice(0, 2);
+  // Its check was drawn before the form came back (Edit, after submitting), so it is there at once.
+  const [doneAtFirst] = useState(completedSteps);
 
   return (
     <div className="tsrs-stepper">
@@ -46,7 +49,9 @@ const TsrsStepper: React.FC<TsrsStepperProps> = ({ activeTab, completedSteps, on
               <div
                 className={`tsrs-stepper__icon-circle${isActive ? ' tsrs-stepper__icon-circle--active' : ''}${isCompleted ? ' tsrs-stepper__icon-circle--completed' : ''}`}
               >
-                {isCompleted ? <Check size={24} /> : step.icon}
+                <SwapLabel name={isCompleted ? 'done' : 'step'}>
+                  {isCompleted ? <DrawnCheck size={24} still={doneAtFirst.has(step.id)} /> : step.icon}
+                </SwapLabel>
               </div>
               <span className="tsrs-stepper__label">{step.label}</span>
             </button>

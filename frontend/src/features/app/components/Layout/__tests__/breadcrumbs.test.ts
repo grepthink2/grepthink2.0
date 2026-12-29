@@ -43,6 +43,10 @@ describe('buildBreadcrumbs — TA pages and a student roster', () => {
     expect(labels('/app/ta-meetings', role)).toEqual([CLASS, 'TA Meetings']);
   });
 
+  it.each(['instructor', 'student'])('names what students read before a review for a class %s', (role) => {
+    expect(labels('/app/review-guide', role)).toEqual([CLASS, 'How you’ll be reviewed']);
+  });
+
   it.each(['instructor', 'student'])('names Final Reviews, and a review under it, for a class %s', (role) => {
     expect(labels('/app/ta-review/final-reviews', role)).toEqual([CLASS, 'Final Reviews']);
     const detail = buildBreadcrumbs('/app/ta-review/final-reviews/p1', role, CLASS, null);
@@ -81,5 +85,31 @@ describe('buildBreadcrumbs — a project document', () => {
   it('names the project and the document plainly when the link carried no names', () => {
     const crumbs = buildBreadcrumbs('/app/projects/p1/documents/d1', 'student', CLASS, null);
     expect(crumbs?.map((c) => c.label)).toEqual([CLASS, 'Browse Projects', 'Project', 'Documents', 'Document']);
+  });
+});
+
+describe('buildBreadcrumbs — the form builder', () => {
+  it('sits under Final Reviews for the class’s review form', () => {
+    expect(buildBreadcrumbs('/app/forms/review', 'instructor', CLASS, null)?.slice(1)).toEqual([
+      { label: 'Final Reviews', path: '/app/ta-review/final-reviews' }, { label: 'Review form' },
+    ]);
+  });
+
+  it('sits under Modules and its assignment, named when the link carried its name', () => {
+    const labels = (state: { assignmentName: string } | null) =>
+      buildBreadcrumbs('/app/forms/assignment/a1', 'instructor', CLASS, state)?.slice(1).map((c) => c.label);
+    expect(labels({ assignmentName: 'Sponsor check-in' })).toEqual(['Modules', 'Sponsor check-in', 'Form']);
+    expect(labels(null)).toEqual(['Modules', 'Assignment', 'Form']);
+  });
+});
+
+describe('buildBreadcrumbs — a custom form’s responses', () => {
+  it('sits under Modules, named when the link carried its name', () => {
+    const crumbs = (state: { assignmentName: string } | null) =>
+      buildBreadcrumbs('/app/modules/custom/a1', 'instructor', CLASS, state)?.slice(1);
+    expect(crumbs({ assignmentName: 'Sponsor check-in' })).toEqual([
+      { label: 'Modules', path: '/app/modules' }, { label: 'Sponsor check-in' },
+    ]);
+    expect(crumbs(null)?.map((c) => c.label)).toEqual(['Modules', 'Form responses']);
   });
 });

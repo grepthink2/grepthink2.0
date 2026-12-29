@@ -1,4 +1,5 @@
 import React, { useId, useState } from 'react';
+import { Fold } from '@components/Fold/Fold';
 import MarkdownText from '@components/Markdown/MarkdownText';
 import { API_BASE_URL } from '../apiBase';
 
@@ -41,12 +42,15 @@ const IssueCard: React.FC = () => {
   const [website, setWebsite] = useState(''); // honeypot
   const [mode, setMode] = useState<'write' | 'preview'>('write');
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
+  // Names each result, so that the same one twice in a row is announced twice.
+  const [attempt, setAttempt] = useState(0);
   const userId = useId();
   const descriptionId = useId();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (outcome.kind === 'sending') return;
+    setAttempt((n) => n + 1);
     // `required` accepts spaces, and the textarea is not in the form while Preview shows.
     if (!title.trim() || !description.trim()) {
       setOutcome({ kind: 'rejected', detail: 'Add a title and a description.' });
@@ -198,29 +202,31 @@ const IssueCard: React.FC = () => {
         <button type="submit" className="contact-page__submit" disabled={sending}>
           {sending ? 'Sending…' : 'Submit issue'}
         </button>
+      </form>
 
+      <Fold open={outcome.kind !== 'idle' && outcome.kind !== 'sending'}>
         {outcome.kind === 'filed' && (
-          <p className="contact-page__status contact-page__status--success" role="status">
+          <p key={attempt} className="contact-page__status contact-page__status--success" role="status">
             Filed as {repoOf(outcome.url)}
             <a href={outcome.url} target="_blank" rel="noreferrer">#{outcome.number}</a>
           </p>
         )}
         {outcome.kind === 'emailed' && (
-          <p className="contact-page__status contact-page__status--success" role="status">
+          <p key={attempt} className="contact-page__status contact-page__status--success" role="status">
             Thanks, your report reached us by email. We&apos;ll file it on GitHub ourselves.
           </p>
         )}
         {outcome.kind === 'rejected' && (
-          <p className="contact-page__status contact-page__status--error" role="alert">
+          <p key={attempt} className="contact-page__status contact-page__status--error" role="alert">
             {outcome.detail}
           </p>
         )}
         {outcome.kind === 'error' && (
-          <p className="contact-page__status contact-page__status--error" role="alert">
+          <p key={attempt} className="contact-page__status contact-page__status--error" role="alert">
             Something went wrong sending your report. Please try again.
           </p>
         )}
-      </form>
+      </Fold>
     </div>
   );
 };

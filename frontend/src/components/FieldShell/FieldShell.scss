@@ -12,7 +12,11 @@
 .gt-field__help { margin: 0; font-size: var(--gt-text-caption); color: var(--gt-text-tertiary); }
 .gt-field__error { display: flex; align-items: flex-start; gap: 5px; margin: 0; font-size: var(--gt-text-caption); font-weight: var(--gt-weight-medium); color: var(--gt-error-text); }
 .gt-field__error svg { flex-shrink: 0; margin-top: 1px; }
-.gt-field__footer { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gt-space-sm); }
+.gt-field__swap { display: grid; grid-template-columns: minmax(0, 1fr); }
+// The gap above the footer is the footer's own, so that it folds with it: the margin takes back the field's.
+.gt-field__fold { margin-top: calc(-1 * var(--gt-space-xs)); }
+.gt-field__line { min-width: 0; }
+.gt-field__footer { padding-top: var(--gt-space-xs); display: flex; justify-content: space-between; align-items: baseline; gap: var(--gt-space-sm); }
 .gt-field__count { margin-left: auto; font-size: var(--gt-text-caption); color: var(--gt-text-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gt-field__count--over { color: var(--gt-error-text); font-weight: var(--gt-weight-semibold); }
 .gt-field--disabled .gt-field__label { color: var(--gt-text-tertiary); }

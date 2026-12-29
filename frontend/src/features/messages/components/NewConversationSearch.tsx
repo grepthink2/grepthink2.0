@@ -1,14 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PencilLine as PencilLineIcon, Search as SearchIcon, X as XIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { ApiContact } from '@/lib/api';
 import { emailToDisplayName } from '@features/app/utils/memberUtils';
 import { Avatar } from '@/components/Avatar/Avatar';
+import { Popover } from '@/components/Popover/Popover';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { useStagger } from '@/components/hooks/useStagger';
 
 /**
- * Button + dropdown in the messages left-pane header that lets the user
+ * Button + Popover in the messages left-pane header that lets the user
  * find and start a conversation with anyone they're allowed to message
  * (peers across their enrolled/owned classes).
  *
@@ -28,8 +30,12 @@ export const NewConversationSearch: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const containerRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  // How many times it has opened: the people arrive in turn once in each.
+  const [openings, setOpenings] = useState(0);
+
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const resultsRef = useRef<HTMLUListElement>(null);
+  useStagger(resultsRef, open && !loading && !error, { arrivalKey: String(openings) });
 
   // Debounced server-side search. Only runs while the panel is open, and
   // re-fetches whenever the query changes (including the empty-query fetch
@@ -50,6 +56,8 @@ export const NewConversationSearch: React.FC = () => {
         }
       } catch (err) {
         if (!cancelled) {
+          // Not the last search's people: Enter would write to one of them.
+          setContacts([]);
           setError((err as Error).message);
           setLoading(false);
         }
@@ -61,35 +69,25 @@ export const NewConversationSearch: React.FC = () => {
     };
   }, [open, query]);
 
+  // The last search is cleared here, not on closing: the panel shows it until it has gone.
   const handleOpen = () => {
     setOpen(true);
+    setOpenings((n) => n + 1);
+    setQuery('');
     setLoading(true);
   };
 
-  const handleClose = () => {
+  // Focus in the panel would go down with it, so it goes back to the trigger first. Stable, so Popover keeps its
+  // listeners.
+  const handleClose = useCallback(() => {
+    if (document.activeElement?.closest('.new-conv-search__panel')) triggerRef.current?.focus({ preventScroll: true });
     setOpen(false);
-    setQuery('');
-  };
+  }, []);
 
   const handleQueryChange = (value: string) => {
     setQuery(value);
     setLoading(true);
   };
-
-  // Close on outside click.
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) handleClose();
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [open]);
-
-  // Focus input when panel opens.
-  useEffect(() => {
-    if (open) setTimeout(() => inputRef.current?.focus(), 50);
-  }, [open]);
 
   const contactName = (c: ApiContact) => c.name || emailToDisplayName(c.email ?? undefined);
 
@@ -102,75 +100,82 @@ export const NewConversationSearch: React.FC = () => {
   };
 
   return (
-    <div className="new-conv-search" ref={containerRef}>
-      <button
-        type="button"
-        className="new-conv-search__trigger"
-        aria-label="New conversation"
-        onClick={open ? handleClose : handleOpen}
-      >
-        {open ? <XIcon size={18} /> : <PencilLineIcon size={18} />}
-      </button>
-
-      {open && (
-        <div className="new-conv-search__panel">
-          <div className="new-conv-search__input-row">
-            <SearchIcon size={15} className="new-conv-search__icon" />
-            <input
-              ref={inputRef}
-              type="text"
-              className="new-conv-search__input"
-              placeholder="Search classmates…"
-              value={query}
-              onChange={(e) => handleQueryChange(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') handleClose();
-                if (e.key === 'Enter' && !loading && contacts.length === 1)
-                  handleSelect(contacts[0]);
-              }}
-            />
-          </div>
-
-          <ul className="new-conv-search__results" aria-busy={loading}>
-            {loading &&
-              Array.from({ length: 3 }).map((_, i) => (
-                <li key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px' }}>
-                  <Skeleton circle height={36} />
-                  <Skeleton width="55%" height={13} />
-                </li>
-              ))}
-            {error && !loading && (
-              <li className="new-conv-search__status new-conv-search__status--error">
-                {error}
-              </li>
-            )}
-            {!loading && !error && contacts.length === 0 && (
-              <li className="new-conv-search__status">
-                {query ? 'No results.' : 'No classmates found.'}
-              </li>
-            )}
-            {!loading &&
-              contacts.map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    className="new-conv-search__result"
-                    onClick={() => handleSelect(c)}
-                  >
-                    {/* The contact's own name or email, as the inbox's DM rows use, so a person keeps
-                        one colour; with neither, "?" rather than the initials of "Unknown". */}
-                    <Avatar name={c.name || c.email || undefined} src={c.image_url ?? undefined} size="md" decorative />
-                    <div className="new-conv-search__result-text">
-                      <span className="new-conv-search__result-name">
-                        {contactName(c)}
-                      </span>
-                    </div>
-                  </button>
-                </li>
-              ))}
-          </ul>
-        </div>
+    <Popover
+      open={open}
+      onClose={handleClose}
+      align="end"
+      padded={false}
+      className="new-conv-search__panel"
+      role="dialog"
+      aria-label="New conversation"
+      anchor={(
+        <button
+          ref={triggerRef}
+          type="button"
+          className="new-conv-search__trigger"
+          aria-label="New conversation"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={open ? handleClose : handleOpen}
+        >
+          {open ? <XIcon size={18} /> : <PencilLineIcon size={18} />}
+        </button>
       )}
-    </div>
+    >
+      <div className="new-conv-search__input-row">
+        <SearchIcon size={15} className="new-conv-search__icon" />
+        <input
+          autoFocus
+          type="text"
+          className="new-conv-search__input"
+          placeholder="Search classmates…"
+          value={query}
+          onChange={(e) => handleQueryChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !loading && contacts.length === 1)
+              handleSelect(contacts[0]);
+          }}
+        />
+      </div>
+
+      <ul ref={resultsRef} className="new-conv-search__results" aria-busy={loading}>
+        {loading &&
+          Array.from({ length: 3 }).map((_, i) => (
+            <li key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px' }}>
+              <Skeleton circle height={36} />
+              <Skeleton width="55%" height={13} />
+            </li>
+          ))}
+        {error && !loading && (
+          <li className="new-conv-search__status new-conv-search__status--error">
+            {error}
+          </li>
+        )}
+        {!loading && !error && contacts.length === 0 && (
+          <li className="new-conv-search__status">
+            {query ? 'No results.' : 'No classmates found.'}
+          </li>
+        )}
+        {!loading &&
+          contacts.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                className="new-conv-search__result"
+                onClick={() => handleSelect(c)}
+              >
+                {/* The contact's own name or email, as the inbox's DM rows use, so a person keeps
+                    one colour; with neither, "?" rather than the initials of "Unknown". */}
+                <Avatar name={c.name || c.email || undefined} src={c.image_url ?? undefined} size="md" decorative />
+                <div className="new-conv-search__result-text">
+                  <span className="new-conv-search__result-name">
+                    {contactName(c)}
+                  </span>
+                </div>
+              </button>
+            </li>
+          ))}
+      </ul>
+    </Popover>
   );
 };

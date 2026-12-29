@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, type KeyboardEvent } from 'react';
-import { ArrowRight, Check, Copy, GraduationCap, LogOut, Pencil, PlusCircle } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useEffectEvent, type HTMLAttributes, type KeyboardEvent } from 'react';
+import { ArrowRight, Copy, GraduationCap, ListFilter, LogOut, Pencil, PlusCircle } from 'lucide-react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import type { AppOutletContext } from '@/features/app/appOutletContext';
 import { useClass, type Class, type ClassRole } from '@/lib/classContext';
@@ -9,10 +9,20 @@ import { useAuth } from '@/lib/auth';
 import { usePreview } from '@/lib/previewContext';
 import { api } from '@/lib/api';
 import { lazyModal } from '@/lib/lazyModal';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { CLASS_ROLE_LABELS, classLandingPath } from '@features/app/config/routePermissions';
 import ClassSettingsModal from '@features/app/components/Classes/ClassSettingsModal';
+import { useBriefly } from '@features/app/components/Classes/useBriefly';
+import { useLeavingItems } from '@features/app/components/Classes/useLeavingItems';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
-import { pickClassBannerPreset, presetToCssBackground } from '@/lib/classBannerGradients';
+import { Dropdown } from '@/components/Dropdown/Dropdown';
+import { IconButton } from '@/components/IconButton/IconButton';
+import { DrawnCheck, SwapLabel } from '@/components/SwapLabel/SwapLabel';
+import { ToastStack } from '@/components/Toast/Toast';
+import { useHeld, usePresence } from '@/components/hooks/usePresence';
+import { useReorder } from '@/components/hooks/useReorder';
+import { useStagger } from '@/components/hooks/useStagger';
+import { classBannerStyle } from '@/lib/classBannerGradients';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import '@features/app/components/Classes/CreateClassModal.scss';
 import './MyClasses.scss';
@@ -41,17 +51,11 @@ const FILTER_LABELS: Record<CourseFilter, string> = {
     active: 'Active',
     complete: 'Completed',
 };
+const FILTERS = Object.keys(FILTER_LABELS) as CourseFilter[];
+const FILTER_OPTIONS = FILTERS.map((value) => ({ value, label: FILTER_LABELS[value] }));
 
-function classHeroStyle(cls: Class): React.CSSProperties {
-    if (cls.image_url) {
-        return {
-            backgroundImage: `url(${cls.image_url})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-        };
-    }
-    return { background: presetToCssBackground(pickClassBannerPreset(cls.id)) };
-}
+/** Where MyClasses.scss narrows the toolbar to one row, and the filter becomes a menu. */
+const PHONE_QUERY = '(max-width: 767px)';
 
 function formatEnrolledLabel(count: number | undefined): string {
     if (count == null) return '— enrolled';
@@ -75,6 +79,37 @@ function ClassTags({ status, role }: { status: ClassLifecycleStatus; role: Class
         </span>
     );
 }
+
+/** A card in its cell. Once its class has left the list it fades out where it is, inert, and says when it has gone. */
+function CardCell({ leaving, onGone, className, children, ...rest }: HTMLAttributes<HTMLDivElement> & {
+    leaving: boolean;
+    onGone: () => void;
+}) {
+    const ref = useRef<HTMLDivElement>(null);
+    const { mounted } = usePresence(!leaving, ref);
+    const held = useHeld(leaving ? null : children);
+    const gone = useEffectEvent(onGone);
+    // It is still there then, out of sight, for the grid to take out: the others glide from the places they had with it.
+    useLayoutEffect(() => {
+        if (mounted) return;
+        ref.current?.setAttribute('inert', '');
+        gone();
+    }, [mounted]);
+    return (
+        <div {...rest} ref={ref} className={`my-classes-card ${className}${leaving ? ' my-classes-card--leaving' : ''}`}>
+            {leaving ? held : children}
+        </div>
+    );
+}
+
+const codeLabel = (code: string) => (
+    <>
+        <span className="my-classes-card-code-tag__text">{code}</span>
+        <Copy size={13} strokeWidth={2} className="my-classes-card-code-tag__copy-icon" aria-hidden />
+    </>
+);
+const COPIED = <><DrawnCheck size={12} />Copied</>;
+const COPIED_WIDTH = <><DrawnCheck size={12} still />Copied</>;
 
 interface SchoolSection {
     key: string;
@@ -113,7 +148,8 @@ const MyClasses: React.FC = () => {
     const canCreateClasses = accountCanCreateClasses && !isPreviewing;
     const navigate = useNavigate();
     const { openJoinClassModal } = useOutletContext<AppOutletContext>();
-    const [copiedId, setCopiedId] = useState<string | null>(null);
+    const isPhone = useMediaQuery(PHONE_QUERY);
+    const [copiedId, setCopiedId] = useBriefly<string>(2000);
     const [courseFilter, setCourseFilter] = useState<CourseFilter>('all');
     const [isCreateClassOpen, setIsCreateClassOpen] = useState(false);
     const [settingsClass, setSettingsClass] = useState<Class | null>(null);
@@ -129,22 +165,25 @@ const MyClasses: React.FC = () => {
     // Every card follows the role the UI shows: the class "View class as student" previews is a
     // student's, as it is everywhere else while the preview lasts.
     const roleOf = (cls: Class): ClassRole => roleInView(cls, previewClassId);
+    // A class that leaves the list keeps its place, its labels and its school's heading until its card has gone.
+    const { slots, drop } = useLeavingItems(filteredClasses, courseFilter);
+    const leavingIds = new Set(slots.filter((slot) => slot.leaving).map((slot) => slot.item.id));
+    const shownClasses = slots.map((slot) => slot.item);
+    const knownClasses = [
+        ...visibleClasses,
+        ...shownClasses.filter((cls) => !visibleClasses.some((c) => c.id === cls.id)),
+    ];
     // Label each card with your role only when your classes mix roles.
-    const mixedRoles = new Set(visibleClasses.map(roleOf)).size > 1;
+    const mixedRoles = new Set(knownClasses.map(roleOf)).size > 1;
     // A section per school when your classes span two or more schools.
-    const schoolSections = useMemo(
-        () => (distinctSchools(visibleClasses).length > 1 ? groupBySchool(filteredClasses) : null),
-        [visibleClasses, filteredClasses],
-    );
+    const schoolSections = distinctSchools(knownClasses).length > 1 ? groupBySchool(shownClasses) : null;
 
-    useEffect(() => {
-        if (successMessage) {
-            const timer = setTimeout(() => {
-                setSuccessMessage(null);
-            }, 4000);
-            return () => clearTimeout(timer);
-        }
-    }, [successMessage, setSuccessMessage]);
+    const listRef = useRef<HTMLDivElement>(null);
+    useStagger(listRef, !loading, { items: '.my-classes-card' });
+    useReorder(listRef, { order: shownClasses.map((cls) => cls.id).join(' '), resetKey: courseFilter });
+
+    // What was said here is not said again on the next visit.
+    useEffect(() => () => setSuccessMessage(null), [setSuccessMessage]);
 
     // Keep enrollment counts fresh while this page is open. (The class list also refreshes itself
     // when the tab regains focus.)
@@ -159,7 +198,6 @@ const MyClasses: React.FC = () => {
         if (!cls.course_code) return;
         navigator.clipboard.writeText(cls.course_code);
         setCopiedId(cls.id);
-        setTimeout(() => setCopiedId(null), 2000);
     };
 
     // A card opens its class on the page for your role in it.
@@ -200,21 +238,22 @@ const MyClasses: React.FC = () => {
             return;
         }
         setLeaveOpen(false);
-        await refreshClasses(false);
         setSuccessMessage(`You have left ${cls.name}.`);
+        await refreshClasses(false);
     };
 
     // Each card follows your role in its class: the owner card (code and settings) for a class you
     // teach, the learner card (Leave) for one you TA or take.
     const renderCard = (cls: Class) => {
         const role = roleOf(cls);
+        const cell = { leaving: leavingIds.has(cls.id), onGone: () => drop(cls.id), 'data-reorder-id': cls.id };
         const tags = <ClassTags status={getClassStatus(cls)} role={mixedRoles ? role : null} />;
         if (role === 'instructor') {
             return (
-                <div key={cls.id} className="my-classes-card my-classes-card--instructor">
+                <CardCell key={cls.id} {...cell} className="my-classes-card--instructor">
                     <div
                         className="my-classes-card-hero my-classes-card-hero--instructor"
-                        style={classHeroStyle(cls)}
+                        style={classBannerStyle(cls.id, cls.image_url)}
                     >
                         {cls.course_code ? (
                             <button
@@ -232,37 +271,26 @@ const MyClasses: React.FC = () => {
                                         : `Copy access code ${cls.course_code}`
                                 }
                             >
-                                {copiedId === cls.id ? (
-                                    <>
-                                        <Check size={12} strokeWidth={2.5} aria-hidden />
-                                        <span>Copied</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <span className="my-classes-card-code-tag__text">
-                                            {cls.course_code}
-                                        </span>
-                                        <Copy
-                                            size={13}
-                                            strokeWidth={2}
-                                            className="my-classes-card-code-tag__copy-icon"
-                                            aria-hidden
-                                        />
-                                    </>
-                                )}
+                                <SwapLabel
+                                    name={copiedId === cls.id ? 'copied' : 'code'}
+                                    widest={[codeLabel(cls.course_code), COPIED_WIDTH]}
+                                >
+                                    {copiedId === cls.id ? COPIED : codeLabel(cls.course_code)}
+                                </SwapLabel>
                             </button>
                         ) : null}
-                        <button
-                            type="button"
-                            className="my-classes-card-hero-edit"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenSettings(cls);
-                            }}
-                            aria-label="Class settings"
-                        >
-                            <Pencil size={18} strokeWidth={2} />
-                        </button>
+                        <span className="my-classes-card-hero-action my-classes-card-hero-action--edit">
+                            <IconButton
+                                ariaLabel="Class settings"
+                                tooltipSide="left"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenSettings(cls);
+                                }}
+                            >
+                                <Pencil size={18} strokeWidth={2} />
+                            </IconButton>
+                        </span>
                     </div>
                     <div className="my-classes-card-body my-classes-card-body--instructor">
                         <button
@@ -286,13 +314,14 @@ const MyClasses: React.FC = () => {
                             </div>
                         </button>
                     </div>
-                </div>
+                </CardCell>
             );
         }
         return (
-            <div
+            <CardCell
                 key={cls.id}
-                className="my-classes-card my-classes-card--student"
+                {...cell}
+                className="my-classes-card--student"
                 role="button"
                 tabIndex={0}
                 aria-label={`Open ${cls.name} and go to ${role === 'ta' ? 'TA Meetings' : 'My Project'}`}
@@ -301,20 +330,21 @@ const MyClasses: React.FC = () => {
             >
                 <div
                     className="my-classes-card-hero my-classes-card-hero--student"
-                    style={classHeroStyle(cls)}
+                    style={classBannerStyle(cls.id, cls.image_url)}
                 >
-                    <button
-                        type="button"
-                        className="my-classes-card-hero-leave"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            askToLeave(cls);
-                        }}
-                        aria-label={`Leave ${cls.name}`}
-                        data-tooltip="Leave Class"
-                    >
-                        <LogOut size={18} strokeWidth={2} />
-                    </button>
+                    <span className="my-classes-card-hero-action my-classes-card-hero-action--leave">
+                        <IconButton
+                            ariaLabel={`Leave ${cls.name}`}
+                            tooltip="Leave Class"
+                            tooltipSide="left" // the card clips what reaches past it
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                askToLeave(cls);
+                            }}
+                        >
+                            <LogOut size={18} strokeWidth={2} />
+                        </IconButton>
+                    </span>
                 </div>
                 <div className="my-classes-card-body my-classes-card-body--student">
                     <div className="my-classes-card-title">{cls.name}</div>
@@ -331,7 +361,7 @@ const MyClasses: React.FC = () => {
                         </span>
                     </div>
                 </div>
-            </div>
+            </CardCell>
         );
     };
 
@@ -360,48 +390,54 @@ const MyClasses: React.FC = () => {
 
     return (
         <div className="my-classes">
-            {successMessage && (
-                <div className="my-classes-success">
-                    {successMessage}
+            <div className="my-classes-top">
+                <div className="my-classes-toolbar">
+                    {isPhone ? (
+                        <Dropdown
+                            label="Filter courses"
+                            icon={<ListFilter size={15} />}
+                            value={courseFilter}
+                            onChange={setCourseFilter}
+                            options={FILTER_OPTIONS}
+                        />
+                    ) : (
+                        <div className="my-classes-toolbar__filters" role="tablist" aria-label="Filter courses">
+                            {FILTERS.map((key) => (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={courseFilter === key}
+                                    className={`create-class-modal__term-button my-classes-toolbar__filter-btn${
+                                        courseFilter === key ? ' active' : ''
+                                    }`}
+                                    onClick={() => setCourseFilter(key)}
+                                >
+                                    {FILTER_LABELS[key]}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    {canCreateClasses ? (
+                        <div className="my-classes-toolbar__actions">
+                            {joinClassButton('add-assignment-btn my-classes-toolbar__join-btn')}
+                            <button
+                                type="button"
+                                className="add-assignment-btn projects__add-project-btn my-classes-toolbar__create-btn"
+                                onClick={() => setIsCreateClassOpen(true)}
+                            >
+                                <PlusCircle size={16} aria-hidden />
+                                Create Class
+                            </button>
+                        </div>
+                    ) : (
+                        joinClassButton('add-assignment-btn projects__add-project-btn my-classes-toolbar__create-btn')
+                    )}
                 </div>
-            )}
-
-            <div className="my-classes-toolbar">
-                <div className="my-classes-toolbar__filters" role="tablist" aria-label="Filter courses">
-                    {(Object.keys(FILTER_LABELS) as CourseFilter[]).map((key) => (
-                        <button
-                            key={key}
-                            type="button"
-                            role="tab"
-                            aria-selected={courseFilter === key}
-                            className={`create-class-modal__term-button my-classes-toolbar__filter-btn${
-                                courseFilter === key ? ' active' : ''
-                            }`}
-                            onClick={() => setCourseFilter(key)}
-                        >
-                            {FILTER_LABELS[key]}
-                        </button>
-                    ))}
-                </div>
-                {canCreateClasses ? (
-                    <div className="my-classes-toolbar__actions">
-                        {joinClassButton('add-assignment-btn my-classes-toolbar__join-btn')}
-                        <button
-                            type="button"
-                            className="add-assignment-btn projects__add-project-btn my-classes-toolbar__create-btn"
-                            onClick={() => setIsCreateClassOpen(true)}
-                        >
-                            <PlusCircle size={16} aria-hidden />
-                            Create Class
-                        </button>
-                    </div>
-                ) : (
-                    joinClassButton('add-assignment-btn projects__add-project-btn my-classes-toolbar__create-btn')
-                )}
             </div>
 
-            <div className="my-classes-list-scroll">
-                {schoolSections && filteredClasses.length > 0 ? (
+            <div ref={listRef}>
+                {schoolSections && shownClasses.length > 0 ? (
                     schoolSections.map((section) => (
                         <section key={section.key} className="my-classes-school">
                             <h2 className="my-classes-school__heading">{section.name}</h2>
@@ -410,7 +446,7 @@ const MyClasses: React.FC = () => {
                     ))
                 ) : (
                     <div className="my-classes-list">
-                        {visibleClasses.length === 0 ? (
+                        {knownClasses.length === 0 ? (
                             <div className="my-classes-empty">
                                 <p>You are not in any classes yet.</p>
                                 {canCreateClasses ? (
@@ -419,7 +455,7 @@ const MyClasses: React.FC = () => {
                                     <p>Use &quot;Join Class&quot; above or in the sidebar to join with a course code.</p>
                                 )}
                             </div>
-                        ) : filteredClasses.length === 0 ? (
+                        ) : shownClasses.length === 0 ? (
                             <div className="my-classes-empty">
                                 <p>No {FILTER_LABELS[courseFilter].toLowerCase()} courses match this filter.</p>
                                 {canCreateClasses ? (
@@ -429,7 +465,7 @@ const MyClasses: React.FC = () => {
                                 )}
                             </div>
                         ) : (
-                            filteredClasses.map(renderCard)
+                            shownClasses.map(renderCard)
                         )}
                     </div>
                 )}
@@ -454,6 +490,10 @@ const MyClasses: React.FC = () => {
                 error={leaveError}
                 onCancel={() => setLeaveOpen(false)}
                 onConfirm={handleConfirmLeave}
+            />
+            <ToastStack
+                toasts={successMessage ? [{ id: successMessage, variant: 'success', message: successMessage }] : []}
+                onDismiss={() => setSuccessMessage(null)}
             />
         </div>
     );

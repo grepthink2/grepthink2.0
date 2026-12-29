@@ -12,6 +12,9 @@ export type FilterOption =
   | 'dropped_not_registered'
   | 'not_on_roster';
 
+/** The page's two lists, one tab each. */
+export type RosterTab = 'students' | 'tas';
+
 export interface UiStudent {
   id: string;
   name: string;
@@ -19,7 +22,10 @@ export interface UiStudent {
   classStatus: ClassStatus;
   grepthinkStatus: GrepthinkStatus;
   isTa: boolean;
+  /** The teams they are a member of. */
   projects: string[];
+  /** The teams a TA is the meeting TA of; empty for everyone else. */
+  taProjects: string[];
   /** roster_entries.id — present only for manually added rows; used to delete them. */
   rosterEntryId?: string | null;
 }
@@ -43,6 +49,7 @@ export function mapApiRosterStudent(student: ApiRosterStudent): UiStudent {
     grepthinkStatus: student.grepthink_status,
     isTa: student.enrollment_role === 'ta',
     projects: student.projects,
+    taProjects: student.ta_projects ?? [],
     rosterEntryId: student.roster_entry_id,
   };
 }

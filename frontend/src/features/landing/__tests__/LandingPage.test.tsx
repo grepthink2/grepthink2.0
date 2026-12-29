@@ -134,14 +134,13 @@ describe('LandingPage', () => {
     expect(SECTIONS.map(({ id }) => id)).toEqual(Array.from(container.querySelectorAll('section[id]'), (section) => section.id));
   });
 
-  it("is three bands under the browser's own scrollbar without matchMedia or ResizeObserver", async () => {
+  it("is three bands without matchMedia or ResizeObserver", async () => {
     vi.stubGlobal('matchMedia', undefined);
     vi.stubGlobal('ResizeObserver', undefined);
     const listen = vi.spyOn(window, 'addEventListener');
     const { container, unmount } = renderAt();
     expect(container.querySelectorAll('.spotlight__stage')).toHaveLength(4);
     await screen.findByRole('link', { name: /Dell LCBot/ }); // the page's other chunk has arrived
-    expect(container.querySelector('.landing-scrollbar')).toBeNull();
     // The header's own scroll listener, and no other.
     expect(listen.mock.calls.filter(([type]) => type === 'scroll')).toHaveLength(1);
     expect(unmount).not.toThrow();

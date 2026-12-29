@@ -19,6 +19,8 @@ On an icon button, the button's name carries the count, since a name given by `a
 - `label`: what a screen reader hears; default "{count} unread", the real count even past the cap.
 - `dot`: an 8px dot with no number, for the collapsed sidebar.
 
+It fades in from none and out to none, and a changed number crossfades.
+
 It is always solid red with white bold figures, 18px tall.
 
 ## The consumer supplies

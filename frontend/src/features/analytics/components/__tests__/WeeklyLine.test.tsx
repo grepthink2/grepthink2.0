@@ -1,5 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
+import '../../analytics.scss';
 import { WeeklyLine } from '../WeeklyLine';
 
 const TEAM = { key: 'team', label: 'Team channels', colorClass: 'gt-series--1', points: [
@@ -143,5 +146,28 @@ describe('WeeklyLine', () => {
   it('renders a flat zero line without NaN when every value is 0', () => {
     const { container } = render(<WeeklyLine series={[{ ...TEAM, points: TEAM.points.map((p) => ({ ...p, value: 0 })) }]} ariaLabel="x" />);
     expect(container.innerHTML).not.toContain('NaN');
+  });
+  it('fades the tooltip in once and out where it is, and swaps the week at once in between', async () => {
+    const motion = stubMotion();
+    try {
+      render(<WeeklyLine series={[TEAM, DM]} ariaLabel="Messages per week" />);
+      const chart = screen.getByRole('img', { name: /^Messages per week/ });
+      fireEvent.focus(chart);
+      const tip = screen.getByRole('tooltip');
+      fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+      expect(screen.getByRole('tooltip')).toBe(tip);
+      expect(tip).toHaveTextContent('Sep 14');
+      const place = tip.style.left;
+      fireEvent.blur(chart);
+      expect(tip).toHaveClass('gt-chart-tip--leaving');
+      expect(tip).toHaveTextContent('Sep 14');
+      expect(tip.style.left).toBe(place);
+      await motion.finish();
+      expect(tip).not.toBeInTheDocument();
+    } finally {
+      motion.restore();
+    }
+    expect(cssRules('.gt-chart-tip')[0].getPropertyValue('animation')).toContain('gt-fade-in');
+    expect(cssRules('.gt-chart-tip--leaving')[0].getPropertyValue('animation')).toContain('gt-fade-out');
   });
 });

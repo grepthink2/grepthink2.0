@@ -1,12 +1,5 @@
 @use '@styles/index.scss' as *;
 
-// The late window form: the time, any warning or error, then removing the window.
-.late-window-modal {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-md;
-
-  &__remove {
-    align-self: flex-start;
-  }
-}
+// The late window form: the time, any warning or error, then removing the window. The gap over each part is on the
+// part, inside its fold.
+.late-window-modal__part { margin-top: $spacing-md; }

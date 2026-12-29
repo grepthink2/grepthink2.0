@@ -2,12 +2,14 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Eye, PencilLine } from 'lucide-react';
 import { Button } from '@components/Button/Button';
 import { Checkbox } from '@components/Checkbox/Checkbox';
+import { Fold, FoldList } from '@components/Fold/Fold';
 import { Input } from '@components/Input/Input';
 import MarkdownText from '@components/Markdown/MarkdownText';
 import { SegmentedControl, type SegmentedOption } from '@components/SegmentedControl/SegmentedControl';
 import { Tag } from '@components/Tag/Tag';
 import { Textarea } from '@components/Textarea/Textarea';
 import type { ApiProjectDocument, ApiTestReportBody, ApiTestScenario, ApiUnitTestEntry } from '@/lib/api';
+import { FadeList } from '@features/app/components/TAManagement/Fade';
 import {
   LOCATION_MAX,
   NOTE_MAX,
@@ -20,6 +22,7 @@ import {
 } from '../config/limits';
 import type { ProjectStories } from '../hooks/useProjectStories';
 import { newScenario, newUnitTest, scenarioFor } from '../utils/documentBody';
+import { focusRow } from '../utils/focusRow';
 import { STORY_GONE, storyLabel, type StoryRef } from '../utils/storyRefs';
 import EditableList from './EditableList';
 import FromBoard from './FromBoard';
@@ -91,57 +94,67 @@ function ScenarioCard({ scenario, index, editable, frozen, onChange, story, boar
         </h3>
       )}
 
-      <div className="document-scenario__stories" role="group" aria-label={`Stories scenario ${n} covers`} ref={storiesRef}>
-        <span className="document-scenario__label" aria-hidden="true">Stories</span>
-        {refs.length === 0 && <span className="document-scenario__none">No story yet.</span>}
-        {refs.map((ref) => (
-          <Tag
-            key={ref.id}
-            data-story-id={ref.id}
-            tone={ref.state === 'missing' ? 'neutral' : 'green'}
-            onRemove={editable ? () => onChange({ ...scenario, story_ids: scenario.story_ids.filter((id) => id !== ref.id) }) : undefined}
-            removeLabel={`Remove ${ref.state === 'known' ? ref.key : ref.state === 'missing' ? 'the deleted story' : 'this story'} from scenario ${n}`}
-          >
-            {ref.state === 'known' ? ref.key : storyLabel(ref)}
-          </Tag>
-        ))}
-        {editable && (
-          <StoryPicker
-            label="Add a story"
-            stories={candidates}
-            status={board.status}
-            onRetry={board.retry}
-            disabled={full}
-            describedBy={full ? hintId : undefined}
-            onPick={(s) => onChange({ ...scenario, story_ids: [...scenario.story_ids, s.id] })}
-            onFilled={(s) => focusStoryTag(storiesRef.current, s.id)}
+      <div>
+        <div className="document-scenario__stories" role="group" aria-label={`Stories scenario ${n} covers`} ref={storiesRef}>
+          <span className="document-scenario__label" aria-hidden="true">Stories</span>
+          <FadeList
+            items={refs}
+            itemKey={(ref) => ref.id}
+            empty={<span className="document-scenario__none">No story yet.</span>}
+            renderItem={(ref) => (
+              <Tag
+                data-story-id={ref.id}
+                tone={ref.state === 'missing' ? 'neutral' : 'green'}
+                onRemove={editable ? () => onChange({ ...scenario, story_ids: scenario.story_ids.filter((id) => id !== ref.id) }) : undefined}
+                removeLabel={`Remove ${ref.state === 'known' ? ref.key : ref.state === 'missing' ? 'the deleted story' : 'this story'} from scenario ${n}`}
+              >
+                {ref.state === 'known' ? ref.key : storyLabel(ref)}
+              </Tag>
+            )}
           />
-        )}
-        {editable && full && <span className="document-scenario__hint" id={hintId}>A scenario covers at most {SCENARIO_STORIES_MAX} stories.</span>}
-      </div>
+          {editable && (
+            <StoryPicker
+              label="Add a story"
+              stories={candidates}
+              status={board.status}
+              onRetry={board.retry}
+              disabled={full}
+              describedBy={full ? hintId : undefined}
+              onPick={(s) => onChange({ ...scenario, story_ids: [...scenario.story_ids, s.id] })}
+              onFilled={(s) => focusStoryTag(storiesRef.current, s.id)}
+            />
+          )}
+          {editable && full && <span className="document-scenario__hint" id={hintId}>A scenario covers at most {SCENARIO_STORIES_MAX} stories.</span>}
+        </div>
 
-      {criteria.length > 0 && (
-        <FromBoard frozen={frozen} className="document-scenario__board">
-          <ul className="document-scenario__criteria">
-            {criteria.map((ref) => (
-              <li key={ref.id}>
-                {ref.state === 'known' ? (
-                  <>
-                    <span className="document-key-story__key">{ref.key}</span> {ref.title}
-                    {ref.acceptance_criteria.length > 0 ? (
-                      <ol aria-label={`Acceptance criteria of ${ref.key}`}>
-                        {ref.acceptance_criteria.map((c, i) => <li key={i}>{c}</li>)}
-                      </ol>
-                    ) : (
-                      <p className="document-key-story__none">No acceptance criteria.</p>
-                    )}
-                  </>
-                ) : STORY_GONE}
-              </li>
-            ))}
-          </ul>
-        </FromBoard>
-      )}
+        <Fold open={criteria.length > 0}>
+          <div className="document-scenario__board">
+            <FromBoard frozen={frozen}>
+              <FoldList
+                className="document-scenario__criteria"
+                items={criteria}
+                itemKey={(ref) => ref.id}
+                renderItem={(ref) => (
+                  <div className="document-scenario__criterion">
+                    {ref.state === 'known' ? (
+                      <>
+                        <span className="document-key-story__key">{ref.key}</span> {ref.title}
+                        {ref.acceptance_criteria.length > 0 ? (
+                          <ol aria-label={`Acceptance criteria of ${ref.key}`}>
+                            {ref.acceptance_criteria.map((c, i) => <li key={i}>{c}</li>)}
+                          </ol>
+                        ) : (
+                          <p className="document-key-story__none">No acceptance criteria.</p>
+                        )}
+                      </>
+                    ) : STORY_GONE}
+                  </div>
+                )}
+              />
+            </FromBoard>
+          </div>
+        </Fold>
+      </div>
 
       {editable ? (
         <div className="document-scenario__steps">
@@ -275,7 +288,7 @@ export default function TestReportEditor({ doc, body, editable, onChange, story,
     if (!id) return;
     focusScenario.current = null;
     const row = [...(editorRef.current?.querySelectorAll<HTMLElement>('[data-item-key]') ?? [])].find((el) => el.dataset.itemKey === id);
-    row?.querySelector<HTMLElement>('input')?.focus();
+    if (row) focusRow(row, row.querySelector<HTMLElement>('input'));
   });
 
   // The saved scenarios decided `uncovered`; a story an unsaved scenario names is covered already.
@@ -301,62 +314,69 @@ export default function TestReportEditor({ doc, body, editable, onChange, story,
     <div className="document-editor" ref={editorRef}>
       <section className="document-section" aria-labelledby="document-scenarios">
         <h2 className="document-section__title" id="document-scenarios">System test scenarios</h2>
-        <EditableList
-          label="Scenarios"
-          items={body.scenarios}
-          itemKey={(s) => s.id}
-          itemName={scenarioName}
-          editable={editable}
-          onChange={(scenarios) => onChange({ ...body, scenarios })}
-          max={SCENARIOS_MAX}
-          newItem={() => newScenario()}
-          addLabel="Add a scenario"
-          emptyText={editable ? 'No scenario yet.' : 'None.'}
-          renderItem={(scenario, i) => (
-            <ScenarioCard
-              scenario={scenario}
-              index={i}
-              editable={editable}
-              frozen={doc.derived_frozen}
-              onChange={setScenario}
-              story={story}
-              board={board}
-            />
-          )}
-        />
-        {editable && uncovered.length > 0 && (
-          <div className="document-uncovered" role="group" aria-labelledby={uncoveredId}>
-            <p className="document-uncovered__intro" id={uncoveredId}>
-              These stories have acceptance criteria that no scenario covers:
-            </p>
-            {!criteriaRead && (
-              <p className="document-uncovered__wait" id={waitId}>
-                {board.status === 'error' ? (
-                  <>
-                    Couldn’t load the stories’ criteria.{' '}
-                    <button type="button" className="document-uncovered__retry" onClick={board.retry}>Try again</button>
-                  </>
-                ) : 'Loading the stories’ criteria…'}
-              </p>
+        <div>
+          <EditableList
+            label="Scenarios"
+            items={body.scenarios}
+            itemKey={(s) => s.id}
+            itemName={scenarioName}
+            editable={editable}
+            onChange={(scenarios) => onChange({ ...body, scenarios })}
+            max={SCENARIOS_MAX}
+            newItem={() => newScenario()}
+            addLabel="Add a scenario"
+            emptyText={editable ? 'No scenario yet.' : 'None.'}
+            renderItem={(scenario, i) => (
+              <ScenarioCard
+                scenario={scenario}
+                index={i}
+                editable={editable}
+                frozen={doc.derived_frozen}
+                onChange={setScenario}
+                story={story}
+                board={board}
+              />
             )}
-            <ul className="document-uncovered__list">
-              {uncovered.map((s) => (
-                <li key={s.id}>
-                  <span><span className="document-key-story__key">{s.key}</span> {s.title}</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={scenariosFull || !criteriaRead}
-                    aria-describedby={criteriaRead ? undefined : waitId}
-                    onClick={() => addScenarioFor(s)}
-                  >
-                    Add a scenario for it<span className="gt-visually-hidden">{`: ${s.key}`}</span>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+          />
+          <Fold open={editable && uncovered.length > 0}>
+            <div className="document-uncovered__fold">
+              <div className="document-uncovered" role="group" aria-labelledby={uncoveredId}>
+                <p className="document-uncovered__intro" id={uncoveredId}>
+                  These stories have acceptance criteria that no scenario covers:
+                </p>
+                {!criteriaRead && (
+                  <p className="document-uncovered__wait" id={waitId}>
+                    {board.status === 'error' ? (
+                      <>
+                        Couldn’t load the stories’ criteria.{' '}
+                        <button type="button" className="document-uncovered__retry" onClick={board.retry}>Try again</button>
+                      </>
+                    ) : 'Loading the stories’ criteria…'}
+                  </p>
+                )}
+                <FoldList
+                  className="document-uncovered__list"
+                  items={uncovered}
+                  itemKey={(s) => s.id}
+                  renderItem={(s) => (
+                    <div className="document-uncovered__story">
+                      <span><span className="document-key-story__key">{s.key}</span> {s.title}</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={scenariosFull || !criteriaRead}
+                        aria-describedby={criteriaRead ? undefined : waitId}
+                        onClick={() => addScenarioFor(s)}
+                      >
+                        Add a scenario for it<span className="gt-visually-hidden">{`: ${s.key}`}</span>
+                      </Button>
+                    </div>
+                  )}
+                />
+              </div>
+            </div>
+          </Fold>
+        </div>
       </section>
 
       <section className="document-section" aria-labelledby="document-unit-tests">

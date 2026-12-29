@@ -1,5 +1,7 @@
+import { useLayoutEffect, type Ref } from 'react';
 import { ChevronDown as ChevronDownIcon, ChevronLeft as ChevronLeftIcon } from 'lucide-react';
 import { Avatar } from '@/components/Avatar/Avatar';
+import { UnreadBadge } from '@/components/UnreadBadge/UnreadBadge';
 import { useConversations } from '../hooks/useConversations';
 import { useUnreadTotal } from '../hooks/useUnreadTotal';
 import { conversationAvatarName, conversationTitle } from '../conversationTitle';
@@ -14,13 +16,19 @@ interface Props {
   selectedId: string | null;
   onSelect: (conversationId: string | null) => void;
   onMinimize: () => void;
+  /** Its code is there: called before it is first painted. */
+  onShown: () => void;
+  /** The move it makes, from MessageWidget. */
+  className: string;
+  ref: Ref<HTMLDivElement>;
 }
 
 /**
  * The floating message widget's open popover: the inbox, or one conversation with a way back.
  * MessageWidget loads it on first open, so the shell's first download carries none of it.
  */
-export default function MessageWidgetPanel({ selectedId, onSelect, onMinimize }: Props) {
+export default function MessageWidgetPanel({ selectedId, onSelect, onMinimize, onShown, className, ref }: Props) {
+  useLayoutEffect(() => onShown(), [onShown]);
   const { conversations, loading } = useConversations();
   const unreadTotal = useUnreadTotal();
 
@@ -34,7 +42,13 @@ export default function MessageWidgetPanel({ selectedId, onSelect, onMinimize }:
   const title = selected ? conversationTitle(selected) : '';
 
   return (
-    <div className="message-widget message-widget--popover" role="dialog" aria-label="Messages">
+    <div
+      ref={ref}
+      className={`message-widget message-widget--popover ${className}`.trim()}
+      role="dialog"
+      aria-label="Messages"
+      tabIndex={-1}
+    >
       <header className="message-widget__header">
         {selected ? (
           <>
@@ -62,11 +76,7 @@ export default function MessageWidgetPanel({ selectedId, onSelect, onMinimize }:
         ) : (
           <>
             <span className="message-widget__title">Messages</span>
-            {unreadTotal > 0 && (
-              <span className="message-widget__unread" aria-label={`${unreadTotal} unread`}>
-                {unreadTotal > 99 ? '99+' : unreadTotal}
-              </span>
-            )}
+            <UnreadBadge count={unreadTotal} />
           </>
         )}
         <button

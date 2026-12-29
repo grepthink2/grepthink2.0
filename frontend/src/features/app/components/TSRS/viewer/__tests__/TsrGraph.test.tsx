@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
 import { stubResizeObserver } from '@features/analytics/test/resizeObserver';
 import { toProjectMember } from '@features/app/components/Project/projectMembers';
 import { labelsOf, type Kind, type PartChecks, type Question, type TsrPart } from '../model';
@@ -118,22 +120,50 @@ describe('what the graph says', () => {
 });
 
 describe('the lines draw themselves in', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => motion.restore());
+  const held = () => document.querySelector('.tsr-graph__columns--held') !== null;
+  const turn = () => act(async () => {});
 
-  it('once, and not before they are there', () => {
+  it('once, and not before they are there', async () => {
     const { rerender } = render(<Graph animate waiting />);
-    act(() => vi.advanceTimersByTime(2000));
+    await motion.finish();
     expect(onDrawn).not.toHaveBeenCalled();
     rerender(<Graph animate />);
+    await turn();
     expect(document.querySelectorAll('.tsr-line__ink')).toHaveLength(25);
-    act(() => vi.advanceTimersByTime(700));
+    expect(held()).toBe(false);
+    expect(onDrawn).not.toHaveBeenCalled();
+    await motion.finish();
     expect(onDrawn).toHaveBeenCalledTimes(1);
   });
 
-  it('stop when the check’s answers change the labels, and nothing starts over', () => {
+  it('once the card they are in has arrived, out of sight until then', async () => {
+    render(<section className="tsr-section"><Graph animate /></section>);
+    await turn();
+    expect(held()).toBe(true);
+    expect(cssRules('.tsr-graph__columns--held .tsr-line__ink')[0].getPropertyValue('animation-play-state')).toBe('paused');
+    await motion.finish();
+    expect(held()).toBe(false);
+    expect(onDrawn).not.toHaveBeenCalled();
+    await motion.finish();
+    expect(onDrawn).toHaveBeenCalledTimes(1);
+  });
+
+  it('or are drawn at once when there are none, with the names there', async () => {
+    const team = [{ id: 'ana', name: 'Ana' }, { id: 'ben', name: 'Ben' }];
+    render(<Graph animate part={partFrom(team, [], team)} />);
+    expect(person("Ana, gives, didn't submit")).toBeInTheDocument();
+    await turn();
+    expect(onDrawn).toHaveBeenCalledTimes(1);
+  });
+
+  it('stop when the check’s answers change the labels, and nothing starts over', async () => {
     const { rerender } = render(<Graph animate />);
-    act(() => vi.advanceTimersByTime(300));
+    await turn();
     const no = new Map(['ana', 'ben', 'cai'].map((id) => [`t4/a-${id}-cai|t4/a-dee-cai`, 0.1]));
     rerender(<Graph animate checks={{ went_well: no }} />);
     expect(lineButtons()).toHaveLength(25);
@@ -141,11 +171,35 @@ describe('the lines draw themselves in', () => {
     expect(document.querySelector('.tsr-graph__columns--drawing')).toBeNull();
   });
 
-  it('not without being asked to', () => {
+  it('not without being asked to', async () => {
     render(<Graph />);
     expect(document.querySelectorAll('.tsr-line__ink')).toHaveLength(0);
-    act(() => vi.advanceTimersByTime(2000));
+    await motion.finish();
     expect(onDrawn).not.toHaveBeenCalled();
+  });
+
+  it('fade in together, and do not draw, when they come back from a wait', async () => {
+    const { rerender } = render(<Graph />);
+    expect(drawing()).not.toHaveClass('tsr-graph__drawing--fades');
+    rerender(<Graph waiting />);
+    rerender(<Graph />);
+    expect(drawing()).toHaveClass('tsr-graph__drawing--fades');
+    expect(document.querySelectorAll('.tsr-line__ink')).toHaveLength(0);
+  });
+
+  it('do not fade after they have drawn, though they waited before that', async () => {
+    const { rerender } = render(<Graph animate waiting />);
+    rerender(<Graph animate />);
+    await turn();
+    rerender(<Graph />);
+    expect(drawing()).not.toHaveClass('tsr-graph__drawing--fades');
+  });
+
+  it('keep the filter’s fade under reduced motion', () => {
+    render(<Graph />);
+    const [rule] = cssRules('.tsr-line', 'prefers-reduced-motion');
+    expect(rule.getPropertyValue('transition-duration')).toBe('var(--gt-dur-fast)');
+    expect(rule.getPropertyPriority('transition-duration')).toBe('important');
   });
 });
 
@@ -324,6 +378,55 @@ describe('pointing', () => {
     await user.pointer({ target: screen.getByText('Elsewhere') });
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     expect(faded()).toBe(21);
+  });
+
+  describe('the tooltip', () => {
+    let motion: ReturnType<typeof stubMotion>;
+    beforeEach(() => {
+      motion = stubMotion();
+    });
+    afterEach(() => motion.restore());
+    const tip = () => document.querySelector('.tsr-tip');
+    const move = (id: string) => fireEvent.pointerMove(drawing(), { pointerType: 'mouse', ...on(id) });
+    const leave = () => fireEvent.pointerLeave(drawing(), { pointerType: 'mouse' });
+
+    it('keeps its text while it fades, inert, and then goes', async () => {
+      render(<Graph />);
+      move('ben-ana');
+      expect(tip()).toHaveClass('tsr-tip--arriving');
+      leave();
+      expect(tip()).toHaveClass('tsr-tip--leaving');
+      expect(tip()).toHaveAttribute('inert');
+      expect(tip()).toHaveTextContent('Ben Okafor about Ana Ruiz30% contribution');
+      await motion.finish();
+      expect(tip()).toBeNull();
+    });
+
+    it('changes at once from line to line, also when it had begun to leave', async () => {
+      render(<Graph />);
+      move('ben-ana');
+      const first = tip();
+      move('eli-eli');
+      expect(tip()).toBe(first);
+      expect(tip()).toHaveTextContent("Eli Tanaka's self-review");
+      leave();
+      move('ben-ana');
+      expect(tip()).toBe(first);
+      expect(tip()).toHaveTextContent('Ben Okafor about Ana Ruiz');
+      expect(tip()!.className).toBe('tsr-tip');
+      expect(tip()).not.toHaveAttribute('inert');
+      // Gone and back is an arrival again.
+      leave();
+      await motion.finish();
+      move('ben-ana');
+      expect(tip()).toHaveClass('tsr-tip--arriving');
+    });
+
+    it('never moves over time', () => {
+      render(<Graph />);
+      move('ben-ana');
+      expect(cssRules('.tsr-tip').every((rule) => rule.getPropertyValue('transition') === '')).toBe(true);
+    });
   });
 
   it('a click takes the line whose tooltip shows, wherever its own point is rounded to', () => {

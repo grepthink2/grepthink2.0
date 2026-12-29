@@ -1,10 +1,11 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Class } from '@/lib/classContext';
 import { cssRules } from '@/test/cssRules';
 
 const ctx = vi.hoisted(() => ({
+  classes: [],
   getClassStatus: vi.fn(() => 'active' as const),
   setClassLifecycleStatus: vi.fn(),
   hideClassFromUI: vi.fn(),
@@ -255,7 +256,7 @@ describe('ClassSettingsModal — last day of classes', () => {
     renderSettings(job);
     await user.click(endDateField());
     await user.click(endDateSave());
-    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Saving…' })).toHaveAttribute('aria-disabled', 'true');
     // A day picked now would be written over by the day being saved when its answer lands.
     expect(endDateField()).toBeDisabled();
 
@@ -600,13 +601,12 @@ describe('ClassSettingsModal — sprints', () => {
     await setCount(user, '4');
     await user.click(save());
     const saving = screen.getByRole('button', { name: 'Saving…' });
-    expect(saving).toBeDisabled();
+    expect(saving).toHaveAttribute('aria-disabled', 'true');
     // A change made now would be written over by the schedule being saved when its answer lands.
     expect(howMany()).toBeDisabled();
     expect(every()).toBeDisabled();
     expect(firstSprint()).toBeDisabled();
-    // A browser moves focus off a button that turns disabled, to the page. jsdom keeps it on the
-    // button (and won't blur a disabled one), so the test puts it on the page.
+    // Focus that went elsewhere meanwhile comes back too, so the test puts it on the page.
     act(() => {
       document.body.tabIndex = -1;
       document.body.focus();
@@ -628,8 +628,8 @@ describe('ClassSettingsModal — sprints', () => {
     renderSettings(course(FIVE_BIWEEKLY));
     await setCount(user, '4');
     await user.click(save());
-    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
-    // As above: the browser would have moved focus to the page while Save was disabled.
+    expect(screen.getByRole('button', { name: 'Saving…' })).toHaveAttribute('aria-disabled', 'true');
+    // As above.
     act(() => {
       document.body.tabIndex = -1;
       document.body.focus();
@@ -719,10 +719,6 @@ describe('ClassSettingsModal — sprints', () => {
 });
 
 describe('ClassSettingsModal — Hide from my classes', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it('says it hides the class in this browser, never that it deletes it', () => {
     render(<ClassSettingsModal isOpen onClose={() => {}} classItem={job} />);
     expect(screen.getByRole('heading', { name: 'Hide class' })).toBeInTheDocument();
@@ -731,10 +727,7 @@ describe('ClassSettingsModal — Hide from my classes', () => {
   });
 
   it('asks first: Esc closes only the question, and Hide from my classes hides the class', async () => {
-    // The settings dialog closes on a timer, which a fake clock steps past. shouldAdvanceTime:
-    // Testing Library ends each user-event call on a timer of its own.
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = userEvent.setup();
     const onClose = vi.fn();
     render(<ClassSettingsModal isOpen onClose={onClose} classItem={job} />);
     const del = screen.getByRole('button', { name: 'Hide from my classes' });
@@ -742,20 +735,17 @@ describe('ClassSettingsModal — Hide from my classes', () => {
     const question = screen.getByRole('alertdialog', { name: 'Hide from my classes?' });
     expect(question).toHaveAccessibleDescription(/in this browser\? The class is not deleted/);
     expect(question).toHaveAccessibleDescription(/this browser can't show it again/);
-    expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await waitFor(() => expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus());
     expect(within(question).getByRole('button', { name: 'Hide from my classes' })).toHaveClass('gt-button--danger');
 
     await user.keyboard('{Escape}');
     expect(del).toHaveFocus();
-    // The settings dialog closes 200ms after its own Esc; this one was the question's alone.
-    await act(() => vi.advanceTimersByTimeAsync(250));
     expect(onClose).not.toHaveBeenCalled();
     expect(ctx.hideClassFromUI).not.toHaveBeenCalled();
 
     await user.click(del);
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Hide from my classes' }));
     expect(ctx.hideClassFromUI).toHaveBeenCalledWith('job-191');
-    await act(() => vi.advanceTimersByTimeAsync(200));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

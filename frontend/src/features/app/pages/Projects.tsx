@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
 import type { ApiProject, ApiRosterStudent } from '@/lib/api';
-import { useClass, type Class } from '@/lib/classContext';
+import { useClass } from '@/lib/classContext';
 import AddProjectButton from '@features/app/components/Project/AddProjectButton';
 import AssignProjectsButton from '@features/app/components/Project/AssignProjectsButton';
 import ProjectList, {
@@ -48,9 +48,9 @@ function countProjectMembership(students: ApiRosterStudent[]) {
   return { inProject, registeredNoProject, notRegistered };
 }
 
-/** The last completed load, and the class object it was made for. */
+/** The last completed load, and the id of the class it was made for. */
 interface ProjectsPageLoad {
-  forClass: Class;
+  classId: string;
   apiProjects: ApiProject[];
   classStudents: ApiRosterStudent[];
   error: string | null;
@@ -67,7 +67,7 @@ const Projects: React.FC = () => {
   // The last load's rows and roster stay on screen while another class loads.
   const apiProjects = loaded?.apiProjects ?? NO_PROJECTS;
   const classStudents = loaded?.classStudents ?? NO_STUDENTS;
-  const loading = selectedClass !== null && loaded?.forClass !== selectedClass;
+  const loading = selectedClass !== null && loaded?.classId !== selectedClass.id;
   const error = loaded?.error ?? null;
 
   const projects = useMemo(
@@ -94,7 +94,7 @@ const Projects: React.FC = () => {
         if (!isMounted) return;
 
         setLoaded({
-          forClass: selectedClass,
+          classId: selectedClass.id,
           apiProjects: overview.projects ?? [],
           classStudents: rosterResponse.students ?? [],
           error: null,
@@ -104,7 +104,7 @@ const Projects: React.FC = () => {
           const message = err instanceof Error ? err.message : 'Failed to load projects';
           // A failed load keeps the previous rows and roster.
           setLoaded((prev) => ({
-            forClass: selectedClass,
+            classId: selectedClass.id,
             apiProjects: prev?.apiProjects ?? [],
             classStudents: prev?.classStudents ?? [],
             error: message,
@@ -168,6 +168,7 @@ const Projects: React.FC = () => {
             inProject={membershipStats.inProject}
             registeredNoProject={membershipStats.registeredNoProject}
             notRegistered={membershipStats.notRegistered}
+            loading={loading}
           />
           {/* <ProjectHealth projects={projectHealth} /> */}
           <div className="project-health">

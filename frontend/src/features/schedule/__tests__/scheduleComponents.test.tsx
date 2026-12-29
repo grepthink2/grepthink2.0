@@ -122,7 +122,7 @@ describe('ScheduleItem (compact row)', () => {
     // The kit's Badge, blue for "in progress", in the head.
     const live = screen.getByText('Live');
     expect(live).toHaveClass('gt-badge', 'gt-badge--info');
-    expect(live.parentElement).toHaveClass('gt-sched-item__head');
+    expect(live.closest('.gt-sched-item__head')).not.toBeNull();
 
     const join = screen.getByRole('link', { name: 'Join Zoom' });
     expect(join).toHaveClass('gt-sched-item__action--primary');
@@ -399,7 +399,7 @@ describe('ScheduleDayHeader', () => {
   it('labels today in green with the weekday and date', () => {
     const { container } = render(<ScheduleDayHeader dayKey="2026-10-20" now={NOW} zone={ZONE} />);
     expect(screen.getByRole('heading', { level: 3, name: 'Today' })).toBeInTheDocument();
-    expect(screen.getByText('Tue, Oct 20')).toHaveClass('gt-sched-day__date');
+    expect(screen.getByText('Tue, Oct 20').closest('.gt-sched-day__date')).not.toBeNull();
     expect(container.firstChild).toHaveClass('gt-sched-day', 'gt-sched-day--today');
   });
 

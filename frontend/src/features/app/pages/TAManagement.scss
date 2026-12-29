@@ -34,22 +34,15 @@
     }
   }
 
-  &__error {
-    margin-bottom: $spacing-md;
-    padding: $spacing-sm $spacing-md;
-    border-radius: $border-radius-sm;
-    background: var(--gt-error-soft);
-    color: var(--gt-error-text);
-    font-size: $font-size-sm;
-  }
+  &__error { margin-bottom: $spacing-md; }
 
   &__layout {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: $spacing-lg;
 
     @media (max-width: 980px) {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
@@ -64,6 +57,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: $spacing-sm;
     margin-bottom: $spacing-md;
 
     h3 {
@@ -91,6 +85,7 @@
     display: flex;
     align-items: center;
     gap: $spacing-xs;
+    min-width: 0;
     padding: 6px $spacing-sm;
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
@@ -99,6 +94,7 @@
     &:focus-within { border-color: var(--gt-accent); box-shadow: var(--gt-focus-ring-tight); }
 
     input {
+      min-width: 0;
       border: none;
       outline: none;
       font-family: $primary-font;
@@ -126,6 +122,7 @@
 }
 
 .ta-card {
+  background: var(--gt-surface); // it covers the rows it crosses on its way to the other list
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   padding: $spacing-sm $spacing-md;
@@ -140,6 +137,8 @@
   &__identity {
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   &__name {
@@ -154,6 +153,7 @@
 
   &__demote {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     gap: 4px;
     border: 1px solid var(--gt-border);
@@ -214,6 +214,8 @@
       font-size: $font-size-sm;
       color: var(--gt-text-primary);
       background: var(--gt-surface);
+
+      &:focus { @include gt-field-focus; }
     }
   }
 
@@ -278,6 +280,7 @@
   align-items: center;
   justify-content: space-between;
   gap: $spacing-sm;
+  background: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
   padding: $spacing-sm $spacing-md;
@@ -285,6 +288,8 @@
   &__identity {
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   &__name {
@@ -299,6 +304,7 @@
 
   &__promote {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     gap: 4px;
     border: 1px solid var(--gt-primary);

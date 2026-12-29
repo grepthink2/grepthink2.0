@@ -54,11 +54,11 @@ export default function HomeSchedule({ classId, schoolZone, preview = false, now
     [vz, first, monday],
   );
   const week = useSchedule(classId, range.from, range.to, { enabled: !preview });
-  // The hook keeps the last answer through a reload, but here that answer is another week's: until
-  // this week's lands it is loading, and a failure is an error.
+  // The hook keeps the last answer through a reload. One that covers the days shown stays on screen (office hours
+  // saved, midnight); another week's does not: until this week's lands it is loading. A failure is an error.
   const weekStatus = week.status === 'error' || week.error
     ? 'error'
-    : week.status === 'ready' && !week.reloading ? 'ready' : 'loading';
+    : week.status === 'ready' && week.covers ? 'ready' : 'loading';
 
   // An empty week looks once at the six weeks after it (or after today, for a week gone by) for "Next up".
   // "Empty" as the agenda counts it: nothing whose day is one of the days shown, and nothing from the
@@ -70,8 +70,8 @@ export default function HomeSchedule({ classId, schoolZone, preview = false, now
     [vz, lookKey],
   );
   const ahead = useSchedule(classId, lookRange.from, lookRange.to, { enabled: !preview && weekEmpty });
-  // Only this window's own answer: while it reloads, the hook still holds another week's.
-  const aheadSettled = ahead.status === 'ready' && !ahead.reloading && !ahead.error;
+  // Only this window's own answer: while another loads, the hook still holds the last week's.
+  const aheadSettled = ahead.status === 'ready' && ahead.covers && !ahead.error;
   const next = weekEmpty && aheadSettled && ahead.answer ? nextUp(ahead.answer.items, now, vz) : null;
 
   const switched = Boolean((location.state as ScheduleLocationState | null)?.weekSwitch);
@@ -85,7 +85,7 @@ export default function HomeSchedule({ classId, schoolZone, preview = false, now
     document.getElementById(agendaDayId(focusDay))?.closest('.gt-sched__day')?.scrollIntoView?.({ block: 'start' });
   }, [focusDay, switched, ready, location.key]);
 
-  if (!classId) return <ScheduleEmpty />;
+  if (!classId) return <ScheduleEmpty visit={location.key} />;
   if (preview) return <ScheduleEmpty note="The schedule isn't part of the student preview." />;
 
   const onWeekChange = (weekMonday: string | null) => {
@@ -109,6 +109,8 @@ export default function HomeSchedule({ classId, schoolZone, preview = false, now
         startDay={today}
         onWeekChange={onWeekChange}
         next={next}
+        nothingAhead={weekEmpty && aheadSettled && next === null}
+        arrivalKey={classId}
         focusDay={switched ? null : focusDay}
       />
     </div>

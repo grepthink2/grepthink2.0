@@ -1,0 +1,73 @@
+@use '@styles/motion' as *;
+
+// Scene: an inert picture of a piece of the interface. The figure is the container `gt-scene`, so the contents can take
+// a narrow form by the picture's own width: `@container gt-scene (max-width: 440px)`.
+.gt-scene {
+  --gt-scene-height: 304px;
+
+  margin: 0;
+  font-family: var(--gt-font-sans);
+  container: gt-scene / inline-size;
+
+  @media (max-width: 767px) {
+    --gt-scene-height: 288px;
+  }
+
+  &__stage {
+    position: relative;
+    box-sizing: border-box;
+    height: var(--gt-scene-height);
+    overflow: hidden;
+    border: 1px solid var(--gt-border);
+    border-radius: var(--gt-radius-md);
+    background: var(--gt-surface-sunken);
+    color: var(--gt-text-primary);
+    isolation: isolate;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  // The contents and the mark on them move together, so the mark is never measured on the move.
+  &__world {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+
+    &:has(> .gt-scene__contents--top) { align-items: flex-start; }
+    &:has(> .gt-scene__contents--bottom) { align-items: flex-end; }
+
+    // One short move for a change of scene. The frame stays still.
+    &--next { @include gt-settle(1, 0); }
+    &--back { @include gt-settle(-1, 0); }
+  }
+
+  &__contents {
+    display: grid;
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 100%;
+    text-wrap: balance;
+    // An open menu in the picture has a z-index of its own: it stays under the mark.
+    isolation: isolate;
+
+    // A picture holds still: the kit's own arrivals and shimmers do not play inside one.
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    @container gt-scene (max-width: 440px) {
+      --gt-space-xl: 16px;
+    }
+  }
+
+  &__caption {
+    margin-top: 8px;
+    font-size: var(--gt-text-caption);
+    line-height: 16px;
+    color: var(--gt-text-tertiary);
+  }
+}

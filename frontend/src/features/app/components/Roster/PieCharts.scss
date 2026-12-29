@@ -76,38 +76,4 @@
     font-weight: $font-weight-normal;
     color: var(--gt-text-tertiary);
   }
-
-  // ── Hover tooltip ────────────────────────────────────────────
-  &__tooltip {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 12px;
-    background: var(--gt-surface-raised);
-    border: 1px solid var(--gt-border);
-    border-radius: $border-radius-sm;
-    box-shadow: var(--gt-shadow-hover);
-    font-family: $primary-font;
-    font-size: $font-size-sm;
-    pointer-events: none;
-  }
-
-  &__tooltip-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-
-  &__tooltip-name {
-    font-weight: $font-weight-medium;
-    color: var(--gt-text-primary);
-  }
-
-  &__tooltip-value {
-    font-weight: $font-weight-semibold;
-    color: var(--gt-text-primary);
-    margin-left: auto;
-    padding-left: $spacing-sm;
-  }
 }

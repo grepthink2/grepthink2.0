@@ -14,6 +14,7 @@ A password field with an eye button that shows or hides what was typed, for sign
 - `value` with `onChange` (the native change event), or `defaultValue`.
 - `helperText`, `error`, `optional`, `hideLabel`, `compact`, `maxLength` and every other Input prop, except `type`, `prefixText`, `suffix` and `action`, which the field sets itself.
 - `disabled` disables the eye too.
+- `shown` with `onShownChange`: for a new password and its confirmation, whose eyes show and hide both. Left out, the field keeps its own.
 
 The eye is a small IconButton named "Show password" that stays named so: its pressed state says the password is showing, and only its tooltip switches between "Show password" and "Hide password". The field turns off autocapitalise and spellcheck.
 

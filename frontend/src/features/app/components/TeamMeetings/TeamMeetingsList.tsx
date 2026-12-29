@@ -1,6 +1,11 @@
-import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Alert } from '@/components/Alert/Alert';
 import { Badge } from '@/components/Badge/Badge';
 import { Button } from '@/components/Button/Button';
+import { InlineConfirm } from '@/components/ConfirmDialog/ConfirmDialog';
+import { Fold, FoldList } from '@/components/Fold/Fold';
+import { useReorder } from '@/components/hooks/useReorder';
+import { useStagger } from '@/components/hooks/useStagger';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { useNow } from '@/lib/useNow';
 import { ScheduleDayHeader } from '@features/schedule/components/ScheduleDayHeader';
@@ -16,6 +21,7 @@ import {
   type ScheduleItemData,
   type SchedulePerson,
 } from '@features/schedule/scheduleModel';
+import { FadeLayer } from './FadeLayer';
 import { TeamMeetingForm } from './TeamMeetingForm';
 import {
   endsAtOf,
@@ -114,10 +120,16 @@ export function TeamMeetingsList({
   const vz = zone || viewerZone();
   /** 'new' or the id of the meeting being edited. */
   const [editing, setEditing] = useState<string | null>(defaultEditingId);
+  /** Counts the editors opened: each is a new form, even when the last one is still leaving. */
+  const [editorOpening, setEditorOpening] = useState(0);
   const [confirmId, setConfirmId] = useState<string | null>(defaultConfirmId);
   const [pastOpen, setPastOpen] = useState(defaultPastOpen);
   /** The row an editor or delete confirm was opened on, and the list it was in then. */
   const [held, setHeld] = useState<HeldRow | null>(null);
+  /** The row whose editor has just closed: held in its old place for the one commit that takes the form away. */
+  const [closing, setClosing] = useState<string | null>(null);
+  /** The meeting saved last: the one that glides, ringed, when its new time moves it. */
+  const [saved, setSaved] = useState<string | null>(null);
   /** What is being saved: 'new', a meeting id, or `del:<id>` for a delete. */
   const [busy, setBusy] = useState<string | null>(null);
   /** Which of those keys failed last time. */
@@ -131,6 +143,7 @@ export function TeamMeetingsList({
   const [refocus, setRefocus] = useState<Refocus | null>(null);
   /** The tab. Its Edit, Delete and Add meeting buttons carry `data-focus-key`: `edit:<id>`, `delete:<id>`, `add`. */
   const root = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const uid = useId();
 
   // The Edit Project footer holds Done and Save Changes while a meeting is unsaved or saving, and
@@ -154,23 +167,45 @@ export function TeamMeetingsList({
     setMessage({ text });
   };
 
+  // So a row moves from the place it has as a row: with the form still there, the rows under it would come
+  // from a form's height away. Both commits are over before the browser paints.
+  useLayoutEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the row's place without its form has to be on the page first
+    if (closing) setClosing(null);
+  }, [closing]);
+
   useEffect(() => {
-    if (!refocus) return;
-    const buttons = [...(root.current?.querySelectorAll<HTMLButtonElement>('button[data-focus-key]') ?? [])];
+    if (!refocus || closing) return;
+    // A row on its way out still has its buttons, inert.
+    const buttons = [...(root.current?.querySelectorAll<HTMLButtonElement>('button[data-focus-key]') ?? [])]
+      .filter((button) => !button.closest('[inert]'));
     const onScreen = (key: string) => buttons.find((button) => button.dataset.focusKey === key);
-    [...refocus.to, 'add'].map(onScreen).find((button) => button)?.focus();
-  }, [refocus]);
+    const target = [...refocus.to, 'add'].map(onScreen).find((button) => button);
+    // A row that is still unfolding has no height to scroll to: its Fold brings the focus into view after.
+    target?.focus({ preventScroll: Boolean(target.closest('.gt-fold--shut, [data-folding]')) });
+  }, [refocus, closing]);
 
   const split = splitMeetings(meetings, now);
   const inPastNow = (id: string): boolean => split.past.some((m) => m.id === id);
   // A row with an open editor or delete confirm stays in the list it was in when that opened, until
   // it closes: folding Past can't hide it, and a meeting that ends meanwhile keeps its form and draft
-  // (React keeps a row's state only while the row stays in one list).
-  const openId = editing && editing !== 'new' ? editing : confirmId;
+  // (React keeps a row's state only while the row stays in one list). A new time moves it once the form is gone.
+  const openId = editing && editing !== 'new' ? editing : (confirmId ?? closing);
   const hold = !openId ? null : held?.id === openId ? held : { id: openId, inPast: inPastNow(openId) };
   const { upcoming, past } = holdRow(split, hold);
   const holdsPast = !!hold?.inPast && past.some((m) => m.id === hold.id);
   const showPast = pastOpen || holdsPast;
+  // The meetings arrive once, day by day on the card. A save, a retry or the clock is not an arrival.
+  useStagger(listRef, status === 'ready', {
+    items: variant === 'card' ? '.gt-sched-day, .gt-sched-item' : '.gt-tm__list > li',
+  });
+  // A meeting saved with a new time glides to its new place. One that changes lists folds out of the one and into the other.
+  const upId = (id: string) => `up:${id}`;
+  const pastId = (id: string) => `past:${id}`;
+  useReorder(root, {
+    order: [...upcoming.map((m) => upId(m.id)), ...past.map((m) => pastId(m.id))].join(' '),
+    moved: saved && (inPastNow(saved) ? pastId(saved) : upId(saved)),
+  });
   const differs = zoneDiffers(vz, schoolZone, now);
   const zoneNote = differs ? `Times in ${zoneLabel(vz, now)} · campus is ${zoneLabel(schoolZone, now)}` : null;
   const campusRange = (m: TeamMeeting): string | undefined =>
@@ -190,6 +225,7 @@ export function TeamMeetingsList({
   // Closing an editor or a confirm unmounts the button that had focus: it moves to the first of `to`
   // that is on screen, else to Add meeting.
   const closeForm = (...to: string[]) => {
+    setClosing(editing === 'new' ? null : editing);
     setEditing(null);
     setRefocus({ to });
   };
@@ -205,6 +241,7 @@ export function TeamMeetingsList({
         })
       : run(key, () => onUpdate?.(key, value), () => {
           closeForm(`edit:${key}`);
+          setSaved(key);
           say('Meeting saved.');
         });
   const remove = (m: TeamMeeting) => {
@@ -218,16 +255,20 @@ export function TeamMeetingsList({
     });
   };
   // An editor or a confirm opens without the error its last attempt left behind, and holds its row.
+  const heldRow = (id: string): HeldRow => ({ id, inPast: inPastNow(id), startsAt: meetings.find((m) => m.id === id)?.startsAt });
   const startEdit = (key: string) => {
     setConfirmId(null);
     setFailed((f) => ({ ...f, [key]: false }));
     setFormDirty(false);
-    if (key !== 'new') setHeld({ id: key, inPast: inPastNow(key) });
+    if (key !== 'new') setHeld(heldRow(key));
+    setSaved(null);
     setEditing(key);
+    setEditorOpening(editorOpening + 1);
   };
   const startDelete = (id: string) => {
     setFailed((f) => ({ ...f, [`del:${id}`]: false }));
-    setHeld({ id, inPast: inPastNow(id) });
+    setHeld(heldRow(id));
+    setSaved(null);
     setConfirmId(id);
   };
   const cls = ['gt-tm', `gt-tm--${variant}`, className].filter(Boolean).join(' ');
@@ -255,21 +296,27 @@ export function TeamMeetingsList({
     const more = upcoming.length - shown.length;
     const moreHref = more > 0 ? `${scheduleHref}?day=${dayKey(upcoming[shown.length].startsAt, vz)}` : scheduleHref;
     // The card's own title is an h3 on the project page, so its day headings are h4s.
-    const rows = (list: TeamMeeting[]) =>
-      groupByDay(list.map((m) => toScheduleItem(m, { teamName, people })), { zone: vz, now }).map((group) => (
-        <Fragment key={group.key}>
-          <ScheduleDayHeader dayKey={group.key} now={now} zone={vz} as="h4" />
-          <ol className="gt-sched__items">
-            {group.items.map((item) => (
-              <ScheduleItem key={item.id} item={item} now={now} zone={vz} schoolZone={schoolZone} showSchoolTime={differs} onJoin={onJoin} />
-            ))}
-          </ol>
-        </Fragment>
-      ));
+    const days = (list: TeamMeeting[]) => groupByDay(list.map((m) => toScheduleItem(m, { teamName, people })), { zone: vz, now });
+    const day = (group: ReturnType<typeof days>[number]) => (
+      <>
+        <ScheduleDayHeader dayKey={group.key} now={now} zone={vz} as="h4" />
+        <ol className="gt-sched__items">
+          {group.items.map((item) => (
+            <ScheduleItem key={item.id} item={item} now={now} zone={vz} schoolZone={schoolZone} showSchoolTime={differs} onJoin={onJoin} />
+          ))}
+        </ol>
+      </>
+    );
     return (
       <div className={cls}>
-        <div className="gt-sched gt-sched--compact">
-          {shown.length ? rows(shown) : <p className="gt-tm__quiet">No upcoming meetings.</p>}
+        <div ref={listRef} className="gt-sched gt-sched--compact">
+          <FoldList
+            as="div"
+            items={days(shown)}
+            itemKey={(group) => group.key}
+            renderItem={day}
+            empty={<p className="gt-tm__quiet">No upcoming meetings.</p>}
+          />
           {more > 0 && (
             <p className="gt-tm__more">
               <a className="gt-tm__link" href={moreHref}>
@@ -277,7 +324,7 @@ export function TeamMeetingsList({
               </a>
             </p>
           )}
-          {past.length > 0 && (
+          <Fold open={past.length > 0}>
             <div className="gt-tm__past">
               <button
                 type="button"
@@ -288,9 +335,13 @@ export function TeamMeetingsList({
               >
                 <ScheduleIcon name="chevron-right" size={14} />Past meetings ({past.length})
               </button>
-              {pastOpen && <div id={`${uid}-past`}>{rows(past)}</div>}
+              <div id={`${uid}-past`}>
+                <Fold open={pastOpen}>
+                  <FoldList as="div" items={days(past)} itemKey={(group) => group.key} renderItem={day} />
+                </Fold>
+              </div>
             </div>
-          )}
+          </Fold>
           {zoneNote && (
             <div className="gt-sched__footer">
               <span className="gt-sched__zone"><ScheduleIcon name="globe" size={13} />{zoneNote}</span>
@@ -302,42 +353,11 @@ export function TeamMeetingsList({
   }
 
   /* ── manage: the Meetings tab ───────────────────────────────────────────────────────────── */
-  const row = (m: TeamMeeting, isPastRow: boolean): ReactNode => {
-    if (editing === m.id) {
-      return (
-        <li key={m.id} className="gt-tm-row gt-tm-row--editing">
-          <TeamMeetingForm
-            mode="edit"
-            meeting={m}
-            now={nowProp}
-            zone={vz}
-            schoolZone={schoolZone}
-            saving={busy === m.id}
-            error={failed[m.id] ? SAVE_ERROR : null}
-            onSubmit={(value) => void save(m.id, value)}
-            onCancel={() => closeForm(`edit:${m.id}`)}
-            onDirtyChange={setFormDirty}
-          />
-        </li>
-      );
-    }
-    if (confirmId === m.id) {
-      return (
-        <ConfirmRow
-          key={m.id}
-          meeting={m}
-          busy={busy === `del:${m.id}`}
-          error={failed[`del:${m.id}`] ? DELETE_ERROR : null}
-          onConfirm={() => void remove(m)}
-          onCancel={() => closeConfirm(`delete:${m.id}`)}
-        />
-      );
-    }
+  const summary = (m: TeamMeeting, isPastRow: boolean): ReactNode => {
     const when = fmtMeetingWhen(m, vz, now);
     const live = !isPastRow && isLive(m, now);
     return (
-      <li
-        key={m.id}
+      <div
         className={['gt-tm-row', isPastRow ? 'gt-tm-row--past' : '', live ? 'gt-tm-row--live' : ''].filter(Boolean).join(' ')}
         aria-current={live ? 'true' : undefined}
       >
@@ -345,7 +365,7 @@ export function TeamMeetingsList({
         <div className="gt-tm-row__main">
           <div className="gt-tm-row__head">
             <span className="gt-tm-row__title">{m.title}</span>
-            {live && <Badge status="live" />}
+            <FadeLayer open={live}><Badge status="live" /></FadeLayer>
           </div>
           <div className="gt-tm-row__when" title={campusRange(m)}>
             <time className="gt-tm-row__day" dateTime={m.startsAt}>{when.day}</time>
@@ -387,7 +407,48 @@ export function TeamMeetingsList({
             </button>
           </div>
         )}
-      </li>
+      </div>
+    );
+  };
+  // One meeting: its row, the form that edits it in the row's place, or the question before a delete.
+  const row = (m: TeamMeeting, isPastRow: boolean): ReactNode => {
+    const isEdited = editing === m.id;
+    const isAsked = !isEdited && confirmId === m.id;
+    return (
+      <div data-reorder-id={isPastRow ? pastId(m.id) : upId(m.id)}>
+        <Fold open={!isAsked}>
+          <div className="gt-tm__modes">
+            <FadeLayer open={!isEdited} over>{summary(m, isPastRow)}</FadeLayer>
+            <FadeLayer open={isEdited} over>
+              <div className="gt-tm-row gt-tm-row--editing">
+                <TeamMeetingForm
+                  key={editorOpening}
+                  mode="edit"
+                  meeting={m}
+                  now={nowProp}
+                  zone={vz}
+                  schoolZone={schoolZone}
+                  saving={busy === m.id}
+                  error={failed[m.id] ? SAVE_ERROR : null}
+                  onSubmit={(value) => void save(m.id, value)}
+                  onCancel={() => closeForm(`edit:${m.id}`)}
+                  onDirtyChange={setFormDirty}
+                />
+              </div>
+            </FadeLayer>
+          </div>
+        </Fold>
+        <InlineConfirm
+          open={isAsked}
+          message={`Delete '${m.title}'? It disappears from your team's calendars.`}
+          busy={busy === `del:${m.id}`}
+          onConfirm={() => void remove(m)}
+          onCancel={() => closeConfirm(`delete:${m.id}`)}
+        />
+        <Alert tone="error" className="gt-tm__delete-error" open={isAsked && Boolean(failed[`del:${m.id}`])}>
+          {DELETE_ERROR}
+        </Alert>
+      </div>
     );
   };
 
@@ -405,44 +466,61 @@ export function TeamMeetingsList({
     );
   } else if (status === 'error') {
     body = <LoadError onRetry={onRetry} />;
-  } else if (!meetings.length && editing !== 'new') {
-    body = (
-      <div className="gt-tm__empty">
-        <span className="gt-tm__empty-icon"><ScheduleIcon name="calendar-days" size={18} /></span>
-        <p className="gt-tm__empty-title">No team meetings yet</p>
-        <p className="gt-tm__empty-hint">A design review, sprint planning, a sponsor demo — everyone on the team sees them on the project page.</p>
-        {canManage && (
-          <Button
-            size="sm"
-            iconLeft={<ScheduleIcon name="calendar-plus" size={15} />}
-            onClick={() => startEdit('new')}
-            data-focus-key="add"
-          >
-            Add meeting
-          </Button>
-        )}
-      </div>
-    );
   } else {
     body = (
       <>
-        {upcoming.length > 0 && <ol className="gt-tm__list">{upcoming.map((m) => row(m, false))}</ol>}
-        {!upcoming.length && meetings.length > 0 && editing !== 'new' && <p className="gt-tm__quiet">No upcoming meetings.</p>}
-        {past.length > 0 && (
-          <div className="gt-tm__past">
-            <button
-              type="button"
-              className="gt-tm__past-toggle"
-              aria-expanded={showPast}
-              aria-controls={`${uid}-past`}
-              onClick={() => setPastOpen(!pastOpen)}
-              disabled={holdsPast}
-            >
-              <ScheduleIcon name="chevron-right" size={14} />Past ({past.length})
-            </button>
-            {showPast && <ol id={`${uid}-past`} className="gt-tm__list gt-tm__list--past">{past.map((m) => row(m, true))}</ol>}
+        <Fold open={!meetings.length && editing !== 'new'}>
+          <div className="gt-tm__empty">
+            <span className="gt-tm__empty-icon"><ScheduleIcon name="calendar-days" size={18} /></span>
+            <p className="gt-tm__empty-title">No team meetings yet</p>
+            <p className="gt-tm__empty-hint">A design review, sprint planning, a sponsor demo — everyone on the team sees them on the project page.</p>
+            {canManage && (
+              <Button
+                size="sm"
+                iconLeft={<ScheduleIcon name="calendar-plus" size={15} />}
+                onClick={() => startEdit('new')}
+                data-focus-key="add"
+              >
+                Add meeting
+              </Button>
+            )}
           </div>
-        )}
+        </Fold>
+        <div ref={listRef}>
+          <FoldList
+            as="ol"
+            className="gt-tm__list"
+            items={upcoming}
+            itemKey={(m) => m.id}
+            renderItem={(m) => row(m, false)}
+            empty={meetings.length > 0 ? <p className="gt-tm__quiet">No upcoming meetings.</p> : null}
+          />
+          <Fold open={past.length > 0}>
+            <div className="gt-tm__past">
+              <button
+                type="button"
+                className="gt-tm__past-toggle"
+                aria-expanded={showPast}
+                aria-controls={`${uid}-past`}
+                onClick={() => setPastOpen(!pastOpen)}
+                disabled={holdsPast}
+              >
+                <ScheduleIcon name="chevron-right" size={14} />Past ({past.length})
+              </button>
+              <div id={`${uid}-past`}>
+                <Fold open={showPast}>
+                  <FoldList
+                    as="ol"
+                    className="gt-tm__list gt-tm__list--past"
+                    items={past}
+                    itemKey={(m) => m.id}
+                    renderItem={(m) => row(m, true)}
+                  />
+                </Fold>
+              </div>
+            </div>
+          </Fold>
+        </div>
       </>
     );
   }
@@ -469,9 +547,10 @@ export function TeamMeetingsList({
         )}
       </div>
       {zoneNote && <p className="gt-tm__zone"><ScheduleIcon name="globe" size={13} />{zoneNote}</p>}
-      {editing === 'new' && (
+      <Fold open={editing === 'new'}>
         <div className="gt-tm__new">
           <TeamMeetingForm
+            key={editorOpening}
             mode="create"
             now={nowProp}
             zone={vz}
@@ -483,7 +562,7 @@ export function TeamMeetingsList({
             onDirtyChange={setFormDirty}
           />
         </div>
-      )}
+      </Fold>
       {body}
       <span className="gt-tm__sr" role="status" aria-live="polite">{announce}</span>
     </section>
@@ -494,6 +573,8 @@ interface HeldRow {
   id: string;
   /** The row was in Past when its editor or confirm opened. */
   inPast: boolean;
+  /** When the meeting started then, which gives the row its place. */
+  startsAt?: string;
 }
 
 /** A focus move, asked for once per close (a new object each time, so the same target can recur). */
@@ -502,20 +583,21 @@ interface Refocus {
   to: string[];
 }
 
-/** The meetings split, with a held row put back in the list it was held in if the clock has moved it. */
+/** The meetings split, with a held row in the list and the place it was held in, whatever the clock or a save did to it. */
 function holdRow(split: { upcoming: TeamMeeting[]; past: TeamMeeting[] }, hold: HeldRow | null) {
-  if (!hold) return split;
-  const moved = (hold.inPast ? split.upcoming : split.past).find((m) => m.id === hold.id);
-  if (!moved) return split;
-  const start = (m: TeamMeeting): number => new Date(m.startsAt).getTime();
+  const row = hold && [...split.upcoming, ...split.past].find((m) => m.id === hold.id);
+  if (!row || (hold.inPast === split.past.includes(row) && (hold.startsAt ?? row.startsAt) === row.startsAt)) return split;
+  const start = (m: TeamMeeting): number => new Date(m === row ? (hold.startsAt ?? m.startsAt) : m.startsAt).getTime();
   const insert = (list: TeamMeeting[], goesBefore: (m: TeamMeeting) => boolean): TeamMeeting[] => {
     const i = list.findIndex(goesBefore);
-    return i === -1 ? [...list, moved] : [...list.slice(0, i), moved, ...list.slice(i)];
+    return i === -1 ? [...list, row] : [...list.slice(0, i), row, ...list.slice(i)];
   };
+  const upcoming = split.upcoming.filter((m) => m !== row);
+  const past = split.past.filter((m) => m !== row);
   // Upcoming runs soonest first, Past most recent first.
   return hold.inPast
-    ? { upcoming: split.upcoming.filter((m) => m !== moved), past: insert(split.past, (m) => start(m) < start(moved)) }
-    : { upcoming: insert(split.upcoming, (m) => start(m) > start(moved)), past: split.past.filter((m) => m !== moved) };
+    ? { upcoming, past: insert(past, (m) => start(m) < start(row)) }
+    : { upcoming: insert(upcoming, (m) => start(m) > start(row)), past };
 }
 
 /** "Couldn’t load team meetings." with a Try again link: a quiet line, never a red panel. */
@@ -525,43 +607,6 @@ function LoadError({ onRetry }: { onRetry?: () => void }) {
       Couldn’t load team meetings.
       <button type="button" className="gt-tm__link" onClick={onRetry}><ScheduleIcon name="refresh-cw" size={13} />Try again</button>
     </p>
-  );
-}
-
-interface ConfirmRowProps {
-  meeting: TeamMeeting;
-  busy: boolean;
-  error: string | null;
-  onConfirm: () => void;
-  onCancel: () => void;
-}
-
-/** The inline "Delete '…'?" strip that stands in for a row. Focus starts on Cancel; Escape cancels. */
-function ConfirmRow({ meeting, busy, error, onConfirm, onCancel }: ConfirmRowProps) {
-  const uid = useId();
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    cancelRef.current?.focus();
-  }, []);
-  const onKeyDown = (e: KeyboardEvent<HTMLLIElement>) => {
-    if (e.key !== 'Escape') return;
-    // The Edit Project modal closes on an Escape that reaches the document: this one only cancels the delete.
-    e.stopPropagation();
-    e.preventDefault();
-    if (!busy) onCancel();
-  };
-  return (
-    <li className="gt-tm-row gt-tm-row--confirm" role="group" aria-labelledby={`${uid}-q`} onKeyDown={onKeyDown}>
-      <span className="gt-tm-row__tile gt-tm-row__tile--alert"><ScheduleIcon name="circle-alert" size={16} /></span>
-      <div className="gt-tm-row__main">
-        <p id={`${uid}-q`} className="gt-tm-row__confirm-text">Delete '{meeting.title}'? It disappears from your team's calendars.</p>
-        {error && <p className="gt-tm-row__error" role="alert">{error}</p>}
-      </div>
-      <div className="gt-tm-row__actions">
-        <Button variant="danger" size="sm" loading={busy} loadingLabel="Deleting…" onClick={onConfirm}>Delete</Button>
-        <Button ref={cancelRef} variant="outline" size="sm" onClick={onCancel} disabled={busy}>Cancel</Button>
-      </div>
-    </li>
   );
 }
 

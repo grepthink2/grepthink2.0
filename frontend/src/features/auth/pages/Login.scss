@@ -54,43 +54,16 @@
   gap: 16px;
 }
 
-.formGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-
-  label {
-    font-family: $primary-font;
-    color: var(--gt-text-primary);
-    font-size: 14px;
-    font-weight: 500;
-  }
-
-  input {
-    padding: 12px;
-    border: 1px solid var(--gt-border);
-    border-radius: 7px;
-    background: var(--gt-surface);
-    color: var(--gt-text-primary);
-    font-family: $primary-font;
-    font-size: 14px;
-    @include gt-transition-medium(border-color);
-
-    &:focus {
-      outline: none;
-      border-color: var(--gt-accent);
-    }
-  }
-}
-
 // Password section
-.passwordHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.passwordSection {
+  position: relative;
 }
 
+// On the field's label line, at its end.
 .forgotPassword {
+  position: absolute;
+  top: 0;
+  right: 0;
   // Button reset — this used to be a <span onClick>; kept visually
   // identical now that it's a real, focusable <button type="button">.
   background: none;
@@ -105,64 +78,6 @@
 
   &:hover {
     text-decoration: underline;
-  }
-}
-
-.passwordInputContainer {
-  position: relative;
-  width: 100%;
-
-  input {
-    width: 100%;
-    box-sizing: border-box;
-  }
-}
-
-// Wraps .eyeIcon — this used to be a bare <img onClick>; the button carries
-// the same absolute position the img used to have, so the icon itself
-// doesn't move.
-.eyeToggle {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  background: none;
-  border: none;
-  padding: 0;
-  margin: 0;
-  line-height: 0;
-  cursor: pointer;
-
-  &:active .eyeIcon {
-    transform: scale(0.95);
-  }
-
-  &:hover .eyeIcon {
-    opacity: 1;
-  }
-}
-
-.eyeIcon {
-  width: 22px;
-  height: 22px;
-  opacity: 0.7;
-  @include gt-transition(opacity, transform);
-  animation: iconFade 0.2s ease;
-  pointer-events: none; // clicks go to .eyeToggle
-}
-
-// translateY removed: positioning moved to .eyeToggle when the icon became
-// a button child — keeping it here made the icon ride 11px high for the
-// mount animation, then snap down.
-@keyframes iconFade {
-  0% {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  100% {
-    opacity: 0.7;
-    transform: scale(1);
   }
 }
 
@@ -297,20 +212,5 @@
 .arrowIcon {
   width: 16px;
   height: 16px;
-  // 0.2s matches gt-transition's duration, but the timing function here is
-  // ease-in-out, not the plain ease the mixin hardcodes — left as a literal
-  // rather than silently changing the easing curve (same call made for the
-  // identical pattern in SignUp.scss/VerifyEmail.scss's .arrowIcon).
-  transition: transform 0.2s ease-in-out;
-}
-
-// Error message
-.error {
-  font-family: $primary-font;
-  color: var(--gt-error-text);
-  background-color: var(--gt-error-soft);
-  padding: 10px;
-  border-radius: 8px;
-  font-size: 14px;
-  text-align: center;
+  transition: transform var(--gt-transition-fast);
 }

@@ -76,15 +76,8 @@
   color: var(--gt-warning-text);
 }
 
-// ── Window notice: not open yet, or closed (the colors of .tsrs__window-notice) ──
-.feedback-form__window-notice {
-  margin: $spacing-lg $spacing-xl 0;
-  padding: 10px 16px;
-  border-radius: $border-radius-sm;
-  background: var(--gt-warning-soft);
-  color: var(--gt-warning-text);
-  font-size: $font-size-sm;
-}
+// ── Window notice: not open yet, or closed ────────────────────────────────────
+.feedback-form__window-notice { margin: $spacing-lg $spacing-xl 0; }
 
 // ── Questions list ────────────────────────────────────────────────────────────
 .feedback-form__questions {
@@ -108,37 +101,8 @@
   font-family: $primary-font;
 }
 
-.feedback-form__textarea {
-  width: 100%;
-  padding: 9px 13px;
-  border: 1px solid var(--gt-border);
-  border-radius: $border-radius-sm;
-  background: var(--gt-surface);
-  font-family: $primary-font;
-  font-size: $font-size-base;
-  color: var(--gt-text-primary);
-  resize: vertical;
-  outline: none;
-  box-sizing: border-box;
-  @include gt-transition(border-color, box-shadow);
-  line-height: 1.5;
-  min-height: 90px;
-
-  &::placeholder { color: var(--gt-text-tertiary); }
-
-  &:focus {
-    border-color: var(--gt-primary);
-    box-shadow: 0 0 0 3px var(--gt-primary-soft);
-  }
-}
-
 // ── Error message ─────────────────────────────────────────────────────────────
-.feedback-form__error {
-  margin: 0 $spacing-xl;
-  font-size: $font-size-sm;
-  color: var(--gt-error-text);
-  font-weight: $font-weight-medium;
-}
+.feedback-form__error { margin: 0 $spacing-xl $spacing-lg; }
 
 // ── Submitted success screen (mirrors .tsrs__submitted) ──────────────────────
 .feedback-form__submitted {
@@ -152,6 +116,7 @@
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   text-align: center;
+  @include gt-fade; // only ever right after submitting
 }
 
 .feedback-form__submitted-icon {
@@ -163,8 +128,6 @@
   border-radius: 50%;
   background-color: var(--gt-primary-soft);
   color: var(--gt-primary-text);
-  font-size: 2rem;
-  font-weight: $font-weight-semibold;
 }
 
 .feedback-form__submitted-title {

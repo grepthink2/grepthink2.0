@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import { ProgressBar } from '@/components/ProgressBar/ProgressBar';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { api } from '@/lib/api';
 import type { ApiScrumSummary } from '@/lib/api';
@@ -124,17 +125,13 @@ export default function SprintProgressCard({ projectId, projectName }: SprintPro
             <dd className="sprint-progress__value--done">{counts.done}</dd>
           </div>
         </dl>
-        <div
+        <ProgressBar
+          inline
           className="sprint-progress__bar"
-          role="progressbar"
-          aria-label={hourly ? 'Hours done' : 'Tasks done'}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-          aria-valuetext={hourly ? `${hoursDone} of ${hoursTotal} hours` : undefined}
-        >
-          <div className="sprint-progress__bar-fill" style={{ width: `${percent}%` }} />
-        </div>
+          label={hourly ? 'Hours done' : 'Tasks done'}
+          value={percent}
+          valueText={hourly ? `${hoursDone} of ${hoursTotal} hours` : undefined}
+        />
         {hourly && total > 0 && hoursTotal === 0 && (
           <p className="sprint-progress__estimates">No estimates yet</p>
         )}

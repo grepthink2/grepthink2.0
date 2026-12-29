@@ -3,6 +3,8 @@ import { Plus } from 'lucide-react';
 import { Button } from '@components/Button/Button';
 import { Popover } from '@components/Popover/Popover';
 import { SearchField } from '@components/SearchField/SearchField';
+import { useHeld } from '@components/hooks/usePresence';
+import { useStagger } from '@components/hooks/useStagger';
 import type { ApiDocumentStory } from '@/lib/api';
 import type { ProjectStoriesStatus } from '../hooks/useProjectStories';
 
@@ -44,6 +46,7 @@ export default function StoryPicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   /** The story just picked, whose focus waits for the parent to draw the pick (and maybe turn us off). */
   const picked = useRef<ApiDocumentStory | null>(null);
 
@@ -60,8 +63,10 @@ export default function StoryPicker({
   const close = useCallback(() => {
     if (document.activeElement?.closest('.story-picker')) triggerRef.current?.focus({ preventScroll: true });
     setOpen(false);
-    setQuery('');
   }, []);
+
+  // Once, the first time the panel shows them: a search or another opening is not an arrival.
+  useStagger(listRef, open && status === 'ready');
 
   const found = useMemo(() => stories.filter((s) => matches(s, query)), [stories, query]);
 
@@ -79,7 +84,7 @@ export default function StoryPicker({
     body = <p className="story-picker__note">{query.trim() ? 'No story matches.' : 'Every story is picked already.'}</p>;
   } else {
     body = (
-      <ul className="story-picker__list">
+      <ul className="story-picker__list" ref={listRef}>
         {found.slice(0, SHOWN).map((story) => (
           <li key={story.id}>
             <button
@@ -89,7 +94,6 @@ export default function StoryPicker({
                 picked.current = story;
                 onPick(story);
                 setOpen(false);
-                setQuery('');
               }}
             >
               <span className="story-picker__key">{story.key}</span>{' '}
@@ -104,6 +108,9 @@ export default function StoryPicker({
       </ul>
     );
   }
+
+  // The panel leaves with what it showed: a pick takes its story off the list. The search is cleared as it opens.
+  const shown = useHeld(open ? body : null);
 
   return (
     <Popover
@@ -120,7 +127,14 @@ export default function StoryPicker({
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-describedby={describedBy}
-          onClick={() => (open ? close() : setOpen(true))}
+          onClick={() => {
+            if (open) {
+              close();
+              return;
+            }
+            setQuery('');
+            setOpen(true);
+          }}
         >
           {label}
         </Button>
@@ -136,7 +150,7 @@ export default function StoryPicker({
           fullWidth
           autoFocus
         />
-        {body}
+        {shown}
       </div>
     </Popover>
   );

@@ -4,8 +4,7 @@
 // "excellent" takes the success solid, which keeps its value in both themes.
 $health-green: var(--gt-success);
 $health-green-light: var(--gt-primary-soft);
-// A bespoke amber, the same as AssignmentTurnInRate.scss's $bar-orange: it is
-// not close enough to --gt-warning to substitute without shifting the
+// A bespoke amber: it is not close enough to --gt-warning to substitute without shifting the
 // "warning" tier's hue relative to "excellent"/"poor".
 $health-orange: #e6a817;
 $health-orange-light: var(--gt-warning-soft);
@@ -36,22 +35,6 @@ $health-orange-light: var(--gt-warning-soft);
   max-height: 290px;
   overflow-y: auto;
   flex-shrink: 0;
-
-  &::-webkit-scrollbar {
-    width: 4px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background-color: var(--gt-border-strong);
-    border-radius: 4px;
-  }
-
-  scrollbar-width: thin;
-  scrollbar-color: var(--gt-border-strong) transparent;
 }
 
 // ── Health cards ───────────────────────────────────────────────

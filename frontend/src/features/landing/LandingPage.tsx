@@ -15,17 +15,12 @@ import { useSectionScroll } from './scroll/useSectionScroll';
 import { scrollToSection } from './sectionScroll';
 import './LandingPage.scss';
 
-// A chunk of its own: only some windows show it, and until it is there the browser draws its own bar.
-const ScrollBar = lazy(() => import('./components/ScrollBar'));
-// Its own chunk too: until it is there, and wherever it is not used, the hero's dots are CSS and the header
+// Its own chunk: until it is there, and wherever it is not used, the hero's dots are CSS and the header
 // morphs by itself.
 const DotField = lazy(() => import('./components/DotField'));
 
-/** Where the page draws its own scrollbar: a window past a phone's width, with a mouse or trackpad, in the page's colours. */
-const OWN_BAR = '(min-width: 768px) and (hover: hover) and (pointer: fine) and (forced-colors: none)';
-
-/** Where the hero's dots become the header's pill: a window past a phone's width, with motion, in the page's colours. */
-const DOTS_GATHER = '(min-width: 768px) and (prefers-reduced-motion: no-preference) and (forced-colors: none)';
+/** Where the hero's dots become the header's pill: at every width, with motion, in the page's colours. */
+const DOTS_GATHER = '(prefers-reduced-motion: no-preference) and (forced-colors: none)';
 
 const IDS = SECTIONS.map(({ id }) => id);
 
@@ -34,7 +29,6 @@ const LandingPage: React.FC = () => {
   const { hash, key } = useLocation();
   // Phones have no pinned stage, so nothing there asks where the reader is and nothing listens.
   const tracked = useMediaQuery('(min-width: 768px)');
-  const ownBar = useMediaQuery(OWN_BAR);
   const dotsGather = useMediaQuery(DOTS_GATHER);
   const header = useRef<HTMLElement>(null);
   const { current } = useSectionScroll(IDS, { enabled: tracked });
@@ -68,13 +62,6 @@ const LandingPage: React.FC = () => {
         <ProjectsSection />
       </main>
       <Footer />
-      {ownBar && (
-        <ErrorBoundary fallback={null}>
-          <Suspense fallback={null}>
-            <ScrollBar />
-          </Suspense>
-        </ErrorBoundary>
-      )}
     </div>
   );
 };

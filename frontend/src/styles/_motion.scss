@@ -1,8 +1,8 @@
 /**
- * Motion primitives — the design system's calm spec:
- * 0.2s ease (fast) / 0.3s ease (medium); fades and small slides only;
- * press = 0.5px nudge; NO scale transforms. A global reduced-motion
- * kill switch lives in index.css.
+ * Motion primitives. A control's change of state takes gt-transition; a card or a
+ * label that arrives and leaves takes gt-settle or gt-fade, the motion grammar's
+ * moves at its tokens' values (the brand book's Motion section). Press = 0.5px
+ * nudge; NO scale transforms. A global reduced-motion cut lives in index.css.
  */
 @use './variables' as *;
 
@@ -25,7 +25,45 @@
   }
 }
 
-// @keyframes gt-pop-in, gt-rise-in and gt-spin live in keyframes.css, which main.tsx loads once.
+// The keyframes named here live in keyframes.css, which main.tsx loads once.
+
+/// A card's arrival: it fades in and travels to its place from $x, $y, each -1, 0 or 1 times
+/// --gt-travel. A menu under its button is (0, -1), a dialog (0, 1). It moves with `translate`, so a
+/// card that centres itself with `transform` keeps its place, and fills backwards only: a move that
+/// stayed on the card would become the frame of every `position: fixed` element inside it.
+@mixin gt-settle($x: 0, $y: 0) {
+  --gt-from-x: #{$x};
+  --gt-from-y: #{$y};
+  @include _gt-move(gt-settle-in, var(--gt-dur-base), var(--gt-ease-settle), backwards);
+}
+
+/// The same card leaving: back the way it came, by --gt-travel-sm. It takes no pointer. Pair it with
+/// usePresence, which keeps the card in the page until this ends.
+@mixin gt-settle-leave {
+  @include _gt-move(gt-settle-out, var(--gt-dur-fast), var(--gt-ease-leave), forwards);
+  pointer-events: none;
+}
+
+/// A label or a scrim arriving: opacity alone.
+@mixin gt-fade($duration: var(--gt-dur-fast)) {
+  @include _gt-move(gt-fade-in, $duration, linear, backwards);
+}
+
+/// The same leaving. It takes no pointer.
+@mixin gt-fade-leave($duration: var(--gt-dur-instant)) {
+  @include _gt-move(gt-fade-out, $duration, linear, forwards);
+  pointer-events: none;
+}
+
+// Under reduced motion index.css cuts every animation to 0.01ms with !important. At equal importance
+// a class outranks its `*`, so these keep their time and so their fade; --gt-motion takes the travel.
+@mixin _gt-move($name, $duration, $ease, $fill) {
+  animation: $name $duration $ease $fill;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: $duration !important;
+  }
+}
 
 /// Popover/dropdown entrance: 6px slide + fade, 0.15s.
 @mixin gt-popover-enter {

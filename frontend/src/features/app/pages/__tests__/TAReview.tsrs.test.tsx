@@ -21,13 +21,19 @@ vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'ta' } }) }));
 vi.mock('@/lib/classContext', () => ({ useClass: () => ({ selectedClass: { id: 'c1' } }) }));
 vi.mock('@/lib/institutions', () => ({ useSchoolTimezone: () => 'Etc/GMT+8' }));
 vi.mock('@features/messages/components/MessageButton', () => ({ MessageButton: () => null }));
-// The form has its own tests: here it says which TSR it is for, and saves a window for it.
+// The form has its own tests: here it says which TSR it is for, saves a window for it, and closes.
 vi.mock('@/lib/lazyModal', () => ({
   lazyModal: () =>
-    function Form({ open, assignment, onSaved }: LateWindowModalProps) {
+    function Form({ open, assignment, onSaved, onClose }: LateWindowModalProps) {
       if (!open) return null;
       return (
-        <button type="button" onClick={() => onSaved({ ...assignment, accept_until: '2026-12-20T20:00:00Z' })}>
+        <button
+          type="button"
+          onClick={() => {
+            onSaved({ ...assignment, accept_until: '2026-12-20T20:00:00Z' });
+            onClose();
+          }}
+        >
           {`Save for ${assignment.Title}`}
         </button>
       );

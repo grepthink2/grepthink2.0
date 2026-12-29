@@ -57,7 +57,7 @@ describe('CourseBand', () => {
     expect(cssRules('.course-band__sheet::before')[0].getPropertyValue('position')).toBe('absolute');
     const moving = cssRules('.course-band__sheet::before', 'prefers-reduced-motion: no-preference');
     expect(moving.map((rule) => rule.getPropertyValue('position'))).toEqual(['fixed']);
-    expect(cssRules('.course-band__sheet::before', 'min-width: 768px')).toEqual(moving);
+    expect(cssRules('.course-band__sheet::before', 'min-width')).toHaveLength(0); // phones too
     expect(cssRules('.course-band::before')).toHaveLength(0);
   });
 });

@@ -1,35 +1,28 @@
-/**
- * GradientBackgroundWrapper Component
- * 
- * A component that creates an animated gradient background.
- * Uses react-gradient-animation for the background effect and implements performance
- * optimizations through React.memo and useMemo.
- */
-import React, { useMemo } from 'react';
-import { GradientBackground } from 'react-gradient-animation';
+import React from 'react';
 import { AUTH_GRADIENT_PRESET } from '@/lib/classBannerGradients';
 import './GradientBackGroundWrapper.scss';
 
-const GradientBackgroundWrapper: React.FC = () => {
-  // Memoize the gradient background to prevent unnecessary re-renders
-  const memoizedBackground = useMemo(() => (
-    <div className="backgroundContainer">
-      <div style={{ position: 'fixed', width: '105%', height: '120%', top: 0, left: 0, zIndex: -2 }}>
-        <GradientBackground
-          colors={{ 
-            particles: [...AUTH_GRADIENT_PRESET.particles],
-            background: AUTH_GRADIENT_PRESET.background,
-          }}
-          blending="overlay"
-          speed={{ x: { min: 0.5, max: 2 }, y: { min: 0.5, max: 2 } }} // Animation speed configuration
-        />
+/** Two soft discs of each colour, in the order they are laid over each other. */
+const DISCS = [...AUTH_GRADIENT_PRESET.particles, ...AUTH_GRADIENT_PRESET.particles];
+
+/**
+ * The moving background of the sign-in pages: discs of colour that drift over a dark ground, under a noise. The
+ * stylesheet moves them, by `transform` alone, so the browser's compositor does it and the page's thread stays free.
+ * Under reduced motion they stand where they are.
+ */
+const GradientBackgroundWrapper: React.FC = () => (
+  <div className="backgroundContainer" aria-hidden="true">
+    <div className="auth-gradient" style={{ backgroundColor: AUTH_GRADIENT_PRESET.background }}>
+      <div className="auth-gradient__discs">
+        {DISCS.map((color, i) => (
+          <div key={i} className="auth-gradient__across">
+            <div className="auth-gradient__disc" style={{ color }} />
+          </div>
+        ))}
       </div>
-      <div className="noiseOverlay" />
     </div>
-  ), []); // Empty dependency array since values are constant
+    <div className="noiseOverlay" />
+  </div>
+);
 
-  return memoizedBackground;
-};
-
-// Export memoized component to prevent unnecessary re-renders
-export default React.memo(GradientBackgroundWrapper); 
+export default React.memo(GradientBackgroundWrapper);

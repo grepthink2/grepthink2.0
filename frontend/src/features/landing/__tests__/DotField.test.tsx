@@ -251,9 +251,9 @@ describe('DotField', () => {
         'max(var(--gt-pill-bar), var(--gt-pill-fill))',
       );
     }
-    // A reader in the header by keyboard keeps a ground and the links the whole way.
-    expect(opacity(`${inner}:has(:focus-visible)::before`)).toBe('max(var(--gt-pill-bar), 1 - var(--gt-pill-fill))');
-    expect(opacity(`${inner}:has(:focus-visible) > *`)).toBe('1');
+    // A reader in the header by keyboard, or with the phone menu open, keeps a ground and the links the whole way.
+    expect(opacity(`${inner}:has(:focus-visible, [aria-expanded=true])::before`)).toBe('max(var(--gt-pill-bar), 1 - var(--gt-pill-fill))');
+    expect(opacity(`${inner}:has(:focus-visible, [aria-expanded=true]) > *`)).toBe('1');
   });
 
   it("switches the header's own morph off while it draws", () => {

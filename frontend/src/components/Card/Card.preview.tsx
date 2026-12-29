@@ -6,7 +6,7 @@ import { Button } from '@components/Button/Button';
 import { IconButton } from '@components/IconButton/IconButton';
 import { Card } from './Card';
 
-export const meta: PreviewMeta = { group: 'Display', height: 700 };
+export const meta: PreviewMeta = { group: 'Display', height: 850 };
 
 const CLASSES = [
   { id: 'cse115a', code: 'CSE 115A', term: 'Fall 2026', students: 42 },
@@ -15,6 +15,7 @@ const CLASSES = [
 
 export default function CardPreview() {
   const [picked, setPicked] = useState('cse115a');
+  const [opened, setOpened] = useState('none');
   return (
     <div className="ds-stack">
       <div className="ds-grid">
@@ -41,6 +42,13 @@ export default function CardPreview() {
               {c.students} students
             </Card>
           ))}
+        </div>
+      </section>
+      <section className="ds-section">
+        <p className="ds-caption">All header: no rule under it, and no room held for a body (pressed: {opened})</p>
+        <div className="ds-grid">
+          <Card bordered divided={false} padded={false} onClick={() => setOpened('Join your class')} title="Join your class" subtitle="Your class, its team and its deadlines." />
+          <Card divided={false} padded={false} onClick={() => setOpened('Find a team')} title="Find a team" subtitle="Open teams in your class." />
         </div>
       </section>
     </div>

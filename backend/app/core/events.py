@@ -43,6 +43,8 @@ KINDS = frozenset(
         "document_finalized",
         "discord_connected",
         "slack_connected",
+        "form_published",
+        "form_submitted",
     }
 )
 

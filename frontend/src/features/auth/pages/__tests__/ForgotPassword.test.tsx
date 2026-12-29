@@ -64,4 +64,15 @@ describe('ForgotPassword', () => {
     expect(await screen.findByText('Unable to verify email. Please try again.')).toBeInTheDocument();
     expect(supabase.auth.resetPasswordForEmail).not.toHaveBeenCalled();
   });
+
+  it('announces the same refusal again', async () => {
+    api.checkUserExists.mockResolvedValue({ exists: false });
+    renderPage();
+    await requestReset('nobody@ucsc.edu');
+    const first = await screen.findByRole('alert');
+    await userEvent.click(screen.getByRole('button', { name: 'Email Password Reset' }));
+    const second = await screen.findByRole('alert');
+    expect(second).toHaveTextContent('No account found with that email address.');
+    expect(second).not.toBe(first);
+  });
 });

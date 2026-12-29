@@ -152,12 +152,11 @@ $app-header-text: var(--gt-text-secondary);
   background: none;
   border-radius: 50%;
   color: var(--gt-primary-text);
-  @include gt-transition(transform, opacity, color, background-color);
+  @include gt-transition(color);
 }
 
 .app-header__copy-btn--copied {
   color: var(--gt-primary-hover);
-  transform: translateY(-1px);
 }
 
 // Mobile hamburger — opens the off-canvas nav drawer. Hidden on desktop.
@@ -204,7 +203,10 @@ $app-header-text: var(--gt-text-secondary);
     flex: 1 1 auto;
   }
 
-  .app-header__page-title {
+  // Under .app-header, as the desktop size is, so this one wins.
+  .app-header .app-header__page-title {
+    padding-left: 0;
+    font-size: 18px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

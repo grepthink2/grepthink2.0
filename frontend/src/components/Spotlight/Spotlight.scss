@@ -1,0 +1,59 @@
+// Spotlight: the mark on the one control a scene is about. It fills the box it is in, over the contents.
+.gt-spotlight {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+
+  // The veil takes the colour out of all it covers and leaves the light and dark of it, so text keeps its contrast.
+  // Where the filter is not supported, the picture keeps its colour and the ring still marks the control.
+  &__veil {
+    position: absolute;
+    -webkit-backdrop-filter: grayscale(1);
+    backdrop-filter: grayscale(1);
+  }
+
+  // Paper, ink, paper: one of the two is at least 3:1 on any ground.
+  &__ring {
+    position: absolute;
+    box-sizing: border-box;
+    border: 2.5px solid var(--gt-surface-inverse);
+    box-shadow: 0 0 0 1.5px var(--gt-text-inverse), inset 0 0 0 1px var(--gt-text-inverse);
+  }
+
+  &__tag {
+    position: absolute;
+    display: block;
+    box-sizing: border-box;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 6px;
+    background: var(--gt-surface-inverse);
+    color: var(--gt-text-inverse);
+    box-shadow: 0 0 0 2px var(--gt-text-inverse);
+    font-size: var(--gt-text-caption);
+    font-weight: var(--gt-weight-semibold);
+    line-height: 24px;
+    white-space: nowrap;
+
+    &--top { bottom: calc(100% + 4px); }
+    &--bottom { top: calc(100% + 4px); }
+    &--beside { top: calc(50% - 12px); left: calc(100% + 6px); }
+    &--start { left: 4px; }
+    &--end { right: 4px; }
+  }
+
+  // The picture first, then its colour drains, then the ring, once. Under reduced motion it is simply there.
+  // The keyframes are the shared ones (styles/keyframes.css).
+  @media (prefers-reduced-motion: no-preference) {
+    &:not(.gt-spotlight--still) .gt-spotlight__veil {
+      animation: gt-fade-in var(--gt-dur-slow) var(--gt-ease-glide) var(--gt-dur-fast) backwards;
+    }
+
+    &:not(.gt-spotlight--still) .gt-spotlight__ring {
+      --gt-from-x: 0;
+      --gt-from-y: -1;
+
+      animation: gt-settle-in var(--gt-dur-base) var(--gt-ease-settle) var(--gt-dur-base) backwards;
+    }
+  }
+}

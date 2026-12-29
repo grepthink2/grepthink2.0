@@ -35,6 +35,12 @@
 .app-main {
   margin-left: 64px; // the closed rail; the sidebar opens over the page, which never moves
   min-height: 100vh;
+
+  /* A page arriving from the right starts a few pixels past the edge (usePageArrival.ts): no scrollbar for that.
+     `clip` makes no scroller, so what is sticky in the page still sticks to the window. */
+  &[data-arriving] {
+    overflow-x: clip;
+  }
 }
 
 /* A touch screen cannot hover the rail open, so the sidebar stays open there */
@@ -50,7 +56,11 @@
   inset: 0;
   background: var(--gt-scrim);
   z-index: $z-index-modal - 2;
-  animation: app-nav-backdrop-fade-in 0.15s ease both;
+  @include gt-fade;
+
+  &--leaving {
+    @include gt-fade-leave(var(--gt-dur-fast));
+  }
 }
 
 /* A modal that failed to load: its Reload alert floats bottom-right, over the page. */
@@ -63,15 +73,7 @@
   z-index: var(--gt-z-tooltip);
   border-radius: var(--gt-radius-sm);
   box-shadow: var(--gt-shadow-pop);
-}
-
-@keyframes app-nav-backdrop-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  @include gt-settle(0, 1);
 }
 
 /* Mobile: sidebar floats as a drawer, so content spans the full width */

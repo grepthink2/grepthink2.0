@@ -99,6 +99,7 @@ review shape below, not the skill's own.
 | Anything under `frontend/` | [docs/agents/frontend.md](docs/agents/frontend.md): the shared UI kit, oxlint and TypeScript 7, the entry chunk, Vitest, local harnesses |
 | The scrum board or its MCP connector | [docs/agents/scrum.md](docs/agents/scrum.md): sprints, status, burnup, move-in, connector tokens |
 | A team's project documents (sprint reports, release summary, test plan and report) | [docs/agents/documents.md](docs/agents/documents.md): the kinds registry, revisions, finalize, who may |
+| A form, its blocks, its versions or its answers | [docs/agents/forms.md](docs/agents/forms.md): the two levels of validation, versions, the derived ids, the answer store, who may |
 | Attendance, TAs, meetings, final reviews, deadlines, the schedule, any date | [docs/agents/meetings-and-time.md](docs/agents/meetings-and-time.md) |
 | A team's chat channels (Discord), their reminders or the `chat_*` tables | [docs/agents/chat.md](docs/agents/chat.md): the core and its providers, adding a service, who may, the webhook's secret, the windows, the claim, what breaks a connection |
 | A release, or the Supabase, Vercel or Cloudflare CLI | [docs/agents/release-and-ops.md](docs/agents/release-and-ops.md) |
@@ -144,7 +145,7 @@ review shape below, not the skill's own.
 ```
 backend/app/<feature>/{url,views,controller,models}.py   # one module per feature
   health auth classes institutions projects assignments tsr staffing
-  messages profiles contact issues notifications tas attendance team_meetings office_hours outbox scrum analytics search schedule calendar_feed mcp documents chat
+  messages profiles contact issues notifications tas attendance team_meetings office_hours outbox scrum analytics search schedule calendar_feed mcp documents forms chat
   core/db.py         # get_client() (database failures raise DatabaseError), fan_out()
   core/authz.py      # class and project access checks shared by controllers
   core/errors.py     # DatabaseError types and handlers; error bodies carry "detail" and "code"
@@ -156,6 +157,7 @@ backend/app/<feature>/{url,views,controller,models}.py   # one module per featur
   calendar_feed/     # a person's private .ics link (calendar_feeds): signed token, the feed built from schedule's builder
   mcp/               # scrum board MCP connector at /mcp (mcp SDK): tools, its own OAuth server, fill controller
   documents/         # a team's documents: kinds registry, revisions, finalize with a frozen snapshot, Markdown
+  forms/             # an instructor's review form and custom assignments: blocks, versions, the answer store
   chat/              # a team's chat channels, one per service: providers/ (Discord), the install (signed state),
                      # and the reminders the dispatch tick plans from the schedule and posts (CHAT_REMINDERS)
   outbox/             # email outbox: enqueue, dispatcher, kinds, preferences, Maileroo webhook, and its
@@ -177,13 +179,25 @@ frontend/src/
   features/notifications/  # the header's bell (NotificationsBell, in the entry chunk with bellModel.ts) and its panel
                       # (NotificationsPanel + NotificationItem, a lazy chunk), notificationsModel.ts (kinds, where, when,
                       # rows and folding, where a row opens), useNotifications (views, paging, optimistic mark read)
+  features/notFound/  # an address the app does not have: NotFound (inside the shell, under /app) and NotFoundPage (the same
+                      # between the landing header and footer), both lazy `*` routes
+  features/help/      # the Help Center (/app/help-center/:guideId?, a lazy route): the reader's role's guides, a file each in
+                      # content/guides/ with its scenes, opened in a drawer; content/sets.ts says whose they are and in what order
   features/people/    # a person's page (/app/people/:userId): PersonPage (a lazy route), its header, teams and
                       # staff links, and peopleModel.ts (labels, paths, link checks, who sees what)
   features/chat/      # a team's chat reminders: ChatCard (lazy, on the team's page for its members), the dialog its
                       # Manage button opens (ChatSettingsModal, a ProviderPanel per service), the installs' callback
                       # (ChatCallback, /app/discord/callback, lazy) and chatModel.ts (services, toggles, the way back)
+  features/app/assignmentKind.ts # assignmentKind(type): the one reading of an assignment's type (none = TSR, a new one = unknown)
+  features/forms/     # the form builder (/app/forms/review, /app/forms/assignment/:id), the review form and custom assignments in use:
+                      # model/ (a form as data, no React and no API), hooks/ (the draft that saves itself),
+                      # components/read/ (FormPaper: a form as its reader meets it), components/edit/ (start, edit, publish),
+                      # components/review/ (the form on a team's review page, lazy; the card to /app/review-guide),
+                      # components/fill/ (a student fills in a custom assignment, lazy), pages/CustomResponsesPage (its submissions)
   features/releases/  # release notes: notes/<version>.md (the newest = package.json's version), parser, version,
                       # seenStore + useWhatsNew (the per-browser dot), WhatsNewModal (its feed is a lazy chunk)
+  features/scrollbar/ # the page's own scrollbar on every route: PageScrollBar (which windows get it, in the entry chunk),
+                      # ScrollBar (the bar and its slug, a lazy chunk) and barShape.ts
   features/schedule/  # schedule model + rows; Home's schedule card, the week from today (HomeScheduleCard lazy-loads
                       # HomeSchedule and ScheduleAgenda, so the entry chunk has none of it); /app/schedule redirects to Home
   lib/api.ts          # facade: assembles `api` from lib/api/<domain>.ts and re-exports types
@@ -195,6 +209,7 @@ frontend/src/
   lib/lazyModal.ts    # load a heavy modal's code the first time it opens
   lib/links.ts        # isHttpLink(): the API's rule for a meeting link (a TA slot's Zoom link)
   lib/openClassSelector.ts # openClassSelector(): the shell opens its class selector (NoClassSelected)
+  lib/openClassDialogs.ts # openJoinClass(), openCreateClass(): the shell opens those dialogs (a guide's "Take me there")
   lib/openSettings.ts # openSettings(section): the shell opens Settings on that section (/app/settings/<section> too)
   lib/profileSaved.ts # announceProfileSaved(): Settings saved a profile, so a page showing it asks again
   components/         # the shared UI kit, each component with its README.md guide and <Folder>.preview.tsx
@@ -299,7 +314,9 @@ Routers are registered in `app/main.py` under these prefixes: `/api` (auth: `log
 (outbox dispatch, Maileroo webhook, unsubscribe, email preferences), `/api/scrum` +
 `/api/projects/{id}/scrum` (scrum board), `/api/projects/{project_id}/meetings` (a team's one-off
 meetings), `/api/projects/{project_id}/tsrs` (one team's TSRs, for staff; `app/assignments`), `/api/search` (`index`), `/api/schedule` (a caller's items in one class for a range), `/api/classes/{class_id}/office-hours` and `/api/office-hours/{id}` (office hours and their cancelled dates), `/api/calendar/feed` (the caller's calendar subscription link: show, create or reset, turn off), `/api/projects/{project_id}/documents`,
-`/api/documents` and `/api/classes/{class_id}/documents` (a team's project documents), `/api/projects/{project_id}/chat`
+`/api/documents` and `/api/classes/{class_id}/documents` (a team's project documents), `/api/classes/{class_id}/forms`,
+`/api/classes/{class_id}/form-starts` and `/api/forms/{form_id}` (an instructor's forms), `/api/projects/{project_id}/review-form`,
+`/api/projects/{project_id}/evidence` and `/api/classes/{class_id}/review-guide` (the review form in use), `/api/projects/{project_id}/chat`
 and `/api/chat/connections` (a team's chat channels), `/api/mcp` (the MCP connector's consent
 page answers and the caller's connected apps, Settings → Connected apps), plus attendance routes
 under `/api`. Outside the signed-in surface: `GET /api/calendar/{token}.ics`, the public calendar feed, whose signed token is its only credential (`app/calendar_feed`). Outside `/api`:

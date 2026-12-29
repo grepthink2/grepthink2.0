@@ -9,6 +9,7 @@
   color: var(--gt-text-tertiary);
   font-size: $font-size-sm;
   cursor: default;
+  @include gt-fade; // its code comes after the list
 
   // As tall as the list's own title row, so the two cards start level.
   &__title {

@@ -2,7 +2,15 @@
 @use './assignTokens' as *;
 
 .project-search {
-  position: relative;
+  // The list is as wide as the field.
+  .gt-popover-anchor { display: block; }
+
+  .project-search__dropdown {
+    min-width: 0;
+    right: 0;
+    max-height: 320px;
+    overflow-y: auto;
+  }
 }
 
 .project-search__input-row {
@@ -34,31 +42,15 @@
   }
 
   &:focus {
-    outline: none;
-    border-color: var(--gt-primary);
+    @include gt-field-focus;
     background: var(--gt-surface);
-    box-shadow: 0 0 0 3px var(--gt-primary-soft);
   }
 }
 
-.project-search__dropdown {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
+.project-search__list {
   margin: 0;
   padding: 4px;
   list-style: none;
-  background: var(--gt-surface-raised);
-  border: 1px solid $assign-muted-border;
-  border-radius: $border-radius-sm;
-  // Navy-tinted shadow color (16,24,40, not neutral black); left as raw rgba,
-  // because no --gt-shadow-* token is this shadow — see the identical value
-  // in RosterList.scss/ControlBar.scss.
-  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.08);
-  max-height: 320px;
-  overflow-y: auto;
-  z-index: $z-index-dropdown;
 }
 
 .project-search__empty {
@@ -79,6 +71,8 @@
   border-radius: 6px;
   cursor: pointer;
   text-align: left;
+  // Scrolled into view while the list is still on its way down, it is measured this much too high.
+  scroll-margin-block: var(--gt-travel);
   @include gt-transition(background-color);
 
   &:hover,

@@ -13,6 +13,20 @@ describe('Tooltip', () => {
     expect(screen.getByText('TW').parentElement).toHaveAttribute('aria-describedby', bubble.id);
   });
 
+  it('fades in and out in its own times, under reduced motion too', () => {
+    render(<Tooltip content="Due Friday">TSR 4</Tooltip>);
+    for (const [selector, time] of [
+      ['.gt-tooltip__bubble', 'var(--gt-dur-instant)'],
+      ['.gt-tooltip:hover .gt-tooltip__bubble', 'var(--gt-dur-fast)'],
+      ['.gt-tooltip.gt-tooltip--dismissed .gt-tooltip__bubble', 'var(--gt-dur-instant)'],
+    ]) {
+      expect(cssRules(selector)[0].getPropertyValue('transition')).toBe(`opacity ${time} linear`);
+      const [reduced] = cssRules(selector, 'prefers-reduced-motion');
+      expect(reduced.getPropertyValue('transition-duration')).toBe(time);
+      expect(reduced.getPropertyPriority('transition-duration')).toBe('important');
+    }
+  });
+
   it('leaves the tab order alone when told the trigger sits inside another control', () => {
     render(<Tooltip content="x" focusable={false}><span>TW</span></Tooltip>);
     expect(screen.getByText('TW').parentElement).not.toHaveAttribute('tabindex');

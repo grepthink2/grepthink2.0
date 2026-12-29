@@ -135,7 +135,9 @@
   width: 100%;
   border-bottom: 1px solid var(--gt-border);
 
-  &:last-child {
+  // A row in the list, and one of the skeleton's, which is the list item itself.
+  li:last-child &,
+  &:last-child:is(li) {
     border-bottom: none;
   }
 }

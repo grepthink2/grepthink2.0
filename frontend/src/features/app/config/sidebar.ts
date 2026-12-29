@@ -81,8 +81,9 @@ const instructorClassGroups: SidebarGroup[] = [
   {
     title: COURSEWORK,
     items: [
-      { label: 'Modules', path: '/app/modules', icon: Blocks },
-      { label: 'Final Reviews', path: '/app/ta-review/final-reviews', icon: ClipboardCheck },
+      // The form builder has no item of its own: each form is lit under the page it belongs to.
+      { label: 'Modules', path: '/app/modules', icon: Blocks, alsoActiveOn: ['/app/forms/assignment'] },
+      { label: 'Final Reviews', path: '/app/ta-review/final-reviews', icon: ClipboardCheck, alsoActiveOn: ['/app/forms/review'] },
     ],
   },
   {

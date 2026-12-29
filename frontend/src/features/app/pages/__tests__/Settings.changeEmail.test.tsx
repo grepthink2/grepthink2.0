@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -62,10 +62,11 @@ describe('Settings — changing the login email', () => {
       { email: 'ann@newmail.com' },
       { emailRedirectTo: `${window.location.origin}/auth/callback?source=email-change` },
     );
-    expect(await screen.findByRole('status')).toHaveTextContent(
+    const dialog = screen.getByRole('dialog', { name: 'Change email address' });
+    expect(await within(dialog).findByRole('status')).toHaveTextContent(
       'We sent a confirmation link to ann@newmail.com',
     );
-    expect(screen.getByRole('dialog', { name: 'Change email address' })).toHaveTextContent(
+    expect(dialog).toHaveTextContent(
       /stays ann@gmail\.com until you open it/,
     );
     // The field still shows the address the session holds: nothing changed yet.
@@ -105,6 +106,6 @@ describe('Settings — changing the login email', () => {
     await requestChange('ann@newmail.com');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Email rate limit exceeded');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('dialog', { name: 'Change email address' })).queryByRole('status')).not.toBeInTheDocument();
   });
 });

@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from 'react';
 import { Bell, CheckCheck, Settings } from 'lucide-react';
 import { Button } from '@/components/Button/Button';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
+import { FoldList } from '@/components/Fold/Fold';
 import { SegmentedControl } from '@/components/SegmentedControl/SegmentedControl';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { Layers } from '@/components/SwapLabel/layers';
 import { useNow } from '@/lib/useNow';
 import type { NotificationsList } from '../hooks/useNotifications';
 import {
@@ -28,6 +30,8 @@ export interface NotificationsPanelProps {
   /** Keep it stable: the list asks for the next page again whenever it changes while the end shows. */
   onLoadMore: (view: NotificationView) => void | Promise<void>;
   onSettings: () => void;
+  /** What the panel is made of changed (its rows landed, all were marked read): the bell's card glides to its new height. */
+  onShape?: (shape: string) => void;
   /** Pins the clock (tests, a preview); the panel ticks on its own otherwise. */
   now?: Date;
   /** The zone times are shown in: the viewer's when left out. */
@@ -36,6 +40,12 @@ export interface NotificationsPanelProps {
 
 /** Rows from the end at which the next page is asked for. */
 const NEAR_END = 3;
+
+/** A row's button, by its index. A row that is folding away still has its old index, and is inert. */
+function rowButton(root: HTMLElement | null, index: number): HTMLElement | null {
+  const found = root?.querySelectorAll<HTMLElement>(`[data-row="${index}"] .gt-notif__main`) ?? [];
+  return Array.from(found).find((el) => !el.closest('[inert]')) ?? null;
+}
 
 /** After Mark read: the row to focus once the list has changed. */
 type FocusAfter = { view: NotificationView; key: string; index: number };
@@ -70,14 +80,22 @@ function Loading() {
  * its Mark read and then the foot. Mark read leaves the panel open and moves focus to the row that
  * took its place (Unread) or the one below (All; above on the last), and Mark all read to the view
  * switch. Each view keeps its own scroll position and active row.
+ *
+ * A row marked read in Unread folds away, its day with the last one, and a row that arrives folds in at the top.
+ * Mark all read crossfades the list with "You're all caught up". Another view and the next page are there at once.
  */
 export default function NotificationsPanel({
-  headingId, views, unreadCount, onOpen, onMarkRead, onMarkAllRead, onLoadView, onLoadMore, onSettings,
+  headingId, views, unreadCount, onOpen, onMarkRead, onMarkAllRead, onLoadView, onLoadMore, onSettings, onShape,
   now: fixedNow, timeZone,
 }: NotificationsPanelProps) {
   const now = useNow(30_000, fixedNow);
   const [view, setView] = useState<NotificationView>('unread');
-  const [active, setActive] = useState<Record<NotificationView, number>>({ unread: 0, all: 0 });
+  // The active row, by its key: one that arrives moves the others down. Its index stands in once it has gone.
+  const [active, setActive] = useState<Record<NotificationView, { key: string | null; index: number }>>({
+    unread: { key: null, index: 0 }, all: { key: null, index: 0 },
+  });
+  // How often Mark all read has emptied Unread, and how far down its list was then.
+  const [cleared, setCleared] = useState({ times: 0, scrolled: 0 });
   const rootRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -87,19 +105,30 @@ export default function NotificationsPanel({
   const list = views[view];
   const entries = useMemo(() => entriesFor(list.items, view, { timeZone }), [list.items, view, timeZone]);
   const sections = useMemo(() => sectionsOf(entries, now, timeZone), [entries, now, timeZone]);
-  const activeIndex = Math.min(active[view], Math.max(0, entries.length - 1));
+  const activeAt = entries.findIndex((e) => e.key === active[view].key);
+  const activeIndex = activeAt >= 0 ? activeAt : Math.min(active[view].index, Math.max(0, entries.length - 1));
   const loading = !entries.length && (list.status === 'idle' || list.status === 'loading');
   const failed = !entries.length && list.status === 'failed';
   const hasMore = list.status === 'ready' && !!list.nextCursor;
   // A next page that failed waits for Load more, rather than being asked for again and again.
   const autoMore = hasMore && !list.moreFailed;
+  // Every row that was loaded has been read, and there are more to load: not caught up yet.
+  const moreUnread = view === 'unread' && !entries.length && hasMore && unreadCount > 0;
 
-  const rowButton = (index: number) =>
-    rootRef.current?.querySelector<HTMLElement>(`[data-row="${index}"] .gt-notif__main`) ?? null;
+  // Counts the pages that have landed: their rows are there at once, and do not fold in.
+  const [paging, setPaging] = useState({ view, loading: list.loadingMore, rows: list.items.length, landed: 0 });
+  if (paging.view !== view || paging.loading !== list.loadingMore || paging.rows !== list.items.length) {
+    const landed = paging.view === view && paging.loading && !list.loadingMore && list.items.length > paging.rows;
+    setPaging({ view, loading: list.loadingMore, rows: list.items.length, landed: paging.landed + (landed ? 1 : 0) });
+  }
+  const listKey = `${view} ${paging.landed}`;
+
+  const shape = `${loading ? 'loading' : failed ? 'failed' : 'shown'} ${cleared.times}`;
+  useLayoutEffect(() => onShape?.(shape), [onShape, shape]);
 
   // Opening the panel puts focus on the first row, or on the view switch when there is none.
   useEffect(() => {
-    const first = rootRef.current?.querySelector<HTMLElement>('[data-row="0"] .gt-notif__main');
+    const first = rowButton(rootRef.current, 0);
     if (first) first.focus();
     else rootRef.current?.querySelector<HTMLElement>('.gt-notifications__views [role="radio"][tabindex="0"]')?.focus();
   }, []);
@@ -124,7 +153,7 @@ export default function NotificationsPanel({
       return;
     }
     const index = after.index < entries.length ? after.index : entries.length - 1;
-    rootRef.current?.querySelector<HTMLElement>(`[data-row="${index}"] .gt-notif__main`)?.focus();
+    rowButton(rootRef.current, index)?.focus();
   }, [entries, view]);
 
   // The next page, as the end of the list scrolls into view, and again after each page while it shows:
@@ -151,7 +180,7 @@ export default function NotificationsPanel({
 
   const focusRow = (index: number) => {
     const target = Math.max(0, Math.min(entries.length - 1, index));
-    rowButton(target)?.focus();
+    rowButton(rootRef.current, target)?.focus();
     if (autoMore && target >= entries.length - NEAR_END) void onLoadMore(view);
   };
 
@@ -172,7 +201,8 @@ export default function NotificationsPanel({
     const row = (event.target as HTMLElement).closest('[data-row]');
     if (!row) return;
     const index = Number(row.getAttribute('data-row'));
-    setActive((current) => (current[view] === index ? current : { ...current, [view]: index }));
+    const key = entries[index]?.key ?? null;
+    setActive((current) => (current[view].key === key && current[view].index === index ? current : { ...current, [view]: { key, index } }));
   };
 
   const markRead = (entry: NotificationEntry) => {
@@ -186,85 +216,103 @@ export default function NotificationsPanel({
   // Mark all read leaves with its button: focus goes to the view switch first.
   const markAllRead = () => {
     rootRef.current?.querySelector<HTMLElement>('.gt-notifications__views [role="radio"][tabindex="0"]')?.focus();
+    if (view === 'unread') setCleared({ times: cleared.times + 1, scrolled: scrollRef.current?.scrollTop ?? 0 });
     void onMarkAllRead();
   };
+
+  const didNotLoad = (retry: () => void) => (
+    <div className="gt-notifications__state">
+      <EmptyState
+        variant="error"
+        titleAs="h3"
+        title="Notifications didn't load."
+        description="Check your connection, then try again."
+        onRetry={retry}
+      />
+    </div>
+  );
+
+  const empty = moreUnread ? (
+    list.moreFailed && !list.loadingMore ? didNotLoad(() => void onLoadMore(view)) : <Loading />
+  ) : view === 'unread' ? (
+    <div className="gt-notifications__state">
+      <EmptyState
+        variant="card"
+        titleAs="h3"
+        icon={<CheckCheck size={18} />}
+        title="You're all caught up"
+        description={`Read notifications stay in All for ${NOTIFICATION_WINDOW_DAYS} days.`}
+        action={<Button variant="outline" size="sm" onClick={() => switchView('all')}>Show all</Button>}
+      />
+    </div>
+  ) : (
+    <div className="gt-notifications__state">
+      <EmptyState
+        variant="card"
+        titleAs="h3"
+        icon={<Bell size={18} />}
+        title={`Nothing in the last ${NOTIFICATION_WINDOW_DAYS} days`}
+        description="Messages, join requests and class notices show up here."
+      />
+    </div>
+  );
 
   let body;
   if (loading) {
     body = <Loading />;
   } else if (failed) {
-    body = (
-      <div className="gt-notifications__state">
-        <EmptyState
-          variant="error"
-          titleAs="h3"
-          title="Notifications didn't load."
-          description="Check your connection, then try again."
-          onRetry={() => void onLoadView(view)}
-        />
-      </div>
-    );
-  } else if (!entries.length) {
-    body = view === 'unread' ? (
-      <div className="gt-notifications__state">
-        <EmptyState
-          variant="card"
-          titleAs="h3"
-          icon={<CheckCheck size={18} />}
-          title="You're all caught up"
-          description={`Read notifications stay in All for ${NOTIFICATION_WINDOW_DAYS} days.`}
-          action={<Button variant="outline" size="sm" onClick={() => switchView('all')}>Show all</Button>}
-        />
-      </div>
-    ) : (
-      <div className="gt-notifications__state">
-        <EmptyState
-          variant="card"
-          titleAs="h3"
-          icon={<Bell size={18} />}
-          title={`Nothing in the last ${NOTIFICATION_WINDOW_DAYS} days`}
-          description="Messages, join requests and class notices show up here."
-        />
-      </div>
-    );
+    body = didNotLoad(() => void onLoadView(view));
   } else {
     body = (
       <>
-        {sections.map((section) => {
-          const dayId = `${headingId}-${view}-${section.bucket}`;
-          return (
-            <div key={section.bucket} className="gt-notifications__section">
-              <h3 className="gt-notifications__day" id={dayId}>{section.label}</h3>
-              <ul className="gt-notifications__list" aria-labelledby={dayId}>
-                {section.rows.map(({ entry, index }) => (
-                  <NotificationItem
-                    key={entry.key}
-                    entry={entry}
-                    index={index}
-                    active={index === activeIndex}
-                    now={now}
-                    timeZone={timeZone}
-                    onOpen={onOpen}
-                    onMarkRead={markRead}
-                    onKeyDown={onRowKeyDown}
-                  />
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-        {list.loadingMore && (
+        <FoldList
+          as="div"
+          items={sections}
+          itemKey={(section) => section.bucket}
+          resetKey={listKey}
+          itemClassName="gt-notifications__fold"
+          empty={empty}
+          renderItem={(section) => {
+            const dayId = `${headingId}-${view}-${section.bucket}`;
+            return (
+              <div className="gt-notifications__section">
+                <h3 className="gt-notifications__day" id={dayId}>{section.label}</h3>
+                <FoldList
+                  className="gt-notifications__list"
+                  aria-labelledby={dayId}
+                  items={section.rows}
+                  itemKey={({ entry }) => entry.key}
+                  resetKey={listKey}
+                  itemClassName="gt-notifications__fold"
+                  renderItem={({ entry, index }) => (
+                    <NotificationItem
+                      entry={entry}
+                      index={index}
+                      active={index === activeIndex}
+                      now={now}
+                      timeZone={timeZone}
+                      onOpen={onOpen}
+                      onMarkRead={markRead}
+                      onKeyDown={onRowKeyDown}
+                    />
+                  )}
+                />
+              </div>
+            );
+          }}
+        />
+        {list.loadingMore && !moreUnread && (
           <div className="gt-notifications__more" aria-busy="true">
             <span className="gt-visually-hidden" role="status">Loading more notifications</span>
             <Skeleton width="72%" height={13} />
           </div>
         )}
-        {list.moreFailed && !list.loadingMore && (
+        {list.moreFailed && !list.loadingMore && !moreUnread && (
           <div className="gt-notifications__more">
             <Button variant="ghost" size="sm" onClick={() => void onLoadMore(view)}>Load more</Button>
           </div>
         )}
-        {autoMore && <div ref={sentinelRef} className="gt-notifications__sentinel" aria-hidden="true" />}
+        {autoMore && (entries.length > 0 || moreUnread) && <div ref={sentinelRef} className="gt-notifications__sentinel" aria-hidden="true" />}
       </>
     );
   }
@@ -300,7 +348,9 @@ export default function NotificationsPanel({
           scrollTops.current[view] = event.currentTarget.scrollTop;
         }}
       >
-        {body}
+        <div className="gt-notifications__body" style={{ '--gt-notifications-scrolled': `${cleared.scrolled}px` } as CSSProperties}>
+          <Layers key={view} as="div" name={String(cleared.times)}>{body}</Layers>
+        </div>
       </div>
       <div className="gt-notifications__foot">
         <Button variant="ghost" size="sm" iconLeft={<Settings size={16} />} onClick={onSettings}>

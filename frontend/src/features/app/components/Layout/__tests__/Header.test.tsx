@@ -190,6 +190,11 @@ describe('Header', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Profile');
   });
 
+  it.each(['/app/help-center', '/app/help-center/submit-tsr'])('titles the Help Center at %s', (path) => {
+    renderAt(path);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Help Center');
+  });
+
   it('names the Analytics page, which belongs to no class', () => {
     renderAt('/app/analytics');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Analytics');
@@ -461,5 +466,34 @@ describe('Header height', () => {
     unmount();
     expect(disconnect).toHaveBeenCalled();
     expect(view.style.getPropertyValue('--gt-app-header-h')).toBe('');
+  });
+});
+
+describe('Header — copying the access code', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the check for two seconds after the last press', () => {
+    const writeText = vi.fn();
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    state.role = 'instructor';
+    state.ctx.selectedClass = taught;
+    renderAt('/app/dashboard');
+    const copy = screen.getByRole('button', { name: 'Copy access code' });
+    const checked = () => copy.querySelector('.gt-drawn-check') !== null;
+    expect(checked()).toBe(false);
+
+    fireEvent.click(copy);
+    expect(writeText).toHaveBeenCalledWith('ALPHA-CODE');
+    const check = copy.querySelector('.gt-drawn-check');
+    act(() => vi.advanceTimersByTime(1500));
+    fireEvent.click(copy);
+    act(() => vi.advanceTimersByTime(1500));
+    expect(copy.querySelector('.gt-drawn-check')).toBe(check); // the same one: it does not draw again
+    act(() => vi.advanceTimersByTime(500));
+    expect(checked()).toBe(false);
   });
 });

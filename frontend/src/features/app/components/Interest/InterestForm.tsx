@@ -11,11 +11,12 @@ import type {
   ProjectChoice,
   ProjectSlots,
 } from './interestTypes';
-import { clearDraft, loadDraft, saveDraft } from './draftStorage';
+import { clearDraft, dropUnownedDraft, loadDraft, saveDraft } from './draftStorage';
 import ProjectInterestsSection from './sections/ProjectInterestsSection';
 import PreviousProjectSection from './sections/PreviousProjectSection';
 import TeamPreferencesSection from './sections/TeamPreferencesSection';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { Alert } from '@/components/Alert/Alert';
 import NotesSection from './sections/NotesSection';
 import SubmittedConfirmation from './SubmittedConfirmation';
 import './InterestForm.scss';
@@ -45,8 +46,10 @@ interface InterestFormProps {
 function fromSubmission(sub: ApiStaffingSubmission): InterestFormState {
   const ranked = (sub.ranked_projects ?? []).slice(0, 5);
   const slots: ProjectSlots = [...EMPTY_SLOTS] as ProjectSlots;
-  ranked.forEach((row, idx) => {
-    slots[idx] = {
+  ranked.forEach((row) => {
+    // By rank, not by position: a deleted project leaves a gap that the next one must not fill.
+    const own = 5 - row.interest_value;
+    slots[slots[own] === null ? own : slots.indexOf(null)] = {
       projectId:   row.project_id,
       projectName: row.project_name ?? 'Project',
       reasoning:   row.interest_reason ?? '',
@@ -86,9 +89,11 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
   const userId = user?.id;
 
   const [form, setForm] = useState<InterestFormState>(
-    () => loadDraft(assignment.id) ?? defaultForm(),
+    () => loadDraft(userId, assignment.id) ?? defaultForm(),
   );
   const [submitted, setSubmitted]       = useState(false);
+  /** Sent on this visit. */
+  const [justSent, setJustSent]         = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError]   = useState<string | null>(null);
 
@@ -119,7 +124,9 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
         const [projRes, studRes, subRes] = await Promise.all([
           api.getClassProjects(classId),
           api.getClassStudents(classId),
-          api.getMyInterestSubmission(classId).catch(() => null),
+          // A student who has sent nothing gets an empty submission, so a failure is a real one:
+          // an empty form shown over it would replace their answers.
+          api.getMyInterestSubmission(classId),
         ]);
         if (cancelled) return;
 
@@ -140,7 +147,7 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
           }));
         setStudents(classmates);
 
-        const sub = subRes?.submission;
+        const sub = subRes.submission;
         // Prefer a real prior submission over the local draft.
         if (sub && sub.submitted_at) {
           setForm(fromSubmission(sub));
@@ -148,11 +155,14 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
         } else if (sub && (sub.ranked_projects?.length || sub.notes)) {
           setForm(fromSubmission(sub));
         }
+        // The API refuses the whole form over a project the class no longer has: that slot opens empty.
+        const isOffered = (id: string) => projRes.projects.some((p) => p.id === id);
         // Someone picked earlier may have left the class or become a TA since, and the API
         // would refuse the whole form over them.
         const isClassmate = (s: MockStudent) => classmates.some((c) => c.id === s.id);
         setForm((prev) => ({
           ...prev,
+          projectSlots: prev.projectSlots.map((slot) => (slot && isOffered(slot.projectId) ? slot : null)) as ProjectSlots,
           workWith:     prev.workWith.filter(isClassmate),
           dontWorkWith: prev.dontWorkWith.filter(isClassmate),
         }));
@@ -175,8 +185,12 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
 
   // Auto-save draft on every change so refreshes don't lose work.
   useEffect(() => {
-    saveDraft(assignment.id, form);
-  }, [form, assignment.id]);
+    saveDraft(userId, assignment.id, form);
+  }, [form, userId, assignment.id]);
+
+  useEffect(() => {
+    dropUnownedDraft(assignment.id);
+  }, [assignment.id]);
 
   // ── Project slot handlers ───────────────────────────────────────
   const handleSlotSelect = useCallback((index: number, choice: ProjectChoice) => {
@@ -264,7 +278,8 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
 
     try {
       await api.submitInterestForm(classId, payload);
-      clearDraft(assignment.id);
+      clearDraft(userId, assignment.id);
+      setJustSent(true);
       setSubmitted(true);
     } catch (err) {
       setSubmitError(
@@ -312,6 +327,7 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
     return (
       <SubmittedConfirmation
         assignmentName={assignment.name}
+        justSent={justSent}
         onEdit={() => { setSubmitted(false); }}
         onBackToAssignments={() => navigate('/app/assignments')}
       />
@@ -355,7 +371,7 @@ const InterestForm: React.FC<InterestFormProps> = ({ assignment }) => {
         />
 
         <footer className="if-footer">
-          {submitError && <p className="interest-form__error">{submitError}</p>}
+          <Alert open={submitError !== null} tone="error" className="if-footer__error">{submitError}</Alert>
           <div className="if-footer__actions">
             <button
               type="button"

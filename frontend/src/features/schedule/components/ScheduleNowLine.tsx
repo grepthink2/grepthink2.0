@@ -7,13 +7,13 @@ export interface ScheduleNowLineProps {
   zone: string;
 }
 
-/** "Now · 3:12 PM" on a line between the rows that have ended and the first that has not. Lives in the day's <ol>. */
+/** "Now · 3:12 PM" on a line between the rows that have ended and the first that has not. A row of the day's list. */
 export function ScheduleNowLine({ now, zone }: ScheduleNowLineProps) {
   const time = fmtTime(now, zone);
   return (
-    <li className="gt-sched__now" aria-label={`Now, ${time}`}>
+    <div className="gt-sched__now" data-reorder-id="now">
       <span className="gt-sched__now-label">Now · {time}</span>
       <span className="gt-sched__now-line" aria-hidden="true" />
-    </li>
+    </div>
   );
 }

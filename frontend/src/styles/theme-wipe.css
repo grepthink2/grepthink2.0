@@ -1,0 +1,20 @@
+/* The theme's wipe, for a theme picked in Settings (lib/theme.ts): the new picture of the page is uncovered from the
+   top of the window to the bottom, over the old one, which stays still. The class is on <html> only while it runs. */
+.gt-theme-wipe::view-transition-group(root) { animation: none; }
+.gt-theme-wipe::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+.gt-theme-wipe::view-transition-new(root) {
+  animation: gt-theme-wipe var(--gt-dur-slow) var(--gt-ease-glide) both;
+  mix-blend-mode: normal;
+}
+@keyframes gt-theme-wipe {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0); }
+}
+
+/* The controls change colour with the page, not after it. */
+.gt-theme-wipe, .gt-theme-wipe *, .gt-theme-wipe *::before, .gt-theme-wipe *::after { transition: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* The new picture fades in over the old one. */
+  .gt-theme-wipe::view-transition-new(root) { animation: gt-fade-in var(--gt-dur-fast) linear both; }
+}

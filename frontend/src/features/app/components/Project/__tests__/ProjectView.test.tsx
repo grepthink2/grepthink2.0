@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiProject, ApiProjectMeeting, ApiProjectMember } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { clearInstitutionsCache } from '@/lib/institutions';
+import { stubMotion } from '@/test/motion';
 import type { ProjectMember } from '../projectMembers';
 
 const deleteProject = vi.hoisted(() => vi.fn());
@@ -14,9 +15,10 @@ const getScrumSummary = vi.hoisted(() => vi.fn(() => new Promise(() => {})));
 const getProjectMeetings = vi.hoisted(() => vi.fn((): Promise<unknown> => new Promise(() => {})));
 const createProjectMeeting = vi.hoisted(() => vi.fn());
 // The schools list never arrives either, so times stay on the default campus zone.
+const cancelJoinRequest = vi.hoisted(() => vi.fn());
 const getInstitutions = vi.hoisted(() => vi.fn(() => new Promise(() => {})));
 vi.mock('@/lib/api', () => ({
-  api: { deleteProject, getScrumSummary, getProjectMeetings, createProjectMeeting, getInstitutions },
+  api: { deleteProject, getScrumSummary, getProjectMeetings, createProjectMeeting, getInstitutions, cancelJoinRequest },
 }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'creator' } }) }));
 // The viewer's classes: none, unless a test needs the project's class to name its school.
@@ -26,6 +28,9 @@ vi.mock('@/lib/classContext', () => ({
   useClassRole: () => 'student',
 }));
 vi.mock('@features/messages/components/MessageButton', () => ({ MessageButton: () => null }));
+vi.mock('@features/forms/components/review/ReviewGuideCard', () => ({
+  default: ({ classId }: { classId: string }) => <div data-testid="guide-card">{classId}</div>,
+}));
 // The chat card is a lazy chunk with its own requests: a stand-in says whether the page asks for it.
 vi.mock('@features/chat/ChatCard', () => ({
   default: ({ projectId }: { projectId: string }) => <div data-testid="chat-card">{projectId}</div>,
@@ -267,6 +272,46 @@ describe('ProjectView', () => {
     expect(screen.getByRole('button', { name: 'Requested' })).toBeInTheDocument();
   });
 
+  it('keeps one button, and its focus, from the request to its unsending and back', async () => {
+    const user = userEvent.setup();
+    let answer = () => {};
+    cancelJoinRequest.mockReturnValue(new Promise<void>((resolve) => (answer = resolve)));
+    const onRequestCancelled = vi.fn();
+    const page = (pendingRequestId: string | null) => (
+      <MemoryRouter>
+        <ProjectView
+          projectId="p1" projectTitle="Alpha" descriptionMarkdown="" skills={[]} selectedRoles={[]} classId="c1"
+          project={project} pendingRequestId={pendingRequestId} onRequestCancelled={onRequestCancelled}
+        />
+      </MemoryRouter>
+    );
+    const { rerender } = render(page(null));
+    const button = screen.getByRole('button', { name: 'Request to Join' });
+    act(() => button.focus());
+    // Every label holds the width, whichever is on show.
+    const held = () => Array.from(button.querySelectorAll('.gt-swap__layer--reserve'), (label) => label.textContent);
+    const labels = held();
+    expect(labels).toEqual(['Request to Join', 'Requested', 'Unsend', 'Cancelling…']);
+
+    rerender(page('r1'));
+    expect(button).toHaveAccessibleName('Requested');
+    expect(button).toHaveFocus();
+    expect(held()).toEqual(labels);
+
+    await user.click(button);
+    expect(button).toHaveAccessibleName('Cancelling…');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveFocus();
+    await user.click(button);
+    expect(cancelJoinRequest).toHaveBeenCalledTimes(1);
+
+    await act(async () => answer());
+    expect(onRequestCancelled).toHaveBeenCalledTimes(1);
+    rerender(page(null));
+    expect(button).toHaveAccessibleName('Request to Join');
+    expect(button).toHaveFocus();
+  });
+
   it('hides the Looking for row without skills', () => {
     const { unmount } = renderView();
     expect(screen.queryByText('Looking for:')).not.toBeInTheDocument();
@@ -355,6 +400,19 @@ describe('ProjectView — the team meetings card', () => {
     expect(card()).toBeInTheDocument();
     await waitForElementToBeRemoved(card);
     expect(getProjectMeetings).toHaveBeenCalledWith('p1');
+  });
+
+  it('folds the card away, out of reach, once there turn out to be none', async () => {
+    const motion = stubMotion();
+    try {
+      getProjectMeetings.mockResolvedValueOnce({ meetings: [], can_manage: false });
+      renderView({ userRoleOnProject: 'member' });
+      await waitFor(() => expect(document.querySelector('.project-view__aside [inert]')).toHaveTextContent('Team meetings'));
+      await motion.finish();
+      expect(card()).toBeNull();
+    } finally {
+      motion.restore();
+    }
   });
 
   it('shows every member the team’s meetings, without Manage', async () => {
@@ -520,5 +578,22 @@ describe('ProjectView — the chat card', () => {
 
     await act(async () => {});
     expect(screen.queryByTestId('chat-card')).not.toBeInTheDocument();
+  });
+});
+
+describe('ProjectView — the way to "How you’ll be reviewed"', () => {
+  const me = { user_id: 'creator', project_role: 'member', joined_at: '2026-10-01' } as ApiProjectMember;
+
+  it('is there for a member of the team, with the class of the team', async () => {
+    renderView({ projectMembers: [teammate, me], userRoleOnProject: 'member' });
+    const card = await screen.findByTestId('guide-card');
+    expect(card).toHaveTextContent('c1');
+    expect(card.closest('.project-view__aside')).not.toBeNull();
+  });
+
+  it('the card is not shown to someone who is not on the team', async () => {
+    renderView({ projectMembers: [teammate], userRoleOnProject: null });
+    await act(async () => {});
+    expect(screen.queryByTestId('guide-card')).not.toBeInTheDocument();
   });
 });

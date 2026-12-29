@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Button } from '@components/Button/Button';
+import { SwapLabel } from '@components/SwapLabel/SwapLabel';
 import './ConnectorSetup.scss';
+
+const LABELS = ['Copy', 'Copied'];
 
 /**
  * The MCP connector's address (backend `app/mcp`) with a Copy button, and where Claude and ChatGPT
@@ -23,7 +26,7 @@ export default function ConnectorSetup({ url }: { url: string }) {
       <div className="connector-setup__url">
         <code>{url}</code>
         <Button size="sm" variant="outline" onClick={copy}>
-          {copied ? 'Copied' : 'Copy'}
+          <SwapLabel name={copied ? 'copied' : 'copy'} widest={LABELS}>{copied ? 'Copied' : 'Copy'}</SwapLabel>
         </Button>
       </div>
       <ul className="connector-setup__steps">

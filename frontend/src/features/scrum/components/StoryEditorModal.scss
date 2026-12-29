@@ -1,49 +1,8 @@
 @use '@styles/index.scss' as *;
 
-.story-editor-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--gt-z-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: var(--gt-scrim);
-}
-
+// The New story form, in the kit's Modal.
 .story-editor {
-  position: relative;
-  width: 100%;
-  max-width: 560px;
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 22px 24px;
-  background: var(--gt-surface-raised);
-  border-radius: var(--gt-radius-md);
-  box-shadow: var(--gt-shadow-modal);
-  font-family: $primary-font;
-
-  &__close {
-    position: absolute;
-    top: 14px;
-    right: 14px;
-    display: inline-flex;
-    padding: 4px;
-    border: none;
-    border-radius: var(--gt-radius-sm);
-    background: transparent;
-    color: var(--gt-text-tertiary);
-    cursor: pointer;
-    @include gt-transition(background-color, color);
-
-    &:hover { background: var(--gt-fill-quiet); color: var(--gt-text-primary); }
-    &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
-  }
-
-  &__title { margin: 0; font-size: 17px; font-weight: 600; color: var(--gt-text-primary); }
+  &__form { display: flex; flex-direction: column; gap: 14px; }
 
   &__field {
     display: flex;
@@ -89,52 +48,4 @@
 
   textarea { resize: vertical; line-height: var(--gt-leading-normal); }
   select { cursor: pointer; }
-
-  &__foot {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    padding-top: 14px;
-    border-top: 1px solid var(--gt-border);
-  }
-
-  &__cancel,
-  &__submit {
-    padding: 8px 16px;
-    border-radius: var(--gt-radius-sm);
-    font-family: $primary-font;
-    font-size: 12.5px;
-    font-weight: var(--gt-weight-medium);
-    cursor: pointer;
-    @include gt-transition(background-color, border-color, color, opacity);
-
-    &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
-  }
-
-  &__cancel {
-    border: 1px solid var(--gt-border);
-    background: var(--gt-surface-raised);
-    color: var(--gt-text-secondary);
-
-    &:hover { border-color: var(--gt-border-strong); color: var(--gt-text-primary); }
-  }
-
-  &__submit {
-    // Busy, it shows a spinner before "Creating…": the min-width fits that, its longest
-    // state, so the footer never shifts between idle and busy.
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-width: 124px;
-    border: none;
-    background: var(--gt-primary);
-    color: var(--gt-on-primary);
-
-    &:hover:not(:disabled) { background: var(--gt-primary-hover); }
-    &:disabled { opacity: 0.45; cursor: not-allowed; }
-    &[aria-busy='true'] { cursor: progress; }
-  }
-
-  &__spinner { @include gt-spinner; }
 }

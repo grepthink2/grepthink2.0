@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { Loader2 } from 'lucide-react';
+import { FoldList } from '@components/Fold/Fold';
+import { useStagger } from '@components/hooks/useStagger';
 import MarkdownText from '@components/Markdown/MarkdownText';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { api } from '@/lib/api';
@@ -37,6 +39,9 @@ export default function CommentThread({ parent, members, onError, onPosted }: Pr
   const [comments, setComments] = useState<ApiScrumComment[] | null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  // The thread arrives once, when it is first read; a comment posted later folds in by itself.
+  const listRef = useRef<HTMLDivElement>(null);
+  useStagger(listRef, comments !== null, { items: '.gt-comments__item' });
 
   // Callers key this component by the parent's id, so each task or story starts with an
   // empty thread and no leftover draft; nothing needs resetting here.
@@ -68,23 +73,30 @@ export default function CommentThread({ parent, members, onError, onPosted }: Pr
 
   return (
     <div className="gt-comments">
-      {comments === null && <p className="story-modal__empty">Loading comments…</p>}
-      {comments?.length === 0 && <p className="story-modal__empty">No comments yet.</p>}
-
-      {comments?.map((c) => (
-        <div key={c.id} className="gt-comments__item">
-          <Avatar name={avatarName(c.author_name)} src={members[c.author_id]?.image_url ?? undefined} size="sm" decorative />
-          <div className="gt-comments__body">
-            <div className="gt-comments__meta">
-              <span className="gt-comments__author">{c.author_name}</span>
-              <span className="gt-comments__time">
-                {formatDistanceToNowStrict(new Date(c.created_at))} ago
-              </span>
-            </div>
-            <MarkdownText>{c.body_md}</MarkdownText>
-          </div>
-        </div>
-      ))}
+      <div className="gt-comments__list" ref={listRef}>
+        {comments === null ? <p className="story-modal__empty">Loading comments…</p> : (
+          <FoldList
+            as="div"
+            items={comments}
+            itemKey={(c) => c.id}
+            empty={<p className="story-modal__empty">No comments yet.</p>}
+            renderItem={(c) => (
+              <div className="gt-comments__item">
+                <Avatar name={avatarName(c.author_name)} src={members[c.author_id]?.image_url ?? undefined} size="sm" decorative />
+                <div className="gt-comments__body">
+                  <div className="gt-comments__meta">
+                    <span className="gt-comments__author">{c.author_name}</span>
+                    <span className="gt-comments__time">
+                      {formatDistanceToNowStrict(new Date(c.created_at))} ago
+                    </span>
+                  </div>
+                  <MarkdownText>{c.body_md}</MarkdownText>
+                </div>
+              </div>
+            )}
+          />
+        )}
+      </div>
 
       <div className="gt-comments__composer">
         <textarea

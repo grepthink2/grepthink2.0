@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
+import { useState, type CSSProperties, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
 import { FieldShell } from '@/components/FieldShell/FieldShell';
 // The design writes Input and Textarea as one block, which Input's stylesheet holds.
 import '@/components/Input/Input.scss';
@@ -11,6 +11,11 @@ export interface TextareaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaE
   value?: string;
   /** @default 4 */
   rows?: number;
+  /**
+   * The box is as tall as its text, from `rows` up, and has no resize handle. A browser without
+   * `field-sizing` keeps the box at `rows`, and it scrolls. @default false
+   */
+  autoGrow?: boolean;
   helperText?: ReactNode;
   /** Replaces the help line; sets `aria-invalid` and the error border. */
   error?: ReactNode;
@@ -37,7 +42,7 @@ export interface TextareaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaE
  */
 export function Textarea({
   id, label, hideLabel = false, value, defaultValue, onChange, rows = 4, helperText, error, disabled = false,
-  optional = false, maxLength, showCount = true, className = '', 'aria-describedby': describedByProp, ref, ...rest
+  optional = false, maxLength, showCount = true, autoGrow = false, className = '', style, 'aria-describedby': describedByProp, ref, ...rest
 }: TextareaProps) {
   const [typed, setTyped] = useState(() => String(defaultValue ?? '').length);
   const count = value !== undefined ? value.length : typed;
@@ -60,7 +65,9 @@ export function Textarea({
           {...rest}
           ref={ref}
           id={inputId}
-          className="gt-textarea"
+          className={autoGrow ? 'gt-textarea gt-textarea--auto-grow' : 'gt-textarea'}
+          // Sized by its text, a textarea ignores its `rows`: the stylesheet reads them here.
+          style={autoGrow ? { '--gt-textarea-rows': rows, ...style } as CSSProperties : style}
           value={value}
           defaultValue={defaultValue}
           onChange={(e) => {

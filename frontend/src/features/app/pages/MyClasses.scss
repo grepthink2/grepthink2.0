@@ -7,15 +7,11 @@
 
 // Match Browse Projects / ProjectGrid card system (ProjectGrid.scss)
 $my-classes-banner-min-height: 120px;
-$my-classes-app-header-height: 64px;
 
 .my-classes {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  height: calc(100vh - #{$my-classes-app-header-height});
-  max-height: calc(100vh - #{$my-classes-app-header-height});
-  overflow: hidden;
   padding: 0 $spacing-md $spacing-md;
   max-width: 1200px;
   margin: 0;
@@ -24,20 +20,20 @@ $my-classes-app-header-height: 64px;
   -moz-osx-font-smoothing: grayscale;
 }
 
-.my-classes-success {
-  flex-shrink: 0;
-  padding: $spacing-sm $spacing-md;
-  background-color: var(--gt-success-soft);
-  border: 1px solid color-mix(in srgb, var(--gt-success) 30%, transparent);
-  border-radius: $border-radius-sm;
-  color: var(--gt-success-text);
-  font-size: $font-size-base;
-  font-weight: $font-weight-medium;
-  margin: 0 $spacing-lg $spacing-md;
+// The toolbar stays under the app's header while the classes scroll beneath it.
+.my-classes-top {
+  position: sticky;
+  top: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px));
+  z-index: 2;
+  background-color: var(--gt-surface);
+}
+
+// What takes the focus going back up the list stops below it.
+.my-classes-list :is(button, [role='button']) {
+  scroll-margin-top: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px) + 88px);
 }
 
 .my-classes-toolbar {
-  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -89,13 +85,6 @@ $my-classes-app-header-height: 64px;
     color: var(--gt-primary-hover);
     border-color: var(--gt-primary-hover);
   }
-}
-
-.my-classes-list-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 .my-classes-list {
@@ -175,6 +164,11 @@ $my-classes-app-header-height: 64px;
     }
   }
 
+  // Its class was left or hidden. The other cards glide once it has gone.
+  &--leaving {
+    @include gt-fade-leave;
+  }
+
   &--instructor {
     text-align: left;
 
@@ -226,16 +220,15 @@ $my-classes-app-header-height: 64px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  transition: background-color $transition-fast, transform $transition-fast;
+  transition: background-color $transition-fast;
+
+  .gt-swap__layer {
+    gap: 4px;
+  }
 
   &:hover {
     background-color: var(--gt-primary-hover);
   }
-
-  &:active {
-    transform: scale(0.98);
-  }
-
 
   &--copied {
     background-color: var(--gt-primary-hover);
@@ -251,102 +244,51 @@ $my-classes-app-header-height: 64px;
   opacity: 0.92;
 }
 
-.my-classes-card-hero-edit {
+// The button in the banner's top right corner: a round one that stands out on a picture.
+.my-classes-card-hero-action {
   position: absolute;
   top: $spacing-sm;
   right: $spacing-sm;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  background-color: color-mix(in srgb, var(--gt-surface) 92%, transparent);
-  color: var(--gt-text-primary);
-  box-shadow: var(--gt-shadow-edge), 0 1px 3px rgba(0, 0, 0, 0.12);
-  opacity: 0;
-  transition: opacity $transition-fast, background-color $transition-fast, color $transition-fast;
 
-  &:hover {
-    background-color: var(--gt-surface);
-    color: var(--gt-primary-text);
+  .gt-icon-button {
+    border-radius: 50%;
+    background-color: color-mix(in srgb, var(--gt-surface) 92%, transparent);
+    color: var(--gt-text-primary);
+    box-shadow: var(--gt-shadow-edge), 0 1px 3px rgba(0, 0, 0, 0.12);
+
+    &:hover {
+      background-color: var(--gt-surface);
+    }
+
+    &:focus-visible {
+      box-shadow: var(--gt-focus-ring), 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
   }
 
-  &:focus-visible {
-    opacity: 1;
-    outline: none;
-    box-shadow: var(--gt-focus-ring), 0 1px 3px rgba(0, 0, 0, 0.12);
+  // An instructor's shows while the card is hovered or has the focus; Leave is always there.
+  &--edit {
+    opacity: 0;
+    transition: opacity $transition-fast;
+
+    .gt-icon-button:hover {
+      color: var(--gt-primary-text);
+    }
   }
 
-  &:active {
-    transform: scale(0.96);
+  &--leave .gt-icon-button:hover {
+    color: var(--gt-error-text);
   }
 }
 
-.my-classes-card--instructor:hover .my-classes-card-hero-edit,
-.my-classes-card--instructor:focus-within .my-classes-card-hero-edit {
+.my-classes-card--instructor:hover .my-classes-card-hero-action--edit,
+.my-classes-card--instructor:focus-within .my-classes-card-hero-action--edit {
   opacity: 1;
 }
 
-// Student leave button — top-right of the card, always visible (not hover-gated).
-.my-classes-card-hero-leave {
-  position: absolute;
-  top: $spacing-sm;
-  right: $spacing-sm;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  background-color: color-mix(in srgb, var(--gt-surface) 92%, transparent);
-  color: var(--gt-text-primary);
-  box-shadow: var(--gt-shadow-edge), 0 1px 3px rgba(0, 0, 0, 0.12);
-  transition: background-color $transition-fast, color $transition-fast, transform $transition-fast;
-
-  &:hover {
-    background-color: var(--gt-surface);
-    color: var(--gt-error-text);
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: var(--gt-focus-ring), 0 1px 3px rgba(0, 0, 0, 0.12);
-  }
-
-  &:active {
-    transform: scale(0.96);
-  }
-
-  // CSS tooltip shown on hover — positioned below the button.
-  &::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    white-space: nowrap;
-    background-color: var(--gt-text-primary);
-    color: var(--gt-text-inverse);
-    font-size: 0.72rem;
-    font-weight: $font-weight-medium;
-    padding: 4px 8px;
-    border-radius: 4px;
-    pointer-events: none;
-    opacity: 0;
-    transform: translateY(-4px);
-    transition: opacity $transition-fast, transform $transition-fast;
-  }
-
-  &:hover::after,
-  &:focus-visible::after {
+// A touch screen has no hover to show it on.
+@media (hover: none) {
+  .my-classes-card-hero-action--edit {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -496,4 +438,52 @@ $my-classes-app-header-height: 64px;
   color: var(--gt-text-secondary);
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+// Phones: the filter is a menu, so it and the buttons share one row, and the page has one narrow gutter.
+@media (max-width: 767px) {
+  .my-classes {
+    padding: 0 0 $spacing-md;
+  }
+
+  .my-classes-toolbar {
+    gap: $spacing-sm;
+    padding: $spacing-sm $spacing-md;
+
+    .add-assignment-btn {
+      min-height: 44px;
+      padding: 0 12px;
+      font-size: 13px;
+
+      svg {
+        display: none;
+      }
+    }
+  }
+
+  .my-classes-list {
+    gap: $spacing-md;
+    padding: $spacing-sm $spacing-md $spacing-lg;
+  }
+
+  .my-classes-school {
+    padding-top: $spacing-md;
+  }
+
+  .my-classes-school__heading {
+    padding: 0 $spacing-md;
+  }
+}
+
+// "Completed" with its icon and both buttons need 394px in one row.
+@media (max-width: 399px) {
+  .my-classes-toolbar {
+    .gt-dropdown__icon {
+      display: none;
+    }
+
+    .add-assignment-btn {
+      padding: 0 8px;
+    }
+  }
 }

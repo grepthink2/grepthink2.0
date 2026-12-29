@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabaseClient';
 import { api } from '@/lib/api';
 import './ForgotPassword.scss';
+import { FormError, type FormFailure } from '@features/auth/components/FormError';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
 
 const ForgotPassword: React.FC = () => {
@@ -20,7 +21,7 @@ const ForgotPassword: React.FC = () => {
     email: ''
   });
   const [isLoading, setIsLoading] = React.useState(false);
-  const [error, setError] = React.useState<string>('');
+  const [error, setError] = React.useState<FormFailure | null>(null);
   const [success, setSuccess] = React.useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -30,18 +31,18 @@ const ForgotPassword: React.FC = () => {
       [name]: value
     }));
     // Clear any previous error when user starts typing
-    setError('');
+    setError(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    setError('');
+    setError(null);
 
     try {
       const { exists } = await api.checkUserExists(formData.email);
       if (!exists) {
-        setError('No account found with that email address.');
+        setError({ message: 'No account found with that email address.' });
         return;
       }
 
@@ -60,7 +61,7 @@ const ForgotPassword: React.FC = () => {
       navigate('/verify-reset-password', { state: { email: formData.email } });
     } catch (err: unknown) {
       console.error('Password reset error:', err);
-      setError(err instanceof Error ? err.message : 'Failed to send password reset email. Please try again.');
+      setError({ message: err instanceof Error ? err.message : 'Failed to send password reset email. Please try again.' });
     } finally {
       setIsLoading(false);
     }
@@ -83,10 +84,8 @@ const ForgotPassword: React.FC = () => {
           ) : (
             <>
               {/* Password Reset Form */}
+              <FormError failure={error} />
               <form onSubmit={handleSubmit} className="forgotPasswordForm">
-                {/* Error Message */}
-                {error && <div className="error">{error}</div>}
-
                 <div className="formGroup">
                   <label htmlFor="email">Email</label>
                   <input

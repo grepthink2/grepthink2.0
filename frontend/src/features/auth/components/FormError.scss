@@ -1,0 +1,14 @@
+.auth-form-error {
+  padding-bottom: var(--gt-space-md);
+
+  &__text {
+    margin: 0;
+    padding: 10px;
+    border-radius: 8px;
+    background-color: var(--gt-error-soft);
+    color: var(--gt-error-text);
+    font-family: var(--gt-font-sans);
+    font-size: var(--gt-text-body);
+    text-align: center;
+  }
+}

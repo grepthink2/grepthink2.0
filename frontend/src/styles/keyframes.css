@@ -8,15 +8,34 @@
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* Message/list-item entrance: 4px rise + fade. */
-@keyframes gt-rise-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: translateY(0); }
+/* A plain fade, in and out (the gt-fade and gt-fade-leave mixins). */
+@keyframes gt-fade-in { from { opacity: 0; } }
+@keyframes gt-fade-out { to { opacity: 0; } }
+
+/* A card settling into its place and going back (the gt-settle and gt-settle-leave mixins, which set
+   --gt-from-x and --gt-from-y: -1, 0 or 1). */
+@keyframes gt-settle-in {
+  from {
+    opacity: 0;
+    translate: calc(var(--gt-from-x) * var(--gt-travel) * var(--gt-motion)) calc(var(--gt-from-y) * var(--gt-travel) * var(--gt-motion));
+  }
+}
+@keyframes gt-settle-out {
+  to {
+    opacity: 0;
+    translate: calc(var(--gt-from-x) * var(--gt-travel-sm) * var(--gt-motion)) calc(var(--gt-from-y) * var(--gt-travel-sm) * var(--gt-motion));
+  }
 }
 
-/* A plain fade: the reduced-motion entrance of the date picker's calendar and the scrum mention
-   box, which would otherwise slide. */
-@keyframes gt-fade-in { from { opacity: 0; } }
+/* The scrum board's mention box: a 6px slide from the line it hangs on. */
+@keyframes gt-pop-down {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes gt-pop-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
 
 /* The busy spinner's turn (the gt-spinner mixin). */
 @keyframes gt-spin {

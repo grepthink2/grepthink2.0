@@ -132,8 +132,7 @@
   &::placeholder { color: var(--gt-text-tertiary); }
 
   &:focus {
-    border-color: var(--gt-primary);
-    box-shadow: 0 0 0 3px var(--gt-primary-soft);
+    @include gt-field-focus;
   }
 
   &--with-icon { padding-left: 36px; }
@@ -171,8 +170,7 @@
   &::placeholder { color: var(--gt-text-tertiary); }
 
   &:focus {
-    border-color: var(--gt-primary);
-    box-shadow: 0 0 0 3px var(--gt-primary-soft);
+    @include gt-field-focus;
   }
 
   &:disabled {
@@ -198,14 +196,7 @@
 
   &:hover:not(.if-slot__trigger--disabled, :focus-within) { border-color: var(--gt-border-strong); }
 
-  &--open {
-    border-color: var(--gt-border);
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    box-shadow: none;
-  }
-
-  &:focus-within { border-color: var(--gt-primary); }
+  &:focus-within { @include gt-field-focus; }
 
   &--disabled {
     background: var(--gt-canvas);
@@ -215,6 +206,7 @@
 
 .if-slot__search {
   flex: 1;
+  min-width: 0; // the chevron stays inside a narrow field
   border: none;
   background: transparent;
   font-family: $primary-font;
@@ -222,7 +214,7 @@
   color: var(--gt-text-primary);
   outline: none;
 
-  &:focus { box-shadow: none; } // focus opens the list, and the box around the field turns green
+  &:focus { box-shadow: none; } // focus opens the list, and the box around the field shows the focus
   &::placeholder { color: var(--gt-text-tertiary); }
   &:disabled { cursor: not-allowed; color: var(--gt-text-tertiary); }
 }
@@ -236,22 +228,16 @@
 }
 
 // ── Dropdown list ────────────────────────────────────────────────────────────
-.if-dropdown-wrap { position: relative; }
+// The kit's Popover, as wide as the field it hangs off.
+.if-picker,
+.if-slot__picker {
+  .gt-popover-anchor { display: block; }
+}
 
 .if-dropdown-list {
-  position: absolute;
-  top: 100%;
-  left: 0;
   right: 0;
-  background: var(--gt-surface-raised);
-  border: 1px solid var(--gt-border);
-  border-top: none;
-  border-bottom-left-radius: $border-radius-sm;
-  border-bottom-right-radius: $border-radius-sm;
   max-height: 220px;
   overflow-y: auto;
-  z-index: $z-index-dropdown;
-  box-shadow: var(--gt-shadow-pop);
 
   &__empty {
     padding: $spacing-md;
@@ -322,7 +308,7 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   position: relative;
   z-index: 1;
 
-  // Raise this slot above siblings while its dropdown is open so the
+  // Raise this slot above siblings while its dropdown is open, or leaving, so the
   // list floats on top of subsequent slots instead of being clipped.
   &:has(.if-dropdown-list) {
     z-index: $z-index-dropdown;
@@ -379,32 +365,21 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   overflow: visible;
   min-width: 0;
 
-  .if-slot--filled &,
-  &:has(.if-slot__search:focus) {
-    border-color: var(--gt-primary);
-  }
+  .if-slot--filled & { border-color: var(--gt-primary); }
+
+  // The card is the box of both its borderless fields, the project search and the reasoning.
+  &:has(.if-slot__search:focus, .if-slot__reasoning:focus) { @include gt-field-focus; }
 }
 
 .if-slot__picker {
-  position: relative;
-
   // Make the trigger borderless — the card handles the border
   .if-slot__trigger {
     border: none;
     border-radius: 0;
-    box-shadow: none;
     background: transparent;
+    &, &:focus-within { box-shadow: none; }
 
-    &--open { border: none; box-shadow: none; }
     &:hover { border: none; }
-  }
-
-  // Dropdown anchors to the card
-  .if-dropdown-list {
-    left: 0;
-    right: 0;
-    border-top: 1px solid var(--gt-border);
-    border-radius: 0 0 $border-radius-sm $border-radius-sm;
   }
 }
 
@@ -467,7 +442,7 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   background: transparent;
   box-shadow: none;
 
-  &:focus { box-shadow: none; }
+  &:focus { box-shadow: none; } // the card shows the focus
 
   &:disabled {
     background: transparent;
@@ -492,6 +467,9 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   border-radius: $border-radius-lg;
   font-size: $font-size-sm;
   font-weight: $font-weight-medium;
+
+  &--added { @include gt-fade; }
+  &--leaving { @include gt-fade-leave; }
 
   &__remove {
     display: flex;
@@ -555,9 +533,9 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   border-bottom-right-radius: $border-radius-md;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: $spacing-sm;
 }
+
+.if-footer__error { margin-bottom: $spacing-md; }
 
 .if-footer__actions {
   display: flex;
@@ -583,6 +561,8 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   text-align: center;
+
+  &--arrives { @include gt-fade; }
 }
 
 .interest-form__submitted-icon {
@@ -594,8 +574,6 @@ $rank-offset-top:   10px;       // aligns rank badge vertically with picker top-
   border-radius: 50%;
   background-color: var(--gt-primary-soft);
   color: var(--gt-primary-text);
-  font-size: 2rem;
-  font-weight: $font-weight-semibold;
 }
 
 .interest-form__submitted-title {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, Suspense } from 'react';
+import React, { useEffect, useRef, useState, Suspense, type RefObject } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import type { AppOutletContext } from '@/features/app/appOutletContext';
 import Sidebar from '@features/app/components/Layout/Sidebar';
@@ -7,11 +7,13 @@ import PreviewBanner from '@features/app/components/Layout/PreviewBanner';
 import ClassRouteGuard from '@features/app/components/Layout/ClassRouteGuard';
 import { lazyModal } from '@/lib/lazyModal';
 import { OPEN_CLASS_SELECTOR_EVENT } from '@/lib/openClassSelector';
+import { OPEN_CREATE_CLASS_EVENT, OPEN_JOIN_CLASS_EVENT } from '@/lib/openClassDialogs';
 import { OPEN_SETTINGS_EVENT, type SettingsSection } from '@/lib/openSettings';
 import PageFallback from '@features/app/components/PageFallback';
 import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
+import { usePresence } from '@/components/hooks/usePresence';
 import { reloadPage } from '@/lib/reloadPage';
 import { ClassProvider } from '@/lib/classContext';
 import { useAuth } from '@/lib/auth';
@@ -20,6 +22,7 @@ import { MessageWidget } from '@features/messages/components/MessageWidget';
 import { CommandPalette } from '@features/search/components/CommandPalette';
 import { useSearchIndex } from '@features/search/hooks/useSearchIndex';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { usePageArrival } from './usePageArrival';
 import './AppView.scss';
 
 // The modals load on first open; the create-class form pulls in the date picker, and
@@ -61,6 +64,12 @@ const preloadPaletteDialog = () => {
 /** Phones get the sidebar as an off-canvas drawer (Sidebar's own breakpoint). */
 const PHONE_QUERY = '(max-width: 768px)';
 
+/** Plays each page's arrival. A component of its own because it reads the selected class, inside ClassProvider. */
+function PageArrival({ mainRef }: { mainRef: RefObject<HTMLElement | null> }) {
+  usePageArrival(mainRef);
+  return null;
+}
+
 const AppView: React.FC = () => {
   const { user, loading: authLoading } = useAuth();
   const { isPreviewing } = usePreview();
@@ -69,6 +78,18 @@ const AppView: React.FC = () => {
   // The section Settings is open on; null while it is closed.
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // The phone's nav drawer and its backdrop leave together.
+  const navRef = useRef<HTMLDivElement>(null);
+  const nav = usePresence(mobileNavOpen, navRef);
+  const mainRef = useRef<HTMLElement>(null);
+  // Focus inside the drawer goes to the button that opened it, as the drawer is about to be hidden: a dialog opened
+  // from it then has somewhere to give focus back to.
+  const closeMobileNav = () => {
+    if (mobileNavOpen && navRef.current?.contains(document.activeElement)) {
+      mainRef.current?.querySelector<HTMLElement>('.app-header__menu-button')?.focus({ preventScroll: true });
+    }
+    setMobileNavOpen(false);
+  };
   const [searchOpen, setSearchOpen] = useState(false);
   const searchIndex = useSearchIndex(user?.id ?? null);
   const location = useLocation();
@@ -90,6 +111,18 @@ const AppView: React.FC = () => {
     };
     window.addEventListener(OPEN_SETTINGS_EVENT, open);
     return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open);
+  }, []);
+
+  // A page asks for Join Class or Create Class (the Help Center's guides), which the sidebar opens itself.
+  useEffect(() => {
+    const join = () => setIsJoinClassModalOpen(true);
+    const create = () => setIsCreateClassModalOpen(true);
+    window.addEventListener(OPEN_JOIN_CLASS_EVENT, join);
+    window.addEventListener(OPEN_CREATE_CLASS_EVENT, create);
+    return () => {
+      window.removeEventListener(OPEN_JOIN_CLASS_EVENT, join);
+      window.removeEventListener(OPEN_CREATE_CLASS_EVENT, create);
+    };
   }, []);
 
   const handleOpenCreateClassModal = () => {
@@ -141,20 +174,22 @@ const AppView: React.FC = () => {
           onOpenCreateClass={handleOpenCreateClassModal}
           onOpenJoinClass={handleOpenJoinClassModal}
           onOpenSettings={() => setSettingsSection('profile')}
+          rootRef={navRef}
           mobileOpen={mobileNavOpen}
-          onMobileClose={() => setMobileNavOpen(false)}
+          mobileLeaving={nav.leaving}
+          onMobileClose={closeMobileNav}
         />
 
         {/* Backdrop behind the mobile nav drawer */}
-        {mobileNavOpen && (
+        {nav.mounted && (
           <div
-            className="app-nav-backdrop"
-            onClick={() => setMobileNavOpen(false)}
+            className={`app-nav-backdrop${nav.leaving ? ' app-nav-backdrop--leaving' : ''}`}
+            onClick={closeMobileNav}
             aria-hidden="true"
           />
         )}
 
-        <main className="app-main">
+        <main className="app-main" ref={mainRef}>
           <Header
             onOpenSettings={() => setSettingsSection('profile')}
             onToggleNav={() => setMobileNavOpen((open) => !open)}
@@ -182,6 +217,7 @@ const AppView: React.FC = () => {
             </Suspense>
           </ErrorBoundary>
         </main>
+        <PageArrival mainRef={mainRef} />
 
         {/* The modals, each in its own boundary: one that fails to load leaves the others be. */}
         <ErrorBoundary fallback={modalLoadError}>

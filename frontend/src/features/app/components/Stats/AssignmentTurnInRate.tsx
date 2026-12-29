@@ -1,5 +1,7 @@
 import React from 'react';
 import { CheckCircle2, Clock } from 'lucide-react';
+import { ProgressBar } from '@/components/ProgressBar/ProgressBar';
+import { Skeleton } from '@/components/Skeleton/Skeleton';
 import './AssignmentTurnInRate.scss';
 
 export interface TurnInRateData {
@@ -12,19 +14,27 @@ export interface TurnInRateData {
 
 interface AssignmentTurnInRateProps {
   data: TurnInRateData;
+  /** The first answer has not come: the data's zeros are not data. @default false */
+  loading?: boolean;
 }
 
-const AssignmentTurnInRate: React.FC<AssignmentTurnInRateProps> = ({ data }) => {
-  const teamTotal = Math.max(data.teamsSubmitted.total, 1);
-  const partialTotal = Math.max(data.partialSubmissions.total, 1);
-  const submittedPct = Math.round((data.teamsSubmitted.count / teamTotal) * 100);
-  const partialPct = Math.round((data.partialSubmissions.count / partialTotal) * 100);
+/** Its count is printed above it. */
+const TurnInBar: React.FC<{ known: boolean; share: { count: number; total: number }; tone?: 'warning' }> = ({ known, share, tone }) => (
+  known
+    ? <ProgressBar className="turn-in-card__bar" decorative value={share.count} max={share.total} tone={tone} />
+    : <Skeleton className="turn-in-card__bar" height={8} />
+);
+
+const AssignmentTurnInRate: React.FC<AssignmentTurnInRateProps> = ({ data, loading = false }) => {
+  // Once an answer is on screen it stays there while it is read again.
+  const [known, setKnown] = React.useState(!loading);
+  if (!loading && !known) setKnown(true);
 
   return (
-    <div className="turn-in-card">
+    <div className="turn-in-card" aria-busy={!known}>
       <h3 className="turn-in-card__heading">Assignment Turn-In Rate</h3>
 
-      <div className="turn-in-card__percentage">{data.rate}%</div>
+      <div className="turn-in-card__percentage">{known ? `${data.rate}%` : <Skeleton width={96} height={40} />}</div>
 
       <div className="turn-in-card__items">
         <div className="turn-in-item">
@@ -33,12 +43,10 @@ const AssignmentTurnInRate: React.FC<AssignmentTurnInRateProps> = ({ data }) => 
             <span>Teams Complete</span>
           </div>
           <span className="turn-in-item__count">
-            {data.teamsSubmitted.count}/{data.teamsSubmitted.total}
+            {known ? `${data.teamsSubmitted.count}/${data.teamsSubmitted.total}` : <Skeleton width={32} height={12} />}
           </span>
         </div>
-        <div className="turn-in-bar turn-in-bar--green">
-          <div className="turn-in-bar__fill" style={{ width: `${submittedPct}%` }} />
-        </div>
+        <TurnInBar known={known} share={data.teamsSubmitted} />
 
         <div className="turn-in-item turn-in-item--spaced">
           <div className="turn-in-item__label">
@@ -46,21 +54,19 @@ const AssignmentTurnInRate: React.FC<AssignmentTurnInRateProps> = ({ data }) => 
             <span>Partial Submissions</span>
           </div>
           <span className="turn-in-item__count">
-            {data.partialSubmissions.count}/{data.partialSubmissions.total}
+            {known ? `${data.partialSubmissions.count}/${data.partialSubmissions.total}` : <Skeleton width={32} height={12} />}
           </span>
         </div>
-        <div className="turn-in-bar turn-in-bar--orange">
-          <div className="turn-in-bar__fill" style={{ width: `${partialPct}%` }} />
-        </div>
+        <TurnInBar known={known} share={data.partialSubmissions} tone="warning" />
       </div>
 
       <div className="turn-in-card__divider" />
 
       <div className="turn-in-card__current">
         <p>
-          Current Assignment: <strong>{data.currentAssignment}</strong>
+          Current Assignment: {known ? <strong>{data.currentAssignment}</strong> : <Skeleton width={72} height={12} />}
         </p>
-        <p>Due: {data.dueDate}</p>
+        <p>Due: {known ? data.dueDate : <Skeleton width={80} height={12} />}</p>
       </div>
     </div>
   );

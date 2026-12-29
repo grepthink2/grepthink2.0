@@ -1,5 +1,6 @@
 // Toast layer — ported from design/components/feedback/feedback.css so the two
 // stay diffable. Shared, not scrum-local: messages and settings reuse this stack.
+@use '@styles/motion' as *;
 
 /* ── Toast — raised surface, 3px semantic accent bar ─────── */
 .gt-toast {
@@ -16,7 +17,8 @@
   box-shadow: var(--gt-shadow-pop);
   font-family: var(--gt-font-sans);
   box-sizing: border-box;
-  animation: gt-toast-rise-in 0.25s ease-out;
+  // From the screen edge it sits on.
+  @include gt-settle(0, 1);
 }
 .gt-toast--success { border-left-color: var(--gt-success-icon); }
 .gt-toast--success .gt-toast__icon { color: var(--gt-success-icon); }
@@ -24,7 +26,7 @@
 .gt-toast--error .gt-toast__icon { color: var(--gt-error-icon); }
 .gt-toast--info { border-left-color: var(--gt-info); }
 .gt-toast--info .gt-toast__icon { color: var(--gt-info); }
-.gt-toast--leaving { animation: gt-fade-out 0.15s ease-out forwards; }
+.gt-toast--leaving { @include gt-settle-leave; }
 .gt-toast__icon { display: inline-flex; flex-shrink: 0; }
 .gt-toast__msg { flex: 1; margin: 0; font-size: 12.5px; color: var(--gt-text-primary); line-height: var(--gt-leading-snug); }
 .gt-toast__action {
@@ -54,21 +56,16 @@
 }
 .gt-toast__dismiss:hover { color: var(--gt-text-primary); }
 .gt-toast__dismiss:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); }
-// Not gt-rise-in: that name is the motion layer's 4px rise (styles/keyframes.css, used by messages),
-// and with two definitions the last stylesheet loaded would win for both.
-@keyframes gt-toast-rise-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-// The toast's leaving fade. gt-fade-in is a shared keyframe (styles/keyframes.css, which main.tsx
-// loads once): the date picker's calendar and the scrum mention box fade with it.
-@keyframes gt-fade-out { to { opacity: 0; } }
+// With no height of its own, and its toasts standing up out of it: its corner stays where it is as they come and
+// go, which is what useReorder measures against.
 .gt-toast-stack {
   position: fixed;
   bottom: var(--gt-space-lg);
   right: var(--gt-space-lg);
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
+  height: 0;
   gap: var(--gt-space-sm);
   z-index: var(--gt-z-tooltip);
 }

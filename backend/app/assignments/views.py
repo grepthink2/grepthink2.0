@@ -7,7 +7,7 @@ on, each request can make up to 40 calls to Cloudflare.
 
 from uuid import UUID
 
-from fastapi import Depends, Query, Request
+from fastapi import Depends, Query, Request, Response, status
 from slowapi.util import get_remote_address
 
 from app.assignments import controller
@@ -40,7 +40,8 @@ def create_assignment(
     data: CreateAssignmentRequest,
     user_id: str = Depends(require_user),
 ):
-    assignment = controller.create_assignment(
+    """The created assignment row."""
+    return controller.create_assignment(
         user_id=user_id,
         class_id=data.class_id,
         title=data.title,
@@ -49,7 +50,6 @@ def create_assignment(
         status=data.status,
         assignment_type=data.assignment_type,
     )
-    return {"message": "Assignment created successfully", "assignment": assignment}
 
 
 def update_assignment(
@@ -87,9 +87,9 @@ def set_late_window(
 def delete_assignment(
     assignment_id: UUID,
     user_id: str = Depends(require_user),
-):
+) -> Response:
     controller.delete_assignment(user_id=user_id, assignment_id=assignment_id)
-    return {"message": "Assignment deleted successfully"}
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 def update_tsr_entry(
@@ -224,5 +224,5 @@ def get_my_submissions(
     class_id: UUID = Query(..., description="Class to list the caller's own submissions for"),
     user_id: str = Depends(require_user),
 ):
-    """The caller's own TSR and feedback submissions across a class's assignments."""
+    """The caller's own TSR, feedback and custom form submissions across a class's assignments."""
     return controller.get_my_submissions(user_id=user_id, class_id=class_id)

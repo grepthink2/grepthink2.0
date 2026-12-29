@@ -1,58 +1,26 @@
 @use '@styles/index.scss' as *;
 
-// Story detail overlay — 640px per the design handoff, on a hand-built backdrop
-// (the shared Modal, components/Modal, is its successor). Values follow the scrum layer's scale.
-.story-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--gt-z-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: var(--gt-scrim);
-}
-
+// Story detail, 640px wide, in the kit's Modal: what scrolls is the Modal's body.
 .story-modal {
-  position: relative;
-  width: 100%;
-  max-width: 640px;
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 22px 24px;
-  background: var(--gt-surface-raised);
-  border-radius: var(--gt-radius-md);
-  box-shadow: var(--gt-shadow-modal);
-  font-family: $primary-font;
+  &__body { display: flex; flex-direction: column; gap: 14px; }
 
-  &__close {
-    position: absolute;
-    top: 14px;
-    right: 14px;
-    display: inline-flex;
-    padding: 4px;
-    border: none;
-    border-radius: var(--gt-radius-sm);
-    background: transparent;
-    color: var(--gt-text-tertiary);
-    cursor: pointer;
-    @include gt-transition(background-color, color);
+  // The story's text and the form over it crossfade here; the height is at once the one of whichever comes.
+  &__swap { position: relative; display: block; }
+  &__swap:has(> .scrum-fade--over) { overflow: clip; overflow-clip-margin: 4px; } // the focus ring stays whole
+  &__text { display: flex; flex-direction: column; gap: 14px; }
+  &__title-edit { width: 100%; }
 
-    &:hover { background: var(--gt-fill-quiet); color: var(--gt-text-primary); }
-    &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
-  }
-
-  &__head { display: flex; flex-direction: column; gap: 4px; padding-right: 32px; }
   &__key {
+    display: block;
+    margin-bottom: 4px;
     font-family: var(--gt-font-mono);
     font-size: 11px;
     font-weight: 500;
     color: var(--gt-primary-text);
   }
-  &__title { margin: 0; font-size: 17px; font-weight: 600; color: var(--gt-text-primary); line-height: 1.3; }
+
+  // The Modal's slot under the title holds only Edit, which sits on the key's line, beside the ×.
+  .gt-modal__tabs { position: absolute; top: 17px; right: 52px; margin: 0; }
 
   &__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
   &__rollup { font-size: 11px; color: var(--gt-text-tertiary); font-variant-numeric: tabular-nums; }
@@ -74,8 +42,6 @@
   }
 
   // ── In-place editing of the title and description ──────────────────────────
-  &__head-row { display: flex; align-items: center; gap: 10px; }
-
   // The design's ghost button (primitives `.gt-button--ghost`), at meta size.
   &__edit {
     display: inline-flex;
@@ -201,7 +167,7 @@
 
   &__empty { margin: 0 0 8px; font-size: 12.5px; color: var(--gt-text-tertiary); }
 
-  &__task-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  &__task-list { list-style: none; margin: 0; padding: 0; }
 
   &__task {
     display: flex;
@@ -211,7 +177,7 @@
     border-bottom: 1px solid var(--gt-border-subtle);
     @include gt-transition(background-color);
 
-    &:last-child { border-bottom: none; }
+    li:last-child & { border-bottom: none; }
   }
   &__task-key {
     font-family: var(--gt-font-mono);
@@ -255,7 +221,7 @@
     color: var(--gt-text-primary);
     cursor: pointer;
 
-    &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
+    &:focus { @include gt-field-focus; }
     &:disabled { color: var(--gt-text-tertiary); cursor: not-allowed; }
   }
 
@@ -326,50 +292,14 @@
     &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
   }
 
+  // It stays in sight at the foot of the sheet while a long story scrolls. The gap above it is inside its fold.
   &__confirm {
     position: sticky;
     bottom: 0;
-    padding: 12px 14px;
-    background: var(--gt-error-soft);
-    border-radius: var(--gt-radius-sm);
-    font-size: 12.5px;
-    color: var(--gt-error-text);
+    margin-top: -14px;
 
-    p { margin: 0 0 10px; }
+    .gt-inline-confirm { margin: 14px 0 0; }
   }
-  &__confirm-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-
-    button {
-      padding: 5px 12px;
-      border: 1px solid var(--gt-border);
-      border-radius: var(--gt-radius-sm);
-      background: var(--gt-surface-raised);
-      font-family: $primary-font;
-      font-size: 11.5px;
-      cursor: pointer;
-
-      &:focus-visible { outline: none; box-shadow: var(--gt-focus-ring); }
-    }
-  }
-  &__confirm-delete {
-    // Busy (a story delete), it shows a spinner before "Deleting…": the min-width fits that,
-    // its longest state, so the confirm's buttons never shift.
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-width: 108px;
-    background: var(--gt-error) !important;
-    border-color: var(--gt-error) !important;
-    color: var(--gt-on-fill);
-
-    &[aria-busy='true'] { cursor: progress; }
-  }
-
-  &__spinner { @include gt-spinner; }
 }
 
 .story-modal__comments {

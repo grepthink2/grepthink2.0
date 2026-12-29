@@ -95,8 +95,17 @@ export function buildBreadcrumbs(
     ];
   }
 
+  if (pathname.startsWith('/app/modules/custom/')) {
+    return [
+      classSegment,
+      { label: 'Modules', path: '/app/modules' },
+      { label: state?.assignmentName ?? 'Form responses' },
+    ];
+  }
+
   // ── Pages for the class's staff and students alike ───────────────────────
   if (pathname === '/app/ta-meetings') return [classSegment, { label: 'TA Meetings' }];
+  if (pathname === '/app/review-guide') return [classSegment, { label: 'How you’ll be reviewed' }];
 
   // Final Reviews lives under /app/ta-review/, so it precedes the TSRs case.
   if (pathname === '/app/ta-review/final-reviews') return [classSegment, { label: 'Final Reviews' }];
@@ -123,6 +132,13 @@ export function buildBreadcrumbs(
     if (pathname === '/app/assignments')   return [classSegment, { label: 'Assignments' }];
     if (pathname === '/app/create-project') {
       return [classSegment, { label: 'Projects', path: '/app/projects' }, { label: 'Create Project' }];
+    }
+    // The form builder
+    if (pathname === '/app/forms/review') {
+      return [classSegment, { label: 'Final Reviews', path: '/app/ta-review/final-reviews' }, { label: 'Review form' }];
+    }
+    if (pathname.startsWith('/app/forms/assignment/')) {
+      return [classSegment, { label: 'Modules', path: '/app/modules' }, { label: state?.assignmentName ?? 'Assignment' }, { label: 'Form' }];
     }
     // Project subroutes
     if (pathname === '/app/assign-projects') {

@@ -1,0 +1,44 @@
+// Fold: a grid row between 0fr and 1fr, which is the content's own height. It is made of transitions, not of the
+// keyframes in styles/_motion.scss: a fold that is turned round goes back from where it is.
+
+// Under reduced motion index.css cuts every transition to 0.01ms with !important, which a class outranks at
+// equal importance: the fade keeps its time, and --gt-motion takes the height's and the travel.
+@mixin fold-time($duration) {
+  transition-duration: $duration;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: $duration !important;
+  }
+}
+
+.gt-fold {
+  display: grid;
+  grid-template: 1fr / minmax(0, 1fr);
+  transition-property: grid-template-rows;
+  transition-timing-function: var(--gt-ease-settle);
+  @include fold-time(calc(var(--gt-dur-base) * var(--gt-motion)));
+}
+// Only while it moves: at rest a focus ring and a menu reach past it. Shut, until it is out of the page: without the
+// clip its content would make the page longer for the last frame.
+.gt-fold[data-folding], .gt-fold--shut { overflow: clip; }
+.gt-fold__content {
+  min-height: 0;
+  transition-property: opacity, translate;
+  transition-timing-function: var(--gt-ease-settle);
+  @include fold-time(var(--gt-dur-base));
+}
+
+.gt-fold--shut {
+  grid-template-rows: 0fr;
+  transition-timing-function: var(--gt-ease-leave);
+  // Under reduced motion the row waits for the fade, or there would be nothing left to see fading.
+  transition-delay: calc(var(--gt-dur-fast) * (1 - var(--gt-motion)));
+  @include fold-time(calc(var(--gt-dur-fast) * var(--gt-motion)));
+}
+.gt-fold--shut > .gt-fold__content {
+  opacity: 0;
+  translate: 0 calc(-1 * var(--gt-travel-sm) * var(--gt-motion));
+  pointer-events: none;
+  transition-timing-function: var(--gt-ease-leave);
+  @include fold-time(var(--gt-dur-fast));
+}

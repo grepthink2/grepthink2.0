@@ -132,7 +132,7 @@
   color: var(--gt-text-primary);
   resize: vertical;
   outline: none;
-  @include gt-transition(border-color);
+  @include gt-transition(border-color, background-color);
   box-sizing: border-box;
   line-height: 1.5;
 
@@ -142,9 +142,7 @@
   }
 
   &:focus {
-    outline: none;
-    border-color: var(--gt-primary);
-    box-shadow: 0 0 0 2px var(--gt-primary-soft);
+    @include gt-field-focus;
   }
 
   &--mono {
@@ -155,33 +153,8 @@
   &--error {
     border-color: var(--gt-error-icon);
     background-color: var(--gt-error-soft);
-    animation: scrum-master-tab__shake 0.4s ease-in-out;
 
-    &:focus {
-      border-color: var(--gt-error-icon);
-      // Deliberately stronger than the default .08 ring above; see the
-      // identical comment in TeamFeedbackTab.scss.
-      box-shadow: 0 0 0 2px color-mix(in srgb, var(--gt-error-icon) 20%, transparent);
-    }
-  }
-}
-
-@keyframes scrum-master-tab__shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20% {
-    transform: translateX(-6px);
-  }
-  40% {
-    transform: translateX(6px);
-  }
-  60% {
-    transform: translateX(-4px);
-  }
-  80% {
-    transform: translateX(4px);
+    &:focus { @include gt-field-focus-error; }
   }
 }
 

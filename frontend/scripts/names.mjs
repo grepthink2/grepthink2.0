@@ -146,6 +146,43 @@ export const NAMES_ALLOWLIST = [
       'OrderControls was added to the kit after the design manifest was frozen, so no export there names it.',
   },
   {
+    path: 'src/components/Dropdown',
+    reason:
+      'Dropdown was added to the kit after the design manifest was frozen, so no export there names it.',
+  },
+  {
+    path: 'src/components/Fold',
+    reason:
+      'Fold and FoldList were added to the kit after the design manifest was frozen, so no export there names them.',
+  },
+  {
+    path: 'src/components/SwapLabel',
+    reason:
+      'SwapLabel and DrawnCheck were added to the kit after the design manifest was frozen, so no export there names them.',
+  },
+  {
+    path: 'src/components/Slug',
+    reason:
+      'Slug was added to the kit after the design manifest was frozen, so no export there names it. Its drawing is ' +
+      'design/assets/slug.svg.',
+  },
+  {
+    path: 'src/components/Scene',
+    reason: 'Scene was added to the kit after the design manifest was frozen, so no export there names it.',
+  },
+  {
+    path: 'src/components/Spotlight',
+    reason: 'Spotlight was added to the kit after the design manifest was frozen, so no export there names it.',
+  },
+  {
+    path: 'src/components/MarkdownField',
+    reason: 'MarkdownField was designed in the form builder round of 2026-12-28, after the frozen manifest.',
+  },
+  {
+    path: 'src/components/PieChart',
+    reason: "The design has the pie only inside its PieChartCard, so no export there names the kit's own.",
+  },
+  {
     path: 'src/components/ErrorBoundary',
     reason: 'The error boundary App.tsx puts around the routes has no design counterpart.',
   },
@@ -238,10 +275,10 @@ export const NAMES_ALLOWLIST = [
   {
     design: 'PieChartCard',
     status: 'different name',
-    keeps: 'PieCharts',
+    keeps: 'PieChart',
     reason:
-      "The design's SVG stand-in for recharts. The roster's PieCharts, the stats' " +
-      'ProjectMembershipChart and the TSR ContributionsTab draw their pies with recharts.',
+      "The design's card holds a title, a pie and a legend. The kit's PieChart is the pie alone: the roster's " +
+      "PieCharts, the stats' ProjectMembershipChart and the TSR ContributionsTab each keep their card and legend.",
   },
   {
     design: 'BarChartCard',

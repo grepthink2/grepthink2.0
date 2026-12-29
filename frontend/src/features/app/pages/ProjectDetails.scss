@@ -27,6 +27,20 @@
       color: var(--gt-text-tertiary);
     }
   }
+
+  &__retry {
+    margin-top: var(--gt-space-md);
+  }
+
+  // A project that does not exist fills what the header leaves of the window, so the slug crosses its foot.
+  &--missing {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: calc(100vh - var(--gt-app-header-top, 0px) - var(--gt-app-header-h, 0px));
+  }
 }
 
 @media (max-width: 768px) {

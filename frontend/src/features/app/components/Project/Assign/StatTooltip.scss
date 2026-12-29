@@ -2,8 +2,10 @@
 @use './assignTokens' as *;
 
 .stat-tooltip__trigger {
+  position: relative; // holds the hidden label of a trigger inside another control
   display: inline-flex;
   align-items: center;
+  border-radius: 4px;
   cursor: default;
 
   &--underline {
@@ -14,45 +16,63 @@
     padding-bottom: 3px;
     cursor: pointer;
   }
+
+  // The feature that uses it styles what is inside; this only takes the browser's button away.
+  &--button {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
 }
 
+// `StatTooltip.tsx` sets left, top, the side and the arrow's place.
 .stat-tooltip {
   position: fixed;
-  transform: translate(-50%, calc(-100% - 8px));
-  z-index: 1000;
+  top: 0;
+  left: 0;
+  z-index: var(--gt-z-tooltip);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
   padding: 8px 12px;
   background: var(--gt-surface-raised);
   border: 1px solid $assign-muted-border;
   border-radius: $border-radius-sm;
   box-shadow: var(--gt-shadow-pop);
+  font-family: $primary-font;
   font-size: $font-size-sm;
   font-weight: $font-weight-normal;
   color: var(--gt-text-primary);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   pointer-events: none;
-  animation: stat-tooltip-in 0.1s ease;
+  @include gt-fade;
+
+  &--leaving { @include gt-fade-leave; }
 
   &::after {
     content: '';
     position: absolute;
-    top: 100%;
-    left: 50%;
+    left: var(--stat-tooltip-arrow, 50%);
     width: 8px;
     height: 8px;
     background: var(--gt-surface-raised);
-    border-right: 1px solid $assign-muted-border;
-    border-bottom: 1px solid $assign-muted-border;
+    border: 1px solid $assign-muted-border;
+  }
+
+  &[data-side='top']::after {
+    top: 100%;
+    border-top: none;
+    border-left: none;
     transform: translate(-50%, -4px) rotate(45deg);
   }
-}
 
-@keyframes stat-tooltip-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, calc(-100% - 4px));
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, calc(-100% - 8px));
+  &[data-side='bottom']::after {
+    bottom: 100%;
+    border-right: none;
+    border-bottom: none;
+    transform: translate(-50%, 4px) rotate(45deg);
   }
 }

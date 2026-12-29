@@ -39,16 +39,18 @@ function renderRow(item: ScheduleItemData, zone = CAMPUS, now = NOW) {
     <MemoryRouter>
       <div className="gt-sched gt-sched--agenda">
         <ol className="gt-sched__items">
-          <ScheduleAgendaItem
-            item={item}
-            lens="student"
-            now={now}
-            zone={zone}
-            schoolZone={CAMPUS}
-            showSchoolTime={zone !== CAMPUS}
-            overlaps={[]}
-            markAttendanceHref="/app/ta-meetings"
-          />
+          <li>
+            <ScheduleAgendaItem
+              item={item}
+              lens="student"
+              now={now}
+              zone={zone}
+              schoolZone={CAMPUS}
+              showSchoolTime={zone !== CAMPUS}
+              overlaps={[]}
+              markAttendanceHref="/app/ta-meetings"
+            />
+          </li>
         </ol>
       </div>
     </MemoryRouter>,
@@ -81,7 +83,7 @@ describe('office hours from GET /api/schedule', () => {
 describe('an office hours row', () => {
   it('names the host and their role, the place and the note, and offers the Zoom link', () => {
     renderRow(toScheduleItem('student', officeHours()));
-    const row = screen.getByRole('listitem');
+    const row = screen.getByRole('listitem').firstElementChild as HTMLElement;
     expect(row).toHaveClass('gt-sched-item--office_hours');
     expect(within(row).getByText('Office hours')).toBeInTheDocument();
     expect(row).toHaveTextContent('Tara Lee· TA');
@@ -93,7 +95,7 @@ describe('an office hours row', () => {
 
   it('reads “Cancelled” on a called-off week, with no Join and no Zoom link', () => {
     renderRow(toScheduleItem('student', officeHours({ status: 'cancelled' })), CAMPUS, new Date('2026-11-09T20:55:00Z'));
-    const row = screen.getByRole('listitem');
+    const row = screen.getByRole('listitem').firstElementChild as HTMLElement;
     expect(row).toHaveClass('gt-sched-item--cancelled');
     expect(within(row).getByText('Cancelled')).toBeInTheDocument();
     expect(within(row).queryByRole('link')).not.toBeInTheDocument(); // five minutes before: no Join

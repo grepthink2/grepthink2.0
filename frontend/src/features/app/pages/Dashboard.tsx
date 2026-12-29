@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ChevronRight,
@@ -14,6 +14,9 @@ import type { ApiAssignment, ApiProject, ApiRosterStudent } from '@/lib/api';
 import { useClassTurnInStats } from '@features/app/hooks/useClassTurnInStats';
 import ProjectHealth from '@features/app/components/Stats/ProjectHealth';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
+import { Fold } from '@/components/Fold/Fold';
+import { useStagger } from '@/components/hooks/useStagger';
+import { ProgressBar } from '@/components/ProgressBar/ProgressBar';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { StatCard } from '@/components/StatCard/StatCard';
 import {
@@ -123,8 +126,13 @@ const Dashboard: React.FC = () => {
 
   const submitted = turnInStats?.teamsSubmitted.count ?? 0;
   const submittedTotal = turnInStats?.teamsSubmitted.total ?? 0;
-  const submittedPct =
-    submittedTotal > 0 ? Math.round((submitted / submittedTotal) * 100) : 0;
+
+  // The rows and cards of a load arrive once; another class or a retry is another load.
+  const rowsRef = useRef<HTMLUListElement>(null);
+  const healthRef = useRef<HTMLDivElement>(null);
+  const settledLoad = !loading && loaded !== null;
+  useStagger(rowsRef, settledLoad, { arrivalKey: loaded?.key });
+  useStagger(healthRef, settledLoad, { items: '.health-card', arrivalKey: loaded?.key });
 
   if (!selectedClass) {
     return (
@@ -139,13 +147,13 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className="dashboard">
-      {failed.length > 0 && (
+      <Fold open={failed.length > 0}>
         <EmptyState
           variant="error"
           title={`Couldn't load ${joinLabels(failed.map((source) => SOURCE_LABEL[source]))}.`}
           onRetry={() => setAttempt((n) => n + 1)}
         />
-      )}
+      </Fold>
 
       <section className="dashboard__metrics" aria-label="Class metrics">
         <StatCard
@@ -225,35 +233,17 @@ const Dashboard: React.FC = () => {
           ) : recentRows.length === 0 ? (
             <p className="dashboard__card-empty">No assignments yet.</p>
           ) : (
-            <ul className="dashboard__assignment-list">
+            <ul ref={rowsRef} className="dashboard__assignment-list">
               {recentRows.map((a) => {
-                const isTsr =
-                  a.assignmentType !== 'interest_form' && a.assignmentType !== 'feedback';
-                const canViewTsr = isTsr && a.hasTsrResponses;
-                const isFeedback = a.assignmentType === 'feedback';
-                const canViewFeedback = isFeedback && a.hasFeedbackResponses;
-                const canView = canViewTsr || canViewFeedback;
-
-                const handleTitleClick = () => {
-                  if (canViewTsr) {
-                    navigate(`/app/modules/tsr/${a.id}`, {
-                      state: { assignmentName: a.title },
-                    });
-                  } else if (canViewFeedback) {
-                    navigate(`/app/modules/feedback/${a.id}`, {
-                      state: { assignmentName: a.title },
-                    });
-                  }
-                };
-
+                const { responsesPath } = a;
                 return (
                   <li key={a.id} className="dashboard__assignment-row">
                     <div className="dashboard__assignment-text">
-                      {canView ? (
+                      {responsesPath ? (
                         <button
                           type="button"
                           className="dashboard__assignment-title-link"
-                          onClick={handleTitleClick}
+                          onClick={() => navigate(responsesPath, { state: { assignmentName: a.title } })}
                         >
                           {a.title}
                         </button>
@@ -301,12 +291,8 @@ const Dashboard: React.FC = () => {
               </span>
               <span className="dashboard__tsr-label">teams complete</span>
             </div>
-            <div className="dashboard__progress">
-              <div
-                className="dashboard__progress-fill"
-                style={{ width: `${submittedPct}%` }}
-              />
-            </div>
+            {/* The count above says it. */}
+            <ProgressBar decorative value={submitted} max={submittedTotal} />
             <div className="dashboard__tsr-meta">
               <span className="dashboard__tsr-current">{turnInRate.currentAssignment}</span>
               <span className="dashboard__tsr-due">Due {turnInRate.dueDate}</span>
@@ -326,14 +312,20 @@ const Dashboard: React.FC = () => {
                 View all <ChevronRight size={16} aria-hidden />
               </button>
             </div>
-            {projectsFailed ? (
+            {loading ? (
+              <div className="dashboard__health-skeleton" aria-busy="true">
+                {Array.from({ length: 2 }).map((_, i) => (
+                  <Skeleton key={i} height={96} radius={8} />
+                ))}
+              </div>
+            ) : projectsFailed ? (
               <p className="dashboard__card-empty">Couldn&apos;t load project health.</p>
             ) : projectHealth.length === 0 ? (
               <p className="dashboard__card-empty">
                 Sentiment appears once teams submit status reports.
               </p>
             ) : (
-              <div className="dashboard__health-scroll">
+              <div ref={healthRef} className="dashboard__health-scroll">
                 <ProjectHealth
                   projects={projectHealth}
                   onDetails={() => navigate('/app/projects')}

@@ -15,14 +15,10 @@
   color: var(--gt-warning-text);
 }
 
-// Why the form cannot be submitted now (not open yet, or closed).
-.tsrs__window-notice {
-  margin: 0;
-  padding: 10px 16px;
-  border-radius: $border-radius-sm;
-  background: var(--gt-warning-soft);
-  color: var(--gt-warning-text);
-}
+// Why the form cannot be submitted now (not open yet, or closed). The gap is its own, so that it folds too.
+.tsrs__window-notice { padding-bottom: $spacing-lg; }
+
+.tsrs__submit-error { padding-top: $spacing-lg; }
 
 // ── Success state ───────────────────────────────────────────────
 .tsrs__submitted {
@@ -36,6 +32,7 @@
   border-radius: $border-radius-md;
   box-shadow: var(--gt-shadow-card);
   text-align: center;
+  @include gt-fade;
 }
 
 .tsrs__submitted-icon {
@@ -47,8 +44,6 @@
   border-radius: 50%;
   background-color: var(--gt-primary-soft);
   color: var(--gt-primary-text);
-  font-size: 2rem;
-  font-weight: $font-weight-semibold;
 }
 
 .tsrs__submitted-title {

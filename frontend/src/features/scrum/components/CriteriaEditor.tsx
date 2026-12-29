@@ -1,13 +1,20 @@
-import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
-import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Plus, X } from 'lucide-react';
 import { Button } from '@components/Button/Button';
+import { FoldList } from '@components/Fold/Fold';
+import { useReorder } from '@components/hooks/useReorder';
 import { IconButton } from '@components/IconButton/IconButton';
 import { Input } from '@components/Input/Input';
+import { OrderControls } from '@components/OrderControls/OrderControls';
+import { SwapLabel } from '@components/SwapLabel/SwapLabel';
 import { CRITERIA_MAX, CRITERION_MAX } from '../utils/criteria';
 import './CriteriaEditor.scss';
 
 interface Props {
-  /** The rows as typed, blank ones included: `cleanCriteria` (utils/criteria.ts) makes them the list saved. */
+  /**
+   * The rows as typed, blank ones included: `cleanCriteria` (utils/criteria.ts) makes them the list saved. While the
+   * editor is open only its own changes reach them: it knows each row by an id of its own.
+   */
   value: string[];
   /** The next rows. Focus moves to a row the parent then draws, so it sets them at once. */
   onChange: (rows: string[]) => void;
@@ -16,7 +23,12 @@ interface Props {
 }
 
 /** Where focus goes once the rows are drawn again: a row's text or one of its moves, or Add. */
-type FocusTarget = { row: number; part: 'text' | 'up' | 'down' } | 'add';
+type FocusTarget = { id: string; part: 'text' | 'up' | 'down' } | 'add';
+
+interface Row {
+  id: string;
+  text: string;
+}
 
 /** A row's length as a story saves it: trimmed, as `criteriaFit` and the API count it. */
 const savedLength = (row: string) => row.trim().length;
@@ -29,14 +41,22 @@ const savedLength = (row: string) => row.trim().length;
  * kept, never cut, with its count shown from 240; at 20 criteria Add is off and a hint, in a polite
  * live region, says why. Blank rows count for nothing: a form drops them.
  *
- * Rows are keyed by position: a move swaps two rows' text. Focus follows the moved criterion to its
- * new row, or takes the row's other move when this one reached an end and is disabled; after a remove
- * it goes to the criterion that took the row's place, else to Add.
+ * A row keeps its id while the editor is open, so a moved criterion glides to its place and a removed one folds. The
+ * form still holds plain text. Focus follows the moved criterion, or takes its other move when this one reached an end
+ * and is off; after a remove it goes to the criterion that took the row's place, else to Add.
  */
 export default function CriteriaEditor({ value, onChange, autoFocus = false }: Props) {
   const labelId = useId();
   const hintId = useId();
-  const listRef = useRef<HTMLOListElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [ids, setIds] = useState(() => value.map((_, i) => `row-${i}`));
+  const made = useRef(value.length);
+  const [moved, setMoved] = useState<string | null>(null);
+  const rows = value.map((text, i): Row => ({ id: ids[i], text }));
+  useReorder(listRef, { order: ids.join(' '), moved });
+  /** The rows as they are now: a row on its way out still holds the handlers of the render that had it. */
+  const latest = useRef(rows);
+  useLayoutEffect(() => { latest.current = rows; });
   const addRef = useRef<HTMLButtonElement>(null);
   const pendingFocus = useRef<FocusTarget | null>(null);
   const filled = value.filter((row) => row.trim()).length;
@@ -56,34 +76,42 @@ export default function CriteriaEditor({ value, onChange, autoFocus = false }: P
       addRef.current?.focus();
       return;
     }
-    const row = listRef.current?.children[target.row];
-    if (!row) return;
-    if (target.part === 'text') {
-      row.querySelector('input')?.focus();
-      return;
-    }
-    const moves = [...row.querySelectorAll<HTMLButtonElement>('button[data-move]')];
-    const next = moves.find((b) => b.dataset.move === target.part && !b.disabled) ?? moves.find((b) => !b.disabled);
-    next?.focus();
+    const row = [...(listRef.current?.querySelectorAll<HTMLElement>('[data-reorder-id]') ?? [])]
+      .find((el) => el.dataset.reorderId === target.id);
+    // Without a scroll: a row just added has no height yet, and its fold brings it into view once it has.
+    row?.querySelector<HTMLElement>(target.part === 'text' ? 'input' : `[data-direction="${target.part}"]`)
+      ?.focus({ preventScroll: target.part === 'text' });
   });
 
-  const change = (rows: string[], focus: FocusTarget) => {
+  const change = (next: Row[], focus: FocusTarget, movedId: string | null = null) => {
     pendingFocus.current = focus;
-    onChange(rows);
+    latest.current = next;
+    setIds(next.map((row) => row.id));
+    setMoved(movedId);
+    onChange(next.map((row) => row.text));
+  };
+  const setText = (id: string, text: string) => {
+    if (latest.current.some((row) => row.id === id && row.text !== text)) {
+      onChange(latest.current.map((row) => (row.id === id ? text : row.text)));
+    }
   };
   const add = () => {
-    if (!atLimit) change([...value, ''], { row: value.length, part: 'text' });
+    if (atLimit) return;
+    const id = `row-${made.current++}`;
+    change([...rows, { id, text: '' }], { id, part: 'text' });
   };
   const remove = (i: number) => {
-    const rows = value.filter((_, j) => j !== i);
-    change(rows, rows.length > 0 ? { row: Math.min(i, rows.length - 1), part: 'text' } : 'add');
+    const next = rows.filter((_, j) => j !== i);
+    change(next, next.length > 0 ? { id: next[Math.min(i, next.length - 1)].id, part: 'text' } : 'add');
   };
   const move = (i: number, part: 'up' | 'down') => {
     const to = part === 'up' ? i - 1 : i + 1;
-    if (to < 0 || to >= value.length) return;
-    const rows = [...value];
-    [rows[i], rows[to]] = [rows[to], rows[i]];
-    change(rows, { row: to, part });
+    if (to < 0 || to >= rows.length) return;
+    const next = [...rows];
+    [next[i], next[to]] = [next[to], next[i]];
+    const other = part === 'up' ? 'down' : 'up';
+    const ended = to === (part === 'up' ? 0 : rows.length - 1);
+    change(next, { id: rows[i].id, part: ended ? other : part }, rows[i].id);
   };
   /** Enter in the last row starts the next one, unless that row is still blank or the list is full. */
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>, i: number) => {
@@ -91,10 +119,6 @@ export default function CriteriaEditor({ value, onChange, autoFocus = false }: P
     if (i !== value.length - 1 || !value[i].trim() || atLimit) return;
     e.preventDefault();
     add();
-  };
-  /** The row as a story saves it, once the cursor leaves it. */
-  const trim = (i: number) => {
-    if (value[i] !== value[i].trim()) onChange(value.map((row, j) => (j === i ? row.trim() : row)));
   };
   /** The row's count, from 80% of the limit: a help line, or past the limit its error. */
   const countOf = (row: string) => {
@@ -104,61 +128,53 @@ export default function CriteriaEditor({ value, onChange, autoFocus = false }: P
     return length >= CRITERION_MAX * 0.8 ? { helperText: count } : {};
   };
 
+  const renderRow = ({ id, text }: Row) => {
+    const i = ids.indexOf(id);
+    return (
+      <div className="criteria-editor__item">
+        <div className="criteria-editor__row" data-reorder-id={id}>
+          <Input
+            className="criteria-editor__field"
+            label={`Criterion ${i + 1}`}
+            hideLabel
+            compact
+            value={text}
+            {...countOf(text)}
+            placeholder={i === 0 ? 'The user can…' : undefined}
+            autoFocus={autoFocus && i === 0}
+            onChange={(e) => setText(id, e.target.value)}
+            // The row as a story saves it, once the cursor leaves it.
+            onBlur={(e) => setText(id, e.target.value.trim())}
+            onKeyDown={(e) => onKeyDown(e, i)}
+          />
+          <span className="criteria-editor__moves">
+            <OrderControls
+              inline
+              name={`criterion ${i + 1}`}
+              first={i === 0}
+              last={i === rows.length - 1}
+              onMove={(direction) => move(i, direction)}
+            />
+            <IconButton
+              size="sm"
+              ariaLabel={`Remove criterion ${i + 1}`}
+              tooltip="Remove"
+              onClick={() => remove(i)}
+            >
+              <X size={14} />
+            </IconButton>
+          </span>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="criteria-editor" role="group" aria-labelledby={labelId}>
       <span className="criteria-editor__label" id={labelId}>Acceptance criteria</span>
-      {value.length > 0 && (
-        <ol className="criteria-editor__list" ref={listRef}>
-          {value.map((text, i) => (
-            // Keyed by its index on purpose: a row is a place in the list (see above).
-            <li key={i} className="criteria-editor__row">
-              <Input
-                className="criteria-editor__field"
-                label={`Criterion ${i + 1}`}
-                hideLabel
-                compact
-                value={text}
-                {...countOf(text)}
-                placeholder={i === 0 ? 'The user can…' : undefined}
-                autoFocus={autoFocus && i === 0}
-                onChange={(e) => onChange(value.map((row, j) => (j === i ? e.target.value : row)))}
-                onBlur={() => trim(i)}
-                onKeyDown={(e) => onKeyDown(e, i)}
-              />
-              <span className="criteria-editor__moves">
-                <IconButton
-                  size="sm"
-                  ariaLabel={`Move criterion ${i + 1} up`}
-                  tooltip="Move up"
-                  data-move="up"
-                  disabled={i === 0}
-                  onClick={() => move(i, 'up')}
-                >
-                  <ChevronUp size={14} />
-                </IconButton>
-                <IconButton
-                  size="sm"
-                  ariaLabel={`Move criterion ${i + 1} down`}
-                  tooltip="Move down"
-                  data-move="down"
-                  disabled={i === value.length - 1}
-                  onClick={() => move(i, 'down')}
-                >
-                  <ChevronDown size={14} />
-                </IconButton>
-                <IconButton
-                  size="sm"
-                  ariaLabel={`Remove criterion ${i + 1}`}
-                  tooltip="Remove"
-                  onClick={() => remove(i)}
-                >
-                  <X size={14} />
-                </IconButton>
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
+      <div className="criteria-editor__list" ref={listRef}>
+        <FoldList as="ol" items={rows} itemKey={(row) => row.id} renderItem={renderRow} />
+      </div>
       <div className="criteria-editor__foot">
         <Button
           ref={addRef}
@@ -172,7 +188,9 @@ export default function CriteriaEditor({ value, onChange, autoFocus = false }: P
           Add criterion
         </Button>
         {/* Always in place, so its text is spoken when the list fills. */}
-        <span className="criteria-editor__hint" id={hintId} aria-live="polite">{hint}</span>
+        <span className="criteria-editor__hint" id={hintId} aria-live="polite">
+          <SwapLabel name={hint}>{hint}</SwapLabel>
+        </span>
       </div>
     </div>
   );

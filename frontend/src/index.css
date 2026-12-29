@@ -71,6 +71,9 @@ button {
    zero-specificity :where()) can't paint a second ring on top of the
    box-shadow one. Components opt out by setting their own box-shadow
    (e.g. `inset var(--gt-focus-ring-tight)` in overflow-clipped contexts).
+   A field with a border opts out with `@include gt-field-focus` on its `:focus`
+   (styles/_mixins.scss): a border colour alone leaves this ring outside it, two
+   marks for one focus.
    A borderless field inside a box of its own opts out too, or this ring draws a
    blue square around it on every click: `box-shadow: none` on the field's
    `:focus` (`outline: none` does not do it), and `:focus-within` on the box.
@@ -87,24 +90,34 @@ button {
    utility in the global stylesheet. */
 .gt-visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 
-/* Route changes: quick cross-fade via the View Transitions API. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.2s;
-  animation-timing-function: ease;
+/* Every scroller inside a page: thin, in the theme's colours. It has no specificity, so a class that hides its
+   bar outranks it. No `::-webkit-scrollbar` for older Safari: it would make a Mac's overlay bars take room. */
+@media screen and (forced-colors: none) {
+  :where(body *) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--gt-border-control) transparent;
+  }
 }
 
-/* Reduced-motion kill switch for CSS animations/transitions. JS-timed UI delays
-   (modal close timers) are per-component concerns — see plan part 2. */
+/* The page's own scroller, where features/scrollbar draws its bar: the browser's takes no room, so the page is
+   one width whether it is long, short or behind a dialog. The windows are OWN_BAR's in PageScrollBar.tsx. */
+@media screen and (min-width: 768px) and (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  html:not(.browser-bar) {
+    scrollbar-width: none;
+  }
+  html:not(.browser-bar)::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Reduced motion: the net under every animation and transition that is not the motion grammar's. The
+   grammar's own moves (the mixins in styles/_motion.scss) outrank it with a class and !important: they
+   keep their fades, and --gt-motion takes their travel. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation: none !important;
   }
 }
 

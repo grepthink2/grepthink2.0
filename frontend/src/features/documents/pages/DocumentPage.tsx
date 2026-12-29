@@ -8,12 +8,14 @@ import { EmptyState } from '@components/EmptyState/EmptyState';
 import { Skeleton } from '@components/Skeleton/Skeleton';
 import { ToastStack } from '@components/Toast/Toast';
 import { useToasts } from '@components/Toast/useToasts';
+import { useHeld } from '@components/hooks/usePresence';
 import { api } from '@/lib/api';
 import type { ApiTestReportDerived } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth';
 import { usePreview } from '@/lib/previewContext';
 import { ReadOnlyPreviewError } from '@/lib/previewGuard';
+import { useAfterDialog } from '@features/app/components/TAManagement/useAfterDialog';
 import ChecksPanel from '../components/ChecksPanel';
 import DocumentEditor from '../components/DocumentEditor';
 import DocumentShell from '../components/DocumentShell';
@@ -76,7 +78,10 @@ export default function DocumentPage() {
 
   const [deleted, setDeleted] = useState(false);
   const guard = useLeaveGuard(dirty && !deleted);
-  const [confirm, setConfirm] = useState<'finalize' | 'delete' | null>(null);
+  const [confirm, setConfirm] = useState<{ action: 'finalize' | 'delete'; again?: boolean } | null>(null);
+  // A dialog's words as it was opened: the hand-in changes the document while the dialog is still leaving.
+  const asked = useHeld(confirm);
+  const { sheetRef: deleteSheetRef, after: afterDelete } = useAfterDialog(confirm?.action === 'delete');
   const [drawer, setDrawer] = useState<{ open: boolean; compare: { older: number; newer: number } | null }>({
     open: false, compare: null,
   });
@@ -179,6 +184,7 @@ export default function DocumentPage() {
     }
   };
 
+  let missing = false;
   let content: ReactNode;
   if (page.loading) {
     content = <DocumentSkeleton />;
@@ -195,6 +201,7 @@ export default function DocumentPage() {
         />
       );
     } else if (failure?.kind === 'not_found') {
+      missing = true;
       content = (
         <DocumentUnavailable
           reason="not_found"
@@ -222,19 +229,21 @@ export default function DocumentPage() {
           downloading={busyTool === 'download'}
           copying={busyTool === 'copy'}
           onSave={() => { void page.save(); }}
-          onFinalize={() => setConfirm('finalize')}
-          onDelete={() => setConfirm('delete')}
+          onFinalize={() => setConfirm({ action: 'finalize', again: info.status === 'final' })}
+          onDelete={() => setConfirm({ action: 'delete' })}
           onDownload={() => { void download(); }}
           onCopy={() => { void copy(); }}
           onRevisions={() => setDrawer({ open: true, compare: null })}
         />
         {isPreviewing && <Alert tone="info">{PREVIEW_NOTICE}</Alert>}
-        {page.problems.length > 0 && (
-          <Alert tone="error" title="Can’t save yet">
-            <ul className="document-page__problems">{page.problems.map((p) => <li key={p}>{p}</li>)}</ul>
-          </Alert>
+        {editable && (
+          <div>
+            <Alert open={page.problems.length > 0} className="document-page__refusal" tone="error" title="Can’t save yet">
+              <ul className="document-page__problems">{page.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+            </Alert>
+            <ChecksPanel checks={checks} />
+          </div>
         )}
-        {editable && <ChecksPanel checks={checks} />}
         <DocumentEditor
           doc={doc}
           body={working ?? doc.body}
@@ -253,10 +262,10 @@ export default function DocumentPage() {
           storyName={storyName}
         />
         <ConfirmDialog
-          open={confirm === 'finalize'}
+          open={confirm?.action === 'finalize'}
           title={`Finalize ${info.title}?`}
           message={`Revision ${page.baseRevision} is handed in. The board’s sections are frozen as they are now, and the team’s TAs are told.`}
-          confirmLabel={info.status === 'final' ? 'Finalize again' : 'Finalize'}
+          confirmLabel={asked?.again ? 'Finalize again' : 'Finalize'}
           busyLabel="Finalizing…"
           onConfirm={async () => {
             await page.finalize();
@@ -265,18 +274,20 @@ export default function DocumentPage() {
           onCancel={() => setConfirm(null)}
         />
         <ConfirmDialog
-          open={confirm === 'delete'}
+          ref={deleteSheetRef}
+          open={confirm?.action === 'delete'}
           title={`Delete ${info.title}?`}
           message={`The draft and its ${info.head_revision === 1 ? 'revision are' : `${info.head_revision} revisions are`} deleted. This can’t be undone.`}
           confirmLabel="Delete"
           busyLabel="Deleting…"
           destructive
           onConfirm={async () => {
-            const gone = await page.remove();
+            if (await page.remove()) {
+              setDeleted(true);
+              // The page goes once the dialog has left it.
+              afterDelete(() => guard.leave(() => navigate(backTo, { replace: true, state: linkState })));
+            }
             setConfirm(null);
-            if (!gone) return;
-            setDeleted(true);
-            guard.leave(() => navigate(backTo, { replace: true, state: linkState }));
           }}
           onCancel={() => setConfirm(null)}
         />
@@ -285,7 +296,7 @@ export default function DocumentPage() {
   }
 
   return (
-    <div className="document-page">
+    <div className={missing ? 'document-page document-page--missing' : 'document-page'}>
       <Link to={backTo} state={linkState?.projectName ? { projectName: linkState.projectName } : undefined} className="document-page__back">
         <ArrowLeft size={14} aria-hidden="true" />
         Back to the documents

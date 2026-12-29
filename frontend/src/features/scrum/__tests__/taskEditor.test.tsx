@@ -424,7 +424,7 @@ describe('TaskEditorModal', () => {
       expect(screen.getByLabelText('Status')).toHaveValue('done');
       expect(screen.getByText(ALERT)).toBeInTheDocument();
       const box = screen.getByLabelText('Time estimate');
-      expect(box).toHaveFocus();
+      await waitFor(() => expect(box).toHaveFocus());
 
       await userEvent.type(box, '3');
       expect(box).not.toHaveAttribute('aria-invalid');

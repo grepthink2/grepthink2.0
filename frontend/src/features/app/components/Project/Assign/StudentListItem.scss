@@ -11,7 +11,7 @@
   border: 1px solid $assign-muted-border;
   border-radius: $border-radius-sm;
   background: var(--gt-surface);
-  @include gt-transition(border-color, box-shadow, opacity);
+  @include gt-transition(border-color, box-shadow, opacity, background-color);
   min-height: $assign-row-min-height;
 
   &--open {
@@ -67,13 +67,20 @@
   min-height: $assign-row-min-height;
 }
 
+.student-item__quick-add-place {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-self: center;
+  justify-content: flex-end;
+  min-width: 36px; // the button's own width, kept while it is not there
+  margin-right: $spacing-sm;
+}
+
 .student-item__quick-add {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  align-self: center;
-  margin-right: $spacing-sm;
   height: 28px;
   padding: 0 10px;
   border: 1px solid var(--gt-primary);
@@ -91,6 +98,9 @@
     background: var(--gt-primary);
     color: var(--gt-on-primary);
   }
+
+  &--arriving { @include gt-fade; }
+  &--leaving { @include gt-fade-leave; }
 }
 
 .student-item__chevron {
@@ -129,6 +139,15 @@
   align-items: center;
   gap: $spacing-md;
   flex-shrink: 0;
+
+  // The figures and the project's name are not one width: both keep to the right.
+  .gt-swap { justify-items: end; }
+}
+
+.student-item__figures {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-md;
 }
 
 .student-item__stat {

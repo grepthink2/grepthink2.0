@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -19,10 +19,13 @@ import { useClass, type Class } from '@/lib/classContext';
 import { api } from '@/lib/api';
 import { useSchoolTimezone } from '@/lib/institutions';
 import { lazyModal } from '@/lib/lazyModal';
+import { FoldList } from '@/components/Fold/Fold';
+import { useStagger } from '@/components/hooks/useStagger';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { HomeScheduleCard } from '@features/schedule/components/HomeScheduleCard';
 import { OfficeHoursButton } from '@features/officeHours/OfficeHoursButton';
 import { buildAttentionItems, type AttentionItem } from './attentionItems';
+import { passFocus } from './passFocus';
 import '@features/app/components/Modules/AddAssignmentButton.scss';
 import './InstructorHomeDashboard.scss';
 
@@ -68,11 +71,8 @@ const InstructorHomeDashboard: React.FC = () => {
   // /api/classes answers 403 then), so Create Class follows the account, as in My Classes.
   const { canCreateClasses } = useAuth();
 
-  // The alerts last built, and the active-class list they were built for.
-  const [alertsResult, setAlertsResult] = useState<{
-    classes: Class[];
-    alerts: AttentionItem[];
-  } | null>(null);
+  // The alerts last built; null until the first answer.
+  const [loadedAlerts, setLoadedAlerts] = useState<AttentionItem[] | null>(null);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(loadDismissedAlerts);
   const [isCreateClassOpen, setIsCreateClassOpen] = useState(false);
 
@@ -84,13 +84,12 @@ const InstructorHomeDashboard: React.FC = () => {
   );
 
   // No active classes means no alerts.
-  if (activeClasses.length === 0 && alertsResult !== null) {
-    setAlertsResult(null);
+  if (activeClasses.length === 0 && loadedAlerts !== null) {
+    setLoadedAlerts(null);
   }
-  // Each new active-class list (a class refresh) loads the summary again; the
-  // previous alerts stay counted until it lands.
-  const alertsLoading = activeClasses.length > 0 && alertsResult?.classes !== activeClasses;
-  const alerts = alertsResult?.alerts ?? NO_ALERTS;
+  // Each new active-class list (a class refresh) loads the summary again, and the alerts on show stay until it lands.
+  const alertsLoading = activeClasses.length > 0 && loadedAlerts === null;
+  const alerts = loadedAlerts ?? NO_ALERTS;
 
   useEffect(() => {
     if (activeClasses.length === 0) return;
@@ -98,14 +97,13 @@ const InstructorHomeDashboard: React.FC = () => {
     let cancelled = false;
 
     const load = async () => {
-      let items: AttentionItem[] = [];
       try {
         const { classes } = await api.getClassesAttentionSummary();
-        items = buildAttentionItems(activeClasses, classes);
+        if (!cancelled) setLoadedAlerts(buildAttentionItems(activeClasses, classes));
       } catch {
-        // No alerts: the card shows its all-clear state.
+        // Whatever was there stays; with nothing yet, the card shows its all-clear state.
+        if (!cancelled) setLoadedAlerts((shown) => shown ?? NO_ALERTS);
       }
-      if (!cancelled) setAlertsResult({ classes: activeClasses, alerts: items });
     };
 
     void load();
@@ -117,10 +115,17 @@ const InstructorHomeDashboard: React.FC = () => {
   // Alerts the user hasn't dismissed. Dismissals persist across reloads, by
   // alert id: a missing roster stays hidden once dismissed, and a not-on-roster
   // alert shows again when its count changes, since the count is in its id.
+  // One of a class that is no longer active goes with it, before the next answer.
   const visibleAlerts = useMemo(
-    () => alerts.filter((a) => !dismissedIds.has(a.id)),
-    [alerts, dismissedIds],
+    () => alerts.filter((a) => !dismissedIds.has(a.id) && activeClasses.some((c) => c.id === a.classId)),
+    [alerts, dismissedIds, activeClasses],
   );
+  const alertsRef = useRef<HTMLDivElement>(null);
+  const attentionHeadingRef = useRef<HTMLHeadingElement>(null);
+  useStagger(alertsRef, !alertsLoading, {
+    items: '.instructor-home__alert, .instructor-home__all-clear',
+    arrivalKey: loadedAlerts ? 'loaded' : 'none',
+  });
 
   const handleOpenClass = (cls: Class) => {
     setSelectedClass(cls);
@@ -134,6 +139,7 @@ const InstructorHomeDashboard: React.FC = () => {
   };
 
   const handleDismissAlert = (id: string) => {
+    passFocus(alertsRef.current, id, attentionHeadingRef.current);
     setDismissedIds((prev) => {
       const next = new Set(prev);
       next.add(id);
@@ -163,7 +169,7 @@ const InstructorHomeDashboard: React.FC = () => {
             aria-labelledby="attention-heading"
           >
             <div className="instructor-home__card-header">
-              <h2 id="attention-heading" className="instructor-home__card-title">
+              <h2 id="attention-heading" ref={attentionHeadingRef} tabIndex={-1} className="instructor-home__card-title">
                 <AlertCircle size={18} aria-hidden /> Needs Attention
               </h2>
               {visibleAlerts.length > 0 && (
@@ -185,56 +191,61 @@ const InstructorHomeDashboard: React.FC = () => {
                   </li>
                 ))}
               </ul>
-            ) : visibleAlerts.length === 0 ? (
-              <div className="instructor-home__all-clear">
-                <span className="instructor-home__all-clear-icon" aria-hidden>
-                  <CheckCircle2 size={26} />
-                </span>
-                <p className="instructor-home__all-clear-title">All caught up</p>
-                <p className="instructor-home__all-clear-sub">Nothing needs your attention right now.</p>
-              </div>
             ) : (
-              <ul className="instructor-home__alert-list">
-                {visibleAlerts.map((item) => {
-                  const Icon = item.type === 'roster_missing' ? AlertTriangle : UserX;
-                  return (
-                    <li
-                      key={item.id}
-                      className={`instructor-home__alert instructor-home__alert--${item.type}`}
-                    >
-                      <button
-                        type="button"
-                        className="instructor-home__alert-main"
-                        onClick={() => handleAlertClick(item)}
-                      >
-                        <Icon
-                          size={18}
-                          className="instructor-home__alert-icon"
-                          aria-hidden
-                        />
-                        <span className="instructor-home__alert-text">
-                          <span className="instructor-home__alert-class">{item.className}</span>
-                          <span className="instructor-home__alert-msg">{item.message}</span>
-                        </span>
-                        <ChevronRight
-                          size={16}
-                          className="instructor-home__alert-chevron"
-                          aria-hidden
-                        />
-                      </button>
-                      <button
-                        type="button"
-                        className="instructor-home__alert-dismiss"
-                        onClick={() => handleDismissAlert(item.id)}
-                        aria-label={`Dismiss alert for ${item.className}`}
-                        title="Dismiss"
-                      >
-                        <X size={16} aria-hidden />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <div ref={alertsRef}>
+                <FoldList
+                  className="instructor-home__alert-list"
+                  items={visibleAlerts}
+                  // Not its id, which holds a count: a new count changes the row in place.
+                  itemKey={(item) => `${item.classId} ${item.type}`}
+                  empty={
+                    <div className="instructor-home__all-clear">
+                      <span className="instructor-home__all-clear-icon" aria-hidden>
+                        <CheckCircle2 size={26} />
+                      </span>
+                      <p className="instructor-home__all-clear-title">All caught up</p>
+                      <p className="instructor-home__all-clear-sub">Nothing needs your attention right now.</p>
+                    </div>
+                  }
+                  renderItem={(item) => {
+                    const Icon = item.type === 'roster_missing' ? AlertTriangle : UserX;
+                    return (
+                      <div className={`instructor-home__alert instructor-home__alert--${item.type}`} data-row={item.id}>
+                        <button
+                          type="button"
+                          className="instructor-home__alert-main"
+                          onClick={() => handleAlertClick(item)}
+                        >
+                          <Icon
+                            size={18}
+                            className="instructor-home__alert-icon"
+                            aria-hidden
+                          />
+                          <span className="instructor-home__alert-text">
+                            <span className="instructor-home__alert-class">{item.className}</span>
+                            <span className="instructor-home__alert-msg">{item.message}</span>
+                          </span>
+                          <ChevronRight
+                            size={16}
+                            className="instructor-home__alert-chevron"
+                            aria-hidden
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          className="instructor-home__alert-dismiss"
+                          data-action="dismiss"
+                          onClick={() => handleDismissAlert(item.id)}
+                          aria-label={`Dismiss alert for ${item.className}`}
+                          title="Dismiss"
+                        >
+                          <X size={16} aria-hidden />
+                        </button>
+                      </div>
+                    );
+                  }}
+                />
+              </div>
             )}
           </section>
 

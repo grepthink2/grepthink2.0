@@ -93,6 +93,13 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   padding: 0;
 }
 
+// The pill keeps to the right of the room both of its labels need.
+.ta-card__status {
+  flex-shrink: 0;
+
+  .gt-swap { justify-items: end; }
+}
+
 // ── Meta grid ───────────────────────────────────────────────────
 .ta-card__meta {
   display: grid;
@@ -122,6 +129,8 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   color: var(--gt-text-primary);
 }
 
+.ta-card__value .gt-swap { justify-items: start; }
+
 .ta-card__value-icon {
   color: var(--gt-text-tertiary);
   flex-shrink: 0;
@@ -146,8 +155,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   max-width: 100%;
 
   &:focus {
-    outline: none;
-    border-color: var(--gt-accent);
+    @include gt-field-focus;
   }
 }
 
@@ -210,8 +218,18 @@ $ta-pill-green-bg: var(--gt-primary-soft);
   }
 }
 
+// "Add Zoom link" and "Join Zoom" are one width.
+.ta-card__zoom {
+  .gt-swap__layer { width: 100%; }
+  .ta-card__btn { width: 100%; box-sizing: border-box; justify-content: center; white-space: nowrap; }
+}
+
 // ── Roster (expanded check-in) ──────────────────────────────────
+// The card's gap goes inside the fold, so that it folds too.
+.ta-card__fold { margin-top: -14px; }
+
 .ta-card__roster {
+  margin-top: 14px;
   border-top: 1px solid var(--gt-fill-quiet); // a faint rule that reads on any surface
   padding-top: $spacing-md;
   display: flex;

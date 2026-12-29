@@ -81,6 +81,16 @@ vi.mock('@features/app/components/TSRS/TSRS', async () => {
 vi.mock('@features/app/components/Feedback/FeedbackForm', () => ({
   default: (props: unknown) => <pre data-testid="feedback">{JSON.stringify(props)}</pre>,
 }));
+vi.mock('@features/forms/components/fill/CustomFormFill', () => ({
+  default: ({ onUnsaved, onStay, ...props }: { onUnsaved: (unsaved: boolean) => void; onStay: () => void }) => (
+    <>
+      <pre data-testid="custom">{JSON.stringify(props)}</pre>
+      <button type="button" onClick={() => onUnsaved(true)}>Type</button>
+      <button type="button" onClick={() => onUnsaved(false)}>Submitted</button>
+      <button type="button" onClick={onStay}>Stay</button>
+    </>
+  ),
+}));
 vi.mock('@features/app/components/Interest/InterestForm', () => ({
   default: (props: unknown) => <pre data-testid="interest">{JSON.stringify(props)}</pre>,
 }));
@@ -219,7 +229,7 @@ describe('AssignmentDetail', () => {
     ['tsr', '/app/modules/tsr/a-tsr'],
     ['feedback', '/app/modules/feedback/a-tsr'],
     ['interest_form', '/app/modules'],
-  ])("sends the class instructor to their view of a %s", async (type, path) => {
+  ] as const)("sends the class instructor to their view of a %s", async (type, path) => {
     store.roles[HOME.id] = 'instructor';
     vi.mocked(api.getAssignment).mockResolvedValue({ ...TSR, assignment_type: type, teams: [] });
     renderAt('/app/assignments/a-tsr');
@@ -258,6 +268,8 @@ describe('AssignmentDetail', () => {
     vi.mocked(api.getAssignment).mockRejectedValue(new ApiError(status, 'nope', `Request failed with status ${status}`));
     renderAt('/app/assignments/a-tsr');
     expect(await screen.findByRole('heading', { level: 1, name: 'This assignment is not here' })).toBeInTheDocument();
+    // The second render is the same visit to the test's router, so the slug has crossed already.
+    if (status === 404) expect(document.querySelector('.assignment-detail--missing > .gt-slug')).toHaveAttribute('aria-hidden', 'true');
     expect(
       screen.getByText('It may have been deleted or not published yet, or it is in a class you are not in.'),
     ).toBeInTheDocument();
@@ -279,5 +291,57 @@ describe('AssignmentDetail', () => {
     vi.mocked(api.getAssignment).mockReturnValue(new Promise(() => {}));
     const { container } = renderAt('/app/assignments/a-tsr');
     expect(container.querySelector('.page-fallback')).toBeInTheDocument();
+  });
+});
+
+describe('AssignmentDetail, a custom form', () => {
+  const CUSTOM: ApiAssignmentDetail = { ...TSR, id: 'a-cf', Title: 'Check-in', assignment_type: 'custom', teams: [] };
+  beforeEach(() => {
+    store.select(HOME.id);
+    vi.mocked(api.getAssignment).mockResolvedValue(CUSTOM);
+  });
+
+  it('hands over to the form, with the row’s team, and draws no TSR', async () => {
+    renderAt({ pathname: '/app/assignments/a-cf', state: { projectId: 'p-hawk' } });
+    expect(await propsOf('custom')).toMatchObject({ assignmentId: 'a-cf', projectId: 'p-hawk', preview: false, zone: 'zone-of-school-1' });
+    expect(screen.queryByTestId('tsrs')).not.toBeInTheDocument();
+  });
+
+  it('opens from a link with no state', async () => {
+    renderAt('/app/assignments/a-cf');
+    expect(await propsOf('custom')).toMatchObject({ assignmentId: 'a-cf' });
+  });
+
+  it('sends the class instructor to the responses', async () => {
+    store.roles[HOME.id] = 'instructor';
+    renderAt('/app/assignments/a-cf');
+    expect(await screen.findByTestId('where')).toHaveTextContent('/app/modules/custom/a-cf');
+  });
+
+  it('keeps the form when another class is picked over unsaved answers, and Stay selects its class again', async () => {
+    renderAt('/app/assignments/a-cf');
+    await screen.findByTestId('custom');
+    await userEvent.click(screen.getByRole('button', { name: 'Type' }));
+    act(() => store.select(OTHER.id));
+    expect(screen.getByTestId('custom')).toBeInTheDocument();
+    expect(store.picks).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Stay' }));
+    expect(store.picks).toEqual([HOME.id]);
+  });
+
+  it('leaves the other class selected when the answers are submitted on the way there', async () => {
+    renderAt('/app/assignments/a-cf');
+    await screen.findByTestId('custom');
+    await userEvent.click(screen.getByRole('button', { name: 'Type' }));
+    act(() => store.select(OTHER.id));
+    await userEvent.click(screen.getByRole('button', { name: 'Submitted' }));
+    expect(store.picks).toEqual([]);
+  });
+
+  it('says so for a type it does not know', async () => {
+    vi.mocked(api.getAssignment).mockResolvedValue({ ...CUSTOM, Title: 'Quiz 1', assignment_type: 'quiz' as never });
+    renderAt('/app/assignments/a-cf');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Quiz 1' })).toBeInTheDocument();
+    expect(screen.queryByTestId('tsrs')).not.toBeInTheDocument();
   });
 });

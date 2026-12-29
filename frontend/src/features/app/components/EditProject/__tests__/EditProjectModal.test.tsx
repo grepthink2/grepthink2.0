@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiProject, ApiProjectMember } from '@/lib/api';
 import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
 
 const updateProject = vi.hoisted(() => vi.fn());
 const deleteProject = vi.hoisted(() => vi.fn());
@@ -193,8 +194,10 @@ describe('EditProjectModal', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Project name is taken');
     expect(alert).toHaveClass('gt-alert--error');
-    expect(alert.parentElement).toHaveClass('gt-modal__body');
-    expect(alert.parentElement?.lastElementChild).toBe(alert);
+    // Pinned with the actions, so it is in view wherever the body has scrolled.
+    expect(alert.closest('.gt-modal__footer')).not.toBeNull();
+    const actions = screen.getByRole('button', { name: 'Save Changes' });
+    expect(alert.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Project name' })).toHaveValue('Alpha 2');
   });
 
@@ -342,5 +345,96 @@ describe('EditProjectModal — Team roles', () => {
     expect(updateProject).toHaveBeenCalledTimes(1);
     expect(assignProductOwner).not.toHaveBeenCalled();
     expect(removeProductOwner).not.toHaveBeenCalled();
+  });
+});
+
+describe('EditProjectModal — the project logo', () => {
+  const file = (name: string, type: string) => new File(['x'], name, { type });
+  const picker = () => screen.getByLabelText('Upload project logo');
+  const picture = () => screen.queryByRole('img', { name: 'Project logo preview' });
+
+  beforeEach(() => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:new');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('refuses a file that is not an image under the logo, keeping the old one, until an image is picked', () => {
+    renderModal({ project: { ...project, image_url: 'https://example.com/old.png' } });
+    fireEvent.change(picker(), { target: { files: [file('notes.txt', 'text/plain')] } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Please upload an image file');
+    expect(screen.getByRole('button', { name: 'Change logo' })).toHaveAccessibleDescription('Please upload an image file');
+    expect(picture()).toHaveAttribute('src', 'https://example.com/old.png');
+
+    // A second one is a new alert, so it is said again.
+    const first = screen.getByRole('alert');
+    fireEvent.change(picker(), { target: { files: [file('more.txt', 'text/plain')] } });
+    expect(first).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Please upload an image file');
+
+    fireEvent.change(picker(), { target: { files: [file('logo.png', 'image/png')] } });
+    expect(screen.queryByText('Please upload an image file')).not.toBeInTheDocument();
+    expect(picture()).toHaveAttribute('src', 'blob:new');
+  });
+
+  it('changes its label in place, and gives Remove’s focus to it', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    const change = screen.getByRole('button', { name: 'Upload logo' });
+    fireEvent.change(picker(), { target: { files: [file('logo.png', 'image/png')] } });
+    expect(change).toHaveAccessibleName('Change logo');
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(change).toHaveAccessibleName('Upload logo');
+    expect(change).toHaveFocus();
+    expect(picture()).not.toBeInTheDocument();
+  });
+});
+
+describe('EditProjectModal — with motion', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+  });
+  afterEach(() => motion.restore());
+
+  it('has the error there with Details when a save from another tab leads back to it', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    const saveButton = screen.getByRole('button', { name: 'Save Changes' });
+    const folding = (words: RegExp) => screen.getByText(words).closest('[data-folding]');
+    await user.clear(screen.getByRole('textbox', { name: 'Project name' }));
+    await user.click(screen.getByRole('tab', { name: 'Team' }));
+    await user.click(saveButton);
+
+    expect(screen.getByRole('textbox', { name: 'Project name' })).toHaveAccessibleDescription('Project name is required');
+    expect(folding(/name is required/)).toBeNull();
+
+    // Saved from Details itself, the next one folds in under its field.
+    await user.type(screen.getByRole('textbox', { name: 'Project name' }), 'Beta');
+    await user.clear(screen.getByRole('spinbutton', { name: 'Max team size' }));
+    await user.click(saveButton);
+    expect(screen.getByRole('spinbutton', { name: 'Max team size' })).toHaveAccessibleDescription(/greater than 0/);
+    expect(folding(/greater than 0/)).not.toBeNull();
+  });
+
+  it('fades out the meeting hint, which stops describing Done at once', async () => {
+    const user = userEvent.setup();
+    renderModal({
+      viewerIsProductOwner: true,
+      initialTab: 'meetings',
+      meetingsList: { meetings: [], now: NOW, zone: ZONE, schoolZone: ZONE, onCreate: vi.fn() },
+    });
+    const done = screen.getByRole('button', { name: 'Done' });
+    await user.click(screen.getByRole('button', { name: 'Add meeting' }));
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Sync');
+    expect(done).toHaveAccessibleDescription("Save or cancel the meeting you're editing first.");
+
+    await user.keyboard('{Escape}');
+    expect(done).not.toHaveAccessibleDescription();
+    expect(done).toBeEnabled();
+    expect(screen.getByText(/meeting you're editing/)).toHaveAttribute('inert');
+    await motion.finish();
+    expect(screen.queryByText(/meeting you're editing/)).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,8 @@
 import { format, parseISO } from 'date-fns';
 import type { ApiAssignment, ApiProject, ApiRosterStudent } from '@/lib/api';
 import { assignmentStatus } from '@/lib/dateUtils';
+import { assignmentKind } from '@features/app/assignmentKind';
+import { submissionCounts } from '@features/app/components/Modules/submissionStats';
 import type {
   ProjectHealthItem,
   HealthStatus,
@@ -67,25 +69,34 @@ export interface DashboardAssignment {
   status: AssignmentStatus;
   submitted: number;
   total: number;
-  assignmentType?: string;
-  hasTsrResponses: boolean;
-  hasFeedbackResponses: boolean;
+  /** Where its responses are read; null while there is nothing to open. */
+  responsesPath: string | null;
+}
+
+function responsesPath(a: ApiAssignment): string | null {
+  switch (assignmentKind(a.assignment_type)) {
+    case 'tsr':
+      return a.has_tsr_responses ? `/app/modules/tsr/${a.id}` : null;
+    case 'feedback':
+      return (a.feedback_submitted ?? 0) > 0 ? `/app/modules/feedback/${a.id}` : null;
+    case 'custom': // its page also says what there is to do before the first response
+      return `/app/modules/custom/${a.id}`;
+    case 'interest_form':
+    case 'unknown':
+      return null;
+  }
 }
 
 /** Map an API assignment to a dashboard row with a derived status pill. */
 export function mapDashboardAssignment(a: ApiAssignment): DashboardAssignment {
-  const isFeedback = a.assignment_type === 'feedback';
   return {
     id: a.id,
     title: a.Title,
     dueLabel: format(parseISO(a.close_date), 'MMM d, yyyy'),
     closeDate: a.close_date,
     status: assignmentStatus(a),
-    submitted: isFeedback ? (a.feedback_submitted ?? 0) : (a.teams_complete ?? 0),
-    total: isFeedback ? (a.feedback_total ?? 0) : (a.teams_total ?? 0),
-    assignmentType: a.assignment_type,
-    hasTsrResponses: a.has_tsr_responses ?? false,
-    hasFeedbackResponses: (a.feedback_submitted ?? 0) > 0,
+    ...submissionCounts(a),
+    responsesPath: responsesPath(a),
   };
 }
 

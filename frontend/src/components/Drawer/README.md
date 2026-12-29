@@ -27,7 +27,7 @@ A side sheet that slides in over the page (an editor that keeps the page in view
 - `closeDisabled`: holds it open while it saves.
 - `initialFocusRef`: what takes focus on open; otherwise `data-autofocus`, then the first field.
 
-The header and footer stay put while the body scrolls. It slides 24px in and fades over 0.2s, and only fades under reduced motion.
+The header and footer stay put while the body scrolls. It settles in from its own edge and goes back the same way while the scrim fades, and only fades under reduced motion.
 
 ## The consumer supplies
 

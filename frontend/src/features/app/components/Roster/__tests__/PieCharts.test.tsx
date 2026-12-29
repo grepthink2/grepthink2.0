@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import { stubMotion } from '@/test/motion';
 import PieCharts from '../PieCharts';
 import type { ClassStatus, GrepthinkStatus, UiStudent } from '../rosterTypes';
 
@@ -14,6 +15,7 @@ function student(classStatus: ClassStatus, grepthinkStatus: GrepthinkStatus): Ui
     grepthinkStatus,
     isTa: false,
     projects: [],
+    taProjects: [],
   };
 }
 
@@ -53,18 +55,39 @@ describe('PieCharts colours', () => {
     });
   });
 
-  it("separates the slices with the card's surface, not Recharts' own white", async () => {
+  it('gives each slice its legend colour, and names both charts with their values', () => {
     const { container } = render(
       <PieCharts
-        students={[student('enrolled', 'registered'), student('waitlisted', 'not_registered')]}
+        students={[student('enrolled', 'registered'), student('enrolled', 'registered'), student('waitlisted', 'not_registered')]}
       />,
     );
+    const fills = Array.from(container.querySelectorAll('.gt-pie__slice')).map((slice) => slice.getAttribute('fill'));
+    expect(fills).toEqual(['var(--gt-chart-1)', 'var(--gt-chart-4)', 'var(--gt-chart-1)', 'var(--gt-chart-context)']);
+    expect(screen.getByRole('img', { name: 'Class Roster Status: Enrolled 2, Waitlisted 1' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'GrepThink Registration: Registered 2, Not Registered 1' })).toBeInTheDocument();
+  });
 
-    // Two slices in each of the two charts.
-    await waitFor(() => expect(container.querySelectorAll('.recharts-sector')).toHaveLength(4));
-    const strokes = Array.from(container.querySelectorAll('.recharts-sector')).map((s) =>
-      s.getAttribute('stroke'),
-    );
-    expect(new Set(strokes)).toEqual(new Set(['var(--gt-surface)']));
+  it('is two full circles for a class of one, and two empty rings for a class of none', () => {
+    const { container, rerender } = render(<PieCharts students={[student('enrolled', 'registered')]} />);
+    expect(Array.from(container.querySelectorAll('.gt-pie__slice')).map((slice) => slice.tagName)).toEqual(['circle', 'circle']);
+    rerender(<PieCharts students={[]} />);
+    expect(container.querySelectorAll('.gt-pie__slice')).toHaveLength(0);
+    expect(container.querySelectorAll('.gt-pie__empty')).toHaveLength(2);
+  });
+
+  it('draws once the students are there, and not on a reload', async () => {
+    const motion = stubMotion();
+    try {
+      const drawing = () => container.querySelectorAll('.gt-pie__sweep--drawn').length;
+      const { container, rerender } = render(<PieCharts students={[]} />);
+      expect(drawing()).toBe(0);
+      rerender(<PieCharts students={[student('enrolled', 'registered')]} />);
+      expect(drawing()).toBe(2);
+      await motion.finish();
+      rerender(<PieCharts students={[student('enrolled', 'registered'), student('waitlisted', 'registered')]} />);
+      expect(drawing()).toBe(0);
+    } finally {
+      motion.restore();
+    }
   });
 });

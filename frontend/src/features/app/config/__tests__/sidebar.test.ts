@@ -265,6 +265,11 @@ describe('activeItemPath', () => {
     expect(activeItemPath(instructor, '/app/create-project')).toBe('/app/projects');
   });
 
+  it('lights the page a form belongs to in the form builder', () => {
+    expect(activeItemPath(instructor, '/app/forms/review')).toBe('/app/ta-review/final-reviews');
+    expect(activeItemPath(instructor, '/app/forms/assignment/a1')).toBe('/app/modules');
+  });
+
   it("lights a student's own Create Project item on that flow", () => {
     expect(activeItemPath(student, '/app/create-project')).toBe('/app/create-project');
   });

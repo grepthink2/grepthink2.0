@@ -53,6 +53,13 @@ Read this before changing attendance, TA assignment, team meetings, final review
   a team's time moves with its slot in one transaction. Never update it directly.
   `classes.review_period_open` ("Sign-ups open") is the one switch for team booking and TA
   reviewer sign-up, and a TA self-appoints as Review TA only once the team holds a slot.
+- **Three people save the same final review.** The Meeting TA, the Review TA and the instructor often have
+  it open at once, and the API takes a student's whole row and the whole worksheet. `FinalReviewDetail`
+  reads the review again before each save and changes only what this person changed. Save through
+  those functions, never straight from what the page loaded.
+  Answers to a class's review form are saved one by one instead (`PUT /api/projects/{id}/review-form/answers`,
+  `docs/agents/forms.md`): send only the ones this person changed. On `FinalReviewDetail` the form stands in the
+  worksheet's place once the class has published one, and `useReviewForm` saves it from the same save bar.
 - **Deadlines are instants.** `assignments.due_at` (first moment after `close_date` in the school's
   zone, derived by the backend) is the deadline; `accept_until` is a late window. A TA the instructor
   has granted `can_extend_deadlines` may set it too, on TSR assignments, through
@@ -69,7 +76,7 @@ Read this before changing attendance, TA assignment, team meetings, final review
   (`isSubmittedLate` in that file), so the note and the badge agree.
   After a published assignment's `due_at` passes, moving
   `close_date` or unpublishing is refused (400): set `accept_until`. A draft can always be
-  rescheduled. `create_tsr`, `update_tsr_entry` (students) and `submit_feedback` enforce the window
+  rescheduled. `create_tsr`, `update_tsr_entry` (students), `submit_feedback` and `submit_form` enforce the window
   (403 `"This assignment is not open yet"` / `"This assignment is closed"`).
   `app.assignments.deadlines` holds the arithmetic and the clock (`now_utc`, patched in tests).
   A deadline reminder (`app/outbox/reminders.py`, off until `EMAIL_DEADLINE_REMINDERS`) is due at

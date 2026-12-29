@@ -26,6 +26,7 @@ vi.mock('@/lib/api', () => ({
   api: {
     getFinalReviewSchedule: vi.fn(),
     getClassTAs: vi.fn(),
+    getClassForms: vi.fn(),
     setReviewTA: vi.fn(),
   },
 }));
@@ -72,6 +73,7 @@ beforeEach(() => {
   viewer.role = 'instructor';
   viewer.id = 'instr-1';
   vi.mocked(api.getClassTAs).mockResolvedValue({ tas: [] });
+  vi.mocked(api.getClassForms).mockResolvedValue({ forms: [] });
   vi.mocked(api.setReviewTA).mockResolvedValue({ message: 'ok', project_id: 'proj-1', user_id: 'ta-2' });
 });
 

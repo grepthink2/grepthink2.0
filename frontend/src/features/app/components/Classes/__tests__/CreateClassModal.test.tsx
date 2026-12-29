@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -56,11 +56,20 @@ import { api } from '@/lib/api';
 import CreateClassModal from '../CreateClassModal';
 
 function renderModal() {
-  render(
+  const modal = (onClose: () => void, isOpen = true) => (
     <MemoryRouter>
-      <CreateClassModal isOpen onClose={() => {}} />
-    </MemoryRouter>,
+      <CreateClassModal isOpen={isOpen} onClose={onClose} />
+    </MemoryRouter>
   );
+  const onClose = vi.fn();
+  const { rerender } = render(modal(onClose));
+  /** Once it has asked to close: closes it, and opens it again for the next class. */
+  const reopen = async () => {
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    rerender(modal(onClose, false));
+    rerender(modal(onClose));
+  };
+  return { reopen };
 }
 
 async function fillCourse(user: ReturnType<typeof userEvent.setup>) {
@@ -176,13 +185,13 @@ describe('CreateClassModal — the class just created', () => {
   it('uploads the roster to the class the API answers with, and selects that class', async () => {
     const user = userEvent.setup();
     const roster = new File(['Student Name,Email\n'], 'roster.csv', { type: 'text/csv' });
-    const { container } = render(
+    render(
       <MemoryRouter>
         <CreateClassModal isOpen onClose={() => {}} />
       </MemoryRouter>,
     );
     await fillCourse(user);
-    await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, roster);
+    await user.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, roster);
     await user.click(submit());
 
     await waitFor(() => expect(api.uploadClassRoster).toHaveBeenCalledWith('new', roster));
@@ -191,7 +200,7 @@ describe('CreateClassModal — the class just created', () => {
 });
 
 describe('CreateClassModal — a roster that fails to upload', () => {
-  const fileInput = (container: HTMLElement) => container.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
   const roster = () => new File(['Student Name,Email\n'], 'roster.csv', { type: 'text/csv' });
 
   function Harness({ onClose }: { onClose: () => void }) {
@@ -230,9 +239,9 @@ describe('CreateClassModal — a roster that fails to upload', () => {
 
   it('says the class was created and the roster did not upload, and offers no second Create Class', async () => {
     const user = userEvent.setup();
-    const { container } = renderHarness();
+    renderHarness();
     await fillCourse(user);
-    await user.upload(fileInput(container), roster());
+    await user.upload(fileInput(), roster());
     await user.click(submit());
 
     const alert = await screen.findByRole('alert');
@@ -244,12 +253,40 @@ describe('CreateClassModal — a roster that fails to upload', () => {
     expect(refreshClasses).toHaveBeenCalledWith(false, 'new'); // the new class is selected all the same
   });
 
+  it('still says so at the next open when a page change closed it during the upload', async () => {
+    const user = userEvent.setup();
+    let refuse!: (err: Error) => void;
+    vi.mocked(api.uploadClassRoster).mockReturnValue(new Promise((_, reject) => { refuse = reject; }));
+    const modal = (isOpen: boolean) => (
+      <MemoryRouter><CreateClassModal isOpen={isOpen} onClose={() => {}} /></MemoryRouter>
+    );
+    const { rerender } = render(modal(true));
+    await fillCourse(user);
+    await user.upload(fileInput(), roster());
+    await user.click(submit());
+    await waitFor(() => expect(api.uploadClassRoster).toHaveBeenCalled());
+    rerender(modal(false));
+    rerender(modal(true));
+    expect(screen.getByRole('button', { name: 'Creating...' })).toHaveAttribute('aria-disabled', 'true'); // no second class
+    rerender(modal(false));
+    await act(async () => refuse(new Error('Row 3 has no email')));
+    rerender(modal(true));
+    expect(screen.getByRole('alert')).toHaveTextContent('Row 3 has no email');
+
+    // Closed by the person, it is done with.
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    rerender(modal(false));
+    rerender(modal(true));
+    expect(submit()).toBeDisabled();
+    expect(screen.getByPlaceholderText('e.g., CSE 115A')).toHaveValue('');
+  });
+
   it('Open Roster closes the modal and goes to Roster', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    const { container } = renderHarness(onClose);
+    renderHarness(onClose);
     await fillCourse(user);
-    await user.upload(fileInput(container), roster());
+    await user.upload(fileInput(), roster());
     await user.click(submit());
     await user.click(await screen.findByRole('button', { name: 'Open Roster' }));
 
@@ -260,9 +297,9 @@ describe('CreateClassModal — a roster that fails to upload', () => {
   it('Done closes the modal, and the next open is a new, empty form', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    const { container } = renderHarness(onClose);
+    renderHarness(onClose);
     await fillCourse(user);
-    await user.upload(fileInput(container), roster());
+    await user.upload(fileInput(), roster());
     await user.click(submit());
     await user.click(await screen.findByRole('button', { name: 'Done' }));
 
@@ -289,7 +326,7 @@ describe('CreateClassModal — a roster with rows that have no email', () => {
     });
     const user = userEvent.setup();
     const onClose = vi.fn();
-    const { container } = render(
+    render(
       <MemoryRouter initialEntries={['/app/my-classes']}>
         <CreateClassModal isOpen onClose={onClose} />
         <Where />
@@ -297,7 +334,7 @@ describe('CreateClassModal — a roster with rows that have no email', () => {
     );
     await fillCourse(user);
     await user.upload(
-      container.querySelector<HTMLInputElement>('input[type="file"]')!,
+      document.querySelector<HTMLInputElement>('input[type="file"]')!,
       new File(['x'], 'roster.csv', { type: 'text/csv' }),
     );
     await user.click(submit());
@@ -314,7 +351,7 @@ describe('CreateClassModal — a roster with rows that have no email', () => {
 });
 
 describe('CreateClassModal — the roster file', () => {
-  const fileInput = (container: HTMLElement) => container.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
 
   beforeEach(() => {
     state.institutions = []; // no school to pick
@@ -328,13 +365,13 @@ describe('CreateClassModal — the roster file', () => {
   ])('takes a .csv file typed %j, %s', async (type) => {
     const user = userEvent.setup();
     const roster = new File(['Student Name,Email\n'], 'Roster.CSV', { type });
-    const { container } = render(
+    render(
       <MemoryRouter>
         <CreateClassModal isOpen onClose={() => {}} />
       </MemoryRouter>,
     );
     await fillCourse(user);
-    await user.upload(fileInput(container), roster);
+    await user.upload(fileInput(), roster);
     expect(screen.getByText('Roster.CSV')).toBeInTheDocument();
     await user.click(submit());
 
@@ -345,13 +382,13 @@ describe('CreateClassModal — the roster file', () => {
   it('refuses a file that is not a .csv in the form, not in a browser alert', async () => {
     // The picker's accept already hides other files; a drop or "All files" can still pick one.
     const user = userEvent.setup({ applyAccept: false });
-    const { container } = render(
+    render(
       <MemoryRouter>
         <CreateClassModal isOpen onClose={() => {}} />
       </MemoryRouter>,
     );
     await fillCourse(user);
-    await user.upload(fileInput(container), new File(['x'], 'roster.xlsx', { type: 'application/vnd.ms-excel' }));
+    await user.upload(fileInput(), new File(['x'], 'roster.xlsx', { type: 'application/vnd.ms-excel' }));
 
     // Announced at once, as the alert() it replaces was.
     expect(screen.getByRole('alert')).toHaveTextContent('Choose a .csv file for the roster');
@@ -359,7 +396,7 @@ describe('CreateClassModal — the roster file', () => {
     expect(window.alert).not.toHaveBeenCalled();
 
     const roster = new File(['Student Name,Email\n'], 'roster.csv', { type: 'text/csv' });
-    await user.upload(fileInput(container), roster);
+    await user.upload(fileInput(), roster);
     expect(screen.queryByText('Choose a .csv file for the roster')).not.toBeInTheDocument();
     await user.click(submit());
     await waitFor(() => expect(api.uploadClassRoster).toHaveBeenCalledWith('new', roster));
@@ -437,10 +474,11 @@ describe('CreateClassModal — last day of classes', () => {
 
   it('asks for the day again for the next class', async () => {
     const user = userEvent.setup();
-    renderModal();
+    const { reopen } = renderModal();
     await fillCourse(user);
     await user.click(submit());
-    await waitFor(() => expect(nameBox()).toHaveValue('')); // the form reset after the class was created
+    await reopen();
+    expect(nameBox()).toHaveValue('');
 
     await user.type(nameBox(), 'SE 302');
     await user.click(screen.getByRole('button', { name: 'First Week of Term' }));
@@ -634,14 +672,15 @@ describe('CreateClassModal — sprint schedule', () => {
 
   it('starts the next class with the schedule the form opened with', async () => {
     const user = userEvent.setup();
-    renderModal();
+    const { reopen } = renderModal();
     await fillCourse(user);
     await setCount(user, '2');
     await user.selectOptions(every(), 'month');
     picks.sprints = '2026-09-28';
     await user.click(firstSprint());
     await user.click(submit());
-    await waitFor(() => expect(screen.getByPlaceholderText('e.g., CSE 115A')).toHaveValue('')); // the form reset
+    await reopen();
+    expect(screen.getByPlaceholderText('e.g., CSE 115A')).toHaveValue('');
 
     expect(howMany()).toHaveValue(5);
     expect(every()).toHaveDisplayValue('two weeks');

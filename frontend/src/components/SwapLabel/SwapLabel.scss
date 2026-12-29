@@ -1,0 +1,17 @@
+// SwapLabel, and the layers a field's line shares with it (layers.tsx).
+@use '@styles/motion' as *;
+
+.gt-swap { display: inline-grid; align-items: center; justify-items: center; }
+// The gap between a label's icon and its words, as Button has it.
+.gt-swap__layer { grid-area: 1 / 1; display: inline-flex; align-items: center; min-width: 0; gap: var(--gt-space-sm); }
+.gt-swap__layer--in { @include gt-fade; }
+.gt-swap__layer--out { @include gt-fade-leave(var(--gt-dur-fast)); }
+.gt-swap__layer--reserve { visibility: hidden; }
+
+.gt-drawn-check { flex-shrink: 0; }
+// index.css's cut ends it at once under reduced motion: the tick is simply there.
+.gt-drawn-check--draws path { animation: gt-draw-in var(--gt-dur-base) var(--gt-ease-settle) backwards; }
+@keyframes gt-draw-in {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}

@@ -1,0 +1,12 @@
+{
+  "question_empty": "Write the question",
+  "question_long": "Keep the question under 200 characters",
+  "title_empty": "Write the section’s title",
+  "text_empty": "Write the text",
+  "range": "The lowest value must be below the highest",
+  "options_few": "Add at least two options",
+  "options_same": "Two options are the same",
+  "link": "Links start with http:// or https://",
+  "markdown_long": "Keep it under 2,000 characters",
+  "no_question": "Add at least one question before publishing"
+}

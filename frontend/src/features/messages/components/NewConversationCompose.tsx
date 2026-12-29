@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { useConversations } from '../hooks/useConversations';
@@ -12,9 +12,16 @@ import { MessageComposer } from './MessageComposer';
 export const NewConversationCompose: React.FC = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { refetch: refetchInbox } = useConversations();
+  const { refetch: refetchInbox, draftOf, keepDraft } = useConversations();
 
   const toUserId = params.get('to');
+  // Who is being written to now, null once this view is closed.
+  const writingTo = useRef<string | null>(null);
+  useEffect(() => {
+    writingTo.current = toUserId;
+    return () => { writingTo.current = null; };
+  }, [toUserId]);
+
   const toUserName = params.get('name') || 'this user';
 
   if (!toUserId) {
@@ -25,9 +32,14 @@ export const NewConversationCompose: React.FC = () => {
     );
   }
 
+  // Unsent text is kept by conversation; this one has no id yet.
+  const draftId = `to:${toUserId}`;
+
   const handleSend = async (body: string) => {
     const res = await api.sendMessage({ toUserId, body });
     await refetchInbox();
+    // Sent, but the sender has moved on: leave them where they are.
+    if (writingTo.current !== toUserId) return;
     navigate(`/app/messages/${res.conversation_id}`, { replace: true, viewTransition: true });
   };
 
@@ -42,7 +54,12 @@ export const NewConversationCompose: React.FC = () => {
       <div className="messages-thread__scroll messages-thread__empty">
         Send the first message below.
       </div>
-      <MessageComposer onSend={handleSend} />
+      <MessageComposer
+        key={toUserId}
+        initialBody={() => draftOf(draftId)}
+        onBodyChange={(text) => keepDraft(draftId, text)}
+        onSend={handleSend}
+      />
     </div>
   );
 };

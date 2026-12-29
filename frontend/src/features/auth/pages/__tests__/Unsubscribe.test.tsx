@@ -1,8 +1,9 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '@/test/deferred';
+import { stubMotion } from '@/test/motion';
 
 const api = vi.hoisted(() => ({ getUnsubscribeInfo: vi.fn(), confirmUnsubscribe: vi.fn() }));
 vi.mock('@/lib/api', () => ({ api }));
@@ -344,5 +345,50 @@ describe('Unsubscribe', () => {
       await screen.findByRole('heading', { level: 1, name: 'Unsubscribe from Unread message digests?' }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/you're unsubscribed/i)).not.toBeInTheDocument();
+  });
+
+  describe('with animations', () => {
+    let motion: ReturnType<typeof stubMotion>;
+    beforeEach(() => {
+      motion = stubMotion();
+      api.getUnsubscribeInfo.mockResolvedValue(REMINDERS);
+    });
+    afterEach(() => motion.restore());
+
+    it('does not move as the link is checked', async () => {
+      renderAt('/unsubscribe?token=abc');
+      const button = await screen.findByRole('button', { name: 'Unsubscribe' });
+      expect(button.closest('.gt-fold')).not.toHaveAttribute('data-folding');
+      expect(heading().querySelectorAll('.gt-swap__layer')).toHaveLength(1);
+    });
+
+    it('confirms once done: new words by name at once, a drawn check, and the button folds away', async () => {
+      api.confirmUnsubscribe.mockResolvedValue(DONE);
+      renderAt('/unsubscribe?token=abc');
+      const button = await screen.findByRole('button', { name: 'Unsubscribe' });
+      await userEvent.click(button);
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Unsubscribed' })).toHaveFocus();
+      expect(heading().querySelector('.gt-drawn-check--draws')).not.toBeNull();
+      expect(heading().querySelector('.gt-swap__layer--out')).toHaveTextContent('Unsubscribe from Deadline reminders?');
+      expect(button.closest('[inert]')).not.toBeNull();
+      await motion.finish();
+      expect(button).not.toBeInTheDocument();
+      expect(heading()).toHaveTextContent(/^Unsubscribed$/);
+    });
+
+    it('folds its error in, and out with its words', async () => {
+      api.confirmUnsubscribe.mockRejectedValueOnce(new Error('Try later.')).mockReturnValueOnce(new Promise(() => {}));
+      renderAt('/unsubscribe?token=abc');
+      await userEvent.click(await screen.findByRole('button', { name: 'Unsubscribe' }));
+      const alert = await screen.findByRole('alert');
+      expect(alert.closest('.gt-fold')).toHaveAttribute('data-folding');
+
+      await userEvent.click(unsubscribeButton());
+      expect(alert).toHaveTextContent('Try later.');
+      expect(alert.closest('[inert]')).not.toBeNull();
+      await motion.finish();
+      expect(alert).not.toBeInTheDocument();
+    });
   });
 });

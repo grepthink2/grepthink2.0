@@ -15,13 +15,16 @@ from app.core.db import fan_out, get_client, paged
 from app.database.client import (
     retry_on_disconnect,
 )
+from app.forms import blocks as form_blocks
 from app.institutions.controller import institution_timezone
 from app.notifications import controller as notifications
 from app.tsr.scrum_master import NOT_TSR_SCRUM_MASTER, TERMS_EMBED, tsr_bounds, tsr_scrum_master
 from app.utils.profiles import PROFILE_SELECT, profile_display_name, profile_name
 
 logger = logging.getLogger(__name__)
-ALLOWED_ASSIGNMENT_TYPES = {"tsr", "interest_form", "feedback"}
+ALLOWED_ASSIGNMENT_TYPES = {"tsr", "interest_form", "feedback", "custom"}
+#: An assignment whose questions are a form (``app.forms``), one ``forms`` row per assignment.
+CUSTOM_TYPE = "custom"
 
 DEADLINE_PASSED = "The deadline has passed; set a late-submission window instead"
 DEADLINE_PASSED_UNPUBLISH = "The deadline has passed; the assignment can no longer be unpublished"
@@ -35,6 +38,13 @@ TA_LATE_WINDOW_TSR_ONLY = "TAs may change the late window of TSR assignments onl
 LATE_WINDOW_NEEDS_PUBLISHED = "Only a published assignment can take a late window"
 #: 400: an ``accept_until`` whose UTC time falls outside the years 1 to 9999.
 ACCEPT_UNTIL_OUT_OF_RANGE = "accept_until is out of range"
+
+#: 400: a custom form is created as a draft, and published once its form is.
+CUSTOM_CREATED_AS_DRAFT = "A custom form is published from its form"
+CUSTOM_NEEDS_PUBLISHED_FORM = "Publish the form first"
+#: 400: an assignment's type never changes to or from ``custom``.
+CUSTOM_STAYS_CUSTOM = "A custom form cannot become another type"
+NOT_A_CUSTOM_FORM = "This assignment cannot become a custom form"
 
 #: What a controller must select from ``assignments`` to run ``_require_window_open``.
 WINDOW_COLUMNS = "open_date, due_at, accept_until"
@@ -60,6 +70,13 @@ def _require_window_open(assignment: dict, institution_id) -> None:
         accept_until=deadlines.parse_ts(assignment.get("accept_until")),
     ):
         raise HTTPException(status_code=403, detail=ASSIGNMENT_CLOSED)
+
+
+def submission_window(assignment: dict) -> dict:
+    """The assignment's window as a student's page gets it. Needs the columns it names."""
+    return {
+        key: assignment.get(key) for key in ("open_date", "close_date", "due_at", "accept_until")
+    }
 
 
 def _require_class_instructor(user_id: str, class_id: str) -> dict:
@@ -112,10 +129,12 @@ def create_assignment(
     Uses the assignments.class_id FK column to link the assignment to its class.
 
     Returns the created assignment row, whose ``due_at`` is the first instant after
-    ``close_date`` in the school's zone.
+    ``close_date`` in the school's zone. A custom form can only be created as a draft (400).
     """
     cls = _require_class_instructor(user_id, str(class_id))
 
+    if assignment_type == CUSTOM_TYPE and status == "publish":
+        raise HTTPException(status_code=400, detail=CUSTOM_CREATED_AS_DRAFT)
     if open_date > close_date:
         raise HTTPException(status_code=400, detail="open_date must be on or before close_date")
 
@@ -134,7 +153,7 @@ def create_assignment(
             if normalized_type not in ALLOWED_ASSIGNMENT_TYPES:
                 raise HTTPException(
                     status_code=400,
-                    detail="assignment_type must be one of: tsr, interest_form, feedback",
+                    detail="assignment_type must be one of: tsr, interest_form, feedback, custom",
                 )
             assignment_data["assignment_type"] = normalized_type
 
@@ -435,6 +454,32 @@ def _after_late_window_set(
         _notify_late_window_opened(client, row, institution_id)
 
 
+def _require_same_kind(assignment: dict, assignment_type: str | None) -> None:
+    """400 when ``assignment_type`` would turn a custom form into another type, or the other way."""
+    if assignment_type is None or assignment_type == assignment.get("assignment_type"):
+        return
+    if assignment.get("assignment_type") == CUSTOM_TYPE:
+        raise HTTPException(status_code=400, detail=CUSTOM_STAYS_CUSTOM)
+    if assignment_type == CUSTOM_TYPE:
+        raise HTTPException(status_code=400, detail=NOT_A_CUSTOM_FORM)
+
+
+def _forms_in_use(client, assignment_ids: list) -> dict[str, dict]:
+    """``{assignment id: its form's assignment_id, filled_in_by and published_version}``, for the custom
+    assignments among them that have a form."""
+    rows = (
+        client.table("forms")
+        .select("assignment_id, filled_in_by, published_version")
+        .in_("assignment_id", [str(aid) for aid in assignment_ids])
+        .execute()
+    ).data or []
+    return {str(row["assignment_id"]): row for row in rows}
+
+
+def _is_published(form: dict | None) -> bool:
+    return form is not None and form["published_version"] is not None
+
+
 def update_assignment(
     user_id: str,
     assignment_id: UUID,
@@ -457,6 +502,9 @@ def update_assignment(
     assignment types, every student. Shortening it notifies nobody. Re-sending an unchanged
     ``close_date`` or ``accept_until`` changes nothing.
 
+    A custom form is published only once its form has a published version, and no assignment changes
+    its type to or from ``custom`` (400).
+
     Only the instructor who owns the class the assignment belongs to may edit it.
     Returns the updated assignment row. If the assignment type is 'tsr', a
     'tsrs' key is also included containing all linked TSR submissions with
@@ -474,6 +522,11 @@ def update_assignment(
 
         assignment = assignment_result.data[0]
         cls = _require_class_instructor(user_id, assignment.get("class_id"))
+        _require_same_kind(assignment, assignment_type)
+        if status == "publish" and assignment.get("assignment_type") == CUSTOM_TYPE:
+            aid = str(assignment_id)
+            if not _is_published(_forms_in_use(client, [aid]).get(aid)):
+                raise HTTPException(status_code=400, detail=CUSTOM_NEEDS_PUBLISHED_FORM)
 
         updates: dict = {}
         if title is not None:
@@ -757,14 +810,122 @@ def _apply_feedback_stats(assignments: list, enrolled_count: int, submission_row
         assignment["feedback_total"] = enrolled_count
 
 
+def class_students_and_teams(client, class_id: str) -> dict:
+    """``{"students": {id: profile}, "teams": [{id, name, project_members: [{user_id}]}]}`` of the class,
+    in one read. The students are its ``student`` enrollments: never a TA, nor the instructor."""
+    rows = (
+        client.table("classes")
+        .select(
+            "id, class_enrollments!class_enrollments_class_id_fkey(user_id, enrollment_role, "
+            f"profile:profiles!class_enrollments_user_id_fkey({PROFILE_SELECT})), "
+            "projects(id, name, project_members(user_id))"
+        )
+        .eq("id", str(class_id))
+        .limit(1)
+        .execute()
+    ).data
+    cls = rows[0] if rows else {"class_enrollments": [], "projects": []}
+    return {
+        "students": {
+            str(row["user_id"]): row["profile"]
+            for row in cls["class_enrollments"]
+            if row["enrollment_role"] == authz.ROLE_STUDENT
+        },
+        "teams": cls["projects"],
+    }
+
+
+def teams_with_students(people: dict) -> list[dict]:
+    """The teams of ``class_students_and_teams`` that at least one student is on."""
+    return [
+        team
+        for team in people["teams"]
+        if any(str(member["user_id"]) in people["students"] for member in team["project_members"])
+    ]
+
+
+def custom_form_counts(filled_in_by: str | None, people: dict, submissions: list) -> tuple:
+    """(submitted, total) of a custom form: the class's students, or for a form filled in one per team
+    the teams with a student on them. Only who is counted in the total can count as submitted, so
+    someone who left the class is in neither."""
+    if filled_in_by == "team":
+        asked = {str(team["id"]) for team in teams_with_students(people)}
+        submitted = {str(row["project_id"]) for row in submissions}
+    else:
+        asked = set(people["students"])
+        submitted = {str(row["respondent_id"]) for row in submissions}
+    return len(submitted & asked), len(asked)
+
+
+def _forms_with_submissions(client, class_id: str) -> list:
+    """The forms of the class's custom assignments, each with who submitted it and its two newest
+    versions: the one in use, and one that a publish may have left without pointing at it."""
+    return (
+        client.table("forms")
+        .select(
+            "assignment_id, filled_in_by, published_version, draft, "
+            "form_submissions!form_submissions_form_id_fkey(project_id, respondent_id), "
+            "form_versions!form_versions_form_id_fkey(version, blocks)"
+        )
+        .eq("class_id", class_id)
+        .eq("use", "assignment")
+        .order("version", desc=True, foreign_table="form_versions")
+        .limit(2, foreign_table="form_versions")
+        .execute()
+    ).data or []
+
+
+def _apply_custom_stats(assignments: list, forms: list, people: dict) -> None:
+    """Attach the form's state and the ``form_submitted`` / ``form_total`` counts to custom forms."""
+    by_assignment = {str(form["assignment_id"]): form for form in forms}
+    for assignment in assignments:
+        if assignment.get("assignment_type") != CUSTOM_TYPE:
+            continue
+        form = by_assignment.get(str(assignment["id"]))
+        filled_in_by = form["filled_in_by"] if form else None
+        in_use = [
+            version["blocks"]
+            for version in (form["form_versions"] if form else [])
+            if version["version"] == form["published_version"]
+        ]
+        submitted, total = custom_form_counts(
+            filled_in_by, people, form["form_submissions"] if form else []
+        )
+        assignment.update(
+            form_status="none" if not form else "published" if _is_published(form) else "draft",
+            form_has_changes=bool(in_use) and form_blocks.differs(in_use[0], form["draft"]),
+            form_filled_in_by=filled_in_by,
+            form_submitted=submitted,
+            form_total=total,
+        )
+
+
+def _with_form_kinds(client, assignments: list) -> list:
+    """What a student or TA sees of the class's published assignments: each custom form says who fills
+    it in, and one whose form was never published is left out. One read, none without a custom form."""
+    ids = [a["id"] for a in assignments if a.get("assignment_type") == CUSTOM_TYPE]
+    if not ids:
+        return assignments
+    forms = _forms_in_use(client, ids)
+    seen = []
+    for assignment in assignments:
+        if assignment.get("assignment_type") == CUSTOM_TYPE:
+            form = forms.get(str(assignment["id"]))
+            if not _is_published(form):
+                continue
+            assignment["form_filled_in_by"] = form["filled_in_by"]
+        seen.append(assignment)
+    return seen
+
+
 def _with_instructor_stats(client, class_id: str, assignments: list) -> list:
     """Load (concurrently) and attach the instructor's per-assignment stats.
 
     Stat keys are only added when the class has assignments of that type, so
     the UI can tell "no feedback assignment" from "0 submissions". The TSR counts come from
     one ``tsr_submission_stats`` call (each TSR counts the team members who joined by its due
-    date, and anyone who submitted it); feedback takes two reads. At most 3 round trips in one
-    wave.
+    date, and anyone who submitted it); feedback takes two reads, and custom forms two (the forms
+    with their submissions, and the class's people). At most 5 round trips in one wave.
     """
     tsr_ids = [a["id"] for a in assignments if a.get("assignment_type") == "tsr"]
     feedback_ids = [a["id"] for a in assignments if a.get("assignment_type") == "feedback"]
@@ -793,7 +954,13 @@ def _with_instructor_stats(client, class_id: str, assignments: list) -> list:
             ).data
             or []
         )
+    has_custom = any(a.get("assignment_type") == CUSTOM_TYPE for a in assignments)
+    if has_custom:
+        jobs["forms"] = lambda: _forms_with_submissions(client, class_id)
+        jobs["people"] = lambda: class_students_and_teams(client, class_id)
     data = fan_out(jobs)
+    if has_custom:
+        _apply_custom_stats(assignments, data["forms"], data["people"])
     if tsr_ids:
         _apply_tsr_stats(assignments, data["tsr_stats"])
     if feedback_ids:
@@ -805,16 +972,18 @@ def get_assignments_for_class(user_id: str, class_id: UUID) -> list:
     """
     Return all assignments that belong to a class.
 
-    - The class instructor (``classes.created_by``) sees every status, with TSR
-      and feedback submission stats.
-    - Anyone enrolled (student or TA) sees published assignments.
+    - The class instructor (``classes.created_by``) sees every status, with TSR,
+      feedback and custom form submission stats.
+    - Anyone enrolled (student or TA) sees published assignments; a custom form
+      among them says who fills it in (``form_filled_in_by``).
     - Anyone else: 403 ``NOT_ENROLLED``, whatever their account role.
 
     404 when the class does not exist.
 
     Round trips: the class, the caller's enrollment and the assignments are read
-    concurrently; the instructor's stats take one more concurrent wave. At most 6
-    round trips in 2 waves.
+    concurrently; the instructor's stats take one more concurrent wave, at most 8
+    round trips in 2 waves. A student or TA has one more read when the class has a
+    custom form.
     """
     try:
         client = get_client()
@@ -854,7 +1023,7 @@ def get_assignments_for_class(user_id: str, class_id: UUID) -> list:
 
         if not reads["enrolled"]:
             raise HTTPException(status_code=403, detail=authz.NOT_ENROLLED)
-        return [a for a in assignments if a.get("status") == "publish"]
+        return _with_form_kinds(client, [a for a in assignments if a.get("status") == "publish"])
     except HTTPException:
         raise
     except Exception:
@@ -878,14 +1047,16 @@ def get_assignment(user_id: str, assignment_id: UUID) -> dict:
     a deadline reminder carries), with ``teams``: for a TSR, the caller's teams in its class, each
     ``{id, name, submitted, scrum_master_id}`` (whether the caller has a TSR row for it, a row with
     no team counting for every team, and the TSR's scrum master on that team
-    (``app.tsr.scrum_master``), or None), by name; ``[]`` otherwise and for the instructor.
+    (``app.tsr.scrum_master``), or None), by name; ``[]`` otherwise and for the instructor. A custom
+    form also has ``form_filled_in_by``: ``each_student``, ``team``, or None while it has no form.
 
     Who can call: the class instructor, whatever the status; anyone enrolled in the class
     (student or TA) once it is published. Anyone else gets the 404 of an assignment that does not
     exist, as a member does for a draft: an id outside your classes says nothing about itself.
 
     Round trips: the assignment, then side by side the class, the caller's enrollment and, for a
-    TSR, the caller's teams and TSR rows: two waves, at most five requests.
+    TSR, the caller's teams and TSR rows, or for a custom form its form: two waves, at most five
+    requests.
     """
     client = get_client()
     aid = str(assignment_id)
@@ -897,6 +1068,7 @@ def get_assignment(user_id: str, assignment_id: UUID) -> dict:
     assignment = found[0]
     cid = str(assignment.get("class_id"))
     is_tsr = assignment.get("assignment_type") == "tsr"
+    is_custom = assignment.get("assignment_type") == CUSTOM_TYPE
     jobs = {
         "class": lambda: authz.load_class(client, cid, "id, created_by, institution_id"),
         "role": lambda: authz.get_enrollment_role(client, cid, user_id),
@@ -921,12 +1093,16 @@ def get_assignment(user_id: str, assignment_id: UUID) -> dict:
             ).data
             or []
         )
+    if is_custom:
+        jobs["form"] = lambda: _forms_in_use(client, [aid]).get(aid)
     reads = fan_out(jobs)
     cls = reads["class"]
     if cls is None:
         raise HTTPException(status_code=404, detail=ASSIGNMENT_NOT_FOUND)
     is_instructor = str(cls.get("created_by")) == str(user_id)
     if not is_instructor and (reads["role"] is None or assignment.get("status") != "publish"):
+        raise HTTPException(status_code=404, detail=ASSIGNMENT_NOT_FOUND)
+    if is_custom and not is_instructor and not _is_published(reads["form"]):
         raise HTTPException(status_code=404, detail=ASSIGNMENT_NOT_FOUND)
 
     teams: list[dict] = []
@@ -951,7 +1127,13 @@ def get_assignment(user_id: str, assignment_id: UUID) -> dict:
                 }
             )
         teams.sort(key=lambda team: (team["name"].lower(), str(team["id"])))
-    return {**{key: assignment.get(key) for key in _DETAIL_COLUMNS.split(", ")}, "teams": teams}
+    detail = {
+        **{key: assignment.get(key) for key in _DETAIL_COLUMNS.split(", ")},
+        "teams": teams,
+    }
+    if is_custom:
+        detail["form_filled_in_by"] = (reads["form"] or {}).get("filled_in_by")
+    return detail
 
 
 def update_tsr_entry(
@@ -1704,8 +1886,57 @@ def get_feedback_overview(user_id: str, assignment_id: UUID) -> dict:
         raise HTTPException(status_code=500, detail="Failed to fetch feedback overview")
 
 
+def _own_form_submissions(client, user_id: str) -> list:
+    """What the caller submitted for themselves, in any class."""
+    return (
+        client.table("form_submissions")
+        .select("project_id, forms!form_submissions_form_id_fkey(assignment_id)")
+        .eq("respondent_id", user_id)
+        .execute()
+    ).data or []
+
+
+def _teams_with_form_submissions(client, user_id: str, class_id: str) -> list:
+    """The caller's teams in the class, each with every submission made for it."""
+    rows = (
+        client.table("project_members")
+        .select(
+            "project_id, projects(id, class_id, "
+            "form_submissions!form_submissions_project_id_fkey(respondent_id, "
+            "forms!form_submissions_form_id_fkey(assignment_id)))"
+        )
+        .eq("user_id", user_id)
+        .execute()
+    ).data or []
+    teams = [row["projects"] for row in rows if row.get("projects")]
+    return [team for team in teams if str(team["class_id"]) == class_id]
+
+
+def _submitted_places(own: list, teams: list, custom_ids: set[str]) -> list[dict]:
+    """``[{assignment_id, project_id}]``: the caller's places that are submitted.
+
+    A place is one of their teams, or no team for a student on none, so what they submitted for a
+    team they have left is not among them."""
+    places = {str(team["id"]) for team in teams} or {None}
+    found = {
+        (str(row["forms"]["assignment_id"]), str(row["project_id"]) if row["project_id"] else None)
+        for row in own
+    }
+    found |= {
+        (str(row["forms"]["assignment_id"]), str(team["id"]))
+        for team in teams
+        for row in team["form_submissions"]
+        if row["respondent_id"] is None
+    }
+    return [
+        {"assignment_id": aid, "project_id": pid}
+        for aid, pid in sorted(found, key=lambda place: (place[0], place[1] or ""))
+        if aid in custom_ids and pid in places
+    ]
+
+
 def get_my_submissions(user_id: str, class_id: UUID) -> dict:
-    """The caller's own TSR and feedback submissions across a class's assignments.
+    """The caller's own TSR, feedback and custom form submissions across a class's assignments.
 
     One request for what the student Assignments page and dashboard used to ask
     per assignment (``GET /{id}/tsrs`` for each TSR assignment plus
@@ -1713,9 +1944,10 @@ def get_my_submissions(user_id: str, class_id: UUID) -> dict:
     Readable by the class instructor or any enrolled member; only the caller's
     own rows are returned.
 
-    Returns ``{"tsrs": [{assignment_id, project_id}], "feedback_assignment_ids": [...]}``
-    — one entry per (TSR assignment, project) the caller evaluated for. At most
-    5 queries in 2 waves.
+    Returns ``{"tsrs": [{assignment_id, project_id}], "feedback_assignment_ids": [...],
+    "custom": [{assignment_id, project_id}]}``: one entry per (TSR assignment, project) the caller
+    evaluated for, and one per place of a published custom form the caller, or a team of theirs for
+    a form filled in one per team, submitted. At most 7 queries in 2 waves.
     """
     try:
         client = get_client()
@@ -1726,7 +1958,7 @@ def get_my_submissions(user_id: str, class_id: UUID) -> dict:
                 "assignments": lambda: (
                     (
                         client.table("assignments")
-                        .select("id, assignment_type")
+                        .select("id, assignment_type, status")
                         .eq("class_id", cid)
                         .execute()
                     ).data
@@ -1738,7 +1970,15 @@ def get_my_submissions(user_id: str, class_id: UUID) -> dict:
         feedback_ids = sorted(
             a["id"] for a in reads["assignments"] if a.get("assignment_type") == "feedback"
         )
+        custom_ids = {
+            str(a["id"])
+            for a in reads["assignments"]
+            if a.get("assignment_type") == CUSTOM_TYPE and a.get("status") == "publish"
+        }
         jobs = {}
+        if custom_ids:
+            jobs["own_forms"] = lambda: _own_form_submissions(client, user_id)
+            jobs["teams"] = lambda: _teams_with_form_submissions(client, user_id, cid)
         if tsr_ids:
             jobs["tsrs"] = lambda: (
                 (
@@ -1775,6 +2015,9 @@ def get_my_submissions(user_id: str, class_id: UUID) -> dict:
             "tsrs": [{"assignment_id": aid, "project_id": pid} for aid, pid in pairs],
             "feedback_assignment_ids": sorted(
                 {r["assignment_id"] for r in found.get("feedback", []) if r.get("assignment_id")}
+            ),
+            "custom": _submitted_places(
+                found.get("own_forms", []), found.get("teams", []), custom_ids
             ),
         }
     except HTTPException:

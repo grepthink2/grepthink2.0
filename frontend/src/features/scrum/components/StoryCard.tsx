@@ -1,4 +1,5 @@
 import { Maximize2 } from 'lucide-react';
+import { ProgressBar } from '@components/ProgressBar/ProgressBar';
 import type { ApiScrumStory } from '@/lib/api';
 import type { MemberMap, StoryOrderControl } from '../scrumTypes';
 import { personOf, UNKNOWN_PERSON } from '../scrumTypes';
@@ -19,6 +20,8 @@ interface Props {
   order?: StoryOrderControl;
   /** What the board counts progress in: the label and the bar follow it. @default 'points' */
   progressUnit?: ProgressUnit;
+  /** The bars drew on an earlier visit to the Board tab: this one mounts at its value. @default false */
+  barDrawn?: boolean;
 }
 
 /**
@@ -30,7 +33,7 @@ interface Props {
  * what now opens the task itself instead.
  */
 export default function StoryCard({
-  story, members, active = false, onSelect, onOpen, order, progressUnit = 'points',
+  story, members, active = false, onSelect, onOpen, order, progressUnit = 'points', barDrawn = false,
 }: Props) {
   const rollup = storyRollup(story, progressUnit);
   const hours = storyHours(story);
@@ -58,9 +61,7 @@ export default function StoryCard({
         </span>
       </span>
 
-      <span className="gt-story__bar" aria-hidden="true">
-        <span className="gt-story__bar-fill" style={{ width: `${rollup.percent}%` }} />
-      </span>
+      <ProgressBar inline decorative value={rollup.percent} still={barDrawn} />
     </button>
   );
 

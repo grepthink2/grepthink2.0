@@ -8,6 +8,7 @@ import { assignmentsApi } from '../api/assignments';
 import { authApi } from '../api/auth';
 import { classesApi } from '../api/classes';
 import { documentsApi } from '../api/documents';
+import { formsApi } from '../api/forms';
 import { emailApi } from '../api/email';
 import { institutionsApi } from '../api/institutions';
 import { interestApi } from '../api/interest';
@@ -30,6 +31,7 @@ const DOMAINS: Record<string, object> = {
   authApi,
   classesApi,
   documentsApi,
+  formsApi,
   emailApi,
   institutionsApi,
   interestApi,
@@ -60,7 +62,7 @@ describe('api facade', () => {
   });
 
   it('re-exports the shared values and the error type', () => {
-    expect(emptyMySubmissions()).toEqual({ tsrs: [], feedback_assignment_ids: [] });
+    expect(emptyMySubmissions()).toEqual({ tsrs: [], feedback_assignment_ids: [], custom: [] });
     expect(new ApiError(404, 'Not found', 'Request failed')).toBeInstanceOf(Error);
   });
 });

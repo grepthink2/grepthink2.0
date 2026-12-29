@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { InlineConfirm } from '@components/ConfirmDialog/ConfirmDialog';
+import { Fold, FoldList } from '@components/Fold/Fold';
+import { Modal } from '@components/Modal/Modal';
 import MarkdownText from '@components/Markdown/MarkdownText';
 import type {
   ApiScrumSprint, ApiScrumStory, ApiScrumTask, ApiUpdateStoryBody,
@@ -14,11 +17,14 @@ import { assignedTaskPoints, remainingStoryPoints, storyHours, storyRollup } fro
 import { EstimateChip, PointsChip, UserPair } from './Chips';
 import CommentThread from './CommentThread';
 import CriteriaEditor from './CriteriaEditor';
+import Fading from './Fading';
 import { PointPicker } from './ScalePicker';
 import TagBadge from './TagBadge';
 import './StoryModal.scss';
 
 export interface StoryModalProps {
+  /** False while it leaves: the page keeps it, and its story, until it has gone. @default true */
+  open?: boolean;
   story: ApiScrumStory;
   members: MemberMap;
   sprints: ApiScrumSprint[];
@@ -31,7 +37,8 @@ export interface StoryModalProps {
   onOpenTask: (task: ApiScrumTask) => void;
   /** Open the task editor in create mode for this story. */
   onAddTask: () => void;
-  onDeleteTask: (taskId: string) => void;
+  /** Resolves once the task is gone from the board, or the delete was refused: its question stays, busy, until then. */
+  onDeleteTask: (taskId: string) => void | Promise<unknown>;
   /** Delete this story and its tasks; offered for a backlog story only. */
   onDeleteStory: () => void;
   /** The story delete is in flight: its confirm button says so and ignores clicks. */
@@ -56,18 +63,24 @@ type EditFocus = 'title' | 'description' | 'criteria';
  * keyboard/assistive path (HTML5 drag and drop is mouse-only).
  */
 export default function StoryModal({
-  story, members, sprints, scale, canWrite = true,
+  open = true, story, members, sprints, scale, canWrite = true,
   onClose, onUpdateStory, onOpenTask, onAddTask, onDeleteTask, onDeleteStory, deleting = false,
   onCommentError, onCommentPosted,
 }: StoryModalProps) {
   const [confirm, setConfirm] = useState<Confirm>(null);
+  /** Another question while one is up is a new row at once, so Cancel takes focus again. */
+  const [question, setQuestion] = useState(0);
+  const [deletingTask, setDeletingTask] = useState(false);
   // In-place editing of the story's text (the create-only StoryEditorModal has
   // always pointed here for edits; until 2026-09-25 nothing was wired).
   const [editing, setEditing] = useState<null | EditFocus>(null);
+  /** Each edit's form is new, also over the last one's while that fades: it takes focus, and its rows are its own. */
+  const [edit, setEdit] = useState(0);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftDescription, setDraftDescription] = useState('');
   const [draftCriteria, setDraftCriteria] = useState<string[]>([]);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const questionRef = useRef<HTMLDivElement>(null);
   const criteria = story.acceptance_criteria;
   // A criterion past its soft limit is kept and flagged; Save waits until it fits.
   const canSave = Boolean(draftTitle.trim()) && criteriaFit(draftCriteria);
@@ -87,16 +100,45 @@ export default function StoryModal({
     : `Delete ${story.key} and its ${taskCount} task${taskCount === 1 ? '' : 's'}? `
       + 'Their comments and history go too. This can\'t be undone.';
 
-  // Esc backs out of an edit first; only a second Esc closes the story.
+  // Esc backs out of an edit first; only a second Esc closes the story. Taken in the capture phase, ahead
+  // of the dialog, which hears it in the bubble phase; the × and the scrim still close at once. With focus in
+  // another dialog, the ⌘K palette over this one, the key is that dialog's.
   useEffect(() => {
+    if (!open || !editing) return undefined;
     const onEscape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (editing) setEditing(null);
-      else onClose();
+      if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return;
+      const inDialog = document.activeElement?.closest('[role="dialog"]');
+      if (inDialog && inDialog !== sheetRef.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setEditing(null);
     };
-    document.addEventListener('keydown', onEscape);
-    return () => document.removeEventListener('keydown', onEscape);
-  }, [onClose, editing]);
+    document.addEventListener('keydown', onEscape, true);
+    return () => document.removeEventListener('keydown', onEscape, true);
+  }, [open, editing]);
+
+  const ask = (next: Confirm) => {
+    // A delete under way keeps its question, which says so, until it ends.
+    if (deleting || deletingTask) return;
+    if (confirm) setQuestion(question + 1);
+    setConfirm(next);
+  };
+
+  const deleteConfirmed = async () => {
+    if (confirm?.kind !== 'task') {
+      onDeleteStory();
+      return;
+    }
+    setDeletingTask(true);
+    await onDeleteTask(confirm.task.id);
+    setDeletingTask(false);
+    setConfirm(null);
+    // The question's focus goes to the sheet, since the row that asked has gone. Focus moved elsewhere meanwhile stays.
+    const active = document.activeElement;
+    if (!active || active === document.body || questionRef.current?.contains(active)) {
+      sheetRef.current?.focus({ preventScroll: true });
+    }
+  };
 
   /**
    * `focus` picks which field takes the cursor: the one the reader asked to change. Adding criteria
@@ -106,6 +148,7 @@ export default function StoryModal({
     setDraftTitle(story.title);
     setDraftDescription(story.description_md ?? '');
     setDraftCriteria(focus === 'criteria' && criteria.length === 0 ? [''] : criteria);
+    setEdit(edit + 1);
     setEditing(focus);
   };
 
@@ -124,47 +167,47 @@ export default function StoryModal({
     setEditing(null);
   };
 
-  // Focus starts on the close button, inside the dialog.
-  useEffect(() => { closeRef.current?.focus(); }, []);
-
   return (
-    <div className="story-modal-backdrop" onClick={onClose} role="presentation">
-      <div
-        className="story-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="story-modal-key story-modal-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button ref={closeRef} className="story-modal__close" onClick={onClose} aria-label="Close story">
-          <X size={20} />
-        </button>
-
-        <header className="story-modal__head">
-          <div className="story-modal__head-row">
-            <span className="story-modal__key" id="story-modal-key">{story.key}</span>
-            {canWrite && !editing && (
-              <button type="button" className="story-modal__edit" onClick={() => startEdit('title')}>
-                <Pencil size={12} aria-hidden="true" />
-                Edit
-              </button>
-            )}
-          </div>
-          {editing ? (
-            <input
-              className="story-modal__title-input"
-              aria-label="Story title"
-              value={draftTitle}
-              maxLength={200}
-              autoFocus={editing === 'title'}
-              onChange={(e) => setDraftTitle(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); }}
-            />
-          ) : (
-            <h2 className="story-modal__title" id="story-modal-title">{story.title}</h2>
-          )}
-        </header>
-
+    <Modal
+      ref={sheetRef}
+      open={open}
+      onClose={onClose}
+      width={640}
+      className="story-modal"
+      // The sheet, not its first field: that is the comment box, at the end of the story.
+      initialFocusRef={sheetRef}
+      glideKey={editing ? 'edit' : 'read'}
+      title={
+        <>
+          <span className="story-modal__key">{story.key}</span>{' '}
+          <span className="story-modal__swap">
+            <Fading over open={editing !== null} className="story-modal__title-edit">
+              <input
+                key={edit}
+                className="story-modal__title-input"
+                aria-label="Story title"
+                value={draftTitle}
+                maxLength={200}
+                autoFocus={editing === 'title'}
+                onChange={(e) => setDraftTitle(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); }}
+              />
+            </Fading>
+            <Fading over open={!editing}>{story.title}</Fading>
+          </span>
+        </>
+      }
+      // Beside the key, and out of the heading, which names the dialog.
+      tabs={canWrite && (
+        <Fading open={!editing}>
+          <button type="button" className="story-modal__edit" onClick={() => startEdit('title')}>
+            <Pencil size={12} aria-hidden="true" />
+            Edit
+          </button>
+        </Fading>
+      )}
+    >
+      <div className="story-modal__body">
         <div className="story-modal__meta">
           {story.points != null && <PointsChip points={story.points} />}
           {hours != null && <EstimateChip estimate={`${hours}h`} />}
@@ -187,72 +230,79 @@ export default function StoryModal({
           </div>
         )}
 
-        {!editing && criteria.length > 0 && (
-          <section className="story-modal__criteria">
-            <h3 className="story-modal__section-title" id="story-modal-criteria-title">Acceptance criteria</h3>
-            <ol className="story-modal__criteria-list" aria-labelledby="story-modal-criteria-title">
-              {criteria.map((c, i) => <li key={i}>{c}</li>)}
-            </ol>
-          </section>
-        )}
-        {!editing && criteria.length === 0 && canWrite && (
-          <button type="button" className="story-modal__add-criteria" onClick={() => startEdit('criteria')}>
-            <Plus size={12} aria-hidden="true" />
-            Add acceptance criteria
-          </button>
-        )}
-
-        {editing ? (
-          <div className="story-modal__edit-form">
-            <CriteriaEditor value={draftCriteria} onChange={setDraftCriteria} autoFocus={editing === 'criteria'} />
-            <label className="story-modal__label" htmlFor="story-modal-description">Description</label>
-            <textarea
-              id="story-modal-description"
-              aria-describedby="story-modal-description-hint"
-              rows={6}
-              value={draftDescription}
-              maxLength={20000}
-              placeholder="Notes, links, anything the team needs…"
-              autoFocus={editing === 'description'}
-              onChange={(e) => setDraftDescription(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveEdit(); }}
-            />
-            <div className="story-modal__edit-foot">
-              <span className="story-modal__hint" id="story-modal-description-hint">
-                **bold** · `code` · - lists · ⌘/Ctrl+Enter to save
-              </span>
-              <button type="button" className="story-modal__edit-cancel" onClick={() => setEditing(null)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="story-modal__edit-save"
-                onClick={saveEdit}
-                disabled={!canSave}
-              >
-                Save
-              </button>
-            </div>
+        {/* What the story says, and the form that edits it, in one place. */}
+        {(canWrite || criteria.length > 0 || story.description_md) && (
+          <div className="story-modal__swap">
+            <Fading as="div" over open={!editing} className="story-modal__text">
+              {criteria.length > 0 ? (
+                <section className="story-modal__criteria">
+                  <h3 className="story-modal__section-title" id="story-modal-criteria-title">Acceptance criteria</h3>
+                  <ol className="story-modal__criteria-list" aria-labelledby="story-modal-criteria-title">
+                    {criteria.map((c, i) => <li key={i}>{c}</li>)}
+                  </ol>
+                </section>
+              ) : canWrite && (
+                <button type="button" className="story-modal__add-criteria" onClick={() => startEdit('criteria')}>
+                  <Plus size={12} aria-hidden="true" />
+                  Add acceptance criteria
+                </button>
+              )}
+              {story.description_md ? (
+                <div className="story-modal__description">
+                  <MarkdownText>{story.description_md}</MarkdownText>
+                </div>
+              ) : canWrite && (
+                <button type="button" className="story-modal__add-description" onClick={() => startEdit('description')}>
+                  <Plus size={12} aria-hidden="true" />
+                  Add a description
+                </button>
+              )}
+            </Fading>
+            <Fading as="div" over open={editing !== null} className="story-modal__edit-form">
+              <Fragment key={edit}>
+                <CriteriaEditor value={draftCriteria} onChange={setDraftCriteria} autoFocus={editing === 'criteria'} />
+                <label className="story-modal__label" htmlFor="story-modal-description">Description</label>
+                <textarea
+                  id="story-modal-description"
+                  aria-describedby="story-modal-description-hint"
+                  rows={6}
+                  value={draftDescription}
+                  maxLength={20000}
+                  placeholder="Notes, links, anything the team needs…"
+                  autoFocus={editing === 'description'}
+                  onChange={(e) => setDraftDescription(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveEdit(); }}
+                />
+                <div className="story-modal__edit-foot">
+                  <span className="story-modal__hint" id="story-modal-description-hint">
+                    **bold** · `code` · - lists · ⌘/Ctrl+Enter to save
+                  </span>
+                  <button type="button" className="story-modal__edit-cancel" onClick={() => setEditing(null)}>
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="story-modal__edit-save"
+                    onClick={saveEdit}
+                    disabled={!canSave}
+                  >
+                    Save
+                  </button>
+                </div>
+              </Fragment>
+            </Fading>
           </div>
-        ) : story.description_md ? (
-          <div className="story-modal__description">
-            <MarkdownText>{story.description_md}</MarkdownText>
-          </div>
-        ) : canWrite ? (
-          <button type="button" className="story-modal__add-description" onClick={() => startEdit('description')}>
-            <Plus size={12} aria-hidden="true" />
-            Add a description
-          </button>
-        ) : null}
+        )}
 
         <section className="story-modal__tasks">
           <h3 className="story-modal__section-title">Tasks</h3>
-          {story.tasks.length === 0 && (
-            <p className="story-modal__empty">No tasks yet.</p>
-          )}
-          <ul className="story-modal__task-list">
-            {story.tasks.map((t) => (
-              <li key={t.id} className="story-modal__task">
+          <FoldList
+            className="story-modal__task-list"
+            items={story.tasks}
+            itemKey={(t) => t.id}
+            empty={<p className="story-modal__empty">No tasks yet.</p>}
+            renderItem={(t) => (
+              <div className="story-modal__task">
                 <span className="story-modal__task-key">{t.key}</span>
                 <button
                   type="button"
@@ -270,14 +320,14 @@ export default function StoryModal({
                     type="button"
                     className="story-modal__task-delete"
                     aria-label={`Delete ${t.key}`}
-                    onClick={() => setConfirm({ kind: 'task', task: t })}
+                    onClick={() => ask({ kind: 'task', task: t })}
                   >
                     <Trash2 size={14} />
                   </button>
                 )}
-              </li>
-            ))}
-          </ul>
+              </div>
+            )}
+          />
 
           {canWrite && (
             <>
@@ -290,11 +340,11 @@ export default function StoryModal({
               >
                 <Plus size={14} aria-hidden="true" /> Add task
               </button>
-              {capped && (
+              <Fold open={capped}>
                 <p className="story-modal__cap" id="story-modal-cap">
                   {`All ${story.points} points are assigned. Raise the story's points to add a task.`}
                 </p>
-              )}
+              </Fold>
             </>
           )}
         </section>
@@ -332,58 +382,32 @@ export default function StoryModal({
               </select>
             </label>
             {/* Only from the backlog: a sprint's scope never drops by deletion. */}
-            {backlog && (
+            <Fading open={backlog}>
               <button
                 type="button"
                 className="story-modal__delete"
-                onClick={() => setConfirm({ kind: 'story' })}
+                onClick={() => ask({ kind: 'story' })}
               >
                 Delete story
               </button>
-            )}
+            </Fading>
           </footer>
         )}
 
-        {/* Keyed by its subject, so Cancel takes focus whenever the question changes. */}
-        {confirm && (
-          <div
-            key={confirm.kind === 'task' ? confirm.task.id : 'story'}
-            className="story-modal__confirm"
-            role="alertdialog"
-            aria-label="Confirm delete"
-          >
-            <p>
-              {confirm.kind === 'task'
-                ? `Delete ${confirm.task.key}? This also removes its comments and move history.`
-                : storyQuestion}
-            </p>
-            <div className="story-modal__confirm-actions">
-              {/* An alertdialog takes focus, and Cancel is the safe place for it. */}
-              <button type="button" autoFocus onClick={() => setConfirm(null)}>Cancel</button>
-              {confirm.kind === 'task' ? (
-                <button
-                  type="button"
-                  className="story-modal__confirm-delete"
-                  onClick={() => { onDeleteTask(confirm.task.id); setConfirm(null); }}
-                >
-                  Delete task
-                </button>
-              ) : (
-                // Busy, not disabled: it keeps its colour and focus, and a second click is ignored.
-                <button
-                  type="button"
-                  className="story-modal__confirm-delete"
-                  aria-busy={deleting}
-                  onClick={() => { if (!deleting) onDeleteStory(); }}
-                >
-                  {deleting && <Loader2 className="story-modal__spinner" size={14} aria-hidden="true" />}
-                  {deleting ? 'Deleting…' : 'Delete story'}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+        <div className="story-modal__confirm" ref={questionRef}>
+          <InlineConfirm
+            key={question}
+            open={confirm !== null}
+            message={confirm?.kind === 'task'
+              ? `Delete ${confirm.task.key}? This also removes its comments and move history.`
+              : storyQuestion}
+            confirmLabel={confirm?.kind === 'task' ? 'Delete task' : 'Delete story'}
+            busy={deleting || deletingTask}
+            onConfirm={() => { void deleteConfirmed(); }}
+            onCancel={() => setConfirm(null)}
+          />
+        </div>
       </div>
-    </div>
+    </Modal>
   );
 }

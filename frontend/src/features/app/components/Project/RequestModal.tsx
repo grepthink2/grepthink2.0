@@ -1,5 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import React, { useId, useRef, useState } from 'react';
+import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
+import { Modal } from '@/components/Modal/Modal';
+import { Textarea } from '@/components/Textarea/Textarea';
 import { api } from '@/lib/api';
 import './RequestModal.scss';
 
@@ -12,34 +15,31 @@ interface RequestModalProps {
   onSuccess?: (requestId: string) => void;
 }
 
+/** Asks to join a project, with a message for its managers if you like. */
 const RequestModal: React.FC<RequestModalProps> = ({ isOpen, projectId, onClose, onSuccess }) => {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formId = useId();
+  const messageRef = useRef<HTMLTextAreaElement>(null);
 
-  // Closing discards the draft and any error, however the modal was closed.
+  // Each opening starts empty. Cleared then, not on closing: the dialog still shows the text while it leaves.
   const [wasOpen, setWasOpen] = useState(isOpen);
   if (wasOpen !== isOpen) {
     setWasOpen(isOpen);
-    if (!isOpen) {
+    if (isOpen) {
       setMessage('');
       setError(null);
     }
   }
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+    if (message.length > MAX_MESSAGE_LENGTH) {
+      messageRef.current?.focus(); // the field says how far over it is
+      return;
+    }
     setError(null);
     setLoading(true);
     try {
@@ -53,73 +53,40 @@ const RequestModal: React.FC<RequestModalProps> = ({ isOpen, projectId, onClose,
     }
   };
 
-  const handleCancel = () => {
-    setMessage('');
-    setError(null);
-    onClose();
-  };
-
-  const remaining = MAX_MESSAGE_LENGTH - message.length;
-
   return (
-    <div className="request-modal-backdrop" onClick={onClose}>
-      <div className="request-modal" onClick={(e) => e.stopPropagation()}>
-        <button
-          className="request-modal__close"
-          onClick={onClose}
-          type="button"
-          aria-label="Close modal"
+    <Modal
+      open={isOpen}
+      onClose={onClose}
+      title="Project Request"
+      closeDisabled={loading}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose} disabled={loading}>
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} loading={loading} loadingLabel="Sending…">
+            Send request
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit}>
+        <Alert tone="error" className="request-modal__error" open={error !== null}>
+          {error}
+        </Alert>
+        <Textarea
+          ref={messageRef}
+          label="Add a message"
+          optional
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder="Introduce yourself or say why you'd like to join..."
+          rows={5}
+          maxLength={MAX_MESSAGE_LENGTH}
           disabled={loading}
-        >
-          <X size={24} />
-        </button>
-        <form className="request-modal__content" onSubmit={handleSubmit}>
-          <h2 className="request-modal__title">Project Request</h2>
-          {error && (
-            <p className="request-modal__error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="request-modal__field">
-            <label htmlFor="request-message" className="request-modal__label">
-              Add a message (optional)
-            </label>
-            <div className="request-modal__textarea-wrap">
-              <textarea
-                id="request-message"
-                className="request-modal__textarea"
-                value={message}
-                onChange={(e) => setMessage(e.target.value.slice(0, MAX_MESSAGE_LENGTH))}
-                placeholder="Introduce yourself or say why you'd like to join..."
-                rows={5}
-                maxLength={MAX_MESSAGE_LENGTH}
-                disabled={loading}
-              />
-              <span className="request-modal__char-count" aria-live="polite">
-                {remaining}
-              </span>
-            </div>
-          </div>
-          <div className="request-modal__actions">
-            <button
-              type="button"
-              className="request-modal__button request-modal__button--cancel"
-              onClick={handleCancel}
-              disabled={loading}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="request-modal__button request-modal__button--submit"
-              disabled={loading}
-            >
-              {loading ? 'Sending...' : 'Send request'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        />
+      </form>
+    </Modal>
   );
 };
 

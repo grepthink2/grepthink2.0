@@ -45,91 +45,33 @@
   flex-shrink: 0;
 }
 
-// The student list, then the TA list.
-.roster__lists {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-lg;
+// The strip is as wide as its two tabs, and each tab as wide as its own words.
+.roster__tabs {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: $spacing-md;
+
+  .gt-tabs__tab {
+    flex: 0 1 auto;
+    min-width: 112px;
+  }
 }
 
-.roster__action-message {
+.roster__banner {
+  margin-bottom: $spacing-md;
+}
+
+// One line, with Unsend on it: the icon, the words and the buttons share its middle.
+.roster .roster__banner--message {
+  align-items: center;
+}
+
+.roster__banner-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: $spacing-sm;
-  margin-bottom: $spacing-md;
-  padding: $spacing-sm $spacing-md;
-  border-radius: $border-radius-sm;
-  font-size: $font-size-sm;
-  animation: roster-msg-in 0.18s ease;
-
-  &--success {
-    background: var(--gt-success-soft);
-    color: var(--gt-success-text);
-    // A .25 wash of the solid: no border token has that value.
-    border: 1px solid color-mix(in srgb, var(--gt-success) 25%, transparent);
-  }
-
-  &--error {
-    background: var(--gt-error-soft);
-    color: var(--gt-error-text);
-    // A .2 wash of the solid: no border token has that value.
-    border: 1px solid color-mix(in srgb, var(--gt-error) 20%, transparent);
-  }
-}
-
-.roster__skipped {
-  margin-bottom: $spacing-md;
-}
-
-.roster__unsend-btn {
-  flex-shrink: 0;
-  background: none;
-  border: 1px solid currentColor;
-  border-radius: $border-radius-sm;
-  padding: 2px $spacing-sm;
-  font-family: $primary-font;
-  font-size: $font-size-sm;
-  font-weight: 500;
-  cursor: pointer;
-  color: inherit;
-  opacity: 0.9;
-  // 0.15s doesn't match either gt-transition mixin's duration (0.2s/0.3s);
-  // left as a literal rather than silently speeding/slowing it.
-  transition: opacity 0.15s ease;
-  white-space: nowrap;
-  margin-left: auto;
-
-  &:hover {
-    opacity: 1;
-  }
-}
-
-.roster__action-message-dismiss {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  font-size: 1rem;
-  line-height: 1;
-  cursor: pointer;
-  color: inherit;
-  opacity: 0.6;
-  border-radius: 50%;
-
-  &:hover {
-    opacity: 1;
-  }
-}
-
-@keyframes roster-msg-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to   { opacity: 1; transform: translateY(0); }
 }
 
 @media (max-width: 768px) {

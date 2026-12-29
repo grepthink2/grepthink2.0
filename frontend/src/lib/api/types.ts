@@ -33,7 +33,8 @@ export interface ApiClass {
   /** The last day of classes, before finals (YYYY-MM-DD); null until the class has one. */
   end_date?: string | null;
   year?: number;
-  image_url?: string;
+  /** The class card's banner; null once its instructor has removed the image. */
+  image_url?: string | null;
   status?: 'active' | 'complete';
   /** My Classes: live enrollment count from class_enrollments. */
   enrolled_count?: number;
@@ -328,6 +329,8 @@ export interface ApiRosterStudent {
   /** Class-scoped role: 'student' or 'ta' (only meaningful when registered). */
   enrollment_role?: EnrollmentRole;
   projects: string[];
+  /** The teams a TA is the meeting TA of, by name; empty for everyone else. A Review TA's teams are not here. */
+  ta_projects?: string[];
   /** roster_entries.id — present only for manually added rows; used to delete them. */
   roster_entry_id?: string | null;
 }
@@ -670,6 +673,9 @@ export interface UpdateAssignmentTsrPayload {
   scrum_master_notes?: string;
 }
 
+/** `custom` is an assignment whose questions are a form; it never becomes another type, nor another type it. */
+export type ApiAssignmentType = 'tsr' | 'interest_form' | 'feedback' | 'custom';
+
 export interface ApiAssignment {
   id: string;
   /** Backend uses capital T for this column */
@@ -678,7 +684,7 @@ export interface ApiAssignment {
   close_date: string;
   status: 'draft' | 'publish';
   class_id: string;
-  assignment_type?: string;
+  assignment_type?: ApiAssignmentType;
   created_at?: string;
   /** Instructor list: any TSR row exists for this assignment */
   has_tsr_responses?: boolean;
@@ -692,6 +698,15 @@ export interface ApiAssignment {
   students_submitted?: number;
   feedback_submitted?: number;
   feedback_total?: number;
+  /** Custom assignments only, for every reader; null while there is no form (the instructor's list). */
+  form_filled_in_by?: 'each_student' | 'team' | null;
+  /** Instructor list, custom assignments only: how its form stands. It can be published once the form is. */
+  form_status?: 'none' | 'draft' | 'published';
+  /** Published, and its draft differs from what is published. */
+  form_has_changes?: boolean;
+  /** Of `form_total`: students, or teams with a student on them when the form is filled in one per team. */
+  form_submitted?: number;
+  form_total?: number;
   /**
    * The deadline instant: the first moment after close_date in the school's time zone. Null for an
    * assignment stored without one, which the database allows, and missing from a feedback overview's
@@ -718,7 +733,7 @@ export interface ApiAssignmentTeam {
 export interface ApiAssignmentDetail {
   id: string;
   Title: string;
-  assignment_type?: string | null;
+  assignment_type?: ApiAssignmentType | null;
   status: 'draft' | 'publish';
   class_id: string;
   open_date: string;
@@ -726,6 +741,8 @@ export interface ApiAssignmentDetail {
   due_at?: string | null;
   accept_until?: string | null;
   teams: ApiAssignmentTeam[];
+  /** A custom assignment only; null while it has no form, which only the instructor sees. */
+  form_filled_in_by?: 'each_student' | 'team' | null;
 }
 
 /** The caller's own submissions across a class's assignments (GET /api/assignments/my-submissions). */
@@ -734,10 +751,12 @@ export interface ApiMySubmissions {
   tsrs: { assignment_id: string; project_id: string | null }[];
   /** Feedback assignments the caller has answered. */
   feedback_assignment_ids: string[];
+  /** One entry per place of a custom assignment the caller, or their team, submitted; no team is null. */
+  custom: { assignment_id: string; project_id: string | null }[];
 }
 
 /** Fallback when the submissions read fails: treat everything as not yet submitted. */
-export const emptyMySubmissions = (): ApiMySubmissions => ({ tsrs: [], feedback_assignment_ids: [] });
+export const emptyMySubmissions = (): ApiMySubmissions => ({ tsrs: [], feedback_assignment_ids: [], custom: [] });
 
 /** Roster alerts for one class the caller created (GET /api/classes/attention-summary). */
 export interface ApiClassAttention {
@@ -761,8 +780,9 @@ export interface CreateAssignmentPayload {
   title: string;
   open_date: string;
   close_date: string;
+  /** A custom assignment is created as a draft. */
   status?: 'draft' | 'publish';
-  assignment_type?: string;
+  assignment_type?: ApiAssignmentType;
 }
 
 export interface UpdateAssignmentPayload {
@@ -770,7 +790,7 @@ export interface UpdateAssignmentPayload {
   open_date?: string;
   close_date?: string;
   status?: 'draft' | 'publish';
-  assignment_type?: string;
+  assignment_type?: ApiAssignmentType;
   /** An ISO instant with its offset (e.g. `date.toISOString()`): the backend reads a value without one as UTC. */
   accept_until?: string;
   clear_accept_until?: boolean;
@@ -2014,4 +2034,344 @@ export interface OfficeHoursInput {
   location: string | null;
   zoom_url: string | null;
   note: string | null;
+}
+
+// Forms
+
+/** What a form is for: the class's final review, or one custom assignment. */
+export type ApiFormUse = 'final_review' | 'assignment';
+export type ApiFormRole = 'meeting_ta' | 'review_ta' | 'instructor';
+export type ApiFormSource =
+  | 'sprint_report'
+  | 'release_summary'
+  | 'test_report'
+  | 'burnup'
+  | 'attendance'
+  | 'repositories';
+
+export interface ApiFormOption {
+  id: string;
+  label: string;
+}
+
+interface ApiFormNumberSettings {
+  /** Null in a draft while the field is empty; never in a published block. */
+  min: number | null;
+  max: number | null;
+  step: 1 | 0.5 | 0.1;
+  unit: string;
+}
+
+interface ApiFormChoiceSettings {
+  options: ApiFormOption[];
+  /** Several may be picked. */
+  multiple: boolean;
+}
+
+/** Any question. A draft's question keeps the settings of a kind it used to have; publishing drops them. */
+interface ApiFormQuestion extends Partial<ApiFormNumberSettings>, Partial<ApiFormChoiceSettings> {
+  id: string;
+  question: string;
+  guidelines_md: string;
+  placeholder?: string;
+  required: boolean;
+  asked: 'once' | 'each_member';
+  /** A review form's only: who answers, never empty. */
+  answered_by?: ApiFormRole[];
+  /** A review form's only: what students read before the review. */
+  team_note_md?: string;
+}
+
+/** One block of a form, told apart by `kind`. Its id never changes: answers are stored by it. */
+export type ApiFormBlock =
+  | { id: string; kind: 'section'; title: string; intro_md: string }
+  | (ApiFormQuestion & { kind: 'short_answer' | 'long_answer' })
+  | (ApiFormQuestion & ApiFormNumberSettings & { kind: 'number' })
+  | (ApiFormQuestion & ApiFormChoiceSettings & { kind: 'choice' })
+  | { id: string; kind: 'text'; body_md: string }
+  | { id: string; kind: 'evidence'; source: ApiFormSource };
+
+/** A form as its instructor edits it: GET /api/forms/:id, and what creating and publishing answer. */
+export interface ApiForm {
+  id: string;
+  class_id: string;
+  use: ApiFormUse;
+  assignment_id: string | null;
+  title: string;
+  /** 'template:<key>', 'form:<id>', 'outline' or 'blank'. */
+  started_from: string;
+  /** An assignment's form only. */
+  filled_in_by: 'each_student' | 'team' | null;
+  /** "Show to students", on a review form. */
+  team_page_on: boolean;
+  status: 'draft' | 'published';
+  version: number | null;
+  published_at: string | null;
+  /** Goes up with every write of the draft; the next write names it. */
+  rev: number;
+  saved_at: string | null;
+  /** The draft. */
+  blocks: ApiFormBlock[];
+  /** What people use now; null until the first publish. */
+  published_blocks: ApiFormBlock[] | null;
+  /** Of the class's teams (or students) as it is now. */
+  answers: { answered: number; total: number; unit: 'teams' | 'students' };
+  /** How many answered each block, earlier versions of it included. */
+  answers_by_block: Record<string, number>;
+}
+
+/** A row of GET /api/classes/:classId/forms. */
+export interface ApiFormSummary {
+  id: string;
+  use: ApiFormUse;
+  title: string;
+  status: 'draft' | 'published';
+  version: number | null;
+  /** Published, and its draft differs from what is published. */
+  has_changes: boolean;
+  assignment_id: string | null;
+  saved_at: string | null;
+}
+
+/** What a new form can start from: GET /api/classes/:classId/form-starts. */
+export interface ApiFormStart {
+  /** A template's key, a form's id, or 'blank'. */
+  id: string;
+  from: 'grepthink' | 'own' | 'blank';
+  title: string;
+  about: string | null;
+  /** The class an own form is of. */
+  class_label: string | null;
+  sections: number;
+  questions: number;
+  section_names: string[];
+}
+
+/** POST /api/classes/:classId/forms. */
+export interface CreateFormInput {
+  use: ApiFormUse;
+  /** An assignment's form only, and required there. */
+  assignment_id?: string;
+  start:
+    | { from: 'template' | 'form'; id: string }
+    | { from: 'outline'; blocks: ApiFormBlock[] }
+    | { from: 'blank' };
+  title?: string;
+}
+
+/** PUT /api/forms/:id/draft. */
+export interface SaveFormDraftInput {
+  rev: number;
+  title: string;
+  blocks: ApiFormBlock[];
+  /** An assignment's form, until its first publish. */
+  filled_in_by?: 'each_student' | 'team';
+}
+
+/** One entry of the `detail` a refused publish (422) answers with. */
+export interface ApiFormPublishError {
+  /** Null for the error of the form itself. */
+  block_id: string | null;
+  field: string;
+  message: string;
+}
+
+export interface ApiFormAnswer {
+  block_id: string;
+  /** Who answered on a review form; null on an assignment's answers. */
+  role: ApiFormRole | null;
+  /** The team member it is about, on a question asked for each one. */
+  subject_id: string | null;
+  value: string | number | string[] | null;
+  version: number;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+/** An answer to a question that has changed since, or about someone who left the team, with the block as it was asked. */
+export type ApiEarlierAnswer = ApiFormAnswer & { block: ApiFormBlock };
+
+// the review form in use
+
+/** A team's review form with every role's answers: GET /api/projects/:projectId/review-form. */
+export interface ApiReviewForm {
+  /** As it is published; null while the class has none in use. */
+  form: { id: string; title: string; version: number; blocks: ApiFormBlock[] } | null;
+  /**
+   * `ta`: a TA of the class with no part in this team, who reads everything and may answer nothing. Someone who
+   * is both of the team's TAs is `meeting_ta` here, and may answer as `review_ta` too.
+   */
+  viewer_role: ApiFormRole | 'ta';
+  /** The team's members, then anyone else an answer is about. */
+  people: { user_id: string; name: string; on_team: boolean }[];
+  answers: ApiFormAnswer[];
+  /** Given under a version whose question has changed since, or about someone who left the team. */
+  earlier: ApiEarlierAnswer[];
+}
+
+/** PUT /api/projects/:projectId/review-form/answers: only what changed, at most 200. */
+export interface SaveReviewAnswersInput {
+  /** The version of the form on screen. */
+  version: number;
+  answers: {
+    block_id: string;
+    role: ApiFormRole;
+    /** Null on a question asked once, a member of the team on one asked for each. */
+    subject_id: string | null;
+    /** Null clears the answer. */
+    value: ApiFormAnswer['value'];
+  }[];
+}
+
+export interface ApiDocumentEvidence {
+  state: 'none' | 'draft' | 'final';
+  updated_at: string | null;
+  finalized_at: string | null;
+  document_id: string | null;
+}
+
+/** The newest sprint that has a report; `made` of the project's `sprints` have one. */
+export interface ApiSprintReportEvidence extends ApiDocumentEvidence {
+  sprint_name: string | null;
+  made: number;
+  sprints: number;
+}
+
+/** The report's scenarios. Null while none has been run; one that has not been run has not passed. */
+export interface ApiTestReportEvidence extends ApiDocumentEvidence {
+  tests_passed: number | null;
+  tests_total: number | null;
+}
+
+/** The sprint the board opens on, in the unit it opens in. `none` before the first one starts. */
+export interface ApiBurnupEvidence {
+  state: 'none' | 'data';
+  sprint: { name: string; starts_at: string; ends_at: string } | null;
+  unit: 'points' | 'hours';
+  done: number;
+  total: number;
+  /** The days that were saved, oldest first: there can be gaps. */
+  days: { day: string; scope: number; completed: number }[];
+}
+
+/** Weekly TA meetings. Withheld from everyone but the instructor and the team's Meeting TA. */
+export type ApiAttendanceEvidence =
+  | { state: 'withheld' }
+  | {
+      state: 'none' | 'data';
+      meetings: number;
+      by_member: { user_id: string; present: number; late: number; absent: number }[];
+    };
+
+export interface ApiRepositoriesEvidence {
+  state: 'none' | 'data';
+  repos: { repo_url: string; provider: 'github' | 'gitlab' }[];
+}
+
+/** GET /api/projects/:projectId/evidence: the sources that were asked for. */
+export interface ApiEvidenceMap {
+  sprint_report?: ApiSprintReportEvidence;
+  release_summary?: ApiDocumentEvidence;
+  test_report?: ApiTestReportEvidence;
+  burnup?: ApiBurnupEvidence;
+  attendance?: ApiAttendanceEvidence;
+  repositories?: ApiRepositoriesEvidence;
+}
+
+/** "How you'll be reviewed": the published questions that have a note for the team, under their sections. */
+export interface ApiReviewGuide {
+  title: string;
+  /** A null title: questions before the form's first section. */
+  sections: { title: string | null; items: { question: string; note_md: string }[] }[];
+}
+
+// custom assignments
+
+/** A team member a question is asked about, or who submitted. */
+export interface ApiFormPerson {
+  user_id: string;
+  name: string;
+}
+
+/**
+ * Where one submission of a custom assignment goes: one of the student's teams, or no team for a student
+ * on none (`people` is then empty, and nothing asked for each member is asked).
+ */
+export interface ApiFormPlace {
+  project_id: string | null;
+  project_name: string | null;
+  /** Who "for each team member" is: the teammates, and the student too on a form filled in one per team. */
+  people: ApiFormPerson[];
+  /** The first time; null until it is submitted. */
+  submitted_at: string | null;
+  updated_at: string | null;
+  /** The last to submit it. */
+  submitted_by: ApiFormPerson | null;
+  answers: ApiFormAnswer[];
+  /** Read only. Those about someone who left the team are here too, and `subject_name` names them. */
+  earlier: (ApiEarlierAnswer & { subject_name: string | null })[];
+}
+
+/** A published form as whoever fills it in reads it. */
+export interface ApiPublishedForm {
+  id: string;
+  title: string;
+  version: number;
+  filled_in_by: 'each_student' | 'team';
+  blocks: ApiFormBlock[];
+}
+
+/** GET /api/assignments/:id/form. */
+export interface ApiAssignmentForm {
+  form: ApiPublishedForm;
+  window: { open_date: string | null; close_date: string | null; due_at: string | null; accept_until: string | null };
+  /** True for a student of the class, whatever the window; false for the instructor and a TA. */
+  can_submit: boolean;
+  /** A student's only. Empty for a student on no team when the form is filled in one per team. */
+  places: ApiFormPlace[];
+}
+
+/** PUT /api/assignments/:id/form/submission: every answer of one place. What is left out is cleared. */
+export interface SubmitAssignmentFormInput {
+  /** Null only for a student on no team. */
+  project_id: string | null;
+  /** The version of the form that was answered. */
+  version: number;
+  answers: { block_id: string; subject_id: string | null; value: ApiFormAnswer['value'] }[];
+}
+
+/** One entry of the `detail` a submission with a required question left empty (422) answers with. */
+export interface ApiFormMissingAnswer {
+  block_id: string;
+  subject_id: string | null;
+  message: string;
+}
+
+export interface ApiFormSubmissionRow {
+  project_id: string | null;
+  project_name: string | null;
+  /** The student; null on a form filled in one per team. */
+  respondent: ApiFormPerson | null;
+  /** Who its answers are about, on the team still or not. */
+  people: ApiFormPerson[];
+  submitted_at: string;
+  updated_at: string;
+  /** First submitted at or after the deadline. */
+  late: boolean;
+  version: number;
+  answers: ApiFormAnswer[];
+  earlier: ApiEarlierAnswer[];
+}
+
+/** GET /api/assignments/:id/form/submissions (the class instructor). */
+export interface ApiFormSubmissions {
+  /** Null until the form is published. */
+  form: ApiPublishedForm | null;
+  /** By team, then by name. */
+  submissions: ApiFormSubmissionRow[];
+  /** Students, once per team of theirs; on a form filled in one per team, teams. Empty while a draft. */
+  not_submitted: (Partial<ApiFormPerson> & { project_id: string | null; project_name: string | null })[];
+  /** Of `total_count`: the class's students, or its teams with a student on them. */
+  submitted_count: number;
+  total_count: number;
 }

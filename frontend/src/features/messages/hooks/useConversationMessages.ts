@@ -2,14 +2,18 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { api, type ApiMessage } from '@/lib/api';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/auth';
-import { applyIncoming, prependOlder, reconcileOptimistic } from '../threadReducer';
+import {
+  applyIncoming, applyLatestPage, messageKey, prependOlder, reconcileOptimistic, type ThreadMessage,
+} from '../threadReducer';
 import { normalizeTimestamp, type IncomingMessageRow } from '../inboxReducer';
 
 interface State {
-  messages: ApiMessage[];
+  messages: ThreadMessage[];
   loading: boolean;
   loadingOlder: boolean;
   hasMore: boolean;
+  /** The last request for an older page failed: loadOlder() asks for it again. */
+  olderFailed: boolean;
   error: string | null;
 }
 
@@ -20,7 +24,7 @@ interface ThreadState extends State {
 
 /** A conversation just opened: empty, and loading unless there is none. */
 function openedThread(id: string | null): ThreadState {
-  return { id, messages: [], loading: id !== null, loadingOlder: false, hasMore: false, error: null };
+  return { id, messages: [], loading: id !== null, loadingOlder: false, hasMore: false, olderFailed: false, error: null };
 }
 
 /**
@@ -60,11 +64,11 @@ export function useConversationMessages(conversationId: string | null) {
       (res) => {
         if (cancelled.current || seq !== requestSeq.current) return;
         cursor.current = res.next_cursor;
-        update(id, () => ({
+        update(id, prev => ({
           id,
-          messages: [...res.messages].reverse(), // newest-first → chronological
+          messages: applyLatestPage(prev.messages, [...res.messages].reverse()), // newest-first → chronological
           loading: false, loadingOlder: false,
-          hasMore: res.next_cursor != null, error: null,
+          hasMore: res.next_cursor != null, olderFailed: false, error: null,
         }));
       },
       (err: unknown) => {
@@ -78,7 +82,7 @@ export function useConversationMessages(conversationId: string | null) {
     const before = cursor.current;
     if (!conversationId || !before) return;
     const seq = ++requestSeq.current;
-    update(conversationId, prev => prev.loadingOlder ? prev : { ...prev, loadingOlder: true });
+    update(conversationId, prev => prev.loadingOlder ? prev : { ...prev, loadingOlder: true, olderFailed: false });
     try {
       const res = await api.getMessages(conversationId, { before });
       if (cancelled.current || seq !== requestSeq.current) return;
@@ -91,7 +95,7 @@ export function useConversationMessages(conversationId: string | null) {
       }));
     } catch {
       if (cancelled.current || seq !== requestSeq.current) return;
-      update(conversationId, prev => ({ ...prev, loadingOlder: false }));
+      update(conversationId, prev => ({ ...prev, loadingOlder: false, olderFailed: true }));
     }
   }, [conversationId, update]);
 
@@ -139,25 +143,34 @@ export function useConversationMessages(conversationId: string | null) {
   }, [conversationId, loadInitial, update]);
 
   const addOptimisticMessage = useCallback((msg: ApiMessage) => {
-    setThread(prev => ({ ...prev, messages: [...prev.messages, msg] }));
-  }, []);
+    update(conversationId, prev => ({ ...prev, messages: [...prev.messages, { ...msg, arrival: 'sent' }] }));
+  }, [conversationId, update]);
 
   const confirmOptimistic = useCallback((tempId: string, real: ApiMessage) => {
-    setThread(prev => ({
+    update(conversationId, prev => ({
       ...prev,
       messages: reconcileOptimistic(prev.messages, tempId, real),
     }));
-  }, []);
+  }, [conversationId, update]);
 
-  const dropOptimistic = useCallback((tempId: string) => {
-    setThread(prev => ({
+  /** It was not sent. It stays, marked `failed`, for its bubble to leave; then removeFailed() takes it out. */
+  const failOptimistic = useCallback((tempId: string) => {
+    update(conversationId, prev => ({
       ...prev,
-      messages: prev.messages.filter(m => m.id !== tempId),
+      messages: prev.messages.map(m => (m.id === tempId ? { ...m, failed: true } : m)),
     }));
-  }, []);
+  }, [conversationId, update]);
 
-  const { messages, loading, loadingOlder, hasMore, error } = thread;
+  const removeFailed = useCallback((key: string) => {
+    update(conversationId, prev => ({
+      ...prev,
+      messages: prev.messages.filter(m => !m.failed || messageKey(m) !== key),
+    }));
+  }, [conversationId, update]);
+
+  const { messages, loading, loadingOlder, hasMore, olderFailed, error } = thread;
   return {
-    messages, loading, loadingOlder, hasMore, error, loadOlder, reload, addOptimisticMessage, confirmOptimistic, dropOptimistic,
+    messages, loading, loadingOlder, hasMore, olderFailed, error, loadOlder, reload,
+    addOptimisticMessage, confirmOptimistic, failOptimistic, removeFailed,
   };
 }

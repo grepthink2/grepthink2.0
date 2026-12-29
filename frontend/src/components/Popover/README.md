@@ -21,7 +21,9 @@ A small floating panel hung from a button (settings, a short form, a Menu), whic
 - `padded`, default `true`; `false` for a Menu, which brings its own padding.
 - Other props (`role`, `aria-labelledby`, `className`) reach the panel.
 
-The panel is at least 180px wide; give its content the width it needs. It fades and slides 6px in.
+- `glideKey`: a name for what the panel holds (a step, a view). When it changes, the panel glides to its new height.
+
+The panel is at least 180px wide; give its content the width it needs. It settles in from its anchor's side and goes back the same way. While it leaves it takes no pointer and no key, and it goes on showing its content.
 
 ## The consumer supplies
 
@@ -32,6 +34,16 @@ The panel is at least 180px wide; give its content the width it needs. It fades 
 - Do use a Popover for a few controls that belong to one button; a Menu inside one for a list of actions.
 - Do use an InfoPopover for an explanation behind an ⓘ.
 - Don't put a long form in a Popover: that is a Modal or a Drawer.
+
+## Motion for a card of your own
+
+The kit's cards share these, and the bundle exports them. A card that is none of the kit's takes them rather than a time of its own.
+
+- `usePresence(open, ref)` keeps a card in the page while it leaves. Render it while `mounted`, and give it its leaving class while `leaving`; `opened` says it opened after the first render. The element is inert as it leaves, and goes when its own animation has ended. Opened again meanwhile, it arrives again.
+- `useHeld(value)` is the last value there was: what a leaving card goes on showing when its item has been cleared.
+- `useGlideHeight(ref, key)` glides an element to its new height when `key` changes. Modal and Popover take the key as `glideKey`.
+- `motionTokens()` reads the motion tokens as numbers and easings, and `play(el, frames, timing)` is `element.animate()`, or nothing where there is no time to play.
+- `settled(el)` resolves when an element's own animations are over, `canAnimate()` says whether the browser can tell, and `whenOnScreen(el, seen)` runs once when an element comes into the window. `nearWindow(items)` picks the items of a list that are in or just outside it.
 
 ## Themes
 

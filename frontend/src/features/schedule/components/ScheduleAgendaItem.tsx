@@ -1,10 +1,9 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Avatar } from '@/components/Avatar/Avatar';
 import type { ScheduleItemData, ScheduleLens } from '../scheduleModel';
 import { personName, rowClassName, scheduleRow } from '../scheduleRow';
 import { ScheduleIcon } from './ScheduleIcon';
-import { ScheduleRowHead, ScheduleRowMeta, ScheduleRowTime, ScheduleZoomLink } from './ScheduleRowParts';
+import { ScheduleRowActions, ScheduleRowHead, ScheduleRowMeta, ScheduleRowTime, ScheduleZoomLink } from './ScheduleRowParts';
 import './scheduleAgenda.scss';
 
 export interface ScheduleAgendaItemProps {
@@ -18,30 +17,40 @@ export interface ScheduleAgendaItemProps {
   overlaps: ScheduleItemData[];
   /** Staff: where "Mark attendance" on a live or past TA meeting goes. */
   markAttendanceHref: string;
+  /** A hairline above it: the row before it is a meeting too, not the Now line or the day's heading. */
+  ruled?: boolean;
   onOpen?: (item: ScheduleItemData) => void;
 }
 
 /**
- * One agenda row (an <li>): the range and duration, the kind tile, title / context / the people by
+ * One agenda row, in a list item of the day's FoldList: the range and duration, the kind tile, title / context / the people by
  * name / the note, and an actions column: "Join Zoom" inside the join window, a quiet outlined "Zoom"
  * before it, and "Mark attendance" for the TA who runs it on a live or past TA meeting. Port of the agenda variant
  * of design/components/schedule/ScheduleItem.jsx, without the MeetingCard expansion and its toggle.
  */
 export function ScheduleAgendaItem({
-  item, lens, now, zone, schoolZone, showSchoolTime, overlaps, markAttendanceHref, onOpen,
+  item, lens, now, zone, schoolZone, showSchoolTime, overlaps, markAttendanceHref, ruled = false, onOpen,
 }: ScheduleAgendaItemProps) {
   const row = scheduleRow(item, { lens, now, zone, schoolZone, showSchoolTime });
   const { status } = row;
 
-  const actions: ReactNode[] = [];
-  if (row.joinable) actions.push(<ScheduleZoomLink key="zoom" item={item} primary />);
-  else if (item.zoomUrl && status === 'upcoming') actions.push(<ScheduleZoomLink key="zoom" item={item} primary={false} />);
-  if (row.marksAttendance) {
-    actions.push(<Link key="mark" className="gt-sched-item__action" to={markAttendanceHref}>Mark attendance</Link>);
-  }
+  const actions = [
+    {
+      name: 'zoom',
+      action: row.joinable || (item.zoomUrl && status === 'upcoming') ? <ScheduleZoomLink item={item} primary={row.joinable} /> : null,
+    },
+    {
+      name: 'mark',
+      action: row.marksAttendance ? <Link className="gt-sched-item__action" to={markAttendanceHref}>Mark attendance</Link> : null,
+    },
+  ];
 
   return (
-    <li className={rowClassName(item, row, overlaps.length)} aria-current={status === 'live' ? 'true' : undefined}>
+    <div
+      className={rowClassName(item, row, overlaps.length, ruled ? 'gt-sched-item--ruled' : '')}
+      data-reorder-id={item.id}
+      aria-current={status === 'live' ? 'true' : undefined}
+    >
       <ScheduleRowTime item={item} row={row} />
       <span className="gt-sched-item__tile"><ScheduleIcon name={row.meta.icon || 'calendar-days'} size={16} /></span>
       <div className="gt-sched-item__main">
@@ -61,7 +70,7 @@ export function ScheduleAgendaItem({
         {item.note && status !== 'cancelled' && <p className="gt-sched-item__note">{item.note}</p>}
         {status === 'cancelled' && item.cancelReason && <p className="gt-sched-item__reason">{item.cancelReason}</p>}
       </div>
-      {actions.length > 0 && <div className="gt-sched-item__actions">{actions}</div>}
-    </li>
+      <ScheduleRowActions actions={actions} />
+    </div>
   );
 }

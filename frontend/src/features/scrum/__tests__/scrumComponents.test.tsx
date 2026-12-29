@@ -109,7 +109,7 @@ describe('StoryCard', () => {
         order={{ onMove, first: true, last: false }}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Move US-3 up' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move US-3 up' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Move US-3 down' }));
     expect(onMove).toHaveBeenCalledWith('down');
     expect(onSelect).not.toHaveBeenCalled();                  // a sibling of the card, not inside it
@@ -123,20 +123,20 @@ describe('StoryCard', () => {
   it('shows hours progress on an hours project, the bar filled by hours', () => {
     const { container } = render(<StoryCard story={story} members={members} progressUnit="hours" />);
     expect(screen.getByText('1/2 tasks · 8/12h')).toBeInTheDocument();
-    expect(container.querySelector<HTMLElement>('.gt-story__bar-fill')!.style.width).toBe('67%');
+    expect(container.querySelector<HTMLElement>('.gt-progress__fill')!.style.width).toBe('67%');
   });
 
   it('shows the points label and a bar by tasks without the prop', () => {
     const { container } = render(<StoryCard story={story} members={members} />);
     expect(screen.getByText('1/2 tasks · 3/8 pts')).toBeInTheDocument();
-    expect(container.querySelector<HTMLElement>('.gt-story__bar-fill')!.style.width).toBe('50%');
+    expect(container.querySelector<HTMLElement>('.gt-progress__fill')!.style.width).toBe('50%');
   });
 
   it('shows an empty bar and says so when no task of an hours story is estimated', () => {
     const unestimated = { ...story, tasks: story.tasks.map((t) => ({ ...t, estimate_hours: null })) };
     const { container } = render(<StoryCard story={unestimated} members={members} progressUnit="hours" />);
     expect(screen.getByText('1/2 tasks · no estimates yet')).toBeInTheDocument();
-    expect(container.querySelector<HTMLElement>('.gt-story__bar-fill')!.style.width).toBe('0%');
+    expect(container.querySelector<HTMLElement>('.gt-progress__fill')!.style.width).toBe('0%');
   });
 });
 
@@ -251,7 +251,7 @@ describe('BacklogRow', () => {
       />,
     );
     const up = screen.getByRole('button', { name: 'Move US-4 up' });
-    expect(screen.getByRole('button', { name: 'Move US-4 down' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move US-4 down' })).toHaveAttribute('aria-disabled', 'true');
     expect(up.compareDocumentPosition(screen.getByText('US-4')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(up);
     expect(onMove).toHaveBeenCalledWith('up');

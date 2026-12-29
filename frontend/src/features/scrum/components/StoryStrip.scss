@@ -1,0 +1,14 @@
+@use '@styles/index.scss' as *;
+
+// A card's place in the strip (ScrumBoardPage.scss, .scrum-board__stories). Its corners are the card's, for the ring.
+.story-strip__cell {
+  display: grid;
+  min-width: 0;
+  border-radius: var(--gt-radius-md);
+
+  // Its buttons are beside the card: what it glides over does not show between them.
+  &.gt-moved { background: var(--gt-surface); }
+
+  &--added { @include gt-settle(0, .75); } // 6px, --gt-travel-sm: it arrives as an item of a list does
+  &--leaving { @include gt-fade-leave(var(--gt-dur-fast)); }
+}

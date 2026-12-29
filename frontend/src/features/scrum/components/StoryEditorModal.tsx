@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Button } from '@components/Button/Button';
+import { Modal } from '@components/Modal/Modal';
 import type { ApiCreateStoryBody, ApiScrumMember, ApiScrumSprint } from '@/lib/api';
 import type { EstimateScale } from '../config/scrumTags';
 import { cleanCriteria, criteriaFit } from '../utils/criteria';
@@ -8,6 +9,8 @@ import { PointPicker } from './ScalePicker';
 import './StoryEditorModal.scss';
 
 interface Props {
+  /** False while it leaves: the page keeps it, and its form, until it has gone. @default true */
+  open?: boolean;
   members: ApiScrumMember[];
   sprints: ApiScrumSprint[];
   /** Sprint the board is currently showing — the default for a new story. */
@@ -26,7 +29,7 @@ interface Props {
  * New Story → story → add tasks — continues without a second hunt.
  */
 export default function StoryEditorModal({
-  members, sprints, currentSprintId, scale, saving = false, onClose, onCreate,
+  open = true, members, sprints, currentSprintId, scale, saving = false, onClose, onCreate,
 }: Props) {
   const [title, setTitle] = useState('');
   const [criteria, setCriteria] = useState<string[]>([]);
@@ -37,16 +40,6 @@ export default function StoryEditorModal({
   const titleRef = useRef<HTMLInputElement>(null);
   // A criterion past its soft limit is kept and flagged; the story waits until it fits.
   const ready = Boolean(title.trim()) && criteriaFit(criteria);
-
-  useEffect(() => {
-    const onEscape = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onEscape);
-    return () => document.removeEventListener('keydown', onEscape);
-  }, [onClose]);
-
-  // The title takes focus when the form opens, and only then: the page passes a new onClose on
-  // every render, and a board refresh while the form is open must not pull focus back to Title.
-  useEffect(() => { titleRef.current?.focus(); }, []);
 
   const submit = () => {
     if (!ready || saving) return;
@@ -65,19 +58,20 @@ export default function StoryEditorModal({
   };
 
   return (
-    <div className="story-editor-backdrop" onClick={onClose} role="presentation">
-      <div
-        className="story-editor"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="story-editor-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button className="story-editor__close" onClick={onClose} aria-label="Close">
-          <X size={20} />
-        </button>
-        <h2 className="story-editor__title" id="story-editor-title">New story</h2>
-
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="New story"
+      className="story-editor"
+      initialFocusRef={titleRef}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={submit} disabled={!ready} loading={saving} loadingLabel="Creating…">Create story</Button>
+        </>
+      }
+    >
+      <div className="story-editor__form">
         <label className="story-editor__field">
           <span className="story-editor__label">Title</span>
           <input
@@ -133,22 +127,7 @@ export default function StoryEditorModal({
             </select>
           </label>
         </div>
-
-        <footer className="story-editor__foot">
-          <button type="button" className="story-editor__cancel" onClick={onClose}>Cancel</button>
-          {/* Busy is not disabled: submit()'s in-flight guard ignores a second click. */}
-          <button
-            type="button"
-            className="story-editor__submit"
-            onClick={submit}
-            disabled={!ready}
-            aria-busy={saving}
-          >
-            {saving && <Loader2 className="story-editor__spinner" size={14} aria-hidden="true" />}
-            {saving ? 'Creating…' : 'Create story'}
-          </button>
-        </footer>
       </div>
-    </div>
+    </Modal>
   );
 }

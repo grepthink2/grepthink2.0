@@ -1,24 +1,28 @@
 // Modal — ported from design/components/feedback/feedback.css so the two stay diffable: the Modal
-// block (with its dark tone), then its lines from the file's phone and reduced-motion blocks. The × is IconButton
-// (components/IconButton), which brings its own styles. The fades are named after the component
-// and defined once, here.
+// block (with its dark tone), then its lines from the file's phone block. The × is IconButton
+// (components/IconButton), which brings its own styles.
+@use '@styles/motion' as *;
 
 /* ── Modal — one dialog shell: z --gt-z-modal (100), above the sidebar (99) and header,
    below toasts (1000) and the date picker (1100). Header and footer pinned, body scrolls. ── */
 .gt-modal-backdrop {
   position: fixed; inset: 0; z-index: var(--gt-z-modal); display: flex; align-items: center; justify-content: center;
   padding: 16px; box-sizing: border-box; background-color: var(--gt-scrim); backdrop-filter: blur(4px);
-  animation: gt-modal-fade-in 0.15s ease-out;
+  @include gt-fade;
 }
-.gt-modal-backdrop--closing { animation: gt-modal-fade-out 0.15s ease-out forwards; pointer-events: none; }
+.gt-modal-backdrop--closing { @include gt-fade-leave(var(--gt-dur-fast)); }
+/* One dialog took over from another (scrimSwap.ts): the new scrim is there at once, the old one clear. */
+.gt-modal-backdrop[data-swap] { animation: none; }
+.gt-modal-backdrop--closing[data-swap] { background-color: transparent; backdrop-filter: none; transition: none; } /* none: under reduced motion index.css gives every change a transition of one frame */
 .gt-modal-backdrop--inline { position: relative; inset: auto; z-index: auto; min-height: 100%; animation: none; }
-@keyframes gt-modal-fade-in { from { opacity: 0; } }
-@keyframes gt-modal-fade-out { to { opacity: 0; } }
 .gt-modal {
   position: relative; display: flex; flex-direction: column; width: 100%; max-height: 88vh; box-sizing: border-box;
   background: var(--gt-surface-raised); border-radius: 12px; box-shadow: var(--gt-shadow-modal);
   font-family: var(--gt-font-sans); color: var(--gt-text-primary); outline: none;
+  @include gt-settle(0, 1);
 }
+.gt-modal-backdrop--closing .gt-modal { @include gt-settle-leave; }
+.gt-modal[data-gliding] .gt-modal__body { overflow-y: hidden; } /* a sheet gliding to a new height (glideKey) shows no scrollbar for the moment */
 .gt-modal--sm { max-width: 400px; }
 .gt-modal--md { max-width: 560px; }
 .gt-modal--lg { max-width: 760px; }
@@ -57,16 +61,13 @@
 .gt-modal--dark .gt-empty .gt-empty__desc { color: var(--gt-dark-text-muted); }
 .gt-modal--dark .gt-badge--info { background-color: var(--gt-dark-accent-soft); color: var(--gt-dark-accent-text); }
 
-/* ── Phones + reduced motion ──────────────────────────────── */
+/* ── Phones ───────────────────────────────────────────────── */
 @media (max-width: 767px) {
   .gt-modal-backdrop { padding: 12px; }
-  .gt-modal { max-height: calc(100vh - 24px); }
+  /* dvh: vh ignores a phone browser's URL bar, which pushed a tall sheet's head and foot out of view */
+  .gt-modal { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
   .gt-modal__head { padding: 16px 56px 0 16px; }
   .gt-modal__body { padding: 14px 16px 16px; }
   .gt-modal__footer { padding: 12px 16px; }
   .gt-modal__footer .gt-button { flex: 1 1 auto; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .gt-modal-backdrop { animation: gt-modal-fade-in 0.15s ease-out; }
-  .gt-modal-backdrop--closing { animation: none; opacity: 0; }
 }

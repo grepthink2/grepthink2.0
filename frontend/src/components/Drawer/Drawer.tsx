@@ -45,8 +45,8 @@ export interface DrawerProps extends Omit<HTMLAttributes<HTMLElement>, 'title' |
  * `<aside>` with `role="dialog"` and `aria-modal`, 420px from the right for an editor that wants the
  * page behind it in view (the assignment editor), or from the left for the phone navigation. A
  * header with the × ("Close") and a footer stay pinned with hairlines while the body scrolls. It
- * slides 24px in and fades over 0.2s, reversing on close, and only fades under reduced motion; full
- * width on phones. Everything else is useDialog's, as for Modal: the stack, focus in, trapped and
+ * settles in from its own edge and goes back the same way while the scrim fades, and only fades under
+ * reduced motion; full width on phones. Everything else is useDialog's, as for Modal: the stack, focus in, trapped and
  * given back, Esc and the scrim for the topmost dialog only, the scroll lock, `closeDisabled`.
  *
  * Native props and `ref` reach the sheet. Codebase-side: a caller's `aria-describedby` follows the
@@ -59,7 +59,7 @@ export function Drawer({
   const sheetRef = useRef<HTMLElement>(null);
   const id = useId();
   const { mounted, closing, onScrimDown } = useDialog({
-    open, onClose, closeDisabled, initialFocusRef, sheetRef, exitMs: 200, inPlace: !portal,
+    open, onClose, closeDisabled, initialFocusRef, sheetRef, inPlace: !portal,
   });
   // The caller's ref follows the sheet, which mounts and unmounts with the drawer: set on every commit.
   useImperativeHandle(ref, () => sheetRef.current as HTMLElement);

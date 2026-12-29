@@ -14,6 +14,8 @@ import { NotificationsProvider } from '@features/notifications/hooks/useNotifica
 import { PreviewProvider } from '@/lib/previewContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
 import { ScheduleRedirect } from '@features/schedule/components/ScheduleRedirect';
+// Last: earlier, the bundler splits a helper out of the entry into one more file for every visitor.
+import { PageScrollBar } from '@features/scrollbar/PageScrollBar';
 
 // Every /app page except Home is code-split with React.lazy, so the entry
 // chunk every visitor downloads holds the shell, the landing page and the
@@ -43,6 +45,10 @@ const ScrumBoardPage = lazy(() => import('@features/scrum/pages/ScrumBoardPage')
 // A team's document, and the address a link that knows only the document opens it by.
 const DocumentPage = lazy(() => import('@features/documents/pages/DocumentPage'));
 const DocumentRedirect = lazy(() => import('@features/documents/pages/DocumentRedirect'));
+const FormBuilderPage = lazy(() => import('@features/forms/pages/FormBuilderPage'));
+// Who submitted a custom assignment, and what.
+const CustomResponsesPage = lazy(() => import('@features/forms/pages/CustomResponsesPage'));
+const ReviewGuidePage = lazy(() => import('@features/forms/pages/ReviewGuidePage'));
 const AnalyticsPage = lazy(() => import('@features/analytics/pages/AnalyticsPage'));
 const PersonPage = lazy(() => import('@features/people/pages/PersonPage'));
 const CreateProject = lazy(() => import('@features/app/pages/CreateProject'));
@@ -50,7 +56,7 @@ const CreateProject = lazy(() => import('@features/app/pages/CreateProject'));
 // profile, fully isolated component subtree (no other route imports it).
 const Assign = lazy(() => import('@features/app/components/Project/Assign/Assign'));
 const Staffing = lazy(() => import('@features/app/components/Project/Assign/Staffing'));
-// AssignmentDetail pulls in TSRS.tsx (recharts via ContributionsTab),
+// AssignmentDetail pulls in TSRS.tsx (the pie via ContributionsTab),
 // InterestForm, and FeedbackForm depending on assignment type — the
 // heaviest single leaf in the app after FinalReviewDetail.
 const AssignmentDetail = lazy(() => import('@features/app/pages/AssignmentDetail'));
@@ -60,7 +66,9 @@ const SettingsRedirect = lazy(() => import('@features/app/components/Settings/Se
 // Where a chat service returns the browser after a team's install screen: it finishes the install and
 // goes to the team's page.
 const ChatCallback = lazy(() => import('@features/chat/ChatCallback'));
-// Auth pages share the animated gradient background (react-gradient-animation), so
+// The Help Center, with its guides and the scenes they are drawn with.
+const HelpCenterPage = lazy(() => import('@features/help/pages/HelpCenterPage'));
+// Auth pages share the animated gradient background (GradientBackGroundWrapper), so
 // they load on demand under their own <Suspense> in the routes below.
 const Login = lazy(() => import('@features/auth/pages/Login'));
 const AuthConfirm = lazy(() => import('@features/auth/pages/AuthConfirm'));
@@ -78,6 +86,9 @@ const OAuthConsent = lazy(() => import('@features/auth/pages/OAuthConsent'));
 // Markdown renderer in the entry chunk every visitor downloads.
 const ContactPage = lazy(() => import('@features/landing/ContactPage'));
 const ShowcasePage = lazy(() => import('@features/landing/showcase/ShowcasePage'));
+// An address the app does not have: inside the shell under /app, a public page everywhere else.
+const NotFound = lazy(() => import('@features/notFound/NotFound'));
+const NotFoundPage = lazy(() => import('@features/notFound/NotFoundPage'));
 
 function App() {
   return (
@@ -103,6 +114,7 @@ function App() {
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/unsubscribe" element={<Unsubscribe />} />
             <Route path="/oauth/consent" element={<OAuthConsent />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
 
           {/* App routes with persistent sidebar (protected: requires auth).
@@ -140,6 +152,10 @@ function App() {
               <Route path="modules" element={<Modules />} />
               <Route path="modules/tsr/:assignmentId" element={<Modules />} />
               <Route path="modules/feedback/:assignmentId" element={<FeedbackViewPage />} />
+              <Route path="modules/custom/:assignmentId" element={<CustomResponsesPage />} />
+              <Route path="forms/review" element={<FormBuilderPage />} />
+              <Route path="forms/assignment/:assignmentId" element={<FormBuilderPage />} />
+              <Route path="review-guide" element={<ReviewGuidePage />} />
               <Route path="ta-management" element={<TAManagement />} />
               <Route path="ta-meetings" element={<TAMeetings />} />
               <Route path="ta-review" element={<TAReview />} />
@@ -157,10 +173,13 @@ function App() {
               <Route path="assignments/:assignmentId" element={<AssignmentDetail />} />
               <Route path="settings/:section?" element={<SettingsRedirect />} />
               <Route path="discord/callback" element={<ChatCallback provider="discord" />} />
-              <Route path="help-center" element={<div>Help Center - Coming Soon</div>} />
+              <Route path="help-center/:guideId?" element={<HelpCenterPage />} />
+              <Route path="*" element={<NotFound />} />
             </Route>
           </Route>
         </Routes>
+        {/* After the pages: a public page's header has the bar's layer, and would be drawn over it. */}
+        <PageScrollBar />
       </Router>
     </ErrorBoundary>
   );

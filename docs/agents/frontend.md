@@ -9,15 +9,18 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   no backend act-as, so it does not show a specific student's real data.
 - **Shared UI components.** Basic elements (buttons, fields, dialogs, alerts, badges, avatars, cards,
   tabs) come from `frontend/src/components/`, which the Design System artifact is built from; today
-  the kit holds Button, IconButton (ghost, solid, danger, and raised: the app header's raised surface), Spinner, the fields (FieldShell, Input, Textarea, Select,
-  SearchField, PasswordField, CodeInput, Checkbox, Toggle, RadioGroup, DatePickerField, Slider), the
+  the kit holds Button, IconButton (ghost, solid, danger, and raised: the app header's raised surface), Spinner, the fields (FieldShell, Input, Textarea (`autoGrow`: as tall as its text), MarkdownField (a Textarea with four marks and their reading), Select,
+  SearchField, PasswordField, CodeInput, Checkbox, Toggle, RadioGroup, DatePickerField, Slider), Dropdown (one choice from a menu, for
+  a filter or a pager; Select stays the browser's own control, for a form), the
   dialogs (Modal, with a dark tone for the landing page, Drawer, ConfirmDialog with InlineConfirm), Alert,
   EmptyState with NoClassSelected, InfoPopover, Badge (with a small size), CountBadge, UnreadBadge, NewDot
   (the blue "something new" dot, never the red unread count), Tag, FilterChip with FilterChipGroup, Avatar
-  with AvatarGroup, Card, StatCard, ProgressBar, Stepper, Tabs with TabPanel, SegmentedControl,
+  with AvatarGroup, Card, StatCard, ProgressBar, PieChart, Stepper, Tabs with TabPanel, SegmentedControl,
   Pagination with `usePagination`, Table with
-  SortableHeader and `useTableSort`, Popover, Menu (with MenuGroup and a `trailing` slot on MenuItem),
-  Tooltip, Toast, Skeleton, Markdown, PersonLink with PersonHoverCard and OrderControls. Tabs switch
+  SortableHeader and `useTableSort`, Popover, Menu (with MenuGroup, and a `trailing` slot and a `description` line on MenuItem),
+  Tooltip, Toast, Skeleton, Markdown (`marks="inline"` renders bold, italics, code and links only), PersonLink with PersonHoverCard, OrderControls, Fold with FoldList,
+  SwapLabel with DrawnCheck, Slug (below, "The slug"), and Scene with Spotlight (an inert picture of a piece of the
+  interface, with the one control it is about marked). Tabs switch
   panels of different content, a SegmentedControl the view of the same content, and a FilterChip narrows
   a list. A table row that opens something carries a link or button in its first cell (Table's
   `rowHref` / `onRowClick`), never `<tr onClick>`. A status pill names its status
@@ -70,6 +73,11 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   text field matches `:focus-visible` on a click too, so a field with no border of its own gets a blue
   square around it. Set `box-shadow: none` on the field's `:focus` (`outline: none` does nothing here), and
   show the focus on the box around it with `:focus-within`, as `components/Input/Input.scss` does.
+- **A field shows one focus mark.** Use the kit's fields. A field that a feature still draws itself takes
+  `@include gt-field-focus` on its `:focus` (`gt-field-focus-error` while in error, `gt-underline-focus` when it
+  has only a line under it; `src/styles/_mixins.scss`): the kit's accent border and tight ring. A border colour
+  with no `box-shadow` leaves the global ring outside it, two marks at once, and
+  `scripts/__tests__/fieldFocus.test.mjs` fails. In a scrolling box, leave the ring 2px of room at the edges.
 - **Links from emails open from a fresh sign-in.** `ProtectedRoute` sends a signed-out reader through
   `/login` and back, its query string and hash included (a password login only: a Google sign-in
   lands on Home, since `lib/returnTo.ts` remembers only the consent page). `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and
@@ -77,6 +85,14 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   is selected and the page holds itself to the class's students and TAs. `/app/settings/<section>` (an
   email's "Email settings") is a lazy route that goes Home and calls `openSettings`: lazy, so the shell
   is already listening when it asks. `/app/settings` alone opens Settings on Profile.
+- **What an assignment is comes from `assignmentKind(type)`** (`features/app/assignmentKind.ts`), never from comparing
+  `assignment_type` in place: no type is a TSR, and a type this client does not know is `unknown` and opens nothing.
+- **Everything under `/app` belongs to one person.** `ProtectedRoute` keys it by the user's id, so another
+  account signing in from another tab starts the app afresh, and a page needn't clear its own state for
+  that. A renewed token changes nothing. What outlives a visit in `localStorage` still has to carry the
+  user's id in its key when it holds someone's answers (`Interest/draftStorage.ts`).
+- **Unsent messages stay with their conversation.** `useConversations` keeps the text by conversation
+  (`draftOf`, `keepDraft`), in memory, and `MessageComposer` is keyed by it.
 - **The entry chunk stays lean.** Every `/app` page except Home is a `lazy()` route in
   `frontend/src/App.tsx`, heavy modals (Settings among them) go through `lib/lazyModal.ts`, and the
   shell (`AppView`, `Header`, `Sidebar`) imports no page and no Markdown renderer statically: whatever
@@ -107,40 +123,107 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   stylesheets outside landing cannot use `[data-theme]` selectors. Put theme-specific values
   in the token files.
 - **`src/lib/theme.ts` owns the preference.** Settings → General applies System, Light or Dark
-  immediately with `useThemeMode()`. System is the default and follows the device's colour scheme.
+  immediately with `useThemeMode()`. A pick that changes the theme on screen wipes down the window in a view
+  transition (`src/styles/theme-wipe.css`); the system, another tab and a held light page change it at once.
+  System is the default and follows the device's colour scheme.
   The boot script in `index.html` resolves `localStorage['gt-theme']` before styles load and sets
   `data-theme` on `<html>` and the `theme-color` meta tag. `startThemeSync()` keeps both current
   when the system setting or another tab changes. The theme blocks set `color-scheme` for native controls.
 - **The landing, contact and showcase pages stay light.** Their roots carry `data-theme="light"` and the
   pages call `useForceLightTheme()` to hold `<html>` at light while mounted, so portaled dialogs and
   popovers also stay light. On exit the module restores the resolved theme. Their paths are also in the
-  boot script (`index.html`) and in `lib/theme.ts`, so a new public page that stays light goes in both.
+  boot script (`index.html`) and in `lib/theme.ts`, so a new public page that stays light goes in both. The
+  public not-found page is the exception: it is light once it has loaded, and no list can name its addresses.
   All other routes, including login and sign-up, follow the preference.
 - **Motion has tokens too,** in `src/styles/tokens/spacing.css`: `--gt-transition-fast` and
   `--gt-transition-medium` for a control's change of state, and the motion grammar's twelve for everything
   else: five durations (`--gt-dur-*`), three curves (`--gt-ease-*`), two distances (`--gt-travel`,
   `--gt-travel-sm`), the first gap of a stagger (`--gt-stagger-base`) and the reduced-motion switch
-  (`--gt-motion`, which nothing reads yet). The rules for using them are the brand book's Motion section
+  (`--gt-motion`, which the page's scrollbar reads). The rules for using them are the brand book's Motion section
   (`design-system/README.md`), which also says which moves the kit already makes. Switch a drawing or a
   travel off under `prefers-reduced-motion: reduce`.
+- **A card or label that opens and leaves uses the shared parts,** never keyframes, a duration or a curve of its own.
+  - In a stylesheet: `gt-settle($x, $y)` and `gt-settle-leave` for a card, `gt-fade` and `gt-fade-leave` for a label
+    or a scrim (`styles/_motion.scss`). They move `translate`, not `transform`, which several cards centre themselves
+    with. They also repeat their duration with `!important` under reduced motion, so the cut in `index.css`, the net
+    under everything else, leaves them their fades.
+  - In a component: `usePresence(open, ref)` keeps the card mounted, and inert, until the browser says its own
+    animations are over; never write a timer for it. Give it the element that carries the leaving animation.
+    `useHeld` keeps what a leaving card shows when its item has been cleared. The hooks and `motion.ts` are in
+    `components/hooks/`.
+  - Popover, Modal and Drawer do this for their callers. Keep a dialog's `open` and its content apart: a dialog
+    rendered as `{item && <Modal open …>}` goes in one frame, and one whose title comes from a cleared item goes
+    blank as it leaves. `glideKey` (Modal, Popover) glides the height when the named content changes.
+  - Content that opens in the page is a `Fold`, and a list whose items come and go a `FoldList`. A gap goes inside the
+    fold, or it stays behind. Mount a FoldList when its data is there, and give a sort, a filter or a page as
+    its `resetKey`; its empty message is its `empty`, so the message and the last row never stand together.
+  - A table's rows and chips on a line cannot fold: `useKeptItems` (`features/app/hooks/`) keeps one that left until it has
+    faded. A row stays in the page until its list drops it, or `useReorder` has no old places to glide the others from
+    (`Modules/AssignmentList.tsx`).
+  - `Alert` and `InlineConfirm` fold with `open`: render them always, with `open={error !== null}`. FieldShell folds
+    its own error line. Without animations (the unit tests) all of them come and go in one commit, as before.
+  - A label that changes is a `SwapLabel`. A screen reader has the new one from the first frame.
+  - `useStagger(ref, ready)` plays a list's arrival. Call it where the skeleton is, above the list: a list ready on the
+    first render does not play. Its `arrivalKey` is the class of the rows on show, not of the selection. `useReorder(ref, { order, moved })` glides `[data-reorder-id]` elements; it reads the
+    old places while rendering the new `order`, so the order must be in the state of the component that calls it, or
+    above. Measure from a root whose top left corner stays put: one that shrinks from the top hides the move.
+  - A chart draws once, on its first data and on screen: `PieChart` by itself, a page's own SVG marks as
+    `features/analytics/utils/useDrawIn.ts` does (a clip over each mark; the page remembers what has drawn, so a table
+    toggle does not replay it). Show a skeleton until the first answer, or the drawing is spent on zeros.
+  - `ToastStack` draws into `<body>`: look for a toast with `screen`, not in the render's container.
+- **A page gets its arrival from the shell,** and does nothing for it: `usePageArrival` (called in `AppView`) plays it on
+  the children of `<main>` but the header, as the address commits. `arrivalFor` (`features/app/pageArrival.ts`) decides
+  which, from the two paths, the router's navigation type and where the last press was: a fade from the sidebar, the
+  header or a dialog; from the right for a press in the page that goes deeper; nothing for Back, a breadcrumb, a link up,
+  a redirect (`replace`) or a change of `?…` or `#…` alone.
+  - A path is as deep as its parts under `/app`, so a new page needs an entry only when its path does not say how it
+    relates to the others. `pageOf` there lists the paths that are one page, whose tabs or panes have addresses: Modules
+    and `modules/tsr/…`, TA Review and `ta-review/<assignment>` (Final Reviews is a page beside it), Messages, and
+    the Help Center and its guides. Add a new one there.
+  - Use `navigate(…, { replace: true })` for a redirect, or the page it leads to arrives a second time.
+  - A row of a menu that switches the class carries `data-switches-class`: the page then fades though its address stays.
+  - Never leave a `transform`, a `translate` or an animation that fills forwards on a page's root: it becomes the frame
+    of everything `position: fixed` in the page. The arrival itself fills backwards only.
+- **The sign-in pages' background drifts in CSS** (`features/auth/components/GradientBackGroundWrapper`), by `transform`
+  alone, so the page's thread stays idle: animate nothing there that paints (a gradient's stops, `background-position`,
+  `filter`). Reduced motion pauses it, with `!important` over the cut in `index.css`, which would send every disc back to
+  its start. An error above a form there is a `FormError`: give it a new object for each failure, or the same words twice
+  in a row are announced once.
+- **The slug crosses the foot of a page once per visit.** Put the kit's `Slug` last in a `position: relative` box with
+  24px free at its foot, and give it the router's `location.key` as `visit`. It remembers the visits it has begun, in
+  memory, so a skeleton or a refetch does not start it again; leaving the page and coming Back does. Under reduced motion
+  it renders nothing. It reads that query itself: importing `lib/useMediaQuery` from a part that loads on demand splits
+  the hook out of the entry into one more file for every visitor.
+- **An unknown address has a page** (`features/notFound/`), two lazy `*` routes in `App.tsx`: `NotFound` inside the shell
+  under `/app`, and `NotFoundPage`, the same between the landing header and footer, everywhere else. A new route needs
+  nothing for it. A project, an assignment or a document that is missing keeps its own page's words.
 - **The landing page asks where the reader is once,** in `useSectionScroll` (`features/landing/scroll/`). It
   says which section the reader is in, and keeps the reader's place when a change of layout moves that section.
-  Take the current section from it, and add no second listener for it. The header, the page's scrollbar, the
+  Take the current section from it, and add no second listener for it. The header, the
   hero's hold (`scroll/useHold.ts`) and the dots (`components/DotField.tsx`) each have a listener of their own.
   The rules they serve are the brand book's "Marketing surface" section.
 - **`DotField` (a lazy chunk) draws the landing header** while `data-drawn` is on it: the attribute turns the
   header's CSS morph and the CSS dot grid off, so the two never drive it at once. Change the bar's or the pill's
   size in `components/_header-shape.scss`, never in one stylesheet alone.
-- **The page at `/` draws its own scrollbar** (`components/ScrollBar.tsx`, its shape in `scroll/barShape.ts`), a
-  chunk fetched only where `LandingPage`'s media query holds. While it is mounted, a class on `<html>` makes the
-  browser's bar invisible and keeps the width measured just before, so nothing shifts. Chromium and Safari take
-  `::-webkit-scrollbar` and Firefox `scrollbar-color`. Never set both for one browser: Chromium ignores the first
-  beside the second. WebKit reads those rules when it makes a scroller's bar, not when they change, so
-  `hideBrowserBar` has the browser make the bar again (it sets `overflow: hidden` on `<html>`, reads a size and
-  sets it back) after the class goes on and after it comes off. Not run in Safari yet: the review brief is
-  `docs/superpowers/handoffs/2026-12-26-scroll-across-browsers/`. What is drawn on the bar reads `--gt-bar-speed`, `data-direction` and `data-held` from its root:
-  the slug's head does, from the same stylesheet, and has no script of its own.
-- **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a live stage's and
+- **The app draws the page's scrollbar,** on every route (`features/scrollbar/`). The window is what scrolls on every
+  page but Messages, whose two panes scroll: give a new page no scroller of its own, so it gets the bar. `App.tsx` mounts
+  `PageScrollBar` once, after the pages, so that it is drawn over their headers; it fetches `ScrollBar`, a chunk of
+  its own, from 768px with a mouse or trackpad and outside forced colours. `index.css` hides the browser's bar in the same windows from the first paint, by the same media
+  query, so the page is one width with or without a dialog. If the chunk fails, `browser-bar` on `<html>` brings the
+  browser's back. WebKit reads `::-webkit-scrollbar` rules when it makes a bar, not when they change, so
+  `remakeBrowserBar` has it make the bar again whenever they start or stop applying.
+  - The bar is out of sight, and takes no pointer, until `data-shown`: while the page scrolls, while it is held, with
+    the mouse in the last 32px of the window, and for a second after. It stays away while `body` has `overflow:
+    hidden` (a dialog's lock), because a script can scroll a locked page. For half a second after a change of path a
+    scroll is the page being put in its place, and does not show it.
+  - What is drawn on it reads `--gt-bar-speed`, `data-direction` and `data-held` from its root: the slug's head does,
+    from the same stylesheet, and has no script of its own.
+  - `index.css` ends every transition at once under reduced motion, with `!important`. A fade that should keep its time
+    there, as this bar's does, sets `transition-duration` with `!important` too.
+- **Scrollers inside a page share one thin style,** a rule for everything in `body` in `index.css` (the kit's
+  bundle carries it in its base layer). A stylesheet never styles a scrollbar; it may hide one with `scrollbar-width: none`, and
+  `scrollStyle.test.ts` lists the four that do.
+- **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a stage's and
   the course band's). Its holder cuts it down to the box with a clip or a mask, which reach a fixed box where
   `overflow` does not. A transform on anything a sheet is in makes that thing the sheet's frame, and the dots jump:
   move what is beside or inside the sheet's holder, never the holder or what it is in.
@@ -294,6 +377,38 @@ team" and TA Review both render `TsrViewer`, and `useTsrAddress` keeps the team 
 - **The check on close calls** (`useTextChecks`) is off until the server says `text_checks: true`. It is
   asked only about what is on screen, and only about close calls the words leave as own words. It can
   add "reworded" from 70% sure, and never changes a label the words gave. When it doesn't answer, the words decide and the page says nothing.
+- **What moves, once.** The TSRs arrive with the viewer's first answer, and with no other (a team, a view, a filter, a
+  retry). The first graph's lines draw when their card has arrived and they are on screen; anything pressed ends that,
+  and `onDrawn` says it is over when the browser does, at once with no lines. After a wait for the check, the lines
+  fade in together and do not draw. A TSR closed from its stuck header scrolls to its own top in the same frame, so the
+  header stays under the pointer while the body folds.
+
+## Help Center
+
+`features/help/` is `/app/help-center/:guideId?`: short guides for the reader's role in the selected class, each step one
+sentence and one picture ([the spec](../superpowers/specs/2026-12-28-help-center-design.md)). Its content is code, in the
+page's lazy chunk.
+
+- **When a page a guide shows changes, look at the Help Center.** A step's picture is a **scene**: a piece of that page
+  drawn again from the kit with invented data, not a screenshot. Search `content/guides/` for the file you changed (a
+  scene's `from`), and open those guides at `/app/help-center/<guide id>`, signed in as
+  their role.
+- **The scene test** (`content/__tests__/content.test.tsx`) fails when a word in a scene's `says` is no longer in its
+  `from` file: correct the scene and the step's sentence, not only `says`. It cannot see a control that moved, or a word
+  that is still in the file and no longer shown.
+- **A guide is one file,** `content/guides/<id>.tsx`, which exports `guide` and `scenes`. To add one:
+  1. Its id is in `content/sets.ts`, under one role. An id there with no file yet is not listed on the page. A task that
+     two roles do has an id, and a guide, for each.
+  2. Write two to four steps, each one sentence of at most 14 words with the control's name in bold, as the screen names
+     it. The title is at most four words. Open the real page while you write.
+  3. Draw a scene for each step from the kit, the parts in `content/parts/` and the people in `content/sample.ts`, with
+     `data-spot` on the one control the step is about. The rules are in
+     [SCENES.md](../superpowers/handoffs/2026-12-28-help-center/design-answer/SCENES.md).
+  4. An icon that `guideIcons.ts` does not list goes there.
+  5. Look at every step at desktop width and at 375px, light and dark: one ring, on the right control, with a tag that
+     covers no words.
+- **"Take me there"** opens a page by its address, or Join Class and Create Class through `lib/openClassDialogs.ts`, which
+  have none. The shell closes its dialogs when the path changes, so ask for one only once the new address is in place.
 
 ## Tests
 
@@ -305,8 +420,12 @@ team" and TA Review both render `TsrViewer`, and `useTsrAddress` keeps the team 
   `vmMemoryLimit` rather than garbage-collected.
 - Shared helpers are in `src/test/`; use them instead of a copy. `Where` shows the router's address,
   `deferred` is a promise the test settles (for what happens while a request is open), and
-  `jsonResponse` is what `fetch` answers. `findBy…` and `waitFor` wait up to 4 seconds (`setup.ts`), so
+  `jsonResponse` is what `fetch` answers. jsdom has no animations, so a leaving card goes in the commit that closes it;
+  `stubMotion()` (`src/test/motion.ts`) gives the document the motion tokens and running animations, `finish()` ends
+  them, and `played` holds every `element.animate()` call. Call its `restore()`. `findBy…` and `waitFor` wait up to 4 seconds (`setup.ts`), so
   a busy machine doesn't fail a test.
+- `features/messages/__tests__/fakeRealtime.ts` stands in for Supabase's live connection: a test sends a
+  row or a status through it, and only the channels whose filter fits receive it.
 - Vitest keeps compiled modules on disk (`frontend/node_modules/.vitest-cache`), and that cache misses
   a change to a Sass partial: a stylesheet that `@use`s the partial keeps its old CSS. After changing a
   partial, run `npx vitest --clearCache` in `frontend/` before trusting a test that reads styles. CI

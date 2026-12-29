@@ -4,6 +4,7 @@ import {
 import { CircleAlert } from 'lucide-react';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
+import { Fold } from '@/components/Fold/Fold';
 import { Modal } from '@/components/Modal/Modal';
 import './ConfirmDialog.scss';
 
@@ -135,6 +136,11 @@ export function ConfirmDialog({
 }
 
 export interface InlineConfirmProps extends Omit<HTMLAttributes<HTMLDivElement>, 'role' | 'children'> {
+  /**
+   * Folds the row in and out, for one that is always rendered. It keeps its last words while it leaves. Left out, the
+   * row is simply there for as long as it is rendered.
+   */
+  open?: boolean;
   /** "Delete 'Sprint 3 planning'? It disappears from your team's calendars." It names the group. */
   message: ReactNode;
   /** @default 'Delete' */
@@ -166,20 +172,35 @@ export interface InlineConfirmProps extends Omit<HTMLAttributes<HTMLDivElement>,
  * around it. While `busy`, Delete shows `busyLabel` and keeps focus, Cancel waits, and Esc is still
  * stopped, so it never reaches the dialog around the row in the middle of a delete.
  *
+ * With `open` it folds in and out. Cancel takes focus at once, each time it opens, without scrolling to a row that is
+ * still short; the Fold brings it into view when it has its height.
+ *
  * Native props and `ref` reach the group; a caller's `onKeyDown` runs first, and an Esc it prevents is
  * left alone.
  */
-export function InlineConfirm({
-  message, confirmLabel = 'Delete', busyLabel = 'Deleting…', cancelLabel = 'Cancel', busy = false, autoFocus = true,
+export function InlineConfirm({ open, ...props }: InlineConfirmProps) {
+  // Each opening is a new row, so Cancel takes focus in one that opens again as the last one leaves, too.
+  const [wasOpen, setWasOpen] = useState(open);
+  const [opening, setOpening] = useState(0);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpening(opening + 1);
+  }
+  if (open === undefined) return <ConfirmRow {...props} />;
+  return <Fold open={open}><ConfirmRow key={opening} {...props} folds /></Fold>;
+}
+
+function ConfirmRow({
+  folds = false, message, confirmLabel = 'Delete', busyLabel = 'Deleting…', cancelLabel = 'Cancel', busy = false, autoFocus = true,
   onConfirm, onCancel, className = '', onKeyDown, ref, ...rest
-}: InlineConfirmProps) {
+}: Omit<InlineConfirmProps, 'open'> & { folds?: boolean }) {
   const messageId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   // Cancel takes focus once, when the row turns into the confirm, whatever autoFocus does later.
   const [focusOnMount] = useState(autoFocus);
   useEffect(() => {
-    if (focusOnMount) cancelRef.current?.focus();
-  }, [focusOnMount]);
+    if (focusOnMount) cancelRef.current?.focus({ preventScroll: folds });
+  }, [focusOnMount, folds]);
 
   const keyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     onKeyDown?.(e);

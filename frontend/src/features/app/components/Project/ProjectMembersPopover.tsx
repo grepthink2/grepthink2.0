@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Copy, Users } from 'lucide-react';
+import { Button } from '@/components/Button/Button';
 import { Popover } from '@/components/Popover/Popover';
+import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
 import type { ApiProjectTA } from '@/lib/api';
 import { MemberRow } from './MemberRow';
 import type { ProjectMember } from './projectMembers';
@@ -12,6 +14,9 @@ const OPEN_DELAY_MS = 150;
 const CLOSE_DELAY_MS = 300;
 /** How long the copy button reads "Copied". */
 const COPIED_MS = 2000;
+
+const COPY_LABEL = <><Copy size={14} aria-hidden="true" />Copy all emails</>;
+const COPIED_LABEL = <><Check size={14} aria-hidden="true" />Copied</>;
 
 /** Why the panel is open: a hover peek closes once the pointer leaves; a click pins it. */
 type OpenAs = 'hover' | 'pinned';
@@ -148,15 +153,20 @@ export default function ProjectMembersPopover({
           <h3 className="project-members__title">Team members</h3>
           <span className="project-members__count">{countText}</span>
           {copyEmails.length > 0 && (
-            <button
-              type="button"
-              className={`project-members__copy${copied ? ' project-members__copy--copied' : ''}`}
-              onClick={() => void copyAllEmails()}
-            >
-              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-              {/* The visible text is the button's name; the live region announces "Copied". */}
-              <span aria-live="polite">{copied ? 'Copied' : 'Copy all emails'}</span>
-            </button>
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                className="project-members__copy"
+                onClick={() => void copyAllEmails()}
+              >
+                <SwapLabel name={copied ? 'copied' : 'copy'} widest={[COPY_LABEL, COPIED_LABEL]}>
+                  {copied ? COPIED_LABEL : COPY_LABEL}
+                </SwapLabel>
+              </Button>
+              {/* Said here: inside the button, the label on its way out would be read as well. */}
+              <span className="gt-visually-hidden" aria-live="polite">{copied ? 'Copied' : ''}</span>
+            </>
           )}
         </div>
         {count > 0 ? (

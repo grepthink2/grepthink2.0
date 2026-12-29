@@ -4,6 +4,7 @@ import { Bell } from 'lucide-react';
 import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
 import { IconButton } from '@/components/IconButton/IconButton';
 import { Popover } from '@/components/Popover/Popover';
+import { useHeld } from '@/components/hooks/usePresence';
 import { UnreadBadge } from '@/components/UnreadBadge/UnreadBadge';
 import { useClass } from '@/lib/classContext';
 import { openSettings } from '@/lib/openSettings';
@@ -40,6 +41,9 @@ export function NotificationsBell() {
   const { unreadCount, readCount, views, refetch, loadView, loadMore, markRead, markAllRead, toasts, dismissToast } =
     useNotifications();
   const [open, setOpen] = useState(false);
+  // Opening a row closes the panel and marks the row read at once: the panel leaves with the list as it was.
+  const shown = useHeld(open ? { views, unreadCount } : null) ?? { views, unreadCount };
+  const [shape, setShape] = useState('');
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dialogId = useId();
@@ -146,6 +150,7 @@ export function NotificationsBell() {
         align="end"
         padded={false}
         className="gt-notifications-bell__popover"
+        glideKey={shape}
       >
         {/* Named by the panel's heading; until the panel's code arrives (or if it cannot) the heading is
             not there, and aria-label names it instead. */}
@@ -160,14 +165,15 @@ export function NotificationsBell() {
             >
               <NotificationsPanel
                 headingId={headingId}
-                views={views}
-                unreadCount={unreadCount}
+                views={shown.views}
+                unreadCount={shown.unreadCount}
                 onOpen={openEntry}
                 onMarkRead={markRead}
                 onMarkAllRead={markAllRead}
                 onLoadView={loadView}
                 onLoadMore={loadMore}
                 onSettings={openEmailSettings}
+                onShape={setShape}
               />
             </Suspense>
           </ErrorBoundary>
