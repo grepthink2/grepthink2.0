@@ -1,0 +1,32 @@
+// RolePicker: the "Looking for" panel of Create Project and the edit dialog. Tokens only, so no @use.
+
+.role-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gt-space-sm);
+
+  &__own {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    > li {
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
+
+  &__count {
+    margin: 0;
+    font-size: var(--gt-text-caption);
+    color: var(--gt-text-secondary);
+
+    // Kept in the page while it is empty, so a screen reader hears the first count.
+    &:empty {
+      margin-top: calc(-1 * var(--gt-space-sm));
+    }
+  }
+}

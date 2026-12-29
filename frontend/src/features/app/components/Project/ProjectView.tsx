@@ -1,13 +1,9 @@
 import React, { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  Brush,
   Check,
   ChevronDown,
   Code,
-  Database,
   LogOut,
-  MonitorCog,
-  MonitorSmartphone,
   SquarePen,
   Trash2,
   UserPlus,
@@ -43,6 +39,7 @@ import { api } from '@/lib/api';
 import type { ApiProject, ApiProjectMember, ApiProjectTA } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { useSchoolTimezone } from '@/lib/institutions';
+import { roleOf } from '@features/app/lookingForRoles';
 import { canUnseatProductOwner, getMemberCopyEmail } from '@/features/app/utils/memberUtils';
 
 // The team's chat card, for its members: a chunk of its own, loaded when one opens the page.
@@ -191,36 +188,6 @@ function useTeamMeetings(projectId: string | undefined) {
 function spotsText(spots: number): string {
   if (spots <= 0) return 'Team full';
   return spots === 1 ? '1 spot available' : `${spots} spots available`;
-}
-
-function getRoleIcon(roleId: string) {
-  switch (roleId) {
-    case 'designer':
-      return <Brush size={18} />;
-    case 'frontend':
-      return <MonitorSmartphone size={18} />;
-    case 'backend':
-      return <MonitorCog size={18} />;
-    case 'database':
-      return <Database size={18} />;
-    default:
-      return <Code size={18} />;
-  }
-}
-
-function getRoleLabel(roleId: string) {
-  switch (roleId) {
-    case 'designer':
-      return 'Designer';
-    case 'frontend':
-      return 'Frontend Developer';
-    case 'backend':
-      return 'Backend Engineer';
-    case 'database':
-      return 'Database';
-    default:
-      return roleId;
-  }
 }
 
 /** The project page's reads that failed: true for each one that did. */
@@ -686,10 +653,10 @@ const ProjectView: React.FC<ProjectViewProps> = ({
                   Roles needed
                 </h3>
                 <ul className="project-view__roles-list">
-                  {selectedRoles.map((roleId) => (
-                    <li key={roleId} className="project-view__role-item">
-                      <span className="project-view__role-icon-wrap">{getRoleIcon(roleId)}</span>
-                      <span className="project-view__role-label">{getRoleLabel(roleId)}</span>
+                  {selectedRoles.map(roleOf).map(({ id, label, Icon }) => (
+                    <li key={id} className="project-view__role-item">
+                      <span className="project-view__role-icon-wrap"><Icon size={18} aria-hidden /></span>
+                      <span className="project-view__role-label">{label}</span>
                     </li>
                   ))}
                 </ul>

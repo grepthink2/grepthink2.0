@@ -1,8 +1,3 @@
-export interface RoleTag {
-  id: string;
-  label: string;
-}
-
 export const PRESET_SKILLS = [
   'Python',
   'JavaScript',
@@ -42,11 +37,4 @@ export const PRESET_SKILLS = [
   'Rust',
   'Swift',
   'Kotlin',
-];
-
-export const ROLE_OPTIONS: RoleTag[] = [
-  { id: 'designer', label: 'Designer' },
-  { id: 'frontend', label: 'Frontend Engineer' },
-  { id: 'backend', label: 'Backend Engineer' },
-  { id: 'database', label: 'Database' },
 ];

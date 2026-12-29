@@ -1,7 +1,7 @@
 import React, { type ReactNode, type RefObject } from 'react';
 import { FieldShell } from '@/components/FieldShell/FieldShell';
 import SkillsSection from './SkillsSection';
-import { ROLE_OPTIONS } from './constants';
+import RolePicker from '../RolePicker/RolePicker';
 
 interface TeamSidePanelProps {
   /** The column's first section, above the team's. */
@@ -19,7 +19,7 @@ interface TeamSidePanelProps {
   onShowSuggestionsChange: (show: boolean) => void;
   filteredSkills: string[];
   selectedRoles: string[];
-  onToggleRole: (roleId: string) => void;
+  onRolesChange: (roles: string[]) => void;
 }
 
 const TeamSidePanel: React.FC<TeamSidePanelProps> = ({
@@ -37,7 +37,7 @@ const TeamSidePanel: React.FC<TeamSidePanelProps> = ({
   onShowSuggestionsChange,
   filteredSkills,
   selectedRoles,
-  onToggleRole,
+  onRolesChange,
 }) => {
   return (
     <div className="create-project__right-column">
@@ -75,19 +75,7 @@ const TeamSidePanel: React.FC<TeamSidePanelProps> = ({
 
       <div className="create-project__section">
         <h3 className="create-project__section-title">Looking for</h3>
-        <div className="create-project__roles">
-          {ROLE_OPTIONS.map((role) => (
-            <button
-              key={role.id}
-              className={`create-project__role-tag ${
-                selectedRoles.includes(role.id) ? 'active' : ''
-              }`}
-              onClick={() => onToggleRole(role.id)}
-            >
-              {role.label}
-            </button>
-          ))}
-        </div>
+        <RolePicker roles={selectedRoles} onChange={onRolesChange} />
       </div>
     </div>
   );

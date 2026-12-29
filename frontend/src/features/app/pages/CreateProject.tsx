@@ -115,12 +115,6 @@ const CreateProject: React.FC = () => {
     setSkills(skills.filter((s) => s !== skillToRemove));
   };
 
-  const toggleRole = (roleId: string) => {
-    setSelectedRoles((prev) =>
-      prev.includes(roleId) ? prev.filter((id) => id !== roleId) : [...prev, roleId]
-    );
-  };
-
   /** True if the user changed headers or overview text (markdown differs from canonical template). */
   const markdownDiffersFromTemplate = (md: string): boolean => {
     const trimmed = md.trim();
@@ -329,7 +323,7 @@ const CreateProject: React.FC = () => {
             onShowSuggestionsChange={setShowSkillSuggestions}
             filteredSkills={filteredSkills}
             selectedRoles={selectedRoles}
-            onToggleRole={toggleRole}
+            onRolesChange={setSelectedRoles}
           >
             <LogoSection
               projectTitle={projectTitle}

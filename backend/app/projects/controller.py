@@ -3,6 +3,7 @@ Project management business logic
 """
 
 import logging
+import unicodedata
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from uuid import UUID
@@ -45,6 +46,19 @@ PRODUCT_OWNER_PROTECTED = (
     "Only the class instructor, the project owner or the Product Owner can remove or replace "
     "the Product Owner"
 )
+
+#: What a project may look for. The web client holds the same limits (``lookingForRoles.ts``).
+MAX_LOOKING_FOR_ROLES = 10
+ROLE_LABEL_MIN = 2
+ROLE_LABEL_MAX = 40
+TOO_MANY_ROLES_DETAIL = f"A project can look for at most {MAX_LOOKING_FOR_ROLES} roles"
+ROLE_LABEL_DETAIL = (
+    f"A role must be {ROLE_LABEL_MIN} to {ROLE_LABEL_MAX} characters, "
+    "with no line breaks or control characters"
+)
+#: Control characters (line feed among them), the two Unicode line breaks outside that category, and
+#: lone surrogates, which the database cannot store.
+_ROLE_LABEL_REFUSED = frozenset(("Cc", "Zl", "Zp", "Cs"))
 
 REVIEW_DENIED_DETAIL = "Only the class instructor or project owners/admins can review join requests"
 
@@ -169,6 +183,28 @@ def _give_team_its_sprints(client, *, project_id: str, project_name: str, class_
         )
 
 
+def _clean_looking_for_roles(roles: list[str]) -> list[str]:
+    """
+    The roles a project is looking for, as they are stored: trimmed, in the order sent, each one
+    once whatever its case. Each is a listed role's id or a label somebody typed; the list itself is
+    the web client's, so any label within the limits is accepted.
+
+    Raises:
+        HTTPException: 400 for a label outside the limits, or for more than the most a project may have
+    """
+    cleaned: dict[str, str] = {}
+    for role in roles:
+        label = role.strip()
+        if not ROLE_LABEL_MIN <= len(label) <= ROLE_LABEL_MAX or any(
+            unicodedata.category(char) in _ROLE_LABEL_REFUSED for char in label
+        ):
+            raise HTTPException(status_code=400, detail=ROLE_LABEL_DETAIL)
+        cleaned.setdefault(label.casefold(), label)
+    if len(cleaned) > MAX_LOOKING_FOR_ROLES:
+        raise HTTPException(status_code=400, detail=TOO_MANY_ROLES_DETAIL)
+    return list(cleaned.values())
+
+
 def create_project(
     class_id: UUID,
     name: str,
@@ -196,7 +232,8 @@ def create_project(
         description: Project description
         user_id: ID of the user creating the project
         team_size: Maximum team size
-        looking_for_roles: Optional list of role names (stored as JSONB)
+        looking_for_roles: Optional list of role ids and typed labels (stored as JSONB, as
+            :func:`_clean_looking_for_roles` leaves them)
         skills: Optional list of skill names (stored as JSONB)
         sponsor_name: Optional sponsor contact name (class instructor only)
         sponsor_company: Optional sponsor company/organization (class instructor only)
@@ -208,8 +245,12 @@ def create_project(
         The project row as inserted
 
     Raises:
-        HTTPException: If class not found, user lacks permission, or database error occurs
+        HTTPException: If a role is refused, class not found, user lacks permission, or database
+            error occurs
     """
+    if looking_for_roles is not None:
+        looking_for_roles = _clean_looking_for_roles(looking_for_roles)
+
     try:
         client = get_client()
         cid = str(class_id)
@@ -349,6 +390,7 @@ def update_project(
     name: str | None = None,
     description: str | None = None,
     image_url: str | None = None,
+    looking_for_roles: list[str] | None = None,
     sponsor_name: str | None = None,
     sponsor_company: str | None = None,
     sponsor_email: str | None = None,
@@ -356,13 +398,16 @@ def update_project(
     sponsor_description: str | None = None,
 ) -> dict:
     """
-    Update a project's fields (team_size, description, sponsor info).
+    Update a project's fields (team_size, description, the roles it looks for, sponsor info).
 
     Who can edit:
     - Product owner or admin (project members with elevated roles)
     - The class instructor (whoever created the project's class)
 
-    At least one field must be provided.
+    At least one field must be provided. ``looking_for_roles`` replaces the stored list, under the
+    same limits as on create, and an empty list clears it: that is a field given, unlike ``None``.
+
+    Returns the project row as updated.
 
     Round trips: the project with its class's owner embedded, the caller's membership unless
     they are the class instructor, then the update.
@@ -374,6 +419,7 @@ def update_project(
             name,
             description,
             image_url,
+            looking_for_roles,
             sponsor_name,
             sponsor_company,
             sponsor_email,
@@ -383,6 +429,8 @@ def update_project(
     )
     if all_none:
         raise HTTPException(status_code=400, detail="Provide at least one field to update")
+    if looking_for_roles is not None:
+        looking_for_roles = _clean_looking_for_roles(looking_for_roles)
 
     try:
         client = get_client()
@@ -410,6 +458,8 @@ def update_project(
             updates["description"] = description
         if image_url is not None:
             updates["image_url"] = image_url or None
+        if looking_for_roles is not None:
+            updates["looking_for_roles"] = looking_for_roles
         if sponsor_name is not None:
             updates["sponsor_name"] = sponsor_name
         if sponsor_company is not None:

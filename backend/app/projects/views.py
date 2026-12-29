@@ -101,20 +101,21 @@ def update_project(
     data: UpdateProjectRequest,
     user_id: str = Depends(require_user),
 ):
-    project = controller.update_project(
+    """Change a project's details; answers the project row."""
+    return controller.update_project(
         project_id,
         user_id,
         name=data.name,
         team_size=data.team_size,
         description=data.description,
         image_url=data.image_url,
+        looking_for_roles=data.looking_for_roles,
         sponsor_name=data.sponsor_name,
         sponsor_company=data.sponsor_company,
         sponsor_email=data.sponsor_email,
         sponsor_website=data.sponsor_website,
         sponsor_description=data.sponsor_description,
     )
-    return {"message": "Project updated successfully", "project": project}
 
 
 def request_join(data: JoinProjectRequest, user_id: str = Depends(require_user)):

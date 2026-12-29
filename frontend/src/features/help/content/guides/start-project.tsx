@@ -3,7 +3,7 @@ import { Card } from '@components/Card/Card';
 import { FilterChip } from '@components/FilterChip/FilterChip';
 import { Input } from '@components/Input/Input';
 import { Textarea } from '@components/Textarea/Textarea';
-import { ROLE_OPTIONS } from '@features/app/components/CreateProject/constants';
+import { ROLE_OPTIONS } from '@features/app/lookingForRoles';
 import type { DrawnScene, Guide } from '../../guideTypes';
 import { Page } from '../parts/Page';
 import { noop, SPOT } from '../parts/stage';
@@ -63,7 +63,7 @@ export const scenes: Record<string, DrawnScene> = {
   'start-project-3': {
     place: 'Create Project',
     from: 'features/app/components/CreateProject/TeamSidePanel.tsx',
-    says: ['>Team Size</h3>', SIZE, '>Looking for</h3>', 'ROLE_OPTIONS.map'],
+    says: ['>Team Size</h3>', SIZE, '>Looking for</h3>', '<RolePicker'],
     spotlight: { target: `${SPOT} input`, tag: 'Type here', align: 'end' },
     anchor: 'top',
     draw: () => (
