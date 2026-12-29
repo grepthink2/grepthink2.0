@@ -179,3 +179,43 @@ comment each in `App.tsx` for 13 and 18. 1 comes first, then 2 and 3; from there
 - A fade on tab panels.
 - The sign-up pages and the landing page's scrolling.
 - A real 404 status from the server.
+
+## 9. Amendment, 2026-12-29: cards within cards
+
+**Status:** proposed, not yet agreed.
+
+The grammar says how a dialog opens, leaves, replaces another and changes height. It does not say what a card does when
+it moves on to a view of its own, or what two dialogs on screen at once do. In the app on 2026-12-29:
+
+| What happens | Where | Today |
+| --- | --- | --- |
+| A card moves on to a view of its own | Office hours: the list to Add, Edit or Cancel dates, and back | One frame: 369px to 571px, nothing moves, and focus falls to the page |
+| | The chat window: the inbox to a conversation, and back | One frame, and focus falls to the page. Only the messages stagger, once loaded |
+| | Change email: the form to "We sent a confirmation link" | The height glides; the words cut |
+| | Add New Class: the form to what its roster needs | The height glides; the words cut |
+| A dialog opens over a dialog | Settings: Change email, Verify school email. Class Settings: Hide. Edit Project: Delete. Office hours: Delete or Remove | Moves already: it settles from below on a scrim of its own, and the one under it stays still |
+| A dialog replaces a dialog | Scrum board: a story, its tasks, a new task | Moves already, on one scrim |
+| A form replaces what it edits | A story's Edit | Crossfades already |
+
+**The rules, for the brand book's "Motion".**
+
+- **Turn,** for a card that moves on to a view of its own and back: the card and its scrim stay, the height glides, and
+  the new view's title and body settle from the right, `--gt-travel`, `--gt-dur-base`, `--gt-ease-settle`. Going back
+  they settle from the left. The old view goes at once, the actions at the foot and the × change in place, and a title
+  that stays the same does not move. It is the move a Help Center guide makes on Next and Back.
+- **Focus turns with it:** into the new view, and back to the button that opened it. The new view starts at its top, and
+  the old one comes back where it was scrolled to.
+- **A dialog over a dialog** settles as any dialog does, and the one under it stays still. It is for a question or a
+  short form that returns to the same place; a longer way on is a turn.
+- **Tabs** still do not move their panel, nor does a skeleton giving way to content.
+
+**D9. Back in a card moves, though Back on a page does not.** A page's Back is the browser's and has to be there at
+once. A card's Back is a button in the card, and a card goes back the way it came.
+
+**The shared part:** `useTurn(ref, key, turn)` in `components/hooks/`, and `turn` (`'next' | 'back'`) on Modal beside
+`glideKey`. A Modal with a `glideKey` and no `turn` does what it does today.
+
+**One pull request:** the kit, the four places above, the brand book, Modal's guide and `docs/agents/frontend.md`.
+
+**Not in this:** Esc in a view of Office hours still closes the whole dialog, and dialogs over dialogs stay as they are,
+though Modal's guide advises against them.
