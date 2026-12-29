@@ -63,3 +63,17 @@ it('keeps what was typed when it is closed without creating, and a refusal shows
   expect(alert.closest('.gt-fold')).toHaveAttribute('data-folding');
   expect(alert.closest('.gt-modal__footer')).not.toBeNull();
 });
+
+it('a custom form starts as a draft: no status to choose, whatever was chosen before', async () => {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const onCreate = vi.fn(() => Promise.resolve());
+  render(<CreateAssignmentModal isOpen onClose={() => {}} onCreateAssignment={onCreate} />);
+  await user.click(screen.getByRole('radio', { name: 'Published' }));
+  await user.click(screen.getByRole('button', { name: /^Custom form/ }));
+  expect(screen.getByRole('button', { name: /^Custom form/ })).toHaveTextContent('Your own questions, built from blocks.');
+  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  expect(screen.getByText('It starts as a draft. You publish it from its form.')).toBeInTheDocument();
+  await fillIn(user);
+  await user.click(screen.getByRole('button', { name: 'Create Assignment' }));
+  expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ template: 'Custom form', status: 'draft' }));
+});

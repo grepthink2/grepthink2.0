@@ -1,9 +1,12 @@
 import React, { useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react';
 import { SquarePen } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Badge } from '@components/Badge/Badge';
 import { InfoPopover } from '@components/InfoPopover/InfoPopover';
 import { ProgressBar } from '@components/ProgressBar/ProgressBar';
 import { usePresence } from '@components/hooks/usePresence';
 import { useReorder } from '@components/hooks/useReorder';
+import { assignmentKind, KIND_LABEL } from '@features/app/assignmentKind';
 import { useKeptItems } from '@features/app/hooks/useKeptItems';
 import TsrSubmissions from './TsrSubmissions';
 import { countOf, headerTotals, type TsrStats, type TsrTotals } from './submissionStats';
@@ -11,6 +14,15 @@ import { useRowIn } from './useRowIn';
 import './AssignmentList.scss';
 
 export type AssignmentStatus = 'active' | 'draft' | 'closed';
+
+/** How a custom assignment's form stands. */
+export interface AssignmentForm {
+  status: 'none' | 'draft' | 'published';
+  /** Published, and changed since. */
+  hasChanges: boolean;
+  /** Filled in one per team, so its counts are of teams. */
+  byTeam: boolean;
+}
 
 export interface Assignment {
   id: string;
@@ -34,6 +46,8 @@ export interface Assignment {
   /** ISO instants from the backend; dueAt is null when the assignment has no due date. */
   dueAt?: string | null;
   acceptUntil?: string | null;
+  /** A custom assignment's only. */
+  form?: AssignmentForm;
 }
 
 interface RowActions {
@@ -56,6 +70,40 @@ const statusLabel: Record<AssignmentStatus, string> = {
   draft: 'Draft',
   closed: 'Closed',
 };
+
+/** What is under the title of a kind its row has to name: a custom form with where its questions stand. */
+function KindLine({ assignment }: { assignment: Assignment }) {
+  const kind = assignmentKind(assignment.assignmentType);
+  if (kind !== 'custom' && kind !== 'unknown') return null;
+  const { form } = assignment;
+  return (
+    <span className="assignment-list__kind">
+      {KIND_LABEL[kind]}
+      {kind === 'custom' && (
+        !form || form.status === 'none'
+          ? <span>No form yet</span>
+          : <Badge size="sm" status={form.status === 'draft' ? 'form.draft' : form.hasChanges ? 'form.changed' : 'form.published'} />
+      )}
+    </span>
+  );
+}
+
+/** A custom form's submissions, once it is published. */
+function FormSubmissions({ assignment, pct, drawn }: { assignment: Assignment; pct: number; drawn: boolean }) {
+  const { submitted, total, status, form } = assignment;
+  if (status === 'draft') return <span className="submissions__label">—</span>;
+  return (
+    <>
+      <span className="submissions__label">
+        <Link className="assignment-list__title-link" to={`/app/modules/custom/${assignment.id}`} state={{ assignmentName: assignment.title }}>
+          Responses
+        </Link>{' '}
+        {submitted} of {countOf(total, form?.byTeam ? 'team' : 'student')}
+      </span>
+      <ProgressBar value={drawn ? pct : 0} tone="warning" inline decorative />
+    </>
+  );
+}
 
 interface AssignmentRowProps extends RowActions {
   assignment: Assignment;
@@ -81,12 +129,11 @@ function AssignmentRow({
   }, [mounted]);
 
   const pct = assignment.total > 0 ? Math.round((assignment.submitted / assignment.total) * 100) : 0;
-  const isFeedback = assignment.assignmentType === 'feedback';
-  const isTsr = assignment.assignmentType !== 'interest_form' && !isFeedback;
+  const kind = assignmentKind(assignment.assignmentType);
   // The title's button opens the responses; the row itself only shows hover.
   let view: (() => void) | null = null;
-  if (isTsr && onViewTsr && assignment.hasTsrResponses) view = () => onViewTsr(assignment);
-  if (isFeedback && onViewFeedback && assignment.hasFeedbackResponses) view = () => onViewFeedback(assignment);
+  if (kind === 'tsr' && onViewTsr && assignment.hasTsrResponses) view = () => onViewTsr(assignment);
+  if (kind === 'feedback' && onViewFeedback && assignment.hasFeedbackResponses) view = () => onViewFeedback(assignment);
 
   return (
     <tr
@@ -105,10 +152,13 @@ function AssignmentRow({
         ) : (
           assignment.title
         )}
+        <KindLine assignment={assignment} />
       </td>
       <td className="assignment-list__td-date">{assignment.dueDate}</td>
       <td className="assignment-list__td-submissions">
-        {isTsr ? (
+        {kind === 'custom' ? (
+          <FormSubmissions assignment={assignment} pct={pct} drawn={isIn} />
+        ) : kind === 'tsr' ? (
           assignment.tsrStats && assignment.tsrStats.teamsTotal > 0 ? (
             <TsrSubmissions stats={assignment.tsrStats} totals={totals} drawn={isIn} />
           ) : (
@@ -132,10 +182,17 @@ function AssignmentRow({
         </span>
       </td>
       <td className="assignment-list__td-actions">
-        <button type="button" className="edit-btn" onClick={() => onEdit?.(assignment)}>
-          <SquarePen size={13} />
-          Edit
-        </button>
+        {kind === 'custom' && (
+          <Link className="edit-btn" to={`/app/forms/assignment/${assignment.id}`} state={{ assignmentName: assignment.title }}>
+            Edit form
+          </Link>
+        )}
+        {kind !== 'unknown' && (
+          <button type="button" className="edit-btn" onClick={() => onEdit?.(assignment)}>
+            <SquarePen size={13} />
+            Edit
+          </button>
+        )}
       </td>
     </tr>
   );

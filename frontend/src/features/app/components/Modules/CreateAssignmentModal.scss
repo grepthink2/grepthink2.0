@@ -47,6 +47,20 @@
   }
 }
 
+// The second line of a template that needs one.
+.create-assignment-modal__template-about {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  font-weight: $font-weight-normal;
+}
+
+.create-assignment-modal__draft {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--gt-text-secondary);
+}
+
 // ── Details section ────────────────────────────────────────────
 .create-assignment-modal__details {
   display: flex;

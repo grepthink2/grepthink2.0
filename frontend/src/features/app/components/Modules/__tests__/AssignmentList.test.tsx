@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { cssRules } from '@/test/cssRules';
 import { stubMotion } from '@/test/motion';
 import AssignmentList, { type Assignment } from '../AssignmentList';
@@ -253,5 +254,54 @@ describe('AssignmentList, what moves', () => {
     render(list(row({ title: 'TSR 5', tsrStats: stats(22, 11, 10, 103, 88) })));
     expect((cellOf('TSR 5').querySelector('.tsr-submissions__bar') as HTMLElement).style.clipPath).toBe('');
     expect(motion.played).toHaveLength(0);
+  });
+});
+
+describe('AssignmentList, a custom form', () => {
+  const custom = (rest: Partial<Assignment> = {}) => row({
+    id: 'cf', title: 'Sponsor check-in', assignmentType: 'custom', status: 'active', submitted: 18, total: 41,
+    form: { status: 'published', hasChanges: false, byTeam: false },
+    // What only a TSR has: a custom row draws none of it.
+    hasTsrResponses: true, tsrStats: stats(22, 11, 10, 103, 88), ...rest,
+  });
+  const show = (assignment: Assignment) => {
+    const onViewTsr = vi.fn();
+    render(<MemoryRouter><AssignmentList assignments={[assignment]} onViewTsr={onViewTsr} /></MemoryRouter>);
+    return screen.getByText(assignment.title).closest('tr') as HTMLElement;
+  };
+
+  it('shows its form’s state, "Edit form", and "Responses" with its own count', () => {
+    const tr = show(custom());
+    expect(tr).toHaveTextContent('Custom form');
+    expect(tr).toHaveTextContent('Published');
+    expect(within(tr).getByRole('link', { name: 'Edit form' })).toHaveAttribute('href', '/app/forms/assignment/cf');
+    expect(within(tr).getByRole('link', { name: 'Responses' })).toHaveAttribute('href', '/app/modules/custom/cf');
+    expect(cellOf('Sponsor check-in')).toHaveTextContent('18 of 41 students');
+    expect(tr.querySelector('.tsr-submissions')).toBeNull();
+    expect(within(tr).queryByRole('button', { name: 'Sponsor check-in' })).toBeNull();
+  });
+
+  it('counts teams when it is filled in one per team', () => {
+    show(custom({ submitted: 3, total: 12, form: { status: 'published', hasChanges: false, byTeam: true } }));
+    expect(cellOf('Sponsor check-in')).toHaveTextContent('3 of 12 teams');
+  });
+
+  it.each([
+    [{ status: 'none', hasChanges: false, byTeam: false }, 'No form yet'],
+    [{ status: 'draft', hasChanges: false, byTeam: false }, 'Draft'],
+    [{ status: 'published', hasChanges: true, byTeam: false }, 'Published, with changes'],
+  ] as const)('a draft assignment names where its form stands (%o) and has no responses to open', (form, words) => {
+    const tr = show(custom({ status: 'draft', form }));
+    expect(tr.querySelector('.assignment-list__kind')).toHaveTextContent(words);
+    expect(within(tr).queryByRole('link', { name: 'Responses' })).toBeNull();
+    expect(within(tr).getByRole('link', { name: 'Edit form' })).toBeInTheDocument();
+  });
+
+  it('a type this client does not know shows its title and date, and opens nothing', () => {
+    const tr = show(custom({ title: 'Quiz 1', assignmentType: 'quiz', form: undefined }));
+    expect(tr).toHaveTextContent('Oct 12, 2026');
+    expect(within(tr).queryByRole('button')).toBeNull();
+    expect(within(tr).queryByRole('link')).toBeNull();
+    expect(tr.querySelector('.tsr-submissions')).toBeNull();
   });
 });

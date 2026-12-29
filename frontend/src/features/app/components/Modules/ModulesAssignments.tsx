@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { assignmentStatus, formatDeadline, pickerTextToIso } from '@/lib/dateUtils';
 import { api } from '@/lib/api';
-import type { ApiAssignment } from '@/lib/api';
+import type { ApiAssignment, ApiAssignmentType } from '@/lib/api';
+import { assignmentKind } from '@features/app/assignmentKind';
+import type { AssignmentTemplate } from '@features/app/components/Modules/CreateAssignmentModal';
 import AddAssignmentButton from '@features/app/components/Modules/AddAssignmentButton';
 import AssignmentList, { type Assignment } from '@features/app/components/Modules/AssignmentList';
-import { tsrStatsOf } from '@features/app/components/Modules/submissionStats';
+import { submissionCounts, tsrStatsOf } from '@features/app/components/Modules/submissionStats';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { useStagger } from '@/components/hooks/useStagger';
@@ -25,6 +27,13 @@ const AssignmentEditorModal = lazyModal(
   (p) => p.assignment !== null,
 );
 
+const TYPE_OF: Record<AssignmentTemplate, ApiAssignmentType> = {
+  'Team Status Report': 'tsr',
+  'Project Interest Form': 'interest_form',
+  'Post Feedback': 'feedback',
+  'Custom form': 'custom',
+};
+
 function mapApiAssignment(a: ApiAssignment): Assignment {
   return {
     id: a.id,
@@ -32,12 +41,7 @@ function mapApiAssignment(a: ApiAssignment): Assignment {
     dueDate: formatDeadline(a),
     openDate: `${a.open_date} 00:00`,
     dueDatetime: `${a.close_date} 23:59`,
-    submitted: a.assignment_type === 'feedback'
-      ? (a.feedback_submitted ?? 0)
-      : (a.teams_complete ?? 0),
-    total: a.assignment_type === 'feedback'
-      ? (a.feedback_total ?? 0)
-      : (a.teams_total ?? 0),
+    ...submissionCounts(a),
     status: assignmentStatus(a),
     assignmentType: a.assignment_type,
     hasTsrResponses: a.has_tsr_responses ?? false,
@@ -45,6 +49,9 @@ function mapApiAssignment(a: ApiAssignment): Assignment {
     hasFeedbackResponses: (a.feedback_submitted ?? 0) > 0,
     dueAt: a.due_at ?? null,
     acceptUntil: a.accept_until ?? null,
+    form: assignmentKind(a.assignment_type) === 'custom'
+      ? { status: a.form_status ?? 'none', hasChanges: a.form_has_changes ?? false, byTeam: a.form_filled_in_by === 'team' }
+      : undefined,
   };
 }
 
@@ -136,23 +143,25 @@ export function ModulesAssignments({ classId, active, onChanged }: {
     name: string;
     openDate: string;
     dueDate: string;
-    template: 'Team Status Report' | 'Project Interest Form' | 'Post Feedback';
+    template: AssignmentTemplate;
     status: 'draft' | 'published';
   }) => {
-    const assignment_type =
-      data.template === 'Project Interest Form'
-        ? 'interest_form'
-        : data.template === 'Post Feedback'
-        ? 'feedback'
-        : 'tsr';
-    await api.createAssignment({
+    const assignment_type = TYPE_OF[data.template];
+    const custom = assignment_type === 'custom';
+    const created = await api.createAssignment({
       class_id: classId,
       title: data.name,
       open_date: data.openDate.split(' ')[0],
       close_date: data.dueDate.split(' ')[0],
-      status: data.status === 'published' ? 'publish' : 'draft',
+      status: data.status === 'published' && !custom ? 'publish' : 'draft',
       assignment_type,
     });
+    if (custom) {
+      // Its questions come next, and it is published from there.
+      onChanged();
+      navigate(`/app/forms/assignment/${created.id}`, { state: { assignmentName: data.name } });
+      return;
+    }
     await changed();
   };
 
@@ -223,7 +232,7 @@ export function ModulesAssignments({ classId, active, onChanged }: {
                 bodyRef={bodyRef}
                 onEdit={setEditingAssignment}
                 onViewTsr={(assignment) => {
-                  if (assignment.assignmentType === 'interest_form' || !assignment.hasTsrResponses) {
+                  if (assignmentKind(assignment.assignmentType) !== 'tsr' || !assignment.hasTsrResponses) {
                     return;
                   }
                   navigate(`/app/modules/tsr/${assignment.id}`, {

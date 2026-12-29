@@ -24,7 +24,7 @@ export const guide: Guide = {
 };
 
 const FORM = 'features/app/components/Modules/CreateAssignmentModal.tsx';
-const TEMPLATES = ['Team Status Report', 'Project Interest Form', 'Post Feedback'];
+const TEMPLATES = ['Team Status Report', 'Project Interest Form', 'Post Feedback', 'Custom form'];
 const DRAFT = 'Saved but not visible to students';
 const PUBLISHED = 'Live for students once the open date passes';
 

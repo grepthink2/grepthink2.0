@@ -15,6 +15,7 @@ import StudentAssignmentsTable, {
   type StudentAssignment,
   type AssignmentType,
 } from '../components/Assignments/StudentAssignmentsTable';
+import { assignmentKind } from '../assignmentKind';
 import { resolveAssignmentState, type StartBlock } from '../utils/assignmentState';
 import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
 import { useStagger } from '@/components/hooks/useStagger';
@@ -24,7 +25,7 @@ import './Assignments.scss';
 // Loaded only for a student with no team, who sees it beside the list.
 const TsrPicture = lazy(() => import('../components/TSRS/TsrPicture'));
 
-const isTsr = (a: ApiAssignment) => a.assignment_type !== 'interest_form' && a.assignment_type !== 'feedback';
+const isTsr = (a: ApiAssignment) => assignmentKind(a.assignment_type) === 'tsr';
 
 function toStudentRow(
   a: ApiAssignment,
@@ -37,6 +38,8 @@ function toStudentRow(
     isSubmitted: boolean;
     /** Why an open assignment cannot be started; none when it can. */
     blocked?: StartBlock;
+    /** A row with nothing to submit, whatever the time: one that opens to read, or one that opens nothing. */
+    only?: 'read' | 'none';
   },
 ): StudentAssignment {
   const { status, action, lateUntil } = resolveAssignmentState(
@@ -54,14 +57,14 @@ function toStudentRow(
     dueAt: a.due_at ?? null,
     openDate: a.open_date,
     acceptUntil: a.accept_until ?? null,
-    lateUntil: lateUntil ? formatInstant(lateUntil) : undefined,
+    lateUntil: lateUntil && !opts.only ? formatInstant(lateUntil) : undefined,
     projectName: opts.projectName,
     projectId: opts.projectId,
-    status,
-    action,
+    status: opts.only ? null : status,
+    action: opts.only ?? action,
     type: opts.type,
     isSubmitted: opts.isSubmitted,
-    openDateIso: action === 'opens_later' ? a.open_date : undefined,
+    openDateIso: action === 'opens_later' && !opts.only ? a.open_date : undefined,
   };
 }
 
@@ -75,87 +78,70 @@ interface RowSources {
   mySubmissions: ApiMySubmissions;
 }
 
+/** The teams each TSR is submitted for. */
+function submittedTsrTeams(mySubmissions: ApiMySubmissions, myClassProjects: ApiProject[]): Map<string, Set<string>> {
+  const idsByAssignment = new Map<string, (string | null)[]>();
+  for (const t of mySubmissions.tsrs) {
+    idsByAssignment.set(t.assignment_id, [...(idsByAssignment.get(t.assignment_id) ?? []), t.project_id]);
+  }
+  return new Map([...idsByAssignment].map(([assignmentId, ids]) => {
+    const teams = new Set(ids.filter((id): id is string => Boolean(id)));
+    // Legacy rows carry no project: count them for every team the student is on.
+    if (teams.size === 0) myClassProjects.forEach((p) => teams.add(p.id));
+    return [assignmentId, teams];
+  }));
+}
+
 function buildRows(
   { now, assignments, myClassProjects, mySubmissions }: RowSources,
   zone: string,
   isPreviewing: boolean,
-  noTeamBlock: StartBlock,
+  role: ClassRole | null | undefined,
 ): StudentAssignment[] {
-  if (assignments.length === 0) {
-    return [];
-  }
+  const noTeam = myClassProjects.length === 0;
+  const tsrTeams = submittedTsrTeams(mySubmissions, myClassProjects);
+  const feedback = new Set(mySubmissions.feedback_assignment_ids);
+  // An answer from before custom forms has no `custom`: nothing is submitted then.
+  const custom = new Set((mySubmissions.custom ?? []).map((c) => `${c.assignment_id}|${c.project_id ?? ''}`));
 
-  if (myClassProjects.length === 0) {
-    return assignments.map((a) => {
-      const isInterestForm = a.assignment_type === 'interest_form';
-      const isFeedback = a.assignment_type === 'feedback';
-      const isPreviewTsr = isPreviewing && isTsr(a);
-      return toStudentRow(a, now, zone, {
-        projectName: isPreviewTsr ? 'Preview Mode' : '—',
-        type: isFeedback ? 'feedback' : isInterestForm ? 'interest_form' : 'tsrs',
-        isSubmitted: false,
-        blocked: isTsr(a) && !isPreviewing ? noTeamBlock : undefined,
-      });
-    });
-  }
+  return assignments.flatMap((a): StudentAssignment[] => {
+    const row = (opts: Parameters<typeof toStudentRow>[3]) => toStudentRow(a, now, zone, opts);
+    /** One for each of the student's teams. */
+    const perTeam = (type: AssignmentType, isSubmitted: (projectId: string) => boolean) =>
+      myClassProjects.map((p) => row({ projectName: p.name, projectId: p.id, type, isSubmitted: isSubmitted(p.id) }));
 
-  const tsrAssignments = assignments.filter(isTsr);
-  const projectIdsByAssignment = new Map<string, (string | null)[]>();
-  for (const t of mySubmissions.tsrs) {
-    const ids = projectIdsByAssignment.get(t.assignment_id) ?? [];
-    ids.push(t.project_id);
-    projectIdsByAssignment.set(t.assignment_id, ids);
-  }
-  const submittedByAssignmentProject: Record<string, Set<string>> = {};
-  for (const a of tsrAssignments) {
-    const ids = projectIdsByAssignment.get(a.id) ?? [];
-    const byProject = new Set(ids.filter((id): id is string => Boolean(id)));
-    // Legacy rows carry no project: count them for every team the student is on.
-    if (ids.length > 0 && ids.every((id) => !id)) {
-      for (const p of myClassProjects) byProject.add(p.id);
+    switch (assignmentKind(a.assignment_type)) {
+      case 'interest_form':
+        return [row({ projectName: '—', type: 'interest_form', isSubmitted: false })];
+      case 'feedback':
+        return [row({ projectName: '—', type: 'feedback', isSubmitted: feedback.has(a.id) })];
+      case 'custom': {
+        if (role === 'ta') return [row({ projectName: '—', type: 'custom', isSubmitted: false, only: 'read' })];
+        if (!noTeam) return perTeam('custom', (projectId) => custom.has(`${a.id}|${projectId}`));
+        return [
+          row({
+            projectName: isPreviewing ? 'Preview Mode' : '—',
+            type: 'custom',
+            isSubmitted: custom.has(`${a.id}|`),
+            blocked: a.form_filled_in_by === 'team' && !isPreviewing ? 'join_team' : undefined,
+          }),
+        ];
+      }
+      case 'unknown':
+        return [row({ projectName: '—', type: 'unknown', isSubmitted: false, only: 'none' })];
+      case 'tsr':
+        if (!noTeam) return perTeam('tsrs', (projectId) => tsrTeams.get(a.id)?.has(projectId) ?? false);
+        return [
+          row({
+            projectName: isPreviewing ? 'Preview Mode' : '—',
+            type: 'tsrs',
+            isSubmitted: false,
+            // What an open TSR says to someone with no team in the class.
+            blocked: isPreviewing ? undefined : role === 'ta' ? 'students_only' : 'join_team',
+          }),
+        ];
     }
-    submittedByAssignmentProject[a.id] = byProject;
-  }
-  const submittedFeedbackIds = new Set(mySubmissions.feedback_assignment_ids);
-
-  const result: StudentAssignment[] = [];
-  for (const a of assignments) {
-    if (a.assignment_type === 'interest_form') {
-      result.push(
-        toStudentRow(a, now, zone, {
-          projectName: '—',
-          type: 'interest_form',
-          isSubmitted: false,
-        }),
-      );
-      continue;
-    }
-
-    if (a.assignment_type === 'feedback') {
-      result.push(
-        toStudentRow(a, now, zone, {
-          projectName: '—',
-          type: 'feedback',
-          isSubmitted: submittedFeedbackIds.has(a.id),
-        }),
-      );
-      continue;
-    }
-
-    for (const p of myClassProjects) {
-      const isSubmitted = submittedByAssignmentProject[a.id]?.has(p.id) ?? false;
-      result.push(
-        toStudentRow(a, now, zone, {
-          projectName: p.name,
-          projectId: p.id,
-          type: 'tsrs',
-          isSubmitted,
-        }),
-      );
-    }
-  }
-
-  return result;
+  });
 }
 
 /** Loads a class's assignments and the student's teams and submissions. */
@@ -194,12 +180,12 @@ interface AssignmentTables {
  * The table rows both as a student sees them and as "View class as student" preview (of a class
  * you teach) shows them, opened in the school's zone. A bad row surfaces as a load error.
  */
-function buildTables(load: SourcesLoad, zone: string, noTeamBlock: StartBlock): AssignmentTables {
+function buildTables(load: SourcesLoad, zone: string, role: ClassRole | null | undefined): AssignmentTables {
   if (!load.sources) return { rows: [], previewRows: [], error: load.error };
   try {
     return {
-      rows: buildRows(load.sources, zone, false, noTeamBlock),
-      previewRows: buildRows(load.sources, zone, true, noTeamBlock),
+      rows: buildRows(load.sources, zone, false, role),
+      previewRows: buildRows(load.sources, zone, true, role),
       error: null,
     };
   } catch (e) {
@@ -209,11 +195,6 @@ function buildTables(load: SourcesLoad, zone: string, noTeamBlock: StartBlock): 
       error: e instanceof Error ? e.message : 'Failed to load assignments',
     };
   }
-}
-
-/** What an open TSR says to someone with no team in the class. */
-function noTeamBlockFor(role: ClassRole | null | undefined): StartBlock {
-  return role === 'ta' ? 'students_only' : 'join_team';
 }
 
 const Assignments: React.FC = () => {
@@ -252,11 +233,10 @@ const Assignments: React.FC = () => {
 
   // Until a load for this class lands, it is still loading.
   const current = loaded?.classId === classId ? loaded : null;
-  const noTeamBlock = noTeamBlockFor(classRole);
   // Rebuilt without a new load when the school's zone becomes known (Pacific until then).
   const tables = useMemo(
-    () => (current ? buildTables(current, zone, noTeamBlock) : null),
-    [current, zone, noTeamBlock],
+    () => (current ? buildTables(current, zone, classRole) : null),
+    [current, zone, classRole],
   );
   // Once for each class's list: not when the school's zone or the reader's role rebuilds its rows.
   const bodyRef = useRef<HTMLTableSectionElement>(null);
