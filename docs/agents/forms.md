@@ -67,7 +67,31 @@ Events, logs and exceptions hold ids only: never a title, a question or an answe
 
 ## The editor
 
-The thread that builds the editor fills this in.
+`/app/forms/review` and `/app/forms/assignment/:assignmentId` (`frontend/src/features/forms/pages/FormBuilderPage.tsx`,
+one lazy page), for the class instructor only: the route guard sends everyone else away before anything is asked for.
+
+| File (`frontend/src/features/forms/`) | Holds |
+| --- | --- |
+| `hooks/useFormEntry.ts` | which form the address means, or what one can start from |
+| `hooks/formDraftStore.ts`, `useFormDraft.ts` | the draft on screen, the server's `rev`, and every write of either |
+| `components/edit/FormWorkspace.tsx` | one form: which block is open, the view, publishing, the leave guard |
+| `components/edit/Editor.tsx`, `BlockEditor.tsx` | the form on its sheet, and the block that is open |
+| `components/edit/Preview.tsx`, `StudentGuide.tsx` | the form as a reader gets it; "How you'll be reviewed" |
+
+- **`FormDraftStore` owns saving.** It sends the whole draft 800 ms after the last change, with the `rev` it has. Saves,
+  publishes and discards run one at a time, since each moves `rev`: send none past it. A component calls `setBlocks`
+  and never the API.
+- **A failed save keeps what is on screen**, and the next change or "Try again" sends all of it. **A stale one stops
+  saving** until the form is loaded again: sending it with a newer `rev` would overwrite the other tab's work.
+- **Publishing saves first**, and publishes only what was saved. An assignment's form goes out before the assignment;
+  if only the first lands, "Try again" sends only the second.
+- **An edit keeps the block's id.** A copy and a new block get one of their own (`newId`), options too. Undo and "Put it
+  back" bring the block back with its old id, so its answers are its own again.
+- **`openId` belongs to the page**, not to a block, because a block that moves into another Section is mounted again.
+  Moving returns focus to the button that was pressed: change `focusNext` in `Editor.tsx` with a test.
+- **The team it is shown with** is only for show: nothing of it is saved.
+- The design's own sources (`Editor.jsx`, `Screen.jsx`, `Preview.jsx`) are in
+  `docs/superpowers/handoffs/2026-12-28-form-builder-claude-design/design-answer/reference/`. The spec wins over them.
 
 ## The review form in use
 
