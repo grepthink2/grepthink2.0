@@ -16,6 +16,7 @@ vi.mock('@/lib/api', () => ({
     getFinalReviewDetail: vi.fn(),
     saveFinalReviewScores: vi.fn(),
     saveFinalReviewNotes: vi.fn(),
+    getReviewForm: vi.fn(),
   },
 }));
 
@@ -107,6 +108,7 @@ const sentScores = () => vi.mocked(api.saveFinalReviewScores).mock.calls.map(([,
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(api.getReviewForm).mockResolvedValue({ form: null, viewer_role: 'instructor', people: [], answers: [], earlier: [] });
   vi.mocked(api.getFinalReviewDetail).mockImplementation(async () => structuredClone(stored));
   vi.mocked(api.saveFinalReviewScores).mockImplementation(async (projectId, role: FinalReviewScoreRole, entries) => {
     for (const { student_id, product = null, team = null, scrum = null, overall: one = null, notes = null } of entries) {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CalendarCheck, Check, ClipboardList, Video } from 'lucide-react';
 import {
@@ -15,7 +15,11 @@ import {
   formatReviewDay,
   formatReviewTime,
 } from './finalReviewTemplate';
+import { EarlierNotes } from '@features/forms/components/review/EarlierNotes';
+import { useReviewForm } from '@features/forms/hooks/useReviewForm';
 import { Alert } from '@/components/Alert/Alert';
+import { Button } from '@/components/Button/Button';
+import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
 import { Fold } from '@/components/Fold/Fold';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { DrawnCheck, SwapLabel } from '@/components/SwapLabel/SwapLabel';
@@ -25,6 +29,9 @@ import { Fade } from '../components/TAManagement/Fade';
 import '../components/TAManagement/TAManagement.scss';
 import './FinalReviews.scss';
 import './FinalReviewDetail.scss';
+
+// The class's own review form, for a class that has published one.
+const ReviewForm = lazy(() => import('@features/forms/components/review/ReviewForm'));
 
 /** Per-student draft of one scorer role's inputs (strings while typing). */
 type HomeDraft = { product: string; team: string; scrum: string; notes: string };
@@ -168,6 +175,16 @@ const SaveBar: React.FC<{ open: boolean; children: ReactNode }> = ({ open, child
   );
 };
 
+/** The worksheet's place on the page while it, or the class's review form, loads. */
+const NotesLines: React.FC = () => (
+  <div className="frd-skeleton__card" aria-busy="true">
+    <Skeleton width={150} height={17} radius={4} />
+    {Array.from({ length: 3 }).map((_, i) => (
+      <Skeleton key={i} height={60} radius={8} />
+    ))}
+  </div>
+);
+
 /**
  * Page-shaped loading placeholder: a heading-bar block, then two card stubs —
  * a table-ish scores block (row-shaped bars) and a worksheet block (labeled
@@ -184,12 +201,7 @@ const FinalReviewDetailSkeleton: React.FC = () => (
           <Skeleton key={i} height={34} radius={8} />
         ))}
       </div>
-      <div className="frd-skeleton__card">
-        <Skeleton width={150} height={17} radius={4} />
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} height={60} radius={8} />
-        ))}
-      </div>
+      <NotesLines />
     </div>
   </div>
 );
@@ -215,7 +227,12 @@ const FinalReviewDetail: React.FC = () => {
 
   const [notesDraft, setNotesDraft] = useState<Record<string, string>>({});
   const [memberDraft, setMemberDraft] = useState<Record<string, string>>({});
-  const [notesDirty, setNotesDirty] = useState(false);
+  const [worksheetDirty, setNotesDirty] = useState(false);
+
+  /** The class's review form, which stands in the worksheet's place once one is published. */
+  const reviewForm = useReviewForm(projectId);
+  const hasForm = reviewForm.status === 'ready';
+  const notesDirty = hasForm ? reviewForm.dirty : worksheetDirty;
 
   /** Drafts for the "Set all" header inputs — draft-only. Typing here never
    * touches a student's row; only that column's "Apply" button does. */
@@ -352,7 +369,10 @@ const FinalReviewDetail: React.FC = () => {
   const canEditHome = viewerRole === 'home' || viewerRole === 'instructor';
   const canEditReview = viewerRole === 'review' || viewerRole === 'instructor';
   const canEditInstructor = viewerRole === 'instructor';
-  const canEditNotes = viewerRole === 'review' || viewerRole === 'instructor';
+  // An instructor may have typed as another role than the one now picked, which may have nothing to answer.
+  const canEditNotes = hasForm
+    ? reviewForm.canAnswer || reviewForm.dirty
+    : viewerRole === 'review' || viewerRole === 'instructor';
   const noteRole: FinalReviewScoreRole | null =
     viewerRole === 'instructor' ? 'instructor' : viewerRole === 'home' ? 'home' : viewerRole === 'review' ? 'review' : null;
 
@@ -581,7 +601,7 @@ const FinalReviewDetail: React.FC = () => {
 
   /** Sends the worksheet, which the API replaces whole, over a fresh read of it. Someone else's save
    * between the read and ours is still lost; only the API could close that gap. */
-  const saveNotes = async () => {
+  const saveWorksheet = async () => {
     if (!detail || !projectId) return;
     const current = await api.getFinalReviewDetail(projectId);
     const { notes } = await api.saveFinalReviewNotes(
@@ -591,6 +611,9 @@ const FinalReviewDetail: React.FC = () => {
     setDetail((prev) => prev && { ...prev, notes });
     seedNoteDrafts({ ...detail, notes });
   };
+
+  const saveNotes = hasForm ? reviewForm.save : saveWorksheet;
+  const notesSaved = hasForm ? 'Answers saved' : 'Notes saved';
 
   const handleSaveScores = async () => {
     if (!detail || !projectId) return;
@@ -619,8 +642,9 @@ const FinalReviewDetail: React.FC = () => {
     setSaving(true);
     try {
       await saveNotes();
-      await loadNotes();
-      setSavedFlash('Notes saved');
+      // The form holds what it has just saved.
+      if (!hasForm) await loadNotes();
+      setSavedFlash(notesSaved);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to save notes');
     } finally {
@@ -652,7 +676,7 @@ const FinalReviewDetail: React.FC = () => {
         // all) but there was nothing meaningful to actually send — say so
         // instead of implying the score edits were part of "All changes
         // saved" when nothing scores-related was ever persisted.
-        setSavedFlash('Notes saved');
+        setSavedFlash(notesSaved);
         setActionError('Scores: nothing to save yet — no score has changed.');
       }
     } catch (err) {
@@ -984,61 +1008,83 @@ const FinalReviewDetail: React.FC = () => {
         </div>
       </section>
 
-      {/* ── Review notes ───────────────────────────────────────── */}
-      <section className="frd__card">
-        <div className="frd__card-head">
-          <h3 className="frd__card-title"><ClipboardList size={17} /> Review notes</h3>
-          <span className="frd__card-hint">
-            {canEditNotes
-              ? 'The Review TA’s worksheet — filled during the review session.'
-              : 'Filled by the team’s Review TA.'}
-            {detail.notes?.updated_at && ` Last saved ${new Date(detail.notes.updated_at).toLocaleString()}.`}
-          </span>
+      {/* ── The class's review form, or the review notes ───────── */}
+      {reviewForm.status === 'loading' && <NotesLines />}
+      {reviewForm.status === 'error' && (
+        <Alert
+          tone="error"
+          title="The review form could not be loaded"
+          actions={<Button size="sm" variant="outline" onClick={reviewForm.retry}>Try again</Button>}
+        >
+          You can still read and save the scores.
+        </Alert>
+      )}
+      {hasForm && projectId && (
+        <div className="frd__form">
+          <ErrorBoundary resetKey={projectId} fallback={<Alert tone="error">The review form could not be shown. Reload the page to try again.</Alert>}>
+            <Suspense fallback={<NotesLines />}>
+              <ReviewForm state={reviewForm} teamName={detail.project.name ?? 'The team'} projectId={projectId} disabled={saving} />
+            </Suspense>
+          </ErrorBoundary>
+          <EarlierNotes content={detail.notes?.content} members={detail.members} />
         </div>
-
-        {FINAL_REVIEW_SECTIONS.map((section) => (
-          <div key={section.key} className="frd__section">
-            <h4 className="frd__section-title">{section.title}</h4>
-            {section.hint && <p className="frd__section-hint">{section.hint}</p>}
-            {section.fields.map((f) => (
-              <label key={f.key} className="frd__field">
-                <span className="frd__field-label">{f.label}</span>
-                {canEditNotes ? (
-                  <textarea
-                    className="frd__textarea"
-                    rows={3}
-                    placeholder={f.placeholder}
-                    value={notesDraft[f.key] ?? ''}
-                    disabled={saving}
-                    onChange={(e) => { setNotesDraft((prev) => ({ ...prev, [f.key]: e.target.value })); touchNotes(); }}
-                  />
-                ) : (
-                  <span className="frd__field-read">{(notesDraft[f.key] ?? '').trim() || '—'}</span>
-                )}
-              </label>
-            ))}
-            {section.memberContributions && detail.members.map((m) => (
-              <label key={m.user_id} className="frd__field frd__field--member">
-                <span className="frd__field-label">
-                  <Avatar name={m.name ?? 'Student'} email={m.email} /> {m.name ?? m.email}
-                </span>
-                {canEditNotes ? (
-                  <textarea
-                    className="frd__textarea"
-                    rows={2}
-                    placeholder="What did they build / own?"
-                    value={memberDraft[m.user_id] ?? ''}
-                    disabled={saving}
-                    onChange={(e) => { setMemberDraft((prev) => ({ ...prev, [m.user_id]: e.target.value })); touchNotes(); }}
-                  />
-                ) : (
-                  <span className="frd__field-read">{(memberDraft[m.user_id] ?? '').trim() || '—'}</span>
-                )}
-              </label>
-            ))}
+      )}
+      {reviewForm.status === 'none' && (
+        <section className="frd__card">
+          <div className="frd__card-head">
+            <h3 className="frd__card-title"><ClipboardList size={17} /> Review notes</h3>
+            <span className="frd__card-hint">
+              {canEditNotes
+                ? 'The Review TA’s worksheet — filled during the review session.'
+                : 'Filled by the team’s Review TA.'}
+              {detail.notes?.updated_at && ` Last saved ${new Date(detail.notes.updated_at).toLocaleString()}.`}
+            </span>
           </div>
-        ))}
-      </section>
+
+          {FINAL_REVIEW_SECTIONS.map((section) => (
+            <div key={section.key} className="frd__section">
+              <h4 className="frd__section-title">{section.title}</h4>
+              {section.hint && <p className="frd__section-hint">{section.hint}</p>}
+              {section.fields.map((f) => (
+                <label key={f.key} className="frd__field">
+                  <span className="frd__field-label">{f.label}</span>
+                  {canEditNotes ? (
+                    <textarea
+                      className="frd__textarea"
+                      rows={3}
+                      placeholder={f.placeholder}
+                      value={notesDraft[f.key] ?? ''}
+                      disabled={saving}
+                      onChange={(e) => { setNotesDraft((prev) => ({ ...prev, [f.key]: e.target.value })); touchNotes(); }}
+                    />
+                  ) : (
+                    <span className="frd__field-read">{(notesDraft[f.key] ?? '').trim() || '—'}</span>
+                  )}
+                </label>
+              ))}
+              {section.memberContributions && detail.members.map((m) => (
+                <label key={m.user_id} className="frd__field frd__field--member">
+                  <span className="frd__field-label">
+                    <Avatar name={m.name ?? 'Student'} email={m.email} /> {m.name ?? m.email}
+                  </span>
+                  {canEditNotes ? (
+                    <textarea
+                      className="frd__textarea"
+                      rows={2}
+                      placeholder="What did they build / own?"
+                      value={memberDraft[m.user_id] ?? ''}
+                      disabled={saving}
+                      onChange={(e) => { setMemberDraft((prev) => ({ ...prev, [m.user_id]: e.target.value })); touchNotes(); }}
+                    />
+                  ) : (
+                    <span className="frd__field-read">{(memberDraft[m.user_id] ?? '').trim() || '—'}</span>
+                  )}
+                </label>
+              ))}
+            </div>
+          ))}
+        </section>
+      )}
 
       {(canSaveScores || canEditNotes) && (
         <div className="frd__savebar-place">
@@ -1076,7 +1122,7 @@ const FinalReviewDetail: React.FC = () => {
                   )}
                   {showNotesBtn && (
                     <button type="button" className="fr-btn fr-btn--primary" disabled={saving} onClick={() => void handleSaveNotes()}>
-                      {saving ? 'Saving…' : 'Save notes'}
+                      {saving ? 'Saving…' : hasForm ? 'Save answers' : 'Save notes'}
                     </button>
                   )}
                 </>

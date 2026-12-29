@@ -17,7 +17,7 @@ export function FoldedCard({ title, subtitle, children }: { title: string; subti
       padded={false}
       actions={(
         <Button size="sm" variant="ghost" aria-expanded={open} iconRight={<Chevron size={14} aria-hidden="true" />} onClick={() => setOpen(!open)}>
-          {open ? 'Hide' : 'Show'}<span className="gt-visually-hidden"> “{title}”</span>
+          {open ? 'Hide' : 'Show'}{' '}<span className="gt-visually-hidden">“{title}”</span>
         </Button>
       )}
     >
