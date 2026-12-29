@@ -124,22 +124,6 @@ describe('Modal', () => {
       expect(motion.played.map(({ el }) => el)).toEqual([screen.getByRole('dialog')]);
       expect(motion.played[0].frames[1]).toEqual({ height: '180px' });
     });
-
-    it('turns to a view of its own and back: the title and body settle, and what stays the same is still', () => {
-      const sheet = (view: string, title: string, turn?: 'next' | 'back') => (
-        <Modal open title={title} subtitle="CSE 115A" glideKey={view} turn={turn} footer={<Button>Done</Button>}>{view}</Modal>
-      );
-      const { rerender } = render(sheet('list', 'Your office hours'));
-      const body = screen.getByText('list');
-      rerender(sheet('form', 'Add office hours', 'next'));
-      const settled = () => motion.played.splice(0).map(({ el, frames }) => [el, frames[0].translate]);
-      const title = screen.getByRole('heading');
-      expect(settled()).toEqual([[title, '8px 0px'], [body, '8px 0px']]);
-      rerender(sheet('list', 'Your office hours', 'back'));
-      expect(settled()).toEqual([[title, '-8px 0px'], [body, '-8px 0px']]);
-      rerender(sheet('other', 'Your office hours', 'next'));
-      expect(settled()).toEqual([[body, '8px 0px']]);
-    });
   });
 
   it('has an arrow back only with onBack, first in the sheet, named for where it goes and held with the ×', async () => {
@@ -153,38 +137,6 @@ describe('Modal', () => {
     expect(onBack).toHaveBeenCalledExactlyOnceWith();
     rerender(<Modal open title="Change email" onBack={onBack} closeDisabled />);
     expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
-  });
-
-  it('turns with focus: to the first field of the view, at its top, and back to the button that opened it', async () => {
-    function Sheet({ full = false }: { full?: boolean }) {
-      const [form, setForm] = useState(false);
-      return (
-        <Modal
-          open title="Hours" glideKey={form ? 'form' : 'list'} turn={form ? 'next' : 'back'}
-          onBack={form ? () => setForm(false) : undefined}
-        >
-          <div hidden={form}><button type="button" disabled={full} onClick={() => setForm(true)}>Add</button></div>
-          {form && <input aria-label="Room" />}
-        </Modal>
-      );
-    }
-    const { rerender } = render(<Sheet />);
-    await settle();
-    const body = screen.getByRole('dialog').querySelector('.gt-modal__body')!;
-    body.scrollTop = 80;
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
-    await waitFor(() => expect(screen.getByLabelText('Room')).toHaveFocus());
-    expect(body.scrollTop).toBe(0);
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add' })).toHaveFocus());
-
-    // The button that opened it is off by the time the view comes back: focus stays in the dialog all the same.
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
-    await waitFor(() => expect(screen.getByLabelText('Room')).toHaveFocus());
-    rerender(<Sheet full />);
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await settle();
-    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
   });
 
   it('takes its name from ariaLabel when it has no title, and alertdialog as its role', () => {

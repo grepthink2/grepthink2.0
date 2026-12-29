@@ -154,9 +154,10 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   - Popover, Modal and Drawer do this for their callers. Keep a dialog's `open` and its content apart: a dialog
     rendered as `{item && <Modal open …>}` goes in one frame, and one whose title comes from a cleared item goes
     blank as it leaves. `glideKey` (Modal, Popover) glides the height when the named content changes.
-  - A dialog that moves on to a view of its own takes `turn` (`'next' | 'back'`) beside its `glideKey`, and `onBack` for
-    the arrow left of its title. Set the turn in the same update as the view, and none for a skeleton giving way to
-    content: `OfficeHoursModal` is the example. A card that is not a Modal calls `useTurn` itself (`MessageWidgetPanel`),
+  - A dialog that moves on to a view of its own calls `useModalTurn({ view, turn, open })` and gives the Modal its ref,
+    the view as `glideKey` and `onBack` for the arrow left of its title. Set the turn (`'next' | 'back'`) in the same
+    update as the view, and none for a skeleton giving way to content: `OfficeHoursModal` is the example. The hook is
+    apart from Modal, which the landing page loads, so that the entry chunk has none of it. A card that is not a Modal calls `useTurn` itself (`MessageWidgetPanel`),
     says which elements settle and gives focus its place. A form opened over another dialog takes `onBack` too.
   - Content that opens in the page is a `Fold`, and a list whose items come and go a `FoldList`. A gap goes inside the
     fold, or it stays behind. Mount a FoldList when its data is there, and give a sort, a filter or a page as

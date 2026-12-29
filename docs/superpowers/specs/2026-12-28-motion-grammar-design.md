@@ -233,7 +233,9 @@ old place to the new one to show. A filter or a page changes which rows there ar
 
 - `useTurn(cardRef, { view, turn, open, parts, focus })` in `components/hooks/`. A new `view` with a `turn` (`'next'` or
   `'back'`) settles the `parts`, then `focus` gives focus its place, unless it was moved out of the card on purpose.
-- Modal: `turn` beside `glideKey`, `onBack` and `backLabel`. A Modal with a `glideKey` and no `turn` does what it did.
+- `useModalTurn({ view, turn, open })` in `components/Modal/`: the same for a Modal, by its ref. It is apart from Modal,
+  which the landing page loads, so that only the dialogs that turn load it.
+- Modal: `onBack` and `backLabel`.
 - `useReorder`: `sorted`, for a list whose `order` names its sort. Table uses it for every table that sorts.
 
 **One pull request:** the kit, the places above, the brand book, the guides of Modal and Table, and

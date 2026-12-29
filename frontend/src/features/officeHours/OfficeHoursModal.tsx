@@ -8,6 +8,7 @@ import { useHeld } from '@/components/hooks/usePresence';
 import { Input } from '@/components/Input/Input';
 import type { Turn } from '@/components/hooks/useTurn';
 import { Modal } from '@/components/Modal/Modal';
+import { useModalTurn } from '@/components/Modal/useModalTurn';
 import { Select } from '@/components/Select/Select';
 import { Spinner } from '@/components/Spinner/Spinner';
 import { Textarea } from '@/components/Textarea/Textarea';
@@ -108,6 +109,8 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
   const settled = loaded?.key === key;
   const status = slots ? 'ready' : settled ? 'error' : 'loading';
 
+  const shown = view.kind === 'list' ? `list ${status}` : `${view.kind} ${view.slot?.id ?? 'new'}`;
+  const sheetRef = useModalTurn({ view: shown, turn, open });
   const turnTo = (next: View) => {
     setView(next);
     setTurn(next.kind === 'list' ? 'back' : 'next');
@@ -247,8 +250,8 @@ export default function OfficeHoursModal({ open, onClose, classId, schoolZone, r
         title={title}
         subtitle={view.kind === 'list' ? undefined : viewSubtitle(view, vz, schoolZone, now)}
         footer={footer}
-        glideKey={view.kind === 'list' ? `list ${status}` : `${view.kind} ${view.slot?.id ?? 'new'}`}
-        turn={turn}
+        ref={sheetRef}
+        glideKey={shown}
         onBack={view.kind === 'list' ? undefined : () => turnTo(LIST)}
         backLabel="Back to your office hours"
       >
