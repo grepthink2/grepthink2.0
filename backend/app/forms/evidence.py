@@ -103,7 +103,7 @@ def _sprint_report(client, project: dict) -> dict:
 def _project_document(client, project: dict, kind: str) -> dict | None:
     rows = (
         client.table("project_documents")
-        .select(f"{_DOCUMENT}, head_revision")
+        .select(f"{_DOCUMENT}, head_revision, finalized_revision")
         .eq("project_id", project["id"])
         .eq("kind", kind)
         .limit(1)
@@ -117,7 +117,8 @@ def _release_summary(client, project: dict) -> dict:
 
 
 def _test_report(client, project: dict) -> dict:
-    """The report, with how many of its scenarios passed. One that has not been run has not passed; when
+    """The report, with how many of its scenarios passed: in the revision that was handed in, which is the
+    one staff open, else in the latest. One that has not been run has not passed; when
     none has been run there is no result to give."""
     document = _project_document(client, project, "test_report")
     passed = total = None
@@ -126,7 +127,7 @@ def _test_report(client, project: dict) -> dict:
             client.table("project_document_revisions")
             .select("body")
             .eq("document_id", document["id"])
-            .eq("number", document["head_revision"])
+            .eq("number", document["finalized_revision"] or document["head_revision"])
             .limit(1)
             .execute()
         ).data
@@ -191,8 +192,8 @@ def _burnup(client, project: dict) -> dict:
 
 
 def _attendance(client, project: dict) -> dict:
-    """The weekly TA meetings that have a mark, and each current member's marks. Embedded under the project,
-    because PostgREST's row cap does not cut embedded rows."""
+    """The weekly TA meetings that have a mark, and each current member's marks. One read, unpaged:
+    a team has a few hundred marks at most in a term."""
     found = (
         client.table("projects")
         .select(

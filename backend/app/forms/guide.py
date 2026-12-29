@@ -2,7 +2,8 @@
 
 Who may: the class instructor and anyone enrolled. The answer is built field by field from the published
 version: a question and its note for the team, under its section. Guidelines, placeholders, who answers,
-evidence and answers are never in it, and neither is anything that is only in the draft.
+evidence and answers are never in it, and neither is a block or a note that is only in the draft. The title is
+the form's own, not a version's: a change of it shows at once.
 """
 
 from __future__ import annotations

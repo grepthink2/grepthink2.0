@@ -89,10 +89,13 @@ The thread that builds the editor fills this in.
   the block as it was asked; `people` names everyone an answer is about. Reading rewrites nothing.
 - **A save sends only what changed**, because three people fill in one review at once. It names the version on
   screen (409 `FORM_VERSION_CHANGED`), and every answer is checked before the first write: one refused, nothing
-  saved. `required` is not enforced.
+  saved. `required` is not enforced. There is no transaction: a publish that lands between that check and the
+  write leaves an answer under the older version, and a database failure between the delete and the upsert leaves
+  the cleared answers cleared and the rest unsaved (the caller gets the error and can send it all again).
 - **Evidence must never** write (so not `scrum.controller.get_board`, which saves a snapshot and records a view),
   select a repository's `access_token`, or widen who reads attendance: it is the instructor's and the Meeting TA's,
-  and anyone else gets `{"state": "withheld"}` without its being read. The burnup follows the board: its sprint
+  and anyone else gets `{"state": "withheld"}` without its being read. A test report's
+  counts come from the revision that was handed in, the one staff open, else the head. The burnup follows the board: its sprint
   (`select_sprint`), its unit (`default_unit`, which knows `projects.progress_unit`) and only the days within the sprint,
   though the board goes on saving one at each view after it ends.
 - **The guide is built from the published version only**, field by field: a section's title, a question and its note.

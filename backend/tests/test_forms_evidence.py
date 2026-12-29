@@ -62,6 +62,7 @@ def document(document_id: str, kind: str, sprint_id=None, *, status="draft", **f
         "sprint_id": sprint_id,
         "status": status,
         "head_revision": 2,
+        "finalized_revision": 2 if status == "final" else None,
         "updated_at": "2026-12-09T10:00:00+00:00",
         "finalized_at": "2026-12-09T11:00:00+00:00" if status == "final" else None,
         **fields,
@@ -340,6 +341,14 @@ def test_the_test_report_counts_its_scenarios_once_one_has_a_result(make, scenar
     )
     found = read(INSTR, "test_report")["test_report"]
     assert (found["tests_passed"], found["tests_total"]) == (passed, total)
+
+
+def test_a_report_edited_since_it_was_handed_in_shows_what_was_handed_in(make):
+    """As staff find it when they open the document: revision 1 failed its one scenario."""
+    report = document("d-t", "test_report", status="final", finalized_revision=1)
+    make(**HELD | {"project_documents": [report]})
+    found = read(INSTR, "test_report")["test_report"]
+    assert (found["state"], found["tests_passed"], found["tests_total"]) == ("final", 0, 1)
 
 
 # --------------------------------------------------------------- the burnup ----

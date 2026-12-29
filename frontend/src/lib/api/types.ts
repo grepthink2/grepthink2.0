@@ -2171,7 +2171,7 @@ export interface ApiFormAnswer {
   updated_at: string;
 }
 
-/** An answer to a question that has changed since, with the block as it was asked. */
+/** An answer to a question that has changed since, or about someone who left the team, with the block as it was asked. */
 export type ApiEarlierAnswer = ApiFormAnswer & { block: ApiFormBlock };
 
 // the review form in use
@@ -2180,7 +2180,10 @@ export type ApiEarlierAnswer = ApiFormAnswer & { block: ApiFormBlock };
 export interface ApiReviewForm {
   /** As it is published; null while the class has none in use. */
   form: { id: string; title: string; version: number; blocks: ApiFormBlock[] } | null;
-  /** `ta`: a TA of the class with no part in this team, who reads and answers nothing. */
+  /**
+   * `ta`: a TA of the class with no part in this team, who reads everything and may answer nothing. Someone who
+   * is both of the team's TAs is `meeting_ta` here, and may answer as `review_ta` too.
+   */
   viewer_role: ApiFormRole | 'ta';
   /** The team's members, then anyone else an answer is about. */
   people: { user_id: string; name: string; on_team: boolean }[];
