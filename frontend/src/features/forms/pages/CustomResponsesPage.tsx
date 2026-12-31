@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 import { Inbox } from 'lucide-react';
 import { Badge } from '@components/Badge/Badge';
 import { Button } from '@components/Button/Button';

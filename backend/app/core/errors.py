@@ -39,6 +39,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 
+from app.core.request_context import note_error_code
 from app.core.sentry import redact_feed_token, report_unhandled_exception
 
 logger = logging.getLogger(__name__)
@@ -163,6 +164,7 @@ class DatabaseConflictError(DatabaseError):
 
 
 async def _app_error(request: Request, exc: AppError) -> JSONResponse:
+    note_error_code(exc.code)
     if isinstance(exc, DatabaseError):
         log = logger.warning if isinstance(exc, DatabaseUnavailableError) else logger.error
         log(
@@ -188,6 +190,7 @@ async def _invalid_request(_request: Request, exc: RequestValidationError) -> JS
 
 
 async def _rate_limited(_request: Request, _exc: RateLimitExceeded) -> JSONResponse:
+    note_error_code(RATE_LIMITED_CODE)
     # Every limit in the app counts per minute, so a minute is always long enough.
     return JSONResponse(
         status_code=429,
@@ -197,6 +200,7 @@ async def _rate_limited(_request: Request, _exc: RateLimitExceeded) -> JSONRespo
 
 
 async def _unhandled_exception(request: Request, exc: Exception) -> JSONResponse:
+    note_error_code(INTERNAL_ERROR_CODE)
     # Report first (a no-op without SENTRY_DSN): Sentry then records the error as
     # unhandled, where the log call below would file it as handled. It also waits for
     # delivery, because Vercel may freeze the function once this 500 is sent.

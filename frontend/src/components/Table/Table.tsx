@@ -1,5 +1,5 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
-import { Link, type LinkProps } from 'react-router-dom';
+import { Link, type LinkProps } from 'react-router';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { useReorder } from '@/components/hooks/useReorder';
 import { Skeleton } from '@/components/Skeleton/Skeleton';

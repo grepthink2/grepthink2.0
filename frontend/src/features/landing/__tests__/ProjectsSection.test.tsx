@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cssRules } from '@/test/cssRules';
 import ProjectsCards from '../components/ProjectsCards';
@@ -56,7 +56,7 @@ describe('ProjectsSection', () => {
       throw new Error('chunk gone');
     });
     const { default: Section } = await import('../components/ProjectsSection');
-    const { MemoryRouter: Router } = await import('react-router-dom');
+    const { MemoryRouter: Router } = await import('react-router');
     const { container } = render(<Router><Section /></Router>);
     await vi.waitFor(() => expect(container.querySelector('.projects-section__cards')).toBeNull());
     expect(screen.getByRole('heading', { level: 2, name: 'What teams built for their sponsors' })).toBeInTheDocument();

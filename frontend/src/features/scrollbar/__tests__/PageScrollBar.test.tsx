@@ -1,5 +1,5 @@
 import { act, render, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { stubMedia } from '@features/landing/__tests__/stubMedia';
 import { PageScrollBar } from '../PageScrollBar';

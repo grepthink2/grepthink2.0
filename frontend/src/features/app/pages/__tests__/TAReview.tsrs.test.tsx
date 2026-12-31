@@ -1,7 +1,7 @@
 /** TA Review for a TA with teams: the same viewer as Modules, over their own teams and at its own addresses. */
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   askedFor, serveClass, stubScrolling, TEAM_A, TEAMS, TSR3, TSR4, tsrRow,

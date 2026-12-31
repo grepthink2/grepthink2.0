@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { api } from '@/lib/api';
 import type { ApiProject, ApiRosterStudent } from '@/lib/api';
 import { useClass } from '@/lib/classContext';

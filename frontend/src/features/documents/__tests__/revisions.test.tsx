@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { ApiSprintReportBody } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import ChangeList from '../components/ChangeList';

@@ -1,7 +1,7 @@
 /** Modules' first tab: the rows stay on screen while the list is read again, and what changed is what moves. */
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAssignment } from '@/lib/api';
 import { deferred } from '@/test/deferred';

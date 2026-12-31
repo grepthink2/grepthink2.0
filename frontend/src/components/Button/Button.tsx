@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, MouseEvent, MouseEventHandler, ReactNode, Ref } from 'react';
-import { Link, type LinkProps } from 'react-router-dom';
+import { Link, type LinkProps } from 'react-router';
 import { Spinner } from '@/components/Spinner/Spinner';
 import { buttonClassName, type ButtonSize, type ButtonVariant } from './buttonClassName';
 import './Button.scss';

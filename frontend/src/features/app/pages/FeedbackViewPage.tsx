@@ -1,5 +1,5 @@
 import React from 'react';
-import { useParams, Navigate } from 'react-router-dom';
+import { useParams, Navigate } from 'react-router';
 import { useClass } from '@/lib/classContext';
 import FeedbackView from '@features/app/components/Feedback/FeedbackView';
 

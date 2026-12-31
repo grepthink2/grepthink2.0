@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 
 /** The router's address, path and query, for a test to read. */
 export function Where(): JSX.Element {

@@ -1,5 +1,5 @@
 import { waitFor } from '@testing-library/react';
-import { matchRoutes } from 'react-router-dom';
+import { matchRoutes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import indexHtml from '../../../index.html?raw';
 import type { Theme, ThemeMode } from '../theme';

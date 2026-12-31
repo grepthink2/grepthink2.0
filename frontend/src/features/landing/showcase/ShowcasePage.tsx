@@ -1,5 +1,5 @@
 import React, { useId, useMemo, useState } from 'react';
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Select } from '@components/Select/Select';
 import { TabPanel, Tabs } from '@components/Tabs/Tabs';
 import { useStagger } from '@/components/hooks/useStagger';

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { flushSync } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Alert } from '@/components/Alert/Alert';
 import { Fold } from '@/components/Fold/Fold';
 import { DrawnCheck } from '@/components/SwapLabel/SwapLabel';

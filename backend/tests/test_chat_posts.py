@@ -12,7 +12,7 @@ import json
 import logging
 from datetime import datetime, timedelta
 
-import httpx
+import httpx2
 import pytest
 
 from app.chat import posts
@@ -132,7 +132,7 @@ def _deliver(db, *, max_posts: int = 10, stop_at: float = 2000.0, now: datetime 
     return posts.deliver_due(db, now, max_posts=max_posts, stop_at=stop_at)
 
 
-def _content(request: httpx.Request) -> str:
+def _content(request: httpx2.Request) -> str:
     return json.loads(request.content)["content"]
 
 
@@ -529,7 +529,7 @@ def test_404_breaks_the_connection_and_skips_its_rows(db, discord):
     held = _queue(db, post(), post())
     not_due = _queue(db, post(due_at="2026-11-10T22:30:00+00:00"))[0]
     other = _queue(db, deadline_post(P2))[0]
-    discord.posts = [httpx.Response(404, json={"message": "Unknown Webhook", "code": 10015})]
+    discord.posts = [httpx2.Response(404, json={"message": "Unknown Webhook", "code": 10015})]
 
     assert _deliver(db) == 1  # the other team's post still goes
 
@@ -546,7 +546,7 @@ def test_404_breaks_the_connection_and_skips_its_rows(db, discord):
 
 def test_429_waits_the_retry_after_and_503_retries_up_to_five_times(db, discord):
     [row] = _queue(db, post(expires_at="2026-11-11T05:00:00+00:00"))
-    discord.posts = [httpx.Response(429, headers={"Retry-After": "120"})]
+    discord.posts = [httpx2.Response(429, headers={"Retry-After": "120"})]
 
     assert _deliver(db) == 0
 
@@ -557,7 +557,7 @@ def test_429_waits_the_retry_after_and_503_retries_up_to_five_times(db, discord)
     assert len(discord.made("POST")) == 1
 
     # 503 after 503: a minute's wait each time, and the fifth attempt is the last.
-    discord.post = httpx.Response(503)
+    discord.post = httpx2.Response(503)
     now = NOW + timedelta(seconds=120)
     for attempt in (2, 3, 4):
         assert _deliver(db, now=now) == 0
@@ -573,7 +573,7 @@ def test_429_waits_the_retry_after_and_503_retries_up_to_five_times(db, discord)
 
 def test_a_short_retry_after_still_waits_a_minute(db, discord):
     [row] = _queue(db, post())
-    discord.posts = [httpx.Response(429, headers={"Retry-After": "2"})]
+    discord.posts = [httpx2.Response(429, headers={"Retry-After": "2"})]
 
     _deliver(db)
 
@@ -582,7 +582,7 @@ def test_a_short_retry_after_still_waits_a_minute(db, discord):
 
 def test_a_timeout_is_tried_again_and_then_sent(db, discord):
     [row] = _queue(db, post())
-    discord.posts = [httpx.ReadTimeout("no answer")]
+    discord.posts = [httpx2.ReadTimeout("no answer")]
 
     assert _deliver(db) == 0
     assert (_row(db, row)["status"], _row(db, row)["attempts"]) == ("pending", 1)
@@ -593,7 +593,7 @@ def test_a_timeout_is_tried_again_and_then_sent(db, discord):
 
 def test_400_fails_the_row_with_its_status_and_no_body_text(db, discord):
     [row] = _queue(db, post())
-    discord.posts = [httpx.Response(400, json={"message": "Invalid Form Body: TA meeting"})]
+    discord.posts = [httpx2.Response(400, json={"message": "Invalid Form Body: TA meeting"})]
 
     assert _deliver(db) == 0
 
@@ -606,7 +606,7 @@ def test_400_fails_the_row_with_its_status_and_no_body_text(db, discord):
 def test_retry_past_the_window_fails(db, discord):
     # The meeting starts in 55 minutes and Discord asks for an hour.
     [row] = _queue(db, post())
-    discord.posts = [httpx.Response(429, headers={"Retry-After": "3600"})]
+    discord.posts = [httpx2.Response(429, headers={"Retry-After": "3600"})]
 
     assert _deliver(db) == 0
 
@@ -616,7 +616,7 @@ def test_retry_past_the_window_fails(db, discord):
 
 def test_a_timeout_past_the_window_fails_as_unreachable(db, discord):
     [row] = _queue(db, post(expires_at=(NOW + timedelta(seconds=30)).isoformat()))
-    discord.posts = [httpx.ConnectError("no route")]
+    discord.posts = [httpx2.ConnectError("no route")]
 
     _deliver(db)
 
@@ -736,7 +736,7 @@ def test_a_failure_marking_a_connection_broken_leaves_earlier_teams_written(
     db, discord, monkeypatch
 ):
     first, second, third = _three_teams(db)
-    discord.posts = [httpx.Response(204), httpx.Response(404)]
+    discord.posts = [httpx2.Response(204), httpx2.Response(404)]
 
     def failing(*_args, **_kwargs):
         raise RuntimeError("the database went away")
@@ -785,7 +785,7 @@ def test_a_reclaimed_row_that_discord_refuses_again_counts_both_tries(db, discor
             expires_at="2026-11-11T05:00:00+00:00",
         ),
     )
-    discord.posts = [httpx.Response(503)]
+    discord.posts = [httpx2.Response(503)]
 
     _deliver(db)
 
@@ -799,7 +799,7 @@ def test_delivery_logs_ids_and_statuses_only(db, discord, caplog):
         post(payload=post_payload(title="Secret planning", location="Room 9")),
         deadline_post(P2),
     )
-    discord.posts = [httpx.Response(400), httpx.Response(404)]
+    discord.posts = [httpx2.Response(400), httpx2.Response(404)]
 
     _deliver(db)
 

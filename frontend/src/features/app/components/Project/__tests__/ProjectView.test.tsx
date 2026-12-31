@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiProject, ApiProjectMeeting, ApiProjectMember } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';

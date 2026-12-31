@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router';
 import { startOfDayIn } from '@/lib/startOfDayIn';
 import { useNow } from '@/lib/useNow';
 import { useSchedule } from '../hooks/useSchedule';

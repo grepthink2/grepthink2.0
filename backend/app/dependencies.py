@@ -34,6 +34,7 @@ from jwt import PyJWK, PyJWKClient
 
 from app.config import settings
 from app.core import authz
+from app.core.request_context import note_user
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +107,7 @@ def verify_supabase_token(request: Request) -> dict:
             exc_info=True,
         )
         raise HTTPException(status_code=401, detail="Invalid authentication token")
+    note_user(payload.get("sub"))
     request.state.user_id = payload.get("sub")  # who a rate limit counts (app/limiter.py)
     return payload
 

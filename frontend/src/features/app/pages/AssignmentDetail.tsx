@@ -1,5 +1,5 @@
 import React, { lazy, startTransition, Suspense, useEffect, useRef, useState } from 'react';
-import { useParams, useLocation, Navigate } from 'react-router-dom';
+import { useParams, useLocation, Navigate } from 'react-router';
 import { FileX } from 'lucide-react';
 import { api, ApiError, type ApiAssignmentDetail, type ApiAssignmentTeam } from '@/lib/api';
 import { useClass, useClassRole } from '@/lib/classContext';

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { FileX } from 'lucide-react';
 import { EmptyState } from '@components/EmptyState/EmptyState';
 import { api } from '@/lib/api';

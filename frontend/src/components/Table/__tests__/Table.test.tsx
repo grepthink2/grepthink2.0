@@ -2,7 +2,7 @@ import { createRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { cssRules } from '@/test/cssRules';
 import { stubMotion } from '@/test/motion';
 import { Table, type TableColumn, type TableSort } from '../Table';

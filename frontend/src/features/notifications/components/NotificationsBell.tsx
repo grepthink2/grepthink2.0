@@ -1,5 +1,5 @@
 import { lazy, startTransition, Suspense, useCallback, useId, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Bell } from 'lucide-react';
 import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
 import { IconButton } from '@/components/IconButton/IconButton';

@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { cssRules } from '@/test/cssRules';
 import '@/styles/tokens/spacing.css';
 import { APP_VERSION } from '@features/releases/version';

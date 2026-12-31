@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 import { EmptyState } from '@components/EmptyState/EmptyState';
 import { useClass } from '@/lib/classContext';
 import { useSchoolTimezone } from '@/lib/institutions';

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { api } from '@/lib/api';
 import { useConversations } from '../hooks/useConversations';
 import { MessageComposer } from './MessageComposer';

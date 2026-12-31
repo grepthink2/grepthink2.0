@@ -4,7 +4,7 @@
  *   - `react` is design-system/runtime/react.ts over React 18 (react18-plugin.ts), loaded with
  *     React DOM 18 from their UMD builds (design-system/test/react.ts and react-dom.ts say why);
  *   - the JSX runtime is the ref adapter's (design-system/runtime/jsx-runtime.ts).
- * `react-router-dom` stays the real package here: the kit's tests render it in a MemoryRouter.
+ * `react-router` stays the real package here: the kit's tests render it in a MemoryRouter.
  * Libraries that import React are processed by Vite (`server.deps.inline`), from their ES module
  * builds (`module`), so their `react` and `react-dom` imports resolve the same way; Node, or their
  * CommonJS builds, would hand them the app's React 19.
@@ -59,7 +59,7 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, ...skips.map((skip) => skip.file)],
     server: {
       deps: {
-        inline: [/[\\/]node_modules[\\/](@testing-library[\\/](?:react|user-event)|react-router|react-router-dom|lucide-react|react-markdown)[\\/]/],
+        inline: [/[\\/]node_modules[\\/](@testing-library[\\/](?:react|user-event)|react-router|lucide-react|react-markdown)[\\/]/],
       },
     },
   },

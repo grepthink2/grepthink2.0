@@ -4,7 +4,7 @@
  * response ignored, a 60 s auto-refresh while the tab is visible, which shows no sign of itself.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { api } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import type { AnalyticsRangePreset, ApiAnalyticsDashboard, ApiAnalyticsScope } from '@/lib/api/types';

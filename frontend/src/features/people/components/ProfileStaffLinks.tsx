@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ChevronRight, FileText, SquareKanban } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Card } from '@components/Card/Card';
 import type { ApiPersonSharedClass } from '@/lib/api';
 import type { StaffLink } from '../peopleModel';

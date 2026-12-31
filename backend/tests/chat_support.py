@@ -1,7 +1,7 @@
 """Shared pieces of the chat tests: ids, a clock, a mocked Discord, a stub second service, connection
 rows and queued posts.
 
-Discord is always an ``httpx.MockTransport`` here: no test reaches the network.
+Discord is always an ``httpx2.MockTransport`` here: no test reaches the network.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import UTC, datetime
 
-import httpx
+import httpx2
 
 from app.chat import providers
 from app.chat.providers import discord
@@ -123,17 +123,17 @@ class Discord:
     every request it was sent."""
 
     def __init__(self, monkeypatch):
-        self.requests: list[httpx.Request] = []
-        self.token = httpx.Response(200, json=webhook_body())
-        self.post: httpx.Response | Exception = httpx.Response(204)
-        self.delete = httpx.Response(204)
+        self.requests: list[httpx2.Request] = []
+        self.token = httpx2.Response(200, json=webhook_body())
+        self.post: httpx2.Response | Exception = httpx2.Response(204)
+        self.delete = httpx2.Response(204)
         #: Answers for successive posts, used before ``post``.
-        self.posts: list[httpx.Response | Exception] = []
+        self.posts: list[httpx2.Response | Exception] = []
         monkeypatch.setattr(
-            discord, "_client", lambda: httpx.Client(transport=httpx.MockTransport(self._handle))
+            discord, "_client", lambda: httpx2.Client(transport=httpx2.MockTransport(self._handle))
         )
 
-    def _handle(self, request: httpx.Request) -> httpx.Response:
+    def _handle(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
         if request.url.path.endswith("/oauth2/token"):
             return self.token
@@ -144,7 +144,7 @@ class Discord:
             raise answer
         return answer
 
-    def made(self, method: str) -> list[httpx.Request]:
+    def made(self, method: str) -> list[httpx2.Request]:
         """The requests of one method, the code exchange left out."""
         return [
             r
@@ -153,7 +153,7 @@ class Discord:
         ]
 
     @property
-    def exchanges(self) -> list[httpx.Request]:
+    def exchanges(self) -> list[httpx2.Request]:
         return [r for r in self.requests if r.url.path.endswith("/oauth2/token")]
 
 

@@ -7,7 +7,7 @@
  * and new user registration.
  */
 import React from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router';
 import { supabase } from '@/lib/supabaseClient';
 import { api } from '@/lib/api';
 import './Login.scss';

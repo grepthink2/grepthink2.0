@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 // Not used here: every other page with a dialog imports Modal, whose code the entry chunk has. Without it, the bundler
 // splits useDialog, which this page's Drawer needs, out of the entry into one more file for every visitor.
 import '@components/Modal/Modal';

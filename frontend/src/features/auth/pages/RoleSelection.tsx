@@ -12,7 +12,7 @@
  * separate "pick role" screen.
  */
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Presentation, GraduationCap } from 'lucide-react';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
 import arrowIcon from '@assets/Arrow.svg?url';

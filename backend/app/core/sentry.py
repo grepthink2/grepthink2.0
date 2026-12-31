@@ -519,7 +519,18 @@ class TracedFastAPI(FastAPI):
     traces sampler (Starlette sets the same key, later). ``app.main`` builds the app with
     this class; ``api/index.py`` exports it unchanged, so Vercel's runtime still sees a
     FastAPI app.
+
+    ``outermost`` is a middleware around all the others and around the handler that answers an
+    unhandled error, which ``add_middleware`` cannot reach. It runs inside the scope the SDK opens
+    for a request, so what it tells Sentry stays with that request.
     """
+
+    def __init__(self, *args: Any, outermost: Callable[[ASGIApp], ASGIApp], **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._outermost = outermost
+
+    def build_middleware_stack(self) -> ASGIApp:
+        return self._outermost(super().build_middleware_stack())
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":

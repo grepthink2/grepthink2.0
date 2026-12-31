@@ -19,6 +19,7 @@ Supabase project. Three seams stand in for it:
 
 from __future__ import annotations
 
+import logging
 import os
 import time
 from collections.abc import Callable
@@ -56,8 +57,16 @@ import jwt  # noqa: E402
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.core import events  # noqa: E402
+from app.core.request_context import _NameTheRequest  # noqa: E402
 from app.limiter import limiter  # noqa: E402
 from app.main import app  # noqa: E402
+
+# app.main ends each line of the root logger's handlers with the request's id. pytest's own are among
+# them by now, and ``caplog`` should hold what was logged (tests/test_request_log.py tests the ids).
+for _handler in logging.getLogger().handlers:
+    for _filter in [f for f in _handler.filters if isinstance(f, _NameTheRequest)]:
+        _handler.removeFilter(_filter)
 
 TEST_SECRET = os.environ["SUPABASE_JWT_SECRET"]
 
@@ -116,6 +125,18 @@ def clock(monkeypatch) -> Callable[[datetime], None]:
 @pytest.fixture
 def client() -> TestClient:
     return TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _no_records_of_refusals(request, monkeypatch):
+    """Refusals are not recorded in ``events``, unless a test is marked ``records_refusals``.
+
+    The record is one more round trip after the answer is decided. A test that counts a route's
+    round trips or its events means the route's own, and a test with no fake database would try the
+    network.
+    """
+    if request.node.get_closest_marker("records_refusals") is None:
+        monkeypatch.setattr(events, "record_failed_request", lambda **_: None)
 
 
 @pytest.fixture

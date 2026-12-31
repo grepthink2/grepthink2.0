@@ -1,7 +1,7 @@
 /** Uploading a roster: what the page says about the students added and the rows left out. */
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const selected = vi.hoisted(() => ({ id: 'c1' }));

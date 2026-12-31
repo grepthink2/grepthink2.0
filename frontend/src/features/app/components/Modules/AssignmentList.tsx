@@ -1,6 +1,6 @@
 import React, { useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react';
 import { SquarePen } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Badge } from '@components/Badge/Badge';
 import { InfoPopover } from '@components/InfoPopover/InfoPopover';
 import { ProgressBar } from '@components/ProgressBar/ProgressBar';

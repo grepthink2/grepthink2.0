@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { formatDeadline, formatInstant } from '@/lib/dateUtils';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useClass, useSelectedClassRole, type ClassRole } from '@/lib/classContext';
 import {
   emptyMySubmissions,

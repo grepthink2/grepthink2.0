@@ -1,6 +1,6 @@
 import type { Ref } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { AvatarGroup } from '@components/Avatar/Avatar';
 import { Badge } from '@components/Badge/Badge';
 import { Card } from '@components/Card/Card';

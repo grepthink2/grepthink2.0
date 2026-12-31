@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useOutletContext, useLocation } from 'react-router-dom';
+import { useNavigate, useOutletContext, useLocation } from 'react-router';
 import { Clock, X } from 'lucide-react';
 import { useClass } from '@/lib/classContext';
 import { useUser } from '@/lib/auth';

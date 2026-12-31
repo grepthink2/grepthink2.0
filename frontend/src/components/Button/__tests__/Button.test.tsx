@@ -2,7 +2,7 @@ import { createRef, type FormEvent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { ArrowRight, Plus } from 'lucide-react';
 import { cssRules } from '@/test/cssRules';
 import { Button } from '../Button';

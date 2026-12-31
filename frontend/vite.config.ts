@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) => {
             groups: [
               {
                 name: 'react',
-                test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/,
+                test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
               },
               { name: 'supabase', test: /[\\/]node_modules[\\/]@supabase[\\/]/ },
             ],

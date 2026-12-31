@@ -1,7 +1,7 @@
 /** The final review page of a class with its own review form: the form stands where the review notes stood. */
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import type { ApiFinalReviewDetail, ApiFormBlock, ApiReviewForm } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { deferred } from '@/test/deferred';

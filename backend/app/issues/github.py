@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 
-import httpx
+import httpx2
 
 from app.config import settings
 
@@ -21,8 +21,8 @@ API_URL = "https://api.github.com"
 FETCH_TIMEOUT_S = 5.0
 
 
-def _client() -> httpx.Client:
-    return httpx.Client(timeout=FETCH_TIMEOUT_S)
+def _client() -> httpx2.Client:
+    return httpx2.Client(timeout=FETCH_TIMEOUT_S)
 
 
 def _headers() -> dict[str, str]:
@@ -46,7 +46,7 @@ def lookup_user(login: str) -> bool | None:
     try:
         with _client() as http:
             response = http.get(f"{API_URL}/users/{login}", headers=_headers())
-    except httpx.HTTPError as exc:
+    except httpx2.HTTPError as exc:
         logger.warning("issues: GitHub user lookup failed | %s", type(exc).__name__)
         return None
     if response.status_code == 200:
@@ -73,7 +73,7 @@ def create_issue(*, title: str, body: str, labels: Sequence[str]) -> tuple[int, 
                 headers=_headers(),
                 json={"title": title, "body": body, "labels": list(labels)},
             )
-    except httpx.HTTPError as exc:
+    except httpx2.HTTPError as exc:
         logger.error("issues: filing on GitHub failed | %s", type(exc).__name__)
         return None
     if response.status_code != 201:

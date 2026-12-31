@@ -22,7 +22,8 @@ import json
 import logging
 from uuid import UUID
 
-from app.core.db import _jsonable, get_client
+from app.core.db import FOREIGN_KEY_VIOLATION, _jsonable, get_client
+from app.core.errors import DatabaseError
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,7 @@ KINDS = frozenset(
         "slack_connected",
         "form_published",
         "form_submitted",
+        "request_failed",
     }
 )
 
@@ -75,3 +77,33 @@ def record(
         get_client().table("events").insert(row).execute()
     except Exception:
         logger.warning("events: could not record %s", kind, exc_info=True)
+
+
+def record_failed_request(
+    *, user_id: str, method: str, route: str, status: int, code: str | None, request_id: str
+) -> None:
+    """Record a request that was refused or failed, as ``request_failed``. Like ``record``, it never
+    raises on a database failure.
+
+    ``route`` is the route's template, never the path. ``actor_id`` references ``profiles``, and a
+    person whose sign-up went wrong may have no row there, so theirs is stored without an actor and
+    with their id in ``meta.user_id``.
+    """
+    meta = {
+        "method": method,
+        "route": route,
+        "status": status,
+        "code": code,
+        "request_id": request_id,
+    }
+    row = {"kind": "request_failed", "actor_id": user_id, "meta": meta}
+    try:
+        try:
+            get_client().table("events").insert(row).execute()
+        except DatabaseError as exc:
+            if exc.pg_code != FOREIGN_KEY_VIOLATION:
+                raise
+            row |= {"actor_id": None, "meta": meta | {"user_id": user_id}}
+            get_client().table("events").insert(row).execute()
+    except Exception:
+        logger.warning("events: could not record request_failed", exc_info=True)

@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { stubMotion } from '@/test/motion';
 import { APP_VERSION } from '@features/releases/version';
 import { SEEN_KEY } from '@features/releases/seenStore';

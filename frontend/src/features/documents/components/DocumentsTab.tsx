@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { Alert } from '@components/Alert/Alert';
 import { Badge } from '@components/Badge/Badge';
 import { Button } from '@components/Button/Button';

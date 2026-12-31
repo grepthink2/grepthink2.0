@@ -1,5 +1,5 @@
 import React, { useCallback, useState, useRef, useEffect, useLayoutEffect, startTransition } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router';
 import { ChevronDown, ExternalLink, GraduationCap } from 'lucide-react';
 import { activeItemPath, buildSidebarConfig, SIDEBAR_HOVER } from '../../config/sidebar';
 import { CLASS_ROLE_LABELS, pathAfterClassSwitch } from '../../config/routePermissions';

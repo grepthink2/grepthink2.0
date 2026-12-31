@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { Block, Change, FormUse, QuestionBlock } from '../../../model/types';
 import { checkin, draft115b, q, TIDEPOOL, withErrors } from '../../../model/__tests__/sample';
 import { BlockEditor, type BlockEditorProps } from '../BlockEditor';

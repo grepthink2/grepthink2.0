@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Modal } from '@/components/Modal/Modal';
 import { ToastStack } from '@/components/Toast/Toast';
 import { useToasts } from '@/components/Toast/useToasts';

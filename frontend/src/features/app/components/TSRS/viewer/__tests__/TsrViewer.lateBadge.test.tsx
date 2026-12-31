@@ -1,7 +1,7 @@
 /** Reviewers see which TSRs came in late: a mark on the cell that stands for each submission. */
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAssignment, ApiAssignmentTsrEntry } from '@/lib/api';
 

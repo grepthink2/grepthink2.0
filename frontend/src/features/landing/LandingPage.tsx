@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { ErrorBoundary } from '@components/ErrorBoundary/ErrorBoundary';
 import { useForceLightTheme } from '@/lib/theme';
 import Header from './components/Header';

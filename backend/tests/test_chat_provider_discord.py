@@ -10,7 +10,7 @@ import logging
 from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlsplit
 
-import httpx
+import httpx2
 import pytest
 
 from app.chat.providers import discord
@@ -50,25 +50,25 @@ def _configured(monkeypatch):
     monkeypatch.setattr(settings, "FRONTEND_URL", "https://app.example.org")
 
 
-def _discord(monkeypatch, handler) -> list[httpx.Request]:
+def _discord(monkeypatch, handler) -> list[httpx2.Request]:
     """Answer Discord's calls with ``handler``; the requests made, in order."""
-    seen: list[httpx.Request] = []
+    seen: list[httpx2.Request] = []
 
-    def record(request: httpx.Request) -> httpx.Response:
+    def record(request: httpx2.Request) -> httpx2.Response:
         seen.append(request)
         return handler(request)
 
     monkeypatch.setattr(
-        discord, "_client", lambda: httpx.Client(transport=httpx.MockTransport(record))
+        discord, "_client", lambda: httpx2.Client(transport=httpx2.MockTransport(record))
     )
     return seen
 
 
 def _answer(status: int, body: object = None, **headers: str):
-    def handler(_request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx2.Request) -> httpx2.Response:
         if body is None:
-            return httpx.Response(status, headers=headers)
-        return httpx.Response(status, json=body, headers=headers)
+            return httpx2.Response(status, headers=headers)
+        return httpx2.Response(status, json=body, headers=headers)
 
     return handler
 
@@ -164,7 +164,7 @@ def test_an_answer_without_a_usable_webhook_raises_provider_refused(monkeypatch,
 
 
 def test_an_answer_that_is_not_json_raises_provider_refused(monkeypatch):
-    _discord(monkeypatch, lambda _r: httpx.Response(200, text="<html>"))
+    _discord(monkeypatch, lambda _r: httpx2.Response(200, text="<html>"))
 
     with pytest.raises(ProviderRefused):
         provider.exchange_code(CODE)
@@ -178,9 +178,9 @@ def test_an_outage_or_a_rate_limit_raises_provider_unavailable(monkeypatch, stat
         provider.exchange_code(CODE)
 
 
-@pytest.mark.parametrize("error", [httpx.ReadTimeout, httpx.ConnectError])
+@pytest.mark.parametrize("error", [httpx2.ReadTimeout, httpx2.ConnectError])
 def test_a_timeout_or_no_connection_raises_provider_unavailable(monkeypatch, error):
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         raise error("no answer", request=request)
 
     _discord(monkeypatch, handler)
@@ -246,9 +246,9 @@ def test_a_retry_after_is_never_negative_nor_longer_than_an_hour(monkeypatch):
     assert provider.post(CONNECTION, "hello").retry_after == 3600.0
 
 
-@pytest.mark.parametrize("error", [httpx.ReadTimeout, httpx.ConnectTimeout, httpx.ConnectError])
+@pytest.mark.parametrize("error", [httpx2.ReadTimeout, httpx2.ConnectTimeout, httpx2.ConnectError])
 def test_a_timeout_or_no_connection_is_tried_again(monkeypatch, error):
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         raise error("no answer", request=request)
 
     _discord(monkeypatch, handler)
@@ -258,7 +258,7 @@ def test_a_timeout_or_no_connection_is_tried_again(monkeypatch, error):
 
 def test_the_real_client_has_the_short_timeout():
     with discord._client() as http:
-        assert http.timeout == httpx.Timeout(discord.TIMEOUT_SECONDS)
+        assert http.timeout == httpx2.Timeout(discord.TIMEOUT_SECONDS)
     assert discord.TIMEOUT_SECONDS == 3.0
 
 
@@ -283,8 +283,8 @@ def test_forget_never_raises_on_a_refusal(monkeypatch, status):
 
 
 def test_forget_never_raises_on_a_timeout(monkeypatch):
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ReadTimeout("no answer", request=request)
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ReadTimeout("no answer", request=request)
 
     _discord(monkeypatch, handler)
 
@@ -295,10 +295,10 @@ def test_forget_never_raises_on_a_timeout(monkeypatch):
 
 
 def test_no_log_record_holds_the_token_the_code_or_the_secret(monkeypatch, caplog):
-    caplog.set_level(logging.DEBUG)  # every logger: ours, httpx's and httpcore's
+    caplog.set_level(logging.DEBUG)  # every logger that has no level of its own
 
-    def failing(request: httpx.Request) -> httpx.Response:
-        raise httpx.ReadTimeout("no answer", request=request)
+    def failing(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ReadTimeout("no answer", request=request)
 
     for handler in (_answer(204), _answer(404), _answer(429), _answer(500), _answer(400), failing):
         _discord(monkeypatch, handler)
@@ -307,12 +307,13 @@ def test_no_log_record_holds_the_token_the_code_or_the_secret(monkeypatch, caplo
         with contextlib.suppress(ProviderRefused, ProviderUnavailable):
             provider.exchange_code(CODE)
 
-    assert caplog.records  # httpx logs each request, and we log each refusal
+    assert any(record.name == discord.logger.name for record in caplog.records)  # each refusal
+    assert not any(record.name.startswith("httpx") for record in caplog.records)
     logged = "\n".join(record.getMessage() for record in caplog.records)
     assert TOKEN not in logged
     assert CODE not in logged
     assert "client-secret-456" not in logged
-    assert f"/webhooks/{WEBHOOK_ID}/[Filtered]" in logged
+    assert "/webhooks/" not in logged  # no request line at all
 
 
 def test_a_webhook_address_is_filtered_wherever_it_is_written():
