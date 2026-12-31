@@ -95,13 +95,13 @@ describe('Sidebar', () => {
     renderAt('/app/home');
     expect(screen.queryByRole('heading', { name: 'Beta' })).not.toBeInTheDocument(); // the class tile names it
     expect(screen.getByText('Create Class')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'TA Review' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'TA Duties' })).toBeInTheDocument();
     expect(screen.getByText('TSRs')).toBeInTheDocument();
     expect(screen.getByText('Final Reviews')).toBeInTheDocument();
     expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
   });
 
-  it("shows a TA whose account can't create classes the student sidebar plus TA Review", () => {
+  it("shows a TA whose account can't create classes the student sidebar plus TA Duties", () => {
     state.canCreateClasses = false;
     state.role = 'ta';
     state.ctx.selectedClass = assisted;

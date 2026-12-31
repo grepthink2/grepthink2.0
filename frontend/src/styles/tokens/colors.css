@@ -150,6 +150,7 @@
   --gt-primary-text:  var(--gt-green-500);   /* green text, icons and ghost buttons */
   --gt-primary-text-hover: var(--gt-green-700);   /* green text that changes only its colour on hover */
   --gt-sidebar:       var(--gt-green-500);   /* the app's sidebar; its labels are --gt-on-fill */
+  --gt-sidebar-group: rgba(255, 255, 255, 0.18);   /* the panel under an open group while the sidebar is closed: 1.37:1 on the sidebar, a white icon on it 3.6:1, too little for a label */
 
   /* Focus ring parts (the rings themselves are in the last block) */
   --gt-focus-ring-gap:   var(--gt-gray-0);
@@ -261,6 +262,7 @@
   --gt-primary-text:  var(--gt-green-300);
   --gt-primary-text-hover: var(--gt-green-200);   /* 9.6:1 on a card, where --gt-primary-hover is the text's own green */
   --gt-sidebar:       var(--gt-green-800);   /* green-400 would be the brightest thing on the page; white is 10.3:1 on it */
+  --gt-sidebar-group: rgba(255, 255, 255, 0.12);   /* 1.39:1 on the sidebar, a white icon on it 7.4:1 */
 
   /* Focus ring parts */
   --gt-focus-ring-gap:   var(--gt-night-850);

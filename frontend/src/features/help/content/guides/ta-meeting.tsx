@@ -22,9 +22,9 @@ export const scenes: Record<string, DrawnScene> = {
   'ta-meeting-1': {
     place: 'Sidebar',
     from: 'features/app/config/sidebar.ts',
-    says: ["COURSEWORK = 'Coursework'", 'Assignments', "title: 'Class'", 'Roster', 'TA Meetings'],
+    says: ['Coursework', 'Assignments', 'TA Meetings'],
     spotlight: { target: SPOT, tag: 'Press', side: 'beside' },
-    draw: () => <SidebarScene role="student" from="Coursework" to="Class" mark="TA Meetings" />,
+    draw: () => <SidebarScene role="student" from="Coursework" to="Coursework" mark="TA Meetings" />,
   },
   'ta-meeting-2': {
     place: 'TA Meetings',

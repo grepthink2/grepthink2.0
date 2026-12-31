@@ -70,7 +70,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   // The top sections follow what the account can do, except that "View class as student" shows
   // a student account's; the class section, your role in the selected class (TAs get the student
-  // groups plus "TA Review"), with the class's "Tasks - External" link when it has a usable one.
+  // groups plus "TA Duties"), with the class's "Tasks - External" link when it has a usable one.
   const externalTasksUrl = externalTasksHref(selectedClass?.external_tasks_url);
   const sidebarConfig = React.useMemo(
     () => buildSidebarConfig({ canCreateClasses: canCreateClasses && !isPreviewing, classRole, externalTasksUrl }),
@@ -343,14 +343,9 @@ const Sidebar: React.FC<SidebarProps> = ({
         <nav className="sidebar-nav">
           {sidebarConfig.map((section) => (
             <div key={section.id} className={`sidebar-section sidebar-section--${section.id}`}>
-              {section.title && (
-                <h3 className="section-title">
-                  <span>{section.title}</span>
-                </h3>
-              )}
               {section.groups.map((group, index) => (
-                <div key={group.title ?? index} className="sidebar-group">
-                  {group.title && (
+                <div key={group.id ?? index} className="sidebar-group">
+                  {group.id && (
                     <h4 className="group-title">
                       <span>{group.title}</span>
                     </h4>

@@ -53,6 +53,8 @@ const NON_TEXT = [
   [['primary'], ['surface', 'surface-raised', 'canvas']],
   [['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-context-line', 'new-dot'], ['surface']],
   [['status-on-time', 'status-late', 'status-missing', 'status-in-progress', 'status-done'], ['surface']],
+  // The icons of an open group, on its panel in the closed sidebar. A label there would need 4.5:1, and there is none.
+  [['on-fill'], ['sidebar-group/sidebar']],
 ];
 
 // The pairs that fall short today, with the ratio they must not drop below (rounded down).

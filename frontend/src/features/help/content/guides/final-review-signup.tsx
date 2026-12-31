@@ -27,10 +27,10 @@ export const scenes: Record<string, DrawnScene> = {
   'final-review-signup-1': {
     place: 'Sidebar',
     from: 'features/app/config/sidebar.ts',
-    says: ['TA Review', 'TSRs', 'Final Reviews'],
+    says: ['TA Duties', 'TA Meetings', 'TSRs', 'Final Reviews'],
     spotlight: { target: SPOT, tag: 'Press', side: 'beside' },
     anchor: 'bottom',
-    draw: () => <SidebarScene role="ta" from="Class" to="TA Review" mark="Final Reviews" />,
+    draw: () => <SidebarScene role="ta" from="TA Duties" to="TA Duties" mark="Final Reviews" />,
   },
   'final-review-signup-2': {
     place: 'Final Reviews',
