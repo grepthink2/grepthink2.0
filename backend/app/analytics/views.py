@@ -12,7 +12,7 @@ from app.analytics.models import AnalyticsDashboardResponse, ScopeResponse
 from app.analytics.windows import Window
 from app.core import events
 from app.dependencies import require_user, require_user_payload
-from app.limiter import limiter
+from app.limiter import limiter, person_or_address
 
 CACHE_CONTROL = "private, max-age=60"
 NO_STORE = "no-store"  # what the server would not cache, the browser must not either: fresh or degraded answers
@@ -26,7 +26,7 @@ def _cache_headers(response: Response, control: str) -> None:
     response.headers["Vary"] = VARY
 
 
-@limiter.limit("30/minute")
+@limiter.limit("30/minute", key_func=person_or_address)
 def get_scope(
     request: Request,
     response: Response,
@@ -38,7 +38,7 @@ def get_scope(
     return body
 
 
-@limiter.limit("30/minute")
+@limiter.limit("30/minute", key_func=person_or_address)
 def get_dashboard(
     request: Request,
     response: Response,

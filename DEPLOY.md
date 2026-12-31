@@ -158,6 +158,25 @@ each subject.
 Set each project's auth email limit before the start of term: DEV's is 30 an hour, and a class
 signing up at once needs more, within what the SMTP provider allows.
 
+**Before a class signs up together.** Campus Wi-Fi can put 70 to 100 students behind one network
+address, and Supabase counts most of its limits by address. On PROD, raise these first
+(Authentication → Rate Limits):
+
+| Setting | Default | For the class |
+| --- | --- | --- |
+| Rate limit for sending emails (whole project, per hour) | 30 | 300 |
+| Rate limit for sign-ups … (per address, 5 minutes) | 30 | 900 |
+| Rate limit for token verifications (per address, 5 minutes) | 30 | 900 |
+| Rate limit for sign-ins … and token refreshes (per address, 5 minutes) | 150 | 900 |
+
+- Each per-address limit also lets at most 30 through at the same instant, whatever the setting.
+  With 900, 100 people arriving within 30 seconds all get in.
+- Maileroo has an hourly limit of its own, shown in its dashboard. It has to be at least as high as
+  the emails setting.
+- Ask students to use **Sign Up with Google** with their school account. It needs no confirmation
+  email, so only the last row applies.
+- Put the per-address numbers back afterwards: they also slow down password guessing.
+
 **Password length.** Supabase's minimum password length is 6 on both projects; SignUp asks for 8
 (`SignUp.tsx`). The two differ on purpose for now: the server's 6 is the only rule Supabase
 enforces, wherever a password is set.
@@ -432,9 +451,11 @@ repeat. The difference of the two medians is the delay traces add; write it into
 
 ## Known serverless caveats
 
-- **Rate limiting** (`slowapi`) keeps counters in process memory and keys on the
-  socket address; on Vercel each instance counts separately and sees the proxy IP.
-  A shared store (e.g. Upstash) keyed on `X-Forwarded-For` is the fix.
+- **Rate limiting** (`slowapi`) keeps counters in process memory, so on Vercel each instance
+  counts separately; a shared store (e.g. Upstash) is the fix. A signed-in route counts per person
+  and a public one per address, because a campus network can be one address. The address should be
+  the visitor's, not the proxy's: Vercel's Python runtime starts uvicorn with proxy headers on
+  (tested locally with the same settings, not on the live site).
 - **Background work** does not survive on Vercel: an instance is paused between requests,
   so anything left running after a response can stall mid-way. Email is therefore
   delivered by a scheduled request (see **Email delivery**), not by a task in the process.

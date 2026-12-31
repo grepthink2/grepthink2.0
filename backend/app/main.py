@@ -13,8 +13,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from slowapi import _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from starlette.routing import Route
 
@@ -100,10 +98,9 @@ app = TracedFastAPI(
     lifespan=lifespan,
 )
 
-# Errors: rate-limit responses from slowapi, and a fixed 500 body for anything
+# Errors: a refusal from a rate limit, and a fixed 500 body for anything
 # a route did not translate into an HTTPException (never leaks exception text).
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 install_exception_handlers(app)
 
 app.add_middleware(

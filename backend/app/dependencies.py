@@ -106,6 +106,7 @@ def verify_supabase_token(request: Request) -> dict:
             exc_info=True,
         )
         raise HTTPException(status_code=401, detail="Invalid authentication token")
+    request.state.user_id = payload.get("sub")  # who a rate limit counts (app/limiter.py)
     return payload
 
 

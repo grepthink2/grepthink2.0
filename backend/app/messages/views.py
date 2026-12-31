@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import Depends, Request, Response, status
 
 from app.dependencies import require_user
-from app.limiter import limiter
+from app.limiter import limiter, person_or_address
 from app.messages import controller
 from app.messages.models import (
     ContactsListResponse,
@@ -30,7 +30,7 @@ def list_conversations(
     return ConversationsListResponse(conversations=rows)
 
 
-@limiter.limit("30/minute")
+@limiter.limit("30/minute", key_func=person_or_address)
 def send_message(
     request: Request,
     body: SendMessageRequest,

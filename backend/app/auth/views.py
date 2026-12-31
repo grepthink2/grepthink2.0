@@ -16,7 +16,7 @@ from app.core.errors import DatabaseConflictError, DatabaseError
 from app.database.client import get_authenticated_client
 from app.dependencies import require_user, require_user_payload
 from app.institutions.controller import is_school_email
-from app.limiter import limiter
+from app.limiter import limiter, person_or_address
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +33,7 @@ def _has_service_client() -> bool:
     return core_db.service_client is not None
 
 
-@limiter.limit("120/minute")
+@limiter.limit("120/minute", key_func=person_or_address)
 def login_check(request: Request, user_id: str = Depends(require_user)):
     """
     Returns the caller's id and profile role. Used by the frontend
@@ -53,7 +53,7 @@ def login_check(request: Request, user_id: str = Depends(require_user)):
     }
 
 
-@limiter.limit("20/minute")
+@limiter.limit("20/minute", key_func=person_or_address)
 def create_user(  # noqa: C901
     request: Request,
     data: SignupRequest,
