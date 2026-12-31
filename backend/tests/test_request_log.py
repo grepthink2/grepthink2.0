@@ -300,6 +300,7 @@ def test_a_rate_limited_request_leaves_a_record(client, db, me):
     assert statuses == [409] * 20 + [429]
     [record] = _records(db)
     assert (record["actor_id"], record["meta"]["status"]) == (USER, 429)
+    assert record["meta"]["code"] == "rate_limited"
     assert record["meta"]["route"] == "/api/create-user"
 
 

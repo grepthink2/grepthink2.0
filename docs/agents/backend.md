@@ -144,16 +144,24 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   delete, saving a review form's answers, a custom assignment's submission, a person's profile, the
   calendar feed, the check of TSR answers, and starting or finishing a chat install and its test
   message. The scrum board's, the search index's, the documents', the forms', the profile's, the TSR check's and
-  team chat's limits are per signed-in user
+  team chat's limits are per signed-in user, each with a key of its own
   (`key_func=_scrum_rate_key` in `app/scrum/views.py`, `_search_rate_key` in `app/search/views.py`,
   `_assignments_rate_key` in `app/assignments/views.py`,
   `_documents_rate_key` in `app/documents/views.py`, `_profiles_rate_key` in `app/profiles/views.py`,
   `_forms_rate_key` in `app/forms/views.py`, `_chat_rate_key` in `app/chat/views.py`), and the calendar feed's
   per link, by a hash of its token under one shared scope (`_feed_rate_key` in
   `app/calendar_feed/views.py`; slowapi's default scope is the path, which holds the token, and a
-  key by the user the token names would let a forged token spend a classmate's bucket): on Vercel every request
-  arrives from the proxy's address, so a limit keyed by address is one bucket for everybody. Add one
-  to any new public or abuse-prone endpoint.
+  key by the user the token names would let a forged token spend a classmate's bucket).
+  `login-check`, `create-user`, message sending and analytics use the shared key,
+  `person_or_address` in `app/limiter.py`: the user id that `verify_supabase_token` puts on
+  `request.state.user_id`, or the address when nobody is signed in. **The rule: a signed-in route
+  counts per person, a public one per address,** because a campus network can put a whole class
+  behind one address. A new signed-in limit passes `key_func=person_or_address`. By address means
+  the visitor's: Vercel's Python runtime starts uvicorn with proxy headers on, so
+  `request.client.host` should be the visitor's address and not the proxy's (tested locally with
+  the same settings, not on the live site). A refusal answers 429 with a `detail`,
+  `code: "rate_limited"` and `Retry-After: 60` (`app/core/errors.py`). Add a limit to any new public
+  or abuse-prone endpoint.
 - **`classes.course_code` is the code that joins a class**, the instructor's "Access Code". It is
   not a label: a class is called by its `name` ("CSE 115A"). Never show `course_code` as the class's
   name, and send it only where joining is the point.

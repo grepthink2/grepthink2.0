@@ -1,6 +1,6 @@
 """Application-wide error types and exception handling.
 
-Failures reach the client in one of four ways:
+Failures reach the client in one of five ways:
 
 * ``DatabaseError`` and its subclasses: a request to the database failed.
   PostgREST rejected it (a constraint, a missing column, a permission) or the
@@ -13,6 +13,8 @@ Failures reach the client in one of four ways:
 * A request that does not fit its model: FastAPI's 422, without the ``input`` it would repeat. What was
   sent may be a student's answer, and one that JSON cannot hold (``NaN``, half a surrogate pair) would
   fail the response and reach the log with the traceback.
+* A spent rate limit (slowapi's ``RateLimitExceeded``): 429 with the code ``rate_limited`` and
+  ``Retry-After``.
 * Anything else is a bug. It is reported to Sentry (when ``SENTRY_DSN`` is set),
   logged with the request method and path, and answered with
   ``{"detail": "Internal server error", "code": "internal_error"}``.
@@ -35,6 +37,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
 
 from app.core.request_context import note_error_code
 from app.core.sentry import redact_feed_token, report_unhandled_exception
@@ -43,6 +46,8 @@ logger = logging.getLogger(__name__)
 
 INTERNAL_ERROR_DETAIL = "Internal server error"
 INTERNAL_ERROR_CODE = "internal_error"
+RATE_LIMITED_DETAIL = "Too many requests. Please wait a minute and try again."
+RATE_LIMITED_CODE = "rate_limited"
 
 Operation = Literal["read", "write"]
 
@@ -184,6 +189,16 @@ async def _invalid_request(_request: Request, exc: RequestValidationError) -> JS
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
 
+async def _rate_limited(_request: Request, _exc: RateLimitExceeded) -> JSONResponse:
+    note_error_code(RATE_LIMITED_CODE)
+    # Every limit in the app counts per minute, so a minute is always long enough.
+    return JSONResponse(
+        status_code=429,
+        content={"detail": RATE_LIMITED_DETAIL, "code": RATE_LIMITED_CODE},
+        headers={"Retry-After": "60"},
+    )
+
+
 async def _unhandled_exception(request: Request, exc: Exception) -> JSONResponse:
     note_error_code(INTERNAL_ERROR_CODE)
     # Report first (a no-op without SENTRY_DSN): Sentry then records the error as
@@ -206,4 +221,5 @@ def install_exception_handlers(app: FastAPI) -> None:
     """Register the handlers on ``app``. Called once from ``app.main``."""
     app.add_exception_handler(AppError, _app_error)
     app.add_exception_handler(RequestValidationError, _invalid_request)
+    app.add_exception_handler(RateLimitExceeded, _rate_limited)
     app.add_exception_handler(Exception, _unhandled_exception)

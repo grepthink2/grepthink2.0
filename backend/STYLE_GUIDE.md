@@ -129,6 +129,7 @@ reads = fan_out(
 | `DatabaseUnavailableError`: timeout, dropped connection, overload | 503 with `Retry-After` | `database_unavailable` |
 | `DatabaseConflictError`: a unique key (`23505`) | 409 | `database_conflict` |
 | `DatabaseError`: any other rejected request | 500 | `database_read_failed` or `database_write_failed` |
+| `RateLimitExceeded`: a spent `@limiter.limit` | 429 with `Retry-After` | `rate_limited` |
 | Any other uncaught exception (a bug) | 500 | `internal_error` |
 
 - PostgREST's code and message stay on the exception (`pg_code`, `pg_message`) and in the log,
