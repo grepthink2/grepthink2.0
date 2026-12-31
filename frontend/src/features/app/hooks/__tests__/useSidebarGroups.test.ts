@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
 import { useSidebarGroups, type SidebarGroupsOptions } from '../useSidebarGroups';
+
+beforeEach(() => sessionStorage.clear());
 
 const options = (given: Partial<SidebarGroupsOptions> = {}): SidebarGroupsOptions => ({ userId: 'ann', start: [], ready: true, ...given });
 const show = (given?: Partial<SidebarGroupsOptions>) =>
@@ -39,4 +41,26 @@ it('lets a click before the role is known decide the start', () => {
   act(() => groups.result.current.toggle('classes'));
   groups.rerender(options({ start: ['coursework'] }));
   expect(open(groups)).toEqual(['classes', 'team']);
+});
+
+it('comes back after a reload as it was left, with none open too', () => {
+  const before = show({ start: ['team'] });
+  act(() => before.result.current.toggle('team'));
+  before.unmount();
+  expect(open(show({ start: ['team'] }))).toEqual([]);
+});
+
+it('keeps the start itself, so a reload on another page does not start again', () => {
+  show({ start: ['team'] }).unmount();
+  expect(open(show({ start: ['coursework'] }))).toEqual(['team']);
+});
+
+it('keeps nothing before the start is decided', () => {
+  show({ start: ['team'], ready: false }).unmount();
+  expect(open(show({ start: ['coursework'] }))).toEqual(['coursework']);
+});
+
+it("does not show one person another's", () => {
+  show({ start: ['team'] }).unmount();
+  expect(open(show({ userId: 'ben', start: [] }))).toEqual([]);
 });
