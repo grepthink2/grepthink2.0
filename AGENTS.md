@@ -138,7 +138,7 @@ review shape below, not the skill's own.
 | Tests     | pytest + `tests/fake_supabase.py` (backend), Vitest 5 + Testing Library (frontend) |
 | Lint      | ruff check + format (backend), oxlint (pinned exactly) + `lint:design` (frontend) |
 | Coverage  | pytest-cov (`backend/.coveragerc`: branch, `fail_under`), @vitest/coverage-v8 (`vite.config.ts` thresholds), Codecov |
-| Tooling   | Node 24 in CI (`engines` >= 22.22), `backend/requirements-dev.txt` |
+| Tooling   | Node 26 in CI (`engines` >= 22.22), `backend/requirements-dev.txt` |
 
 ## Directory structure
 
@@ -298,7 +298,7 @@ cd backend && .venv/bin/pip install -r requirements-dev.txt   # runtime + test/l
 .venv/bin/python -m pytest --cov            # same, plus coverage (.coveragerc: branch, fail_under)
 .venv/bin/python run.py                     # serve on :5001 (needs the real repo-root .env; its reloader, watchfiles, comes with requirements-dev.txt)
 
-# Frontend (Node 24)
+# Frontend (Node 26)
 cd frontend && npm ci
 npm run dev                                 # Vite dev server on :5173 (proxies /api)
 npm run lint                                # oxlint: any finding fails (the react-hooks and React Compiler rules are errors)
