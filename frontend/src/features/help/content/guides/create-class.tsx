@@ -19,7 +19,7 @@ export const guide: Guide = {
   icon: 'CirclePlus',
   open: { dialog: 'create-class', label: 'Create Class' },
   steps: [
-    { text: 'Press **Create Class** in the sidebar.', scene: 'create-class-1' },
+    { text: 'Press **Create Class**, under **Classes** in the sidebar.', scene: 'create-class-1' },
     { text: 'Fill in **School**, **Course Name**, **Term** and the term\'s first and last days.', scene: 'create-class-2' },
     { text: 'Press **Create Class**.', scene: 'create-class-3' },
     { text: 'Copy the class code in **My Classes** and send it to your students.', scene: 'create-class-4' },
@@ -33,9 +33,8 @@ export const scenes: Record<string, DrawnScene> = {
   'create-class-1': {
     place: 'Sidebar',
     from: 'features/app/config/sidebar.ts',
-    says: ['My Classes', 'Create Class'],
+    says: ["title: 'Classes'", 'My Classes', 'Create Class', 'Dashboard', "title: 'Teams'"],
     spotlight: { target: SPOT, tag: 'Press', side: 'beside' },
-    anchor: 'top',
     draw: () => <SidebarScene role="instructor" from="Classes" to="Teams" mark="Create Class" />,
   },
   'create-class-2': {

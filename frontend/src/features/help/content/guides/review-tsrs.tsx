@@ -15,7 +15,7 @@ export const guide: Guide = {
   icon: 'ClipboardCheck',
   open: { to: '/app/ta-review', label: 'TSRs' },
   steps: [
-    { text: 'Open **TSRs** under TA Review in the sidebar.', scene: 'review-tsrs-1' },
+    { text: 'Open **TSRs**, under **TA Duties** in the sidebar.', scene: 'review-tsrs-1' },
     { text: 'Pick the **Team** and the **TSR** you want to read.', scene: 'review-tsrs-2' },
     { text: 'Switch **View** between **Graph** and **Raw responses**.', scene: 'review-tsrs-3' },
   ],
@@ -27,10 +27,9 @@ export const scenes: Record<string, DrawnScene> = {
   'review-tsrs-1': {
     place: 'Sidebar',
     from: 'features/app/config/sidebar.ts',
-    says: ['TA Duties', 'TA Meetings', 'TSRs', 'Final Reviews'],
+    says: ["title: 'TA Duties'", 'TA Meetings', 'TSRs', 'Final Reviews', "title: 'Team'", "title: 'Coursework'"],
     spotlight: { target: SPOT, tag: 'Press', side: 'beside' },
-    anchor: 'bottom',
-    draw: () => <SidebarScene role="ta" from="TA Duties" to="TA Duties" mark="TSRs" />,
+    draw: () => <SidebarScene role="ta" from="TA Duties" to="Coursework" mark="TSRs" />,
   },
   'review-tsrs-2': {
     place: 'TA Review',
