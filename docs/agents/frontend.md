@@ -69,6 +69,16 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   same values in their own stylesheets. The bell's panel (`features/notifications/`) is a lazy chunk, a
   non-modal dialog in the kit's Popover, and a sheet under the header on phones; its rows' keyboard and
   focus rules are in `NotificationsPanel.tsx`.
+- **The sidebar's groups** are data, in `features/app/config/sidebar.ts`: a group has an id, a title, an icon and its pages;
+  pages in no group are always in sight. An id is one group in every role that has it (`team` is Team and Teams), because
+  what is open is kept by id. No two icons in one sidebar are the same, the groups' included. `Layout/Sidebar.tsx` draws a
+  group as a `FoldingGroup`, a title over a `Fold`.
+  What is open comes from `useSidebarGroups`, over `lib/sidebarGroups.ts`: kept in `sessionStorage` for this tab and this
+  person, forgotten at sign-out. A session starts with the current page's group open. After that only a press on a title
+  opens or closes a group, so don't open one for a page that search or a link leads to: its title lights up instead.
+  Closed, the sidebar shows an open group's icons on one panel, `--gt-sidebar-group`. Every row is as tall closed as open, so
+  nothing moves under the pointer. The panel goes as the sidebar opens: a white label on it is 3.6:1 in light, too little
+  for text. The Help Center's pictures of the sidebar (`SidebarScene`) read the same data.
 - **A borderless field drops the global focus ring.** `index.css` draws the ring as a `box-shadow`, and a
   text field matches `:focus-visible` on a click too, so a field with no border of its own gets a blue
   square around it. Set `box-shadow: none` on the field's `:focus` (`outline: none` does nothing here), and

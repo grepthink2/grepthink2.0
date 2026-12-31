@@ -12,7 +12,7 @@ export const guide: Guide = {
   icon: 'LogIn',
   open: { dialog: 'join-class', label: 'Join Class' },
   steps: [
-    { text: 'Press **Join Class** in the sidebar.', scene: 'join-class-1' },
+    { text: 'Press **Join Class**, under **Classes** in the sidebar.', scene: 'join-class-1' },
     { text: 'Type your instructor\'s 8-character code; it joins by itself.', scene: 'join-class-2' },
   ],
 };
@@ -23,10 +23,9 @@ export const scenes: Record<string, DrawnScene> = {
   'join-class-1': {
     place: 'Sidebar',
     from: 'features/app/config/sidebar.ts',
-    says: ['My Classes', 'Join Class'],
+    says: ["title: 'Classes'", 'My Classes', 'Join Class', "title: 'Team'", "title: 'Coursework'"],
     spotlight: { target: SPOT, tag: 'Press', side: 'beside' },
-    anchor: 'top',
-    draw: () => <SidebarScene role="student" from="Classes" to="Team" mark="Join Class" />,
+    draw: () => <SidebarScene role="student" from="Classes" to="Coursework" mark="Join Class" />,
   },
   'join-class-2': {
     place: 'Join Class',

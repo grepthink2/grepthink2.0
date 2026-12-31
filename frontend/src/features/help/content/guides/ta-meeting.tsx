@@ -13,7 +13,7 @@ export const guide: Guide = {
   icon: 'CalendarCheck',
   open: { to: '/app/ta-meetings', label: 'TA Meetings' },
   steps: [
-    { text: 'Open **TA Meetings** in the sidebar.', scene: 'ta-meeting-1' },
+    { text: 'Open **TA Meetings**, under **Coursework** in the sidebar.', scene: 'ta-meeting-1' },
     { text: 'Check the **MEETING TIME**, and press **Join Zoom** when it starts.', scene: 'ta-meeting-2' },
   ],
 };
@@ -22,9 +22,9 @@ export const scenes: Record<string, DrawnScene> = {
   'ta-meeting-1': {
     place: 'Sidebar',
     from: 'features/app/config/sidebar.ts',
-    says: ['Coursework', 'Assignments', 'TA Meetings'],
+    says: ["title: 'Team'", "title: 'Coursework'", 'Assignments', 'TA Meetings'],
     spotlight: { target: SPOT, tag: 'Press', side: 'beside' },
-    draw: () => <SidebarScene role="student" from="Coursework" to="Coursework" mark="TA Meetings" />,
+    draw: () => <SidebarScene role="student" from="Team" to="Coursework" mark="TA Meetings" />,
   },
   'ta-meeting-2': {
     place: 'TA Meetings',
