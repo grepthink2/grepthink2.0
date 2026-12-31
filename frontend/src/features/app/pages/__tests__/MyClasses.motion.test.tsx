@@ -34,6 +34,10 @@ const cls = (id: string, more = {}) => ({
 });
 const page = () => <MemoryRouter><MyClasses /></MemoryRouter>;
 const card = (id: string) => document.querySelector<HTMLElement>(`[data-reorder-id="${id}"]`);
+const pickFilter = async (name: string) => {
+  await userEvent.click(screen.getByRole('button', { name: /^Filter courses/ }));
+  await userEvent.click(screen.getByRole('menuitemradio', { name }));
+};
 const names = () => Array.from(document.querySelectorAll<HTMLElement>('[data-reorder-id]'), (el) => el.dataset.reorderId);
 
 let motion: ReturnType<typeof stubMotion>;
@@ -66,8 +70,8 @@ describe('My Classes — cards arriving', () => {
     ctx.visibleClasses = [cls('a', { enrolled_count: 4 }), cls('b'), cls('c')];
     rerender(page());
     expect(screen.getByText('4 enrolled')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'Completed' }));
-    await userEvent.click(screen.getByRole('tab', { name: 'All' }));
+    await pickFilter('Completed');
+    await pickFilter('All');
     expect(motion.played).toHaveLength(3);
   });
 
@@ -130,14 +134,14 @@ describe('My Classes — a card leaving', () => {
     ctx.visibleClasses = [cls('a'), cls('c')];
     rerender(page());
     expect(names()).toEqual(['a', 'b', 'c']);
-    await userEvent.click(screen.getByRole('tab', { name: 'Active' }));
+    await pickFilter('Active');
     expect(names()).toEqual(['a', 'c']);
   });
 
   it('goes at once under a filter', async () => {
     ctx.visibleClasses = [cls('a'), cls('b', { status: 'complete' })];
     render(page());
-    await userEvent.click(screen.getByRole('tab', { name: 'Active' }));
+    await pickFilter('Active');
     expect(names()).toEqual(['a']);
   });
 });
