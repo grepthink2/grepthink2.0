@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 
-import httpx
+import httpx2
 import pytest
 
 from app.config import settings
@@ -19,16 +19,16 @@ ISSUE_URL = "https://github.com/grepthink2/grepthink2.0/issues/123"
 def api(monkeypatch):
     """Send the module's requests to a handler that records them and answers ``api["reply"]``
     (a response, or an exception to raise)."""
-    state: dict = {"requests": [], "reply": httpx.Response(200, json={})}
+    state: dict = {"requests": [], "reply": httpx2.Response(200, json={})}
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         state["requests"].append(request)
         if isinstance(state["reply"], Exception):
             raise state["reply"]
         return state["reply"]
 
     monkeypatch.setattr(
-        github, "_client", lambda: httpx.Client(transport=httpx.MockTransport(handler))
+        github, "_client", lambda: httpx2.Client(transport=httpx2.MockTransport(handler))
     )
     monkeypatch.setattr(settings, "GITHUB_TOKEN", TOKEN)
     monkeypatch.setattr(settings, "GITHUB_ISSUES_REPO", "grepthink2/grepthink2.0")
@@ -39,7 +39,7 @@ def api(monkeypatch):
     ("status", "exists"), [(200, True), (404, False), (403, None), (500, None)]
 )
 def test_lookup_user_reads_github_s_answer(api, status, exists):
-    api["reply"] = httpx.Response(status, json={})
+    api["reply"] = httpx2.Response(status, json={})
 
     assert github.lookup_user("octocat") is exists
 
@@ -59,13 +59,13 @@ def test_lookup_user_asks_anonymously_without_a_token(api, monkeypatch):
 
 
 def test_lookup_user_answers_none_when_github_cannot_be_reached(api):
-    api["reply"] = httpx.ConnectError("unreachable")
+    api["reply"] = httpx2.ConnectError("unreachable")
 
     assert github.lookup_user("octocat") is None
 
 
 def test_create_issue_files_into_the_configured_repository(api):
-    api["reply"] = httpx.Response(201, json={"number": 123, "html_url": ISSUE_URL})
+    api["reply"] = httpx2.Response(201, json={"number": 123, "html_url": ISSUE_URL})
 
     filed = github.create_issue(title="T", body="B", labels=("from-web", "needs-triage"))
 
@@ -91,7 +91,7 @@ def test_create_issue_files_nothing_without_a_token(api, monkeypatch):
 
 
 def test_a_refusal_is_logged_with_its_status_and_never_its_body(api, caplog):
-    api["reply"] = httpx.Response(403, json={"message": "Resource not accessible: echo-of-input"})
+    api["reply"] = httpx2.Response(403, json={"message": "Resource not accessible: echo-of-input"})
 
     with caplog.at_level(logging.ERROR, logger="app.issues.github"):
         assert github.create_issue(title="T", body="B", labels=()) is None
@@ -102,7 +102,7 @@ def test_a_refusal_is_logged_with_its_status_and_never_its_body(api, caplog):
 
 @pytest.mark.parametrize(
     "reply",
-    [httpx.ReadTimeout("slow"), httpx.Response(201, json={"unexpected": True})],
+    [httpx2.ReadTimeout("slow"), httpx2.Response(201, json={"unexpected": True})],
     ids=["timeout", "no-number"],
 )
 def test_create_issue_answers_none_when_it_cannot_tell_what_was_filed(api, reply):

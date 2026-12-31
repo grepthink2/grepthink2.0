@@ -10,7 +10,7 @@ import logging
 import re
 from urllib.parse import quote
 
-import httpx
+import httpx2
 
 from app.config import settings
 
@@ -78,7 +78,7 @@ def fetch_pr_state(parsed: dict, token: str | None = None) -> str | None:
     """Return 'open'|'merged'|'closed'|'draft', or None on any failure.
     `token` (a team's per-repo credential, D8) overrides the env token."""
     try:
-        with httpx.Client(timeout=FETCH_TIMEOUT_S) as http:
+        with httpx2.Client(timeout=FETCH_TIMEOUT_S) as http:
             if parsed["provider"] == "github":
                 headers = {"Accept": "application/vnd.github+json"}
                 auth = token or settings.GITHUB_TOKEN

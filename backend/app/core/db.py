@@ -14,6 +14,7 @@ become values supabase-py can send as JSON.
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import threading
 from collections.abc import Callable, Mapping
@@ -22,7 +23,7 @@ from datetime import date, time
 from typing import Any, TypeVar
 from uuid import UUID
 
-import httpx
+import httpx  # what supabase-py raises; httpx2's errors are other classes (app/database/client.py)
 from postgrest.exceptions import APIError
 
 from app.core.errors import (
@@ -363,7 +364,11 @@ def fan_out(jobs: Mapping[str, Callable[[], T]]) -> dict[str, T]:
     if len(jobs) <= 1 or threading.current_thread().name.startswith(_POOL_THREAD_PREFIX):
         futures = {key: _run_inline(job) for key, job in jobs.items()}
     else:
-        futures = {key: query_pool.submit(job) for key, job in jobs.items()}
+        # Each thread gets a copy of the caller's context, so its log lines name the request too
+        # (app.core.request_context). One copy each: two threads cannot run in the same one.
+        futures = {
+            key: query_pool.submit(contextvars.copy_context().run, job) for key, job in jobs.items()
+        }
         wait(futures.values())
     return {key: future.result() for key, future in futures.items()}
 
