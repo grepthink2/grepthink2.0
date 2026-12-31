@@ -71,7 +71,7 @@ function rewrite(text) {
       return '';
     }
     const isLocal = from.startsWith('.') || from.startsWith('@/');
-    if (!isLocal && from !== 'react-router-dom' && from !== 'lucide-react') return statement;
+    if (!isLocal && from !== 'react-router' && from !== 'lucide-react') return statement;
     for (const [imported, local] of named) {
       if (!isLocal) external.add(imported);
       if (local !== imported) renames.push([local, imported]);

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import ProjectView from '../components/Project/ProjectView';
 import { Alert } from '@/components/Alert/Alert';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';

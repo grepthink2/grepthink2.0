@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/lib/auth';
 import { Copy, Menu } from 'lucide-react';
 import { DrawnCheck, SwapLabel } from '@/components/SwapLabel/SwapLabel';

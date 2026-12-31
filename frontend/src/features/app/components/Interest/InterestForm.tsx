@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useUser } from '@/lib/auth';
 import { api } from '@/lib/api';
 import type { ApiStaffingSubmission, SubmitInterestFormPayload } from '@/lib/api';

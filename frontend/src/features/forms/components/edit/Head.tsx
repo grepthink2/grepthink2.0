@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Alert } from '@components/Alert/Alert';
 import { Badge } from '@components/Badge/Badge';
 import { Button } from '@components/Button/Button';

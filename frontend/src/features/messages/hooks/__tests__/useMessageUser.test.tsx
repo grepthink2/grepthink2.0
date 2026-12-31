@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router';
 import { useMessageUser } from '../useMessageUser';
 
 const inbox = vi.hoisted(() => ({ conversations: [] as { id: string; other_user: { id: string } | null }[] }));

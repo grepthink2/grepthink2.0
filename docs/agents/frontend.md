@@ -257,7 +257,7 @@ design copies. In `frontend/`:
 - `npm run design:test` runs the kit's own tests on React 18 (`vitest.design.config.ts`): React and
   React DOM 18 from the `react18` / `react-dom18` packages, the ref adapter's JSX runtime, and
   `design-system/runtime/react.ts` for every `react` import (React 19's `ref` prop and
-  `useEffectEvent` on React 18). `react-router-dom` stays the real package there.
+  `useEffectEvent` on React 18). `react-router` stays the real package there.
 - `npm run design:check` holds the built tree to the artifact's format, and renders every preview in
   jsdom on React 18 against the built bundle, in both themes for the kit. It also fails when the header names a component without a
   preview or leaves out one with a preview, when an export without a card is named in no guide, when

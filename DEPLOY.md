@@ -449,7 +449,7 @@ docker compose up --build
 
 The backend container reads the whole `.env`. The frontend image gets only `VITE_SUPABASE_URL` and
 `VITE_SUPABASE_ANON_KEY` from it, as build args that `docker-compose.yml` passes (its build context is
-`frontend/`, and `frontend/.dockerignore` keeps any `.env` out), so rebuild it after changing either. It builds on Node 24, like CI.
+`frontend/`, and `frontend/.dockerignore` keeps any `.env` out), so rebuild it after changing either. It builds on Node 26, like CI.
 Nothing in CI builds these files: check a change to them with a local `docker compose build`.
 
 ## Smoke test after a deploy

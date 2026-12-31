@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { ReadOnlyPreviewError } from '@/lib/previewGuard';
 import DocumentsTab from '../components/DocumentsTab';

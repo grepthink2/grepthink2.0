@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { FileText } from 'lucide-react';
 import { boardDocumentsPath } from '../utils/documentLinks';
 import type { HandIns } from '../utils/handIns';

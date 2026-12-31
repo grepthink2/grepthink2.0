@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useEffectEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { api } from '@/lib/api';
 import type { SubmitFeedbackPayload } from '@/lib/api';
 import { useNow } from '@/lib/useNow';

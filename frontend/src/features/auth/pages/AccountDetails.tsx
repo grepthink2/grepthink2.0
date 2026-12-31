@@ -8,7 +8,7 @@
  * later from Settings, so signup never depends on an email arriving.
  */
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { apiRequest, api } from '@/lib/api';
 import { useInstitutions } from '@/lib/institutions';
 import { isSchoolEmail } from '@/lib/schoolEmail';

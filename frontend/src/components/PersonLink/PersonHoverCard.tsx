@@ -1,4 +1,4 @@
-import { Link, type LinkProps } from 'react-router-dom';
+import { Link, type LinkProps } from 'react-router';
 import { ArrowRight } from 'lucide-react';
 import { Avatar } from '@components/Avatar/Avatar';
 import './PersonLink.scss';

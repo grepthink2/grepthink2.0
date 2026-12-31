@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { api, type ApiAssignmentDetail, type ApiForm, type ApiFormStart, type ClassRole } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import ClassRouteGuard from '@features/app/components/Layout/ClassRouteGuard';

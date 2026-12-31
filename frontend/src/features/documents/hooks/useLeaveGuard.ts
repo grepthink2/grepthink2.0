@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { UNSAFE_NavigationContext, useLocation } from 'react-router-dom';
+import { UNSAFE_NavigationContext, useLocation } from 'react-router';
 
 /** A navigator method: `push` and `replace` take the place, its state and the options. */
 type Go = (...args: unknown[]) => void;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '@/lib/api';
 import { useClass } from '@/lib/classContext';
 import { TabPanel, Tabs } from '@/components/Tabs/Tabs';

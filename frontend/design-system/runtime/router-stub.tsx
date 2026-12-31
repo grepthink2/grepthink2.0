@@ -1,5 +1,5 @@
 /**
- * `react-router-dom` in the design-system bundle. A canvas or a preview has no router, so the kit's
+ * `react-router` in the design-system bundle. A canvas or a preview has no router, so the kit's
  * `Link` (Button's `to`, Card's `to`, Table's `rowTo`) is a plain anchor to the same address, and
  * the props only a router reads are dropped rather than written onto the anchor.
  */

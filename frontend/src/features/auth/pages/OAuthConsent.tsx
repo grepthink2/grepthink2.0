@@ -6,7 +6,7 @@
  * back to the app, with a one-time code or with a refusal.
  */
 import React from 'react';
-import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useSearchParams } from 'react-router';
 import { Alert } from '@components/Alert/Alert';
 import { Button } from '@components/Button/Button';
 import { Fold } from '@components/Fold/Fold';

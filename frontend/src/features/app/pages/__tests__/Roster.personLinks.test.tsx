@@ -1,6 +1,6 @@
 /** A registered person's name on the roster leads to their page, and shows their role and team on hover. */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterStudent } from '@/lib/api';
 import { HOVER_OPEN_MS } from '@components/PersonLink/PersonLink';

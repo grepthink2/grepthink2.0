@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { checkin, draft115b, q } from '../../../model/__tests__/sample';
 import { Preview, type PreviewProps, type Viewer } from '../Preview';
 import { StudentGuide } from '../StudentGuide';

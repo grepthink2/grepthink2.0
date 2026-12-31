@@ -1,5 +1,5 @@
 import { FileX } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { Button } from '@components/Button/Button';
 import { EmptyState } from '@components/EmptyState/EmptyState';
 import { Slug } from '@components/Slug/Slug';

@@ -1,7 +1,7 @@
 /** The Roster page's invite flow: what the invite modal says when queueing the invite fails. */
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterStudent } from '@/lib/api';
 import { deferred } from '@/test/deferred';

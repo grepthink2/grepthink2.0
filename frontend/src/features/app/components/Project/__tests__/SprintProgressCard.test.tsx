@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { act, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiScrumSprint, ApiScrumSummary } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';

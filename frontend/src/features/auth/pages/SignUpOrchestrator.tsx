@@ -5,7 +5,7 @@
  * swipe transition to account details (name + roster school email).
  */
 import React from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import SignUp from '@features/auth/components/SignUp';
 import AccountDetails from '@features/auth/pages/AccountDetails';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 
 /** Pages that open an item over their own list, at an address under it: the list keeps its place. */
 const LISTS_THAT_STAY = ['/projects', '/app/help-center'];

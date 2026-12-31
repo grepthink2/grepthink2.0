@@ -1,6 +1,6 @@
 /** What moves on the Roster page: rows that arrive, join and leave, the banner's fold, the questions and the row's menu. */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterStudent } from '@/lib/api';
 import { deferred } from '@/test/deferred';

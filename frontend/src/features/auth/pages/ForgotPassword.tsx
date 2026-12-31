@@ -6,7 +6,7 @@
  * password reset instructions.
  */
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { supabase } from '@/lib/supabaseClient';
 import { api } from '@/lib/api';
 import './ForgotPassword.scss';

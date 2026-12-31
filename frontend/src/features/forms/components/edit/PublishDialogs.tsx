@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ConfirmDialog } from '@components/ConfirmDialog/ConfirmDialog';
 import { useHeld } from '@components/hooks/usePresence';
 import { isQuestion, nameOf } from '../../model/blocks';

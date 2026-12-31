@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import HeroStack from './HeroStack';
 import SectionLink from './SectionLink';
 import { PINNED_QUERY } from './spotlights/Trio';

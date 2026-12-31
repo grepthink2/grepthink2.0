@@ -54,7 +54,7 @@ Otherwise the UI loads but every request fails until the backend is up.
 
 ### One-time setup
 
-You need Node 24 (pinned in `.nvmrc`) and Python 3.12 or newer. CI runs 3.12.
+You need Node 26 (pinned in `.nvmrc`) and Python 3.12 or newer. CI runs 3.12.
 
 Copy the environment template to the repo root and fill it in. Both halves read only that one
 file (see Nuance 1):

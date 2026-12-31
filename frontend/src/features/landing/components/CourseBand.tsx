@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useInView } from '../hooks/useInView';
 import { SECTION_IDS } from '../landing.config';
 import './arrival.scss';

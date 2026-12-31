@@ -1,7 +1,7 @@
 /** The staff view badges each TSR's scrum master: who held the role when it opened, not today's holder. */
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAssignment, ApiAssignmentTsrEntry } from '@/lib/api';
 
