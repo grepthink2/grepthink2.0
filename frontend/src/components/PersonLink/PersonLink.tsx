@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Link, type LinkProps } from 'react-router-dom';
+import { Link, type LinkProps } from 'react-router';
 import { Popover } from '@components/Popover/Popover';
 import { PersonHoverCard, type PersonCardLines, type PersonRef } from './PersonHoverCard';
 import './PersonLink.scss';

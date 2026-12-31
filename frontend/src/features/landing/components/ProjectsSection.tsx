@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ErrorBoundary } from '@components/ErrorBoundary/ErrorBoundary';
 import { useInView } from '../hooks/useInView';
 import { SECTION_IDS } from '../landing.config';

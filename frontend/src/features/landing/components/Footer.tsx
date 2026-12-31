@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import logo from '@assets/grepthink l logo.svg?url';
 import SectionLink from './SectionLink';
 import { SECTION_IDS } from '../landing.config';

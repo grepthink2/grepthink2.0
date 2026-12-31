@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router';
 
 /**
  * /app/schedule, the week's old page: the week is on Home now. Its query string comes along, so an

@@ -8,7 +8,7 @@
  * name, and the kit's Button and Alert.
  */
 import React from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import { api, type ApiUnsubscribeInfo, type ApiUnsubscribeResult } from '@/lib/api';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';

@@ -1,5 +1,5 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Copy, Download, History, MoreHorizontal, Trash2 } from 'lucide-react';
 import { Badge } from '@components/Badge/Badge';
 import { Button } from '@components/Button/Button';

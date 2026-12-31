@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useEffectEvent, type HTMLAttributes, type KeyboardEvent } from 'react';
 import { ArrowRight, Copy, GraduationCap, ListFilter, LogOut, Pencil, PlusCircle } from 'lucide-react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router';
 import type { AppOutletContext } from '@/features/app/appOutletContext';
 import { useClass, type Class, type ClassRole } from '@/lib/classContext';
 import { distinctSchools, roleInView } from '@/lib/classMembership';

@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
 import { Input } from '@components/Input/Input';
 import { Select } from '@components/Select/Select';

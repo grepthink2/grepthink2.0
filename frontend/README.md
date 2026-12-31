@@ -13,7 +13,7 @@ React 19, TypeScript and Vite 8. The repo-root [AGENTS.md](../AGENTS.md) covers 
 
 ## Getting Started
 
-Use Node 24 (what CI runs; `engines` requires >= 22.12). The app reads `VITE_*` variables from the repo-root `.env` (see `.env.example`).
+Use Node 24 (what CI runs; `engines` requires >= 22.22). The app reads `VITE_*` variables from the repo-root `.env` (see `.env.example`).
 
 ```bash
 npm ci               # install from the lockfile

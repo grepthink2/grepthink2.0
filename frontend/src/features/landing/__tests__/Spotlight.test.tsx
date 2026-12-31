@@ -1,6 +1,6 @@
 import type { ComponentProps, ComponentType } from 'react';
 import { render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { Bell } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import { cssRules } from '@/test/cssRules';

@@ -1,7 +1,7 @@
 /** My Classes on a phone: the status filter is a menu, and its tabs are the desktop's. */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const cls = (id: string, status: string) => ({
@@ -21,8 +21,8 @@ vi.mock('@/lib/classContext', () => ({
 }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ canCreateClasses: true }) }));
 vi.mock('@/lib/previewContext', () => ({ usePreview: () => ({ isPreviewing: false }) }));
-vi.mock('react-router-dom', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-router-dom')>()),
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
   useOutletContext: () => ({ openJoinClassModal: vi.fn() }),
 }));
 

@@ -1,5 +1,5 @@
 import React, { lazy, startTransition, Suspense, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Eye, X, Lock } from 'lucide-react';
 import { ErrorBoundary } from '@/components/ErrorBoundary/ErrorBoundary';
 import { usePresence } from '@/components/hooks/usePresence';

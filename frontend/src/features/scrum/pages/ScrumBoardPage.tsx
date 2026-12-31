@@ -1,5 +1,5 @@
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams, useLocation } from 'react-router-dom';
+import { Link, useParams, useSearchParams, useLocation } from 'react-router';
 import { ArrowLeft, Settings } from 'lucide-react';
 import { SegmentedControl, type SegmentedOption } from '@components/SegmentedControl/SegmentedControl';
 import { Fold, FoldList } from '@components/Fold/Fold';

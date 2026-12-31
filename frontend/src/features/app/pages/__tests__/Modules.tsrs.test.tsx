@@ -1,7 +1,7 @@
 /** Modules' two tabs and the addresses of "TSRs by team": what each opens, what changes them, and where Back leads. */
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   askedFor, overviewAnswer, serveClass, stubScrolling, teamAnswer, TSR3, TSR4,

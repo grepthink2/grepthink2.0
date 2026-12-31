@@ -1,7 +1,7 @@
 /** InterestForm: a student ranks the class's projects and names who they would work with, or not. */
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiStaffingSubmission, ApiStudent } from '@/lib/api';
 import { deferred } from '@/test/deferred';

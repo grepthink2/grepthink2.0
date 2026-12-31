@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubMotion } from '@/test/motion';
 
@@ -22,8 +22,8 @@ vi.mock('@/lib/classContext', () => ({ useClass: () => ctx }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ canCreateClasses: false }) }));
 vi.mock('@/lib/previewContext', () => ({ usePreview: () => ({ isPreviewing: false }) }));
 vi.mock('@/lib/api', () => ({ api: { leaveClass } }));
-vi.mock('react-router-dom', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-router-dom')>()),
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
   useOutletContext: () => ({ openJoinClassModal: vi.fn() }),
 }));
 

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import { useLocation, useNavigationType } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router';
 import { motionTokens, play } from '@/components/hooks/motion';
 import { useClass } from '@/lib/classContext';
 import { arrivalFor, type Arrival, type PressOrigin } from './pageArrival';

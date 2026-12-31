@@ -1,7 +1,7 @@
 import { StrictMode, useState } from 'react';
 import { render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Modal } from '@/components/Modal/Modal';
 import { THEME_STORAGE_KEY, getThemeMode, setThemeMode, useForceLightTheme } from '@/lib/theme';

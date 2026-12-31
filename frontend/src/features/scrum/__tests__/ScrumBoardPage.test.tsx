@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Profiler } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router';
 import type { ApiBurnupSeries, ApiScrumBoard, ApiScrumBurnupUnit } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import type { ClassRole } from '@/lib/classContext';

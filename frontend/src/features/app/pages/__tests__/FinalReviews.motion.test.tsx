@@ -1,7 +1,7 @@
 /** Final Reviews as it changes: a seat taken, the sign-ups opened, the shared Zoom room edited. */
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiFinalReviewSchedule, ApiFinalReviewTeam } from '@/lib/api';
 import { stubMotion } from '@/test/motion';

@@ -3,7 +3,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent, type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Search } from 'lucide-react';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { Spinner } from '@/components/Spinner/Spinner';

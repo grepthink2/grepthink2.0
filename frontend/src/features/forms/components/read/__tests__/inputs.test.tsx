@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { checkin, data, q, question, TIDEPOOL } from '../../../model/__tests__/sample';
 import type { BurnupEvidence, EvidenceData, EvidenceSource, QuestionBlock } from '../../../model/types';
 import { EvidenceCard } from '../EvidenceCard';

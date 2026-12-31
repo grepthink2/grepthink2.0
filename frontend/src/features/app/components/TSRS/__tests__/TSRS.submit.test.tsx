@@ -1,6 +1,6 @@
 /** Filling in a TSR and sending it: each person's answers go out whole, under that person. */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiAssignmentTsrEntry } from '@/lib/api';
 import { deferred } from '@/test/deferred';

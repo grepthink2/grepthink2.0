@@ -130,7 +130,7 @@ review shape below, not the skill's own.
 | --------- | ------------------------------------------- |
 | Frontend  | React 19, TypeScript 7, Vite 8 (rolldown)   |
 | Styling   | SCSS + design tokens (`src/styles/`), lucide-react icons |
-| Routing   | React Router DOM v7                         |
+| Routing   | React Router v8                             |
 | State     | React Context (auth, class, preview, conversations, notifications) |
 | Backend   | Python 3.12 FastAPI + Uvicorn, slowapi (rate limiting) |
 | Database  | Supabase (managed PostgreSQL) through supabase-py / PostgREST |
@@ -138,7 +138,7 @@ review shape below, not the skill's own.
 | Tests     | pytest + `tests/fake_supabase.py` (backend), Vitest 5 + Testing Library (frontend) |
 | Lint      | ruff check + format (backend), oxlint (pinned exactly) + `lint:design` (frontend) |
 | Coverage  | pytest-cov (`backend/.coveragerc`: branch, `fail_under`), @vitest/coverage-v8 (`vite.config.ts` thresholds), Codecov |
-| Tooling   | Node 24 in CI (`engines` >= 22.12), `backend/requirements-dev.txt` |
+| Tooling   | Node 24 in CI (`engines` >= 22.22), `backend/requirements-dev.txt` |
 
 ## Directory structure
 

@@ -1,6 +1,6 @@
 /** What an instructor does on the roster: invites, unsends, removes, deletes, adds and uploads. */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterStudent } from '@/lib/api';
 import { deferred } from '@/test/deferred';

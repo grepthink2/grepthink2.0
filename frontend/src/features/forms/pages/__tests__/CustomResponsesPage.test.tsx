@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { api, type ApiAssignmentDetail, type ApiFormAnswer, type ApiFormSubmissionRow, type ApiFormSubmissions, type ClassRole } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { formatInstant } from '@/lib/dateUtils';

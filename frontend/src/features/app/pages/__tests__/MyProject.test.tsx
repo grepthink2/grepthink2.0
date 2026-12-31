@@ -1,7 +1,7 @@
 /** My Project: straight to the student's team in the selected class, or a choice when there are several. */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { PreviewProvider, usePreview } from '@/lib/previewContext';
 import { Where } from '@/test/Where';

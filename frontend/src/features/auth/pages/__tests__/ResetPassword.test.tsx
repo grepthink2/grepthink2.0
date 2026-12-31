@@ -1,7 +1,7 @@
 /** The reset form: open only with the session a reset link gives, and signed out again once saved. */
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '@/test/deferred';
 import { stubMotion } from '@/test/motion';

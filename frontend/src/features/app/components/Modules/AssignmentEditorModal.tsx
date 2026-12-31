@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { parse, isValid } from 'date-fns';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { InlineConfirm } from '@/components/ConfirmDialog/ConfirmDialog';

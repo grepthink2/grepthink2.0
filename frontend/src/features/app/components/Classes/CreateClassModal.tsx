@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { parseISO } from 'date-fns';
 import { Upload } from 'lucide-react';
 import { api, type ApiSkippedRosterRow, type ApiSprintFrequency } from '@/lib/api';

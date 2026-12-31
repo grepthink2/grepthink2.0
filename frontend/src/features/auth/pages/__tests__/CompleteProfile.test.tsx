@@ -1,6 +1,6 @@
 /** `/complete-profile`: asks for a name only when the profile has none, and lets everyone else through. */
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const supabase = vi.hoisted(() => ({ auth: { getSession: vi.fn() } }));

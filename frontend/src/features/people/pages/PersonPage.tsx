@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Eye, LockKeyhole } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 import { Button } from '@components/Button/Button';
 import { Card } from '@components/Card/Card';
 import { EmptyState } from '@components/EmptyState/EmptyState';
