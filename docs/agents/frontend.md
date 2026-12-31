@@ -153,7 +153,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
     `components/hooks/`.
   - Popover, Modal and Drawer do this for their callers. Keep a dialog's `open` and its content apart: a dialog
     rendered as `{item && <Modal open …>}` goes in one frame, and one whose title comes from a cleared item goes
-    blank as it leaves. `glideKey` (Modal, Popover) glides the height when the named content changes.
+    blank as it leaves. `glideKey` (Modal, Popover) glides the height when the named content changes. The
+    search palette, which is neither, calls `useGlideHeight` itself, with a key that names its rows.
   - A dialog that moves on to a view of its own calls `useModalTurn({ view, turn, open })` and gives the Modal its ref,
     the view as `glideKey` and `onBack` for the arrow left of its title. Set the turn (`'next' | 'back'`) in the same
     update as the view, and none for a skeleton giving way to content: `OfficeHoursModal` is the example. The hook is

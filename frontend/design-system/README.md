@@ -134,8 +134,9 @@ spinner, the skeleton) and the sign-up pages.
 
 A scrim only fades, `--gt-dur-fast` each way, and its sheet settles inside it. A dialog that replaces a dialog
 keeps the scrim: the old sheet leaves as the new one settles. A dialog or popover that changes height glides to it,
-`--gt-dur-base` on `--gt-ease-glide`, and its panel still swaps at once. Tabs and segmented controls switching a
-panel do not move it, even where the tab has an address of its own.
+`--gt-dur-base` on `--gt-ease-glide`, and its panel still swaps at once. So does the palette, as typing, a type
+filter or a page gives it more or fewer results: its foot moves, and the results are there at once.
+Tabs and segmented controls switching a panel do not move it, even where the tab has an address of its own.
 
 **A card within a card.** Two ways on from a card that is open, and each has a way back.
 - **Turn,** for a card that moves on to a view of its own (Office hours to "Add office hours", the inbox to a
@@ -211,8 +212,8 @@ panel do not move it, even where the tab has an address of its own.
 - **One layer at a time.** A menu inside a dialog takes its own move, and the dialog stays still.
 - **The same by mouse and by keyboard.** An open or close delay is hover intent, not motion: the move starts
   when it ends.
-- **Only `opacity` and position (`translate`) move,** plus a fold's rows, the sidebar's width, a dialog's or
-  popover's height, a progress bar's width and a chart line's stroke. Never further than
+- **Only `opacity` and position (`translate`) move,** plus a fold's rows, the sidebar's width, the height of a
+  dialog, a popover or the palette, a progress bar's width and a chart line's stroke. Never further than
   `--gt-travel`, never from off screen, and no spring, overshoot or scale.
 
 **The page's scrollbar,** on every page from 768px with a mouse or trackpad: GrepThink draws its own at the right edge,

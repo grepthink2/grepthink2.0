@@ -136,6 +136,33 @@ describe('CommandPalette — motion', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.body.style.overflow).not.toBe('hidden');
   });
+
+  it('glides to its new height as typing and the type filters change the rows, and not when they stay', () => {
+    const motion = start();
+    // jsdom lays nothing out: the card is as tall as its options and labels.
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { height: 200 + 44 * this.querySelectorAll('li').length } as DOMRect;
+    });
+    onTestFinished(() => box.mockRestore());
+    renderPalette();
+    const type = (value: string) => fireEvent.change(input(), { target: { value } });
+    const glides = () => motion.played.splice(0).map(({ el, frames }) => {
+      expect(el).toBe(dialog());
+      return frames.map(({ height }) => Number.parseInt(String(height), 10));
+    });
+
+    type('cse');
+    const [[from, all]] = glides();
+    expect(all).toBeGreaterThan(from);
+    fireEvent.click(screen.getByRole('button', { name: /^Classes/ }));
+    const [[wide, narrow]] = glides();
+    expect(wide).toBe(all);
+    expect(narrow).toBeLessThan(wide);
+    type('cse ');
+    expect(glides()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: /^All/ }));
+    expect(glides()).toEqual([[narrow, all]]);
+  });
 });
 
 describe('CommandPalette — opening and closing', () => {
