@@ -113,6 +113,8 @@ def main_app_with_sentry() -> FastAPI:
         mp.setattr(
             sentry_module, "init_sentry", lambda: real_init(transport=RecordingTransport([]))
         )
+        # main.py would put the request's id on every line pytest captures from here on.
+        mp.setattr("app.core.request_context.name_requests_in_the_log", lambda: None)
         # Run main.py again under another name: the app.main the other tests share is
         # left alone.
         spec = importlib.util.spec_from_file_location("main_with_sentry", main_module.__file__)
