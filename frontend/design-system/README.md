@@ -78,7 +78,7 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Color:** use `--gt-primary` and `--gt-primary-hover` for main actions, and `--gt-success`
   for solid success fills. Use `--gt-text-link` for links and `--gt-info-text` for other blue text.
   Set the page on `--gt-canvas` and its cards on `--gt-surface`. Reserve gold
-  for achievements, stars and "team set", and for the slug, whose own colour it is.
+  for achievements, stars, "team set" and a toast's lit bulb, and for the slug, whose own colour it is.
 - **Type:** Poppins everywhere (400/500/600/700); UI labels default to Medium 500. Scale:
   caption 12 · body 14 · body-lg 16 · h3 20 · h2 24 · h1 32 · display 40; line-heights
   1.2/1.4/1.5/1.7. Fira Code (400/500) for IDs/codes/join codes (`--gt-font-mono`, system mono fallback).
@@ -250,7 +250,8 @@ every distance and every size-change duration by it.
   IconButton's label fade. Fold and FoldList fold, and so do Alert and InlineConfirm with `open`, and a field's
   error line, which crossfades with its help line. SwapLabel crossfades a label, and DrawnCheck draws the check of a
   success Toast. A Scene settles from the side the reader turned to, then its veil fades in and its Spotlight's ring
-  settles (under reduced motion those two are simply there). UnreadBadge fades from and to none and swaps its number. ProgressBar draws. `useStagger` plays a
+  settles (under reduced motion those two are simply there). UnreadBadge fades from and to none and swaps its number. ProgressBar draws. A Toast's
+  bulb glows out over the time it has left, under reduced motion too. `useStagger` plays a
   list's arrival, and `useReorder` a reorder; the ToastStack glides with it. All of them keep their fades under
   reduced motion and lose their travel. Controls change state on the two transitions. Skeleton shimmers and Spinner
   turns, more slowly under reduced motion.
