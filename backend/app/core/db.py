@@ -22,7 +22,7 @@ from datetime import date, time
 from typing import Any, TypeVar
 from uuid import UUID
 
-import httpx
+import httpx  # what supabase-py raises; httpx2's errors are other classes (app/database/client.py)
 from postgrest.exceptions import APIError
 
 from app.core.errors import (

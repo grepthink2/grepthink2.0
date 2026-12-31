@@ -4,8 +4,8 @@ The only place where a student's answer leaves this server for a model: ``ask`` 
 a pair itself, so nothing is sent with a name, link, email, handle or commit hash that ``masked``
 knows. Off unless ``enabled``. Knows nothing about users, routes or the database; callers authorize
 first. Nothing is stored, and the log gets counts, timings and status codes only: a text cannot be
-scrubbed out of a log, and httpx puts the address, which holds the account id, in its messages. So an
-exception is logged as its type, and httpx's own line about each request is dropped.
+scrubbed out of a log, and an httpx2 exception can quote the address, which holds the account id. So an
+exception is logged as its type.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from typing import Literal
 
-import httpx
+import httpx2
 
 from app.config import settings
 
@@ -41,8 +41,6 @@ _CLOUDFLARE = re.compile(
     r"(https://api\.cloudflare\.com/client/v4/accounts/[0-9a-fA-F]{32}/ai)/v1/?"
 )
 _MODEL_PATH = "/run/@cf/cloudflare/clef-2"
-
-logging.getLogger("httpx").addFilter(lambda record: _MODEL_PATH not in record.getMessage())
 
 _ASKED_ABOUT = {
     "went_well": "what the teammate did well",
@@ -246,11 +244,11 @@ def masked(text: str, people: Sequence[str]) -> str:
 
 
 #: Made once: building it reads the certificate store, and every call opens a client.
-_tls_context = functools.cache(httpx.create_ssl_context)
+_tls_context = functools.cache(httpx2.create_ssl_context)
 
 
-def _client(timeout: float) -> httpx.Client:
-    return httpx.Client(timeout=timeout, verify=_tls_context())
+def _client(timeout: float) -> httpx2.Client:
+    return httpx2.Client(timeout=timeout, verify=_tls_context())
 
 
 def _state(question: Question, pair: Pair) -> str:

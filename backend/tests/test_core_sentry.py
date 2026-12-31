@@ -29,6 +29,7 @@ import logging
 from pathlib import Path
 
 import httpx
+import httpx2
 import pytest
 import sentry_sdk
 from fastapi import FastAPI, HTTPException, Response
@@ -138,15 +139,29 @@ def main_app_with_sentry() -> FastAPI:
         def fine():
             return {"ok": True}
 
-        def probe(item_id: str):
+        def look_up(http):
             # An outgoing call shaped like a Supabase query: its span must carry neither the
             # query nor the keys.
-            with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))) as c:
+            with http.Client(transport=http.MockTransport(lambda r: http.Response(200))) as c:
                 c.get(
                     SUPABASE_REST,
                     params={"select": "*", "email": "eq.jane.doe@ucsc.edu"},
                     headers={"apikey": SERVICE_KEY, "Authorization": f"Bearer {SERVICE_KEY}"},
                 )
+
+        def probe(item_id: str):
+            look_up(httpx)
+            return {"ok": True}
+
+        def probe2(item_id: str):
+            """The same call through httpx2, which the SDK instruments on its own."""
+            look_up(httpx2)
+            return {"ok": True}
+
+        def breadcrumbs():
+            look_up(httpx)
+            look_up(httpx2)
+            logging.getLogger("app.classes.controller").error("Could not send the invite email")
             return {"ok": True}
 
         def empty():
@@ -155,9 +170,10 @@ def main_app_with_sentry() -> FastAPI:
         def file():
             return FileResponse(Path(__file__))
 
-        for endpoint in (boom, unavailable, logged, streamed, fine, empty, file):
+        for endpoint in (boom, unavailable, logged, streamed, fine, empty, file, breadcrumbs):
             main.app.add_api_route(f"/{endpoint.__name__}", endpoint, methods=["GET"])
         main.app.add_api_route("/api/probe/{item_id}", probe, methods=["GET"])
+        main.app.add_api_route("/api/probe2/{item_id}", probe2, methods=["GET"])
         _get(main.app, "/fine", [])  # build the routes now rather than in the first test
     _stop_sentry()
     return main.app
@@ -781,6 +797,37 @@ def test_spans_carry_no_credentials_and_no_personal_data(traced_app):
     assert call["name"] == f"GET {SUPABASE_REST}"
     assert _attr(call, "sentry.op") == "http.client"
     assert call["trace_id"] == segment["trace_id"]
+
+
+@pytest.mark.parametrize(
+    ("path", "origin"), [("/api/probe/a", "auto.http.httpx"), ("/api/probe2/a", "auto.http.httpx2")]
+)
+def test_a_call_through_either_http_client_is_a_span_without_its_query_or_its_keys(
+    traced_app, path, origin
+):
+    app, transport = traced_app
+
+    assert _get(app, path, transport.timeline)[0] == 200
+
+    (call,) = [span for span in transport.spans if not span.get("is_segment")]
+    assert _attr(call, "sentry.origin") == origin
+    assert call["name"] == f"GET {SUPABASE_REST}"
+    sent = json.dumps(call)
+    for value in ("jane.doe", "eq.", "select=", SERVICE_KEY):
+        assert value not in sent, value
+
+
+def test_the_breadcrumbs_of_both_http_clients_lose_their_query(sentry_app):
+    app, transport = sentry_app
+
+    assert _get(app, "/breadcrumbs", transport.timeline)[0] == 200
+
+    (event,) = transport.events
+    crumbs = [c for c in event["breadcrumbs"]["values"] if c.get("type") == "http"]
+    assert [crumb["data"]["url"] for crumb in crumbs] == [SUPABASE_REST] * 2  # httpx, then httpx2
+    sent = json.dumps(event)
+    for value in ("jane.doe", "eq.", "select=", SERVICE_KEY):
+        assert value not in sent, value
 
 
 def test_before_send_span_strips_credentials_and_personal_data(monkeypatch):

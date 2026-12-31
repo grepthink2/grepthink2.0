@@ -4,6 +4,8 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import TypeVar
 
+# httpx, not the httpx2 the app's own calls use: supabase-py is built on httpx, and neither library's
+# errors are caught by the other's classes.
 import httpx
 from supabase import Client, create_client
 

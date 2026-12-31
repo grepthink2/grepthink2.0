@@ -21,7 +21,7 @@ rule.** The core reaches one only through `app.chat.providers` (`get`, `configur
 | File (`backend/app/chat/`) | Holds |
 | --- | --- |
 | `providers/base.py` | `Provider`, the whole seam; `Channel`, `PostResult`, the two exceptions; `one_line`, the cleaning every provider's escaping starts from |
-| `providers/__init__.py` | the registry (`ORDER`, `_PROVIDERS`), what `CHAT_REMINDERS` means, the filter on httpx's log |
+| `providers/__init__.py` | the registry (`ORDER`, `_PROVIDERS`), what `CHAT_REMINDERS` means and `redact` |
 | `providers/discord.py` | Discord: the install address, the code exchange, a webhook's post and delete (3 s each), a reminder in its markup |
 | `state.py` | the signed `state` of an install: which service, who started it, for which team, until when (10 minutes) |
 | `controller.py`, `views.py`, `url.py`, `models.py` | the six routes, `TOGGLE_COLUMNS`, `mark_broken` |
@@ -88,9 +88,9 @@ anywhere.
 - No route returns it. The reads behind a route's answer select `_PUBLIC_COLUMNS`, which has neither
   the webhook's id nor its secret; only a post or a delete at the service reads `_WEBHOOK_COLUMNS`.
 - Nothing logs it. A webhook's address holds the token, so a provider never logs an address, a
-  response body or an exception's text: ids, status codes and exception types only. httpx logs each
-  request's address itself, and a filter on its logger takes the token out
-  (`app.chat.providers.redact`, which Sentry's event and span scrubbing applies too).
+  response body or an exception's text: ids, status codes and exception types only. The HTTP client's
+  own line about each request is off (`app/__init__.py`), and Sentry's event and span scrubbing takes
+  the token out (`app.chat.providers.redact`).
 - The same goes for an install's `code`, a `state`, a person's name, a meeting's title and a room: none
   is in a log line, an exception message or an error's `detail`. `ConnectRequest` has no shape on its
   two fields on purpose: a validation error would echo them.

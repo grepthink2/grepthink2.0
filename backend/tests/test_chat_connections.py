@@ -12,7 +12,7 @@ import json
 import logging
 from datetime import UTC, datetime, timedelta
 
-import httpx
+import httpx2
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -296,7 +296,7 @@ def test_authorize_answers_discords_install_address_with_a_state_for_the_caller(
     )
 
     assert response.status_code == 200
-    url = httpx.URL(response.json()["url"])
+    url = httpx2.URL(response.json()["url"])
     assert f"{url.scheme}://{url.host}{url.path}" == "https://discord.com/oauth2/authorize"
     assert url.params["client_id"] == "client-123"
     assert url.params["scope"] == "webhook.incoming applications.commands"
@@ -428,7 +428,7 @@ def test_a_team_deleted_since_is_404(client: TestClient, db, discord):
 
 def test_a_code_discord_refuses_is_400(client: TestClient, db, discord):
     # A reloaded callback sends a code that was already used.
-    discord.token = httpx.Response(400, json={"error": "invalid_grant"})
+    discord.token = httpx2.Response(400, json={"error": "invalid_grant"})
 
     response = _connect(client)
 
@@ -438,7 +438,7 @@ def test_a_code_discord_refuses_is_400(client: TestClient, db, discord):
 
 
 def test_discord_being_down_is_503(client: TestClient, db, discord):
-    discord.token = httpx.Response(503)
+    discord.token = httpx2.Response(503)
 
     response = _connect(client)
 
@@ -578,7 +578,7 @@ def test_connecting_logs_no_code_state_or_token(client: TestClient, db, discord,
     db.rows("chat_connections").clear()
     db.rows("chat_connections").append(connection(P2))
     _connect(client, state=value)  # a taken channel
-    discord.token = httpx.Response(400)
+    discord.token = httpx2.Response(400)
     _connect(client, state=value)
 
     logged = "\n".join(record.getMessage() for record in caplog.records)
@@ -672,7 +672,7 @@ def test_delete_removes_the_row_and_asks_discord_once(client: TestClient, db, di
 
 def test_delete_succeeds_when_discord_does_not_answer(client: TestClient, db, discord):
     db.rows("chat_connections").append(connection())
-    discord.delete = httpx.Response(500)
+    discord.delete = httpx2.Response(500)
 
     response = client.delete(f"/api/projects/{P1}/chat/discord", headers=header_for(sub=MEMBER))
 
@@ -728,7 +728,7 @@ def test_a_404_from_discord_breaks_the_connection_and_skips_its_queue(
             {"id": "d", "project_id": P2, "provider": "discord", "status": "pending"},
         ]
     )
-    discord.post = httpx.Response(404, json={"message": "Unknown Webhook", "code": 10015})
+    discord.post = httpx2.Response(404, json={"message": "Unknown Webhook", "code": 10015})
 
     response = client.post(f"/api/projects/{P1}/chat/discord/test", headers=header_for(sub=MEMBER))
 
@@ -761,7 +761,11 @@ def test_a_broken_connection_is_not_posted_to_again(client: TestClient, db, disc
 
 @pytest.mark.parametrize(
     "answer",
-    [httpx.Response(429, headers={"Retry-After": "3"}), httpx.Response(500), httpx.Response(400)],
+    [
+        httpx2.Response(429, headers={"Retry-After": "3"}),
+        httpx2.Response(500),
+        httpx2.Response(400),
+    ],
 )
 def test_any_other_failure_of_the_test_message_is_502(client: TestClient, db, discord, answer):
     db.rows("chat_connections").append(connection())

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import logging
 
-import httpx
+import httpx2
 
 from app.config import settings
 
@@ -39,7 +39,7 @@ def snap_points(value, allowed: list[int]):
 def request_draft(
     *, kind: str, prompt: str, scale_values: list[int], tags: tuple, story_context: str | None
 ) -> dict:
-    """Call the LLM; return the parsed JSON dict. Raises httpx errors / ValueError."""
+    """Call the LLM; return the parsed JSON dict. Raises httpx2 errors / ValueError."""
     system = SYSTEM_PROMPT.replace("{tags}", ", ".join(tags)).replace(
         "{scale}", ", ".join(str(v) for v in scale_values)
     )
@@ -47,7 +47,7 @@ def request_draft(
     if story_context:
         user += f"story: {story_context}\n"
     user += f"request: {prompt}"
-    with httpx.Client(timeout=LLM_TIMEOUT_S) as http:
+    with httpx2.Client(timeout=LLM_TIMEOUT_S) as http:
         r = http.post(
             f"{settings.AI_BASE_URL.rstrip('/')}/chat/completions",
             headers={"Authorization": f"Bearer {settings.AI_API_KEY}"},

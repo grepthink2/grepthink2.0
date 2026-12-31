@@ -4,7 +4,7 @@ campus GitLab through a mocked transport: nothing here reaches the network."""
 import logging
 from types import SimpleNamespace
 
-import httpx
+import httpx2
 import pytest
 
 from app.config import settings
@@ -61,17 +61,17 @@ GITLAB_MR = parse_pr_url("https://git.ucsc.edu/cse115a/team1/project/-/merge_req
 def host(monkeypatch):
     """GitHub and GitLab: each request is kept in ``requests`` and gets ``reply``, a response or
     an exception to raise. We have a token of our own for each."""
-    state = SimpleNamespace(requests=[], reply=httpx.Response(200, json={}))
+    state = SimpleNamespace(requests=[], reply=httpx2.Response(200, json={}))
 
-    def answer(request: httpx.Request) -> httpx.Response:
+    def answer(request: httpx2.Request) -> httpx2.Response:
         state.requests.append(request)
         if isinstance(state.reply, Exception):
             raise state.reply
         return state.reply
 
-    real = httpx.Client
+    real = httpx2.Client
     monkeypatch.setattr(
-        pr_links.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(answer), **kw)
+        pr_links.httpx2, "Client", lambda **kw: real(transport=httpx2.MockTransport(answer), **kw)
     )
     monkeypatch.setattr(settings, "GITHUB_TOKEN", "our-github-token")
     monkeypatch.setattr(settings, "GITLAB_UCSC_TOKEN", "our-gitlab-token")
@@ -96,7 +96,7 @@ def host(monkeypatch):
 )
 def test_each_hosts_answer_is_read_in_its_own_terms(host, pr, answer, url):
     """Read the other host's way, these answers would be "closed" and "open"."""
-    host.reply = httpx.Response(200, json=answer)
+    host.reply = httpx2.Response(200, json=answer)
     assert fetch_pr_state(pr) == "merged"
     [request] = host.requests
     assert (request.method, str(request.url)) == ("GET", url)
@@ -132,7 +132,7 @@ def test_the_teams_token_is_sent_or_else_our_own_for_that_host(
 
 @pytest.fixture
 def our_log(caplog):
-    """What this module logs, traceback included. (httpx logs each request's address itself.)"""
+    """What this module logs, traceback included."""
     caplog.set_level(logging.DEBUG, logger=pr_links.logger.name)
 
     def read() -> str:
@@ -151,13 +151,13 @@ def _leaks(text: str) -> list[str]:
 @pytest.mark.parametrize("status", [404, 500])
 def test_a_refusal_or_an_error_is_not_read_as_a_state(host, our_log, pr, status):
     # With no "state" in it, this body would read as an open pull request.
-    host.reply = httpx.Response(status, json={"message": "Not Found"})
+    host.reply = httpx2.Response(status, json={"message": "Not Found"})
     assert fetch_pr_state(pr, token="team-token") is None
     assert _leaks(our_log()) == []
 
 
 def test_a_host_that_does_not_answer_gives_no_state_and_is_logged_by_name(host, our_log):
-    host.reply = httpx.ConnectTimeout("timed out")
+    host.reply = httpx2.ConnectTimeout("timed out")
     assert fetch_pr_state(GITLAB_MR, token="team-token") is None
     [request] = host.requests
     assert None not in request.extensions["timeout"].values()  # nobody waits for ever

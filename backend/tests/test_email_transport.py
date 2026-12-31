@@ -3,7 +3,7 @@ set) or to SMTP, and sorts every failure into "never retry" (``PermanentEmailErr
 provider refused us, not the message" (``EmailMisconfiguredError``) or "try again later"
 (``TransientEmailError``).
 
-HTTP runs on ``httpx.MockTransport``, and most SMTP tests on a recording stand-in for
+HTTP runs on ``httpx2.MockTransport``, and most SMTP tests on a recording stand-in for
 ``smtplib.SMTP``. The tests that need the real ``smtplib`` (what ``sendmail`` returns for a partial
 refusal, what QUIT does, what a non-ASCII address does, the certificate check) talk to a scripted
 SMTP server on 127.0.0.1 inside the test process: no external network. The end of the file covers
@@ -34,7 +34,7 @@ from email import message_from_string
 from email.errors import HeaderParseError
 from types import SimpleNamespace
 
-import httpx
+import httpx2
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -125,24 +125,24 @@ def _accepted(reference_id: str = PROVIDER_ID) -> dict:
 def _reply(status: int, body=None):
     """A handler that always answers ``status`` (with ``body`` as JSON when given)."""
 
-    def respond(request: httpx.Request) -> httpx.Response:
+    def respond(request: httpx2.Request) -> httpx2.Response:
         if body is None:
-            return httpx.Response(status)
-        return httpx.Response(status, json=body)
+            return httpx2.Response(status)
+        return httpx2.Response(status, json=body)
 
     return respond
 
 
-def _http(monkeypatch, respond) -> list[httpx.Request]:
+def _http(monkeypatch, respond) -> list[httpx2.Request]:
     """Serve the transport's HTTP calls from ``respond(request)``; returns the requests seen."""
-    seen: list[httpx.Request] = []
+    seen: list[httpx2.Request] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen.append(request)
         return respond(request)
 
     monkeypatch.setattr(
-        transport, "_http_client", lambda: httpx.Client(transport=httpx.MockTransport(handler))
+        transport, "_http_client", lambda: httpx2.Client(transport=httpx2.MockTransport(handler))
     )
     return seen
 
@@ -317,7 +317,7 @@ def test_a_trailing_slash_on_the_api_url_is_harmless(monkeypatch):
 
 def test_the_http_client_has_short_timeouts():
     with transport._http_client() as client:
-        assert client.timeout == httpx.Timeout(10.0, connect=5.0)
+        assert client.timeout == httpx2.Timeout(10.0, connect=5.0)
 
 
 # ── HTTP: the answer ─────────────────────────────────────────────────────────────────
@@ -352,11 +352,11 @@ def test_any_2xx_that_confirms_the_email_is_success(monkeypatch, status):
     "response",
     [
         pytest.param(
-            lambda request: httpx.Response(202, json={"success": False, "message": "No."}),
+            lambda request: httpx2.Response(202, json={"success": False, "message": "No."}),
             id="202-success-false",
         ),
-        pytest.param(lambda request: httpx.Response(204), id="204-no-content"),
-        pytest.param(lambda request: httpx.Response(201, text="<html>"), id="201-not-json"),
+        pytest.param(lambda request: httpx2.Response(204), id="204-no-content"),
+        pytest.param(lambda request: httpx2.Response(201, text="<html>"), id="201-not-json"),
     ],
 )
 def test_a_2xx_that_does_not_confirm_the_email_is_plain_transient(monkeypatch, response):
@@ -446,7 +446,7 @@ def test_an_error_without_a_body_is_still_classified(monkeypatch):
 def test_a_proxy_error_page_is_quoted_briefly(monkeypatch):
     _use_http(monkeypatch)
     page = "<html>" + "Bad gateway " * 500 + "</html>"
-    _http(monkeypatch, lambda request: httpx.Response(502, text=page))
+    _http(monkeypatch, lambda request: httpx2.Response(502, text=page))
 
     with pytest.raises(TransientEmailError) as caught:
         transport.send(_message())
@@ -457,9 +457,9 @@ def test_a_proxy_error_page_is_quoted_briefly(monkeypatch):
 @pytest.mark.parametrize(
     "failure",
     [
-        httpx.ConnectError("connection refused"),
-        httpx.ReadTimeout("read timed out"),
-        httpx.DecodingError("corrupt gzip body"),  # a RequestError, but not a TransportError
+        httpx2.ConnectError("connection refused"),
+        httpx2.ReadTimeout("read timed out"),
+        httpx2.DecodingError("corrupt gzip body"),  # a RequestError, but not a TransportError
     ],
     ids=lambda failure: type(failure).__name__,
 )
@@ -486,7 +486,7 @@ def test_a_request_error_that_quotes_the_key_reaches_neither_the_message_nor_the
 ):
     """h11's LocalProtocolError quotes the Authorization header value, key included."""
     _use_http(monkeypatch)
-    failure = httpx.LocalProtocolError(f"Illegal header value b'Bearer {API_KEY}'")
+    failure = httpx2.LocalProtocolError(f"Illegal header value b'Bearer {API_KEY}'")
 
     def respond(request):
         raise failure
@@ -503,15 +503,15 @@ def test_a_request_error_that_quotes_the_key_reaches_neither_the_message_nor_the
 @pytest.mark.parametrize(
     ("url", "cause"),
     [
-        pytest.param("maileroo.test/api/v2", httpx.UnsupportedProtocol, id="no-scheme"),
-        pytest.param("ftp://maileroo.test/api/v2", httpx.UnsupportedProtocol, id="wrong-scheme"),
-        pytest.param("https://maileroo.test/api\x00/v2", httpx.InvalidURL, id="control-character"),
+        pytest.param("maileroo.test/api/v2", httpx2.UnsupportedProtocol, id="no-scheme"),
+        pytest.param("ftp://maileroo.test/api/v2", httpx2.UnsupportedProtocol, id="wrong-scheme"),
+        pytest.param("https://maileroo.test/api\x00/v2", httpx2.InvalidURL, id="control-character"),
     ],
 )
 def test_an_unusable_api_url_is_a_misconfiguration_not_a_retry_until_the_email_is_lost(
     monkeypatch, caplog, url, cause
 ):
-    """A real httpx client rejects these before it connects, so this needs no network."""
+    """A real httpx2 client rejects these before it connects, so this needs no network."""
     _use_http(monkeypatch)
     monkeypatch.setattr(settings, "MAILEROO_API_URL", url)
 
@@ -544,7 +544,7 @@ def test_a_200_that_does_not_confirm_the_email_is_transient(monkeypatch, body):
 
 def test_a_200_that_is_not_json_is_transient(monkeypatch):
     _use_http(monkeypatch)
-    _http(monkeypatch, lambda request: httpx.Response(200, text="<html>maintenance</html>"))
+    _http(monkeypatch, lambda request: httpx2.Response(200, text="<html>maintenance</html>"))
 
     with pytest.raises(TransientEmailError) as caught:
         transport.send(_message())
@@ -2277,13 +2277,13 @@ def test_real_smtp_replies_are_classified_like_the_fakes(
     assert len(_warnings(caplog)) == (1 if expected is EmailMisconfiguredError else 0)
 
 
-# ── the real httpx, against an HTTPS endpoint with the same certificate ──────────────
+# ── the real httpx2, against an HTTPS endpoint with the same certificate ──────────────
 
 
 def test_a_certificate_failure_behind_a_connect_error_is_a_misconfiguration(monkeypatch, caplog):
-    """httpx wraps it: ConnectError <- httpcore.ConnectError <- ssl.SSLCertVerificationError."""
+    """httpx2 wraps it: ConnectError <- httpcore2.ConnectError <- ssl.SSLCertVerificationError."""
     _use_http(monkeypatch)
-    failure = httpx.ConnectError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
+    failure = httpx2.ConnectError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
     failure.__cause__ = ssl.SSLCertVerificationError(1, "certificate verify failed")
 
     def respond(request):
@@ -2323,7 +2323,7 @@ def test_the_same_https_endpoint_answers_once_its_certificate_is_trusted(monkeyp
     monkeypatch.setattr(
         transport,
         "_http_client",
-        lambda: httpx.Client(verify=_trusting_context(https_server.certificate)),
+        lambda: httpx2.Client(verify=_trusting_context(https_server.certificate)),
     )
 
     assert transport.send(_message()) == PROVIDER_ID

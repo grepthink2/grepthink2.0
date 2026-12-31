@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import logging
 
-import httpx
-
 from app.chat.providers import discord
 from app.chat.providers.base import Provider
 from app.config import settings
@@ -55,19 +53,4 @@ def warn_of_unknown_names() -> None:
         logger.warning("chat: CHAT_REMINDERS names no such service | %s", ", ".join(unknown))
 
 
-class _NoSecrets(logging.Filter):
-    """Takes the services' secrets out of what httpx logs about a request (its address)."""
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        if isinstance(record.msg, str):
-            record.msg = redact(record.msg)
-        if isinstance(record.args, tuple):
-            record.args = tuple(
-                redact(str(arg)) if isinstance(arg, (str, httpx.URL)) else arg
-                for arg in record.args
-            )
-        return True
-
-
-logging.getLogger("httpx").addFilter(_NoSecrets())
 warn_of_unknown_names()

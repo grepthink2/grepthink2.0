@@ -11,7 +11,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
-import httpx
+import httpx2
 import pytest
 
 from app.assignments import text_checks
@@ -60,18 +60,18 @@ BY_S1 = (
 BY_S4 = f"Dee finished the API. dee o{CURLY}marsh's tests (Jose) passed. Mary Ann helped."
 
 
-def verdict(value: object) -> httpx.Response:
-    return httpx.Response(200, json={"result": {"answers": {"same_text": {"noul": value}}}})
+def verdict(value: object) -> httpx2.Response:
+    return httpx2.Response(200, json={"result": {"answers": {"same_text": {"noul": value}}}})
 
 
 class Model:
     """Clef 2's stand-in: keeps every request and answers with ``reply(request)``."""
 
     def __init__(self) -> None:
-        self.requests: list[httpx.Request] = []
-        self.reply: Callable[[httpx.Request], httpx.Response] = lambda request: verdict(0.93)
+        self.requests: list[httpx2.Request] = []
+        self.reply: Callable[[httpx2.Request], httpx2.Response] = lambda request: verdict(0.93)
 
-    def handle(self, request: httpx.Request) -> httpx.Response:
+    def handle(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
         return self.reply(request)
 
@@ -79,7 +79,7 @@ class Model:
         return [state_of(request) for request in self.requests]
 
 
-def state_of(request: httpx.Request) -> str:
+def state_of(request: httpx2.Request) -> str:
     return json.loads(request.content)["state"]
 
 
@@ -91,8 +91,8 @@ def model(monkeypatch) -> Model:
     monkeypatch.setattr(settings, "AI_API_KEY", KEY)
     monkeypatch.setattr(settings, "AI_BASE_URL", BASE_URL)
 
-    def client_for(timeout: float) -> httpx.Client:
-        return httpx.Client(transport=httpx.MockTransport(stand_in.handle), timeout=timeout)
+    def client_for(timeout: float) -> httpx2.Client:
+        return httpx2.Client(transport=httpx2.MockTransport(stand_in.handle), timeout=timeout)
 
     monkeypatch.setattr(text_checks, "_client", client_for)
     return stand_in
@@ -427,19 +427,19 @@ def test_both_reads_say_when_it_is_on(client, db, model, monkeypatch, ending):
 # ---------------------------------------------------------------- failures
 
 
-def _timeout(request: httpx.Request) -> httpx.Response:
-    raise httpx.ReadTimeout(f"no answer from {request.url}", request=request)
+def _timeout(request: httpx2.Request) -> httpx2.Response:
+    raise httpx2.ReadTimeout(f"no answer from {request.url}", request=request)
 
 
 @pytest.mark.parametrize(
     "failure",
     [
         _timeout,
-        lambda request: httpx.Response(429, json={"errors": ["used up"]}),
-        lambda request: httpx.Response(500, text="oops"),
-        lambda request: httpx.Response(200, text="<html>"),
-        lambda request: httpx.Response(200, json=[]),
-        lambda request: httpx.Response(200, json={"result": None}),
+        lambda request: httpx2.Response(429, json={"errors": ["used up"]}),
+        lambda request: httpx2.Response(500, text="oops"),
+        lambda request: httpx2.Response(200, text="<html>"),
+        lambda request: httpx2.Response(200, json=[]),
+        lambda request: httpx2.Response(200, json={"result": None}),
         lambda request: verdict(1.2),
         lambda request: verdict(-0.1),
         lambda request: verdict("0.9"),
@@ -487,7 +487,7 @@ def held(monkeypatch):
 
 
 def test_one_slow_pair_does_not_hold_up_the_others(model, held):
-    def reply(request: httpx.Request) -> httpx.Response:
+    def reply(request: httpx2.Request) -> httpx2.Response:
         if "slow" in state_of(request):
             held.wait(10)
         return verdict(0.7)
@@ -503,7 +503,7 @@ def test_a_call_still_waiting_at_the_end_is_never_sent(model, held, monkeypatch)
     pool = ThreadPoolExecutor(max_workers=1)
     monkeypatch.setattr(text_checks, "_pool", pool)
 
-    def reply(request: httpx.Request) -> httpx.Response:
+    def reply(request: httpx2.Request) -> httpx2.Response:
         held.wait(10)
         return verdict(0.7)
 
@@ -524,7 +524,7 @@ def test_at_most_eight_calls_run_at_once(model):
     lock = threading.Lock()
     running: list[int] = [0, 0]  # now, and at most
 
-    def reply(request: httpx.Request) -> httpx.Response:
+    def reply(request: httpx2.Request) -> httpx2.Response:
         with lock:
             running[0] += 1
             running[1] = max(running)
