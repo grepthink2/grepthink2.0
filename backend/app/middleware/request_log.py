@@ -7,6 +7,9 @@ docs/agents/backend.md, "Finding one person's problem".
 
 Both name the route by its template (``/api/projects/{project_id}``), never by its path or query,
 which can hold a token or an email.
+
+An error raised after an answer has started cannot change its status: the line says the status that
+was sent and nothing is recorded, but the traceback in the log ends with the same request id.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from collections import Counter
 import anyio
 import anyio.to_thread
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core import events, request_context
@@ -85,6 +89,7 @@ class RequestLogMiddleware:
         started = time.monotonic()
         info, token = request_context.begin(Headers(scope=scope).get("x-vercel-id"))
         status: int | None = None
+        left: int | None = None  # bytes of the body still to come, when the answer says how many
         logged = False
 
         def log_once() -> None:
@@ -104,30 +109,44 @@ class RequestLogMiddleware:
             )
 
         async def send_and_note(message: Message) -> None:
-            nonlocal status
+            nonlocal status, left
             if message["type"] == "http.response.start":
                 status = message["status"]
                 MutableHeaders(scope=message)["X-Request-Id"] = info.request_id
                 # Before the answer starts: Vercel may freeze the process once it is complete.
                 if info.user_id and _is_a_problem(scope, status, info.error_code):
                     await _record(scope, status, info)
-            elif not message.get("more_body", False):
-                log_once()  # before the last bytes, for the same reason
+                length = Headers(raw=message["headers"]).get("content-length")
+                left = 0 if status in (204, 304) else int(length) if length else None
+            else:
+                if left is not None:
+                    left -= len(message.get("body", b""))
+                if not message.get("more_body", False):
+                    left = 0
+            # Before the last bytes go out, for the same reason. A body of a known length ends with
+            # its last byte, not with the empty message Starlette may send after it.
+            if left is not None and left <= 0:
+                log_once()
             await send(message)
 
         try:
             await self.app(scope, receive, send_and_note)
         finally:
-            log_once()  # an answer that never completed: the client left, or the stream broke
+            log_once()  # an answer that never completed: the client left
             request_context.end(token)
 
 
 def _route(scope: Scope) -> str:
     """The matched route's whole template. FastAPI keeps the one with an included router's prefix
-    beside ``scope["route"]``, whose own path may lack it."""
+    beside ``scope["route"]``, whose own path may lack it. A plain Starlette route (the scrum board
+    connector's, whose paths are fixed) leaves neither, so it is looked up by its exact path."""
     included = scope.get("fastapi", {}).get("effective_route_context")
     path = getattr(included, "path", None) or getattr(scope.get("route"), "path", None)
-    return path or UNMATCHED
+    if path:
+        return path
+    routes = getattr(getattr(scope.get("app"), "router", None), "routes", ())
+    fixed = {route.path for route in routes if isinstance(route, Route)}
+    return scope["path"] if scope["path"] in fixed else UNMATCHED
 
 
 def _is_a_problem(scope: Scope, status: int, code: str | None) -> bool:

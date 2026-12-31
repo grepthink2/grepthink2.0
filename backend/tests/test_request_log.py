@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
 import logging
@@ -211,6 +212,48 @@ def test_a_calendar_feeds_token_reaches_neither_the_line_nor_a_record(client, db
     assert "route=/api/calendar/" in line
     assert "a-secret-token" not in line
     assert "a-secret-token" not in json.dumps(db.rows("events"))
+
+
+@pytest.mark.parametrize("path", ["/health", "/api/login-check", "/api/nothing"])
+def test_the_line_is_written_before_the_last_byte_goes_out(db, caplog, path):
+    """Vercel may freeze the process once it has read Content-Length bytes, and Starlette's
+    middleware sends an empty message after them."""
+    caplog.set_level(logging.INFO)
+    seen: list[tuple[int, int]] = []  # bytes sent with each message, lines logged by then
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        logged = sum(record.name == LOGGER for record in caplog.records)
+        seen.append((len(message.get("body", b"")), logged))
+
+    scope = {
+        "type": "http",
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(b"host", b"testserver")],
+        "client": ("127.0.0.1", 50000),
+        "server": ("testserver", 80),
+    }
+    asyncio.run(app(scope, receive, send))
+
+    with_bytes = [logged for size, logged in seen if size]
+    assert with_bytes and with_bytes[-1] == 1
+    assert seen[-1][1] == 1  # and only one
+
+
+def test_the_connectors_fixed_paths_are_named(client, db, lines):
+    client.get("/mcp")
+    client.get("/mcp/other")
+    named, unknown = lines()
+    assert "route=/mcp " in named
+    assert "route=<no route> " in unknown
 
 
 # --------------------------------------------------------------- the record ----

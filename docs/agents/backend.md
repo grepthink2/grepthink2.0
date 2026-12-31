@@ -115,15 +115,16 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   address (`app.chat.providers.redact`). Name new credentials that way, and keep names, grades and
   review text out of exception and log messages, and out of span names: nothing can recognise
   those.
-- **Every line of a request carries its id, and no log holds an address we request.** `app/__init__.py`
+- **A request's log lines carry its id, and no log holds an address we request.** `app/__init__.py`
   sets the `httpx` and `httpx2` loggers to WARNING: at INFO they log each address, which can hold an
   email or a webhook's token. Our own calls use `httpx2`; the database stays on `httpx`, which
   supabase-py is built on, and neither library's errors are caught by the other's classes.
   `RequestLogMiddleware` (`app/middleware/request_log.py`) starts the request's id (Vercel's
   `x-vercel-id`, or a new one), answers it as `X-Request-Id`, and logs one line when the request ends;
-  `app/core/request_context.py` holds the id and the user, and adds the id to every line and to
-  Sentry. Work in a thread pool of your own carries it only if you pass the context on, as `fan_out`
-  does. The middleware is given to `TracedFastAPI`, not to `add_middleware`, because the answer to an
+  `app/core/request_context.py` holds the id and the user, and adds the id to Sentry and to every
+  line that reaches the root logger (uvicorn's own loggers, under Docker and `run.py`, do not). Work in a thread pool of your own carries it only if you pass the context on, as `fan_out`
+  does. The user is noted where `verify_supabase_token` runs, so the scrum board connector's requests
+  (`/mcp`, its own tokens) have a line without a user and leave no record. The middleware is given to `TracedFastAPI`, not to `add_middleware`, because the answer to an
   unhandled error is sent outside every added one.
 - **A refused or failed request by a signed-in user is a `request_failed` event,** at most 30 a minute
   for each user in each server process. Not recorded: 401, and `EXPECTED` in
@@ -260,8 +261,9 @@ SQL in Supabase's editor (PROD is the maintainer's).
    `meta.user_id` is set only when they had no `profiles` row at the time.
 3. **Sentry**, for a 5xx: search `user.id:<id>`, or `request_id:"<request id>"` for one request.
 4. **Vercel's logs**, while they last (an hour on Hobby, a day on Pro): search for the request id. Every
-   line of that request ends with it, and the line that starts with `request |` says how it ended.
-   Searching for the user id finds those lines for all their requests, refused or not.
+   line our code wrote for that request ends with it, and the line that starts with `request |` says
+   how it ended. Searching for the user id finds that line for each request they made in the web app,
+   refused or not. The scrum board connector's requests name no user.
 
 **Trouble signing up or in** (a wrong password, a confirmation email or link, Google) never reaches the
 backend: look in Supabase's own Auth logs. Nothing here shows an error inside the browser, a request

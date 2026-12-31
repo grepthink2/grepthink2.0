@@ -56,6 +56,12 @@ assert answer.status_code == 200, answer.text
 assert any("jane.doe" in path for path in Database.asked), "nobody was looked up"
 httpx2.get(address + "/rest/v1/profiles", params={{"email": "eq.{email}"}})
 logging.getLogger("app.probe").info("an INFO line of our own")
+
+@app.get("/probe")
+def probe():
+    logging.getLogger("app.probe").info("a line of a request")
+
+TestClient(app).get("/probe", headers={{"x-vercel-id": "iad1::a-request-id"}})
 """
 
 
@@ -80,7 +86,8 @@ def test_looking_somebody_up_by_email_leaves_neither_the_email_nor_the_request_i
 ):
     log = _log(logging_setup)
 
-    assert "an INFO line of our own" in log
+    assert "an INFO line of our own\n" in log  # outside a request, so without an id
+    assert "a line of a request | request_id=iad1::a-request-id\n" in log
     assert "HTTP Request" not in log
     assert "jane.doe" not in log
 
