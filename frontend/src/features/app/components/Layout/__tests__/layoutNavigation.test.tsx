@@ -152,6 +152,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   commits.length = 0;
   state.canCreateClasses = true;
   state.notifications = [];
@@ -181,6 +182,7 @@ describe('"View class as student"', () => {
     await start('/app/home', [taught]);
     pickFromProfileMenu('View class as student');
     await landsOn('/app/home');
+    fireEvent.click(screen.getByRole('button', { name: 'Team' }));
     fireEvent.click(screen.getByText('My Project')); // the sidebar shows the student items
     await landsOn('/app/my-project');
     commits.length = 0;
@@ -194,6 +196,7 @@ describe('"View class as student"', () => {
     await start('/app/home', [taught]);
     pickFromProfileMenu('View class as student');
     await landsOn('/app/home');
+    fireEvent.click(screen.getByRole('button', { name: 'Team' }));
     fireEvent.click(screen.getByText('My Project'));
     await landsOn('/app/my-project');
     commits.length = 0;
