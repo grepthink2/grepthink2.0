@@ -24,7 +24,7 @@ The one dialog shell: a titled sheet over a dimmed page, for a short form or a m
 - `footer`: the action row pinned under the body, right-aligned. Outline Cancel first, then the primary action.
 - `size`, default `md`: `sm` 400px (confirms, messages), `md` 560px (forms), `lg` 760px (a wide form with tabs).
 - `variant`, default `form`: `form` puts an 18px title on the left and the footer over a hairline; `message` centres a 28px title.
-- `tabs`: a Tabs strip under the title, for a form in sections.
+- `tabs`: a Tabs strip under the title, for a form in sections. It is as wide as the body's fields, and stays put, with a gap under it, while they scroll.
 - `closeDisabled`: holds the dialog open while it saves. The × is disabled, and Esc and the scrim do nothing.
 - `initialFocusRef`: what takes focus on open. Without it, an element marked `data-autofocus`, then the first field, then the sheet.
 - `glideKey`: a name for what the sheet holds, such as the chosen tab. When it changes, the sheet glides to its new height. A view of its own, reached from the one before, also turns: `useModalTurn`, below.

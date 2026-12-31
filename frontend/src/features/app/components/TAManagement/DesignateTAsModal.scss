@@ -1,9 +1,11 @@
 @use '@styles/index.scss' as *;
 
-// It scrolls by itself, so a refusal under it is always in view. The padding is room for a button's focus ring.
+// It scrolls by itself, so a refusal under it is always in view. The padding is room for a button's focus ring,
+// and the margin takes it back, so the rows line up with the title and Done.
 .designate-modal__list {
   max-height: 50vh;
   overflow-y: auto;
+  margin: 0 -4px;
   padding: 0 4px;
   display: flex;
   flex-direction: column;

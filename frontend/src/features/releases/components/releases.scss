@@ -4,6 +4,7 @@
 
 /* ── The modal: the head is the kit's; the body holds the feed and scrolls alone ── */
 /* Codebase-side: no space of its own above, where the list would show past the pinned tabs; the tabs and each state bring it */
+.gt-whats-new .gt-modal__head { padding-bottom: 0; }
 .gt-whats-new .gt-modal__body { padding-top: 0; }
 
 /* ── The feed — entries newest first, a hairline between them; no rail, no dots, no line ── */
