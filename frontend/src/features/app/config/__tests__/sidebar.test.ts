@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { ClassRole } from '@/lib/api';
-import { activeItemPath, buildSidebarConfig, type SidebarSection } from '../sidebar';
+import { activeItemPath, buildSidebarConfig, groupOf, groupsAtStart, type SidebarSection } from '../sidebar';
 
-// A section as [id, title, groups], a group as [title, items] and an item as [label, path], so a
-// moved path fails as loudly as a renamed label or an item filed under another heading.
+// A section as [id, groups], a group as [id, title, items] and an item as [label, path], so a moved
+// path fails as loudly as a renamed label or an item filed under another title.
 type PinnedItem = [string, string];
-type PinnedGroup = [string | undefined, PinnedItem[]];
-type PinnedSection = [string, string | undefined, PinnedGroup[]];
+type PinnedGroup = [string | undefined, string | undefined, PinnedItem[]];
+type PinnedSection = [string, PinnedGroup[]];
 const pin = (section: SidebarSection): PinnedSection => [
   section.id,
-  section.title,
-  section.groups.map((group) => [group.title, group.items.map((item) => [item.label, item.path])]),
+  section.groups.map((group) => [group.id, group.id && group.title, group.items.map((item) => [item.label, item.path])]),
 ];
+/** Pages in no group. */
+const loose = (...items: PinnedItem[]): PinnedGroup => [undefined, undefined, items];
 const sidebar = (canCreateClasses: boolean, classRole: ClassRole | null | undefined) =>
   buildSidebarConfig({ canCreateClasses, classRole }).map(pin);
 
@@ -25,19 +26,19 @@ const TASKS: PinnedItem = ['Tasks - External', TASKS_URL];
 const CREATE_CLASS: PinnedItem = ['Create Class', '/app/create-class'];
 const JOIN_CLASS: PinnedItem = ['Join Class', '/app/join-class'];
 
-// The top cluster has no heading; the account's cross-class pages live there.
-const INSTRUCTOR_MAIN: PinnedSection = ['main', undefined, [[undefined, [HOME, MESSAGES, ANALYTICS]]]];
-const STUDENT_MAIN: PinnedSection = ['main', undefined, [[undefined, [HOME, MESSAGES]]]];
-const INSTRUCTOR_CLASSES: PinnedSection = ['classes', 'Classes', [[undefined, [MY_CLASSES, CREATE_CLASS]]]];
-const STUDENT_CLASSES: PinnedSection = ['classes', 'Classes', [[undefined, [MY_CLASSES, JOIN_CLASS]]]];
+// The account's pages, and its classes.
+const INSTRUCTOR_MAIN: PinnedSection = ['main', [loose(HOME, MESSAGES, ANALYTICS)]];
+const STUDENT_MAIN: PinnedSection = ['main', [loose(HOME, MESSAGES)]];
+const INSTRUCTOR_CLASSES: PinnedSection = ['classes', [['classes', 'Classes', [MY_CLASSES, CREATE_CLASS]]]];
+const STUDENT_CLASSES: PinnedSection = ['classes', [['classes', 'Classes', [MY_CLASSES, JOIN_CLASS]]]];
 
-// The selected class's pages, under category headings; the section itself has no heading.
+// The selected class's pages, by what they are for.
 const INSTRUCTOR_CLASS: PinnedSection = [
   'class',
-  undefined,
   [
-    [undefined, [['Dashboard', '/app/dashboard']]],
+    loose(['Dashboard', '/app/dashboard']),
     [
+      'team',
       'Teams',
       [
         ['Projects', '/app/projects'],
@@ -45,6 +46,7 @@ const INSTRUCTOR_CLASS: PinnedSection = [
       ],
     ],
     [
+      'coursework',
       'Coursework',
       [
         ['Modules', '/app/modules'],
@@ -52,6 +54,7 @@ const INSTRUCTOR_CLASS: PinnedSection = [
       ],
     ],
     [
+      'tas',
       'TAs',
       [
         ['TA Management', '/app/ta-management'],
@@ -60,47 +63,48 @@ const INSTRUCTOR_CLASS: PinnedSection = [
     ],
   ],
 ];
-const STUDENT_GROUPS: PinnedGroup[] = [
+const TEAM: PinnedGroup = [
+  'team',
+  'Team',
   [
-    'Team',
-    [
-      ['My Project', '/app/my-project'],
-      ['Browse Projects', '/app/browse-projects'],
-      ['Create Project', '/app/create-project'],
-    ],
-  ],
-  ['Coursework', [['Assignments', '/app/assignments']]],
-  [
-    'Class',
-    [
-      ['Roster', '/app/roster'],
-      ['TA Meetings', '/app/ta-meetings'],
-    ],
+    ['My Project', '/app/my-project'],
+    ['Browse Projects', '/app/browse-projects'],
+    ['Create Project', '/app/create-project'],
+    ['Roster', '/app/roster'],
   ],
 ];
-// A TA's extra pages: the former expandable "TA Review" item, now a heading over two plain items.
-const TA_REVIEW: PinnedGroup = [
-  'TA Review',
+const STUDENT_CLASS: PinnedSection = [
+  'class',
   [
-    ['TSRs', '/app/ta-review'],
-    ['Final Reviews', '/app/ta-review/final-reviews'],
-  ],
-];
-const STUDENT_CLASS: PinnedSection = ['class', undefined, STUDENT_GROUPS];
-const TA_CLASS: PinnedSection = ['class', undefined, [...STUDENT_GROUPS, TA_REVIEW]];
-const FOOTER: PinnedSection = [
-  'footer',
-  undefined,
-  [
+    TEAM,
     [
-      undefined,
+      'coursework',
+      'Coursework',
       [
-        ['Settings', '/app/settings'],
-        ['Help Center', '/app/help-center'],
+        ['Assignments', '/app/assignments'],
+        ['TA Meetings', '/app/ta-meetings'],
       ],
     ],
   ],
 ];
+// What a TA does for the class comes first. The meetings are in it, so Coursework is without them.
+const TA_CLASS: PinnedSection = [
+  'class',
+  [
+    [
+      'ta-duties',
+      'TA Duties',
+      [
+        ['TA Meetings', '/app/ta-meetings'],
+        ['TSRs', '/app/ta-review'],
+        ['Final Reviews', '/app/ta-review/final-reviews'],
+      ],
+    ],
+    TEAM,
+    ['coursework', 'Coursework', [['Assignments', '/app/assignments']]],
+  ],
+];
+const FOOTER: PinnedSection = ['footer', [loose(['Settings', '/app/settings'], ['Help Center', '/app/help-center'])]];
 
 describe('buildSidebarConfig', () => {
   it('groups the instructor sidebar for a class you teach', () => {
@@ -111,11 +115,11 @@ describe('buildSidebarConfig', () => {
     expect(sidebar(false, 'student')).toEqual([STUDENT_MAIN, STUDENT_CLASSES, STUDENT_CLASS, FOOTER]);
   });
 
-  it('adds the TA Review group for a student account in a class it TAs', () => {
+  it('adds the TA Duties group for a student account in a class it TAs', () => {
     expect(sidebar(false, 'ta')).toEqual([STUDENT_MAIN, STUDENT_CLASSES, TA_CLASS, FOOTER]);
   });
 
-  it('shows the student groups plus TA Review in a class you TA, even for an account that can create classes', () => {
+  it('shows the student groups plus TA Duties in a class you TA, even for an account that can create classes', () => {
     expect(sidebar(true, 'ta')).toEqual([INSTRUCTOR_MAIN, INSTRUCTOR_CLASSES, TA_CLASS, FOOTER]);
   });
 
@@ -133,13 +137,12 @@ describe('buildSidebarConfig', () => {
     expect(sidebar(true, null)).toEqual([INSTRUCTOR_MAIN, INSTRUCTOR_CLASSES, FOOTER]);
   });
 
-  it('gives no two items of one sidebar the same icon', () => {
+  it('gives no two items of one sidebar the same icon, groups included', () => {
     for (const canCreateClasses of [true, false]) {
       for (const classRole of ['instructor', 'ta', 'student'] as const) {
-        const items = buildSidebarConfig({ canCreateClasses, classRole, externalTasksUrl: TASKS_URL }).flatMap(
-          (section) => section.groups.flatMap((group) => group.items),
+        const icons = buildSidebarConfig({ canCreateClasses, classRole, externalTasksUrl: TASKS_URL }).flatMap((section) =>
+          section.groups.flatMap((group) => [...(group.id ? [group.icon] : []), ...group.items.map((item) => item.icon)]),
         );
-        const icons = items.map((item) => item.icon);
         expect(new Set(icons).size, `${canCreateClasses ? 'creator' : 'student account'} as ${classRole}`).toBe(
           icons.length,
         );
@@ -152,59 +155,19 @@ describe("the class's Tasks - External link", () => {
   const withLink = (canCreateClasses: boolean, classRole: ClassRole) =>
     buildSidebarConfig({ canCreateClasses, classRole, externalTasksUrl: TASKS_URL }).map(pin);
 
-  const INSTRUCTOR_CLASS_WITH_TASKS: PinnedSection = [
-    'class',
-    undefined,
-    [
-      [undefined, [['Dashboard', '/app/dashboard']]],
-      [
-        'Teams',
-        [
-          ['Projects', '/app/projects'],
-          ['Roster', '/app/roster'],
-        ],
-      ],
-      [
-        'Coursework',
-        [
-          ['Modules', '/app/modules'],
-          ['Final Reviews', '/app/ta-review/final-reviews'],
-          TASKS,
-        ],
-      ],
-      [
-        'TAs',
-        [
-          ['TA Management', '/app/ta-management'],
-          ['TA Meetings', '/app/ta-meetings'],
-        ],
-      ],
-    ],
-  ];
-  const [TEAM, , CLASS_GROUP] = STUDENT_GROUPS;
-  const STUDENT_GROUPS_WITH_TASKS: PinnedGroup[] = [
-    TEAM,
-    ['Coursework', [['Assignments', '/app/assignments'], TASKS]],
-    CLASS_GROUP,
+  /** The section with the class's task board closing Coursework. */
+  const withTasks = ([id, groups]: PinnedSection): PinnedSection => [
+    id,
+    groups.map(([groupId, title, items]) => [groupId, title, groupId === 'coursework' ? [...items, TASKS] : items]),
   ];
 
   it('closes Coursework for the class instructor', () => {
-    expect(withLink(true, 'instructor')).toEqual([INSTRUCTOR_MAIN, INSTRUCTOR_CLASSES, INSTRUCTOR_CLASS_WITH_TASKS, FOOTER]);
+    expect(withLink(true, 'instructor')).toEqual([INSTRUCTOR_MAIN, INSTRUCTOR_CLASSES, withTasks(INSTRUCTOR_CLASS), FOOTER]);
   });
 
   it('closes Coursework for a student and for a TA', () => {
-    expect(withLink(false, 'student')).toEqual([
-      STUDENT_MAIN,
-      STUDENT_CLASSES,
-      ['class', undefined, STUDENT_GROUPS_WITH_TASKS],
-      FOOTER,
-    ]);
-    expect(withLink(false, 'ta')).toEqual([
-      STUDENT_MAIN,
-      STUDENT_CLASSES,
-      ['class', undefined, [...STUDENT_GROUPS_WITH_TASKS, TA_REVIEW]],
-      FOOTER,
-    ]);
+    expect(withLink(false, 'student')).toEqual([STUDENT_MAIN, STUDENT_CLASSES, withTasks(STUDENT_CLASS), FOOTER]);
+    expect(withLink(false, 'ta')).toEqual([STUDENT_MAIN, STUDENT_CLASSES, withTasks(TA_CLASS), FOOTER]);
   });
 
   it('is left out when the class has no link', () => {
@@ -278,5 +241,30 @@ describe('activeItemPath', () => {
   it('lights nothing on a page the sidebar does not list', () => {
     expect(activeItemPath(instructor, '/app/class-settings')).toBeNull();
     expect(activeItemPath(student, '/app/dashboard')).toBeNull();
+  });
+});
+
+describe('the group of a page', () => {
+  const ta = buildSidebarConfig({ canCreateClasses: false, classRole: 'ta' });
+  const instructor = buildSidebarConfig({ canCreateClasses: true, classRole: 'instructor' });
+
+  it('is the one that lists it, and none for a page in no group', () => {
+    expect(groupOf(ta, '/app/ta-review')).toBe('ta-duties');
+    expect(groupOf(ta, '/app/my-classes')).toBe('classes');
+    expect(groupOf(instructor, '/app/projects')).toBe('team');
+    for (const path of ['/app/home', '/app/dashboard', '/app/settings', null]) expect(groupOf(instructor, path)).toBeNull();
+  });
+
+  it('is what a session starts with open', () => {
+    expect(groupsAtStart(instructor, '/app/projects', 'instructor')).toEqual(['team']);
+    expect(groupsAtStart(instructor, '/app/home', 'instructor')).toEqual([]);
+    expect(groupsAtStart(instructor, null, 'instructor')).toEqual([]);
+  });
+
+  it('is Classes with no class selected, and not while the classes load', () => {
+    const none = buildSidebarConfig({ canCreateClasses: false, classRole: null });
+    expect(groupsAtStart(none, '/app/home', null)).toEqual(['classes']);
+    expect(groupsAtStart(none, '/app/my-classes', null)).toEqual(['classes']);
+    expect(groupsAtStart(ta, '/app/home', undefined)).toEqual([]);
   });
 });

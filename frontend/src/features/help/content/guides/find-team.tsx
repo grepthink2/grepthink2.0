@@ -19,7 +19,7 @@ export const guide: Guide = {
   icon: 'Compass',
   open: { to: '/app/browse-projects', label: 'Browse Projects' },
   steps: [
-    { text: 'Open **Browse Projects** in the sidebar.', scene: 'find-team-1' },
+    { text: 'Open **Browse Projects**, under **Team** in the sidebar.', scene: 'find-team-1' },
     { text: 'Open a project that sounds good to you.', scene: 'find-team-2' },
     { text: 'Press **Request to Join**.', scene: 'find-team-3' },
     { text: 'Say hello, then press **Send request**.', scene: 'find-team-4' },
@@ -33,9 +33,8 @@ export const scenes: Record<string, DrawnScene> = {
   'find-team-1': {
     place: 'Sidebar',
     from: 'features/app/config/sidebar.ts',
-    says: ['Team', 'My Project', 'Browse Projects', 'Create Project'],
+    says: ["title: 'Classes'", "title: 'Team'", 'My Project', 'Browse Projects', 'Create Project', 'Roster'],
     spotlight: { target: SPOT, tag: 'Press', side: 'beside' },
-    anchor: 'bottom',
     draw: () => <SidebarScene role="student" from="Classes" to="Team" mark="Browse Projects" />,
   },
   'find-team-2': {

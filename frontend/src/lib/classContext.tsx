@@ -96,6 +96,8 @@ interface ClassContextValue {
   // Resolves once the newest load has settled, so that class is selected by then.
   refreshClasses: (showLoading?: boolean, selectClassId?: string | null) => Promise<void>;
   loading: boolean;
+  /** A load has answered: with no class selected, there is none, rather than a load that failed. */
+  loaded: boolean;
   // Success message state for cross-component notifications (e.g., after joining class)
   successMessage: string | null;
   setSuccessMessage: (message: string | null) => void;
@@ -135,6 +137,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [classes, setClasses] = useState<Class[]>([]);
   const [selectedClass, setSelectedClassState] = useState<Class | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [preferences, setPreferences] = useState<ClassPreferenceMap>(() => loadClassPreferences());
   const [previewClassId, setPreviewClassId] = useState<string | null>(null);
@@ -203,6 +206,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           const all = reuseUnchangedClasses(classesRef.current, response.classes);
           classesRef.current = all;
           setClasses(all);
+          setLoaded(true);
 
           // A load that started before the request may not know the class yet.
           const request = requestedClass.current;
@@ -437,6 +441,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       setSelectedClass,
       refreshClasses,
       loading,
+      loaded,
       successMessage,
       setSuccessMessage,
       getClassStatus,
@@ -460,6 +465,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       setSelectedClass,
       refreshClasses,
       loading,
+      loaded,
       successMessage,
       getClassStatus,
       setClassLifecycleStatus,

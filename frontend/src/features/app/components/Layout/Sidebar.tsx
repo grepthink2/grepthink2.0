@@ -1,8 +1,11 @@
 import React, { useCallback, useState, useRef, useEffect, useLayoutEffect, startTransition } from 'react';
 import { useNavigate, useLocation } from 'react-router';
 import { ChevronDown, ExternalLink, GraduationCap } from 'lucide-react';
-import { activeItemPath, buildSidebarConfig, SIDEBAR_HOVER } from '../../config/sidebar';
+import {
+  activeItemPath, buildSidebarConfig, groupOf, groupsAtStart, SIDEBAR_HOVER, type SidebarItem,
+} from '../../config/sidebar';
 import { CLASS_ROLE_LABELS, pathAfterClassSwitch } from '../../config/routePermissions';
+import { useSidebarGroups } from '../../hooks/useSidebarGroups';
 import { Menu, MenuItem } from '@/components/Menu/Menu';
 import { Popover } from '@/components/Popover/Popover';
 import { UnreadBadge } from '@/components/UnreadBadge/UnreadBadge';
@@ -15,6 +18,7 @@ import { usePreview } from '@/lib/previewContext';
 import { useUnreadTotal } from '@features/messages/hooks/useUnreadTotal';
 import wordmark from '@assets/grepthink-wordmark-text.svg?url';
 import mark from '@assets/grepthink-mark.svg?url';
+import { FoldingGroup } from './FoldingGroup';
 import './Sidebar.scss';
 
 interface SidebarProps {
@@ -62,21 +66,27 @@ const Sidebar: React.FC<SidebarProps> = ({
   // passes on, or that the browser gives back with the tab.
   const byPointer = useRef(false);
 
-  const { canCreateClasses } = useAuth();
+  const { user, canCreateClasses } = useAuth();
   const { isPreviewing } = usePreview();
   const classRole = useSelectedClassRole();
-  const { sidebarClasses, selectedClass, setSelectedClass, showSchoolSwitcher } = useClass();
+  const { sidebarClasses, selectedClass, setSelectedClass, showSchoolSwitcher, loaded } = useClass();
   const unreadTotal = useUnreadTotal();
 
   // The top sections follow what the account can do, except that "View class as student" shows
-  // a student account's; the class section, your role in the selected class (TAs get the student
-  // groups plus "TA Review"), with the class's "Tasks - External" link when it has a usable one.
+  // a student account's; the class section, your role in the selected class (a TA has "TA Duties",
+  // then a student's groups), with the class's "Tasks - External" link when it has a usable one.
   const externalTasksUrl = externalTasksHref(selectedClass?.external_tasks_url);
   const sidebarConfig = React.useMemo(
     () => buildSidebarConfig({ canCreateClasses: canCreateClasses && !isPreviewing, classRole, externalTasksUrl }),
     [canCreateClasses, isPreviewing, classRole, externalTasksUrl],
   );
   const activePath = activeItemPath(sidebarConfig, location.pathname);
+  const currentGroup = groupOf(sidebarConfig, activePath);
+  const groups = useSidebarGroups({
+    userId: user?.id ?? null,
+    start: groupsAtStart(sidebarConfig, activePath, classRole),
+    ready: loaded && classRole !== undefined,
+  });
   // Label each class with your role only when the list mixes roles.
   const mixedRoles = new Set(sidebarClasses.map((c) => c.my_role)).size > 1;
 
@@ -258,6 +268,54 @@ const Sidebar: React.FC<SidebarProps> = ({
     return () => document.removeEventListener('mousedown', handlePressOutside);
   }, [sidebarRef]);
 
+  const renderItem = (item: SidebarItem) => {
+    // Another site (the class's task board): a real link, in a new tab, never lit.
+    if (item.external) {
+      return (
+        <li key={item.path}>
+          <a
+            className="sidebar-item"
+            href={item.path}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${item.label} (opens in a new tab)`}
+            onClick={(event) => {
+              // Chrome focuses a clicked link and focuses it again when you come back
+              // to this tab, which would hold the rail open. Enter (detail 0) keeps it.
+              if (event.detail > 0) event.currentTarget.blur();
+              finishSelection();
+            }}
+          >
+            {React.createElement(item.icon, { size: 18 })}
+            <span className="sidebar-item__label">{item.label}</span>
+            <ExternalLink size={14} className="sidebar-item__external" aria-hidden />
+          </a>
+        </li>
+      );
+    }
+    const isActive = item.path === activePath;
+    return (
+      <li key={item.path}>
+        <button
+          className={`sidebar-item${isActive ? ' active' : ''}`}
+          onClick={() => handleNavigation(item.path)}
+          aria-current={isActive ? 'page' : undefined}
+        >
+          {React.createElement(item.icon, { size: 18 })}
+          <span className="sidebar-item__label">{item.label}</span>
+          {/* One count in two places, the icon's shoulder and the end of the row, of which the
+              rail shows one. A screen reader has the row's. */}
+          {item.path === '/app/messages' && (
+            <>
+              <UnreadBadge count={unreadTotal} className="sidebar-item__count sidebar-item__count--rail" aria-hidden="true" />
+              <UnreadBadge count={unreadTotal} className="sidebar-item__count sidebar-item__count--row" />
+            </>
+          )}
+        </button>
+      </li>
+    );
+  };
+
   return (
     <div
       ref={sidebarRef}
@@ -339,73 +397,25 @@ const Sidebar: React.FC<SidebarProps> = ({
           </Popover>
         </div>
 
-        {/* Navigation: sections of category groups; a heading is a divider while the rail is closed */}
+        {/* Navigation: pages that are always in sight, and groups whose title opens and closes them */}
         <nav className="sidebar-nav">
           {sidebarConfig.map((section) => (
             <div key={section.id} className={`sidebar-section sidebar-section--${section.id}`}>
-              {section.title && (
-                <h3 className="section-title">
-                  <span>{section.title}</span>
-                </h3>
+              {section.groups.map((group, index) =>
+                group.id ? (
+                  <FoldingGroup
+                    key={group.id}
+                    group={group}
+                    open={groups.isOpen(group.id)}
+                    current={group.id === currentGroup}
+                    onToggle={() => groups.toggle(group.id)}
+                  >
+                    {group.items.map(renderItem)}
+                  </FoldingGroup>
+                ) : (
+                  <ul key={index} className="section-items">{group.items.map(renderItem)}</ul>
+                ),
               )}
-              {section.groups.map((group, index) => (
-                <div key={group.title ?? index} className="sidebar-group">
-                  {group.title && (
-                    <h4 className="group-title">
-                      <span>{group.title}</span>
-                    </h4>
-                  )}
-                  <ul className="section-items">
-                    {group.items.map((item) => {
-                      // Another site (the class's task board): a real link, in a new tab, never lit.
-                      if (item.external) {
-                        return (
-                          <li key={item.path}>
-                            <a
-                              className="sidebar-item"
-                              href={item.path}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={`${item.label} (opens in a new tab)`}
-                              onClick={(event) => {
-                                // Chrome focuses a clicked link and focuses it again when you come back
-                                // to this tab, which would hold the rail open. Enter (detail 0) keeps it.
-                                if (event.detail > 0) event.currentTarget.blur();
-                                finishSelection();
-                              }}
-                            >
-                              {React.createElement(item.icon, { size: 18 })}
-                              <span className="sidebar-item__label">{item.label}</span>
-                              <ExternalLink size={14} className="sidebar-item__external" aria-hidden />
-                            </a>
-                          </li>
-                        );
-                      }
-                      const isActive = item.path === activePath;
-                      return (
-                        <li key={item.path}>
-                          <button
-                            className={`sidebar-item${isActive ? ' active' : ''}`}
-                            onClick={() => handleNavigation(item.path)}
-                            aria-current={isActive ? 'page' : undefined}
-                          >
-                            {React.createElement(item.icon, { size: 18 })}
-                            <span className="sidebar-item__label">{item.label}</span>
-                            {/* One count in two places, the icon's shoulder and the end of the row, of which the
-                                rail shows one. A screen reader has the row's. */}
-                            {item.path === '/app/messages' && (
-                              <>
-                                <UnreadBadge count={unreadTotal} className="sidebar-item__count sidebar-item__count--rail" aria-hidden="true" />
-                                <UnreadBadge count={unreadTotal} className="sidebar-item__count sidebar-item__count--row" />
-                              </>
-                            )}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
             </div>
           ))}
         </nav>

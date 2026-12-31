@@ -4,6 +4,7 @@ import { supabase } from './supabaseClient';
 import type { UserRole } from '@/features/app/config/sidebar';
 import { AUTH_UNAUTHORIZED_EVENT } from './authEvents';
 import { PROFILE_SAVED_EVENT } from './profileSaved';
+import { forgetOpenGroups } from './sidebarGroups';
 import { apiRequest } from './api/client';
 import type { ApiProfile } from './api/types';
 
@@ -95,6 +96,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (import.meta.env.DEV) {
         console.debug('[auth] state change:', event, 'has session:', !!nextSession);
       }
+      if (!nextSession) forgetOpenGroups();
       setSession(nextSession ?? null);
       setLoading(false);
     });

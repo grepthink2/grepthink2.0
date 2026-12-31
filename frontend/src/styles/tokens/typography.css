@@ -34,5 +34,5 @@
   --gt-tracking-tight:  -0.01em;
   --gt-tracking-normal: 0;
   --gt-tracking-wide:   0.03em;   /* uppercase labels */
-  --gt-tracking-caps:   0.5px;    /* sidebar section titles */
+  --gt-tracking-caps:   0.5px;    /* small all-caps headings */
 }

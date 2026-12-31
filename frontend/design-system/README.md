@@ -59,8 +59,8 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Voice:** plain, task-first, friendly-but-not-cute. Verb-led labels: "Join a Class",
   "Create Project", "Browse Projects", "Mark attendance", "See All".
 - **Casing:** Title Case for page titles, nav items and buttons ("Upcoming Deadlines",
-  "Edit Submission"); sentence case for helper text and descriptions. Sidebar section titles
-  are ALL-CAPS 10–11px ("MAIN", "ACTIVITY", "SETTINGS").
+  "Edit Submission"); sentence case for helper text and descriptions. A sidebar group's
+  title is Title Case too, in semibold ("Team", "Coursework").
 - **Person:** second person ("your team", "Welcome Back, Josh"). The app addresses the student;
   it never says "I".
 - **Numbers & dates:** "Jan 18, 2026" date format; counts as "4 members", "8" unread. IDs,
@@ -94,15 +94,16 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Focus:** always-visible 2px accent-blue ring (`--gt-focus-ring`), tight variant for fields.
 - **Selected text:** accent blue, `--gt-on-selection` on `--gt-selection`: dark text on a light blue in
   light, white on a deep blue in dark. One pair on every ground, set globally; a component never sets its own.
-- **Layout:** fixed sidebar 256px (64px collapsed; off-canvas drawer < 768px), canvas
-  content column, floating messages tab bottom-right (48px clearance). Tables collapse into
-  2-col grid cards on mobile.
+- **Layout:** fixed sidebar 256px (64px collapsed; off-canvas drawer < 768px), its pages in
+  groups that open and close: collapsed, an open group's icons share one translucent panel and a
+  closed group is one icon. Then the canvas content column, floating messages tab bottom-right
+  (48px clearance). Tables collapse into 2-col grid cards on mobile.
 - **Imagery:** essentially none — no photography, no full-bleed images. The mascot logo is the
   only illustration. Backgrounds are flat token colors (one legacy noise texture png exists in
   the codebase but is unused in the current UI).
-- **Transparency/blur:** only the modal scrim (blur 4px) and white-alpha hovers on green. A backdrop filter has
-  one other use, the veil in a Scene (`grayscale(1)`), which takes the colour out of everything but the control
-  the picture is about.
+- **Transparency/blur:** only the modal scrim (blur 4px) and low-alpha white on the green sidebar: its hovers, its
+  hairline and the panel under an open group (`--gt-sidebar-group`). A backdrop filter has one other use, the veil in
+  a Scene (`grayscale(1)`), which takes the colour out of everything but the control the picture is about.
 - **Corner radii:** 7 / 10 / 20 — note the deliberately odd 7px; never snap it to 8.
 
 ## MOTION
