@@ -27,11 +27,23 @@ python3 -m venv .venv
 source .venv/bin/activate   # On Windows: .venv\Scripts\activate
 
 # Install dependencies
-pip install -r requirements-dev.txt   # runtime deps + pytest/ruff (requirements.txt = runtime only)
+pip install -r requirements-dev.txt   # every package, pinned: runtime + pytest/ruff (requirements.txt = runtime only)
 
 # Run the development server (its reloader is watchfiles, which requirements-dev.txt installs)
 python run.py
 ```
+
+**Adding or upgrading a package:** edit `requirements.in` (or `requirements-dev.in` for a tool), never
+the `.txt` files. Then, with [uv](https://docs.astral.sh/uv/getting-started/installation/) installed,
+run both commands and commit every file they change:
+
+```bash
+uv pip compile requirements.in --universal --python-version 3.12 --exclude-newer "7 days" -o requirements.txt
+uv pip compile requirements-dev.in --universal --python-version 3.12 --exclude-newer "7 days" -c requirements.txt -o requirements-dev.txt
+pip install -r requirements-dev.txt
+```
+
+CI fails when the files disagree. The details are in `docs/agents/backend.md`, "Packages".
 
 **Environment:** Copy `.env.example` to `.env` at the **repository root** (parent of `backend/`). `app.config` and `app.database.client` load it from there. Typical variables:
 
@@ -86,8 +98,10 @@ backend/
 │   ├── conftest.py          # Env stubs, HS256 test tokens
 │   ├── fake_supabase.py     # In-memory PostgREST double with a round-trip counter
 │   └── test_*.py
-├── requirements.txt         # Runtime dependencies (pinned)
-├── requirements-dev.txt     # + pytest, ruff
+├── requirements.in          # Runtime packages the app names (edit this one)
+├── requirements-dev.in      # + pytest, ruff (edit this one)
+├── requirements.txt         # Generated from requirements.in: every runtime package, pinned
+├── requirements-dev.txt     # Generated from requirements-dev.in: the same, plus the tools
 └── run.py                   # Entry point (starts uvicorn)
 ```
 

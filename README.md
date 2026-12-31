@@ -76,6 +76,9 @@ npm --prefix frontend ci
 cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 ```
 
+`requirements-dev.txt` pins every backend package, so run that `pip install` again whenever a pull
+changes it. To add or upgrade a package, see `backend/README.md`, "Getting Started".
+
 ### Start
 
 Terminal 1, the backend (http://localhost:5001, the OpenAPI schema at `/openapi.json`):

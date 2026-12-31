@@ -95,7 +95,7 @@ review shape below, not the skill's own.
 
 | You are changing | Read first |
 | --- | --- |
-| Anything under `backend/` | [docs/agents/backend.md](docs/agents/backend.md): authorization, batching, errors, routes and the client, SQL, rate limits, email, events |
+| Anything under `backend/` | [docs/agents/backend.md](docs/agents/backend.md): authorization, batching, errors, routes and the client, SQL, packages, rate limits, email, events |
 | Anything under `frontend/` | [docs/agents/frontend.md](docs/agents/frontend.md): the shared UI kit, oxlint and TypeScript 7, the entry chunk, Vitest, local harnesses |
 | The scrum board or its MCP connector | [docs/agents/scrum.md](docs/agents/scrum.md): sprints, status, burnup, move-in, connector tokens |
 | A team's project documents (sprint reports, release summary, test plan and report) | [docs/agents/documents.md](docs/agents/documents.md): the kinds registry, revisions, finalize, who may |
@@ -138,7 +138,7 @@ review shape below, not the skill's own.
 | Tests     | pytest + `tests/fake_supabase.py` (backend), Vitest 5 + Testing Library (frontend) |
 | Lint      | ruff check + format (backend), oxlint (pinned exactly) + `lint:design` (frontend) |
 | Coverage  | pytest-cov (`backend/.coveragerc`: branch, `fail_under`), @vitest/coverage-v8 (`vite.config.ts` thresholds), Codecov |
-| Tooling   | Node 26 in CI (`engines` >= 22.22), `backend/requirements-dev.txt` |
+| Tooling   | Node 26 in CI (`engines` >= 22.22), `backend/requirements*.in`, compiled by uv into `requirements*.txt` |
 
 ## Directory structure
 
@@ -339,6 +339,8 @@ The full agent-facing action catalog (method, params, role) lives at
   coverage above `.coveragerc`'s `fail_under`).
 - Frontend: `npm run lint && npm run lint:design && npm run build && npm run test:coverage` (no lint findings,
   all green, thresholds met), then `npm run design:build && npm run design:test && npm run design:check`.
+- Backend package added or upgraded → edit `requirements.in` or `requirements-dev.in`, then compile both
+  `.txt` files (`docs/agents/backend.md`, "Packages"). Never edit a `.txt` by hand.
 - New backend route → add the matching method to `frontend/src/lib/api/<domain>.ts`, and an entry in the
   agent catalog.
 - New migration → `backend/database/migrations/<YYYY-MM>/<YYYY-MM-DD>_<name>.sql`, in the folder for its
