@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
     selectedClass: null as Class | null,
     setSelectedClass: vi.fn(),
     showSchoolSwitcher: false,
+    loaded: true,
   },
 }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ canCreateClasses: state.canCreateClasses }) }));

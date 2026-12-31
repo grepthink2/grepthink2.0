@@ -6,7 +6,7 @@ export interface SidebarGroupsOptions {
   userId: string | null;
   /** What is open as a session starts (groupsAtStart). */
   start: readonly string[];
-  /** The person's role in the class is known, so `start` is final. */
+  /** The classes have loaded, and with them the person's role, so `start` is final. */
   ready: boolean;
 }
 

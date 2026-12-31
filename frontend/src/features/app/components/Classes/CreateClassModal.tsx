@@ -547,8 +547,8 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
               Tasks - External Link (Optional)
             </label>
             <p id="create-class-tasks-url-hint" className="create-class-modal__description">
-              Your class&apos;s task board elsewhere. Everyone in the class sees it as Tasks&nbsp;-&nbsp;External in
-              the sidebar. You can change it later in Class Settings.
+              Your class&apos;s task board elsewhere. Everyone in the class sees it as Tasks&nbsp;-&nbsp;External, under
+              Coursework in the sidebar. You can change it later in Class Settings.
             </p>
             <input
               ref={tasksUrlInput}

@@ -69,7 +69,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const { user, canCreateClasses } = useAuth();
   const { isPreviewing } = usePreview();
   const classRole = useSelectedClassRole();
-  const { sidebarClasses, selectedClass, setSelectedClass, showSchoolSwitcher } = useClass();
+  const { sidebarClasses, selectedClass, setSelectedClass, showSchoolSwitcher, loaded } = useClass();
   const unreadTotal = useUnreadTotal();
 
   // The top sections follow what the account can do, except that "View class as student" shows
@@ -85,7 +85,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const groups = useSidebarGroups({
     userId: user?.id ?? null,
     start: groupsAtStart(sidebarConfig, activePath, classRole),
-    ready: classRole !== undefined,
+    ready: loaded && classRole !== undefined,
   });
   // Label each class with your role only when the list mixes roles.
   const mixedRoles = new Set(sidebarClasses.map((c) => c.my_role)).size > 1;

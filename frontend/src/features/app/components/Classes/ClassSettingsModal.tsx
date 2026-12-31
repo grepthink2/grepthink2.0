@@ -204,7 +204,7 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
       setSavedTasksUrl(next);
       setTasksUrl(next ?? '');
       setTasksUrlChecked(false);
-      setTasksUrlNotice(next ? 'Link saved. It is in the class sidebar now.' : 'Link removed from the class sidebar.');
+      setTasksUrlNotice(next ? 'Link saved. It is under Coursework in the sidebar now.' : 'Link removed from the sidebar.');
       // Remove goes away and Save turns disabled: keep the keyboard in the box, not on the page.
       tasksUrlInput.current?.focus();
     } catch (err) {
@@ -505,8 +505,8 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
                 <label htmlFor="class-settings-tasks-url">Tasks - External link</label>
               </h2>
               <p id="class-settings-tasks-url-hint" className="class-settings-modal__hint">
-                Your class&apos;s task board elsewhere. Everyone in the class sees it as Tasks&nbsp;-&nbsp;External in
-                the sidebar. Leave it empty to hide it.
+                Your class&apos;s task board elsewhere. Everyone in the class sees it as Tasks&nbsp;-&nbsp;External, under
+                Coursework in the sidebar. Leave it empty to hide it.
               </p>
             </div>
             <input

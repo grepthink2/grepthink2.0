@@ -363,4 +363,18 @@ describe("the sidebar's groups", () => {
     fireEvent.click(screen.getByText('Beta'));
     await waitFor(() => expect(group('TA Duties')).toHaveAttribute('aria-expanded', 'true'));
   });
+
+  it('start from the page once the classes load, after a first load that failed', async () => {
+    state.canCreateClasses = false;
+    vi.spyOn(console, 'error').mockImplementation(() => {}); // the failed load is logged
+    api.getClasses.mockRejectedValueOnce(new Error('offline'));
+    api.getClasses.mockResolvedValue({ classes: [cls('B', 'Beta', 'ta')] });
+    const group = (title: string) => screen.getByRole('button', { name: title });
+    render(<App initial="/app/ta-review" />);
+    await waitFor(() => expect(group('Classes')).toHaveAttribute('aria-expanded', 'true'));
+
+    fireEvent.focus(window); // back in the tab, the classes load again
+    await waitFor(() => expect(group('TA Duties')).toHaveAttribute('aria-expanded', 'true'));
+    expect(group('Classes')).toHaveAttribute('aria-expanded', 'false');
+  });
 });
