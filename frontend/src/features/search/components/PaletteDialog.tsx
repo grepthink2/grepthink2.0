@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { Search } from 'lucide-react';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
+import { useGlideHeight } from '@/components/hooks/useGlideHeight';
 import { Spinner } from '@/components/Spinner/Spinner';
 import { useClass } from '@/lib/classContext';
 import { usePreview } from '@/lib/previewContext';
@@ -185,6 +186,10 @@ export default function PaletteDialog({ panelRef, closing, requestClose, userId,
   const showEmpty = !idle && !showSkeleton && !showError && ranked.length === 0;
   const showIdleHint = idle && recentList.length === 0;
   const showList = !showSkeleton && !showError && !showEmpty && !showIdleHint;
+  // The card grows and shrinks with what it lists: named by its rows, so a key typed that changes none moves nothing.
+  const shown = showSkeleton ? 'loading' : showError ? 'error' : showEmpty ? 'empty' : showIdleHint ? 'hint'
+    : rows.map(({ row }) => (row.kind === 'item' ? itemKey(row.item) : row.type)).join(' ');
+  useGlideHeight(panelRef, `${idle ? 'idle' : scope} ${shown}`);
   const activeId = activeIdx >= 0 ? `${baseId}-opt-${activeIdx}` : undefined;
 
   // Portaled to <body>, so no ancestor's stacking context can cap its --gt-z-palette layer.

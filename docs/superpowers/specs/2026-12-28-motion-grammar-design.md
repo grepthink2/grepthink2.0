@@ -243,3 +243,14 @@ old place to the new one to show. A filter or a page changes which rows there ar
 
 **Not in this:** Esc in a view of Office hours still closes the whole dialog, as Esc does in every dialog. Rows shown as
 cards on a phone have no headers to sort by.
+
+## 10. Amendment, 2026-12-31: the search palette's height
+
+**Status:** the maintainer asked for it on 2026-12-31.
+
+The palette (⌘K) grew and shrank in one frame as its results changed. It now glides, as a dialog does when its content
+changes: `--gt-dur-base`, `--gt-ease-glide`, from the height on screen, so a key typed during a glide carries on from
+there. That covers typing, the type filters, "See all", another page, and results that finish loading. Its top edge stays.
+The results still swap at once (D10), nothing waits for the glide, and under reduced motion the height changes at once.
+
+**Not in this:** filters on the app's pages, which still swap their list at once.
