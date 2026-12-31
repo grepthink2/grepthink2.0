@@ -80,7 +80,7 @@
   --gt-accent:  var(--gt-blue-500);
 
   /* ---- UCSC institutional accents (reserved use) ---- */
-  --gt-gold:      #FDC700;   /* achievements, stars, "team set" only */
+  --gt-gold:      #FDC700;   /* achievements, stars, "team set", a toast's lit bulb only */
   --gt-ucsc-blue: #003C6C;   /* optional institutional blue */
 
   --gt-opacity-disabled: 0.45; /* @kind other */ /* the one disabled opacity for buttons, chips, tabs, checks */
