@@ -32,7 +32,7 @@ import httpx
 import httpx2
 import pytest
 import sentry_sdk
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from sentry_sdk._span_batcher import SpanBatcher
 from sentry_sdk.transport import Transport
@@ -48,6 +48,7 @@ from app.core.sentry import (
     sample_request,
     traces_sample_rate,
 )
+from app.dependencies import require_user
 from tests.conftest import make_token
 
 FAKE_DSN = "https://public@example.invalid/1"
@@ -139,6 +140,9 @@ def main_app_with_sentry() -> FastAPI:
         def fine():
             return {"ok": True}
 
+        def signed_in(user_id: str = Depends(require_user)):
+            raise RuntimeError("a bug")
+
         def look_up(http):
             # An outgoing call shaped like a Supabase query: its span must carry neither the
             # query nor the keys.
@@ -172,6 +176,7 @@ def main_app_with_sentry() -> FastAPI:
 
         for endpoint in (boom, unavailable, logged, streamed, fine, empty, file, breadcrumbs):
             main.app.add_api_route(f"/{endpoint.__name__}", endpoint, methods=["GET"])
+        main.app.add_api_route("/signed-in", signed_in, methods=["GET"])
         main.app.add_api_route("/api/probe/{item_id}", probe, methods=["GET"])
         main.app.add_api_route("/api/probe2/{item_id}", probe2, methods=["GET"])
         _get(main.app, "/fine", [])  # build the routes now rather than in the first test
@@ -398,6 +403,31 @@ def test_events_a_request_captures_are_delivered_before_its_response_goes_out(
 
     assert _get(app, path, transport.timeline)[0] == status
     assert transport.timeline == timeline
+
+
+def test_an_event_names_the_request_and_the_users_id_and_nothing_else_about_them(sentry_app):
+    app, transport = sentry_app
+    token = make_token(sub="user-abc", email="jane.doe@ucsc.edu")
+    vercel_id = "sfo1::iad1::abcde-1767200000000-0123456789ab"
+
+    status, _ = _request(
+        app,
+        "/signed-in",
+        transport.timeline,
+        headers=(
+            (b"authorization", f"Bearer {token}".encode()),
+            (b"x-vercel-id", vercel_id.encode()),
+        ),
+    )
+    _get(app, "/boom", transport.timeline)  # the next request is nobody's
+
+    assert status == 500
+    first, second = transport.events
+    assert first["user"] == {"id": "user-abc"}
+    assert first["tags"]["request_id"] == vercel_id
+    assert "jane.doe" not in json.dumps(first)
+    assert not second.get("user")
+    assert second["tags"]["request_id"] not in ("", vercel_id)
 
 
 def test_before_send_strips_credentials_and_personal_data(monkeypatch):
