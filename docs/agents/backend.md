@@ -102,6 +102,25 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   role moves on, and the TSR keeps whoever held it when it opened. The fake client runs no
   triggers, so tests seed terms directly.
 
+## Packages
+
+- **Edit the `.in` files, never the `.txt` ones.** `requirements.in` and `requirements-dev.in` name what
+  the app and its tools use; `requirements.txt` and `requirements-dev.txt` are compiled from them and pin
+  every package an install brings. CI, the Dockerfile, Vercel and the boxes install the `.txt` files, so
+  keep their names. After an edit, run the two commands at the top of `requirements.in`, in that order,
+  from `backend/`. Copy them from there: the ones uv writes into the `.txt` files have lost the quotes
+  around `7 days`.
+- **Compile onto the committed files.** uv keeps the pins it finds in them, so only what you changed
+  moves. To raise a package that only other packages bring, add `--upgrade-package <name>` to both.
+- **Name what the app imports.** A package another one requires at an exact version (`postgrest` by
+  `supabase`, `mcp-types` by `mcp`) goes in without a pin: with two, Dependabot, which raises one pin at a
+  time, could raise neither.
+- **A release waits seven days,** in Dependabot (`cooldown`) and in the commands (`--exclude-newer`). CI
+  compiles again and fails on a younger pin, a security fix's included. When one cannot wait, a person
+  adds `--exclude-newer-package "<name>=<date>"` to the commands in `requirements.in` and `test.yml`, and
+  takes it out a week later.
+- **CI also checks that every pin has a ready-made build for an Apple-silicon Mac.**
+
 ## Platform
 
 - **`backend/api/index.py` is the Vercel entrypoint.** It only re-exports `app`; keep the

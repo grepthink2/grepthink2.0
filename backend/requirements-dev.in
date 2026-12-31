@@ -1,0 +1,7 @@
+# Development + CI: the runtime packages plus test and lint tooling. People edit this file;
+# requirements-dev.txt is generated from it (the commands are at the top of requirements.in).
+-r requirements.in
+watchfiles==1.3.0   # run.py's reloader (uvicorn reload=True, reload_dirs); Vercel and Docker serve without one
+pytest==9.2.0
+pytest-cov==7.1.0   # python -m pytest --cov (CI runs it; settings live in .coveragerc)
+ruff==0.17.8

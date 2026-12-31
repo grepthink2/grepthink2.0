@@ -191,6 +191,26 @@ jobs:
           name: backend-coverage
           path: backend/coverage.xml
           retention-days: 14
+      - name: Package pins match requirements.in
+        # Compiles onto the committed files, so uv keeps every pin already in them: a new release
+        # alone never fails this. A pin younger than seven days does (docs/agents/backend.md, "Packages").
+        # Then: does every pin have a ready-made build for an Apple-silicon Mac, where the backend is
+        # run too? uv's version is fixed so that a change in what it writes cannot fail the step.
+        if: ${{ !cancelled() }}
+        run: |
+          pipx install uv==0.13.5
+          uv pip compile requirements.in --universal --python-version 3.12 --exclude-newer "7 days" -o requirements.txt --quiet
+          uv pip compile requirements-dev.in --universal --python-version 3.12 --exclude-newer "7 days" -c requirements.txt -o requirements-dev.txt --quiet
+          if ! git diff --exit-code -- requirements.txt requirements-dev.txt; then
+            echo '::error title=Package pins are out of date::requirements.txt or requirements-dev.txt is not what the .in files compile to. Run the two commands below in backend/ and commit the result.'
+            echo 'uv pip compile requirements.in --universal --python-version 3.12 --exclude-newer "7 days" -o requirements.txt'
+            echo 'uv pip compile requirements-dev.in --universal --python-version 3.12 --exclude-newer "7 days" -c requirements.txt -o requirements-dev.txt'
+            exit 1
+          fi
+          if ! uv pip install --dry-run --no-deps --only-binary :all: --python-platform aarch64-apple-darwin --target /tmp/mac -r requirements-dev.txt; then
+            echo '::error title=No build for an Apple-silicon Mac::A pinned package has no ready-made build for macOS on Apple silicon (named above), so installing it there would need a compiler.'
+            exit 1
+          fi
       - name: Migration added without updating supabase/schema.sql?
         # A soft guard for a convention that is easy to forget: the snapshot is updated once a
         # migration is applied, which may be a follow-up, so this warns rather than fails.
