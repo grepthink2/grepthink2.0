@@ -4,7 +4,7 @@
  * change must commit together with its navigation; committed first, it meets the class route guard
  * on the old page, which redirects from there.
  */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { lazy, Suspense, useLayoutEffect, type ComponentType } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -334,5 +334,33 @@ describe('opening a notification for another class', () => {
     // The page and the class commit together, and the page never shows under the old class.
     expect(commits).toEqual(['/app/roster B']);
     expect(pagesVisited()).not.toContain('/app/dashboard');
+  });
+});
+
+describe("the sidebar's groups", () => {
+  it('are as they were left after a reload, in another class and back', async () => {
+    state.canCreateClasses = false;
+    const classes = [cls('A', 'Alpha', 'student'), cls('B', 'Beta', 'ta')];
+    const group = (title: string) => screen.getByRole('button', { name: title });
+    await start('/app/home', classes);
+    fireEvent.click(group('Team'));
+
+    cleanup(); // the tab reloads, on another page
+    await start('/app/assignments', classes);
+    expect(group('Team')).toHaveAttribute('aria-expanded', 'true');
+    expect(group('Coursework')).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Alpha/ }));
+    fireEvent.click(screen.getByText('Beta'));
+    await waitFor(() => expect(group('TA Duties')).toHaveAttribute('aria-expanded', 'false'));
+    expect(group('Team')).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(group('TA Duties'));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Beta/ }));
+    fireEvent.click(screen.getByText('Alpha'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'TA Duties' })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /^Alpha/ }));
+    fireEvent.click(screen.getByText('Beta'));
+    await waitFor(() => expect(group('TA Duties')).toHaveAttribute('aria-expanded', 'true'));
   });
 });
