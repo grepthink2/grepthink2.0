@@ -9,6 +9,7 @@
     "dev:dev": "vite",
     "dev:prod": "vite --mode prod",
     "build": "tsc -b && vite build",
+    "size": "node scripts/first-download.mjs",
     "lint": "oxlint --deny-warnings --report-unused-disable-directives .",
     "lint:design": "node scripts/design-adherence.mjs",
     "preview": "vite preview",
