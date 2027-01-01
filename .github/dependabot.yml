@@ -24,6 +24,11 @@ updates:
       npm-minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
+    # babel-plugin-react-compiler 1.0.0 reads Babel 7's syntax tree: with Babel 8 it skips most
+    # components without an error. Remove this once a release of it supports Babel 8.
+    ignore:
+      - dependency-name: "@babel/core"
+        versions: [">=8"]
 
   # uv, not pip: requirements.txt and requirements-dev.txt are compiled from the .in files by
   # `uv pip compile`. "all" adds the packages that only other packages bring, so they are updated,

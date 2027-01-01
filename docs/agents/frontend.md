@@ -113,6 +113,20 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   command palette's dialog are lazy too (`frontend/README.md`, Performance). Measured 2026-12-16: `index-*.js` 170 kB minified; all the files `index.html` loads, 693 kB of JS
   (205 kB gzipped, each file on its own) and 116 kB of CSS (22 kB gzipped).
 
+- **The React Compiler compiles what loads after the first download.** `scripts/react-compiler.ts`
+  gives it to the dev server, the tests and the build alike, through Babel. It makes files larger, so
+  every file `src/main.tsx` reaches without a lazy import stays as it is written (a kit component that
+  the shell uses, too); the dev server reads that list once, as it starts. Keep writing `useMemo`,
+  `useCallback` and `memo` where a value must stay the same: those files have nothing else, nor does a component
+  the compiler skips. It skips one without a word, most often for a `try` with a `finally`;
+  `REACT_COMPILER_LOG=1 npx vite build` lists them with the reasons.
+  Compiled code renders again only when a prop, a state or a context changes: a value changed in
+  place, or read from outside React during render, stays old on the page. `@babel/core` stays on
+  version 7: with 8, the compiler skips most components (`src/test/__tests__/reactCompiler.test.tsx`
+  fails then).
+  React 18 has no `react/compiler-runtime`, so the design system's configs (`design:build`,
+  `design:test`, `design:check`) never take the app's plugins: the published kit is not compiled.
+
 ## Themes
 
 - **Use semantic aliases for colours.** The ramps are primitives with a fixed value across themes.
