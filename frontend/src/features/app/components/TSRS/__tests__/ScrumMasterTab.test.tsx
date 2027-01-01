@@ -89,4 +89,15 @@ describe('ScrumMasterTab', () => {
       'id-Cai': { tickets: 'Cai tickets', assessment: 'Cai assessment', notes: 'Cai notes' },
     });
   });
+
+  it('names each box after its question and its person', () => {
+    render(<Parent />);
+    for (const { name } of MEMBERS) {
+      const who = name === 'Ben' ? 'Ben (You)' : name;
+      expect(box(name, TICKETS)).toHaveAccessibleName(`Stories and Tickets Worked On ${who}`);
+      expect(box(name, ASSESSMENT)).toHaveAccessibleName(`Performance Assessment & Evidence ${who}`);
+      expect(box(name, ASSESSMENT)).toHaveAccessibleDescription(/^Include evidence such as pull request links/);
+      expect(box(name, NOTES)).toHaveAccessibleName(`Notes/Comments (Optional) ${who}`);
+    }
+  });
 });

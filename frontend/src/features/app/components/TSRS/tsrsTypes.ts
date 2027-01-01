@@ -5,6 +5,8 @@ export interface TeamMember {
   firstName?: string;
   role: string;
   isCurrentUser: boolean;
+  /** When they joined the team; missing when not known. */
+  joinedAt?: string;
 }
 
 export interface TsrsAssignment {
