@@ -106,7 +106,9 @@ def test_instructor_list_has_stats_and_is_bounded(db):
     # The function answered no row for A_DRAFT.
     assert tuple(out[A_DRAFT][k] for k in STAT_KEYS) == (False, 0, 0, 0, 0, 0)
     assert "teams_submitted" not in out[A_TSR] and "teams_submitted" not in out[A_DRAFT]
-    assert (out[A_FB]["feedback_submitted"], out[A_FB]["feedback_total"]) == (1, 4)
+    # Three students: the TA is in neither number.
+    assert (out[A_FB]["feedback_submitted"], out[A_FB]["feedback_total"]) == (1, 3)
+    assert out[A_FB]["has_feedback_responses"] is True
     assert "teams_total" not in out[A_FB] and "feedback_total" not in out[A_TSR]
     assert "teams_total" not in out[A_FORM] and "feedback_total" not in out[A_FORM]
     assert [a["id"] for a in assignments.get_assignments_for_class(INSTR, CLASS)] == [
@@ -121,9 +123,9 @@ def test_instructor_list_has_stats_and_is_bounded(db):
     assert len(calls) == 1
     assert set(calls[0]["filters"][0]["p_assignment_ids"]) == {A_TSR, A_DRAFT}
     assert not [q for q in db.queries if q["table"] in ("TSRs", "projects")], db.trace()
-    # the class, the enrollment and the assignments, then the stats function and the two
+    # the class, the enrollment and the assignments, then the stats function and the three
     # feedback reads
-    assert db.executes <= 6, db.trace()
+    assert db.executes <= 7, db.trace()
 
 
 def test_a_class_without_tsrs_calls_no_stats_function(db):
@@ -401,12 +403,14 @@ def test_the_tsr_overview_refuses_an_assignment_that_is_not_a_tsr(db):
 
 def test_feedback_overview_shape_and_budget(db):
     out = assignments.get_feedback_overview(INSTR, A_FB)
-    assert (out["submitted_count"], out["total_count"]) == (1, 4)
+    assert (out["submitted_count"], out["total_count"]) == (1, 3)
     assert out["submissions"][0]["student_name"] == "Sam X"
+    assert out["submissions"][0]["respondent"] == "student"
     assert set(out["submissions"][0]) == {
         "id",
         "student_id",
         "student_name",
+        "respondent",
         "q1_liked",
         "q2_frustrating",
         "q3_missing_feature",
@@ -418,9 +422,63 @@ def test_feedback_overview_shape_and_budget(db):
     assert out["non_submitters"] == [
         {"id": S2, "name": "Sara X"},
         {"id": S3, "name": "Sid X"},
-        {"id": TA1, "name": "Tara X"},
     ]
-    assert db.executes <= 5, db.trace()
+    assert db.executes <= 6, db.trace()
+
+
+def _answer_feedback(db, *user_ids: str) -> None:
+    """Each person's answers to the class's feedback form, like the one S1 gave."""
+    given = db.rows("feedback_submissions")[0]
+    for user_id in user_ids:
+        db.rows("feedback_submissions").append(
+            {**given, "id": f"f-{user_id}", "student_id": user_id}
+        )
+
+
+def _feedback_counts(db) -> tuple:
+    """(submitted, total, has responses) of the feedback form in the instructor's list."""
+    row = next(a for a in assignments.get_assignments_for_class(INSTR, CLASS) if a["id"] == A_FB)
+    return row["feedback_submitted"], row["feedback_total"], row["has_feedback_responses"]
+
+
+def test_feedback_counts_students_and_marks_everyone_else_who_answered(db):
+    """A TA, a student the roster marks dropped and someone who left the class answered too: their
+    answers are there, each marked, and in no count."""
+    _answer_feedback(db, TA1, S2, OUTSIDER)
+    db.rows("roster_entries").extend(
+        [
+            {"id": "r1", "course_id": CLASS, "matched_profile_id": S2, "status": "dropped"},
+            {"id": "r2", "course_id": CLASS, "matched_profile_id": S3, "status": "enrolled"},
+            {"id": "r3", "course_id": "another", "matched_profile_id": S1, "status": "dropped"},
+            {"id": "r4", "course_id": CLASS, "matched_profile_id": None, "status": "dropped"},
+        ]
+    )
+    out = assignments.get_feedback_overview(INSTR, A_FB)
+    assert {row["student_id"]: row["respondent"] for row in out["submissions"]} == {
+        S1: "student",
+        TA1: "ta",
+        S2: "dropped",
+        OUTSIDER: "left",
+    }
+    assert (out["submitted_count"], out["total_count"]) == (1, 2)
+    assert [person["id"] for person in out["non_submitters"]] == [S3]
+    assert _feedback_counts(db) == (1, 2, True)
+
+
+def test_a_dropped_student_who_has_not_answered_is_not_missing(db):
+    db.rows("roster_entries").append(
+        {"id": "r1", "course_id": CLASS, "matched_profile_id": S3, "status": "dropped"}
+    )
+    out = assignments.get_feedback_overview(INSTR, A_FB)
+    assert [person["id"] for person in out["non_submitters"]] == [S2]
+    assert (out["submitted_count"], out["total_count"]) == (1, 2)
+
+
+def test_feedback_only_a_ta_answered_counts_none_and_has_responses(db):
+    db.rows("feedback_submissions")[0]["student_id"] = TA1
+    assert _feedback_counts(db) == (0, 3, True)
+    db.rows("feedback_submissions").clear()
+    assert _feedback_counts(db) == (0, 3, False)
 
 
 def test_feedback_submission_timestamp_is_timezone_aware(db, clock):

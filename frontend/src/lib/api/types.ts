@@ -696,8 +696,11 @@ export interface ApiAssignment {
   teams_partial?: number;
   students_total?: number;
   students_submitted?: number;
+  /** Of `feedback_total`: the class's students, without its TAs and those the roster marks dropped. */
   feedback_submitted?: number;
   feedback_total?: number;
+  /** Instructor list: anyone answered this feedback form, a TA too, who is not counted. */
+  has_feedback_responses?: boolean;
   /** Custom assignments only, for every reader; null while there is no form (the instructor's list). */
   form_filled_in_by?: 'each_student' | 'team' | null;
   /** Instructor list, custom assignments only: how its form stands. It can be published once the form is. */
@@ -809,6 +812,11 @@ export interface ApiFeedbackSubmission {
   assignment_id: string;
   student_id: string;
   student_name?: string;
+  /**
+   * In the instructor's overview, who answered. Only a `student` is counted: a TA, a student the roster marks
+   * dropped and someone no longer in the class are not.
+   */
+  respondent?: 'student' | 'ta' | 'dropped' | 'left';
   q1_liked: string;
   q2_frustrating: string;
   q3_missing_feature: string;

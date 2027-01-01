@@ -796,18 +796,63 @@ def _apply_tsr_stats(assignments: list, stats_rows: list) -> None:
         assignment["has_tsr_responses"] = bool(row.get("has_responses"))
 
 
-def _apply_feedback_stats(assignments: list, enrolled_count: int, submission_rows: list) -> None:
-    """Attach feedback_submitted / feedback_total to feedback assignments."""
-    submitted_by: dict[str, int] = {}
-    for row in submission_rows:
-        aid = row.get("assignment_id")
-        if aid:
-            submitted_by[aid] = submitted_by.get(aid, 0) + 1
+def _feedback_people_jobs(client, class_id: str) -> dict:
+    """The two reads ``_feedback_people`` takes, for a ``fan_out``."""
+    return {
+        "enrolled": lambda: paged(
+            lambda count: (
+                client.table("class_enrollments")
+                .select("id, user_id, enrollment_role", count=count)
+                .eq("class_id", class_id)
+                .order("id")
+            )
+        ),
+        "dropped": lambda: paged(
+            lambda count: (
+                client.table("roster_entries")
+                .select("id, matched_profile_id", count=count)
+                .eq("course_id", class_id)
+                .eq("status", "dropped")
+                .order("id")
+            )
+        ),
+    }
+
+
+def _feedback_people(reads: dict) -> dict[str, str]:
+    """``{user id: "student" | "ta" | "dropped"}`` for everyone enrolled in the class.
+
+    A feedback form counts the ``student`` ones, the people a deadline reminder goes to
+    (``app.outbox.reminders``): a TA may answer too, and a student the roster marks dropped keeps
+    their enrollment, but neither is counted or missing."""
+    dropped = {
+        str(row["matched_profile_id"]) for row in reads["dropped"] if row.get("matched_profile_id")
+    }
+    return {
+        str(row["user_id"]): "ta"
+        if row["enrollment_role"] == authz.ROLE_TA
+        else "dropped"
+        if str(row["user_id"]) in dropped
+        else "student"
+        for row in reads["enrolled"]
+        if row.get("user_id")
+    }
+
+
+def _apply_feedback_stats(assignments: list, people: dict[str, str], submissions: list) -> None:
+    """Attach feedback_submitted / feedback_total (of ``_feedback_people``, the students) and
+    has_feedback_responses (anyone's, a TA's too) to feedback assignments."""
+    students = {user_id for user_id, kind in people.items() if kind == "student"}
+    answered_by: dict[str, set[str]] = {}
+    for row in submissions:
+        answered_by.setdefault(str(row["assignment_id"]), set()).add(str(row["student_id"]))
     for assignment in assignments:
         if assignment.get("assignment_type") != "feedback":
             continue
-        assignment["feedback_submitted"] = submitted_by.get(assignment["id"], 0)
-        assignment["feedback_total"] = enrolled_count
+        answered = answered_by.get(str(assignment["id"]), set())
+        assignment["feedback_submitted"] = len(answered & students)
+        assignment["feedback_total"] = len(students)
+        assignment["has_feedback_responses"] = bool(answered)
 
 
 def class_students_and_teams(client, class_id: str) -> dict:
@@ -924,8 +969,9 @@ def _with_instructor_stats(client, class_id: str, assignments: list) -> list:
     Stat keys are only added when the class has assignments of that type, so
     the UI can tell "no feedback assignment" from "0 submissions". The TSR counts come from
     one ``tsr_submission_stats`` call (each TSR counts the team members who joined by its due
-    date, and anyone who submitted it); feedback takes two reads, and custom forms two (the forms
-    with their submissions, and the class's people). At most 5 round trips in one wave.
+    date, and anyone who submitted it); feedback takes three reads (the enrollments, the roster's
+    dropped students and the submissions), and custom forms two (the forms with their submissions,
+    and the class's people). At most 6 round trips in one wave, a read past 1,000 rows aside.
     """
     tsr_ids = [a["id"] for a in assignments if a.get("assignment_type") == "tsr"]
     feedback_ids = [a["id"] for a in assignments if a.get("assignment_type") == "feedback"]
@@ -936,23 +982,14 @@ def _with_instructor_stats(client, class_id: str, assignments: list) -> list:
             client.rpc("tsr_submission_stats", {"p_assignment_ids": tsr_ids}).execute().data or []
         )
     if feedback_ids:
-        jobs["enrollments"] = lambda: (
-            (
-                client.table("class_enrollments")
-                .select("user_id")
-                .eq("class_id", class_id)
-                .execute()
-            ).data
-            or []
-        )
-        jobs["feedback"] = lambda: (
-            (
+        jobs |= _feedback_people_jobs(client, class_id)
+        jobs["feedback"] = lambda: paged(
+            lambda count: (
                 client.table("feedback_submissions")
-                .select("assignment_id, student_id")
+                .select("id, assignment_id, student_id", count=count)
                 .in_("assignment_id", feedback_ids)
-                .execute()
-            ).data
-            or []
+                .order("id")
+            )
         )
     has_custom = any(a.get("assignment_type") == CUSTOM_TYPE for a in assignments)
     if has_custom:
@@ -964,7 +1001,7 @@ def _with_instructor_stats(client, class_id: str, assignments: list) -> list:
     if tsr_ids:
         _apply_tsr_stats(assignments, data["tsr_stats"])
     if feedback_ids:
-        _apply_feedback_stats(assignments, len(data["enrollments"]), data["feedback"])
+        _apply_feedback_stats(assignments, _feedback_people(data), data["feedback"])
     return assignments
 
 
@@ -981,7 +1018,7 @@ def get_assignments_for_class(user_id: str, class_id: UUID) -> list:
     404 when the class does not exist.
 
     Round trips: the class, the caller's enrollment and the assignments are read
-    concurrently; the instructor's stats take one more concurrent wave, at most 8
+    concurrently; the instructor's stats take one more concurrent wave, at most 9
     round trips in 2 waves. A student or TA has one more read when the class has a
     custom form.
     """
@@ -1786,11 +1823,14 @@ def get_my_feedback(user_id: str, assignment_id: UUID) -> dict | None:
 
 
 def get_feedback_overview(user_id: str, assignment_id: UUID) -> dict:
-    """Instructor view: all feedback submissions with student names + enrolled count.
+    """Instructor view: every feedback submission with its author's name, and who has not answered.
 
-    Round trips: the assignment; then the class, enrollments and submissions
-    concurrently; then one profile read for submitters and non-submitters — 5 in
-    3 waves (was 6 sequential).
+    The counts and the non-submitters are the class's students (``_feedback_people``). Anyone else's
+    answers are in ``submissions`` too, marked by ``respondent``: ``student``, ``ta``, ``dropped``
+    (on the roster) or ``left`` (no longer enrolled).
+
+    Round trips: the assignment; then the class, enrollments, dropped students and submissions
+    concurrently; then one profile read for submitters and non-submitters — 6 in 3 waves.
     """
     try:
         client = get_client()
@@ -1813,17 +1853,7 @@ def get_feedback_overview(user_id: str, assignment_id: UUID) -> dict:
         reads = fan_out(
             {
                 "class": lambda: authz.load_class(client, cid),
-                "enrolled": lambda: [
-                    row["user_id"]
-                    for row in (
-                        client.table("class_enrollments")
-                        .select("user_id")
-                        .eq("class_id", cid)
-                        .execute()
-                    ).data
-                    or []
-                    if row.get("user_id")
-                ],
+                **_feedback_people_jobs(client, cid),
                 "submissions": lambda: (
                     (
                         client.table("feedback_submissions")
@@ -1841,10 +1871,11 @@ def get_feedback_overview(user_id: str, assignment_id: UUID) -> dict:
         if str(cls.get("created_by")) != str(user_id):
             raise HTTPException(status_code=403, detail=authz.NOT_CLASS_INSTRUCTOR)
 
-        enrolled, submissions = reads["enrolled"], reads["submissions"]
-        submitted_ids = {s["student_id"] for s in submissions if s.get("student_id")}
-        non_submitter_ids = [uid for uid in enrolled if uid not in submitted_ids]
-        profile_map = _profiles_by_id(client, submitted_ids | set(non_submitter_ids))
+        people, submissions = _feedback_people(reads), reads["submissions"]
+        students = {uid for uid, kind in people.items() if kind == "student"}
+        submitted_ids = {str(s["student_id"]) for s in submissions}
+        non_submitter_ids = students - submitted_ids
+        profile_map = _profiles_by_id(client, submitted_ids | non_submitter_ids)
 
         non_submitters = [
             {"id": uid, "name": profile_display_name(profile_map.get(uid, {}))}
@@ -1857,6 +1888,7 @@ def get_feedback_overview(user_id: str, assignment_id: UUID) -> dict:
                 "id": s["id"],
                 "student_id": s["student_id"],
                 "student_name": profile_display_name(profile_map.get(s.get("student_id", ""), {})),
+                "respondent": people.get(str(s["student_id"]), "left"),
                 "q1_liked": s["q1_liked"],
                 "q2_frustrating": s["q2_frustrating"],
                 "q3_missing_feature": s["q3_missing_feature"],
@@ -1871,8 +1903,8 @@ def get_feedback_overview(user_id: str, assignment_id: UUID) -> dict:
         return {
             "assignment": assignment,
             "submissions": enriched,
-            "submitted_count": len(submissions),
-            "total_count": len(enrolled),
+            "submitted_count": len(submitted_ids & students),
+            "total_count": len(students),
             "non_submitters": non_submitters,
         }
     except HTTPException:

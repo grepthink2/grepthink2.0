@@ -262,10 +262,10 @@
       "note": "403 'Not a member of this project' unless the caller is on the team; 400 'That person is not on this team' when the evaluatee is not (a self-review is fine); 403 'Only this TSR's scrum master can answer the Scrum Master step' when any scrum_master_* field, an empty string too, comes from anyone but the TSR's scrum master (get_assignment's scrum_master_id for the team). 403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
     },
     {
-      "id": "submit_feedback", "title": "Submit a feedback survey", "role": "student",
+      "id": "submit_feedback", "title": "Submit a feedback survey", "role": "student|ta",
       "method": "POST", "endpoint": "/api/assignments/{assignment_id}/feedback",
       "params": {"q1_liked": "string", "q2_frustrating": "string", "q3_missing_feature": "string", "q4_bugs": "string", "q5_suggestions": "string"}, "multiStep": true,
-      "note": "403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
+      "note": "A TA may answer too: the instructor sees their answers marked, and only students are counted. 403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
     },
     {
       "id": "view_tsr_overview", "title": "View TSR responses for an assignment", "role": "instructor|meeting-ta",

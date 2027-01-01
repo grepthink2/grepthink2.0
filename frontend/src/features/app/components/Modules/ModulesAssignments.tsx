@@ -46,7 +46,7 @@ function mapApiAssignment(a: ApiAssignment): Assignment {
     assignmentType: a.assignment_type,
     hasTsrResponses: a.has_tsr_responses ?? false,
     tsrStats: tsrStatsOf(a),
-    hasFeedbackResponses: (a.feedback_submitted ?? 0) > 0,
+    hasFeedbackResponses: a.has_feedback_responses ?? false,
     dueAt: a.due_at ?? null,
     acceptUntil: a.accept_until ?? null,
     form: assignmentKind(a.assignment_type) === 'custom'
