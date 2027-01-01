@@ -20,7 +20,7 @@ describe('CourseBand', () => {
   it('has no line at either end: the grounds beside it go into its green', () => {
     render(<MemoryRouter><CourseBand /></MemoryRouter>);
     const [band] = cssRules('.course-band');
-    const [above, below, ...rest] = band.getPropertyValue('background-image').split(/, (?=linear-gradient|radial-gradient)/);
+    const [above, below, ...rest] = band.getPropertyValue('background-image').split(/, (?=linear-gradient|radial-gradient|none)/);
     // The tinted band above, at full strength where the two meet and gone where the fade ends.
     expect(above).toMatch(/^linear-gradient\(rgb\(248, 250, 249\) 0%, .*, rgba\(\d+, \d+, \d+, 0\) 100%\)$/);
     // The white band below, the other way up.
@@ -31,14 +31,14 @@ describe('CourseBand', () => {
       expect(shares.length).toBeGreaterThan(5);
       expect(shares).toEqual([...shares].sort((a, b) => b - a));
     }
-    expect(rest.join()).toContain('radial-gradient');
+    expect(rest).toEqual(['none']); // the flat green, with no glow by the title
     expect(band.getPropertyValue('background-position')).toMatch(/^center top, center bottom,/);
     expect(band.getPropertyValue('background-size')).toMatch(/^100% clamp\(80px, 12vw, 160px\), 100% clamp\(80px, 12vw, 160px\),/);
     expect(band.getPropertyValue('background-repeat')).toMatch(/^no-repeat, no-repeat,/);
     expect(band.getPropertyValue('background-color')).toBe('rgb(15, 42, 32)');
     // The dark ground stops 3px short of both ends, where a band that starts part-way through a pixel would show it.
     expect(band.getPropertyValue('border-block')).toBe('3px solid transparent');
-    expect(band.getPropertyValue('background-clip')).toBe('border-box, border-box, padding-box, padding-box');
+    expect(band.getPropertyValue('background-clip')).toBe('border-box, border-box, padding-box');
     expect(band.getPropertyValue('background-origin')).toBe('border-box');
   });
 
@@ -53,7 +53,8 @@ describe('CourseBand', () => {
         .join('');
     expect(holder('position')).toBe('absolute');
     expect(holder('pointer-events')).toBe('none');
-    expect(holder('mask-image')).toContain('radial-gradient');
+    expect(holder('clip-path')).toMatch(/^inset\(0(px)?\)$/);
+    expect(holder('mask-image')).toBe(''); // as strong by the title as at the foot
     expect(cssRules('.course-band__sheet::before')[0].getPropertyValue('position')).toBe('absolute');
     const moving = cssRules('.course-band__sheet::before', 'prefers-reduced-motion: no-preference');
     expect(moving.map((rule) => rule.getPropertyValue('position'))).toEqual(['fixed']);

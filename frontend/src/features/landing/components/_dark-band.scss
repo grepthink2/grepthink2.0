@@ -2,9 +2,10 @@
 @use 'sass:list';
 @use '@styles/index.scss' as *;
 @use '@features/landing/landing-tokens' as *;
+@use './sheet' as *;
 
-// The dark green surface and its two actions, shared by the landing page's course band and the closing
-// band. Its deep green, glow and dot grid are marketing tokens ($mkt-closing-*): it sits between the
+// The dark green surface and its two actions, shared by the landing page's course band, the closing band and
+// the footer. Its deep green, glow (the closing band's alone) and dot grid are marketing tokens ($mkt-closing-*): it sits between the
 // header's dark green and the brand green.
 
 $dark-band-dot: radial-gradient(circle, $mkt-closing-dot 1px, transparent 1.3px);
@@ -26,8 +27,16 @@ $dark-band-dot: radial-gradient(circle, $mkt-closing-dot 1px, transparent 1.3px)
   }
 }
 
+// The dots of a surface as wide as the page (_sheet.scss): they are on the sheet under the page, and the surface
+// passes over them. Even all over, and cut off at the surface's edge.
+@mixin dark-band-sheet {
+  clip-path: inset(0);
+
+  @include sheet($dark-band-dot, $mkt-closing-dot-size);
+}
+
 // A light ground going into the band's dark one, for a background layer at the band's top (`to bottom`) or its
-// bottom (`to top`). It thins out in eased steps, so neither end has an edge, and it turns toward the band's glow
+// bottom (`to top`). It thins out in eased steps, so neither end has an edge, and it turns toward a lighter green
 // as it thins, so the way down is green and not grey.
 @function dark-band-edge($from, $to) {
   $steps: (0%: 1, 12%: 0.96, 26%: 0.84, 40%: 0.66, 54%: 0.45, 68%: 0.26, 80%: 0.12, 91%: 0.03, 100%: 0);

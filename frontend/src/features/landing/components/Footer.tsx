@@ -11,6 +11,7 @@ const YEAR = new Date().getFullYear();
 const Footer: React.FC = () => {
   return (
     <footer className="landing-footer">
+      <span className="landing-footer__sheet" aria-hidden="true" />
       <div className="landing-footer__inner">
         <div className="landing-footer__brand">
           <img src={logo} alt="grepthink" className="landing-footer__logo" />

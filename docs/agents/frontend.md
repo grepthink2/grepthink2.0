@@ -242,8 +242,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
 - **Scrollers inside a page share one thin style,** a rule for everything in `body` in `index.css` (the kit's
   bundle carries it in its base layer). A stylesheet never styles a scrollbar; it may hide one with `scrollbar-width: none`, and
   `scrollStyle.test.ts` lists the four that do.
-- **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a stage's and
-  the course band's). Its holder cuts it down to the box with a clip or a mask, which reach a fixed box where
+- **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a stage's,
+  the course band's and the footer's). Its holder cuts it down to the box with a clip or a mask, which reach a fixed box where
   `overflow` does not. A transform on anything a sheet is in makes that thing the sheet's frame, and the dots jump:
   move what is beside or inside the sheet's holder, never the holder or what it is in.
 - **jsdom applies media queries, at its own 1024px by 768px.** What a stylesheet hides there has no role or name
