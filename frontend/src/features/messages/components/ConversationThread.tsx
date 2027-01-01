@@ -85,7 +85,8 @@ export const ConversationThread: React.FC<Props> = ({
   const topSentinelRef = useRef<HTMLDivElement>(null);
 
   // Scroll bookkeeping: initial open lands at the newest message; prepends
-  // stay anchored; a new message is followed when the reader is near the bottom.
+  // stay anchored; a message sent from here is gone to, and another new one is followed
+  // when the reader is near the bottom.
   const prevFirstId = useRef<string | null>(null);
   const prevScrollHeight = useRef(0);
   const prevCount = useRef(0);
@@ -165,6 +166,7 @@ export const ConversationThread: React.FC<Props> = ({
     if (!scroller) return;
     const firstId = messages[0]?.id ?? null;
     const prevId = prevFirstId.current;
+    const sentNow = current.length > prevCount.current && current.at(-1)?.arrival === 'sent';
 
     if (!didInitialScroll.current && !loading && messages.length > 0) {
       // First page landed: open at the newest message. Also keeps the top
@@ -183,8 +185,9 @@ export const ConversationThread: React.FC<Props> = ({
       // absent) skips anchoring.
       scroller.scrollTop += scroller.scrollHeight - prevScrollHeight.current;
     } else if (
-      (current.length !== prevCount.current || (seen && !prevSeen.current)) &&
-      prevScrollHeight.current - scroller.scrollTop - scroller.clientHeight < 200
+      sentNow ||
+      ((current.length !== prevCount.current || (seen && !prevSeen.current)) &&
+        prevScrollHeight.current - scroller.scrollTop - scroller.clientHeight < 200)
     ) {
       // Measured from the bottom as it was before the message, or the "Seen" line, so a tall one is followed too.
       scroller.scrollTop = scroller.scrollHeight;
