@@ -229,6 +229,11 @@ $settings-close-size: 44px;
     color: var(--gt-text-secondary);
   }
 
+  // A kit field among this form's own: its label is the size of theirs.
+  &__kit-field .gt-field__label {
+    font-size: $font-size-sm;
+  }
+
   &__input {
     min-width: 0;
     padding: 10px $spacing-md;

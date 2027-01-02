@@ -400,6 +400,10 @@ export interface ApiProfile {
   github?: string;
   image_url?: string;
   edu_email?: string;
+  /** Plain text, 500 characters at most; null when not filled in. */
+  bio?: string | null;
+  /** Plain text, 100 characters at most; null when not filled in. */
+  location?: string | null;
 }
 
 /** Someone as a profile page or a list names them: `name` is '' for a person who has entered none. */
@@ -444,6 +448,9 @@ export interface ApiPersonProfile {
   person: ApiPersonRef & {
     github: string | null;
     linkedin: string | null;
+    /** What the person wrote about themself: plain text, with its line breaks. */
+    bio?: string | null;
+    location?: string | null;
     /** False on your own page, and for someone who has no account here. Missing: true. */
     can_message?: boolean;
     school_email?: string | null;

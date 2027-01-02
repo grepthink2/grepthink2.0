@@ -140,10 +140,20 @@ def test_a_classmate_sees_the_person_and_no_email(client, db):
         "image_url": "https://img/bo.png",
         "github": "bopark",
         "linkedin": None,
+        "bio": None,
+        "location": None,
         "can_message": True,
     }
     assert body["is_self"] is False
     assert "email" not in res.text  # no login email, no school email, not even the key
+
+
+def test_a_classmate_reads_the_bio_and_the_location(client, db):
+    row = next(p for p in db.rows("profiles") if p["id"] == BO)
+    row |= {"bio": "I climb.\n<b>I bake.</b>", "location": "Santa Cruz"}
+    person = get(client, ANN, BO).json()["person"]
+    assert person["bio"] == "I climb.\n<b>I bake.</b>"
+    assert person["location"] == "Santa Cruz"
 
 
 def test_only_shared_classes_are_listed_with_roles_school_and_team(client, db):
@@ -307,6 +317,8 @@ def test_nobody_is_sent_the_login_email_or_the_account_role(client, db, viewer):
         "image_url",
         "github",
         "linkedin",
+        "bio",
+        "location",
         "can_message",
         "school_email",
     }

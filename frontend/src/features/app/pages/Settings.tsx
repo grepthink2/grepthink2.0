@@ -12,8 +12,10 @@ import { apiRequest, api, type ApiProfile } from '@/lib/api';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { Fold } from '@/components/Fold/Fold';
+import { Input } from '@/components/Input/Input';
 import { Modal } from '@/components/Modal/Modal';
 import { DrawnCheck, SwapLabel } from '@/components/SwapLabel/SwapLabel';
+import { Textarea } from '@/components/Textarea/Textarea';
 import { GapFold } from '@features/app/components/Classes/GapFold';
 import EduVerifyModal from '@features/app/components/Settings/EduVerifyModal';
 import ChangeEmailModal from '@features/app/components/Settings/ChangeEmailModal';
@@ -43,6 +45,16 @@ const SECTIONS = [
 
 const SAVE = 'Save Changes';
 
+// The API's limits (app/profiles/models.py), which count what is saved: the text without the space
+// around it, in code points, so an emoji is one where `length` has two.
+const BIO_MAX = 500;
+const LOCATION_MAX = 100;
+const savedLength = (text: string) => [...text.trim()].length;
+
+/** What a field past its limit says; nothing within it. */
+const tooLong = (length: number, max: number) =>
+  length > max ? `Shorten this by ${length - max} ${length - max === 1 ? 'character' : 'characters'}.` : undefined;
+
 /** What the Settings dialog holds: new each time Settings opens (see `Settings` below). */
 const SettingsContent: React.FC<{ open: boolean; initialSection: SettingsSection }> = ({ open, initialSection }) => {
   const { user, canCreateClasses } = useAuth();
@@ -68,6 +80,12 @@ const SettingsContent: React.FC<{ open: boolean; initialSection: SettingsSection
 
   const [linkedIn, setLinkedIn] = useState('');
   const [github, setGithub] = useState('');
+  const [bio, setBio] = useState('');
+  const [location, setLocation] = useState('');
+  const bioRef = useRef<HTMLTextAreaElement>(null);
+  const locationRef = useRef<HTMLInputElement>(null);
+  const bioLength = savedLength(bio);
+  const locationLength = savedLength(location);
   const [eduEmail, setEduEmail] = useState('');
   const originalEduEmailRef = useRef('');
 
@@ -97,6 +115,8 @@ const SettingsContent: React.FC<{ open: boolean; initialSection: SettingsSection
         setAvatarUrl(profile.image_url ?? null);
         setLinkedIn(profile.linkedin ?? '');
         setGithub(profile.github ?? '');
+        setBio(profile.bio ?? '');
+        setLocation(profile.location ?? '');
         setEduEmail(profile.edu_email ?? '');
         originalEduEmailRef.current = profile.edu_email ?? '';
         setProfileLoad('loaded');
@@ -138,6 +158,12 @@ const SettingsContent: React.FC<{ open: boolean; initialSection: SettingsSection
 
   const handleSave = async () => {
     if (!user || profileLoad !== 'loaded') return;
+    // The field says what is wrong; nothing is saved until it fits.
+    const pastItsLimit = bioLength > BIO_MAX ? bioRef : locationLength > LOCATION_MAX ? locationRef : null;
+    if (pastItsLimit) {
+      pastItsLimit.current?.focus();
+      return;
+    }
     setSaving(true);
     setSaveStatus('idle');
     setErrorMessage('');
@@ -181,6 +207,8 @@ const SettingsContent: React.FC<{ open: boolean; initialSection: SettingsSection
         first_name: firstName.trim(),
         last_name: lastName.trim(),
         image_url: resolvedAvatarUrl ?? null,
+        bio: bio.trim(),
+        location: location.trim(),
       };
 
       if (showStudentFields) {
@@ -436,6 +464,28 @@ const SettingsContent: React.FC<{ open: boolean; initialSection: SettingsSection
                   </div>
                 </>
               )}
+
+              {/* About the person: every account */}
+              <Textarea
+                ref={bioRef}
+                className="settings-modal__kit-field"
+                label="Bio"
+                value={bio}
+                onChange={(e) => { setBio(e.target.value); setSaveStatus('idle'); }}
+                maxLength={BIO_MAX}
+                count={bioLength}
+                error={tooLong(bioLength, BIO_MAX)}
+              />
+              <Input
+                ref={locationRef}
+                className="settings-modal__kit-field"
+                label="Location"
+                value={location}
+                onChange={(e) => { setLocation(e.target.value); setSaveStatus('idle'); }}
+                maxLength={LOCATION_MAX}
+                count={locationLength}
+                error={tooLong(locationLength, LOCATION_MAX)}
+              />
             </div>
 
             {/* Sticky footer */}

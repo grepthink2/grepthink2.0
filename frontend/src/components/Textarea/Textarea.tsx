@@ -23,6 +23,8 @@ export interface TextareaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaE
   optional?: boolean;
   /** Soft limit: the "n / max" counter; past it the field is flagged, never truncated. Not the native attribute. */
   maxLength?: number;
+  /** The length held against `maxLength`, when the form counts otherwise than `value.length` (an emoji as one). @default value.length */
+  count?: number;
   /** Shows the counter when `maxLength` is set. @default true */
   showCount?: boolean;
   /** Set from `error` and the soft limit. JSX takes any hyphenated prop a type leaves out, so it is declared `never`. */
@@ -42,10 +44,10 @@ export interface TextareaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaE
  */
 export function Textarea({
   id, label, hideLabel = false, value, defaultValue, onChange, rows = 4, helperText, error, disabled = false,
-  optional = false, maxLength, showCount = true, autoGrow = false, className = '', style, 'aria-describedby': describedByProp, ref, ...rest
+  optional = false, maxLength, count: counted, showCount = true, autoGrow = false, className = '', style, 'aria-describedby': describedByProp, ref, ...rest
 }: TextareaProps) {
   const [typed, setTyped] = useState(() => String(defaultValue ?? '').length);
-  const count = value !== undefined ? value.length : typed;
+  const count = counted ?? (value !== undefined ? value.length : typed);
   return (
     <FieldShell
       id={id}

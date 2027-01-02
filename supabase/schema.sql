@@ -2256,11 +2256,23 @@ CREATE TABLE IF NOT EXISTS "public"."profiles" (
     "github" "text",
     "image_url" "text",
     "edu_email" "text",
+    "bio" "text",
+    "location" "text",
+    CONSTRAINT "profiles_bio_length" CHECK (("char_length"("bio") <= 500)),
+    CONSTRAINT "profiles_location_length" CHECK (("char_length"("location") <= 100)),
     CONSTRAINT "profiles_role_check" CHECK (("role" = ANY (ARRAY['instructor'::"text", 'student'::"text"])))
 );
 
 
 ALTER TABLE "public"."profiles" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."profiles"."bio" IS 'A few words the person wrote about themself. Plain text, 500 characters at most.';
+
+
+
+COMMENT ON COLUMN "public"."profiles"."location" IS 'Where the person says they are. Plain text, 100 characters at most.';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."project_document_revisions" (

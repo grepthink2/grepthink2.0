@@ -28,6 +28,8 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   compact?: boolean;
   /** Soft limit: the counter shows from 80% of it (or always with `showCount`); past it the field is flagged, never truncated. Not the native attribute. */
   maxLength?: number;
+  /** The length held against `maxLength`, when the form counts otherwise than `value.length` (an emoji as one). @default value.length */
+  count?: number;
   /** @default false */
   showCount?: boolean;
   /** Classes for the `<input>` itself; `className` goes on the field around it. */
@@ -49,11 +51,11 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
  */
 export function Input({
   id, label, hideLabel = false, value, defaultValue, onChange, type = 'text', helperText, error, disabled = false,
-  optional = false, iconLeft, prefixText, suffix, action, compact = false, maxLength, showCount = false, className = '',
+  optional = false, iconLeft, prefixText, suffix, action, compact = false, maxLength, count: counted, showCount = false, className = '',
   inputClassName = '', 'aria-describedby': describedByProp, ref, ...rest
 }: InputProps) {
   const [typed, setTyped] = useState(() => String(defaultValue ?? '').length);
-  const count = value !== undefined ? value.length : typed;
+  const count = counted ?? (value !== undefined ? value.length : typed);
   // The counter shows from 80% of the limit; the limit itself, with its live region, holds throughout.
   const counter = maxLength != null && (showCount || count >= maxLength * 0.8);
   const grouped = iconLeft || prefixText || suffix || action;
