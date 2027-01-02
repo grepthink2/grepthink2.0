@@ -98,7 +98,7 @@
       border: none;
       outline: none;
       font-family: $primary-font;
-      font-size: $font-size-sm;
+      font-size: max($font-size-sm, var(--gt-field-text-min));
       color: var(--gt-text-primary);
       background: transparent;
 
@@ -207,11 +207,12 @@
 
     select {
       flex: 1;
+      min-width: 0; // or a long name pushes the button out of a phone's card
       padding: 6px $spacing-sm;
       border: 1px solid var(--gt-border);
       border-radius: $border-radius-sm;
       font-family: $primary-font;
-      font-size: $font-size-sm;
+      font-size: max($font-size-sm, var(--gt-field-text-min));
       color: var(--gt-text-primary);
       background: var(--gt-surface);
 

@@ -116,7 +116,7 @@ const RoleSelection: React.FC = () => {
       <>
         <GradientBackgroundWrapper />
         <div className="pageWrapper">
-          <div className="container" aria-busy="true">
+          <div className="container roleCard" aria-busy="true">
             <Skeleton width={180} height={16} />
           </div>
         </div>
@@ -128,7 +128,7 @@ const RoleSelection: React.FC = () => {
     <>
       <GradientBackgroundWrapper />
       <div className="pageWrapper">
-        <div className="container">
+        <div className="container roleCard">
           <h1 className="header">{user ? 'Finish Creating Your Account' : 'Create an Account'}</h1>
           <p className="subtext">
             {user ? 'Pick a role to continue' : 'Just a few details to get started'}

@@ -7,7 +7,7 @@
 .gt-input, .gt-textarea {
   width: 100%; min-width: 0; box-sizing: border-box; padding: 9px 13px;
   border: 1px solid var(--gt-border-control); border-radius: var(--gt-radius-sm); background: var(--gt-surface);
-  font-family: var(--gt-font-sans); font-size: var(--gt-text-body); line-height: 1.5; color: var(--gt-text-primary); outline: none;
+  font-family: var(--gt-font-sans); font-size: max(var(--gt-text-body), var(--gt-field-text-min)); line-height: 1.5; color: var(--gt-text-primary); outline: none;
   transition: border-color var(--gt-transition-fast), box-shadow var(--gt-transition-fast);
 }
 .gt-input { min-height: 40px; }
@@ -16,7 +16,7 @@
 .gt-input:focus, .gt-textarea:focus { border-color: var(--gt-accent); box-shadow: var(--gt-focus-ring-tight); }
 .gt-input:disabled, .gt-textarea:disabled { background: var(--gt-surface-sunken); border-color: var(--gt-border); color: var(--gt-text-tertiary); cursor: not-allowed; }
 .gt-input--has-icon { padding-left: 38px; }
-.gt-input--compact { min-height: 32px; padding-top: 4px; padding-bottom: 4px; font-size: 12.5px; }
+.gt-input--compact { min-height: 32px; padding-top: 4px; padding-bottom: 4px; font-size: max(12.5px, var(--gt-field-text-min)); }
 .gt-textarea { display: block; resize: vertical; min-height: 90px; }
 /* autoGrow: as tall as its text, from its rows up (lines of 1.5em, and the 20px of padding and border). Without field-sizing the box keeps its rows and scrolls. */
 .gt-textarea--auto-grow { field-sizing: content; resize: none; min-height: calc(var(--gt-textarea-rows) * 1.5em + 20px); }
@@ -38,7 +38,7 @@
 .gt-input-group--disabled, .gt-input-group--disabled:hover { background: var(--gt-surface-sunken); border-color: var(--gt-border); }
 .gt-input-group__icon { display: inline-flex; padding-left: 12px; color: var(--gt-text-tertiary); pointer-events: none; }
 .gt-input-group__icon + .gt-input { padding-left: 8px; }
-.gt-input-group__prefix { padding-left: 13px; font-size: var(--gt-text-body); color: var(--gt-text-tertiary); white-space: nowrap; user-select: none; }
+.gt-input-group__prefix { padding-left: 13px; font-size: max(var(--gt-text-body), var(--gt-field-text-min)); color: var(--gt-text-tertiary); white-space: nowrap; user-select: none; }
 .gt-input-group__prefix + .gt-input { padding-left: 1px; }
 .gt-input-group__suffix { display: inline-flex; align-items: center; padding-right: 12px; font-size: var(--gt-text-caption); color: var(--gt-text-tertiary); white-space: nowrap; }
 .gt-input-group__action { display: inline-flex; align-items: center; padding-right: 3px; }

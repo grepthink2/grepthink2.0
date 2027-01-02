@@ -69,6 +69,9 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   same values in their own stylesheets. The bell's panel (`features/notifications/`) is a lazy chunk, a
   non-modal dialog in the kit's Popover, and a sheet under the header on phones; its rows' keyboard and
   focus rules are in `NotificationsPanel.tsx`.
+- **On phones the header is one 64px row** (to 768px). Its title is the page's name alone, the last crumb, in up to
+  two lines; `parentCrumb` (`Layout/breadcrumbs.ts`) gives the back button beside it, never the class itself. An
+  instructor's class description and access code (`Layout/ClassDetails.tsx`) are on the Dashboard there, not in the header.
 - **The sidebar's groups** are data, in `features/app/config/sidebar.ts`: a group has an id, a title, an icon and its pages;
   pages in no group are always in sight. An id is one group in every role that has it (`team` is Team and Teams), because
   what is open is kept by id. No two icons in one sidebar are the same, the groups' included. `Layout/Sidebar.tsx` draws a
@@ -88,6 +91,12 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   has only a line under it; `src/styles/_mixins.scss`): the kit's accent border and tight ring. A border colour
   with no `box-shadow` leaves the global ring outside it, two marks at once, and
   `scripts/__tests__/fieldFocus.test.mjs` fails. In a scrolling box, leave the ring 2px of room at the edges.
+- **A field's text is 16px or more on phones.** iOS zooms the page in when a smaller one takes focus, and leaves it
+  zoomed. Use the kit's fields. A field that a feature still draws itself, a `contentEditable` too, writes its size as
+  `font-size: max(14px, var(--gt-field-text-min))`: the token (`styles/tokens/typography.css`) is 0px from 768px up and
+  16px below. `scripts/__tests__/fieldTextSize.test.mjs` fails on a field sized any other way, `inherit` included.
+  Larger text also widens a field that keeps the browser's own width: give it `min-width: 0` or `width: 100%`.
+  Never `maximum-scale=1` on the viewport, which takes pinch zoom away.
 - **Links from emails open from a fresh sign-in.** `ProtectedRoute` sends a signed-out reader through
   `/login` and back, its query string and hash included (a password login only: a Google sign-in
   lands on Home, since `lib/returnTo.ts` remembers only the consent page). `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and
@@ -209,7 +218,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
 - **A page gets its arrival from the shell,** and does nothing for it: `usePageArrival` (called in `AppView`) plays it on
   the children of `<main>` but the header, as the address commits. `arrivalFor` (`features/app/pageArrival.ts`) decides
   which, from the two paths, the router's navigation type and where the last press was: a fade from the sidebar, the
-  header or a dialog; from the right for a press in the page that goes deeper; nothing for Back, a breadcrumb, a link up,
+  header or a dialog; from the right for a press in the page that goes deeper; nothing for Back, a breadcrumb, the header's back button, a link up,
   a redirect (`replace`) or a change of `?…` or `#…` alone.
   - A path is as deep as its parts under `/app`, so a new page needs an entry only when its path does not say how it
     relates to the others. `pageOf` there lists the paths that are one page, whose tabs or panes have addresses: Modules
@@ -224,6 +233,9 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   `filter`). Reduced motion pauses it, with `!important` over the cut in `index.css`, which would send every disc back to
   its start. An error above a form there is a `FormError`: give it a new object for each failure, or the same words twice
   in a row are announced once.
+- **The sign-in pages share one wrapper,** `.pageWrapper` in `GradientBackGroundWrapper.scss` (`.embeddedWrapper` inside
+  sign-up's sliding panels). It grows with its card and the window scrolls. A page's stylesheet never declares its own:
+  they are all global, and the one loaded last would win.
 - **The slug crosses the foot of a page once per visit.** Put the kit's `Slug` last in a `position: relative` box with
   24px free at its foot, and give it the router's `location.key` as `visit`. It remembers the visits it has begun, in
   memory, so a skeleton or a refetch does not start it again; leaving the page and coming Back does. Under reduced motion

@@ -1,19 +1,29 @@
 @use 'sass:list';
 @use 'sass:map';
 
+// The sign-in pages' one wrapper. It is at least as tall as the window and grows with its card, so the window
+// scrolls when the card is taller. Nothing here may be fixed, absolute or of a set height: the card's top would
+// be out of reach.
 .pageWrapper {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
   display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 100vw;
-  height: 100vh;
-  margin: 0;
-  padding: 0;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+// The same inside a panel of SignUpOrchestrator, which has the height.
+.embeddedWrapper {
+  display: flex;
+  width: 100%;
+}
+
+// Auto margins centre the card while there is room and let a taller one start at the top, where `align-items: center`
+// would push it past the edge. Without `min-width: 0` a field's own width keeps the card wider than a phone.
+.pageWrapper > .container,
+.embeddedWrapper > .container {
+  min-width: 0;
+  max-width: 100%;
+  margin: auto;
 }
 
 .backgroundContainer {

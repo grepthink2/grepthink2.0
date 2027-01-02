@@ -600,7 +600,7 @@
     border-radius: $border-radius-lg;
     padding: $spacing-sm $spacing-md;
     font-family: inherit;
-    font-size: 0.95rem;
+    font-size: max(0.95rem, var(--gt-field-text-min));
     color: var(--gt-text-primary);
     background: var(--gt-surface);
     resize: none;
@@ -829,7 +829,7 @@
     border: none;
     outline: none;
     font-family: inherit;
-    font-size: 0.9rem;
+    font-size: max(0.9rem, var(--gt-field-text-min));
     color: var(--gt-text-primary);
     background: transparent;
 

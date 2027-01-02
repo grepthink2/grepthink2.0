@@ -220,6 +220,7 @@ $settings-close-size: 44px;
     display: flex;
     flex-direction: column;
     gap: $spacing-xs;
+    min-width: 0; // or a field's own width pushes past the dialog on a phone
   }
 
   &__label {
@@ -229,10 +230,11 @@ $settings-close-size: 44px;
   }
 
   &__input {
+    min-width: 0;
     padding: 10px $spacing-md;
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
-    font-size: $font-size-base;
+    font-size: max($font-size-base, var(--gt-field-text-min));
     font-family: $primary-font;
     color: var(--gt-text-primary);
     background: var(--gt-surface-raised);

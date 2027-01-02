@@ -131,7 +131,7 @@
 .fb-open__bar { display: flex; align-items: center; gap: 6px; }
 .fb-open__kind { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-size: 12px; font-weight: var(--gt-weight-semibold); color: var(--gt-text-secondary); }
 .fb-block--open > .gt-card__body { padding-top: 10px; }
-.fb-question textarea { font-size: 15px; font-weight: var(--gt-weight-semibold); }
+.fb-question textarea { font-size: max(15px, var(--gt-field-text-min)); font-weight: var(--gt-weight-semibold); }
 .fb-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--gt-border); font-size: 13px; color: var(--gt-text-secondary); }
 .fb-sentence__who { font-weight: var(--gt-weight-semibold); color: var(--gt-text-primary); }
 .fb-sentence > .gt-toggle { margin-left: auto; }

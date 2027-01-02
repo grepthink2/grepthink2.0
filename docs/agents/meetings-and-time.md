@@ -60,6 +60,8 @@ Read this before changing attendance, TA assignment, team meetings, final review
   Answers to a class's review form are saved one by one instead (`PUT /api/projects/{id}/review-form/answers`,
   `docs/agents/forms.md`): send only the ones this person changed. On `FinalReviewDetail` the form stands in the
   worksheet's place once the class has published one, and `useReviewForm` saves it from the same save bar.
+- **The final review's score grid is one table in two shapes.** At 768px and below its rows are blocks (`FinalReviewDetail.scss`)
+  and the headings are hidden, so each score cell carries its own name in `data-label`. A new column needs one too.
 - **A feedback form counts students only,** the people its deadline reminder goes to: not the TAs, who may answer it
   too, nor a student the roster marks dropped. The instructor still reads those answers, each marked by its
   `respondent` (`_feedback_people` in `app/assignments/controller.py`), and `has_feedback_responses`, never the count,
