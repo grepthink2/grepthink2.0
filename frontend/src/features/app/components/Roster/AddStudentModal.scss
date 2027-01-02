@@ -34,7 +34,7 @@
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-family: $primary-font;
-    font-size: 0.8125rem;
+    font-size: max(0.8125rem, var(--gt-field-text-min));
     outline: none;
     width: 100%;
     padding: 8px 12px;

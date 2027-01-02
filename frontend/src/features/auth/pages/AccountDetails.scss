@@ -87,7 +87,7 @@
     background: var(--gt-surface);
     color: var(--gt-text-primary);
     font-family: $primary-font;
-    font-size: 14px;
+    font-size: max(14px, var(--gt-field-text-min));
     @include gt-transition-medium(border-color);
     width: 100%;
     box-sizing: border-box;

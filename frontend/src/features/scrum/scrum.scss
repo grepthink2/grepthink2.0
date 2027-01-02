@@ -360,7 +360,7 @@
   border: 1px solid var(--gt-border);
   border-radius: var(--gt-radius-sm);
   font-family: var(--gt-font-sans);
-  font-size: 12.5px;
+  font-size: max(12.5px, var(--gt-field-text-min));
   color: var(--gt-text-primary);
   background: var(--gt-surface);
   resize: vertical;
