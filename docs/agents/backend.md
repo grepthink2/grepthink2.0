@@ -91,6 +91,12 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   That rule lives in `scrum.controller.move_task` and `update_task` (409 `task_needs_hours`) and in the
   connector's `_Checker`; any new writer of `tasks.status` must keep it. The web client reads the unit
   from the board payload (`project.progress_unit`).
+- **Rows from the old GrepThink say so in their id.** Its finished classes, their teams and their people
+  were imported with ids in `01d01d01-…` (then `0001` for a person, `0002` for a class). Two places know
+  that form: `app.core.imported.is_imported(id)` and the SQL function `is_imported(uuid)`. Ask them,
+  never read an id yourself. Such a person has no account and no email, so nobody signs in as them,
+  nothing is sent to them and they can't be messaged (`person.can_message`, contacts and search follow
+  that); such a class is `complete`, is in no analytics, and counts towards PostgREST's 1,000 rows.
 - **`projects.num_members` is derived.** After any `project_members` write call
   `projects.controller.recount_num_members(client, project_ids)`; never read-modify-write it.
 - **A roster upload replaces sections, not the class.** `classes/roster_sections.py` is the one place that
