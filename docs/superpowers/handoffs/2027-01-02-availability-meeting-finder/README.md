@@ -40,8 +40,9 @@ answer; push on it.
    - **One day is one vertical bar,** 9 AM at the top to 9 PM at the bottom, marked at 9 AM, 12 PM, 3 PM, 6 PM
      and 9 PM, and filled by dragging.
    - **The day changes from a horizontal control** above the bar.
-   - **"Same as…"** fills the day from another one. Choosing it turns the view to the list of days, showing only
-     the days that have something filled, and the student picks one.
+   - **"Same as…"** fills the day from another one, and it **reuses the day control**: choosing it turns that
+     control from picking the day to edit into picking the day to copy, with only the days that have something
+     filled left to pick.
    - **Three dots above the bar and three below it** open a clock dial: two hands sweep a sector, an **AM / PM**
      control of two concentric discs sits beside the dial with the common one chosen, and a plus adds the range.
    - **Each day's ranges are a small list** under it, each with its time and a cross that removes it.
@@ -196,11 +197,16 @@ thumb fills, and the week is always in view.
 day being edited is marked. Tapping a small bar, or swiping the large bar sideways, changes the day. The week is
 in view the whole time a day is being edited.
 
-**"Same as…".** One button under the bar. Choosing it turns the view to the days: the bar steps back, and the
-ribbon opens into a list of **only the days that have something filled**, each with its fill and its ranges in
-words ("Mon · 9:00 AM – 12:00 PM, 3:00 – 5:00 PM"). Picking a day fills the current one from it, and the view
-returns to the bar. Cancel returns with nothing changed. When no other day has anything, the button says so and
-does nothing. If the current day already has something, picking a day replaces it, with Undo in a Toast.
+**"Same as…".** One button under the bar, and no second screen: it borrows the week ribbon.
+
+- Pressing it turns the ribbon from "pick the day to edit" into "pick the day to copy". The button stays
+  pressed, and a short label over the ribbon says "Copy from".
+- **Only the days that have something filled can be picked.** The empty days and the current day fade back and
+  do nothing. The small bars grow a little, so their fills can be told apart.
+- Tapping a day fills the current one from it, and the ribbon goes back to picking the day to edit. If the
+  current day already had something, it is replaced, with Undo in a Toast.
+- Pressing the button again cancels. When no other day has anything, the button says so and does nothing.
+- The same tap means two things in the two modes, so the mode must be impossible to miss: show how.
 
 **The dots and the dial.** Three dots sit above the bar and three below it: the hours before 9 AM and after
 9 PM. Either opens the dial, which is also where an exact time is set.
@@ -225,8 +231,8 @@ a plain cross-fade under reduced motion):
 | Filling | The fill follows the thumb one to one, with no easing. On release it settles to the half hour. |
 | The bubble | Fades in on touch and out on release. |
 | Changing day | The bar slides sideways; the mark travels along the ribbon to the new day. |
-| "Same as…" | The bar steps back as the ribbon opens into the list; the empty days fade out. |
-| Picking a day | That day's fill travels from its row into the bar. |
+| "Same as…" | The ribbon's small bars grow a little; the empty days and the current day fade back. |
+| Picking a day | That day's fill travels from its small bar into the large one; the ribbon settles back. |
 | Opening the dial | The dial grows out of the dots that were tapped. |
 | Adding a range | The sector drops into the list as a new row. |
 
@@ -344,8 +350,8 @@ Show these in the screens, not in copy.
 - **Availability, desktop:** empty; a full typical week with all four combinations; mid-drag; the eraser; a
   keyboard cursor; saving, saved, a failed save; an override week being edited, with what differs.
 - **Availability, phone:** the bar empty and full, with both fills and both modes; mid-drag with the bubble; a
-  block tapped to Might be; the week ribbon with every day different; "Same as…" open with three days listed,
-  and with no other day filled; the dial opened from the dots above (AM) and below (PM), a range across noon, the
+  block tapped to Might be; the week ribbon with every day different; "Same as…" pressed, with three days
+  to pick and the rest faded, and with no other day filled; the dial opened from the dots above (AM) and below (PM), a range across noon, the
   two times being typed, a bad range (the end not after the start, overlapping another); the list with a range
   outside 9 to 9; Undo after a day is replaced.
 - **The step after joining a team:** first time; stale; skipped (the reminder on the team's page).
@@ -413,7 +419,8 @@ Show these in the screens, not in copy.
      for exact times;
    - the dial at half-hour steps: how the hands snap, and how AM / PM reads for a range across noon (§2.2 item
      33);
-   - how seven days' fills stay readable at the ribbon's size.
+   - how seven days' fills stay readable at the ribbon's size;
+   - how the ribbon shows which of its two jobs it is doing (picking the day to edit, or the day to copy).
 4. **One cell, many facts.** A count, "might be", the mode, blocked, proposed, suggested, the viewer's own
    availability. What each cell shows at rest and what waits for focus.
 5. **The suggestion card,** and what fills the reason line's place when the model is off.

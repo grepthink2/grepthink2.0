@@ -21,7 +21,7 @@ This is a mockup round, before any spec: the maintainer wants to see both pieces
   or virtual as part of each answer, and a proposal that ends as a real meeting.
 - §5.2 is the screen that must be one of a kind, and its shape is the maintainer's own: a day is one vertical
   bar a thumb fills, the week rides above it as seven small bars that are also the day control, "Same as…" turns
-  the view to the days that have something, and three dots above and below the bar open a clock dial with two
+  that same ribbon into the picker of a day to copy, with only the days that have something left to pick, and three dots above and below the bar open a clock dial with two
   hands, a sector and AM / PM. Draw that design; §10.3 lists what is open inside it. Its motion table is part of
   the ask: show each movement, inside the motion grammar.
 - §5.8 is the densest: one cell has to carry a count, "might be", the mode, a blocked time, a proposal and a
@@ -59,7 +59,8 @@ No component specs with exact values yet. Those come in the round after the spec
   and Virtual, erase half an hour, and do all of it again by keyboard.
 - On a phone she can fill Tuesday 2 to 5 PM with one drag on the bar, tap a block to make it Might be, and
   change the day from the week ribbon, with the week in view throughout. Nothing on the screen scrolls.
-- "Same as…" shows only the days that have something filled, and picking one fills the current day.
+- "Same as…" reuses the week ribbon: only the days that have something filled can be picked, picking one fills
+  the current day, and the ribbon goes back to picking the day to edit. Its two jobs cannot be confused.
 - The dots open the dial. She can set 7:00 to 8:30 AM with the two hands and AM, set 11 AM to 2 PM across noon,
   type the two times instead, and add each to the day's list. A cross removes one.
 - The bar, the list and the dial never disagree.
