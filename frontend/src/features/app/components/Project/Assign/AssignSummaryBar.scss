@@ -52,4 +52,25 @@
     align-self: stretch;
     background: $assign-muted-border;
   }
+
+  // On a phone a line each, its number at the end: three abreast, the labels run into one another.
+  @media (max-width: 767px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: $spacing-md;
+
+    &__text {
+      flex: 1;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: $spacing-sm;
+    }
+
+    &__divider {
+      width: auto;
+      height: 1px;
+    }
+  }
 }

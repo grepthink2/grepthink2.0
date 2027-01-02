@@ -11,11 +11,18 @@
     min-width: 180px;
     font-size: $font-size-base;
     font-weight: $font-weight-semibold;
+
+    // The smallest phones: the seats beside it stay in sight.
+    @media (max-width: 359px) { min-width: 0; }
   }
 
   thead .staffing-table__name { font-size: 0.8125rem; font-weight: $font-weight-medium; }
 
-  .staffing-table__center { text-align: center; }
+  .staffing-table__center {
+    text-align: center;
+
+    @media (max-width: 359px) { padding-inline: 8px; }
+  }
 
   .staffing-table__metric {
     font-size: $font-size-base;
