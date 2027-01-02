@@ -394,3 +394,16 @@ def test_the_roster_reminder_goes_to_the_class_instructor_whatever_the_account_r
 def test_an_account_that_owns_no_class_costs_the_roster_reminder_one_read(roster_db):
     ensure_roster_upload_notifications(MEMBER)
     assert [(q["table"], q["op"]) for q in roster_db.queries] == [("classes", "select")]
+
+
+@pytest.mark.parametrize("path", ["roster", "roster/preview"])
+def test_a_roster_file_that_is_not_utf8_is_refused(client: TestClient, monkeypatch, path):
+    monkeypatch.setattr(
+        f"{CLASSES}.upload_class_roster", lambda *_, **__: pytest.fail("the file was not read")
+    )
+    res = client.post(
+        f"/api/classes/{CLASS}/{path}",
+        headers=header_for(sub=OWNER),
+        files={"file": ("roster.csv", "Section,Señor\n".encode("latin-1"), "text/csv")},
+    )
+    assert (res.status_code, res.json()["detail"]) == (400, "CSV must be UTF-8 encoded")
