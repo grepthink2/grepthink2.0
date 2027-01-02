@@ -289,3 +289,6 @@ is that section. What goes is seeing two sections' numbers side by side.
    same address, and a student listed under two addresses of one account has one row on the page.
 4. **The table fits a laptop.** With a Section column, the charts are narrower, and a long name or team name takes a
    second line. A narrower window scrolls, as section 11 says.
+5. **The preview has an address of its own,** `POST /api/classes/{class_id}/roster/preview`, in place of the `dry_run` field
+   of section 5. The site and the server go live separately. A server from before this feature ignored the field, so
+   choosing a file would have replaced the roster before anyone pressed Upload.

@@ -15,6 +15,17 @@ import type {
   ApiTurnInStats,
 } from './types';
 
+interface RosterUploadOptions {
+  removeSections?: readonly string[];
+}
+
+function rosterUploadForm(file: File, { removeSections = [] }: RosterUploadOptions): FormData {
+  const formData = new FormData();
+  formData.append('file', file);
+  for (const section of removeSections) formData.append('remove_sections', section);
+  return formData;
+}
+
 export const classesApi = {
 
   // Classes
@@ -143,18 +154,18 @@ export const classesApi = {
 
   /**
    * Upload a roster file (class instructor only). It replaces the sections it lists, and `removeSections` takes others
-   * off with it. `dryRun` changes nothing: it answers what the upload would do.
+   * off with it.
    */
-  uploadClassRoster: async (
-    classId: string,
-    file: File,
-    { dryRun = false, removeSections = [] }: { dryRun?: boolean; removeSections?: string[] } = {},
-  ) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    if (dryRun) formData.append('dry_run', 'true');
-    for (const section of removeSections) formData.append('remove_sections', section);
-    return apiUpload<ApiRosterUploadResult>(`/api/classes/${classId}/roster`, formData);
+  uploadClassRoster: async (classId: string, file: File, options: RosterUploadOptions = {}) => {
+    return apiUpload<ApiRosterUploadResult>(`/api/classes/${classId}/roster`, rosterUploadForm(file, options));
+  },
+
+  /**
+   * What the same upload would do, changing nothing. At an address of its own, so that a server that can't answer
+   * refuses instead of uploading.
+   */
+  previewClassRoster: async (classId: string, file: File, options: RosterUploadOptions = {}) => {
+    return apiUpload<ApiRosterUploadResult>(`/api/classes/${classId}/roster/preview`, rosterUploadForm(file, options));
   },
 
   addManualRosterStudent: async (

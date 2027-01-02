@@ -26,6 +26,7 @@ vi.mock('@/lib/api', async () => {
       removeStudentFromClass: vi.fn(),
       deleteManualRosterEntry: vi.fn(),
       addManualRosterStudent: vi.fn(),
+      previewClassRoster: vi.fn(),
       uploadClassRoster: vi.fn(),
     },
   };
@@ -484,8 +485,7 @@ describe('Roster — uploading a file', () => {
   const ONE_STUDENT = uploadAnswer({ inserted_count: 1, sections: [{ name: null, students: 1 }], replaced: [{ name: null, students: 2 }] });
   const uploadDialog = () => screen.queryByRole('dialog', { name: 'Upload roster.csv?' });
   const press = (button: string) => click(within(uploadDialog()!).getByRole('button', { name: button }));
-  /** The calls that changed something: the others only asked. */
-  const uploads = () => vi.mocked(api.uploadClassRoster).mock.calls.filter(([, , options]) => !options?.dryRun);
+  const uploads = () => vi.mocked(api.uploadClassRoster).mock.calls;
 
   const choose = async (container: HTMLElement) => {
     fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
@@ -499,8 +499,9 @@ describe('Roster — uploading a file', () => {
   }
 
   beforeEach(() => {
-    vi.mocked(api.uploadClassRoster).mockImplementation(async (_class, _file, options) => {
-      if (!options?.dryRun) rosters.c1 = [EVE];
+    vi.mocked(api.previewClassRoster).mockResolvedValue(ONE_STUDENT);
+    vi.mocked(api.uploadClassRoster).mockImplementation(async () => {
+      rosters.c1 = [EVE];
       return ONE_STUDENT;
     });
   });
@@ -511,7 +512,7 @@ describe('Roster — uploading a file', () => {
     expect(uploads()).toEqual([]);
 
     await press('Upload');
-    expect(uploads()).toEqual([['c1', file, {}]]);
+    expect(uploads()).toEqual([['c1', file, { removeSections: [] }]]);
     expect(names()).toEqual(['Eve Torres']);
     expect(uploadDialog()).not.toBeInTheDocument();
     expect(banner()).toHaveTextContent('Roster uploaded: 1 student.');
@@ -525,7 +526,7 @@ describe('Roster — uploading a file', () => {
   });
 
   it('asks afresh about a file chosen after another one', async () => {
-    vi.mocked(api.uploadClassRoster).mockRejectedValueOnce(new ApiError(400, 'The file has no email column', 'Request failed'));
+    vi.mocked(api.previewClassRoster).mockRejectedValueOnce(new ApiError(400, 'The file has no email column', 'Request failed'));
     const { container } = await upload();
     expect(within(uploadDialog()!).getByRole('alert')).toHaveTextContent('The file has no email column');
     await press('Cancel');
@@ -537,7 +538,7 @@ describe('Roster — uploading a file', () => {
 
   it('closes when another class is opened while the file is being read, and uploads nothing', async () => {
     const asked = deferred<ApiRosterUploadResult>();
-    vi.mocked(api.uploadClassRoster).mockReturnValue(asked.promise);
+    vi.mocked(api.previewClassRoster).mockReturnValue(asked.promise);
     const { openClass } = await upload();
     await openClass('c2');
     expect(uploadDialog()).not.toBeInTheDocument();
@@ -545,7 +546,8 @@ describe('Roster — uploading a file', () => {
     asked.resolve(ONE_STUDENT);
     await pass(0);
     expect(uploadDialog()).not.toBeInTheDocument();
-    expect(api.uploadClassRoster).toHaveBeenCalledExactlyOnceWith('c1', file, { dryRun: true });
+    expect(api.previewClassRoster).toHaveBeenCalledExactlyOnceWith('c1', file, { removeSections: [] });
+    expect(uploads()).toEqual([]);
   });
 
   it("leaves another class's question and roster alone when an upload finishes after it was opened", async () => {

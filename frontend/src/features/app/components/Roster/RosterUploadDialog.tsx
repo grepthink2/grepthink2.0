@@ -36,20 +36,18 @@ async function canStillRead(file: File): Promise<boolean> {
 
 /** Sends the file, and answers with what came back or with the reason nothing did. */
 async function send(
-  classId: string, file: File, options: { dryRun?: boolean; removeSections?: string[] },
+  to: 'previewClassRoster' | 'uploadClassRoster', classId: string, file: File, removed: readonly string[],
 ): Promise<{ answer: ApiRosterUploadResult } | { reason: string }> {
   try {
-    return { answer: await api.uploadClassRoster(classId, file, options) };
+    return { answer: await api[to](classId, file, { removeSections: removed }) };
   } catch (err) {
     if (!(await canStillRead(file))) return { reason: 'The file has changed since you chose it. Cancel, and choose it again.' };
     return { reason: err instanceof Error ? err.message : 'Failed to upload roster' };
   }
 }
 
-const removing = (sections: readonly string[]) => (sections.length > 0 ? { removeSections: [...sections] } : {});
-
 /**
- * Asks before a roster upload, with what the file would do to this class: the API reads it first (a dry run), and nothing
+ * Asks before a roster upload, with what the file would do to this class: the API reads it first (a preview), and nothing
  * changes until Upload is pressed. A section the file leaves alone can be ticked to come off with it, which asks again.
  * Give each chosen file a dialog of its own (a `key`), so that none starts with the last one's answer.
  */
@@ -64,7 +62,7 @@ export default function RosterUploadDialog({ open, classId, file, onClose, onUpl
   useEffect(() => {
     if (!open) return undefined;
     let current = true;
-    void send(classId, file, { dryRun: true, ...removing(removed) }).then((sent) => {
+    void send('previewClassRoster', classId, file, removed).then((sent) => {
       if (!current) return;
       setTold((before) => ('reason' in sent
         ? { asked: removed, answer: before.answer, refusal: sent.reason }
@@ -89,7 +87,7 @@ export default function RosterUploadDialog({ open, classId, file, onClose, onUpl
     if (!canUpload || uploading) return;
     setUploading(true);
     setFailure(null);
-    const sent = await send(classId, file, removing(removed));
+    const sent = await send('uploadClassRoster', classId, file, removed);
     if ('reason' in sent) {
       setFailure(sent.reason);
       setUploading(false);

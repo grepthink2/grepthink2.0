@@ -11,12 +11,12 @@ vi.mock('@/lib/classContext', () => ({
 }));
 vi.mock('@/lib/api', () => ({
   ApiError: class extends Error {},
-  api: { getClassRoster: vi.fn(), uploadClassRoster: vi.fn() },
+  api: { getClassRoster: vi.fn(), previewClassRoster: vi.fn(), uploadClassRoster: vi.fn() },
 }));
 // Charts are not what is under test, and recharts needs a layout engine.
 vi.mock('@features/app/components/Roster/PieCharts', () => ({ default: () => null }));
 
-import { api, type ApiSkippedRosterRow } from '@/lib/api';
+import { api, type ApiRosterUploadResult, type ApiSkippedRosterRow } from '@/lib/api';
 import { uploadAnswer } from '@/test/rosterUpload';
 import Roster from '../Roster';
 
@@ -26,6 +26,12 @@ const answer = (students: number, skipped_rows: ApiSkippedRosterRow[]) => upload
   skipped_rows,
   sections: [{ name: '01', students: students - 1 }, { name: '02', students: 1 }],
 });
+
+/** What the API answers, asked or uploaded. */
+function answers(result: ApiRosterUploadResult) {
+  vi.mocked(api.previewClassRoster).mockResolvedValue(result);
+  vi.mocked(api.uploadClassRoster).mockResolvedValue(result);
+}
 
 async function upload(user: ReturnType<typeof userEvent.setup>, container: HTMLElement) {
   await user.upload(
@@ -45,7 +51,7 @@ describe('Roster — uploading a CSV', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('counts the students added and names the rows skipped, until dismissed', async () => {
-    vi.mocked(api.uploadClassRoster).mockResolvedValue(
+    answers(
       answer(142, [
         { row: 3, name: 'Nora Mail' },
         { row: 5, name: null },
@@ -66,7 +72,7 @@ describe('Roster — uploading a CSV', () => {
 
   it('lists ten rows and counts the rest', async () => {
     const rows = Array.from({ length: 13 }, (_, i) => ({ row: i + 2, name: null }));
-    vi.mocked(api.uploadClassRoster).mockResolvedValue(answer(1, rows));
+    answers(answer(1, rows));
     const user = userEvent.setup();
     const { container } = render(<Roster />, { wrapper: MemoryRouter });
     await upload(user, container);
@@ -76,7 +82,7 @@ describe('Roster — uploading a CSV', () => {
   });
 
   it('says nothing of skipped rows when there are none, or in another class', async () => {
-    vi.mocked(api.uploadClassRoster).mockResolvedValue(answer(2, [{ row: 3, name: 'Nora Mail' }]));
+    answers(answer(2, [{ row: 3, name: 'Nora Mail' }]));
     const user = userEvent.setup();
     const { container, rerender } = render(<Roster />, { wrapper: MemoryRouter });
     await upload(user, container);
@@ -89,7 +95,7 @@ describe('Roster — uploading a CSV', () => {
     rerender(<Roster />);
     expect(screen.getByText(/skipped/)).toBeInTheDocument();
 
-    vi.mocked(api.uploadClassRoster).mockResolvedValue(answer(3, []));
+    answers(answer(3, []));
     await upload(user, container);
     await waitFor(() => expect(screen.getByText('Roster uploaded: 3 students.')).toBeInTheDocument());
     expect(screen.queryByText(/skipped/)).not.toBeInTheDocument();
