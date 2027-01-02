@@ -224,6 +224,9 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   `filter`). Reduced motion pauses it, with `!important` over the cut in `index.css`, which would send every disc back to
   its start. An error above a form there is a `FormError`: give it a new object for each failure, or the same words twice
   in a row are announced once.
+- **The sign-in pages share one wrapper,** `.pageWrapper` in `GradientBackGroundWrapper.scss` (`.embeddedWrapper` inside
+  sign-up's sliding panels). It grows with its card and the window scrolls. A page's stylesheet never declares its own:
+  they are all global, and the one loaded last would win.
 - **The slug crosses the foot of a page once per visit.** Put the kit's `Slug` last in a `position: relative` box with
   24px free at its foot, and give it the router's `location.key` as `visit`. It remembers the visits it has begun, in
   memory, so a skeleton or a refetch does not start it again; leaving the page and coming Back does. Under reduced motion
