@@ -214,6 +214,38 @@ describe('Roster — inviting everyone who has not registered', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Already sent');
   });
 
+  it('keeps Unsend for its minute while another action says what it did', async () => {
+    vi.mocked(api.removeStudentFromClass).mockResolvedValue({ message: 'ok', student_id: 'cy' });
+    await openRoster();
+    await inviteAll();
+    await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
+    await answer('Remove');
+    expect(screen.getByText('Cy Young removed from the class.')).toBeInTheDocument();
+    expect(screen.getByText('2 invitations queued.')).toBeInTheDocument();
+
+    await pass(4000); // the removal's own message has gone
+    expect(screen.queryByText('Cy Young removed from the class.')).not.toBeInTheDocument();
+    expect(unsend()).toHaveTextContent('Unsend (0:56)');
+    await click(unsend()!);
+    expect(api.cancelInvite).toHaveBeenCalledExactlyOnceWith('c1', 'job-4');
+  });
+
+  it('gives each batch of invitations its own minute and its own Unsend', async () => {
+    await openRoster();
+    await inviteAll();
+    await pass(20_000);
+    vi.mocked(api.queueInvite).mockResolvedValueOnce({ job_id: 'job-5' } as Awaited<ReturnType<typeof api.queueInvite>>);
+    await inviteAll();
+    const buttons = () => screen.getAllByRole('button', { name: /^Unsend/ });
+    expect(buttons().map((button) => button.textContent)).toEqual(['Unsend (0:40)', 'Unsend (1:00)']);
+
+    await click(buttons()[0]);
+    expect(api.cancelInvite).toHaveBeenCalledExactlyOnceWith('c1', 'job-4');
+    expect(buttons().map((button) => button.textContent)).toEqual(['Unsend (1:00)']);
+    await pass(60_000);
+    expect(unsend()).toBeNull();
+  });
+
   it("unsends the first class's invitations from another class", async () => {
     const { openClass } = await openRoster();
     await inviteAll();

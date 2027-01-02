@@ -85,11 +85,13 @@ export const ConversationThread: React.FC<Props> = ({
   const topSentinelRef = useRef<HTMLDivElement>(null);
 
   // Scroll bookkeeping: initial open lands at the newest message; prepends
-  // stay anchored; a new message is followed when the reader is near the bottom.
+  // stay anchored; a message sent from here is gone to, and another new one is followed
+  // when the reader is near the bottom.
   const prevFirstId = useRef<string | null>(null);
   const prevScrollHeight = useRef(0);
   const prevCount = useRef(0);
   const prevSeen = useRef(false);
+  const prevLastKey = useRef<string | null>(null);
   const didInitialScroll = useRef(false);
 
   useEffect(() => {
@@ -98,6 +100,7 @@ export const ConversationThread: React.FC<Props> = ({
     prevScrollHeight.current = 0;
     prevCount.current = 0;
     prevSeen.current = false;
+    prevLastKey.current = null;
   }, [conversation.id]);
 
   const [opening, setOpening] = useState(() => ({ id: conversation.id, first: !openedThreads.has(conversation.id) }));
@@ -165,6 +168,9 @@ export const ConversationThread: React.FC<Props> = ({
     if (!scroller) return;
     const firstId = messages[0]?.id ?? null;
     const prevId = prevFirstId.current;
+    // The last message is new, and not only the last one left: a failed one that goes makes the thread shorter.
+    const sentNow =
+      current.length > prevCount.current && lastKey !== prevLastKey.current && current.at(-1)?.arrival === 'sent';
 
     if (!didInitialScroll.current && !loading && messages.length > 0) {
       // First page landed: open at the newest message. Also keeps the top
@@ -183,8 +189,9 @@ export const ConversationThread: React.FC<Props> = ({
       // absent) skips anchoring.
       scroller.scrollTop += scroller.scrollHeight - prevScrollHeight.current;
     } else if (
-      (current.length !== prevCount.current || (seen && !prevSeen.current)) &&
-      prevScrollHeight.current - scroller.scrollTop - scroller.clientHeight < 200
+      sentNow ||
+      ((current.length !== prevCount.current || (seen && !prevSeen.current)) &&
+        prevScrollHeight.current - scroller.scrollTop - scroller.clientHeight < 200)
     ) {
       // Measured from the bottom as it was before the message, or the "Seen" line, so a tall one is followed too.
       scroller.scrollTop = scroller.scrollHeight;
@@ -194,7 +201,8 @@ export const ConversationThread: React.FC<Props> = ({
     prevScrollHeight.current = scroller.scrollHeight;
     prevCount.current = current.length;
     prevSeen.current = seen;
-  }, [messages, current, loading, seen]);
+    prevLastKey.current = lastKey;
+  }, [messages, current, loading, seen, lastKey]);
 
   // After the effect above, which scrolls to the newest message and marks what that leaves on screen.
   const loaded = !loading && error === null;

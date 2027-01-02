@@ -60,6 +60,10 @@ Read this before changing attendance, TA assignment, team meetings, final review
   Answers to a class's review form are saved one by one instead (`PUT /api/projects/{id}/review-form/answers`,
   `docs/agents/forms.md`): send only the ones this person changed. On `FinalReviewDetail` the form stands in the
   worksheet's place once the class has published one, and `useReviewForm` saves it from the same save bar.
+- **A feedback form counts students only,** the people its deadline reminder goes to: not the TAs, who may answer it
+  too, nor a student the roster marks dropped. The instructor still reads those answers, each marked by its
+  `respondent` (`_feedback_people` in `app/assignments/controller.py`), and `has_feedback_responses`, never the count,
+  says whether there is anything to open.
 - **Deadlines are instants.** `assignments.due_at` (first moment after `close_date` in the school's
   zone, derived by the backend) is the deadline; `accept_until` is a late window. A TA the instructor
   has granted `can_extend_deadlines` may set it too, on TSR assignments, through

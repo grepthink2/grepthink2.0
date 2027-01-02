@@ -66,6 +66,22 @@ describe('ResetPassword', () => {
     expect(screen.queryByText(NO_SESSION)).not.toBeInTheDocument();
   });
 
+  it('says so when the link cannot be checked, and still opens when a session comes', async () => {
+    supabase.auth.getSession.mockRejectedValue(new Error('Failed to fetch'));
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "We couldn't check your reset link. Reload the page, or open the link from your email again.",
+    );
+    expect(screen.queryByText('Checking reset link...')).not.toBeInTheDocument();
+    expect(submit()).toBeDisabled();
+
+    const [listener] = supabase.auth.onAuthStateChange.mock.calls[0] as [AuthListener];
+    act(() => listener('PASSWORD_RECOVERY', SESSION));
+    expect(submit()).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('sends nothing while the two passwords differ, and saves once they are the same', async () => {
     renderPage();
     await enter('correct-horse-1', 'correct-horse-2');

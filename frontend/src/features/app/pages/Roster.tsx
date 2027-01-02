@@ -4,6 +4,7 @@ import { api, ApiError, type ApiSkippedRosterRow } from '@/lib/api';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
+import { FoldList } from '@/components/Fold/Fold';
 import { useHeld } from '@/components/hooks/usePresence';
 import { TabPanel, Tabs } from '@/components/Tabs/Tabs';
 import ControlBar from '@features/app/components/Roster/ControlBar';
@@ -87,9 +88,11 @@ interface Asking {
   error: string | null;
 }
 
+/** Invitations sent together, while they can still be taken back. */
 interface UnsendJob {
   jobId: string;
   classId: string;
+  count: number;
   secondsLeft: number;
 }
 
@@ -129,21 +132,20 @@ const Roster: React.FC = () => {
   const [timelineOpen, setTimelineOpen] = useState(false);
   /** What the last upload left out, and the class it was for. Stays until dismissed or the next upload. */
   const [skipped, setSkipped] = useState<{ classId: string; rows: ApiSkippedRosterRow[] } | null>(null);
-  const [unsendJob, setUnsendJob] = useState<UnsendJob | null>(null);
+  const [unsendJobs, setUnsendJobs] = useState<UnsendJob[]>([]);
   const [asking, setAsking] = useState<Asking | null>(null);
   const shownAsk = useHeld(asking);
   const headingRef = useRef<HTMLHeadingElement>(null);
   /** The question on screen was answered and done, so the row it was asked from may have gone. */
   const askDone = useRef(false);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const unsendIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** The countdown of each of `unsendJobs`, by its job. */
+  const unsendIntervals = useRef(new Map<string, ReturnType<typeof setInterval>>());
 
-  const clearUnsend = useCallback(() => {
-    if (unsendIntervalRef.current) {
-      clearInterval(unsendIntervalRef.current);
-      unsendIntervalRef.current = null;
-    }
-    setUnsendJob(null);
+  const clearUnsend = useCallback((jobId: string) => {
+    clearInterval(unsendIntervals.current.get(jobId));
+    unsendIntervals.current.delete(jobId);
+    setUnsendJobs((jobs) => jobs.filter((job) => job.jobId !== jobId));
   }, []);
 
   const showMessage = useCallback((type: 'success' | 'error', text: string) => {
@@ -186,7 +188,7 @@ const Roster: React.FC = () => {
   const loading = classId !== null && loadedClassId !== classId;
 
   // A newly selected class starts on its students, with a clear search, filter and error, and without the last class's
-  // message. Invitations that can still be unsent keep theirs, which holds the button.
+  // message. Invitations that can still be unsent keep theirs.
   const [prevClassId, setPrevClassId] = useState(classId);
   if (prevClassId !== classId) {
     setPrevClassId(classId);
@@ -195,7 +197,7 @@ const Roster: React.FC = () => {
     setFilter('all');
     setError(null);
     setAsking(null);
-    if (!unsendJob || actionMessage?.type === 'error') setActionMessage(null);
+    setActionMessage(null);
     if (!classId) setStudents([]);
   }
 
@@ -221,9 +223,10 @@ const Roster: React.FC = () => {
 
   // Clean up timers on unmount
   useEffect(() => {
+    const intervals = unsendIntervals.current;
     return () => {
       if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
-      if (unsendIntervalRef.current) clearInterval(unsendIntervalRef.current);
+      intervals.forEach((interval) => clearInterval(interval));
     };
   }, []);
 
@@ -320,21 +323,18 @@ const Roster: React.FC = () => {
     setInviteModal({ initialEmails: [student.email] });
   };
 
-  const startUnsendCountdown = useCallback((jobId: string, jobClassId: string) => {
-    clearUnsend();
+  const startUnsendCountdown = useCallback((jobId: string, jobClassId: string, count: number) => {
     let secondsLeft = UNSEND_SECONDS;
-    setUnsendJob({ jobId, classId: jobClassId, secondsLeft });
-    unsendIntervalRef.current = setInterval(() => {
+    setUnsendJobs((jobs) => [...jobs, { jobId, classId: jobClassId, count, secondsLeft }]);
+    unsendIntervals.current.set(jobId, setInterval(() => {
       secondsLeft -= 1;
       if (secondsLeft > 0) {
-        setUnsendJob({ jobId, classId: jobClassId, secondsLeft });
+        setUnsendJobs((jobs) => jobs.map((job) => (job.jobId === jobId ? { ...job, secondsLeft } : job)));
         return;
       }
-      // Together, so the banner folds with its button in it.
-      clearUnsend();
-      setActionMessage(null);
+      clearUnsend(jobId);
       void reloadRoster(jobClassId);
-    }, 1000);
+    }, 1000));
   }, [clearUnsend, reloadRoster]);
 
   const handleModalSend = async ({ emails, cc, bcc, subject, body, bodyHtml }: InvitePayload) => {
@@ -344,11 +344,9 @@ const Roster: React.FC = () => {
     try {
       const result = await api.queueInvite(selectedClass.id, emails, subject, body, bodyHtml, cc, bcc);
       setInviteModal(null);
-      // Don't use showMessage here — it auto-dismisses after 4s, but we need
-      // the banner to stay for the full 60s unsend window.
-      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
-      setActionMessage({ type: 'success', text: `${emails.length} invitation${emails.length !== 1 ? 's' : ''} queued.` });
-      startUnsendCountdown(result.job_id, selectedClass.id);
+      setActionMessage(null);
+      // A message of its own, for the whole minute, whatever other actions say meanwhile.
+      startUnsendCountdown(result.job_id, selectedClass.id, emails.length);
     } catch (err) {
       setModalError(inviteErrorMessage(err));
     } finally {
@@ -356,11 +354,10 @@ const Roster: React.FC = () => {
     }
   };
 
-  const handleUnsend = async () => {
-    if (!unsendJob) return;
-    clearUnsend();
+  const handleUnsend = async (job: UnsendJob) => {
+    clearUnsend(job.jobId);
     try {
-      await api.cancelInvite(unsendJob.classId, unsendJob.jobId);
+      await api.cancelInvite(job.classId, job.jobId);
       showMessage('success', 'Invitations cancelled.');
     } catch (err) {
       showMessage('error', err instanceof Error ? err.message : 'Could not cancel invitations');
@@ -431,20 +428,25 @@ const Roster: React.FC = () => {
             open={actionMessage !== null}
             tone={actionMessage?.type}
             className="roster__banner roster__banner--message"
-            onDismiss={() => {
-              setActionMessage(null);
-              clearUnsend();
-            }}
+            onDismiss={() => setActionMessage(null)}
           >
-            <div className="roster__banner-row">
-              <span>{actionMessage?.text}</span>
-              {unsendJob && actionMessage?.type === 'success' && (
-                <Button variant="outline" size="sm" onClick={handleUnsend}>
-                  Unsend ({formatCountdown(unsendJob.secondsLeft)})
-                </Button>
-              )}
-            </div>
+            {actionMessage?.text}
           </Alert>
+          <FoldList
+            as="div"
+            items={unsendJobs}
+            itemKey={(job) => job.jobId}
+            renderItem={(job) => (
+              <Alert tone="success" className="roster__banner roster__banner--message" onDismiss={() => clearUnsend(job.jobId)}>
+                <div className="roster__banner-row">
+                  <span>{`${job.count} invitation${job.count !== 1 ? 's' : ''} queued.`}</span>
+                  <Button variant="outline" size="sm" onClick={() => handleUnsend(job)}>
+                    Unsend ({formatCountdown(job.secondsLeft)})
+                  </Button>
+                </div>
+              </Alert>
+            )}
+          />
           <SkippedRosterRows
             rows={skipped?.classId === selectedClass.id ? skipped.rows : []}
             onDismiss={() => setSkipped(null)}

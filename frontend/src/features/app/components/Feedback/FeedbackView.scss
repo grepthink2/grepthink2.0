@@ -91,6 +91,11 @@
   color: var(--gt-text-primary);
   white-space: nowrap;
   vertical-align: top;
+
+  .gt-badge {
+    margin-left: $spacing-xs;
+    vertical-align: middle;
+  }
 }
 
 .feedback-view__answer {
