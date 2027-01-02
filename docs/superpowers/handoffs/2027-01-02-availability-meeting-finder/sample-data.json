@@ -1,0 +1,1075 @@
+{
+ "about": "One class (CSE 115A, Winter 2027, UC Santa Cruz) and one team of five, with each person's availability, what GrepThink already knows about the week, and a case per situation. Every name and date is invented. Shapes are provisional (brief section 12). Times are campus wall-clock times (America/Los_Angeles). Availability is listed once, under `availability`; a case names who has not shared theirs (`not_shared`) and whose is from before the class began (`stale`, shown with `stale_updated_at`). Pick a case with the demo bar.",
+ "now": "2027-01-26T10:20:00-08:00",
+ "class": {
+  "id": "c-115a",
+  "name": "CSE 115A — Winter 2027",
+  "institution": "UC Santa Cruz",
+  "zone": "America/Los_Angeles",
+  "start_date": "2027-01-04",
+  "end_date": "2027-03-12",
+  "busy_weeks": [{"title": "Midterm week", "from": "2027-02-01", "to": "2027-02-05"}, {"title": "Finals week", "from": "2027-03-15", "to": "2027-03-19"}],
+  "sprints": [
+   {"name": "Sprint 1", "from": "2027-01-11", "to": "2027-01-24"},
+   {"name": "Sprint 2", "from": "2027-01-25", "to": "2027-02-07"},
+   {"name": "Sprint 3", "from": "2027-02-08", "to": "2027-02-21"},
+   {"name": "Sprint 4", "from": "2027-02-22", "to": "2027-03-07"}
+  ]
+ },
+ "team": {
+  "id": "p-tidepool",
+  "name": "Tidepool",
+  "members": [
+   {"id": "u-maya", "name": "Maya Okafor", "initials": "MO", "team_role": "product owner"},
+   {"id": "u-jonah", "name": "Jonah Reyes", "initials": "JR", "team_role": "scrum master"},
+   {"id": "u-priya", "name": "Priya Nair", "initials": "PN", "team_role": "member"},
+   {"id": "u-lucas", "name": "Lucas Brandt", "initials": "LB", "team_role": "member"},
+   {"id": "u-sofia", "name": "Sofia Marin", "initials": "SM", "team_role": "member"}
+  ],
+  "staff": [{"id": "u-dana", "name": "Dana Whitlock", "initials": "DW", "role": "meeting_ta"}]
+ },
+ "states": [
+  {"id": "available", "label": "Available"},
+  {"id": "might_be", "label": "Might be"},
+  {"id": "busy", "label": "Busy", "note": "unfilled time: the absence of a range"}
+ ],
+ "modes": [{"id": "in_person", "label": "In person", "note": "counts for a virtual meeting too"}, {"id": "virtual", "label": "Virtual"}],
+ "grid": {"step_minutes": 30, "shown_from": "08:00", "shown_to": "22:00", "week_starts": "monday"},
+ "lengths_minutes": [30, 45, 60, 90, 120],
+ "decision_rules": [
+  {"kind": "lead_decides", "label": "The Product Owner or Scrum Master decides"},
+  {"kind": "majority", "label": "More than half agree", "default": true},
+  {"kind": "count", "label": "A set number agree", "count_range": [2, 5]}
+ ],
+ "nudge_settings": {"after_each_sprint": true, "before_busy_weeks": true},
+ "known": {
+  "weekly": [
+   {
+    "id": "k-ta",
+    "kind": "ta_meeting",
+    "title": "TA meeting",
+    "day": "tuesday",
+    "start": "15:00",
+    "end": "15:30",
+    "blocks": true,
+    "who": "team",
+    "detail": "Weekly with Dana Whitlock, Meeting TA"
+   }
+  ],
+  "dated": [
+   {"id": "k-sprint", "kind": "sprint", "title": "Sprint 2 starts", "date": "2027-01-25", "all_day": true, "blocks": false, "who": "team"},
+   {
+    "id": "k-oh",
+    "kind": "office_hours",
+    "title": "Office hours · Dana Whitlock",
+    "date": "2027-01-27",
+    "start": "14:00",
+    "end": "15:00",
+    "blocks": false,
+    "who": "class",
+    "detail": "Optional, so it does not block a time"
+   },
+   {
+    "id": "k-plan",
+    "kind": "team_meeting",
+    "title": "Sprint 2 planning",
+    "date": "2027-01-28",
+    "start": "17:00",
+    "end": "18:00",
+    "blocks": true,
+    "who": "team"
+   },
+   {"id": "k-tsr", "kind": "deadline", "title": "TSR 3 due", "date": "2027-01-29", "start": "23:59", "blocks": false, "who": "team"},
+   {
+    "id": "k-mid",
+    "kind": "busy_week",
+    "title": "Midterm week",
+    "date": "2027-02-01",
+    "until": "2027-02-05",
+    "all_day": true,
+    "blocks": false,
+    "who": "class"
+   }
+  ]
+ },
+ "availability": {
+  "u-maya": {
+   "user_id": "u-maya",
+   "zone": "America/Los_Angeles",
+   "updated_at": "2027-01-05T19:02:00Z",
+   "typical": [
+    {"day": "monday", "start": "10:00", "end": "12:00", "state": "available", "mode": "in_person"},
+    {"day": "monday", "start": "15:00", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "14:00", "end": "17:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "19:00", "end": "21:00", "state": "available", "mode": "virtual"},
+    {"day": "wednesday", "start": "10:00", "end": "12:00", "state": "available", "mode": "in_person"},
+    {"day": "wednesday", "start": "15:00", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "thursday", "start": "14:00", "end": "17:00", "state": "available", "mode": "in_person"},
+    {"day": "thursday", "start": "19:00", "end": "21:00", "state": "might_be", "mode": "virtual"},
+    {"day": "friday", "start": "10:00", "end": "13:00", "state": "available", "mode": "in_person"},
+    {"day": "sunday", "start": "16:00", "end": "20:00", "state": "available", "mode": "virtual"}
+   ],
+   "overrides": [
+    {
+     "week_of": "2027-02-01",
+     "note": "Midterms",
+     "ranges": [
+      {"day": "tuesday", "start": "16:00", "end": "17:00", "state": "available", "mode": "in_person"},
+      {"day": "thursday", "start": "19:00", "end": "21:00", "state": "available", "mode": "virtual"},
+      {"day": "sunday", "start": "16:00", "end": "20:00", "state": "available", "mode": "virtual"}
+     ]
+    }
+   ]
+  },
+  "u-jonah": {
+   "user_id": "u-jonah",
+   "zone": "America/Los_Angeles",
+   "updated_at": "2027-01-25T17:40:00Z",
+   "typical": [
+    {"day": "monday", "start": "13:00", "end": "17:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "15:00", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "19:00", "end": "22:00", "state": "available", "mode": "virtual"},
+    {"day": "wednesday", "start": "13:00", "end": "17:00", "state": "available", "mode": "in_person"},
+    {"day": "thursday", "start": "15:00", "end": "18:00", "state": "might_be", "mode": "in_person"},
+    {"day": "friday", "start": "09:00", "end": "12:00", "state": "available", "mode": "in_person"},
+    {"day": "saturday", "start": "10:00", "end": "14:00", "state": "available", "mode": "virtual"},
+    {"day": "sunday", "start": "17:00", "end": "21:00", "state": "available", "mode": "virtual"}
+   ],
+   "overrides": []
+  },
+  "u-priya": {
+   "user_id": "u-priya",
+   "zone": "America/Los_Angeles",
+   "updated_at": "2027-01-06T03:15:00Z",
+   "typical": [
+    {"day": "monday", "start": "09:00", "end": "11:00", "state": "available", "mode": "in_person"},
+    {"day": "monday", "start": "16:00", "end": "19:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "13:00", "end": "17:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "20:00", "end": "22:00", "state": "available", "mode": "virtual"},
+    {"day": "wednesday", "start": "16:00", "end": "19:00", "state": "available", "mode": "in_person"},
+    {"day": "thursday", "start": "13:00", "end": "16:00", "state": "available", "mode": "in_person"},
+    {"day": "friday", "start": "11:00", "end": "15:00", "state": "available", "mode": "in_person"},
+    {"day": "sunday", "start": "15:00", "end": "19:00", "state": "available", "mode": "virtual"}
+   ],
+   "overrides": [
+    {
+     "week_of": "2027-02-01",
+     "note": "Two midterms",
+     "ranges": [
+      {"day": "tuesday", "start": "16:00", "end": "17:00", "state": "available", "mode": "in_person"},
+      {"day": "friday", "start": "13:00", "end": "15:00", "state": "available", "mode": "in_person"},
+      {"day": "sunday", "start": "15:00", "end": "19:00", "state": "available", "mode": "virtual"}
+     ]
+    }
+   ]
+  },
+  "u-lucas": {
+   "user_id": "u-lucas",
+   "zone": "America/Los_Angeles",
+   "updated_at": "2027-01-12T22:31:00Z",
+   "typical": [
+    {"day": "monday", "start": "15:00", "end": "17:00", "state": "might_be", "mode": "in_person"},
+    {"day": "tuesday", "start": "15:30", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "19:00", "end": "21:00", "state": "available", "mode": "virtual"},
+    {"day": "wednesday", "start": "15:00", "end": "17:00", "state": "available", "mode": "in_person"},
+    {"day": "thursday", "start": "15:30", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "friday", "start": "10:00", "end": "12:00", "state": "available", "mode": "virtual"},
+    {"day": "sunday", "start": "18:00", "end": "21:00", "state": "available", "mode": "virtual"}
+   ],
+   "overrides": []
+  },
+  "u-sofia": {
+   "user_id": "u-sofia",
+   "zone": "America/Los_Angeles",
+   "updated_at": "2027-01-08T16:05:00Z",
+   "typical": [
+    {"day": "monday", "start": "16:00", "end": "18:00", "state": "available", "mode": "virtual"},
+    {"day": "tuesday", "start": "16:00", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "19:00", "end": "20:30", "state": "available", "mode": "virtual"},
+    {"day": "wednesday", "start": "09:00", "end": "12:00", "state": "available", "mode": "in_person"},
+    {"day": "thursday", "start": "16:00", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "friday", "start": "10:00", "end": "12:00", "state": "available", "mode": "in_person"},
+    {"day": "sunday", "start": "17:00", "end": "20:00", "state": "might_be", "mode": "virtual"}
+   ],
+   "overrides": []
+  }
+ },
+ "stale_updated_at": "2026-11-20T21:10:00Z",
+ "cases": {
+  "everyone": {
+   "about": "All five have shared a typical week. The default case: three suggested times and a full heatmap.",
+   "viewer": "u-priya",
+   "decision_rule": {"kind": "majority"},
+   "not_shared": [],
+   "stale": [],
+   "finder": {"repeat": "once", "length_minutes": 60, "mode": "either", "window": {"from": "2027-01-26", "to": "2027-02-01"}, "must_include": []},
+   "suggestions": [
+    {
+     "id": "s1",
+     "rank": 1,
+     "date": "2027-01-26",
+     "day": "tuesday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s2",
+     "rank": 2,
+     "date": "2027-01-29",
+     "day": "friday",
+     "start": "11:00",
+     "end": "12:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s3",
+     "rank": 3,
+     "date": "2027-01-31",
+     "day": "sunday",
+     "start": "18:00",
+     "end": "19:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
+     "cant": [],
+     "missing": [],
+     "reason": "Four of five are available online, and one more might be.",
+     "reason_by": "clef-2"
+    }
+   ]
+  },
+  "first_time": {
+   "about": "Priya has just joined the team and has no availability yet. She sees the step that asks for it, then the finder without her.",
+   "viewer": "u-priya",
+   "decision_rule": {"kind": "majority"},
+   "not_shared": ["u-priya"],
+   "stale": [],
+   "finder": {"repeat": "once", "length_minutes": 60, "mode": "either", "window": {"from": "2027-01-26", "to": "2027-02-01"}, "must_include": []},
+   "suggestions": [
+    {
+     "id": "s1",
+     "rank": 1,
+     "date": "2027-01-26",
+     "day": "tuesday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": ["u-priya"],
+     "reason": "All four who shared their availability can come, in person. It starts 30 minutes after your TA meeting.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s2",
+     "rank": 2,
+     "date": "2027-01-29",
+     "day": "friday",
+     "start": "10:00",
+     "end": "11:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": ["u-priya"],
+     "reason": "All four who shared their availability can come, online. In person, fewer of you could come.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s3",
+     "rank": 3,
+     "date": "2027-01-28",
+     "day": "thursday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-lucas", "u-sofia"],
+     "might_be": ["u-jonah"],
+     "cant": [],
+     "missing": ["u-priya"],
+     "reason": "Three of four are available in person, and one more might be.",
+     "reason_by": "clef-2"
+    }
+   ],
+   "asked": {"why": "joined_team", "skippable": true}
+  },
+  "two_missing": {
+   "about": "Lucas and Sofia have not shared theirs. Results stand for the other three, the two are named, and Nudge is offered.",
+   "viewer": "u-maya",
+   "decision_rule": {"kind": "majority"},
+   "not_shared": ["u-lucas", "u-sofia"],
+   "stale": [],
+   "finder": {"repeat": "once", "length_minutes": 60, "mode": "either", "window": {"from": "2027-01-26", "to": "2027-02-01"}, "must_include": []},
+   "suggestions": [
+    {
+     "id": "s1",
+     "rank": 1,
+     "date": "2027-01-26",
+     "day": "tuesday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya"],
+     "might_be": [],
+     "cant": [],
+     "missing": ["u-lucas", "u-sofia"],
+     "reason": "All three who shared their availability can come, in person. It starts 30 minutes after your TA meeting.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s2",
+     "rank": 2,
+     "date": "2027-01-27",
+     "day": "wednesday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya"],
+     "might_be": [],
+     "cant": [],
+     "missing": ["u-lucas", "u-sofia"],
+     "reason": "All three who shared their availability can come, in person.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s3",
+     "rank": 3,
+     "date": "2027-01-29",
+     "day": "friday",
+     "start": "11:00",
+     "end": "12:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya"],
+     "might_be": [],
+     "cant": [],
+     "missing": ["u-lucas", "u-sofia"],
+     "reason": "All three who shared their availability can come, in person.",
+     "reason_by": "clef-2"
+    }
+   ],
+   "nudge": {"can_nudge": ["u-lucas", "u-sofia"], "last_nudged_at": null}
+  },
+  "stale": {
+   "about": "Jonah last updated his before this class began (2027-01-04), so it is marked as from last term. It still counts.",
+   "viewer": "u-priya",
+   "decision_rule": {"kind": "majority"},
+   "not_shared": [],
+   "stale": ["u-jonah"],
+   "finder": {"repeat": "once", "length_minutes": 60, "mode": "either", "window": {"from": "2027-01-26", "to": "2027-02-01"}, "must_include": []},
+   "suggestions": [
+    {
+     "id": "s1",
+     "rank": 1,
+     "date": "2027-01-26",
+     "day": "tuesday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s2",
+     "rank": 2,
+     "date": "2027-01-29",
+     "day": "friday",
+     "start": "11:00",
+     "end": "12:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s3",
+     "rank": 3,
+     "date": "2027-01-31",
+     "day": "sunday",
+     "start": "18:00",
+     "end": "19:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
+     "cant": [],
+     "missing": [],
+     "reason": "Four of five are available online, and one more might be.",
+     "reason_by": "clef-2"
+    }
+   ],
+   "nudge": {"can_nudge": ["u-jonah"], "last_nudged_at": "2027-01-24T18:00:00Z"}
+  },
+  "in_person_90": {
+   "about": "The team wants 90 minutes in person. No time has all five: the best ones leave someone out or lean on 'might be'.",
+   "viewer": "u-maya",
+   "decision_rule": {"kind": "majority"},
+   "not_shared": [],
+   "stale": [],
+   "finder": {"repeat": "once", "length_minutes": 90, "mode": "in_person", "window": {"from": "2027-01-26", "to": "2027-02-01"}, "must_include": []},
+   "suggestions": [
+    {
+     "id": "s1",
+     "rank": 1,
+     "date": "2027-01-26",
+     "day": "tuesday",
+     "start": "15:30",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": [],
+     "cant": ["u-sofia"],
+     "missing": [],
+     "reason": "Four of five are available in person; one can't. It starts right after your TA meeting.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s2",
+     "rank": 2,
+     "date": "2027-01-27",
+     "day": "wednesday",
+     "start": "15:00",
+     "end": "16:30",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-lucas"],
+     "might_be": [],
+     "cant": ["u-priya", "u-sofia"],
+     "missing": [],
+     "reason": "Three of five are available in person; two can't.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s3",
+     "rank": 3,
+     "date": "2027-01-29",
+     "day": "friday",
+     "start": "10:00",
+     "end": "11:30",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-sofia"],
+     "might_be": [],
+     "cant": ["u-priya", "u-lucas"],
+     "missing": [],
+     "reason": "Three of five are available in person; two can't.",
+     "reason_by": "clef-2"
+    }
+   ]
+  },
+  "midterm_week": {
+   "about": "The window is midterm week. Maya and Priya each gave that week its own, shorter availability.",
+   "viewer": "u-priya",
+   "decision_rule": {"kind": "majority"},
+   "not_shared": [],
+   "stale": [],
+   "finder": {"repeat": "once", "length_minutes": 60, "mode": "either", "window": {"from": "2027-02-01", "to": "2027-02-07"}, "must_include": []},
+   "suggestions": [
+    {
+     "id": "s1",
+     "rank": 1,
+     "date": "2027-02-02",
+     "day": "tuesday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s2",
+     "rank": 2,
+     "date": "2027-02-07",
+     "day": "sunday",
+     "start": "18:00",
+     "end": "19:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
+     "cant": [],
+     "missing": [],
+     "reason": "Four of five are available online, and one more might be.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s3",
+     "rank": 3,
+     "date": "2027-02-05",
+     "day": "friday",
+     "start": "10:00",
+     "end": "11:00",
+     "mode": "virtual",
+     "available": ["u-jonah", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": ["u-maya", "u-priya"],
+     "missing": [],
+     "reason": "Three of five are available online; two can't. In person, fewer of you could come.",
+     "reason_by": "clef-2"
+    }
+   ],
+   "nudge_shown": {"kind": "busy_week", "text": "Midterms start Monday. Is your week different?"}
+  },
+  "weekly": {
+   "about": "Looking for a standing weekly time for the rest of the term. Only typical weeks count.",
+   "viewer": "u-maya",
+   "decision_rule": {"kind": "majority"},
+   "not_shared": [],
+   "stale": [],
+   "finder": {"repeat": "weekly", "length_minutes": 60, "mode": "either", "window": null, "must_include": []},
+   "suggestions": [
+    {
+     "id": "s1",
+     "rank": 1,
+     "date": null,
+     "day": "tuesday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s2",
+     "rank": 2,
+     "date": null,
+     "day": "friday",
+     "start": "11:00",
+     "end": "12:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s3",
+     "rank": 3,
+     "date": null,
+     "day": "monday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-sofia"],
+     "might_be": ["u-lucas"],
+     "cant": [],
+     "missing": [],
+     "reason": "Four of five are available online, and one more might be. In person, fewer of you could come.",
+     "reason_by": "clef-2"
+    }
+   ]
+  },
+  "ai_off": {
+   "about": "The same as 'everyone' with the ranking model off: the times are ranked by count alone and carry no reason line.",
+   "viewer": "u-priya",
+   "decision_rule": {"kind": "majority"},
+   "not_shared": [],
+   "stale": [],
+   "finder": {"repeat": "once", "length_minutes": 60, "mode": "either", "window": {"from": "2027-01-26", "to": "2027-02-01"}, "must_include": []},
+   "suggestions": [
+    {
+     "id": "s1",
+     "rank": 1,
+     "date": "2027-01-26",
+     "day": "tuesday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": null,
+     "reason_by": null
+    },
+    {
+     "id": "s2",
+     "rank": 2,
+     "date": "2027-01-29",
+     "day": "friday",
+     "start": "11:00",
+     "end": "12:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": null,
+     "reason_by": null
+    },
+    {
+     "id": "s3",
+     "rank": 3,
+     "date": "2027-01-31",
+     "day": "sunday",
+     "start": "18:00",
+     "end": "19:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
+     "cant": [],
+     "missing": [],
+     "reason": null,
+     "reason_by": null
+    }
+   ]
+  },
+  "proposal_majority": {
+   "about": "Jonah proposed the three suggested times. The rule is a simple majority (3 of 5). Two have answered; Priya has not.",
+   "viewer": "u-priya",
+   "decision_rule": {"kind": "majority"},
+   "not_shared": [],
+   "stale": [],
+   "finder": {"repeat": "once", "length_minutes": 60, "mode": "either", "window": {"from": "2027-01-26", "to": "2027-02-01"}, "must_include": []},
+   "suggestions": [
+    {
+     "id": "s1",
+     "rank": 1,
+     "date": "2027-01-26",
+     "day": "tuesday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s2",
+     "rank": 2,
+     "date": "2027-01-29",
+     "day": "friday",
+     "start": "11:00",
+     "end": "12:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s3",
+     "rank": 3,
+     "date": "2027-01-31",
+     "day": "sunday",
+     "start": "18:00",
+     "end": "19:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
+     "cant": [],
+     "missing": [],
+     "reason": "Four of five are available online, and one more might be.",
+     "reason_by": "clef-2"
+    }
+   ],
+   "proposals": [
+    {
+     "id": "p1",
+     "proposed_by": "u-jonah",
+     "created_at": "2027-01-26T17:05:00Z",
+     "title": "Sprint 2 check-in",
+     "place": {"room": "Baskin Engineering 312", "zoom_url": "https://ucsc.zoom.us/j/0000000000"},
+     "repeat": "once",
+     "note": "Bring your board up to date first.",
+     "status": "open",
+     "times": [
+      {
+       "id": "t-s1",
+       "date": "2027-01-26",
+       "day": "tuesday",
+       "start": "16:00",
+       "end": "17:00",
+       "mode": "in_person",
+       "works": ["u-jonah", "u-maya"],
+       "cant": []
+      },
+      {"id": "t-s2", "date": "2027-01-29", "day": "friday", "start": "11:00", "end": "12:00", "mode": "virtual", "works": ["u-jonah"], "cant": ["u-sofia"]},
+      {
+       "id": "t-s3",
+       "date": "2027-01-31",
+       "day": "sunday",
+       "start": "18:00",
+       "end": "19:00",
+       "mode": "virtual",
+       "works": ["u-jonah", "u-maya"],
+       "cant": ["u-lucas"]
+      }
+     ]
+    }
+   ]
+  },
+  "proposal_lead_decides": {
+   "about": "The rule is that the Product Owner or the Scrum Master decides. Answers are advice; Maya (Product Owner) sees Schedule on each time.",
+   "viewer": "u-maya",
+   "decision_rule": {"kind": "lead_decides"},
+   "not_shared": [],
+   "stale": [],
+   "finder": {"repeat": "once", "length_minutes": 60, "mode": "either", "window": {"from": "2027-01-26", "to": "2027-02-01"}, "must_include": []},
+   "suggestions": [
+    {
+     "id": "s1",
+     "rank": 1,
+     "date": "2027-01-26",
+     "day": "tuesday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s2",
+     "rank": 2,
+     "date": "2027-01-29",
+     "day": "friday",
+     "start": "11:00",
+     "end": "12:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s3",
+     "rank": 3,
+     "date": "2027-01-31",
+     "day": "sunday",
+     "start": "18:00",
+     "end": "19:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
+     "cant": [],
+     "missing": [],
+     "reason": "Four of five are available online, and one more might be.",
+     "reason_by": "clef-2"
+    }
+   ],
+   "proposals": [
+    {
+     "id": "p1",
+     "proposed_by": "u-jonah",
+     "created_at": "2027-01-26T17:05:00Z",
+     "title": "Sprint 2 check-in",
+     "place": {"room": "Baskin Engineering 312", "zoom_url": "https://ucsc.zoom.us/j/0000000000"},
+     "repeat": "once",
+     "note": "Bring your board up to date first.",
+     "status": "open",
+     "times": [
+      {
+       "id": "t-s1",
+       "date": "2027-01-26",
+       "day": "tuesday",
+       "start": "16:00",
+       "end": "17:00",
+       "mode": "in_person",
+       "works": ["u-jonah", "u-priya", "u-lucas"],
+       "cant": []
+      },
+      {
+       "id": "t-s2",
+       "date": "2027-01-29",
+       "day": "friday",
+       "start": "11:00",
+       "end": "12:00",
+       "mode": "virtual",
+       "works": ["u-jonah"],
+       "cant": ["u-sofia", "u-priya"]
+      },
+      {
+       "id": "t-s3",
+       "date": "2027-01-31",
+       "day": "sunday",
+       "start": "18:00",
+       "end": "19:00",
+       "mode": "virtual",
+       "works": ["u-jonah", "u-lucas"],
+       "cant": []
+      }
+     ]
+    }
+   ]
+  },
+  "proposal_count": {
+   "about": "The rule is 4 of 5. The first time has three yeses and needs one more.",
+   "viewer": "u-sofia",
+   "decision_rule": {"kind": "count", "count": 4},
+   "not_shared": [],
+   "stale": [],
+   "finder": {"repeat": "once", "length_minutes": 60, "mode": "either", "window": {"from": "2027-01-26", "to": "2027-02-01"}, "must_include": []},
+   "suggestions": [
+    {
+     "id": "s1",
+     "rank": 1,
+     "date": "2027-01-26",
+     "day": "tuesday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s2",
+     "rank": 2,
+     "date": "2027-01-29",
+     "day": "friday",
+     "start": "11:00",
+     "end": "12:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s3",
+     "rank": 3,
+     "date": "2027-01-31",
+     "day": "sunday",
+     "start": "18:00",
+     "end": "19:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
+     "cant": [],
+     "missing": [],
+     "reason": "Four of five are available online, and one more might be.",
+     "reason_by": "clef-2"
+    }
+   ],
+   "proposals": [
+    {
+     "id": "p1",
+     "proposed_by": "u-jonah",
+     "created_at": "2027-01-26T17:05:00Z",
+     "title": "Sprint 2 check-in",
+     "place": {"room": "Baskin Engineering 312", "zoom_url": "https://ucsc.zoom.us/j/0000000000"},
+     "repeat": "once",
+     "note": "Bring your board up to date first.",
+     "status": "open",
+     "times": [
+      {
+       "id": "t-s1",
+       "date": "2027-01-26",
+       "day": "tuesday",
+       "start": "16:00",
+       "end": "17:00",
+       "mode": "in_person",
+       "works": ["u-jonah", "u-maya", "u-priya"],
+       "cant": []
+      },
+      {"id": "t-s2", "date": "2027-01-29", "day": "friday", "start": "11:00", "end": "12:00", "mode": "virtual", "works": ["u-jonah"], "cant": ["u-priya"]},
+      {
+       "id": "t-s3",
+       "date": "2027-01-31",
+       "day": "sunday",
+       "start": "18:00",
+       "end": "19:00",
+       "mode": "virtual",
+       "works": ["u-jonah", "u-maya"],
+       "cant": ["u-lucas"]
+      }
+     ]
+    }
+   ]
+  },
+  "scheduled_weekly": {
+   "about": "A weekly proposal reached its majority and became a weekly team meeting. One week is cancelled.",
+   "viewer": "u-priya",
+   "decision_rule": {"kind": "majority"},
+   "not_shared": [],
+   "stale": [],
+   "finder": {"repeat": "weekly", "length_minutes": 60, "mode": "either", "window": null, "must_include": []},
+   "suggestions": [
+    {
+     "id": "s1",
+     "rank": 1,
+     "date": null,
+     "day": "tuesday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s2",
+     "rank": 2,
+     "date": null,
+     "day": "friday",
+     "start": "11:00",
+     "end": "12:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s3",
+     "rank": 3,
+     "date": null,
+     "day": "monday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-sofia"],
+     "might_be": ["u-lucas"],
+     "cant": [],
+     "missing": [],
+     "reason": "Four of five are available online, and one more might be. In person, fewer of you could come.",
+     "reason_by": "clef-2"
+    }
+   ],
+   "proposals": [
+    {
+     "id": "p1",
+     "proposed_by": "u-jonah",
+     "created_at": "2027-01-26T17:05:00Z",
+     "title": "Weekly sync",
+     "place": {"room": "Baskin Engineering 312", "zoom_url": "https://ucsc.zoom.us/j/0000000000"},
+     "repeat": "weekly",
+     "note": "Bring your board up to date first.",
+     "status": "scheduled",
+     "times": [
+      {
+       "id": "t-s1",
+       "date": null,
+       "day": "tuesday",
+       "start": "16:00",
+       "end": "17:00",
+       "mode": "in_person",
+       "works": ["u-jonah", "u-maya", "u-priya", "u-sofia"],
+       "cant": []
+      },
+      {"id": "t-s2", "date": null, "day": "friday", "start": "11:00", "end": "12:00", "mode": "virtual", "works": ["u-jonah"], "cant": []},
+      {"id": "t-s3", "date": null, "day": "monday", "start": "16:00", "end": "17:00", "mode": "virtual", "works": ["u-jonah"], "cant": []}
+     ],
+     "scheduled_time": "t-s1"
+    }
+   ],
+   "meeting": {
+    "id": "m-weekly",
+    "title": "Weekly sync",
+    "repeat": "weekly",
+    "day": "tuesday",
+    "start": "16:00",
+    "end": "17:00",
+    "mode": "in_person",
+    "room": "Baskin Engineering 312",
+    "from": "2027-02-02",
+    "through": "2027-03-12",
+    "cancelled_days": ["2027-02-16"],
+    "scheduled_by_rule": "majority"
+   }
+  },
+  "staff": {
+   "about": "The team's Meeting TA looks at the team. Staff get the combined heatmap with counts and no names, and nobody's own grid.",
+   "viewer": "u-dana",
+   "decision_rule": {"kind": "majority"},
+   "not_shared": [],
+   "stale": [],
+   "finder": {"repeat": "once", "length_minutes": 60, "mode": "either", "window": {"from": "2027-01-26", "to": "2027-02-01"}, "must_include": []},
+   "suggestions": [
+    {
+     "id": "s1",
+     "rank": 1,
+     "date": "2027-01-26",
+     "day": "tuesday",
+     "start": "16:00",
+     "end": "17:00",
+     "mode": "in_person",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s2",
+     "rank": 2,
+     "date": "2027-01-29",
+     "day": "friday",
+     "start": "11:00",
+     "end": "12:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
+     "cant": [],
+     "missing": [],
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
+     "reason_by": "clef-2"
+    },
+    {
+     "id": "s3",
+     "rank": 3,
+     "date": "2027-01-31",
+     "day": "sunday",
+     "start": "18:00",
+     "end": "19:00",
+     "mode": "virtual",
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
+     "cant": [],
+     "missing": [],
+     "reason": "Four of five are available online, and one more might be.",
+     "reason_by": "clef-2"
+    }
+   ],
+   "viewer_role": "meeting_ta"
+  }
+ }
+}
