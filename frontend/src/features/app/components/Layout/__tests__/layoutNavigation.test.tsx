@@ -366,15 +366,17 @@ describe("the sidebar's groups", () => {
 
   it('start from the page once the classes load, after a first load that failed', async () => {
     state.canCreateClasses = false;
-    vi.spyOn(console, 'error').mockImplementation(() => {}); // the failed load is logged
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {}); // the failed load is logged
     api.getClasses.mockRejectedValueOnce(new Error('offline'));
     api.getClasses.mockResolvedValue({ classes: [cls('B', 'Beta', 'ta')] });
     const group = (title: string) => screen.getByRole('button', { name: title });
-    render(<App initial="/app/ta-review" />);
-    await waitFor(() => expect(group('Classes')).toHaveAttribute('aria-expanded', 'true'));
+    render(<App initial="/app/assignments/asgB" />); // a page that stays while there is no class
+    await waitFor(() => expect(logged).toHaveBeenCalledWith('Failed to fetch classes:', expect.any(Error)));
+    await act(async () => {}); // the load has settled: a focus before that starts no other
+    expect(group('Classes')).toHaveAttribute('aria-expanded', 'true');
 
     fireEvent.focus(window); // back in the tab, the classes load again
-    await waitFor(() => expect(group('TA Duties')).toHaveAttribute('aria-expanded', 'true'));
+    await waitFor(() => expect(group('Coursework')).toHaveAttribute('aria-expanded', 'true'));
     expect(group('Classes')).toHaveAttribute('aria-expanded', 'false');
   });
 });
