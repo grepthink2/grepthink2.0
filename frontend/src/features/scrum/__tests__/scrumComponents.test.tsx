@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import BacklogRow from '../components/BacklogRow';
 import TagBadge from '../components/TagBadge';
 import StoryCard from '../components/StoryCard';
 import StoryOrderButtons from '../components/StoryOrderButtons';
+import ScrumBoard from '../components/ScrumBoard';
 import TaskCard from '../components/TaskCard';
 import BurnupChart from '../components/BurnupChart';
 import { seriesPoints } from '../utils/burnupGeometry';
@@ -14,6 +15,21 @@ import { buildMemberMap, personOf, UNKNOWN_PERSON } from '../scrumTypes';
 import { makeMembers, makeRef, makeStory, makeTask } from './fixtures';
 
 const members = buildMemberMap(makeMembers());
+const NOW = new Date('2026-10-20T12:00:00Z');
+
+describe('ScrumBoard', () => {
+  it('keeps the time since a move up to date', () => {
+    vi.useFakeTimers({ now: new Date('2026-10-20T12:00:20Z') });
+    try {
+      render(<ScrumBoard tasks={[makeTask({ moved_at: '2026-10-20T12:00:00Z' })]} members={members} storyKeys={{}} />);
+      expect(screen.getByTitle('Last move')).toHaveTextContent('20 seconds ago');
+      act(() => { vi.advanceTimersByTime(5 * 60_000); });
+      expect(screen.getByTitle('Last move')).toHaveTextContent('5 minutes ago');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe('PointsChip', () => {
   it('shows a task with no points as "– pts", named for screen readers', () => {
@@ -155,25 +171,25 @@ describe('StoryOrderButtons while the order saves', () => {
 
 describe('TaskCard', () => {
   it('shows its hours', () => {
-    render(<TaskCard task={makeTask({ estimate_hours: 4 })} members={members} />);
+    render(<TaskCard now={NOW} task={makeTask({ estimate_hours: 4 })} members={members} />);
     expect(screen.getByText('4h')).toBeInTheDocument();
   });
 
   it('shows the dashed "– pts" chip on a task without points, and the card names it', () => {
-    render(<TaskCard task={makeTask({ points: null })} members={members} onOpen={vi.fn()} />);
+    render(<TaskCard now={NOW} task={makeTask({ points: null })} members={members} onOpen={vi.fn()} />);
     expect(screen.getByRole('img', { name: 'No points yet' })).toHaveTextContent('pts');
     // The card is the control: the chip's name is part of what it announces.
     expect(screen.getByRole('button')).toHaveAccessibleName(/No points yet/);
   });
 
   it('shows the points, not the dashed chip, on a task that has them', () => {
-    const { container } = render(<TaskCard task={makeTask({ points: 3 })} members={members} />);
+    const { container } = render(<TaskCard now={NOW} task={makeTask({ points: 3 })} members={members} />);
     expect(container.querySelector('.gt-points')).toHaveTextContent('3');
     expect(screen.queryByRole('img', { name: 'No points yet' })).toBeNull();
   });
 
   it('on an hours board, shows a task without hours the dashed "– h" chip and no dashed points chip', () => {
-    render(<TaskCard task={makeTask({ points: null })} members={members} onOpen={vi.fn()} progressUnit="hours" />);
+    render(<TaskCard now={NOW} task={makeTask({ points: null })} members={members} onOpen={vi.fn()} progressUnit="hours" />);
     expect(screen.getByRole('img', { name: 'No hours estimate' })).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: 'No points yet' })).toBeNull();
     expect(screen.getByRole('button')).toHaveAccessibleName(/No hours estimate/);
@@ -181,7 +197,7 @@ describe('TaskCard', () => {
 
   it('on an hours board, shows the hours and points of a task that has them', () => {
     const { container } = render(
-      <TaskCard task={makeTask({ points: 3, estimate_hours: 4 })} members={members} progressUnit="hours" />,
+      <TaskCard now={NOW} task={makeTask({ points: 3, estimate_hours: 4 })} members={members} progressUnit="hours" />,
     );
     expect(screen.getByText('4h')).toBeInTheDocument();
     expect(container.querySelector('.gt-points')).toHaveTextContent('3');
@@ -189,7 +205,7 @@ describe('TaskCard', () => {
   });
 
   it('keeps the dashed points chip and no hours chip on a points board', () => {
-    render(<TaskCard task={makeTask({ points: null })} members={members} progressUnit="points" />);
+    render(<TaskCard now={NOW} task={makeTask({ points: null })} members={members} progressUnit="points" />);
     expect(screen.getByRole('img', { name: 'No points yet' })).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: 'No hours estimate' })).toBeNull();
   });
@@ -202,7 +218,7 @@ describe('TaskCard', () => {
         makeRef({ id: 'c', key: 'GT-13', status: 'done' }),
       ],
     });
-    render(<TaskCard task={task} members={members} onOpen={vi.fn()} />);
+    render(<TaskCard now={NOW} task={task} members={members} onOpen={vi.fn()} />);
     expect(screen.getByText('Blocked')).toHaveAttribute('title', 'GT-15 is blocked by GT-12');
     // The card is the control: the chip is part of what it announces.
     expect(screen.getByRole('button')).toHaveAccessibleName(/Blocked/);
@@ -211,9 +227,9 @@ describe('TaskCard', () => {
   it('shows no chip once every dependency is done, or once the task is under way', () => {
     const done = [makeRef({ id: 'b', key: 'GT-12', status: 'done' })];
     const unfinished = [makeRef({ id: 'b', key: 'GT-12', status: 'todo' })];
-    const { rerender } = render(<TaskCard task={makeTask({ depends_on: done })} members={members} />);
+    const { rerender } = render(<TaskCard now={NOW} task={makeTask({ depends_on: done })} members={members} />);
     expect(screen.queryByText('Blocked')).toBeNull();
-    rerender(<TaskCard task={makeTask({ status: 'in_progress', depends_on: unfinished })} members={members} />);
+    rerender(<TaskCard now={NOW} task={makeTask({ status: 'in_progress', depends_on: unfinished })} members={members} />);
     expect(screen.queryByText('Blocked')).toBeNull();
   });
 });

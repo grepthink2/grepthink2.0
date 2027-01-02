@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback } from 'react';
+import { useId, useRef, useState, useCallback } from 'react';
 import { User } from 'lucide-react';
 import type { TeamMember, ScrumMasterEntry } from './tsrsTypes';
 import './ScrumMasterTab.scss';
@@ -26,6 +26,7 @@ const ScrumMasterTab: React.FC<ScrumMasterTabProps> = ({
   onSubmit,
   submitDisabled = false,
 }) => {
+  const idBase = useId();
   const fieldRefs = useRef<Record<RequiredFieldKey, HTMLTextAreaElement | null>>(
     {} as Record<RequiredFieldKey, HTMLTextAreaElement | null>,
   );
@@ -92,6 +93,13 @@ const ScrumMasterTab: React.FC<ScrumMasterTabProps> = ({
           {members.map((member, idx, arr) => {
             const ticketsKey: RequiredFieldKey = `${member.id}-tickets`;
             const assessmentKey: RequiredFieldKey = `${member.id}-assessment`;
+            // A box is named by its question and then its person: the questions are the same for everyone.
+            const nameId = `${idBase}-${member.id}-name`;
+            const boxId = (field: keyof ScrumMasterEntry) => `${idBase}-${member.id}-${field}`;
+            const question = (field: keyof ScrumMasterEntry) => ({ id: `${boxId(field)}-label`, htmlFor: boxId(field) });
+            const named = (field: keyof ScrumMasterEntry) => ({
+              id: boxId(field), 'aria-labelledby': `${boxId(field)}-label ${nameId}`,
+            });
             return (
               <div
                 key={member.id}
@@ -102,10 +110,10 @@ const ScrumMasterTab: React.FC<ScrumMasterTabProps> = ({
                     <User size={20} />
                   </div>
                   <div>
-                    <div className="scrum-master-tab__member-name">
-                      {member.name}
+                    <div className="scrum-master-tab__member-name" id={nameId}>
+                      {member.name}{' '}
                       {member.isCurrentUser && (
-                        <span className="scrum-master-tab__you-label"> (You)</span>
+                        <span className="scrum-master-tab__you-label">(You)</span>
                       )}
                     </div>
                     <div className="scrum-master-tab__member-role">{member.role}</div>
@@ -114,10 +122,11 @@ const ScrumMasterTab: React.FC<ScrumMasterTabProps> = ({
 
                 <div className="scrum-master-tab__fields">
                   <div className="scrum-master-tab__field">
-                    <label className="scrum-master-tab__label">
+                    <label className="scrum-master-tab__label" {...question('tickets')}>
                       Stories and Tickets Worked On
                     </label>
                     <textarea
+                      {...named('tickets')}
                       ref={(el) => {
                         fieldRefs.current[ticketsKey] = el;
                       }}
@@ -130,13 +139,15 @@ const ScrumMasterTab: React.FC<ScrumMasterTabProps> = ({
                   </div>
 
                   <div className="scrum-master-tab__field">
-                    <label className="scrum-master-tab__label">
+                    <label className="scrum-master-tab__label" {...question('assessment')}>
                       Performance Assessment &amp; Evidence
                     </label>
-                    <p className="scrum-master-tab__field-hint">
+                    <p className="scrum-master-tab__field-hint" id={`${boxId('assessment')}-hint`}>
                       Include evidence such as pull request links, design documents, meeting notes, etc.
                     </p>
                     <textarea
+                      {...named('assessment')}
+                      aria-describedby={`${boxId('assessment')}-hint`}
                       ref={(el) => {
                         fieldRefs.current[assessmentKey] = el;
                       }}
@@ -149,8 +160,9 @@ const ScrumMasterTab: React.FC<ScrumMasterTabProps> = ({
                   </div>
 
                   <div className="scrum-master-tab__field">
-                    <label className="scrum-master-tab__label">Notes/Comments (Optional)</label>
+                    <label className="scrum-master-tab__label" {...question('notes')}>Notes/Comments (Optional)</label>
                     <textarea
+                      {...named('notes')}
                       className="scrum-master-tab__textarea"
                       placeholder="Additional notes, blockers, or observations..."
                       rows={3}

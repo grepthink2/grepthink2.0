@@ -47,6 +47,24 @@ function entriesByEvaluatee(
   return map;
 }
 
+/** 100% in even whole shares: what does not divide goes one each to the first members. */
+function evenShares(members: TeamMember[]): ContributionMap {
+  const each = Math.floor(100 / members.length);
+  const over = 100 - each * members.length;
+  return Object.fromEntries(members.map((m, i) => [m.id, each + (i < over ? 1 : 0)]));
+}
+
+/** The members with no saved answers who joined after the last of `entries` was sent. */
+function joinedSince(members: TeamMember[], entries: ApiAssignmentTsrEntry[]): TeamMember[] {
+  const answered = new Set(entries.map((e) => e.evaluatee_id));
+  const sent = entries.map((e) => Date.parse(e.submitted_at ?? '')).filter(Number.isFinite);
+  if (sent.length === 0) return [];
+  const lastSent = Math.max(...sent);
+  return members.filter((m) => !answered.has(m.id) && Date.parse(m.joinedAt ?? '') > lastSent);
+}
+
+const nameList = new Intl.ListFormat('en', { type: 'conjunction' });
+
 const PREVIEW_MEMBERS: TeamMember[] = [1, 2, 3, 4].map((n) => ({
   id: `preview-member-${n}`,
   name: `Team Member ${n}`,
@@ -96,6 +114,8 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
     requestKey !== null && tsrsResult?.key === requestKey ? tsrsResult.error : null;
 
   // ── Form initialisation ──────────────────────────────────
+  /** The saved shares left nothing for someone who joined since. */
+  const [sharesFull, setSharesFull] = useState(false);
   const [membersInitialized, setMembersInitialized] = useState(false);
   /** True when the form was pre-filled from an existing submission. */
   const [isEditMode, setIsEditMode] = useState(false);
@@ -117,6 +137,7 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
           firstName: m.first_name?.trim() || undefined,
           role: m.project_role,
           isCurrentUser: m.user_id === userId,
+          joinedAt: m.joined_at,
         }));
         setLoadedMembers(teamMembers);
         setMembersResult({ key: requestKey, error: null });
@@ -177,13 +198,12 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
     const byEvaluatee = entriesByEvaluatee(priorEntries);
     const hasPrior = Object.keys(byEvaluatee).length > 0;
 
+    setSharesFull(members.reduce((sum, m) => sum + (byEvaluatee[m.id]?.percent_contribution ?? 0), 0) >= 100);
+    // The saved shares already add up, so someone they do not cover starts at 0.
     setContributions(
-      Object.fromEntries(
-        members.map((m) => [
-          m.id,
-          byEvaluatee[m.id]?.percent_contribution ?? Math.floor(100 / members.length),
-        ]),
-      ),
+      members.some((m) => byEvaluatee[m.id])
+        ? Object.fromEntries(members.map((m) => [m.id, byEvaluatee[m.id]?.percent_contribution ?? 0]))
+        : evenShares(members),
     );
 
     setFeedback(
@@ -221,6 +241,8 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
   // Late = first submitted at or after the deadline (isSubmittedLate, the rule behind the
   // reviewer's late badge). Editing later does not change submitted_at.
   const submittedLate = priorEntries.some((e) => isSubmittedLate(e.submitted_at, assignment.dueAt));
+  // Until they have answers of their own: priorEntries is what the form opened with.
+  const newcomers = joinedSince(members, priorEntries).filter((m) => !tsrIdByMemberId[m.id]);
   // Outside the window the server refuses the submission (403): say so before anything is typed.
   const windowNotice = submissionWindowNotice(assignment, now, zone);
 
@@ -418,6 +440,14 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
         <div className="tsrs__edit-banner">
           You are editing your previous submission. Save to update your answers.
         </div>
+      )}
+
+      {newcomers.length > 0 && (
+        <Alert tone="info">
+          {nameList.format(newcomers.map((m) => m.firstName ?? m.name))} joined the team after you last saved.{' '}
+          {newcomers.length === 1 ? 'Their share starts' : 'Their shares start'} at 0%
+          {sharesFull ? ": lower someone else's to give them one." : '.'}
+        </Alert>
       )}
 
       {submittedLate && <p className="tsrs__late-note">Submitted after the deadline</p>}

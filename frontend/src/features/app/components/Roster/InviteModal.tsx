@@ -9,6 +9,7 @@ import { Button } from '@/components/Button/Button';
 import { Fold } from '@/components/Fold/Fold';
 import { Modal } from '@/components/Modal/Modal';
 import { Popover } from '@/components/Popover/Popover';
+import { fullLink } from '@/lib/links';
 import { useLeavingItem, useLeavingItems, type LeavingItem } from './useLeavingItems';
 import './InviteModal.scss';
 
@@ -51,6 +52,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 const TOKEN_SIGNUP = 'SIGNUP_LINK';
 const TOKEN_CODE = 'ACCESS_CODE';
+const LINK_REFUSED = 'Enter a full link, like https://docs.example.edu/syllabus';
 
 /** A draft stays in this browser's localStorage, per class, until it is sent or discarded. */
 const draftKey = (courseCode: string) => `invite_draft_${courseCode}`;
@@ -97,6 +99,12 @@ function bodyToHtml(text: string, url: string, code: string): string {
   return html;
 }
 
+/** A link's address as the plain text shows it; none for one the email drops (sanitize.py's SAFE_SCHEMES). */
+function shownAddress(link: HTMLElement): string {
+  const href = (link.getAttribute('href') ?? '').trim();
+  return /^(https?:\/\/|mailto:)/i.test(href) ? href.replace(/^mailto:/i, '') : '';
+}
+
 function domToPlainText(div: HTMLDivElement): string {
   let out = '';
   const walk = (node: Node) => {
@@ -122,7 +130,13 @@ function domToPlainText(div: HTMLDivElement): string {
           out += '• ';
         }
       }
+      const start = out.length;
       node.childNodes.forEach(walk);
+      if (tag === 'A') {
+        const text = out.slice(start).trim();
+        const address = shownAddress(node);
+        if (text && address && text !== address) out += ` (${address})`;
+      }
       if (['P', 'DIV', 'LI', 'H1', 'H2', 'H3'].includes(tag) && !out.endsWith('\n')) {
         out += '\n';
       }
@@ -245,13 +259,16 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
   const savedRangeRef = useRef<Range | null>(null);
   const editingLinkRef = useRef<HTMLAnchorElement | null>(null);
   const linkTextInputRef = useRef<HTMLInputElement>(null);
+  const linkUrlInputRef = useRef<HTMLInputElement>(null);
   const linkTitleId = useId();
+  const linkErrorId = useId();
   const [missingSignup, setMissingSignup] = useState(false);
   const [missingCode, setMissingCode] = useState(false);
   const [editorHeight, setEditorHeight] = useState(160);
   const [showLinkPanel, setShowLinkPanel] = useState(false);
   const [linkText, setLinkText] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+  const [linkRefused, setLinkRefused] = useState(false);
   const [isEditingLink, setIsEditingLink] = useState(false);
   const [activeFormats, setActiveFormats] = useState<Set<string>>(new Set());
   const dragRef = useRef<{ startY: number; startHeight: number } | null>(null);
@@ -337,6 +354,7 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
       setLinkText(range && !range.collapsed ? range.toString() : '');
       setLinkUrl('https://');
     }
+    setLinkRefused(false);
     setShowLinkPanel(true);
   };
 
@@ -445,8 +463,13 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
 
   const applyLink = () => {
     const text = linkText.trim();
-    const href = linkUrl.trim();
-    if (!text || !href) return;
+    if (!text) return;
+    const href = fullLink(linkUrl);
+    if (href === null) {
+      setLinkRefused(true);
+      linkUrlInputRef.current?.focus();
+      return;
+    }
 
     if (editingLinkRef.current) {
       editingLinkRef.current.href = href;
@@ -489,6 +512,7 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
       setIsEditingLink(true);
       setLinkText(anchor.textContent ?? '');
       setLinkUrl(anchor.getAttribute('href') ?? '');
+      setLinkRefused(false);
       setShowLinkPanel(true);
     }
   };
@@ -539,17 +563,26 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } }}
                 />
               </label>
-              <label className="invite-modal__link-field">
-                <span className="invite-modal__link-field-label">URL</span>
-                <input
-                  type="url"
-                  className="invite-modal__link-input"
-                  placeholder="https://..."
-                  value={linkUrl}
-                  onChange={(e) => setLinkUrl(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } }}
-                />
-              </label>
+              {/* One box, so that the error folds with no gap of its own. */}
+              <div>
+                <label className="invite-modal__link-field">
+                  <span className="invite-modal__link-field-label">URL</span>
+                  <input
+                    ref={linkUrlInputRef}
+                    type="url"
+                    aria-invalid={linkRefused || undefined}
+                    aria-describedby={linkRefused ? linkErrorId : undefined}
+                    className="invite-modal__link-input"
+                    placeholder="https://..."
+                    value={linkUrl}
+                    onChange={(e) => { setLinkUrl(e.target.value); setLinkRefused(false); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } }}
+                  />
+                </label>
+                <Fold open={linkRefused}>
+                  <p id={linkErrorId} role="alert" className="invite-modal__input-error">{LINK_REFUSED}</p>
+                </Fold>
+              </div>
             </div>
             <div className="invite-modal__link-actions">
               {isEditingLink && (

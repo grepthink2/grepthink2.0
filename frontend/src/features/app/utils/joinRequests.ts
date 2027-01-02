@@ -2,7 +2,7 @@
  * Project join requests and team invites: how the other party is shown, and API
  * rows -> UI rows. Shared by the student home dashboard and the requests modal.
  */
-import { formatDistanceToNow, parseISO } from 'date-fns';
+import { formatDistance, parseISO } from 'date-fns';
 import type { ApiIncomingJoinRequest, ApiProjectJoinRequest } from '@/lib/api';
 
 export function initialsFromEmail(email: string | undefined): string {
@@ -37,19 +37,21 @@ export function avatarBgFromEmail(email: string | undefined): string {
   return `hsl(${h} 42% 33%)`;
 }
 
-export function formatRequestedMeta(iso: string | undefined): string | null {
+/** How long ago a request was made. A component that stays open passes useNow's clock, so the text moves. */
+export function formatRequestedMeta(iso: string | undefined, now = new Date()): string | null {
   if (!iso) return null;
   try {
-    return `Requested ${formatDistanceToNow(parseISO(iso), { addSuffix: true })}`;
+    return `Requested ${formatDistance(parseISO(iso), now, { addSuffix: true })}`;
   } catch {
     return null;
   }
 }
 
-export function formatAwaitingMeta(iso: string | undefined): string | null {
+/** The same for the viewer's own request. */
+export function formatAwaitingMeta(iso: string | undefined, now = new Date()): string | null {
   if (!iso) return 'Awaiting Response';
   try {
-    return `Awaiting Response • ${formatDistanceToNow(parseISO(iso), { addSuffix: true })}`;
+    return `Awaiting Response • ${formatDistance(parseISO(iso), now, { addSuffix: true })}`;
   } catch {
     return 'Awaiting Response';
   }

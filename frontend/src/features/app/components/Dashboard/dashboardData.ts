@@ -78,7 +78,7 @@ function responsesPath(a: ApiAssignment): string | null {
     case 'tsr':
       return a.has_tsr_responses ? `/app/modules/tsr/${a.id}` : null;
     case 'feedback':
-      return (a.feedback_submitted ?? 0) > 0 ? `/app/modules/feedback/${a.id}` : null;
+      return a.has_feedback_responses ? `/app/modules/feedback/${a.id}` : null;
     case 'custom': // its page also says what there is to do before the first response
       return `/app/modules/custom/${a.id}`;
     case 'interest_form':

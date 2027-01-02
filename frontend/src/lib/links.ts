@@ -1,5 +1,6 @@
 /**
- * The check a meeting link goes through before it is sent: a TA slot's Zoom link today. The rule is
+ * The check a meeting link goes through before it is sent: a TA slot's Zoom link today, and a link in an
+ * invitation, which fullLink completes first. The rule is
  * the API's (backend/app/utils/links.py): a full http(s) address with a host, and no spaces or
  * control characters. lib/externalTasksUrl holds the same rule for a class's tasks link, which also
  * trims and caps the length; this one takes the link as it will be stored.
@@ -14,6 +15,26 @@ export function isHttpLink(url: string): boolean {
   if (typeof url !== 'string' || !url) return false;
   const parsed = parseExternalTasksUrl(url);
   return 'url' in parsed && parsed.url === url;
+}
+
+const EMAIL = /^[^\s@/:?#]+@[^\s@/:?#]+\.[^\s@/:?#]+$/;
+/** A site with a dot in it, then a port, a path or nothing: a lone word is no site, and "name:" is a scheme. */
+const BARE_SITE = /^[^\s/?#:@]+\.[^\s/?#:@]+(:\d+)?([/?#]|$)/;
+
+/**
+ * The address a typed link stands for, in full, or null when it stands for none: `docs.example.edu/a`
+ * gets its `https://`, and an email address its `mailto:`. A full http(s) or `mailto:` address stays
+ * as it is, and any other scheme is refused. An `https://` before either is dropped: a box that opens
+ * with one may have the whole address put after it.
+ */
+export function fullLink(typed: string): string | null {
+  const text = typed.trim();
+  const rest = text.replace(/^https?:\/\//i, '');
+  const link = EMAIL.test(rest) || /^(https?:\/\/|mailto:)/i.test(rest) ? rest : text;
+  if (EMAIL.test(link)) return `mailto:${link}`;
+  if (/^mailto:/i.test(link)) return EMAIL.test(link.slice('mailto:'.length).split('?')[0]) ? link : null;
+  const address = BARE_SITE.test(link) ? `https://${link}` : link;
+  return isHttpLink(address) ? address : null;
 }
 
 /**

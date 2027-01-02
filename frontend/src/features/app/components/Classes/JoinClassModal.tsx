@@ -148,7 +148,7 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
             </div>
           </GapFold>
 
-          <div className="join-class-modal__code-container">
+          <div className="join-class-modal__code-container" role="group" aria-label="Class code">
             {code.map((char, index) => (
               <input
                 key={index}
@@ -162,6 +162,7 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
                 onPaste={handlePaste}
                 disabled={isSubmitting}
                 autoComplete="off"
+                aria-label={`Character ${index + 1} of ${code.length}`}
               />
             ))}
           </div>

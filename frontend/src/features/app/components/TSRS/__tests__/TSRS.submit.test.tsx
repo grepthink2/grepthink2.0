@@ -257,6 +257,88 @@ describe('submitting a TSR', () => {
     expect(api.createProjectTsr.mock.calls).toEqual([created({ ...dee, share: 7 })]);
   });
 
+  describe('with a teammate who was not there at the last save', () => {
+    const [ben, me, cai, dee] = TEAM;
+    const SAVED_AT = '2026-10-15T20:00:00+00:00';
+    const joinedNote = () => screen.queryByText(/joined the team after you last saved/);
+    /** The team, where `late` joined at `joined` and the others before the save. */
+    const teamWith = (late: Person[], joined: string) => api.getProjectMembers.mockResolvedValue({
+      members: TEAM.map((p) => ({
+        user_id: p.id, email: email(p), first_name: p.first, project_role: 'member',
+        joined_at: late.includes(p) ? joined : '2026-09-28T17:00:00+00:00',
+      })),
+    });
+    const savedFor = (shares: [Person, number][]) => api.getMyAssignmentTsrs.mockResolvedValue({
+      tsrs: shares.map(([p, percent]) => ({ ...saved(p, percent), submitted_at: SAVED_AT })),
+    });
+    const shares = () => TEAM.map((p) => (share(p) as HTMLInputElement).value);
+
+    it('starts them at 0%, says that they joined, and can go on as it is', async () => {
+      teamWith([dee], '2026-10-16T09:00:00+00:00');
+      savedFor([[ben, 33], [me, 33], [cai, 34]]);
+      await renderForm();
+      expect(shares()).toEqual(['33', '33', '34', '0']);
+      expect(screen.queryByText(/over/)).not.toBeInTheDocument();
+      expect(joinedNote()).toHaveTextContent(
+        "Dee joined the team after you last saved. Their share starts at 0%: lower someone else's to give them one.",
+      );
+
+      press('Next');
+      for (const p of [ben, me, cai]) expect(wentWell(p)).toHaveValue(`${p.first} went well`);
+      write(wentWell(dee), 'Dee went well');
+      write(toImprove(dee), 'Dee to improve');
+      press('Submit');
+      expect(await screen.findByText('Submission Received')).toBeInTheDocument();
+      expect(api.createProjectTsr.mock.calls).toEqual([created({ ...dee, share: 0 })]);
+
+      press('Edit');
+      expect(joinedNote()).not.toBeInTheDocument();
+    });
+
+    it('asks to lower nobody while the saved shares leave room', async () => {
+      teamWith([dee], '2026-10-16T09:00:00+00:00');
+      savedFor([[ben, 33], [me, 33]]); // and 34 for someone who has left the team
+      await renderForm();
+      expect(joinedNote()).toHaveTextContent(/Their share starts at 0%\.$/);
+    });
+
+    it('names everyone who joined', async () => {
+      teamWith([cai, dee], '2026-10-16T09:00:00+00:00');
+      savedFor([[ben, 50], [me, 50]]);
+      await renderForm();
+      expect(shares()).toEqual(['50', '50', '0', '0']);
+      expect(joinedNote()).toHaveTextContent('Cai and Dee joined the team after you last saved.');
+    });
+
+    it('does not say so of someone whose own answers failed to save', async () => {
+      teamWith([], '');
+      savedFor([[ben, 30], [me, 40], [cai, 20]]);
+      await renderForm();
+      expect(shares()).toEqual(['30', '40', '20', '0']);
+      expect(screen.getByText('10% remaining to allocate')).toBeInTheDocument();
+      expect(joinedNote()).not.toBeInTheDocument();
+    });
+  });
+
+  it.each([
+    [1, ['100']],
+    [2, ['50', '50']],
+    [3, ['34', '33', '33']],
+    [4, ['25', '25', '25', '25']],
+    [6, ['17', '17', '17', '17', '16', '16']],
+    [7, ['15', '15', '14', '14', '14', '14', '14']],
+  ])('starts a new TSR for a team of %i at 100%%', async (size, expected) => {
+    api.getProjectMembers.mockResolvedValue({
+      members: Array.from({ length: size }, (_, i) => ({
+        user_id: `p${i}`, email: `p${i}@ucsc.edu`, first_name: `P${i}`, project_role: 'member',
+      })),
+    });
+    await renderForm();
+    const boxes = screen.getAllByRole('textbox', { name: /contribution percent$/ }) as HTMLInputElement[];
+    expect(boxes.map((box) => box.value)).toEqual(expected);
+    expect(screen.queryByText(/remaining to allocate/)).not.toBeInTheDocument();
+  });
+
   it("starts afresh on a new team, whatever was sent from the student's last one", async () => {
     api.getMyAssignmentTsrs.mockResolvedValue({
       tsrs: TEAM.map((p) => ({ ...saved(p, 25), project_id: 'p-last', positive_feedback: 'From the last team' })),

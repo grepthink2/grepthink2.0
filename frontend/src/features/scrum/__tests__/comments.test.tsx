@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CommentThread from '../components/CommentThread';
 import TaskEditorModal from '../components/TaskEditorModal';
@@ -44,6 +44,20 @@ describe('CommentThread', () => {
     renderThread();
     expect(await screen.findByText('Tony Wu')).toBeInTheDocument();
     expect(screen.getByText('it').tagName).toBe('STRONG');   // markdown rendered, not escaped
+  });
+
+  it('keeps the age of a comment up to date', async () => {
+    vi.useFakeTimers({ now: new Date('2026-10-20T12:02:00Z'), shouldAdvanceTime: true });
+    try {
+      vi.mocked(api.getScrumComments).mockResolvedValue({ comments: [comment({ created_at: '2026-10-20T12:00:00Z' })] });
+      renderThread();
+      expect(await screen.findByText('2 minutes ago')).toBeInTheDocument();
+      await act(async () => {}); // the clock starts in an effect
+      act(() => { vi.advanceTimersByTime(5 * 60_000); });
+      expect(screen.getByText('7 minutes ago')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('draws each author’s avatar hidden beside the printed name', async () => {

@@ -1,5 +1,5 @@
 /** The Join Class window: eight boxes that send the class code themselves once all are filled. */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router';
@@ -59,6 +59,12 @@ beforeEach(() => {
 });
 
 describe('JoinClassModal', () => {
+  it('names each box by its place in the class code', async () => {
+    await renderOpen();
+    expect(within(screen.getByRole('group', { name: 'Class code' })).getAllByRole('textbox')).toEqual(boxes());
+    boxes().forEach((box, i) => expect(box).toHaveAccessibleName(`Character ${i + 1} of 8`));
+  });
+
   it.each([
     'ABCD1234',
     ' abcd1234 ',
