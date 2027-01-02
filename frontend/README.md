@@ -21,7 +21,7 @@ npm run dev          # dev server on :5173; proxies /api to the backend on :5001
 npm run lint         # oxlint: any finding fails; the react-hooks and React Compiler rules are errors
 npm run lint:design  # no raw hex outside the token files, no copied kit classes, kit names match the design manifest, each kit folder has its guide and preview
 npm run build        # tsc -b && vite build (the type-check gate)
-npm run size         # after a build: fails when the first download is larger than first-download.json allows
+npm run size         # after a build: fails when the first download is over its budget in first-download.json
 npx vitest run       # unit and component tests
 npm run test:coverage  # the same with coverage; thresholds in vite.config.ts fail the run when missed
 npm run design:build # the Design System artifact's files from the kit, in .design-system/ (build output)

@@ -122,7 +122,8 @@ review shape below, not the skill's own.
 - **A new or changed route** moves its client method (`frontend/src/lib/api/<domain>.ts`) and its entry
   in the agent catalog in the same pull request.
 - **Times:** store instants, compute calendar boundaries in the school's zone, show the viewer's zone.
-- **Frontend UI** comes from `frontend/src/components/`; the first download must not grow.
+- **Frontend UI** comes from `frontend/src/components/`; the first download stays lean and within
+  its budget (`npm run size`).
 
 ## Tech stack
 

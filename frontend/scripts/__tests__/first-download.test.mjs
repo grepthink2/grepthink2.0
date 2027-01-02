@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,10 +29,9 @@ const PAGE = `<!doctype html><html><head>
 </head><body></body></html>`;
 
 let root;
-const limitFile = () => join(root, 'first-download.json');
 const setPage = (html) => writeFileSync(join(root, 'dist/index.html'), html);
-const setLimit = (gzipBytes, toleranceBytes = 100) =>
-  writeFileSync(limitFile(), JSON.stringify({ gzipBytes, toleranceBytes }));
+const setBudget = (budgetBytes) =>
+  writeFileSync(join(root, 'first-download.json'), JSON.stringify({ budgetBytes }));
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'first-download-'));
@@ -41,7 +40,7 @@ beforeEach(() => {
     writeFileSync(join(root, 'dist', name), content);
   }
   setPage(PAGE);
-  setLimit(TOTAL);
+  setBudget(TOTAL);
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -79,11 +78,10 @@ describe('the files index.html loads', () => {
 });
 
 describe('the check', () => {
-  it('passes up to the tolerance, and totals JS, CSS and the rest', () => {
-    setLimit(TOTAL - 100);
+  it('passes up to the budget, and totals JS, CSS and the rest', () => {
     const result = checkFirstDownload(root);
     expect(result).toMatchObject({ ok: true, total: TOTAL });
-    expect(result.verdict).toContain('within the limit');
+    expect(result.verdict).toContain(', 0 below the budget');
     const format = (bytes) => bytes.toLocaleString('en-US');
     const row = (name) => result.table.split('\n').find((line) => line.includes(`**${name}**`));
     expect(row('JS')).toContain(format(gzipped('assets/index.js', 'assets/react.js')));
@@ -92,45 +90,31 @@ describe('the check', () => {
     expect(row('Total')).toContain(format(TOTAL));
   });
 
-  it('fails above the tolerance and says by how much', () => {
-    setLimit(TOTAL - 107);
+  it('fails above the budget and says by how much', () => {
+    setBudget(TOTAL - 7);
     const { ok, verdict } = checkFirstDownload(root);
     expect(ok).toBe(false);
-    expect(verdict).toContain(', 7 over the limit');
+    expect(verdict).toContain(', 7 over the budget');
   });
 
-  it('passes well below the number and says what it can come down to', () => {
-    setLimit(TOTAL + 101);
+  it('says how much of the budget is left', () => {
+    setBudget(TOTAL + 101);
     const { ok, verdict } = checkFirstDownload(root);
     expect(ok).toBe(true);
-    expect(verdict).toContain(`can come down to ${TOTAL}`);
+    expect(verdict).toContain(', 101 below the budget');
   });
 
-  it('writes the total with --write and keeps the tolerance', () => {
-    setLimit(1, 55);
-    expect(checkFirstDownload(root, { write: true }).ok).toBe(true);
-    expect(JSON.parse(readFileSync(limitFile(), 'utf8'))).toEqual({ gzipBytes: TOTAL, toleranceBytes: 55 });
-    expect(checkFirstDownload(root).ok).toBe(true);
-  });
-
-  it('writes a first file with a tolerance of 1024', () => {
-    rmSync(limitFile());
-    checkFirstDownload(root, { write: true });
-    expect(JSON.parse(readFileSync(limitFile(), 'utf8'))).toEqual({ gzipBytes: TOTAL, toleranceBytes: 1024 });
-  });
-
-  it('fails without a build, and --write leaves the number alone', () => {
+  it('fails without a build', () => {
     rmSync(join(root, 'dist'), { recursive: true });
-    const { ok, verdict } = checkFirstDownload(root, { write: true });
+    const { ok, verdict } = checkFirstDownload(root);
     expect(ok).toBe(false);
     expect(verdict).toContain('npm run build');
-    expect(JSON.parse(readFileSync(limitFile(), 'utf8')).gzipBytes).toBe(TOTAL);
   });
 
   it('fails when it cannot measure or compare', () => {
-    writeFileSync(limitFile(), '{}');
+    setBudget(undefined);
     expect(checkFirstDownload(root).ok).toBe(false);
-    setLimit(TOTAL);
+    setBudget(TOTAL);
     setPage('<html></html>');
     expect(checkFirstDownload(root).ok).toBe(false);
     setPage('<script src="/assets/gone.js"></script>');
@@ -148,12 +132,12 @@ describe('the command', () => {
     });
   };
 
-  it('exits 0 within the limit and 1 above it', () => {
+  it('exits 0 within the budget and 1 above it', () => {
     expect(run().status).toBe(0);
-    setLimit(1);
+    setBudget(1);
     const { status, stderr } = run();
     expect(status).toBe(1);
-    expect(stderr).toContain('over the limit');
+    expect(stderr).toContain('over the budget');
   });
 
   it('adds the table and the verdict to the job summary', () => {
@@ -163,6 +147,5 @@ describe('the command', () => {
     const text = readFileSync(summary, 'utf8');
     expect(text).toMatch(/^before\n### First download\n\nThe first download is /);
     expect(text).toContain('| assets/index.js');
-    expect(existsSync(limitFile())).toBe(true);
   });
 });

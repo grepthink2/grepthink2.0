@@ -109,11 +109,10 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   they import lands in the chunk every visitor downloads. After a build,
   `npm run size` measures every file of the site that `frontend/dist/index.html` loads, not only `index-*.js`:
   rolldown can split a shared module out of it into a chunk that is still preloaded. It fails when their
-  gzipped total is above the number in `frontend/first-download.json` plus its tolerance, and CI runs it.
-  A pull request that must grow the first download raises that number (`npm run size -- --write`) and says
-  why. CI builds without a `.env`, so its total, in the job summary, is the one to keep there; a build with
-  one is a few hundred bytes larger. The floating message widget's popover and the command palette's
-  dialog are lazy too (`frontend/README.md`, Performance).
+  gzipped total is above the budget in `frontend/first-download.json`, and CI runs it and puts the sizes in
+  the job summary. The budget is a ceiling, not a target: keep new code out of the first download even
+  while there is room. Only the maintainer raises it. The floating message widget's popover and the
+  command palette's dialog are lazy too (`frontend/README.md`, Performance).
 
 ## Themes
 

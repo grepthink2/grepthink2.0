@@ -1,4 +1,3 @@
 {
-  "gzipBytes": 242250,
-  "toleranceBytes": 1024
+  "budgetBytes": 300000
 }

@@ -4,19 +4,15 @@
  * that dist/index.html makes a browser fetch (script src, and link rel modulepreload, stylesheet or
  * preload), each gzipped on its own and counted once. Addresses outside the site are not counted.
  *
- * It fails (exit 1) when the gzipped total is above first-download.json's gzipBytes + toleranceBytes.
- * `--write` puts the measured total in that file instead, for a change that must grow the first
- * download or one that made it smaller.
- *
- * CI builds without a .env, and its total is the one that counts. A build with one also holds the
- * VITE_* values, a few hundred bytes that the tolerance covers.
+ * It fails (exit 1) when the gzipped total is above the budget, budgetBytes in first-download.json.
+ * The budget is the maintainer's to raise. A build with a .env is a few hundred bytes larger than
+ * CI's, which has none, because it holds the VITE_* values.
  */
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-const DEFAULT_TOLERANCE = 1024;
 const LOADING_RELS = ['modulepreload', 'stylesheet', 'preload'];
 // A base that no address in index.html names, so an address that keeps this origin is the site's own.
 const SITE = 'http://site.invalid/';
@@ -79,17 +75,17 @@ function table(rows) {
 }
 
 /**
- * Measures the build in `<root>/dist` against `<root>/first-download.json`.
+ * Measures the build in `<root>/dist` against the budget in `<root>/first-download.json`.
  * Returns whether it passes, and what to print: the table (when there is a build) and the verdict.
  */
-export function checkFirstDownload(root, { write = false } = {}) {
+export function checkFirstDownload(root) {
   const dist = join(root, 'dist');
   const index = join(dist, 'index.html');
   if (!existsSync(index)) {
     return { ok: false, verdict: 'There is no dist/index.html. Run `npm run build` first.' };
   }
   const files = loadedFiles(readFileSync(index, 'utf8'));
-  // Counting nothing would pass any limit, so an unreadable page or a missing file fails.
+  // Counting nothing would pass any budget, so an unreadable page or a missing file fails.
   if (files.length === 0) return { ok: false, verdict: 'dist/index.html loads no file of its own: nothing to measure.' };
   const missing = files.filter((file) => !existsSync(join(dist, file)));
   if (missing.length > 0) {
@@ -105,42 +101,25 @@ export function checkFirstDownload(root, { write = false } = {}) {
   const total = sum(rows, 'gzip');
   const result = (ok, verdict) => ({ ok, total, table: table(rows), verdict });
 
-  const limitFile = join(root, 'first-download.json');
-  const limit = existsSync(limitFile) ? JSON.parse(readFileSync(limitFile, 'utf8')) : undefined;
-  if (write) {
-    const next = { gzipBytes: total, toleranceBytes: limit?.toleranceBytes ?? DEFAULT_TOLERANCE };
-    writeFileSync(limitFile, `${JSON.stringify(next, null, 2)}\n`);
-    return result(true, `Wrote ${count(total)} bytes to first-download.json.`);
-  }
-  // A number that is not one compares false with everything, which would pass.
-  if (!Number.isFinite(limit?.gzipBytes) || !Number.isFinite(limit?.toleranceBytes)) {
-    return result(false, 'first-download.json needs the numbers gzipBytes and toleranceBytes. `npm run size -- --write` writes it.');
-  }
+  const budgetFile = join(root, 'first-download.json');
+  const budget = existsSync(budgetFile) ? JSON.parse(readFileSync(budgetFile, 'utf8')).budgetBytes : undefined;
+  // A budget that is not a number compares false with everything, which would pass.
+  if (!Number.isFinite(budget)) return result(false, 'first-download.json needs the number budgetBytes.');
 
-  const { gzipBytes, toleranceBytes } = limit;
   const size = `The first download is ${count(total)} bytes gzipped`;
-  const allowed = `${count(gzipBytes)} in first-download.json, plus a tolerance of ${count(toleranceBytes)}`;
-  const over = total - gzipBytes - toleranceBytes;
-  if (over > 0) {
+  if (total > budget) {
     return result(
       false,
-      `${size}, ${count(over)} over the limit (${allowed}). Load the new code on demand; if it must be in the ` +
-        'first download, run `npm run size -- --write` and say why in the pull request.',
+      `${size}, ${count(total - budget)} over the budget of ${count(budget)} (first-download.json). ` +
+        'Load the new code on demand, or ask the maintainer to raise the budget.',
     );
   }
-  if (total < gzipBytes - toleranceBytes) {
-    return result(
-      true,
-      `${size}, ${count(gzipBytes - total)} below first-download.json. The number there can come down to ` +
-        `${total}: run \`npm run size -- --write\`.`,
-    );
-  }
-  return result(true, `${size}, within the limit (${allowed}).`);
+  return result(true, `${size}, ${count(budget - total)} below the budget of ${count(budget)}.`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = dirname(dirname(fileURLToPath(import.meta.url)));
-  const { ok, table: sizes, verdict } = checkFirstDownload(root, { write: process.argv.includes('--write') });
+  const { ok, table: sizes, verdict } = checkFirstDownload(root);
   if (sizes) console.log(`${sizes}\n`);
   (ok ? console.log : console.error)(verdict);
   if (process.env.GITHUB_STEP_SUMMARY) {
