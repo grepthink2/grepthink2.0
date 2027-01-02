@@ -13,6 +13,8 @@ export interface ProjectMember {
   githubUrl?: string;
   linkedInUrl?: string;
   imageUrl?: string;
+  /** False for someone without an account here: nobody would read it. Left out, they can be messaged. */
+  canMessage?: boolean;
 }
 
 export function toProjectMember(m: ApiProjectMember): ProjectMember & { id: string } {
@@ -24,5 +26,6 @@ export function toProjectMember(m: ApiProjectMember): ProjectMember & { id: stri
     githubUrl: m.github ? `https://github.com/${m.github}` : undefined,
     linkedInUrl: m.linkedin ? `https://linkedin.com/in/${m.linkedin}` : undefined,
     imageUrl: m.image_url ?? undefined,
+    canMessage: m.can_message,
   };
 }

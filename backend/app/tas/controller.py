@@ -41,6 +41,7 @@ from fastapi import HTTPException
 from app.core import authz
 from app.core.db import fan_out, get_client
 from app.core.errors import DatabaseConflictError
+from app.core.imported import is_imported
 from app.utils.profiles import PROFILE_SELECT, profile_display_name
 
 logger = logging.getLogger(__name__)
@@ -373,7 +374,8 @@ def list_project_tas(user_id: str, project_id: UUID) -> list[dict]:
     """The project's single assigned TA, as a 0-or-1 element list.
 
     Kept as a list for response-shape compatibility with the project-details UI.
-    Readable by the class instructor or any enrolled class member.
+    Readable by the class instructor or any enrolled class member. ``can_message`` is as on the
+    team's members (``projects.controller.get_project_members``).
     """
     try:
         client = get_client()
@@ -401,6 +403,8 @@ def list_project_tas(user_id: str, project_id: UUID) -> list[dict]:
                 "name": profile_display_name(prof),
                 "email": (prof or {}).get("email"),
                 "assigned_at": None,
+                "can_message": str(assigned_ta_id) != str(user_id)
+                and not is_imported(assigned_ta_id),
             }
         ]
     except HTTPException:

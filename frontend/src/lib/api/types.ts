@@ -313,6 +313,8 @@ export interface ApiProjectTA {
   name: string;
   email: string | null;
   assigned_at?: string;
+  /** As on `ApiProjectMember`. */
+  can_message?: boolean;
 }
 
 export interface ApiRosterStudent {
@@ -552,6 +554,8 @@ export interface ApiProjectMember {
   image_url?: string;
   /** The school email: only for the class instructor, the class's TAs and the member's own row. */
   edu_email?: string | null;
+  /** False for yourself, and for someone from the old GrepThink who has no account here. */
+  can_message?: boolean;
 }
 
 /**

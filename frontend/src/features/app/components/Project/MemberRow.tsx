@@ -18,7 +18,7 @@ interface MemberRowProps {
  * team with it, and the staff TSR graph shows it on its own as a contact card.
  */
 export function MemberRow({ member, currentUserId, as: Row = 'li' }: MemberRowProps) {
-  const { id, displayName, roleLabel, email, githubUrl, linkedInUrl, imageUrl } = member;
+  const { id, displayName, roleLabel, email, githubUrl, linkedInUrl, imageUrl, canMessage = true } = member;
   return (
     <Row className="member-row">
       <span className="member-row__avatar">
@@ -59,7 +59,7 @@ export function MemberRow({ member, currentUserId, as: Row = 'li' }: MemberRowPr
             <LinkedinIcon width={16} height={16} aria-hidden="true" />
           </a>
         )}
-        {id && id !== currentUserId && (
+        {id && id !== currentUserId && canMessage && (
           <MessageButton toUserId={id} toUserName={displayName} className="member-row__link">
             <MessageCircleMore size={16} aria-hidden="true" />
           </MessageButton>
