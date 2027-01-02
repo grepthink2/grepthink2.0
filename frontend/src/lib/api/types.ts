@@ -333,6 +333,8 @@ export interface ApiRosterStudent {
   ta_projects?: string[];
   /** roster_entries.id — present only for manually added rows; used to delete them. */
   roster_entry_id?: string | null;
+  /** The sections they are in, with their status in each; for the class's instructor and TAs only. */
+  sections?: { name: string; status: ApiRosterStudent['class_status'] }[];
 }
 
 export interface ApiRosterTimelineStudent {
@@ -352,11 +354,31 @@ export interface ApiSkippedRosterRow {
   name: string | null;
 }
 
+/** A section and its students, without the Dropped ones. `name` is null for a file, or a roster, that names no sections. */
+export interface ApiRosterSection {
+  name: string | null;
+  students: number;
+}
+
+/** What a roster upload did, or would do for a dry run. */
 export interface ApiRosterUploadResult {
   inserted_count: number;
   matched_count: number;
   removed_from_teams: number;
   skipped_rows: ApiSkippedRosterRow[];
+  /** What the file lists. */
+  sections: ApiRosterSection[];
+  /** What goes from the roster. */
+  replaced: ApiRosterSection[];
+  /** What stays on it. */
+  kept: ApiRosterSection[];
+  /** How many students the file has, and how many the rows that go have: each once, without the Dropped ones. */
+  student_count: number;
+  replaced_count: number;
+  /** How many students the roster loses. */
+  left_out: number;
+  /** The file's Dropped students who are on a team, once for each team. */
+  leaving_teams: { name: string; project_name: string }[];
 }
 
 export interface ApiBulkInviteResult {

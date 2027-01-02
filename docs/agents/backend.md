@@ -93,6 +93,10 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   from the board payload (`project.progress_unit`).
 - **`projects.num_members` is derived.** After any `project_members` write call
   `projects.controller.recount_num_members(client, project_ids)`; never read-modify-write it.
+- **A roster upload replaces sections, not the class.** `classes/roster_sections.py` is the one place that
+  works out what an upload inserts, deletes and keeps, for the upload and for its `dry_run`. Whatever
+  writes `roster_entries` keeps its rule that a student active in one section has no `dropped` row in
+  another: the reminders and the teams read `status = 'dropped'` alone.
 - **`scrum_master_terms` has one writer.** Only the trigger `project_members_scrum_master_terms`
   on `project_members` (function `trg_project_members_scrum_master_terms`) writes it: a term opens
   when someone becomes a team's scrum master and closes when they stop or leave the team. Python

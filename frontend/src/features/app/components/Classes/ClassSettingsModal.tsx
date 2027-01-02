@@ -20,6 +20,7 @@ import {
   buildExportFilename,
   rosterStudentToExportRow,
 } from '@features/app/utils/exportClassCsv';
+import { mapApiRosterStudent, rosterSections } from '@features/app/components/Roster/rosterTypes';
 import { downloadCsv } from '@/lib/csv';
 import { focusOnTouch, touchScreen } from '@/lib/touchScreen';
 import {
@@ -308,7 +309,7 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
     try {
       const { students } = await api.getClassRoster(classItem.id);
       const rows = students.map(rosterStudentToExportRow);
-      const csv = buildClassExportCsv(rows);
+      const csv = buildClassExportCsv(rows, rosterSections(students.map(mapApiRosterStudent)).length > 1);
       downloadCsv(buildExportFilename(classItem), csv);
     } catch (err) {
       console.error('Failed to export class data:', err);

@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import type { ApiRosterStudent } from '@/lib/api';
 import type { Class } from '@/lib/classContext';
 import { cssRules } from '@/test/cssRules';
 import { onTouchScreen } from '@/test/touch';
@@ -27,6 +28,7 @@ type PickerProps = {
 const pickers = vi.hoisted(() => ({}) as Record<string, PickerProps>);
 vi.mock('@/lib/classContext', () => ({ useClass: () => ctx }));
 vi.mock('@/lib/api', () => ({ api: { getClassRoster: vi.fn() } }));
+vi.mock('@/lib/csv', async (original) => ({ ...(await original<typeof import('@/lib/csv')>()), downloadCsv: vi.fn() }));
 // The real picker is a calendar popover; a button that shows its day and picks another is enough here.
 vi.mock('@/components/DatePickerField/DatePickerField', () => ({
   DatePickerField: (props: PickerProps) => {
@@ -39,6 +41,8 @@ vi.mock('@/components/DatePickerField/DatePickerField', () => ({
   },
 }));
 
+import { api } from '@/lib/api';
+import { downloadCsv } from '@/lib/csv';
 import ClassSettingsModal from '../ClassSettingsModal';
 
 const JOB_BOARD = 'https://job191.yeterly.ai/';
@@ -725,6 +729,38 @@ describe('ClassSettingsModal — sprints', () => {
     rerender(<ClassSettingsModal isOpen onClose={() => {}} classItem={course(FIVE_BIWEEKLY)} />);
     expect(howMany()).toHaveValue(5);
     expect(every()).toHaveDisplayValue('two weeks');
+  });
+});
+
+describe('ClassSettingsModal — Export class data', () => {
+  const student = (first_name: string, ...sections: string[]): ApiRosterStudent => ({
+    id: first_name,
+    name: first_name,
+    first_name,
+    email: `${first_name}@example.edu`,
+    class_status: 'enrolled',
+    grepthink_status: 'registered',
+    projects: [],
+    sections: sections.map((name) => ({ name, status: 'enrolled' })),
+  });
+  const exportOf = async (...students: ApiRosterStudent[]) => {
+    vi.mocked(api.getClassRoster).mockResolvedValue({ students, uploaded_at: null });
+    renderSettings(job);
+    await userEvent.click(screen.getByRole('button', { name: 'Export class data' }));
+    await waitFor(() => expect(downloadCsv).toHaveBeenCalledOnce());
+    return vi.mocked(downloadCsv).mock.calls[0][1];
+  };
+
+  it('says who is in which section, for a class with two', async () => {
+    expect(await exportOf(student('Ana', '01'), student('Wu', '01', '02'))).toBe(
+      'First Name,Last Name,Roster Email,Email,Project,Section\r\nAna,,,,,01\r\nWu,,,,,"01, 02"',
+    );
+  });
+
+  it('has no Section column for a class with one', async () => {
+    expect(await exportOf(student('Ana', '01'), student('Hana'))).toBe(
+      'First Name,Last Name,Roster Email,Email,Project\r\nAna,,,,\r\nHana,,,,',
+    );
   });
 });
 

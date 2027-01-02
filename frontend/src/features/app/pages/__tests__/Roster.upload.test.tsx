@@ -1,5 +1,5 @@
 /** Uploading a roster: what the page says about the students added and the rows left out. */
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,13 +17,14 @@ vi.mock('@/lib/api', () => ({
 vi.mock('@features/app/components/Roster/PieCharts', () => ({ default: () => null }));
 
 import { api, type ApiSkippedRosterRow } from '@/lib/api';
+import { uploadAnswer } from '@/test/rosterUpload';
 import Roster from '../Roster';
 
-const answer = (inserted_count: number, skipped_rows: ApiSkippedRosterRow[]) => ({
-  inserted_count,
-  matched_count: 0,
-  removed_from_teams: 0,
+/** A file with two sections. */
+const answer = (students: number, skipped_rows: ApiSkippedRosterRow[]) => uploadAnswer({
+  inserted_count: students + 1, // one of them Dropped, whom the page does not count
   skipped_rows,
+  sections: [{ name: '01', students: students - 1 }, { name: '02', students: 1 }],
 });
 
 async function upload(user: ReturnType<typeof userEvent.setup>, container: HTMLElement) {
@@ -31,7 +32,9 @@ async function upload(user: ReturnType<typeof userEvent.setup>, container: HTMLE
     container.querySelector<HTMLInputElement>('input[type="file"]')!,
     new File(['x'], 'roster.csv', { type: 'text/csv' }),
   );
-  await user.click(screen.getByRole('button', { name: 'Upload' }));
+  const question = within(await screen.findByRole('dialog', { name: 'Upload roster.csv?' }));
+  await waitFor(() => expect(question.getByRole('button', { name: 'Upload' })).toBeEnabled());
+  await user.click(question.getByRole('button', { name: 'Upload' }));
 }
 
 describe('Roster — uploading a CSV', () => {
@@ -73,7 +76,7 @@ describe('Roster — uploading a CSV', () => {
   });
 
   it('says nothing of skipped rows when there are none, or in another class', async () => {
-    vi.mocked(api.uploadClassRoster).mockResolvedValueOnce(answer(2, [{ row: 3, name: 'Nora Mail' }]));
+    vi.mocked(api.uploadClassRoster).mockResolvedValue(answer(2, [{ row: 3, name: 'Nora Mail' }]));
     const user = userEvent.setup();
     const { container, rerender } = render(<Roster />, { wrapper: MemoryRouter });
     await upload(user, container);
@@ -86,7 +89,7 @@ describe('Roster — uploading a CSV', () => {
     rerender(<Roster />);
     expect(screen.getByText(/skipped/)).toBeInTheDocument();
 
-    vi.mocked(api.uploadClassRoster).mockResolvedValueOnce(answer(3, []));
+    vi.mocked(api.uploadClassRoster).mockResolvedValue(answer(3, []));
     await upload(user, container);
     await waitFor(() => expect(screen.getByText('Roster uploaded: 3 students.')).toBeInTheDocument());
     expect(screen.queryByText(/skipped/)).not.toBeInTheDocument();

@@ -8,6 +8,8 @@ export interface ClassExportRow {
   roster_email: string;
   email: string;
   project: string;
+  /** The sections they are in: "01, 02". */
+  section: string;
 }
 
 const CSV_HEADERS = ['First Name', 'Last Name', 'Roster Email', 'Email', 'Project'] as const;
@@ -23,14 +25,16 @@ export function rosterStudentToExportRow(student: ApiRosterStudent): ClassExport
     roster_email: student.roster_email?.trim() ?? '',
     email: student.grepthink_email?.trim() ?? '',
     project,
+    section: (student.sections ?? []).map((section) => section.name).join(', '),
   };
 }
 
-export function buildClassExportCsv(rows: ClassExportRow[]): string {
+/** `withSections` adds a Section column. It is the last, so that a sheet made for the other columns still reads them. */
+export function buildClassExportCsv(rows: ClassExportRow[], withSections = false): string {
   const lines = [
-    CSV_HEADERS.join(','),
+    [...CSV_HEADERS, ...(withSections ? ['Section'] : [])].join(','),
     ...rows.map((row) =>
-      [row.first_name, row.last_name, row.roster_email, row.email, row.project]
+      [row.first_name, row.last_name, row.roster_email, row.email, row.project, ...(withSections ? [row.section] : [])]
         .map(csvCell)
         .join(','),
     ),

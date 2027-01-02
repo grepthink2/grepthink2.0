@@ -1,0 +1,84 @@
+@use '@styles/index.scss' as *;
+
+.roster-upload {
+  // A file's name can be one long word.
+  .gt-modal__title {
+    overflow-wrap: anywhere;
+  }
+
+  &__content {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-md;
+    font-size: var(--gt-text-body);
+    line-height: 1.5;
+    color: var(--gt-text-secondary);
+  }
+
+  &__line {
+    margin: 0;
+  }
+
+  &__sections {
+    display: grid;
+    grid-template-columns: max-content max-content 1fr max-content;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--gt-border);
+    border-radius: $border-radius-sm;
+  }
+
+  // The columns are the list's, so that they line up whatever a section is called.
+  &__section {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    column-gap: $spacing-md;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 12px;
+
+    & + & {
+      border-top: 1px solid var(--gt-border);
+    }
+  }
+
+  &__name {
+    font-weight: 600;
+    color: var(--gt-text-primary);
+  }
+
+  &__names {
+    font-weight: 500;
+    color: var(--gt-text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  &__leaving {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__error {
+    margin-top: 12px;
+  }
+}
+
+// A phone has room for two lines: the section and its students, then what becomes of it and its checkbox.
+@media (max-width: 767px) {
+  .roster-upload {
+    &__sections {
+      grid-template-columns: 1fr max-content;
+    }
+
+    &__section {
+      row-gap: 2px;
+    }
+
+    &__students {
+      justify-self: end;
+    }
+  }
+}

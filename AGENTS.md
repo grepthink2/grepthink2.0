@@ -287,6 +287,8 @@ Use these words in code, copy, comments and the agent catalog:
 - **Late window**: the class-wide `accept_until` after a deadline, opened by the instructor or a TA
   with `class_enrollments.can_extend_deadlines` (`PUT /api/assignments/{id}/late-window`). Never
   "extension": that word is kept for a per-student grant, which does not exist.
+- **Section**: UCSC's split of one class (`01`, `02`), read from the roster file's `Section` column into
+  `roster_entries.section`. Only the roster has them: teams, TAs, assignments and deadlines don't.
 - **Catalog roles** (`frontend/public/.well-known/grepthink-actions.json`, each action's `role`; join
   alternatives with `|`): `public` (no sign-in), `any` (any signed-in user), `student`, `ta` (a class
   TA), `meeting-ta` (the team's meeting TA), `instructor` (the class instructor), `project-member`,

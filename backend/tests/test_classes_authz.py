@@ -202,6 +202,9 @@ INSTRUCTOR_ONLY = {
     ),
     "get_class_roster_timeline": lambda caller, cid: classes.get_class_roster_timeline(cid, caller),
     "upload_class_roster": lambda caller, cid: classes.upload_class_roster(cid, CSV, caller),
+    "upload_class_roster_dry_run": lambda caller, cid: classes.upload_class_roster(
+        cid, CSV, caller, dry_run=True
+    ),
     "add_manual_roster_student": lambda caller, cid: classes.add_manual_roster_student(
         cid, "Ann", "Lee", "ann@ucsc.edu", caller
     ),
@@ -241,9 +244,11 @@ def test_instructor_only_routes_answer_404_for_a_missing_class_and_403_otherwise
     assert emails == []
 
 
-def test_roster_upload_checks_ownership_before_parsing_the_csv(db):
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_roster_upload_checks_ownership_before_parsing_the_csv(db, dry_run):
+    # A dry run too: it names students and their teams.
     with pytest.raises(HTTPException) as exc:
-        classes.upload_class_roster(CLASS, "not,a,roster\n", OTHER_INSTR)
+        classes.upload_class_roster(CLASS, "not,a,roster\n", OTHER_INSTR, dry_run=dry_run)
     assert (exc.value.status_code, exc.value.detail) == (403, NOT_CLASS_INSTRUCTOR)
 
 

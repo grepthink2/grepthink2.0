@@ -79,8 +79,9 @@ $gt-not-reg-text:     var(--gt-text-tertiary);
     box-shadow: var(--gt-shadow-hairline);
   }
 
+  // A card narrower than its table keeps the last column, and its buttons, within reach.
   &__table-wrapper {
-    overflow-x: hidden;
+    overflow-x: auto;
   }
 
   // ── Pager: range, rows per page, pages ──────────────────────
@@ -176,7 +177,8 @@ $gt-not-reg-text:     var(--gt-text-tertiary);
     th:nth-child(3), td:nth-child(3),
     th:nth-child(4), td:nth-child(4),
     th:nth-child(5), td:nth-child(5),
-    th:nth-child(6), td:nth-child(6) {
+    th:nth-child(6), td:nth-child(6),
+    th:nth-child(7), td:nth-child(7) {
       width: 1%;
       white-space: nowrap;
       padding-left: 6px;
@@ -186,6 +188,22 @@ $gt-not-reg-text:     var(--gt-text-tertiary);
     // The TA list has no Course Status column, so its last column is the fifth.
     th:last-child, td:last-child {
       padding-right: $spacing-md;
+    }
+
+    // One column more than the card fits on a laptop, so a long name takes a second line, and so does a team's.
+    &--sections {
+      td.roster-list__td-name {
+        min-width: 132px;
+        white-space: normal;
+      }
+
+      .roster-list__projects-wrap {
+        min-width: 132px;
+      }
+
+      .roster-list__project-tag {
+        white-space: normal;
+      }
     }
 
     // Student view — full-width table, evenly distributed columns
@@ -231,6 +249,16 @@ $gt-not-reg-text:     var(--gt-text-tertiary);
         width: 16%;
         padding-right: $spacing-md;
       }
+    }
+
+    // The same view with a Section column, the third. GrepThink Status has the longest heading.
+    &--no-actions#{&}--sections {
+      th:nth-child(1), td:nth-child(1) { width: 22%; }
+      th:nth-child(2), td:nth-child(2) { width: 26%; }
+      th:nth-child(3), td:nth-child(3) { width: 10%; }
+      th:nth-child(4), td:nth-child(4) { width: 14%; }
+      th:nth-child(5), td:nth-child(5) { width: 16%; }
+      th:nth-child(6), td:nth-child(6) { width: 12%; }
     }
   }
 
@@ -327,6 +355,7 @@ $gt-not-reg-text:     var(--gt-text-tertiary);
     box-shadow: var(--gt-shadow-hairline);
   }
 
+  &__no-section,
   &__no-projects {
     color: var(--gt-text-tertiary);
   }
@@ -461,6 +490,11 @@ $gt-not-reg-text:     var(--gt-text-tertiary);
       .roster-list__email-link {
         font-size: 0.8rem;
       }
+    }
+
+    &-section {
+      font-size: 0.8rem;
+      color: var(--gt-text-secondary);
     }
 
     &-badges {

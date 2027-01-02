@@ -26,6 +26,8 @@ export interface UiStudent {
   projects: string[];
   /** The teams a TA is the meeting TA of; empty for everyone else. */
   taProjects: string[];
+  /** The sections they are in, with their status in each. Empty for someone in none, and for a viewer who isn't staff. */
+  sections: { name: string; status: ClassStatus }[];
   /** roster_entries.id — present only for manually added rows; used to delete them. */
   rosterEntryId?: string | null;
 }
@@ -50,6 +52,7 @@ export function mapApiRosterStudent(student: ApiRosterStudent): UiStudent {
     isTa: student.enrollment_role === 'ta',
     projects: student.projects,
     taProjects: student.ta_projects ?? [],
+    sections: student.sections ?? [],
     rosterEntryId: student.roster_entry_id,
   };
 }
@@ -65,6 +68,40 @@ export function countableStudents(students: UiStudent[]): UiStudent[] {
 /** The class's TAs. The roster lists them apart from the students: they have no course status. */
 export function rosterTas(students: UiStudent[]): UiStudent[] {
   return students.filter((s) => s.isTa);
+}
+
+/** The sections the class's students are in, by name. */
+export function rosterSections(students: UiStudent[]): string[] {
+  const names = countableStudents(students).flatMap((s) => s.sections.map((section) => section.name));
+  return [...new Set(names)].sort();
+}
+
+/** What the section filter holds besides a section's name. */
+export const ALL_SECTIONS = 'all';
+export const NO_SECTION = 'none';
+
+/** The section filter's choices: none in a class without two sections, and No Section when a student is in none. */
+export function sectionFilters(students: UiStudent[]): { value: string; label: string }[] {
+  const sections = rosterSections(students);
+  if (sections.length < 2) return [];
+  return [
+    { value: ALL_SECTIONS, label: 'All Sections' },
+    ...sections.map((name) => ({ value: name, label: `Section ${name}` })),
+    ...(countableStudents(students).some((s) => s.sections.length === 0) ? [{ value: NO_SECTION, label: 'No Section' }] : []),
+  ];
+}
+
+/**
+ * The students of one section, each with the status they have there: someone enrolled in one section may be waiting for
+ * another. So this comes before the status filter.
+ */
+export function applySection(students: UiStudent[], section: string): UiStudent[] {
+  if (section === ALL_SECTIONS) return students;
+  if (section === NO_SECTION) return students.filter((s) => s.sections.length === 0);
+  return students.flatMap((s) => {
+    const here = s.sections.find(({ name }) => name === section);
+    return here ? [{ ...s, classStatus: here.status }] : [];
+  });
 }
 
 /** Rows whose name or email contains `search`, ignoring case; every row when it is blank. */

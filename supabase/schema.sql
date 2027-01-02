@@ -2402,11 +2402,16 @@ CREATE TABLE IF NOT EXISTS "public"."roster_entries" (
     "uploaded_at" timestamp with time zone DEFAULT "now"(),
     "first_name" "text",
     "last_name" "text",
-    "is_manual" boolean DEFAULT false NOT NULL
+    "is_manual" boolean DEFAULT false NOT NULL,
+    "section" "text",
+    CONSTRAINT "roster_entries_section_valid" CHECK ((("section" IS NULL) OR ("section" ~ '^[0-9A-Z]([0-9A-Z .-]{0,18}[0-9A-Z])?$'::"text")))
 );
 
 
 ALTER TABLE "public"."roster_entries" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."roster_entries"."section" IS 'The class section the roster file lists this student in (01, 01A). NULL: the file named none, or the student was added by hand.';
 
 
 CREATE TABLE IF NOT EXISTS "public"."scrum_comments" (

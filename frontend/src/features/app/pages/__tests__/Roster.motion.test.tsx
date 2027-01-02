@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterStudent } from '@/lib/api';
 import { deferred } from '@/test/deferred';
 import { stubMotion } from '@/test/motion';
+import { uploadAnswer } from '@/test/rosterUpload';
 
 const selected = vi.hoisted(() => ({ id: 'c1' }));
 vi.mock('@/lib/classContext', () => ({
@@ -60,6 +61,13 @@ const click = async (el: HTMLElement) => {
   await settle();
 };
 const answer = (button: string) => click(within(screen.getByRole('alertdialog')).getByRole('button', { name: button }));
+
+/** Chooses a file, and uploads it once it has been read. */
+async function upload(container: HTMLElement) {
+  fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'r.csv')] } });
+  await settle();
+  await click(within(screen.getByRole('dialog', { name: 'Upload r.csv?' })).getByRole('button', { name: 'Upload' }));
+}
 
 async function openRoster() {
   const view = render(<Roster />, { wrapper: MemoryRouter });
@@ -263,13 +271,12 @@ describe('Roster — the cards on a phone, and lists that change under the rows'
 
   it('swaps the rows at once, with nothing gliding, when a file replaces most of them', async () => {
     roster = people(24);
-    vi.mocked(api.uploadClassRoster).mockImplementation(async () => {
-      roster = [person(24), person(25)];
-      return { inserted_count: 2, matched_count: 0, removed_from_teams: 0, skipped_rows: [] };
+    vi.mocked(api.uploadClassRoster).mockImplementation(async (_class, _file, options) => {
+      if (!options?.dryRun) roster = [person(24), person(25)];
+      return uploadAnswer({ sections: [{ name: null, students: 2 }] });
     });
     const { container } = await openAtRest();
-    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'r.csv')] } });
-    await answer('Upload');
+    await upload(container);
     expect(rows()).toHaveLength(2);
     expect(played()).toEqual([]);
   });
@@ -378,12 +385,11 @@ describe("Roster — the row's menu", () => {
 
 describe('Roster — the messages above the list', () => {
   it('keep their words while they fold away', async () => {
-    vi.mocked(api.uploadClassRoster).mockResolvedValue({
-      inserted_count: 3, matched_count: 0, removed_from_teams: 0, skipped_rows: [{ row: 5, name: null }],
-    });
+    vi.mocked(api.uploadClassRoster).mockResolvedValue(
+      uploadAnswer({ sections: [{ name: null, students: 3 }], skipped_rows: [{ row: 5, name: null }] }),
+    );
     const { container } = await openAtRest();
-    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'r.csv')] } });
-    await answer('Upload');
+    await upload(container);
     await motion.finish();
     for (const words of ['Roster uploaded: 3 students.', '1 row was skipped: no email']) {
       const message = screen.getByText(words);

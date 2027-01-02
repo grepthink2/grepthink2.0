@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { ListFilter, Mail, Upload, Loader2, Clock } from 'lucide-react';
+import { Layers, ListFilter, Mail, Upload, Loader2, Clock } from 'lucide-react';
 import { Dropdown } from '@/components/Dropdown/Dropdown';
 import { SearchField } from '@/components/SearchField/SearchField';
 import type { FilterOption, RosterTab } from './rosterTypes';
@@ -14,12 +14,16 @@ const SEARCH_WORDS: Record<RosterTab, { label: string; placeholder: string }> = 
 };
 
 interface ControlBarProps {
-  /** The open tab: the search names it, and the status filter and Invite All show for the students only. */
+  /** The open tab: the search names it, and the filters and Invite All show for the students only. */
   tab: RosterTab;
   search: string;
   onSearchChange: (v: string) => void;
   filter: FilterOption;
   onFilterChange: (v: FilterOption) => void;
+  /** The section filter's choices. It shows once there are any. */
+  sections: { value: string; label: string }[];
+  section: string;
+  onSectionChange: (v: string) => void;
   /** Instructor-only — omit for student view */
   notRegisteredCount?: number;
   onInviteAll?: () => void;
@@ -34,6 +38,9 @@ const ControlBar: React.FC<ControlBarProps> = ({
   onSearchChange,
   filter,
   onFilterChange,
+  sections,
+  section,
+  onSectionChange,
   notRegisteredCount,
   onInviteAll,
   inviteAllLoading = false,
@@ -71,6 +78,16 @@ const ControlBar: React.FC<ControlBarProps> = ({
           value={filter}
           onChange={onFilterChange}
           options={FILTER_OPTIONS}
+        />
+      )}
+
+      {tab === 'students' && sections.length > 0 && (
+        <Dropdown
+          label="Section filter"
+          icon={<Layers size={15} />}
+          value={section}
+          onChange={onSectionChange}
+          options={sections}
         />
       )}
 
