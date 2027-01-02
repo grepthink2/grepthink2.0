@@ -466,5 +466,100 @@
 
 @media (max-width: 768px) {
   .frd__meta { gap: $spacing-xs $spacing-md; }
-  .frd__col-student { min-width: 130px; }
+
+  // The score grid becomes blocks, one under another: "Set all", a student each, the team's average.
+  // Every score carries its own label (data-label), since the headings over the columns are gone.
+  .frd__grid-scroll { overflow-x: visible; }
+  .frd__grid-fade { display: none; }
+
+  .frd__grid {
+    &,
+    thead,
+    tbody,
+    tfoot { display: block; }
+
+    thead tr:not(.frd__setall) { display: none; }
+
+    tr {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--gt-space-sm);
+      padding: $spacing-md 0;
+      border-bottom: 1px solid var(--gt-border);
+    }
+
+    th,
+    td {
+      min-width: 0;
+      padding: 0;
+      border-bottom: none;
+      white-space: normal;
+
+      // A column this person does not set, or has no note in.
+      &:empty { display: none; }
+    }
+
+    th:first-child,
+    td:first-child {
+      position: static;
+      grid-column: 1 / -1;
+      text-align: left;
+    }
+
+    [data-label]::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: var(--gt-space-xs);
+      font-size: var(--gt-text-caption);
+      font-weight: $font-weight-medium;
+      color: var(--gt-text-tertiary);
+    }
+
+    .frd__col-note { grid-column: 1 / -1; }
+
+    .frd__setall,
+    .frd__avg {
+      padding: $spacing-sm;
+      border-bottom: none;
+      border-radius: $border-radius-sm;
+      background: var(--gt-canvas);
+    }
+
+    // Wide enough for a score and its apply button, so a narrow phone gets two to a row.
+    .frd__setall { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+
+    .frd__setall [data-label]::before {
+      // Over the score, not over the score and its button.
+      margin-right: 44px;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    .frd__student-name { min-width: 0; overflow-wrap: anywhere; }
+  }
+
+  .frd__setall-control { display: flex; }
+
+  .frd__setall-apply {
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+  }
+
+  .frd__score-input,
+  .frd__note-input {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  // Three meeting scores, then the two overall ones.
+  .frd__grid tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+  // With a column to undo there is more than one line holds.
+  .frd__savebar { flex-wrap: wrap; }
 }
