@@ -2,7 +2,8 @@
 
 The palette ranks in the browser, so this module only decides *what* the caller may see
 (the rules the pages already enforce) and *where* each item opens. Two ``fan_out`` waves,
-at most eight PostgREST calls. Spec: docs/superpowers/specs/2026-10-13-global-search-design.md.
+at most eight PostgREST calls, and one more for each 1,000 projects or assignments past the first.
+Spec: docs/superpowers/specs/2026-10-13-global-search-design.md.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from urllib.parse import quote
 
 from fastapi import HTTPException
 
-from app.core.db import fan_out, get_client
+from app.core.db import fan_out, get_client, paged
 from app.messages import controller as messages
 
 logger = logging.getLogger(__name__)
@@ -104,19 +105,24 @@ def _items_for(uid: str) -> list[dict]:
     )
     class_ids = list(classes)
 
+    def of_my_classes(table: str, columns: str) -> list[dict]:
+        """Every row of ``table`` in the caller's classes, however many there are."""
+        if not class_ids:
+            return []
+        return paged(
+            lambda count: (
+                client.table(table)
+                .select(columns, count=count)
+                .in_("class_id", class_ids)
+                .order("id")
+            )
+        )
+
     # Wave 2: needs the class ids and story ids from wave 1. An empty input skips its read.
     second = fan_out(
         {
-            "projects": lambda: (
-                rows(client.table("projects").select(_PROJECT).in_("class_id", class_ids))
-                if class_ids
-                else []
-            ),
-            "assignments": lambda: (
-                rows(client.table("assignments").select(_ASSIGNMENT).in_("class_id", class_ids))
-                if class_ids
-                else []
-            ),
+            "projects": lambda: of_my_classes("projects", _PROJECT),
+            "assignments": lambda: of_my_classes("assignments", _ASSIGNMENT),
             "task_stories": lambda: (
                 rows(client.table("user_stories").select(_STORY).in_("id", missing_story_ids))
                 if missing_story_ids

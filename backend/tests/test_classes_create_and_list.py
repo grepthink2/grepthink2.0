@@ -431,6 +431,30 @@ def test_one_account_teaches_one_class_and_assists_in_another(list_db, with_isti
     assert list_db.executes <= 3, list_db.trace()
 
 
+def test_a_current_class_is_counted_beside_forty_finished_ones(list_db):
+    """PostgREST answers 1,000 rows at most. A professor's finished classes hold thousands of
+    enrollments, and the current one's must still all be counted."""
+    finished = [f"finished-{n:02}" for n in range(40)]
+    list_db.rows("classes")[:] = [
+        *(_class(cid, INSTR, "CSE 115A", f"OLD{cid}", status="complete") for cid in finished),
+        _class("current", INSTR, "CSE 115A", "NOW00001"),
+    ]
+    sizes = {**dict.fromkeys(finished, 120), "current": 150}
+    list_db.rows("class_enrollments")[:] = [
+        {
+            "id": f"{cid}-{n:03}",
+            "class_id": cid,
+            "user_id": f"student-{n}",
+            "enrollment_role": "student",
+        }
+        for cid, size in sizes.items()
+        for n in range(size)
+    ]
+    list_db.max_rows = 1000
+    out = classes.get_classes_for_user(INSTR)
+    assert {c["id"]: c["enrolled_count"] for c in out} == sizes
+
+
 def test_a_class_both_created_and_enrolled_in_is_listed_once_as_taught(list_db):
     list_db.rows("class_enrollments").append(
         {"id": "e6", "class_id": C3, "user_id": INSTR, "enrollment_role": "student"}

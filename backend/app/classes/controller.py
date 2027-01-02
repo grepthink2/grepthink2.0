@@ -545,17 +545,21 @@ def _enrollment_counts_by_class(client, class_ids: list) -> dict[str, int]:
 
     TAs (``enrollment_role == 'ta'``) are overseers, not part of the student
     population, so they're excluded from the count surfaced as ``enrolled_count``.
+
+    Paged: a professor's finished classes alone can hold more enrollments than one answer does.
     """
     if not class_ids:
         return {}
-    enrollments = (
-        client.table("class_enrollments")
-        .select("class_id, enrollment_role")
-        .in_("class_id", class_ids)
-        .execute()
+    enrollments = paged(
+        lambda count: (
+            client.table("class_enrollments")
+            .select("id, class_id, enrollment_role", count=count)
+            .in_("class_id", class_ids)
+            .order("id")
+        )
     )
     counts: dict[str, int] = {}
-    for row in enrollments.data or []:
+    for row in enrollments:
         if (row.get("enrollment_role") or "student") == "ta":
             continue
         cid = row["class_id"]

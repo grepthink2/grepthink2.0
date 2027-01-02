@@ -670,6 +670,24 @@ def test_class_without_term_shows_its_description(monkeypatch):
     assert fake.executes <= 8
 
 
+@pytest.mark.parametrize("table", ["projects", "assignments"])
+def test_every_row_of_the_callers_classes_is_indexed_past_the_row_limit(monkeypatch, table):
+    """PostgREST answers 1,000 rows at most, and a professor's classes together can hold more."""
+    fake = world()
+    monkeypatch.setattr("app.core.db.service_client", fake)
+    added = [f"more-{n:04}" for n in range(1050)]
+    fake.rows(table).extend(
+        {"id": row_id, "name": row_id, "Title": row_id, "class_id": ALPHA, "status": "publish"}
+        for row_id in added
+    )
+    fake.max_rows = 1000
+
+    items = controller.build_index(INSTR)["items"]
+
+    kind = table.removesuffix("s")
+    assert set(added) <= {i["id"] for i in items if i["type"] == kind}
+
+
 def test_a_caller_in_no_class_keeps_only_their_conversations_after_one_wave(monkeypatch, waves):
     items, fake = index_for(monkeypatch, NOBODY)
 
