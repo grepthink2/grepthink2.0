@@ -75,7 +75,7 @@
     min-width: 0;
     border: none;
     font-family: inherit;
-    font-size: $font-size-sm;
+    font-size: max($font-size-sm, var(--gt-field-text-min));
     background: transparent;
     color: var(--gt-text-primary);
 

@@ -149,7 +149,7 @@
     background-color: var(--gt-surface);
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
-    font-size: 0.875rem;
+    font-size: max(0.875rem, var(--gt-field-text-min));
     font-family: $primary-font;
     color: var(--gt-text-primary);
 

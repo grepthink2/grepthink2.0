@@ -92,6 +92,8 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Press:** slight translateY(0.5px) on a button and on a card that is one; no shrink effects.
 - **Motion:** has a section of its own, below.
 - **Focus:** always-visible 2px accent-blue ring (`--gt-focus-ring`), tight variant for fields.
+- **Fields on phones:** their text is 16px below 768px, whatever its size on a desktop, so that iOS does not zoom in
+  on focus. A field of your own writes `max(<size>, var(--gt-field-text-min))`.
 - **Selected text:** accent blue, `--gt-on-selection` on `--gt-selection`: dark text on a light blue in
   light, white on a deep blue in dark. One pair on every ground, set globally; a component never sets its own.
 - **Layout:** fixed sidebar 256px (64px collapsed; off-canvas drawer < 768px), its pages in

@@ -41,6 +41,7 @@ const accountRole = () => supabase.auth.signUp.mock.calls.map(([account]) => acc
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   supabase.auth.signUp.mockResolvedValue({
     data: { user: { id: 'u7' }, session: { access_token: 'token' } },
     error: null,
@@ -60,6 +61,8 @@ describe('SignUpOrchestrator', () => {
       userType: 'student',
     });
     expect(screen.getByLabelText('School email')).toHaveValue('ann@ucsc.edu');
+    // The button just pressed is at the foot of a form taller than a small phone.
+    expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
   });
 
   it('/instructorsignup creates an instructor, who is not asked for a roster email', async () => {

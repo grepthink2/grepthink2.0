@@ -12,6 +12,7 @@ import { useClass } from '@/lib/classContext';
 import { api } from '@/lib/api';
 import type { ApiAssignment, ApiProject, ApiRosterStudent } from '@/lib/api';
 import { useClassTurnInStats } from '@features/app/hooks/useClassTurnInStats';
+import { ClassDetails } from '@features/app/components/Layout/ClassDetails';
 import ProjectHealth from '@features/app/components/Stats/ProjectHealth';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { Fold } from '@/components/Fold/Fold';
@@ -147,6 +148,11 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className="dashboard">
+      {/* Phones only: the header has them on a wider screen. */}
+      <div className="dashboard__class">
+        <ClassDetails description={selectedClass.description} accessCode={selectedClass.course_code} />
+      </div>
+
       <Fold open={failed.length > 0}>
         <EmptyState
           variant="error"

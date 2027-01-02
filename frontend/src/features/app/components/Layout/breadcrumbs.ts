@@ -163,3 +163,14 @@ export function buildBreadcrumbs(
 
   return null;
 }
+
+/**
+ * The page a phone's back button leads to: the nearest crumb with a page of its own. Not the class
+ * crumb: that is the Dashboard, a row of the menu, and the Dashboard's own header has it too.
+ */
+export function parentCrumb(crumbs: BreadcrumbSegment[] | null): { label: string; path: string } | null {
+  for (const { label, path } of (crumbs ?? []).slice(1, -1).reverse()) {
+    if (path) return { label, path };
+  }
+  return null;
+}

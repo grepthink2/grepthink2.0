@@ -25,6 +25,8 @@ const SignUpOrchestrator: React.FC = () => {
   const handleAccountCreated = (email: string) => {
     setSignupEmail(email);
     setStep('details');
+    // The form's button is at its foot: on a small phone the next step would come in with its heading out of sight.
+    window.scrollTo(0, 0);
   };
 
   return (

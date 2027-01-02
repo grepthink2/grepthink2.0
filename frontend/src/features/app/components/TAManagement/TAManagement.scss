@@ -109,7 +109,7 @@
 
   select {
     font-family: $primary-font;
-    font-size: 0.8125rem;
+    font-size: max(0.8125rem, var(--gt-field-text-min));
     padding: 4px 6px;
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
