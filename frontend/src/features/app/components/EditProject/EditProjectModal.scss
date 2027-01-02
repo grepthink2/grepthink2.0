@@ -40,7 +40,7 @@
     padding: 0.625rem $spacing-md;
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
-    font-size: $font-size-base;
+    font-size: max($font-size-base, var(--gt-field-text-min));
     font-family: inherit;
     color: var(--gt-text-primary);
     background: var(--gt-surface);
@@ -73,7 +73,7 @@
     padding: 0.625rem $spacing-md;
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
-    font-size: $font-size-base;
+    font-size: max($font-size-base, var(--gt-field-text-min));
     font-family: inherit;
     color: var(--gt-text-primary);
     background: var(--gt-surface);
@@ -150,7 +150,7 @@
     padding: 0.5rem $spacing-md;
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
-    font-size: 0.875rem;
+    font-size: max(0.875rem, var(--gt-field-text-min));
     font-family: inherit;
     color: var(--gt-text-primary);
     background: var(--gt-surface);

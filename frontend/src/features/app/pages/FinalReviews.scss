@@ -128,7 +128,7 @@
   color: var(--gt-text-primary);
   font-family: $primary-font;
   // 13px rounded down to the 12px caption step.
-  font-size: var(--gt-text-caption);
+  font-size: max(var(--gt-text-caption), var(--gt-field-text-min));
 
   // The global focus-visible rule (index.css) already forces a visible
   // outline; this just swaps in the tighter ring for a plain bordered input.
@@ -360,7 +360,7 @@
 .fr-row__ta-select {
   font-family: $primary-font;
   // 13px rounded down to the 12px caption step.
-  font-size: var(--gt-text-caption);
+  font-size: max(var(--gt-text-caption), var(--gt-field-text-min));
   padding: 6px 8px;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;

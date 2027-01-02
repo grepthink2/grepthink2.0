@@ -145,6 +145,13 @@ button {
   color: var(--gt-text-tertiary);
 }
 
+/* A field that no stylesheet sizes, on phones: iOS zooms in on one under 16px (styles/tokens/typography.css). */
+@media (max-width: 767px) {
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
+    font-size: var(--gt-field-text-min);
+  }
+}
+
 /* Safari draws a native select as its own grey button and ignores the field's background and border. Here it
    takes the field's styles, with an arrow in the text colour. Only WebKit supports `hanging-punctuation`, so
    Chrome and Firefox keep their native arrow. Selects that draw their own arrow are left out. `!important`:

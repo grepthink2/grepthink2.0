@@ -88,6 +88,12 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   has only a line under it; `src/styles/_mixins.scss`): the kit's accent border and tight ring. A border colour
   with no `box-shadow` leaves the global ring outside it, two marks at once, and
   `scripts/__tests__/fieldFocus.test.mjs` fails. In a scrolling box, leave the ring 2px of room at the edges.
+- **A field's text is 16px or more on phones.** iOS zooms the page in when a smaller one takes focus, and leaves it
+  zoomed. Use the kit's fields. A field that a feature still draws itself, a `contentEditable` too, writes its size as
+  `font-size: max(14px, var(--gt-field-text-min))`: the token (`styles/tokens/typography.css`) is 0px from 768px up and
+  16px below. `scripts/__tests__/fieldTextSize.test.mjs` fails on a field sized any other way, `inherit` included.
+  Larger text also widens a field that keeps the browser's own width: give it `min-width: 0` or `width: 100%`.
+  Never `maximum-scale=1` on the viewport, which takes pinch zoom away.
 - **Links from emails open from a fresh sign-in.** `ProtectedRoute` sends a signed-out reader through
   `/login` and back, its query string and hash included (a password login only: a Google sign-in
   lands on Home, since `lib/returnTo.ts` remembers only the consent page). `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and

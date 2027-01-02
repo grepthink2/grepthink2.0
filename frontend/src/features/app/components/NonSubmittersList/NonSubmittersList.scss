@@ -86,7 +86,7 @@
     outline: none;
     background: transparent;
     font-family: $primary-font;
-    font-size: $font-size-sm;
+    font-size: max($font-size-sm, var(--gt-field-text-min));
     width: 100%;
     color: var(--gt-text-primary);
 

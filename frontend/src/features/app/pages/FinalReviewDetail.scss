@@ -265,7 +265,7 @@
   color: var(--gt-text-primary);
   font-family: $primary-font;
   // 13.5px rounds up to the 14px body step (nearest of caption/body).
-  font-size: var(--gt-text-body);
+  font-size: max(var(--gt-text-body), var(--gt-field-text-min));
   text-align: center;
   @include gt-transition(border-color, background-color);
 
@@ -294,7 +294,7 @@
   color: var(--gt-text-primary);
   font-family: $primary-font;
   // 13px rounded down to the 12px caption step (nearest of caption/body).
-  font-size: var(--gt-text-caption);
+  font-size: max(var(--gt-text-caption), var(--gt-field-text-min));
   @include gt-transition(border-color, background-color);
 
   &:focus-visible {
@@ -369,7 +369,7 @@
   color: var(--gt-text-primary);
   font-family: $primary-font;
   // 13.5px rounds up to the 14px body step (nearest of caption/body).
-  font-size: var(--gt-text-body);
+  font-size: max(var(--gt-text-body), var(--gt-field-text-min));
   line-height: 1.45;
   resize: vertical;
   @include gt-transition(border-color, background-color);
