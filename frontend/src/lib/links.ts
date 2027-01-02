@@ -24,10 +24,13 @@ const BARE_SITE = /^[^\s/?#:@]+\.[^\s/?#:@]+(:\d+)?([/?#]|$)/;
 /**
  * The address a typed link stands for, in full, or null when it stands for none: `docs.example.edu/a`
  * gets its `https://`, and an email address its `mailto:`. A full http(s) or `mailto:` address stays
- * as it is, and any other scheme is refused.
+ * as it is, and any other scheme is refused. An `https://` before either is dropped: a box that opens
+ * with one may have the whole address put after it.
  */
 export function fullLink(typed: string): string | null {
-  const link = typed.trim();
+  const text = typed.trim();
+  const rest = text.replace(/^https?:\/\//i, '');
+  const link = EMAIL.test(rest) || /^(https?:\/\/|mailto:)/i.test(rest) ? rest : text;
   if (EMAIL.test(link)) return `mailto:${link}`;
   if (/^mailto:/i.test(link)) return EMAIL.test(link.slice('mailto:'.length).split('?')[0]) ? link : null;
   const address = BARE_SITE.test(link) ? `https://${link}` : link;

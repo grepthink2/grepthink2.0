@@ -65,6 +65,10 @@ describe('fullLink', () => {
     ['https://docs.example.edu/a', 'https://docs.example.edu/a'],
     ['http://localhost:3000', 'http://localhost:3000'],
     ['ta@ucsc.edu', 'mailto:ta@ucsc.edu'],
+    // Typed or pasted after the https:// the box opens with.
+    ['https://https://docs.example.edu/a', 'https://docs.example.edu/a'],
+    ['https://ta@ucsc.edu', 'mailto:ta@ucsc.edu'],
+    ['https://mailto:ta@ucsc.edu', 'mailto:ta@ucsc.edu'],
     ['mailto:ta@ucsc.edu?subject=Hi', 'mailto:ta@ucsc.edu?subject=Hi'],
   ])('reads %j as %s', (typed, link) => {
     expect(fullLink(typed)).toBe(link);

@@ -114,6 +114,8 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
     requestKey !== null && tsrsResult?.key === requestKey ? tsrsResult.error : null;
 
   // ── Form initialisation ──────────────────────────────────
+  /** The saved shares left nothing for someone who joined since. */
+  const [sharesFull, setSharesFull] = useState(false);
   const [membersInitialized, setMembersInitialized] = useState(false);
   /** True when the form was pre-filled from an existing submission. */
   const [isEditMode, setIsEditMode] = useState(false);
@@ -196,6 +198,7 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
     const byEvaluatee = entriesByEvaluatee(priorEntries);
     const hasPrior = Object.keys(byEvaluatee).length > 0;
 
+    setSharesFull(members.reduce((sum, m) => sum + (byEvaluatee[m.id]?.percent_contribution ?? 0), 0) >= 100);
     // The saved shares already add up, so someone they do not cover starts at 0.
     setContributions(
       members.some((m) => byEvaluatee[m.id])
@@ -442,8 +445,8 @@ const TSRS: React.FC<TSRSProps> = ({ assignment, zone, classRole = 'student' }) 
       {newcomers.length > 0 && (
         <Alert tone="info">
           {nameList.format(newcomers.map((m) => m.firstName ?? m.name))} joined the team after you last saved.{' '}
-          {newcomers.length === 1 ? 'Their share starts' : 'Their shares start'} at 0%: lower someone else&apos;s to
-          give them one.
+          {newcomers.length === 1 ? 'Their share starts' : 'Their shares start'} at 0%
+          {sharesFull ? ": lower someone else's to give them one." : '.'}
         </Alert>
       )}
 

@@ -279,7 +279,9 @@ describe('submitting a TSR', () => {
       await renderForm();
       expect(shares()).toEqual(['33', '33', '34', '0']);
       expect(screen.queryByText(/over/)).not.toBeInTheDocument();
-      expect(joinedNote()).toHaveTextContent('Dee joined the team after you last saved.');
+      expect(joinedNote()).toHaveTextContent(
+        "Dee joined the team after you last saved. Their share starts at 0%: lower someone else's to give them one.",
+      );
 
       press('Next');
       for (const p of [ben, me, cai]) expect(wentWell(p)).toHaveValue(`${p.first} went well`);
@@ -291,6 +293,13 @@ describe('submitting a TSR', () => {
 
       press('Edit');
       expect(joinedNote()).not.toBeInTheDocument();
+    });
+
+    it('asks to lower nobody while the saved shares leave room', async () => {
+      teamWith([dee], '2026-10-16T09:00:00+00:00');
+      savedFor([[ben, 33], [me, 33]]); // and 34 for someone who has left the team
+      await renderForm();
+      expect(joinedNote()).toHaveTextContent(/Their share starts at 0%\.$/);
     });
 
     it('names everyone who joined', async () => {

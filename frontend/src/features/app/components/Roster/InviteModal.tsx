@@ -563,24 +563,27 @@ const BodyEditor: React.FC<BodyEditorProps> = ({ htmlContent, resetSignal, onCha
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } }}
                 />
               </label>
-              <label className="invite-modal__link-field">
-                <span className="invite-modal__link-field-label">URL</span>
-                <input
-                  ref={linkUrlInputRef}
-                  type="url"
-                  aria-invalid={linkRefused || undefined}
-                  aria-describedby={linkRefused ? linkErrorId : undefined}
-                  className="invite-modal__link-input"
-                  placeholder="https://..."
-                  value={linkUrl}
-                  onChange={(e) => { setLinkUrl(e.target.value); setLinkRefused(false); }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } }}
-                />
-              </label>
+              {/* One box, so that the error folds with no gap of its own. */}
+              <div>
+                <label className="invite-modal__link-field">
+                  <span className="invite-modal__link-field-label">URL</span>
+                  <input
+                    ref={linkUrlInputRef}
+                    type="url"
+                    aria-invalid={linkRefused || undefined}
+                    aria-describedby={linkRefused ? linkErrorId : undefined}
+                    className="invite-modal__link-input"
+                    placeholder="https://..."
+                    value={linkUrl}
+                    onChange={(e) => { setLinkUrl(e.target.value); setLinkRefused(false); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } }}
+                  />
+                </label>
+                <Fold open={linkRefused}>
+                  <p id={linkErrorId} role="alert" className="invite-modal__input-error">{LINK_REFUSED}</p>
+                </Fold>
+              </div>
             </div>
-            <Fold open={linkRefused}>
-              <p id={linkErrorId} role="alert" className="invite-modal__input-error">{LINK_REFUSED}</p>
-            </Fold>
             <div className="invite-modal__link-actions">
               {isEditingLink && (
                 <button type="button" className="invite-modal__link-remove" onClick={removeLink}>

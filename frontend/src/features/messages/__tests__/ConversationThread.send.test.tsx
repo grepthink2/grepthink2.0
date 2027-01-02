@@ -285,6 +285,21 @@ describe('scrolling', () => {
     expect(scroller.scrollTop).toBe(200);
   });
 
+  it('leaves the reader further up when a reconnect brings a message from before the one they sent', async () => {
+    const scroller = await openPage(10);
+    const mine = { ...message('s2', 'me', 'mine 1.', '2026-10-11T12:05:00Z') };
+    mocks.sendMessage.mockResolvedValueOnce({ conversation_id: 'c1', message: mine });
+    bodies.push('mine 1');
+    await userEvent.type(box(), 'mine 1.{Enter}');
+    scroller.scrollTop = 200;
+    bodies.push('missed 1');
+    const missed = message('s3', 'u2', 'missed 1.', '2026-10-11T12:04:00Z');
+    pages.c1 = { ...pages.c1, messages: [mine, missed, ...pages.c1.messages] };
+    await act(async () => setStatus('messages:c1', 'SUBSCRIBED'));
+    expect(screen.getByText('missed 1.')).toBeInTheDocument();
+    expect(scroller.scrollTop).toBe(200);
+  });
+
   it('leaves the reader where they are when a reconnect brings nothing new', async () => {
     const scroller = await openPage(10);
     scroller.scrollTop = 550;
