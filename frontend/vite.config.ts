@@ -1,7 +1,9 @@
 import { configDefaults, defineConfig } from 'vitest/config'
+import babel from '@rolldown/plugin-babel'
 import react from '@vitejs/plugin-react'
 import { readFileSync } from 'fs'
 import path from 'path'
+import { compilerPreset, isCompilerMemory } from './scripts/react-compiler.ts'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -10,9 +12,17 @@ export default defineConfig(({ mode }) => {
       ? 'https://api.grepthink.com'
       : 'http://localhost:5001';
   const { version } = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as { version: string };
+  const alias = {
+    '@': path.resolve(__dirname, './src'),
+    '@assets': path.resolve(__dirname, './src/assets'),
+    '@components': path.resolve(__dirname, './src/components'),
+    '@features': path.resolve(__dirname, './src/features'),
+    '@styles': path.resolve(__dirname, './src/styles'),
+  };
 
   return {
-    plugins: [react()],
+    // The React Compiler, for the files that load after the first download (scripts/react-compiler.ts).
+    plugins: [react(), babel({ presets: [compilerPreset(__dirname, alias)] })],
     envDir: '..', // Point to the root directory for .env file
     // Only VITE_* reaches the browser bundle. The root .env also holds the
     // backend's SUPABASE_SERVICE_ROLE_KEY and SUPABASE_JWT_SECRET; adding a
@@ -24,13 +34,7 @@ export default defineConfig(({ mode }) => {
       __APP_VERSION__: JSON.stringify(version),
     },
     resolve: {
-      alias: {
-        '@': path.resolve(__dirname, './src'),
-        '@assets': path.resolve(__dirname, './src/assets'),
-        '@components': path.resolve(__dirname, './src/components'),
-        '@features': path.resolve(__dirname, './src/features'),
-        '@styles': path.resolve(__dirname, './src/styles'),
-      },
+      alias,
     },
     build: {
       rolldownOptions: {
@@ -91,6 +95,8 @@ export default defineConfig(({ mode }) => {
           'src/**/*.preview.tsx',
           'src/components/previewMeta.ts',
         ],
+        // The React Compiler's own code, in the components it compiled.
+        ignoreNode: isCompilerMemory,
         // text-summary for the terminal, html to browse locally, lcov for Codecov,
         // json-summary for the CI job summary.
         reporter: ['text-summary', 'html', 'lcov', 'json-summary'],

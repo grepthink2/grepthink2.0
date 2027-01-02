@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
+import { useNow } from '@/lib/useNow';
 import { api } from '@/lib/api';
 import {
   avatarBgFromEmail,
@@ -68,7 +69,7 @@ function IncomingCard({
   onReject: (row: IncomingRequestRow) => void;
 }) {
   const who = displayNameFromEmail(row.counterpartyEmail);
-  const requestedMeta = formatRequestedMeta(row.requestedAt);
+  const requestedMeta = formatRequestedMeta(row.requestedAt, useNow());
   const subtext =
     row.kind === 'team_invite'
       ? `${who} invited you to join this project`
@@ -140,7 +141,7 @@ function OutgoingCard({
   onDismiss: (row: OutgoingRequestRow) => void;
 }) {
   const denied = row.status === 'rejected';
-  const awaitingMeta = formatAwaitingMeta(row.requestedAt);
+  const awaitingMeta = formatAwaitingMeta(row.requestedAt, useNow());
   return (
     <div className="requests-modal__card" data-row={row.requestId}>
       {row.imageUrl ? (

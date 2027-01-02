@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiIncomingJoinRequest, ApiProjectJoinRequest } from '@/lib/api';
@@ -62,6 +62,25 @@ describe('RequestsModal', () => {
     vi.mocked(api.acceptProjectJoinRequest).mockRejectedValue(new Error('Request failed'));
     vi.mocked(api.rejectProjectJoinRequest).mockRejectedValue(new Error('Request failed'));
     vi.mocked(api.dismissJoinRequest).mockRejectedValue(new Error('Request failed'));
+  });
+
+  it.each([
+    { tab: 'incoming' as const, before: 'Requested 10 minutes ago', after: 'Requested 15 minutes ago' },
+    { tab: 'outgoing' as const, before: 'Awaiting Response • 10 minutes ago', after: 'Awaiting Response • 15 minutes ago' },
+  ])('keeps the age of an $tab request up to date', async ({ tab, before, after }) => {
+    vi.useFakeTimers({ now: new Date('2026-10-20T12:10:00Z'), shouldAdvanceTime: true });
+    try {
+      const asked = { requested_at: '2026-10-20T12:00:00Z', created_at: '2026-10-20T12:00:00Z' };
+      vi.mocked(api.getIncomingJoinRequests).mockResolvedValue({ requests: [{ ...GRACE_JOIN_REQUEST, ...asked }] });
+      vi.mocked(api.getMyJoinRequests).mockResolvedValue({ requests: [{ ...DENIED_REQUEST, ...asked, status: 'pending' }] });
+      render(<RequestsModal isOpen onClose={() => {}} classId="class-1" initialTab={tab} />);
+      expect(await screen.findByText(before)).toBeInTheDocument();
+      await act(async () => {}); // the clock starts in an effect
+      act(() => { vi.advanceTimersByTime(5 * 60_000); });
+      expect(screen.getByText(after)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each([

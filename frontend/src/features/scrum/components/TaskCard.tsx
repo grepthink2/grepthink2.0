@@ -14,6 +14,8 @@ import './TaskCard.scss';
 interface Props {
   task: ApiScrumTask;
   members: MemberMap;
+  /** The board's clock, for how long ago the task moved. */
+  now: Date;
   /** Parent story key ("US-3") — the chip next to the task key. */
   storyKey?: string;
   onOpen?: () => void;
@@ -25,7 +27,7 @@ interface Props {
  * The draggable unit on the board: key row (with a Blocked chip, the hours, and the points or a dashed
  * "– pts"), title, tags, people, PR, audit line.
  */
-export default function TaskCard({ task, members, storyKey, onOpen, progressUnit = 'points' }: Props) {
+export default function TaskCard({ task, members, now, storyKey, onOpen, progressUnit = 'points' }: Props) {
   const hourly = progressUnit === 'hours';
   const reporter = personOf(members, task.reporter_id, UNKNOWN_PERSON);
   const assignee = personOf(members, task.assignee_id);
@@ -86,7 +88,7 @@ export default function TaskCard({ task, members, storyKey, onOpen, progressUnit
         <div className="gt-task__audit" title="Last move">
           <Repeat size={10} aria-hidden="true" />
           {statusLabel(task.status)}
-          {' · '}{task.moved_by_name ?? UNKNOWN_PERSON}{' · '}{relativeTime(task.moved_at)}
+          {' · '}{task.moved_by_name ?? UNKNOWN_PERSON}{' · '}{relativeTime(task.moved_at, now)}
         </div>
       )}
     </div>
