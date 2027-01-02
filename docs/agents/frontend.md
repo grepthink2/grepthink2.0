@@ -106,12 +106,13 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
 - **The entry chunk stays lean.** Every `/app` page except Home is a `lazy()` route in
   `frontend/src/App.tsx`, heavy modals (Settings among them) go through `lib/lazyModal.ts`, and the
   shell (`AppView`, `Header`, `Sidebar`) imports no page and no Markdown renderer statically: whatever
-  they import lands in the chunk every visitor downloads. After adding a route or a dependency, check
-  every JS and CSS file `frontend/dist/index.html` loads (its scripts, stylesheets and modulepreload
-  links), not only the `index-*.js` line of `npm run build`: rolldown can split a shared module out of
-  `index-*.js` into a chunk that is still preloaded. The floating message widget's popover and the
-  command palette's dialog are lazy too (`frontend/README.md`, Performance). Measured 2026-12-16: `index-*.js` 170 kB minified; all the files `index.html` loads, 693 kB of JS
-  (205 kB gzipped, each file on its own) and 116 kB of CSS (22 kB gzipped).
+  they import lands in the chunk every visitor downloads. After a build,
+  `npm run size` measures every file of the site that `frontend/dist/index.html` loads, not only `index-*.js`:
+  rolldown can split a shared module out of it into a chunk that is still preloaded. It fails when their
+  gzipped total is above the budget in `frontend/first-download.json`, and CI runs it and puts the sizes in
+  the job summary. The budget is a ceiling, not a target: keep new code out of the first download even
+  while there is room. Only the maintainer raises it. The floating message widget's popover and the
+  command palette's dialog are lazy too (`frontend/README.md`, Performance).
 
 - **The React Compiler compiles what loads after the first download.** `scripts/react-compiler.ts`
   gives it to the dev server, the tests and the build alike, through Babel. It makes files larger, so

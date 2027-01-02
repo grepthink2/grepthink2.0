@@ -98,6 +98,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+      # The first download against its budget in first-download.json (docs/agents/frontend.md, "The entry chunk stays lean").
+      - run: npm run size
       - run: npm run lint
       - run: npm run lint:design
       # The Design System artifact's files, built from the shared kit (docs/agents/frontend.md):
