@@ -13,6 +13,7 @@ from fastapi import HTTPException
 from app.assignments import deadlines
 from app.classes import invites, terms
 from app.classes.models import END_BEFORE_START, END_TOO_LATE, UpdateClassSprintsRequest
+from app.classes.roster_sections import section_name
 from app.config import settings
 from app.core import authz
 from app.core.db import fan_out, get_client, retry_on_disconnect
@@ -209,10 +210,12 @@ def _build_profile_email_map(profiles: list[dict]) -> dict[str, dict]:
 def _parse_roster_csv(csv_text: str) -> tuple[list[dict], list[dict]]:
     """Parse a UCSC roster CSV into ``(students, skipped)``.
 
-    ``students`` holds one row per email (the last one wins). ``skipped`` holds the rows with no
-    email as ``{row, name}``: the row's line in the file, and the student's name or ``None``. An
-    email is what a roster entry is matched and invited by, so those rows can't be added. A row
-    with nothing in it is ignored.
+    ``students`` holds one row per email and section (the last one wins). A row without a section
+    belongs to the file's only one; a file that names several is refused, and one that names none
+    gives ``None``. ``skipped`` holds the rows with no email as ``{row, name}``: the row's line in
+    the file, and the student's name or ``None``. An email is what a roster entry is matched and
+    invited by, so those rows can't be added, and their sections don't count. A row with nothing
+    in it is ignored.
     """
     if csv_text.startswith("\ufeff"):
         csv_text = csv_text[1:]
@@ -226,13 +229,14 @@ def _parse_roster_csv(csv_text: str) -> tuple[list[dict], list[dict]]:
     status_col = field_map.get("status")
     first_name_col = field_map.get("first name")
     last_name_col = field_map.get("last name")
+    section_col = field_map.get("section")
     if not email_col or not status_col:
         raise HTTPException(
             status_code=400,
             detail="CSV must include 'Email Address' and 'Status' columns",
         )
 
-    deduped: dict[str, dict] = {}
+    listed: list[tuple[int, dict]] = []
     skipped: list[dict] = []
     for row in reader:
         row_num = reader.line_num
@@ -240,6 +244,7 @@ def _parse_roster_csv(csv_text: str) -> tuple[list[dict], list[dict]]:
         status_raw = (row.get(status_col) or "").strip()
         first_name = (row.get(first_name_col) or "").strip() if first_name_col else ""
         last_name = (row.get(last_name_col) or "").strip() if last_name_col else ""
+        section_raw = (row.get(section_col) or "").strip() if section_col else ""
         if not email_raw:
             if any(isinstance(cell, str) and cell.strip() for cell in row.values()):
                 name = " ".join(part for part in (first_name, last_name) if part)
@@ -248,25 +253,39 @@ def _parse_roster_csv(csv_text: str) -> tuple[list[dict], list[dict]]:
         email = email_raw.lower()
         try:
             status = normalize_roster_status(status_raw)
+            section = section_name(section_raw)
         except ValueError as exc:
             raise HTTPException(
                 status_code=400,
                 detail=f"Row {row_num}: {exc}",
             ) from exc
-        deduped[email] = {
+        student = {
             "email": email,
             "status": status,
+            "section": section,
             "first_name": first_name,
             "last_name": last_name,
         }
+        listed.append((row_num, student))
 
-    if not deduped:
+    if not listed:
         if skipped:
             raise HTTPException(
                 status_code=400, detail="No row in this CSV has an email, so no student was added"
             )
         raise HTTPException(status_code=400, detail="CSV contains no student rows")
 
+    named = sorted({student["section"] for _, student in listed} - {None})
+    for row_num, student in listed:
+        if student["section"] is None and named:
+            if len(named) > 1:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Row {row_num}: No section, and this file lists more than one",
+                )
+            student["section"] = named[0]
+
+    deduped = {(student["email"], student["section"]): student for _, student in listed}
     return list(deduped.values()), skipped
 
 
