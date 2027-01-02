@@ -1,0 +1,15 @@
+import type { ApiRosterUploadResult } from '@/lib/api';
+
+/** What the API answers for a roster upload, or a dry run of one: nothing at all but what a test gives. */
+export const uploadAnswer = (rest: Partial<ApiRosterUploadResult> = {}): ApiRosterUploadResult => ({
+  inserted_count: 0,
+  matched_count: 0,
+  removed_from_teams: 0,
+  skipped_rows: [],
+  sections: [],
+  replaced: [],
+  kept: [],
+  left_out: 0,
+  leaving_teams: [],
+  ...rest,
+});

@@ -141,9 +141,19 @@ export const classesApi = {
     return apiRequest<ApiClass>(`/api/classes/${classId}/image`, { method: 'DELETE' });
   },
 
-  uploadClassRoster: async (classId: string, file: File) => {
+  /**
+   * Upload a roster file (class instructor only). It replaces the sections it lists, and `removeSections` takes others
+   * off with it. `dryRun` changes nothing: it answers what the upload would do.
+   */
+  uploadClassRoster: async (
+    classId: string,
+    file: File,
+    { dryRun = false, removeSections = [] }: { dryRun?: boolean; removeSections?: string[] } = {},
+  ) => {
     const formData = new FormData();
     formData.append('file', file);
+    if (dryRun) formData.append('dry_run', 'true');
+    for (const section of removeSections) formData.append('remove_sections', section);
     return apiUpload<ApiRosterUploadResult>(`/api/classes/${classId}/roster`, formData);
   },
 
