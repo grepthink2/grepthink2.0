@@ -105,8 +105,9 @@ describe('uploadClassRoster (a roster file, for the sections it lists)', () => {
     expect(result.inserted_count).toBe(2);
   });
 
-  it('says in the form that it only asks, and names each section to take off', async () => {
-    await classesApi.uploadClassRoster('c1', file, { dryRun: true, removeSections: ['01', '03'] });
-    expect(sent()).toEqual([['file', file], ['dry_run', 'true'], ['remove_sections', '01'], ['remove_sections', '03']]);
+  it('asks at an address of its own, which never uploads, and names each section to take off', async () => {
+    await classesApi.previewClassRoster('c1', file, { removeSections: ['01', '03'] });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/classes/c1/roster/preview');
+    expect(sent()).toEqual([['file', file], ['remove_sections', '01'], ['remove_sections', '03']]);
   });
 });

@@ -6,7 +6,7 @@ import { uploadAnswer } from '@/test/rosterUpload';
 
 vi.mock('@/lib/api', async () => {
   const { ApiError } = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
-  return { ApiError, api: { uploadClassRoster: vi.fn() } };
+  return { ApiError, api: { previewClassRoster: vi.fn(), uploadClassRoster: vi.fn() } };
 });
 
 import { api, ApiError, type ApiRosterUploadResult } from '@/lib/api';
@@ -28,6 +28,7 @@ const WITHOUT_SECOND = uploadAnswer({
   leaving_teams: [...ASKED.leaving_teams, { name: 'Mei Okafor', project_name: 'Trailhead' }],
 });
 
+const preview = vi.mocked(api.previewClassRoster);
 const upload = vi.mocked(api.uploadClassRoster);
 const onClose = vi.fn();
 const onUploaded = vi.fn<(result: ApiRosterUploadResult) => Promise<void>>();
@@ -51,6 +52,7 @@ async function open() {
 beforeEach(() => {
   vi.resetAllMocks();
   file = new File(['x'], 'winter-01.csv', { type: 'text/csv' });
+  preview.mockResolvedValue(ASKED);
   upload.mockResolvedValue(ASKED);
   onUploaded.mockResolvedValue();
 });
@@ -59,20 +61,21 @@ afterEach(() => vi.restoreAllMocks());
 describe('RosterUploadDialog', () => {
   it('asks once what the file would do, and then uploads the same file', async () => {
     await open();
-    expect(upload).toHaveBeenCalledExactlyOnceWith('c1', file, { dryRun: true });
+    expect(preview).toHaveBeenCalledExactlyOnceWith('c1', file, { removeSections: [] });
+    expect(upload).not.toHaveBeenCalled();
     expect(dialog()).toHaveTextContent('Jonah Whitfield (Tidepool)');
     expect(button('Cancel')).toHaveFocus();
 
     await click(button('Upload'));
-    expect(upload).toHaveBeenCalledTimes(2);
-    expect(upload).toHaveBeenLastCalledWith('c1', file, {});
+    expect(preview).toHaveBeenCalledOnce();
+    expect(upload).toHaveBeenCalledExactlyOnceWith('c1', file, { removeSections: [] });
     expect(onUploaded).toHaveBeenCalledExactlyOnceWith(ASKED);
     expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('waits for the answer, and says it is reading', async () => {
     const asked = deferred<ApiRosterUploadResult>();
-    upload.mockReturnValue(asked.promise);
+    preview.mockReturnValue(asked.promise);
     await open();
     expect(dialog()).toHaveAccessibleDescription('Reading the file…');
     expect(button('Upload')).toBeDisabled();
@@ -86,9 +89,9 @@ describe('RosterUploadDialog', () => {
   it('asks again when a section is to come off, and uploads what was asked', async () => {
     await open();
     const again = deferred<ApiRosterUploadResult>();
-    upload.mockReturnValue(again.promise);
+    preview.mockReturnValue(again.promise);
     await click(remove());
-    expect(upload).toHaveBeenLastCalledWith('c1', file, { dryRun: true, removeSections: ['02'] });
+    expect(preview).toHaveBeenLastCalledWith('c1', file, { removeSections: ['02'] });
     expect(remove()).toBeChecked();
     expect(dialog()).toHaveTextContent('Comes off the roster');
     expect(button('Upload')).toBeDisabled();
@@ -98,15 +101,15 @@ describe('RosterUploadDialog', () => {
     expect(screen.getByText('Jonah Whitfield (Tidepool), Mei Okafor (Trailhead)').closest('[aria-live="polite"]')).not.toBeNull();
 
     await click(button('Upload'));
-    expect(upload).toHaveBeenLastCalledWith('c1', file, { removeSections: ['02'] });
+    expect(upload).toHaveBeenCalledExactlyOnceWith('c1', file, { removeSections: ['02'] });
   });
 
   it('asks without the section once it is unticked', async () => {
     await open();
-    upload.mockResolvedValueOnce(WITHOUT_SECOND);
+    preview.mockResolvedValueOnce(WITHOUT_SECOND);
     await click(remove());
     await click(remove());
-    expect(upload).toHaveBeenLastCalledWith('c1', file, { dryRun: true });
+    expect(preview).toHaveBeenLastCalledWith('c1', file, { removeSections: [] });
     expect(dialog()).toHaveTextContent('Stays as it is');
     expect(dialog()).not.toHaveTextContent('Mei Okafor');
   });
@@ -114,7 +117,7 @@ describe('RosterUploadDialog', () => {
   it('ignores an answer that comes after a later one', async () => {
     await open();
     const ticked = deferred<ApiRosterUploadResult>();
-    upload.mockReturnValueOnce(ticked.promise);
+    preview.mockReturnValueOnce(ticked.promise);
     await click(remove());
     await click(remove());
     expect(button('Upload')).toBeEnabled();
@@ -126,7 +129,7 @@ describe('RosterUploadDialog', () => {
   });
 
   it('says why a file is refused, and uploads nothing', async () => {
-    upload.mockRejectedValue(new ApiError(400, "Row 2: Unknown section: '01/02'", 'Request failed'));
+    preview.mockRejectedValue(new ApiError(400, "Row 2: Unknown section: '01/02'", 'Request failed'));
     await open();
     expect(within(dialog()).getByRole('alert')).toHaveTextContent("Row 2: Unknown section: '01/02'");
     expect(within(dialog()).queryByText('Reading the file…')).not.toBeInTheDocument();
@@ -134,12 +137,12 @@ describe('RosterUploadDialog', () => {
 
     await click(button('Cancel'));
     expect(onClose).toHaveBeenCalledOnce();
-    expect(upload).toHaveBeenCalledOnce();
+    expect(upload).not.toHaveBeenCalled();
   });
 
   it('keeps the sections when asking again fails, so that the tick can be taken back', async () => {
     await open();
-    upload.mockRejectedValueOnce(new ApiError(503, 'The database is unavailable', 'Request failed'));
+    preview.mockRejectedValueOnce(new ApiError(503, 'The database is unavailable', 'Request failed'));
     await click(remove());
     expect(within(dialog()).getByRole('alert')).toHaveTextContent('The database is unavailable');
     expect(button('Upload')).toBeDisabled();
@@ -169,7 +172,7 @@ describe('RosterUploadDialog', () => {
     onUploaded.mockReturnValue(shown.promise);
     await click(button('Upload'));
     await click(button('Uploading…'));
-    expect(upload).toHaveBeenCalledTimes(2); // the question, and the upload
+    expect(upload).toHaveBeenCalledOnce();
     expect(button('Close')).toBeDisabled();
     expect(remove()).toBeDisabled();
 
@@ -183,7 +186,7 @@ describe('RosterUploadDialog', () => {
 
   it.each(['asking', 'uploading'])('asks for the file again when it changed before %s', async (when) => {
     if (when === 'uploading') await open();
-    upload.mockRejectedValue(new TypeError('Failed to fetch'));
+    for (const call of [preview, upload]) call.mockRejectedValue(new TypeError('Failed to fetch'));
     vi.spyOn(file, 'slice').mockReturnValue({ arrayBuffer: () => Promise.reject(new Error('NotReadableError')) } as unknown as Blob);
     if (when === 'asking') await open();
     else await click(button('Upload'));

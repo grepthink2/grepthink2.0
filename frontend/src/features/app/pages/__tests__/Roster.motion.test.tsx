@@ -19,6 +19,7 @@ vi.mock('@/lib/api', () => ({
     removeStudentFromClass: vi.fn(),
     deleteManualRosterEntry: vi.fn(),
     addManualRosterStudent: vi.fn(),
+    previewClassRoster: vi.fn(),
     uploadClassRoster: vi.fn(),
     queueInvite: vi.fn(),
   },
@@ -271,9 +272,11 @@ describe('Roster — the cards on a phone, and lists that change under the rows'
 
   it('swaps the rows at once, with nothing gliding, when a file replaces most of them', async () => {
     roster = people(24);
-    vi.mocked(api.uploadClassRoster).mockImplementation(async (_class, _file, options) => {
-      if (!options?.dryRun) roster = [person(24), person(25)];
-      return uploadAnswer({ sections: [{ name: null, students: 2 }] });
+    const answer = uploadAnswer({ sections: [{ name: null, students: 2 }] });
+    vi.mocked(api.previewClassRoster).mockResolvedValue(answer);
+    vi.mocked(api.uploadClassRoster).mockImplementation(async () => {
+      roster = [person(24), person(25)];
+      return answer;
     });
     const { container } = await openAtRest();
     await upload(container);
@@ -385,9 +388,9 @@ describe("Roster — the row's menu", () => {
 
 describe('Roster — the messages above the list', () => {
   it('keep their words while they fold away', async () => {
-    vi.mocked(api.uploadClassRoster).mockResolvedValue(
-      uploadAnswer({ sections: [{ name: null, students: 3 }], skipped_rows: [{ row: 5, name: null }] }),
-    );
+    const answer = uploadAnswer({ sections: [{ name: null, students: 3 }], skipped_rows: [{ row: 5, name: null }] });
+    vi.mocked(api.previewClassRoster).mockResolvedValue(answer);
+    vi.mocked(api.uploadClassRoster).mockResolvedValue(answer);
     const { container } = await openAtRest();
     await upload(container);
     await motion.finish();
