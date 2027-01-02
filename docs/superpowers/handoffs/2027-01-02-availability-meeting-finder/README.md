@@ -17,8 +17,8 @@ for them today, and GrepThink helps with neither:
 
 We want two pieces, designed together:
 
-1. **Availability.** Each student paints a typical week once: when they are free, when they could come if needed,
-   and whether that time is in person or virtual. It belongs to the student's account, so every team and class
+1. **Availability.** Each student fills in a typical week once: when they are available, when they might be, and
+   whether that time is in person or virtual. It belongs to the student's account, so every team and class
    they are in uses the same one.
 2. **The meeting-time finder.** On a team's page, anyone on the team asks for a time (a length, in person or
    virtual, once or weekly). GrepThink answers with a few ranked times, each with its reason, above a heatmap
@@ -35,9 +35,18 @@ answer; push on it.
 
 ### 2.1 Decided by the maintainer (binding)
 
-1. **Entering availability.** On a desktop: a paint grid, a week at once. On a phone: **one day at a time, painted
-   by dragging along a single strip**. A phone also offers **time-range chips** and **typing a time**.
-2. **Three states:** Free, If needed, Busy.
+1. **Entering availability.** On a desktop: a paint grid, a week at once. On a phone (§5.2, the maintainer's own
+   design):
+   - **One day is one vertical bar,** 9 AM at the top to 9 PM at the bottom, marked at 9 AM, 12 PM, 3 PM, 6 PM
+     and 9 PM, and filled by dragging.
+   - **The day changes from a horizontal control** above the bar.
+   - **"Same as…"** fills the day from another one. Choosing it turns the view to the list of days, showing only
+     the days that have something filled, and the student picks one.
+   - **Three dots above the bar and three below it** open a clock dial: two hands sweep a sector, an **AM / PM**
+     control of two concentric discs sits beside the dial with the common one chosen, and a plus adds the range.
+   - **Each day's ranges are a small list** under it, each with its time and a cross that removes it.
+   - A time can also be typed.
+2. **Two fills:** Available and Might be. Time left unfilled is Busy.
 3. **In person or virtual:** a toggle with those two options on the time a student paints.
 4. **A typical week, with an override:** a student can say "this week is different" and give that week its own
    availability. GrepThink **nudges around midterm and finals weeks**.
@@ -62,8 +71,8 @@ answer; push on it.
 
 ### 2.2 Assumed by this brief (challenge any of it in NOTES.md)
 
-15. **Busy is the absence of a mark.** A student paints Free and If needed; everything else is Busy. There is an
-    eraser and no Busy brush.
+15. **One gesture per fill on a phone.** A drag fills Available. A tap on a filled block turns it to Might be, and
+    another tap clears it. There is no brush to pick. A desktop has an eraser and no Busy brush (§10.2).
 16. **In person includes virtual.** A time marked In person counts for a virtual meeting too; a time marked
     Virtual counts for virtual meetings only. The maintainer asked for two options; this reading of them is ours.
 17. **The grid:** 30-minute steps, Monday first, 8 AM to 10 PM shown, with the rest of the day one action away.
@@ -75,9 +84,9 @@ answer; push on it.
     page, beside today's "Add one".
 21. **The finder's inputs:** a length (30, 45, 60, 90 or 120 minutes), In person / Virtual / Either, Once or
     Weekly, a window for a one-off (the next seven days by default), and optionally who must be there.
-22. **Three suggestions.** Each shows the day and time, in person or virtual, who is free, who is "if needed",
+22. **Three suggestions.** Each shows the day and time, in person or virtual, who is available, who might be,
     who can't, and one reason line. The reason names no student: it speaks in counts and roles ("All five of you
-    are free, in person. It starts 30 minutes after your TA meeting."). With the model off, the times are ranked
+    are available, in person. It starts 30 minutes after your TA meeting."). With the model off, the times are ranked
     by count and the reason line is absent.
 23. **What blocks a time, and what only marks the day.** The team's TA meeting, its other team meetings and its
     final review block a time. Deadlines, sprint starts and ends, office hours (optional to attend) and the
@@ -98,6 +107,17 @@ answer; push on it.
     proposals' answers by name.
 30. **An override** copies the typical week for one Monday-to-Sunday week, to be edited. It ends by itself when
     the week does.
+31. **The day control is the week itself:** seven small bars, Monday to Sunday, each a picture of that day's
+    fill. Tapping one, or swiping the large bar sideways, changes the day.
+32. **The bar fits the screen and never scrolls,** so a vertical drag can only mean "fill". A bubble beside the
+    thumb shows the range as it grows.
+33. **AM / PM sets the start hand.** The end is the next time the end hand's hour comes round, on the same day,
+    so a range across noon needs no second control. The dial opens on AM from the dots above the bar and on PM
+    from the dots below it.
+34. **In person or virtual on a phone** is a two-option control at the bottom of the screen, in thumb reach: it is
+    what the next drag fills as. Each block carries its mode's icon.
+35. **The list sits under the bar at all times,** not only inside the dial. It is also how a screen reader or a
+    keyboard edits a day.
 
 ### 2.3 Out of scope
 
@@ -113,17 +133,17 @@ occurrence of a weekly meeting, and the TA's weekly meeting time (staff set it e
   Skeleton, Fold and the rest come from the kit as it is published. No kit block re-declared in feature CSS, no
   hand-built button, field or dialog. Anything new is a kit addition first (§9).
 - **Vocabulary.**
-  - "Availability", "typical week", "Free", "If needed", "Busy", "In person", "Virtual".
+  - "Availability", "typical week", "Available", "Might be", "Busy", "In person", "Virtual", "AM", "PM".
   - "Suggested times", "proposal", "Works", "Can't".
   - Say "time", never "slot": in GrepThink a slot is a final-review slot or a TA's weekly meeting slot.
   - "Team meeting" (this feature makes them) and "TA meeting" (the weekly one with the Meeting TA) are
     different things. "Product Owner" and "Scrum Master" in prose.
-  - The interface never says "poll", "heatmap" (say what it shows: "When everyone is free"), "AI" or "smart".
-- **State is never colour alone.** The three states, the two modes, a blocked time, a proposal and a count of
+  - The interface never says "poll", "heatmap" (say what it shows: "When everyone is available"), "AI" or "smart".
+- **State is never colour alone.** The two fills, the two modes, a blocked time, a proposal and a count of
   people must each be readable without colour: a pattern, a numeral, a label or an outline. WCAG 2.1 AA, every
   action by keyboard (painting included), touch targets of at least 44px on phones.
 - **Light and dark.** Tokens only (`var(--gt-*)`), no raw hex. Both themes for every state. A scale for "how many
-  are free" is new: propose it as tokens.
+  are available" is new: propose it as tokens.
 - **Motion** stays inside the product's motion grammar: its tokens only, `transform` and `opacity` only, nothing
   moving while the user is still, none under reduced motion.
 - Flat and calm. Students open this between classes, on a phone. No illustration, no tour, no celebration when
@@ -146,28 +166,69 @@ occurrence of a weekly meeting, and the TA's weekly meeting time (staff set it e
 
 A week, Monday to Sunday, 8 AM to 10 PM, in 30-minute steps. The student drags to paint.
 
-- **What is being painted** is two choices: the state (Free or If needed) and the mode (In person or Virtual),
+- **What is being painted** is two choices: the fill (Available or Might be) and the mode (In person or Virtual),
   plus an eraser. §10.2 asks how four combinations stay one gesture.
 - **Reading it back:** a painted block shows its state and its mode without colour alone, and adjacent cells of
   the same kind read as one block with its start and end time.
 - **Keyboard:** arrow keys move a cursor, Space paints the cell, Shift with an arrow extends. Say so on the page
   once, quietly.
 - **Saving** is by itself, with the kit's saved / saving / failed pattern. "Updated just now" afterwards.
-- **A summary** beside the grid: hours free in person, hours free virtually, hours if needed, and "Clear the
-  week".
+- **A summary** beside the grid: hours available in person, hours available virtually, hours that might be, and
+  "Clear the week".
 - The header holds the override (§5.4) and a link to the two nudges in Settings.
 
 ### 5.2 Availability on a phone
 
-The maintainer's shape: **one day at a time, painted by dragging along a single strip.**
+This screen is the maintainer's design (§2.1 item 1). It should feel like nothing else: a day is something a
+thumb fills, and the week is always in view.
 
-- A day switcher (Mon to Sun, with a mark on days that have something) and one tall strip for the day's hours.
-- Dragging along the strip paints; the page must still scroll. §10.3 asks how.
-- **Time-range chips** under the strip list what the day holds ("2:00 – 5:00 PM · In person"). A chip can be
-  removed, and tapping it opens its times for editing.
-- **Typing a time:** "Add a time" opens two time fields, a state and a mode, and adds a chip. The strip and the
-  chips are two views of the same ranges and never disagree.
-- "Copy to…" another day or to every weekday, since most days repeat.
+**The day bar.** One vertical bar is one day: 9 AM at its top, 9 PM at its bottom, with marks at 9 AM, 12 PM,
+3 PM, 6 PM and 9 PM beside it. It fits the screen and never scrolls.
+
+- **A drag fills** from where the thumb lands to where it lifts, as Available, in half-hour steps. A bubble
+  beside the thumb shows the range while it grows ("2:00 – 4:30 PM").
+- **A tap on a filled block** turns it to Might be. Another tap clears it. A tap on empty time fills half an hour.
+- Available and Might be differ by more than colour (a solid fill and an outlined one, say), and each block
+  carries its mode's icon.
+- **In person / Virtual** sits at the bottom of the screen: what the next drag fills as.
+
+**The week ribbon.** Above the bar, seven small bars, Monday to Sunday, each a picture of that day's fill. The
+day being edited is marked. Tapping a small bar, or swiping the large bar sideways, changes the day. The week is
+in view the whole time a day is being edited.
+
+**"Same as…".** One button under the bar. Choosing it turns the view to the days: the bar steps back, and the
+ribbon opens into a list of **only the days that have something filled**, each with its fill and its ranges in
+words ("Mon · 9:00 AM – 12:00 PM, 3:00 – 5:00 PM"). Picking a day fills the current one from it, and the view
+returns to the bar. Cancel returns with nothing changed. When no other day has anything, the button says so and
+does nothing. If the current day already has something, picking a day replaces it, with Undo in a Toast.
+
+**The dots and the dial.** Three dots sit above the bar and three below it: the hours before 9 AM and after
+9 PM. Either opens the dial, which is also where an exact time is set.
+
+- A clock face of twelve hours with **two hands**. Dragging them apart sweeps a **sector**: the range.
+- **AM / PM** is two concentric discs beside the dial, outside it, with the common one chosen: AM from the dots
+  above the bar, PM from the dots below. It sets the start hand; the end follows as the next time its hour comes
+  round (§2.2 item 33).
+- The range reads in words at the dial's centre. Tapping it lets the student **type the two times** instead.
+- **Plus** adds the range to the day. It is filled as Available; the list turns it to Might be.
+- The dial opens out of the dots that were tapped and closes back into them.
+
+**The list.** Under the bar, and inside the dial: the day's ranges, each with its time, its fill, its mode and a
+**cross** that removes it. The bar and the list are two views of the same ranges and never disagree. A range
+outside 9 to 9 shows in the list, and as a mark on the dots at that end of the bar.
+
+**Motion** (inside the motion grammar: `transform` and `opacity` only, nothing moving while the student is still,
+a plain cross-fade under reduced motion):
+
+| Moment | Motion |
+| --- | --- |
+| Filling | The fill follows the thumb one to one, with no easing. On release it settles to the half hour. |
+| The bubble | Fades in on touch and out on release. |
+| Changing day | The bar slides sideways; the mark travels along the ribbon to the new day. |
+| "Same as…" | The bar steps back as the ribbon opens into the list; the empty days fade out. |
+| Picking a day | That day's fill travels from its row into the bar. |
+| Opening the dial | The dial grows out of the dots that were tapped. |
+| Adding a range | The sector drops into the list as a new row. |
 
 ### 5.3 The step after joining a team
 
@@ -204,18 +265,18 @@ is an answer and not a form. Changing an input re-ranks.
 Up to three, ranked. Each is one card:
 
 - the day and time (in the viewer's zone), and In person or Virtual;
-- who is free, who is "if needed" and who can't, as avatars with a count, and anyone who has not shared theirs;
+- who is available, who might be and who can't, as avatars with a count, and anyone who has not shared theirs;
 - the reason line, when there is one;
 - "Propose" (adds it to a proposal being built) and, for someone who may decide alone, "Schedule".
 
 The first card is the recommendation and may look it. When no time has everyone, say so plainly above the cards:
 "No time has all five of you. These come closest."
 
-### 5.8 The finder: when everyone is free
+### 5.8 The finder: when everyone is available
 
-Below the suggestions, the team's week as a grid: each cell says how many of the team are free.
+Below the suggestions, the team's week as a grid: each cell says how many of the team are available.
 
-- **How many,** with "if needed" distinguishable from free, and the number readable without colour.
+- **How many,** with "might be" distinguishable from available, and the number readable without colour.
 - **In person or virtual:** the grid follows the finder's mode; under Either it must still be possible to tell a
   time that only works virtually.
 - **Blocked times** carry their reason on the cell or on focus: "TA meeting, 3:00 – 3:30 PM", "Sprint 2 planning".
@@ -226,7 +287,7 @@ Below the suggestions, the team's week as a grid: each cell says how many of the
 - **A person:** choosing a teammate in the legend shows their own availability over the team's, read only.
 - The week switcher moves through the window. A week in which someone has an override uses it, and says whose
   week is different.
-- On a phone: one day at a time, the same strip as §5.2, with the day switcher.
+- On a phone: one day at a time, the same bar and week ribbon as §5.2, read only.
 
 ### 5.9 Teammates who have not shared theirs
 
@@ -272,7 +333,8 @@ GrepThink knows the team, the term and the calendar, so it can do what they cann
 4. **In person or virtual is part of the answer.** "All five, but only online" is a real result.
 5. **It ends in a meeting.** A proposal, a few taps from teammates, and the time is on everyone's Home, in their
    calendar and in the team's chat. Nothing is copied by hand.
-6. **A phone is the first device, not a fallback.** One day, one strip, or a typed time.
+6. **A phone is the first device, not a fallback.** A day is a bar a thumb fills, the week rides above it, and a
+   dial opens for the exact time.
 7. **It is honest about gaps:** who has not shared, whose is from last term, whose week is different.
 
 Show these in the screens, not in copy.
@@ -281,13 +343,16 @@ Show these in the screens, not in copy.
 
 - **Availability, desktop:** empty; a full typical week with all four combinations; mid-drag; the eraser; a
   keyboard cursor; saving, saved, a failed save; an override week being edited, with what differs.
-- **Availability, phone:** the strip empty and full; mid-drag; the chips; "Add a time" open; a bad range (ends
-  before it starts, overlaps another); "Copy to…".
+- **Availability, phone:** the bar empty and full, with both fills and both modes; mid-drag with the bubble; a
+  block tapped to Might be; the week ribbon with every day different; "Same as…" open with three days listed,
+  and with no other day filled; the dial opened from the dots above (AM) and below (PM), a range across noon, the
+  two times being typed, a bad range (the end not after the start, overlapping another); the list with a range
+  outside 9 to 9; Undo after a day is replaced.
 - **The step after joining a team:** first time; stale; skipped (the reminder on the team's page).
 - **Nudges:** after a sprint, before midterms, from a teammate; "Looks right" answered.
-- **Suggested times:** all five free; none with everyone; some not shared; stale; the model off (no reason
+- **Suggested times:** all five available; none with everyone; some not shared; stale; the model off (no reason
   lines); loading; a failed load; a team of one.
-- **When everyone is free:** Either, In person only, Virtual only; a blocked time and a marked day; a proposal on
+- **When everyone is available:** Either, In person only, Virtual only; a blocked time and a marked day; a proposal on
   the grid; a suggestion highlighted; a range picked; one teammate's availability over the team's; an override
   week; weekly.
 - **Proposals:** the tray with one and three times; sent; each of the three rules part-way; the viewer has
@@ -301,7 +366,8 @@ Show these in the screens, not in copy.
 
 | Action | Result |
 | --- | --- |
-| Paint, erase, add or edit a time | saved by itself; "Updated just now" |
+| Fill, clear, add or remove a time | saved by itself; "Updated just now" |
+| "Same as…", then a day | the current day takes that day's ranges; Undo in a Toast |
 | "This week is different" | that week gets its own availability until it ends |
 | "Looks right" on a nudge | availability counts as updated now |
 | Change a finder input | the suggestions and the grid follow |
@@ -325,8 +391,10 @@ Show these in the screens, not in copy.
 ## 9. Kit additions we expect
 
 - **A week grid that can be painted** and one that is only read (the team's), if they are one component.
-- **A day strip** for phones: the same data, one column, touch first.
-- **A time-range field:** two times that make a range, with its chip.
+- **A day bar** for phones: one day, filled by touch, with its marks and its dots.
+- **A week ribbon:** seven small day bars that are also the day control.
+- **A clock dial for a range:** two hands, a sector, AM / PM, and the two times typed as its other way in.
+- **A time-range row:** a range in words with its cross.
 - **A scale for a count of people** as tokens, for both themes, that survives without colour.
 - Tell us which of these are kit components and which stay feature patterns.
 - Not available, do not draw them: Combobox, a month calendar beyond DatePickerField's, a time picker wheel.
@@ -337,9 +405,16 @@ Show these in the screens, not in copy.
    the shape of the step after joining a team.
 2. **Painting four combinations with one gesture.** Two states times two modes, plus an eraser. A brush picker,
    a second pass for the mode, a modifier, a default mode per time of day? Show the one you rejected.
-3. **The phone strip:** how a drag paints while the page still scrolls, how a block's ends are adjusted after,
-   and how the strip, the chips and a typed time stay one thing.
-4. **One cell, many facts.** A count, "if needed", the mode, blocked, proposed, suggested, the viewer's own
+3. **The phone screen (§5.2).** The shape is the maintainer's; these are open inside it:
+   - how 24 half-hour steps, the ribbon, the list and the mode control all fit a small phone with nothing
+     scrolling;
+   - how a block's ends are adjusted after it is filled;
+   - whether the dots should also stretch the bar in place to show the early or late hours, with the dial kept
+     for exact times;
+   - the dial at half-hour steps: how the hands snap, and how AM / PM reads for a range across noon (§2.2 item
+     33);
+   - how seven days' fills stay readable at the ribbon's size.
+4. **One cell, many facts.** A count, "might be", the mode, blocked, proposed, suggested, the viewer's own
    availability. What each cell shows at rest and what waits for focus.
 5. **The suggestion card,** and what fills the reason line's place when the model is off.
 6. **Where a teammate answers a proposal:** the notification, Home, the finder. Which is the main one.
@@ -355,8 +430,9 @@ Show these in the screens, not in copy.
 A mockup, not a port-ready handoff. No component specs with exact values in this round.
 
 1. `ui_kits/grepthink/availability.html`: the availability page in the app shell, clickable, built on the
-   published bundle (`components/bundle.js`, `components/bundle.css`, the tokens). Painting, erasing, the chips,
-   a typed time, the override and the keyboard path really work on the page's own state.
+   published bundle (`components/bundle.js`, `components/bundle.css`, the tokens). On a desktop, painting, erasing
+   and the keyboard path really work on the page's own state. At phone width, so do filling the bar, tapping a
+   block, the week ribbon, "Same as…", the dial with AM / PM, the list, a typed time and the override.
 2. `ui_kits/grepthink/meeting-finder.html`: the finder in the app shell, rendered from `sample-data.json`. The
    grid is computed from the people's ranges; the suggestions are the case's own. Proposing and answering work
    on the page's own state, under each of the three rules.
@@ -372,7 +448,8 @@ A mockup, not a port-ready handoff. No component specs with exact values in this
 Nothing is built, so these shapes are a proposal the mockup may bend. `sample-data.json` uses them. Times are
 wall-clock `HH:MM` in the person's zone; days are lower-case English names; dates are `YYYY-MM-DD`.
 
-- **Range:** `{ day, start, end, state, mode }`. `state` is `free` or `if_needed`; Busy is the absence of a range.
+- **Range:** `{ day, start, end, state, mode }`. `state` is `available` or `might_be`; Busy is the absence of a
+  range.
   `mode` is `in_person` (counts for virtual too) or `virtual`.
 - **Availability** (one per person): `{ user_id, zone, updated_at, typical: [Range], overrides }`, where an
   override is `{ week_of, note, ranges: [Range] }` and `week_of` is that week's Monday.
@@ -381,7 +458,8 @@ wall-clock `HH:MM` in the person's zone; days are lower-case English names; date
   `busy_week`. `blocks: false` marks the day and blocks nothing.
 - **Finder:** `{ repeat, length_minutes, mode, window, must_include }`. `repeat` is `once` or `weekly`; `mode` is
   `in_person`, `virtual` or `either`; `window` is `{ from, to }`, or null for weekly.
-- **Suggestion:** `{ id, rank, date, day, start, end, mode, free, if_needed, cant, missing, reason, reason_by }`.
+- **Suggestion:** `{ id, rank, date, day, start, end, mode, available, might_be, cant, missing, reason,
+  reason_by }`.
   The four lists hold user ids. `date` is null for weekly. `reason` and `reason_by` are null with the model off.
 - **Proposal:** `{ id, proposed_by, created_at, title, place: { room, zoom_url }, repeat, note, status, times,
   scheduled_time? }`. A time is `{ id, date, day, start, end, mode, works, cant }`. `status` is `open`,

@@ -5,7 +5,7 @@ System" project.
 
 ---
 
-Design two connected pieces for GrepThink: **availability**, where a student paints the typical week they can
+Design two connected pieces for GrepThink: **availability**, where a student fills in the typical week they can
 meet in, and the **meeting-time finder**, where a team gets a few ranked times, sees when everyone is free,
 proposes times and agrees on one, which becomes a team meeting. Use the kit as it is published. The attached
 `README.md` (2027-01-02) is the brief.
@@ -19,9 +19,12 @@ This is a mockup round, before any spec: the maintainer wants to see both pieces
   standing availability and a calendar GrepThink already knows, so the finder opens on an answer. Make that
   visible: three times with their reasons first, the TA meeting and the deadlines already on the week, in person
   or virtual as part of each answer, and a proposal that ends as a real meeting.
-- §5.2 is the hardest screen: a phone, one day, a single strip painted by dragging, on a page that still
-  scrolls, with time-range chips and a typed time as the same data.
-- §5.8 is the densest: one cell has to carry a count, "if needed", the mode, a blocked time, a proposal and a
+- §5.2 is the screen that must be one of a kind, and its shape is the maintainer's own: a day is one vertical
+  bar a thumb fills, the week rides above it as seven small bars that are also the day control, "Same as…" turns
+  the view to the days that have something, and three dots above and below the bar open a clock dial with two
+  hands, a sector and AM / PM. Draw that design; §10.3 lists what is open inside it. Its motion table is part of
+  the ask: show each movement, inside the motion grammar.
+- §5.8 is the densest: one cell has to carry a count, "might be", the mode, a blocked time, a proposal and a
   suggestion, with nothing told by colour alone.
 - §3's rules decide acceptance: the kit only, the vocabulary (never "slot", never "poll"), the motion grammar,
   both themes, and no state by colour alone.
@@ -37,8 +40,8 @@ the data holds.
 ## Deliver
 
 1. `ui_kits/grepthink/availability.html`: the availability page in the app shell, clickable, on the published
-   bundle and tokens. Painting, erasing, the chips, a typed time, the override and the keyboard path work on the
-   page's own state.
+   bundle and tokens. On a desktop, painting, erasing and the keyboard path work on the page's own state. At
+   phone width, so do the bar, the week ribbon, "Same as…", the dial, the list, a typed time and the override.
 2. `ui_kits/grepthink/meeting-finder.html`: the finder in the app shell, rendered from the sample data. Proposing
    and answering work on the page's own state under each of the three rules.
 3. A demo bar on both: the data case, who is looking, the team's rule, the theme, the viewport and the clock.
@@ -52,20 +55,24 @@ No component specs with exact values yet. Those come in the round after the spec
 
 ## Acceptance
 
-- On a desktop she can paint Tuesday 2 to 5 PM as Free and In person, paint Tuesday evening as If needed and
-  Virtual, erase half an hour, and do all of it again by keyboard.
-- On a phone she can do the same for one day by dragging along the strip, by a chip and by typing two times, and
-  the three agree. The page still scrolls.
+- On a desktop she can paint Tuesday 2 to 5 PM as Available and In person, paint Tuesday evening as Might be
+  and Virtual, erase half an hour, and do all of it again by keyboard.
+- On a phone she can fill Tuesday 2 to 5 PM with one drag on the bar, tap a block to make it Might be, and
+  change the day from the week ribbon, with the week in view throughout. Nothing on the screen scrolls.
+- "Same as…" shows only the days that have something filled, and picking one fills the current day.
+- The dots open the dial. She can set 7:00 to 8:30 AM with the two hands and AM, set 11 AM to 2 PM across noon,
+  type the two times instead, and add each to the day's list. A cross removes one.
+- The bar, the list and the dial never disagree.
 - She can say next week is different, change it, and return to her typical week.
-- The finder opens on three ranked times without her filling anything in. Each says who is free, who is "if
-  needed", who can't, whether it is in person or virtual, and why it was picked.
+- The finder opens on three ranked times without her filling anything in. Each says who is available, who
+  might be, who can't, whether it is in person or virtual, and why it was picked.
 - The week below shows the TA meeting as a blocked time with its name, and "TSR 3 due" on its day.
 - With two teammates missing, the page names them, says the times are for the other three, and offers one Nudge.
 - She can propose two times, a teammate can answer Works and Can't, and under each of the three rules the page
   says what is still needed and what happens at the number.
 - A weekly meeting shows as one row with "Cancel a week", and a cancelled week reads "Cancelled".
 - Staff see counts and no names.
-- Nothing is told by colour alone: the states, the modes, a blocked time, a proposal and a count all survive
+- Nothing is told by colour alone: the two fills, the modes, a blocked time, a proposal and a count all survive
   greyscale.
 - Built from the kit: no kit block re-declared or copied into feature CSS, no hand-built button, field, dialog,
   menu, alert or toast. Anything new is a kit addition first, named in `NOTES.md`.

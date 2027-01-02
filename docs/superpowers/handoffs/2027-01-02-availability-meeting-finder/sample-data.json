@@ -28,7 +28,11 @@
   ],
   "staff": [{"id": "u-dana", "name": "Dana Whitlock", "initials": "DW", "role": "meeting_ta"}]
  },
- "states": [{"id": "free", "label": "Free"}, {"id": "if_needed", "label": "If needed"}, {"id": "busy", "label": "Busy", "note": "the absence of a range"}],
+ "states": [
+  {"id": "available", "label": "Available"},
+  {"id": "might_be", "label": "Might be"},
+  {"id": "busy", "label": "Busy", "note": "unfilled time: the absence of a range"}
+ ],
  "modes": [{"id": "in_person", "label": "In person", "note": "counts for a virtual meeting too"}, {"id": "virtual", "label": "Virtual"}],
  "grid": {"step_minutes": 30, "shown_from": "08:00", "shown_to": "22:00", "week_starts": "monday"},
  "lengths_minutes": [30, 45, 60, 90, 120],
@@ -94,25 +98,25 @@
    "zone": "America/Los_Angeles",
    "updated_at": "2027-01-05T19:02:00Z",
    "typical": [
-    {"day": "monday", "start": "10:00", "end": "12:00", "state": "free", "mode": "in_person"},
-    {"day": "monday", "start": "15:00", "end": "18:00", "state": "free", "mode": "in_person"},
-    {"day": "tuesday", "start": "14:00", "end": "17:00", "state": "free", "mode": "in_person"},
-    {"day": "tuesday", "start": "19:00", "end": "21:00", "state": "free", "mode": "virtual"},
-    {"day": "wednesday", "start": "10:00", "end": "12:00", "state": "free", "mode": "in_person"},
-    {"day": "wednesday", "start": "15:00", "end": "18:00", "state": "free", "mode": "in_person"},
-    {"day": "thursday", "start": "14:00", "end": "17:00", "state": "free", "mode": "in_person"},
-    {"day": "thursday", "start": "19:00", "end": "21:00", "state": "if_needed", "mode": "virtual"},
-    {"day": "friday", "start": "10:00", "end": "13:00", "state": "free", "mode": "in_person"},
-    {"day": "sunday", "start": "16:00", "end": "20:00", "state": "free", "mode": "virtual"}
+    {"day": "monday", "start": "10:00", "end": "12:00", "state": "available", "mode": "in_person"},
+    {"day": "monday", "start": "15:00", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "14:00", "end": "17:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "19:00", "end": "21:00", "state": "available", "mode": "virtual"},
+    {"day": "wednesday", "start": "10:00", "end": "12:00", "state": "available", "mode": "in_person"},
+    {"day": "wednesday", "start": "15:00", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "thursday", "start": "14:00", "end": "17:00", "state": "available", "mode": "in_person"},
+    {"day": "thursday", "start": "19:00", "end": "21:00", "state": "might_be", "mode": "virtual"},
+    {"day": "friday", "start": "10:00", "end": "13:00", "state": "available", "mode": "in_person"},
+    {"day": "sunday", "start": "16:00", "end": "20:00", "state": "available", "mode": "virtual"}
    ],
    "overrides": [
     {
      "week_of": "2027-02-01",
      "note": "Midterms",
      "ranges": [
-      {"day": "tuesday", "start": "16:00", "end": "17:00", "state": "free", "mode": "in_person"},
-      {"day": "thursday", "start": "19:00", "end": "21:00", "state": "free", "mode": "virtual"},
-      {"day": "sunday", "start": "16:00", "end": "20:00", "state": "free", "mode": "virtual"}
+      {"day": "tuesday", "start": "16:00", "end": "17:00", "state": "available", "mode": "in_person"},
+      {"day": "thursday", "start": "19:00", "end": "21:00", "state": "available", "mode": "virtual"},
+      {"day": "sunday", "start": "16:00", "end": "20:00", "state": "available", "mode": "virtual"}
      ]
     }
    ]
@@ -122,14 +126,14 @@
    "zone": "America/Los_Angeles",
    "updated_at": "2027-01-25T17:40:00Z",
    "typical": [
-    {"day": "monday", "start": "13:00", "end": "17:00", "state": "free", "mode": "in_person"},
-    {"day": "tuesday", "start": "15:00", "end": "18:00", "state": "free", "mode": "in_person"},
-    {"day": "tuesday", "start": "19:00", "end": "22:00", "state": "free", "mode": "virtual"},
-    {"day": "wednesday", "start": "13:00", "end": "17:00", "state": "free", "mode": "in_person"},
-    {"day": "thursday", "start": "15:00", "end": "18:00", "state": "if_needed", "mode": "in_person"},
-    {"day": "friday", "start": "09:00", "end": "12:00", "state": "free", "mode": "in_person"},
-    {"day": "saturday", "start": "10:00", "end": "14:00", "state": "free", "mode": "virtual"},
-    {"day": "sunday", "start": "17:00", "end": "21:00", "state": "free", "mode": "virtual"}
+    {"day": "monday", "start": "13:00", "end": "17:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "15:00", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "19:00", "end": "22:00", "state": "available", "mode": "virtual"},
+    {"day": "wednesday", "start": "13:00", "end": "17:00", "state": "available", "mode": "in_person"},
+    {"day": "thursday", "start": "15:00", "end": "18:00", "state": "might_be", "mode": "in_person"},
+    {"day": "friday", "start": "09:00", "end": "12:00", "state": "available", "mode": "in_person"},
+    {"day": "saturday", "start": "10:00", "end": "14:00", "state": "available", "mode": "virtual"},
+    {"day": "sunday", "start": "17:00", "end": "21:00", "state": "available", "mode": "virtual"}
    ],
    "overrides": []
   },
@@ -138,23 +142,23 @@
    "zone": "America/Los_Angeles",
    "updated_at": "2027-01-06T03:15:00Z",
    "typical": [
-    {"day": "monday", "start": "09:00", "end": "11:00", "state": "free", "mode": "in_person"},
-    {"day": "monday", "start": "16:00", "end": "19:00", "state": "free", "mode": "in_person"},
-    {"day": "tuesday", "start": "13:00", "end": "17:00", "state": "free", "mode": "in_person"},
-    {"day": "tuesday", "start": "20:00", "end": "22:00", "state": "free", "mode": "virtual"},
-    {"day": "wednesday", "start": "16:00", "end": "19:00", "state": "free", "mode": "in_person"},
-    {"day": "thursday", "start": "13:00", "end": "16:00", "state": "free", "mode": "in_person"},
-    {"day": "friday", "start": "11:00", "end": "15:00", "state": "free", "mode": "in_person"},
-    {"day": "sunday", "start": "15:00", "end": "19:00", "state": "free", "mode": "virtual"}
+    {"day": "monday", "start": "09:00", "end": "11:00", "state": "available", "mode": "in_person"},
+    {"day": "monday", "start": "16:00", "end": "19:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "13:00", "end": "17:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "20:00", "end": "22:00", "state": "available", "mode": "virtual"},
+    {"day": "wednesday", "start": "16:00", "end": "19:00", "state": "available", "mode": "in_person"},
+    {"day": "thursday", "start": "13:00", "end": "16:00", "state": "available", "mode": "in_person"},
+    {"day": "friday", "start": "11:00", "end": "15:00", "state": "available", "mode": "in_person"},
+    {"day": "sunday", "start": "15:00", "end": "19:00", "state": "available", "mode": "virtual"}
    ],
    "overrides": [
     {
      "week_of": "2027-02-01",
      "note": "Two midterms",
      "ranges": [
-      {"day": "tuesday", "start": "16:00", "end": "17:00", "state": "free", "mode": "in_person"},
-      {"day": "friday", "start": "13:00", "end": "15:00", "state": "free", "mode": "in_person"},
-      {"day": "sunday", "start": "15:00", "end": "19:00", "state": "free", "mode": "virtual"}
+      {"day": "tuesday", "start": "16:00", "end": "17:00", "state": "available", "mode": "in_person"},
+      {"day": "friday", "start": "13:00", "end": "15:00", "state": "available", "mode": "in_person"},
+      {"day": "sunday", "start": "15:00", "end": "19:00", "state": "available", "mode": "virtual"}
      ]
     }
    ]
@@ -164,13 +168,13 @@
    "zone": "America/Los_Angeles",
    "updated_at": "2027-01-12T22:31:00Z",
    "typical": [
-    {"day": "monday", "start": "15:00", "end": "17:00", "state": "if_needed", "mode": "in_person"},
-    {"day": "tuesday", "start": "15:30", "end": "18:00", "state": "free", "mode": "in_person"},
-    {"day": "tuesday", "start": "19:00", "end": "21:00", "state": "free", "mode": "virtual"},
-    {"day": "wednesday", "start": "15:00", "end": "17:00", "state": "free", "mode": "in_person"},
-    {"day": "thursday", "start": "15:30", "end": "18:00", "state": "free", "mode": "in_person"},
-    {"day": "friday", "start": "10:00", "end": "12:00", "state": "free", "mode": "virtual"},
-    {"day": "sunday", "start": "18:00", "end": "21:00", "state": "free", "mode": "virtual"}
+    {"day": "monday", "start": "15:00", "end": "17:00", "state": "might_be", "mode": "in_person"},
+    {"day": "tuesday", "start": "15:30", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "19:00", "end": "21:00", "state": "available", "mode": "virtual"},
+    {"day": "wednesday", "start": "15:00", "end": "17:00", "state": "available", "mode": "in_person"},
+    {"day": "thursday", "start": "15:30", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "friday", "start": "10:00", "end": "12:00", "state": "available", "mode": "virtual"},
+    {"day": "sunday", "start": "18:00", "end": "21:00", "state": "available", "mode": "virtual"}
    ],
    "overrides": []
   },
@@ -179,13 +183,13 @@
    "zone": "America/Los_Angeles",
    "updated_at": "2027-01-08T16:05:00Z",
    "typical": [
-    {"day": "monday", "start": "16:00", "end": "18:00", "state": "free", "mode": "virtual"},
-    {"day": "tuesday", "start": "16:00", "end": "18:00", "state": "free", "mode": "in_person"},
-    {"day": "tuesday", "start": "19:00", "end": "20:30", "state": "free", "mode": "virtual"},
-    {"day": "wednesday", "start": "09:00", "end": "12:00", "state": "free", "mode": "in_person"},
-    {"day": "thursday", "start": "16:00", "end": "18:00", "state": "free", "mode": "in_person"},
-    {"day": "friday", "start": "10:00", "end": "12:00", "state": "free", "mode": "in_person"},
-    {"day": "sunday", "start": "17:00", "end": "20:00", "state": "if_needed", "mode": "virtual"}
+    {"day": "monday", "start": "16:00", "end": "18:00", "state": "available", "mode": "virtual"},
+    {"day": "tuesday", "start": "16:00", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "tuesday", "start": "19:00", "end": "20:30", "state": "available", "mode": "virtual"},
+    {"day": "wednesday", "start": "09:00", "end": "12:00", "state": "available", "mode": "in_person"},
+    {"day": "thursday", "start": "16:00", "end": "18:00", "state": "available", "mode": "in_person"},
+    {"day": "friday", "start": "10:00", "end": "12:00", "state": "available", "mode": "in_person"},
+    {"day": "sunday", "start": "17:00", "end": "20:00", "state": "might_be", "mode": "virtual"}
    ],
    "overrides": []
   }
@@ -208,11 +212,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, in person. It starts 30 minutes after your TA meeting.",
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
      "reason_by": "clef-2"
     },
     {
@@ -223,11 +227,11 @@
      "start": "11:00",
      "end": "12:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, online. In person, fewer of you could come.",
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
      "reason_by": "clef-2"
     },
     {
@@ -238,11 +242,11 @@
      "start": "18:00",
      "end": "19:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
-     "if_needed": ["u-sofia"],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
      "cant": [],
      "missing": [],
-     "reason": "Four of five are free online, and one more can make it if needed.",
+     "reason": "Four of five are available online, and one more might be.",
      "reason_by": "clef-2"
     }
    ]
@@ -263,11 +267,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": ["u-priya"],
-     "reason": "All four who shared their availability are free, in person. It starts 30 minutes after your TA meeting.",
+     "reason": "All four who shared their availability can come, in person. It starts 30 minutes after your TA meeting.",
      "reason_by": "clef-2"
     },
     {
@@ -278,11 +282,11 @@
      "start": "10:00",
      "end": "11:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": ["u-priya"],
-     "reason": "All four who shared their availability are free, online. In person, fewer of you could come.",
+     "reason": "All four who shared their availability can come, online. In person, fewer of you could come.",
      "reason_by": "clef-2"
     },
     {
@@ -293,11 +297,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-lucas", "u-sofia"],
-     "if_needed": ["u-jonah"],
+     "available": ["u-maya", "u-lucas", "u-sofia"],
+     "might_be": ["u-jonah"],
      "cant": [],
      "missing": ["u-priya"],
-     "reason": "Three of four are free in person, and one more can make it if needed.",
+     "reason": "Three of four are available in person, and one more might be.",
      "reason_by": "clef-2"
     }
    ],
@@ -319,11 +323,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya"],
+     "might_be": [],
      "cant": [],
      "missing": ["u-lucas", "u-sofia"],
-     "reason": "All three who shared their availability are free, in person. It starts 30 minutes after your TA meeting.",
+     "reason": "All three who shared their availability can come, in person. It starts 30 minutes after your TA meeting.",
      "reason_by": "clef-2"
     },
     {
@@ -334,11 +338,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya"],
+     "might_be": [],
      "cant": [],
      "missing": ["u-lucas", "u-sofia"],
-     "reason": "All three who shared their availability are free, in person.",
+     "reason": "All three who shared their availability can come, in person.",
      "reason_by": "clef-2"
     },
     {
@@ -349,11 +353,11 @@
      "start": "11:00",
      "end": "12:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya"],
+     "might_be": [],
      "cant": [],
      "missing": ["u-lucas", "u-sofia"],
-     "reason": "All three who shared their availability are free, in person.",
+     "reason": "All three who shared their availability can come, in person.",
      "reason_by": "clef-2"
     }
    ],
@@ -375,11 +379,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, in person. It starts 30 minutes after your TA meeting.",
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
      "reason_by": "clef-2"
     },
     {
@@ -390,11 +394,11 @@
      "start": "11:00",
      "end": "12:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, online. In person, fewer of you could come.",
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
      "reason_by": "clef-2"
     },
     {
@@ -405,18 +409,18 @@
      "start": "18:00",
      "end": "19:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
-     "if_needed": ["u-sofia"],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
      "cant": [],
      "missing": [],
-     "reason": "Four of five are free online, and one more can make it if needed.",
+     "reason": "Four of five are available online, and one more might be.",
      "reason_by": "clef-2"
     }
    ],
    "nudge": {"can_nudge": ["u-jonah"], "last_nudged_at": "2027-01-24T18:00:00Z"}
   },
   "in_person_90": {
-   "about": "The team wants 90 minutes in person. No time has all five: the best ones leave someone out or lean on 'if needed'.",
+   "about": "The team wants 90 minutes in person. No time has all five: the best ones leave someone out or lean on 'might be'.",
    "viewer": "u-maya",
    "decision_rule": {"kind": "majority"},
    "not_shared": [],
@@ -431,11 +435,11 @@
      "start": "15:30",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": [],
      "cant": ["u-sofia"],
      "missing": [],
-     "reason": "Four of five are free in person; one can't. It starts right after your TA meeting.",
+     "reason": "Four of five are available in person; one can't. It starts right after your TA meeting.",
      "reason_by": "clef-2"
     },
     {
@@ -446,11 +450,11 @@
      "start": "15:00",
      "end": "16:30",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-lucas"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-lucas"],
+     "might_be": [],
      "cant": ["u-priya", "u-sofia"],
      "missing": [],
-     "reason": "Three of five are free in person; two can't.",
+     "reason": "Three of five are available in person; two can't.",
      "reason_by": "clef-2"
     },
     {
@@ -461,11 +465,11 @@
      "start": "10:00",
      "end": "11:30",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-sofia"],
+     "might_be": [],
      "cant": ["u-priya", "u-lucas"],
      "missing": [],
-     "reason": "Three of five are free in person; two can't.",
+     "reason": "Three of five are available in person; two can't.",
      "reason_by": "clef-2"
     }
    ]
@@ -486,11 +490,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, in person. It starts 30 minutes after your TA meeting.",
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
      "reason_by": "clef-2"
     },
     {
@@ -501,11 +505,11 @@
      "start": "18:00",
      "end": "19:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
-     "if_needed": ["u-sofia"],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
      "cant": [],
      "missing": [],
-     "reason": "Four of five are free online, and one more can make it if needed.",
+     "reason": "Four of five are available online, and one more might be.",
      "reason_by": "clef-2"
     },
     {
@@ -516,11 +520,11 @@
      "start": "10:00",
      "end": "11:00",
      "mode": "virtual",
-     "free": ["u-jonah", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-jonah", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": ["u-maya", "u-priya"],
      "missing": [],
-     "reason": "Three of five are free online; two can't. In person, fewer of you could come.",
+     "reason": "Three of five are available online; two can't. In person, fewer of you could come.",
      "reason_by": "clef-2"
     }
    ],
@@ -542,11 +546,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, in person. It starts 30 minutes after your TA meeting.",
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
      "reason_by": "clef-2"
     },
     {
@@ -557,11 +561,11 @@
      "start": "11:00",
      "end": "12:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, online. In person, fewer of you could come.",
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
      "reason_by": "clef-2"
     },
     {
@@ -572,11 +576,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-sofia"],
-     "if_needed": ["u-lucas"],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-sofia"],
+     "might_be": ["u-lucas"],
      "cant": [],
      "missing": [],
-     "reason": "Four of five are free online, and one more can make it if needed. In person, fewer of you could come.",
+     "reason": "Four of five are available online, and one more might be. In person, fewer of you could come.",
      "reason_by": "clef-2"
     }
    ]
@@ -597,8 +601,8 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
      "reason": null,
@@ -612,8 +616,8 @@
      "start": "11:00",
      "end": "12:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
      "reason": null,
@@ -627,8 +631,8 @@
      "start": "18:00",
      "end": "19:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
-     "if_needed": ["u-sofia"],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
      "cant": [],
      "missing": [],
      "reason": null,
@@ -652,11 +656,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, in person. It starts 30 minutes after your TA meeting.",
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
      "reason_by": "clef-2"
     },
     {
@@ -667,11 +671,11 @@
      "start": "11:00",
      "end": "12:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, online. In person, fewer of you could come.",
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
      "reason_by": "clef-2"
     },
     {
@@ -682,11 +686,11 @@
      "start": "18:00",
      "end": "19:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
-     "if_needed": ["u-sofia"],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
      "cant": [],
      "missing": [],
-     "reason": "Four of five are free online, and one more can make it if needed.",
+     "reason": "Four of five are available online, and one more might be.",
      "reason_by": "clef-2"
     }
    ],
@@ -742,11 +746,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, in person. It starts 30 minutes after your TA meeting.",
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
      "reason_by": "clef-2"
     },
     {
@@ -757,11 +761,11 @@
      "start": "11:00",
      "end": "12:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, online. In person, fewer of you could come.",
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
      "reason_by": "clef-2"
     },
     {
@@ -772,11 +776,11 @@
      "start": "18:00",
      "end": "19:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
-     "if_needed": ["u-sofia"],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
      "cant": [],
      "missing": [],
-     "reason": "Four of five are free online, and one more can make it if needed.",
+     "reason": "Four of five are available online, and one more might be.",
      "reason_by": "clef-2"
     }
    ],
@@ -841,11 +845,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, in person. It starts 30 minutes after your TA meeting.",
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
      "reason_by": "clef-2"
     },
     {
@@ -856,11 +860,11 @@
      "start": "11:00",
      "end": "12:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, online. In person, fewer of you could come.",
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
      "reason_by": "clef-2"
     },
     {
@@ -871,11 +875,11 @@
      "start": "18:00",
      "end": "19:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
-     "if_needed": ["u-sofia"],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
      "cant": [],
      "missing": [],
-     "reason": "Four of five are free online, and one more can make it if needed.",
+     "reason": "Four of five are available online, and one more might be.",
      "reason_by": "clef-2"
     }
    ],
@@ -931,11 +935,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, in person. It starts 30 minutes after your TA meeting.",
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
      "reason_by": "clef-2"
     },
     {
@@ -946,11 +950,11 @@
      "start": "11:00",
      "end": "12:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, online. In person, fewer of you could come.",
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
      "reason_by": "clef-2"
     },
     {
@@ -961,11 +965,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-sofia"],
-     "if_needed": ["u-lucas"],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-sofia"],
+     "might_be": ["u-lucas"],
      "cant": [],
      "missing": [],
-     "reason": "Four of five are free online, and one more can make it if needed. In person, fewer of you could come.",
+     "reason": "Four of five are available online, and one more might be. In person, fewer of you could come.",
      "reason_by": "clef-2"
     }
    ],
@@ -1027,11 +1031,11 @@
      "start": "16:00",
      "end": "17:00",
      "mode": "in_person",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, in person. It starts 30 minutes after your TA meeting.",
+     "reason": "All five of you are available, in person. It starts 30 minutes after your TA meeting.",
      "reason_by": "clef-2"
     },
     {
@@ -1042,11 +1046,11 @@
      "start": "11:00",
      "end": "12:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
-     "if_needed": [],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas", "u-sofia"],
+     "might_be": [],
      "cant": [],
      "missing": [],
-     "reason": "All five of you are free, online. In person, fewer of you could come.",
+     "reason": "All five of you are available, online. In person, fewer of you could come.",
      "reason_by": "clef-2"
     },
     {
@@ -1057,11 +1061,11 @@
      "start": "18:00",
      "end": "19:00",
      "mode": "virtual",
-     "free": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
-     "if_needed": ["u-sofia"],
+     "available": ["u-maya", "u-jonah", "u-priya", "u-lucas"],
+     "might_be": ["u-sofia"],
      "cant": [],
      "missing": [],
-     "reason": "Four of five are free online, and one more can make it if needed.",
+     "reason": "Four of five are available online, and one more might be.",
      "reason_by": "clef-2"
     }
    ],
