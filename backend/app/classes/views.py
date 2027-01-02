@@ -4,7 +4,7 @@ Classes views — parameter handling and responses
 
 from uuid import UUID
 
-from fastapi import Depends, File, HTTPException, UploadFile
+from fastapi import Depends, File, Form, HTTPException, UploadFile
 
 from app.auth.controller import get_user_role
 from app.classes import controller
@@ -159,16 +159,21 @@ def get_class_roster_timeline(
 async def upload_class_roster(
     class_id: UUID,
     file: UploadFile = File(...),
+    dry_run: bool = Form(False),
+    remove_sections: list[str] = Form([]),
     user_id: str = Depends(require_user),
 ):
-    """Replace the class roster from a UCSC CSV export (the class instructor; checked in the
-    controller)."""
+    """Upload a UCSC CSV export to the class roster, replacing the sections it lists and those in
+    ``remove_sections`` (the class instructor; checked in the controller). ``dry_run`` changes
+    nothing and answers what the upload would do."""
     raw = await file.read()
     try:
         csv_text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise HTTPException(status_code=400, detail="CSV must be UTF-8 encoded") from exc
-    return controller.upload_class_roster(class_id, csv_text, user_id)
+    return controller.upload_class_roster(
+        class_id, csv_text, user_id, dry_run=dry_run, remove_sections=remove_sections
+    )
 
 
 def add_manual_roster_student(

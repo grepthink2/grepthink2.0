@@ -274,6 +274,35 @@ def test_a_class_owner_whose_account_is_a_student_reaches_the_owner_check(
     assert str(call.arguments[scope]) == SCOPES[scope]
 
 
+@pytest.mark.parametrize(
+    ("fields", "dry_run", "remove_sections"),
+    [
+        ({}, False, []),  # a client from before there were sections sends the file alone
+        ({"dry_run": "true", "remove_sections": ["02", "03"]}, True, ["02", "03"]),
+        ({"remove_sections": "02"}, False, ["02"]),
+    ],
+    ids=["file-only", "dry-run", "one-section"],
+)
+def test_a_roster_uploads_form_fields_reach_the_controller(
+    client: TestClient, monkeypatch, fields, dry_run, remove_sections
+):
+    calls = []
+    monkeypatch.setattr(
+        f"{CLASSES}.upload_class_roster",
+        lambda *args, **kwargs: calls.append((args, kwargs)) or {"ok": True},
+    )
+    res = client.post(
+        f"/api/classes/{CLASS}/roster",
+        headers=header_for(sub=OWNER),
+        files={"file": ("roster.csv", b"Section,Email Address,Status\n", "text/csv")},
+        data=fields,
+    )
+    assert res.status_code == 200, res.text
+    [(args, kwargs)] = calls
+    assert (str(args[0]), *args[1:]) == (CLASS, "Section,Email Address,Status\n", OWNER)
+    assert kwargs == {"dry_run": dry_run, "remove_sections": remove_sections}
+
+
 def test_cancelling_an_invite_with_a_job_id_that_is_not_a_uuid_answers_422(
     client: TestClient, monkeypatch
 ):

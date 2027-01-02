@@ -6,6 +6,7 @@ import csv
 import datetime
 import io
 import logging
+from collections.abc import Collection
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -13,10 +14,10 @@ from fastapi import HTTPException
 from app.assignments import deadlines
 from app.classes import invites, terms
 from app.classes.models import END_BEFORE_START, END_TOO_LATE, UpdateClassSprintsRequest
-from app.classes.roster_sections import section_name
+from app.classes.roster_sections import plan_upload, section_name
 from app.config import settings
 from app.core import authz
-from app.core.db import fan_out, get_client, retry_on_disconnect
+from app.core.db import fan_out, get_client, paged, retry_on_disconnect
 from app.institutions.controller import (
     institution_summaries,
     institution_timezone,
@@ -39,7 +40,8 @@ from app.utils.generators import generate_course_code, normalize_course_code
 
 logger = logging.getLogger(__name__)
 
-_ROSTER_INSERT_BATCH = 200
+#: Roster rows deleted in one request: their ids travel in its address.
+_ROSTER_IDS_PER_DELETE = 100
 
 
 def normalize_roster_status(raw: str) -> str:
@@ -1663,57 +1665,28 @@ def get_class_roster_timeline(class_id: UUID, instructor_id: str) -> dict:
         raise HTTPException(status_code=500, detail="Failed to fetch roster timeline")
 
 
-def _remove_dropped_roster_students_from_teams(client, class_id: str) -> int:
-    """Remove registered students marked dropped on the roster from class teams.
+def _remove_dropped_roster_students_from_teams(
+    client, class_id: str, dropped_by_user: dict[str, dict], projects: list[dict]
+) -> int:
+    """Take the students a roster upload marks dropped off the class's teams.
 
-    Called after a roster CSV upload. Any matched GrepThink profile whose roster
-    row is ``dropped`` is removed from every project in the class, and loses their
-    pending join requests and invitations there, on a team or not. The teammates
-    who stay on each team get one in-app notification per student who left it;
-    students leaving the same team are not notified about each other. Answers how
-    many memberships were removed.
+    ``dropped_by_user`` holds the file's Dropped students who have an account, as their rows by
+    profile id, and ``projects`` the class's teams (``_projects_with_member_ids``). Each of the
+    students is removed from every team in the class, and loses their pending join requests and
+    invitations there, on a team or not. The teammates who stay on each team get one in-app
+    notification per student who left it; students leaving the same team are not notified about
+    each other. Answers how many memberships were removed.
 
-    Round trips, however many students leave: the dropped roster rows and the
-    class's projects with their member ids (concurrently), one join-request delete,
-    one membership delete, a recount (one read plus one update per affected
-    project) and one notification insert. It used to be about 6 per removal.
+    Round trips, however many students leave: one join-request delete, one membership delete, a
+    recount (one read plus one update per affected project) and one notification insert.
     """
+    if not dropped_by_user or not projects:
+        return 0
+
     from app.notifications.controller import notify_members_of_dropped_students
     from app.projects.controller import recount_num_members
 
     cid = str(class_id)
-    reads = fan_out(
-        {
-            "dropped": lambda: (
-                (
-                    client.table("roster_entries")
-                    .select("matched_profile_id, email, first_name, last_name")
-                    .eq("course_id", cid)
-                    .eq("status", "dropped")
-                    .execute()
-                ).data
-                or []
-            ),
-            "projects": lambda: (
-                (
-                    client.table("projects")
-                    .select("id, name, project_members(user_id)")
-                    .eq("class_id", cid)
-                    .execute()
-                ).data
-                or []
-            ),
-        }
-    )
-    dropped_by_user = {
-        str(row["matched_profile_id"]): row
-        for row in reads["dropped"]
-        if row.get("matched_profile_id")
-    }
-    projects = reads["projects"]
-    if not dropped_by_user or not projects:
-        return 0
-
     project_ids = [p["id"] for p in projects]
     # Everyone dropped loses their pending requests and invitations, on a team or not.
     client.table("project_join_requests").delete().in_(
@@ -1772,12 +1745,83 @@ def _remove_dropped_roster_students_from_teams(client, class_id: str) -> int:
     return len(removed)
 
 
-def upload_class_roster(class_id: UUID, csv_text: str, instructor_id: str) -> dict:
-    """
-    Replace all roster_entries for a class from a UCSC roster CSV.
+def _sections_to_remove(names: Collection[str]) -> set[str]:
+    """``names`` as sections are stored, without the blank ones. 400 for one no section can have."""
+    try:
+        return {section for name in names if (section := section_name(name))}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    Deletes existing rows for course_id, then bulk-inserts parsed entries. Answers the counts, and
-    in ``skipped_rows`` the rows left out because they have no email (see ``_parse_roster_csv``).
+
+def _uploaded_roster_rows(client, class_id: str) -> list[dict]:
+    """The class's roster rows that came from a file, for ``plan_upload``. Paged: a row this read
+    missed would stay on the roster."""
+    return paged(
+        lambda count: (
+            client.table("roster_entries")
+            .select("id, email, status, section, matched_profile_id", count=count)
+            .eq("course_id", class_id)
+            .eq("is_manual", False)
+            .order("id")
+        )
+    )
+
+
+def _leaving_teams(
+    dropped_by_user: dict[str, dict], profiles: dict[str, dict], projects: list[dict]
+) -> list[dict]:
+    """``{name, project_name}`` for each dropped student and each team they are on, by name.
+
+    Named as the roster page names them. ``profiles`` are by email.
+    """
+    leaving = []
+    for project in projects:
+        for member in project.get("project_members") or []:
+            row = dropped_by_user.get(member.get("user_id"))
+            if row:
+                email = row["email"]
+                leaving.append(
+                    {
+                        "name": _resolve_roster_display_name(profiles.get(email), row, email),
+                        "project_name": project.get("name") or "Unknown project",
+                    }
+                )
+    leaving.sort(key=lambda one: (one["name"].casefold(), one["project_name"].casefold()))
+    return leaving
+
+
+def upload_class_roster(
+    class_id: UUID,
+    csv_text: str,
+    instructor_id: str,
+    *,
+    dry_run: bool = False,
+    remove_sections: Collection[str] = (),
+) -> dict:
+    """
+    Upload a UCSC roster CSV to a class (class instructor only).
+
+    The file replaces the sections it lists and leaves the others alone; one that names no
+    sections replaces everything uploaded before (``plan_upload`` has the rules).
+    ``remove_sections`` takes other sections off with it. Rows added by hand always stay. The
+    file's Dropped students leave their teams, and nobody else does.
+
+    ``dry_run`` changes nothing and answers what the upload would do, in the same keys:
+
+    - ``inserted_count``, ``matched_count``: the rows added, and those with an account.
+    - ``skipped_rows``: the rows left out because they have no email (``_parse_roster_csv``).
+    - ``sections``, ``replaced``, ``kept``: what the file lists, what goes and what stays, each
+      ``[{name, students}]`` without the Dropped ones. ``left_out``: how many students the
+      roster loses.
+    - ``leaving_teams``: ``[{name, project_name}]``, and ``removed_from_teams``, how many.
+
+    The new rows are saved in one insert before the old ones are deleted, so an upload that fails
+    never leaves the class without a roster. If it fails in between, both are there until the same
+    file is uploaded again, which replaces both.
+
+    Round trips: the class; then the accounts behind the file's emails (one per 100), the
+    uploaded rows and the teams, in one concurrent wave; then one insert, one delete per 100 old
+    rows, the reminder, and what ``_remove_dropped_roster_students_from_teams`` costs.
     """
     try:
         client = get_client()
@@ -1786,72 +1830,68 @@ def upload_class_roster(class_id: UUID, csv_text: str, instructor_id: str) -> di
         _require_owner(client, instructor_id, cid)
 
         parsed_rows, skipped_rows = _parse_roster_csv(csv_text)
-        emails = [r["email"] for r in parsed_rows]
+        remove = _sections_to_remove(remove_sections)
+        emails = [row["email"] for row in parsed_rows]
+        reads = fan_out(
+            {
+                "profiles": lambda: invites.find_student_profiles_by_email(client, emails),
+                "current": lambda: _uploaded_roster_rows(client, cid),
+                "projects": lambda: _projects_with_member_ids(client, cid),
+            }
+        )
+        profiles, projects = reads["profiles"], reads["projects"]
+        profile_ids = {email: profile["id"] for email, profile in profiles.items()}
 
-        profile_map: dict[str, str] = {}
-        for i in range(0, len(emails), _ROSTER_INSERT_BATCH):
-            batch = emails[i : i + _ROSTER_INSERT_BATCH]
-            profiles_res = (
-                client.table("profiles")
-                .select("id, email, edu_email")
-                .in_("edu_email", batch)
-                .execute()
-            )
-            for p in profiles_res.data or []:
-                edu = (p.get("edu_email") or "").strip().lower()
-                if edu:
-                    profile_map[edu] = p["id"]
-
-            remaining = [e for e in batch if e not in profile_map]
-            if remaining:
-                email_res = (
-                    client.table("profiles")
-                    .select("id, email, edu_email")
-                    .in_("email", remaining)
-                    .execute()
-                )
-                for p in email_res.data or []:
-                    primary = (p.get("email") or "").strip().lower()
-                    if primary and primary not in profile_map:
-                        profile_map[primary] = p["id"]
-
-        # Manually-added rows (is_manual = true) are never touched by a
-        # roster re-upload — only rows sourced from a previous CSV are replaced.
-        client.table("roster_entries").delete().eq("course_id", cid).eq(
-            "is_manual", False
-        ).execute()
+        plan = plan_upload(parsed_rows, reads["current"], profile_ids, remove)
+        dropped_by_user = {
+            profile_ids[row["email"]]: row
+            for row in plan.insert
+            if row["status"] == "dropped" and row["email"] in profile_ids
+        }
+        leaving_teams = _leaving_teams(dropped_by_user, profiles, projects)
+        answer = {
+            "inserted_count": len(plan.insert),
+            "matched_count": sum(row["email"] in profile_ids for row in plan.insert),
+            "removed_from_teams": len(leaving_teams),
+            "skipped_rows": skipped_rows,
+            "sections": plan.sections,
+            "replaced": plan.replaced,
+            "kept": plan.kept,
+            "left_out": plan.left_out,
+            "leaving_teams": leaving_teams,
+        }
+        if dry_run:
+            return answer
 
         now = datetime.datetime.now(datetime.UTC).isoformat()
-        insert_rows = []
-        matched_count = 0
-        for row in parsed_rows:
-            email = row["email"]
-            matched_id = profile_map.get(email)
-            if matched_id:
-                matched_count += 1
-            insert_rows.append(
-                {
-                    "course_id": cid,
-                    "email": email,
-                    "status": row["status"],
-                    "first_name": row.get("first_name") or None,
-                    "last_name": row.get("last_name") or None,
-                    "matched_profile_id": matched_id,
-                    "uploaded_at": now,
-                }
-            )
-
-        for i in range(0, len(insert_rows), _ROSTER_INSERT_BATCH):
-            client.table("roster_entries").insert(
-                insert_rows[i : i + _ROSTER_INSERT_BATCH]
+        insert_rows = [
+            {
+                "course_id": cid,
+                "email": row["email"],
+                "status": row["status"],
+                "section": row["section"],
+                "first_name": row["first_name"] or None,
+                "last_name": row["last_name"] or None,
+                "matched_profile_id": profile_ids.get(row["email"]),
+                "uploaded_at": now,
+                "is_manual": False,
+            }
+            for row in plan.insert
+        ]
+        if insert_rows:
+            client.table("roster_entries").insert(insert_rows).execute()
+        for i in range(0, len(plan.delete_ids), _ROSTER_IDS_PER_DELETE):
+            client.table("roster_entries").delete().eq("course_id", cid).in_(
+                "id", plan.delete_ids[i : i + _ROSTER_IDS_PER_DELETE]
             ).execute()
 
         logger.info(
-            "Roster uploaded | class_id=%s rows=%d matched=%d skipped=%d uploaded_by=%s",
+            "Roster uploaded | class_id=%s rows=%d matched=%d skipped=%d deleted=%d uploaded_by=%s",
             class_id,
-            len(insert_rows),
-            matched_count,
+            answer["inserted_count"],
+            answer["matched_count"],
             len(skipped_rows),
+            len(plan.delete_ids),
             instructor_id,
         )
 
@@ -1859,14 +1899,10 @@ def upload_class_roster(class_id: UUID, csv_text: str, instructor_id: str) -> di
 
         dismiss_roster_upload_notification(instructor_id, cid)
 
-        removed_from_teams = _remove_dropped_roster_students_from_teams(client, cid)
-
-        return {
-            "inserted_count": len(insert_rows),
-            "matched_count": matched_count,
-            "removed_from_teams": removed_from_teams,
-            "skipped_rows": skipped_rows,
-        }
+        removed_from_teams = _remove_dropped_roster_students_from_teams(
+            client, cid, dropped_by_user, projects
+        )
+        return {**answer, "removed_from_teams": removed_from_teams}
     except HTTPException:
         raise
     except Exception:
@@ -1885,7 +1921,7 @@ def add_manual_roster_student(
     Manually add a student to the class roster (class instructor only).
 
     Manual rows are flagged with ``is_manual = true`` so a later CSV roster
-    upload — which replaces non-manual rows — never deletes them. Class
+    upload — which replaces only rows from a file — never deletes them. Class
     status for these rows is surfaced to the UI as ``manual``.
     """
     try:
