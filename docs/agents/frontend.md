@@ -69,6 +69,9 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   same values in their own stylesheets. The bell's panel (`features/notifications/`) is a lazy chunk, a
   non-modal dialog in the kit's Popover, and a sheet under the header on phones; its rows' keyboard and
   focus rules are in `NotificationsPanel.tsx`.
+- **On phones the header is one 64px row** (to 768px). Its title is the page's name alone, the last crumb, in up to
+  two lines; `parentCrumb` (`Layout/breadcrumbs.ts`) gives the back button beside it, never the class itself. An
+  instructor's class description and access code (`Layout/ClassDetails.tsx`) are on the Dashboard there, not in the header.
 - **The sidebar's groups** are data, in `features/app/config/sidebar.ts`: a group has an id, a title, an icon and its pages;
   pages in no group are always in sight. An id is one group in every role that has it (`team` is Team and Teams), because
   what is open is kept by id. No two icons in one sidebar are the same, the groups' included. `Layout/Sidebar.tsx` draws a
@@ -209,7 +212,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
 - **A page gets its arrival from the shell,** and does nothing for it: `usePageArrival` (called in `AppView`) plays it on
   the children of `<main>` but the header, as the address commits. `arrivalFor` (`features/app/pageArrival.ts`) decides
   which, from the two paths, the router's navigation type and where the last press was: a fade from the sidebar, the
-  header or a dialog; from the right for a press in the page that goes deeper; nothing for Back, a breadcrumb, a link up,
+  header or a dialog; from the right for a press in the page that goes deeper; nothing for Back, a breadcrumb, the header's back button, a link up,
   a redirect (`replace`) or a change of `?…` or `#…` alone.
   - A path is as deep as its parts under `/app`, so a new page needs an entry only when its path does not say how it
     relates to the others. `pageOf` there lists the paths that are one page, whose tabs or panes have addresses: Modules

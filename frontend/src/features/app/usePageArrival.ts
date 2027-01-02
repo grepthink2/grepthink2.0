@@ -20,7 +20,7 @@ function pressOn(target: EventTarget | null, main: HTMLElement | null): Press {
   if (!main?.contains(target) || target.closest('[role="dialog"], [role="alertdialog"]')) {
     return { origin: 'elsewhere', switchesClass };
   }
-  if (target.closest('.app-header__page-title')) return { origin: 'title', switchesClass };
+  if (target.closest('.app-header__page-title, .app-header__back')) return { origin: 'title', switchesClass };
   return { origin: target.closest('.app-header') ? 'elsewhere' : 'page', switchesClass };
 }
 
