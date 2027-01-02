@@ -20,7 +20,7 @@ import { api, type ApiSkippedRosterRow } from '@/lib/api';
 import { uploadAnswer } from '@/test/rosterUpload';
 import Roster from '../Roster';
 
-/** A file with two sections: the page adds them up. */
+/** A file with two sections. */
 const answer = (students: number, skipped_rows: ApiSkippedRosterRow[]) => uploadAnswer({
   inserted_count: students + 1, // one of them Dropped, whom the page does not count
   skipped_rows,

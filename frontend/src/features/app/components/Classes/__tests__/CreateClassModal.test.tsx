@@ -322,7 +322,8 @@ describe('CreateClassModal — a roster with rows that have no email', () => {
     state.institutions = []; // no school to pick
     vi.mocked(api.uploadClassRoster).mockResolvedValue({
       ...UPLOADED,
-      inserted_count: 2,
+      inserted_count: 3, // one of them in two sections
+      student_count: 2,
       skipped_rows: [{ row: 3, name: 'Nora Mail' }],
     });
     const user = userEvent.setup();

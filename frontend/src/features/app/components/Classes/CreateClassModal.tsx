@@ -284,7 +284,7 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     let skipped: RosterRowsSkipped | null = null;
     if (csvFile) {
       try {
-        const { inserted_count: added, skipped_rows: rows } = await api.uploadClassRoster(createdId, csvFile);
+        const { student_count: added, skipped_rows: rows } = await api.uploadClassRoster(createdId, csvFile);
         if (rows.length > 0) skipped = { className, added, rows };
       } catch (err) {
         console.error('Failed to upload the roster of a new class:', err);

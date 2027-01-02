@@ -324,7 +324,7 @@ def test_an_accounts_other_address_comes_after_what_is_known_of_a_row(looked_up,
     assert _said(plan)["added"] == "bo.new 01 dropped"
 
 
-def test_a_new_row_has_the_account_the_lookup_finds_else_the_one_on_the_row_it_replaces():
+def test_a_new_row_has_the_account_the_lookup_finds_else_the_one_on_a_row_with_its_email():
     roster = _roster("ann 01, bo 01, cy 01, di 02", {f"{n}@example.edu": n for n in ("ann", "bo")})
     roster[3]["matched_profile_id"] = "di"  # in a section that stays
     plan = plan_upload(
@@ -334,7 +334,7 @@ def test_a_new_row_has_the_account_the_lookup_finds_else_the_one_on_the_row_it_r
         ("ann", "ann"),
         ("bo@", "new-bo"),
         ("cy@", None),
-        ("di@", None),
+        ("di@", "di"),
     ]
 
 
@@ -357,6 +357,16 @@ def test_a_student_counts_once_in_a_section_whatever_rows_they_have():
     }
 
 
+def test_a_student_counts_once_whatever_sections_they_are_in():
+    plan = plan_upload(
+        _rows("ann 01, bo 02, wu 01 waitlisted, wu 02, zed 01 dropped"),
+        _roster("ann 01, wu 01 waitlisted, wu 02, cy 02 dropped"),
+        {},
+    )
+    assert (plan.student_count, _counted(plan.sections)) == (3, "01: 2, 02: 2")
+    assert (plan.replaced_count, _counted(plan.replaced)) == (2, "01: 2, 02: 1")
+
+
 def test_two_addresses_without_a_profile_are_two_students():
     plan = plan_upload(_rows("bo.new 01 dropped"), _roster("bo.old 02"), {})
     assert (_said(plan)["added"], plan.left_out) == ("bo.new 01 dropped", 0)
@@ -375,7 +385,7 @@ def _merged(text: str) -> list[tuple]:
     rows = [{**row, "uploaded_at": f"2026-01-{n:02d}"} for n, row in enumerate(_roster(text), 1)]
     return [
         (row["id"], ", ".join(f"{s['name']} {s['status']}" for s in row["sections"]))
-        for row in one_per_student(rows)
+        for row in one_per_student(rows, {})
     ]
 
 
@@ -415,7 +425,28 @@ def test_students_stay_apart_and_in_order():
 def test_a_row_added_by_hand_comes_back_as_it_is():
     by_hand = {**_roster("ann -")[0], "status": "manual", "is_manual": True, "uploaded_at": "1"}
     uploaded = {**_roster("ann 01")[0], "uploaded_at": "2"}
-    assert one_per_student([by_hand, uploaded]) == [
+    assert one_per_student([by_hand, uploaded], {}) == [
         {**by_hand, "sections": []},
         {**uploaded, "sections": [{"name": "01", "status": "enrolled"}]},
     ]
+
+
+@pytest.mark.parametrize(
+    ("matched", "accounts"),
+    [
+        ({"bo@example.edu": "P", "bo.new@example.edu": "P"}, {}),
+        ({"bo@example.edu": "P"}, {"bo.new@example.edu": {"id": "P"}}),
+        (None, {"bo@example.edu": {"id": "P"}, "bo.new@example.edu": {"id": "P"}}),
+        (
+            {"bo@example.edu": "Q"},
+            {"bo@example.edu": {"id": "P"}, "bo.new@example.edu": {"id": "P"}},
+        ),
+    ],
+    ids=["by-the-rows-own-match", "by-one-of-each", "by-the-class", "the-class-first"],
+)
+def test_one_person_under_two_addresses_has_one_row(matched, accounts):
+    rows = [{**row, "uploaded_at": "1"} for row in _roster("bo 01, ann 01, bo.new 02", matched)]
+    assert [
+        (row["id"], [section["name"] for section in row["sections"]])
+        for row in one_per_student(rows, accounts)
+    ] == [("bo 01", ["01", "02"]), ("ann 01", ["01"])]

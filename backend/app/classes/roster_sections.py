@@ -55,6 +55,10 @@ class UploadPlan:
     replaced: list[dict]
     #: What stays as it is.
     kept: list[dict]
+    #: How many students the file has, and how many are on the rows that go: once each, whatever
+    #: sections they are in, and without the Dropped ones.
+    student_count: int
+    replaced_count: int
     #: How many students of the replaced rows are on no row afterwards.
     left_out: int
 
@@ -79,15 +83,12 @@ def plan_upload(
     * Two rows are one student when they have one email, or when both emails lead to one account:
       the one the lookup found, else a row's own ``matched_profile_id``, else the found account
       whose other address it is (the row may be older than the account).
-    * A new row's account is the one the lookup found, else the one on a row it replaces with the
-      same email: whoever it was when their address was still on the account.
+    * A new row's account is the one the lookup found, else the one on a roster row with the same
+      email: whoever it was when their address was still on the account.
     """
     found = {email: account["id"] for email, account in accounts.items()}
-    account_by_email = {
-        **_ids_by_address(accounts.values()),
-        **_ids_on(current),
-        **found,
-    }
+    matched = {**_ids_on(current), **found}
+    account_by_email = {**_ids_by_address(accounts.values()), **matched}
 
     def student(row: dict) -> str:
         return account_by_email.get(row["email"], row["email"])
@@ -102,7 +103,6 @@ def plan_upload(
     replaced = [row for row in current if goes(row)]
     staying = [row for row in current if not goes(row)]
 
-    matched = {**_ids_on(replaced), **found}
     active = {student(row) for row in [*parsed, *staying] if _is_active(row)}
     insert = [
         {**row, "matched_profile_id": matched.get(row["email"])}
@@ -113,13 +113,16 @@ def plan_upload(
 
     kept_ids = {row["id"] for row in kept}
     on_the_roster = {student(row) for row in [*insert, *kept]}
+    were_replaced = {student(row) for row in replaced if _is_active(row)}
     return UploadPlan(
         insert=insert,
         delete_ids=[row["id"] for row in current if row["id"] not in kept_ids],
         sections=_students_by_section(insert, student, listed),
         replaced=_students_by_section(replaced, student),
         kept=_students_by_section(kept, student),
-        left_out=len({student(row) for row in replaced if _is_active(row)} - on_the_roster),
+        student_count=len({student(row) for row in insert if _is_active(row)}),
+        replaced_count=len(were_replaced),
+        left_out=len(were_replaced - on_the_roster),
     )
 
 
@@ -158,19 +161,28 @@ def _students_by_section(
     ]
 
 
-def one_per_student(rows: list[dict]) -> list[dict]:
+def one_per_student(rows: list[dict], accounts: Mapping[str, dict]) -> list[dict]:
     """A class's roster rows with one for each student, and the student's ``sections``.
 
-    The uploaded rows of one email become one: the row with the best status (Enrolled, then
-    Waitlisted, then Dropped), the earliest upload among those, with the account any of them was
-    matched to. ``sections`` is ``[{"name", "status"}]`` by name, from the rows that aren't
+    The uploaded rows of one email, or of one account under two emails, become one: the row with the
+    best status (Enrolled, then Waitlisted, then Dropped), the earliest upload among those, with the
+    account any of them was matched to. ``sections`` is ``[{"name", "status"}]`` by name, from the rows that aren't
     Dropped, or from all of them when all are. It is empty for a row without a section. A row
     added by hand has none, and stays a row of its own. Students keep the order of their first rows.
+
+    ``accounts`` is the class's profiles by each of their addresses, which comes before the account
+    a row was matched to when it was uploaded.
     """
+
+    def email(row: dict) -> str:
+        return (row["email"] or "").strip().lower()
+
+    matched = {email(row): row["matched_profile_id"] for row in rows if row["matched_profile_id"]}
+    account_by_email = {**matched, **{address: p["id"] for address, p in accounts.items()}}
     students: dict[str, list[dict]] = {}
     for row in rows:
-        email = (row["email"] or "").strip().lower()
-        students.setdefault(row["id"] if row["is_manual"] else email, []).append(row)
+        student = row["id"] if row["is_manual"] else account_by_email.get(email(row), email(row))
+        students.setdefault(student, []).append(row)
     return [_as_one(student) for student in students.values()]
 
 

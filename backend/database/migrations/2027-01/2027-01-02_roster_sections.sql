@@ -18,7 +18,8 @@
 -- branch is tested there, on PROD before the release that ships it. Without it that code can't read or upload a
 -- roster. Update supabase/schema.sql once it is applied.
 --
--- Applied: DEV — pending   PROD — pending
+-- Applied: DEV — 2027-01-02 (by Claude with psql, at the maintainer's request; verified: the column, the validated
+-- CHECK, and all 523 roster rows kept)   PROD — pending
 
 BEGIN;
 

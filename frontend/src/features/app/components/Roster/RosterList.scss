@@ -190,6 +190,22 @@ $gt-not-reg-text:     var(--gt-text-tertiary);
       padding-right: $spacing-md;
     }
 
+    // One column more than the card fits on a laptop, so a long name takes a second line, and so does a team's.
+    &--sections {
+      td.roster-list__td-name {
+        min-width: 132px;
+        white-space: normal;
+      }
+
+      .roster-list__projects-wrap {
+        min-width: 132px;
+      }
+
+      .roster-list__project-tag {
+        white-space: normal;
+      }
+    }
+
     // Student view — full-width table, evenly distributed columns
     &--no-actions {
       table-layout: fixed;

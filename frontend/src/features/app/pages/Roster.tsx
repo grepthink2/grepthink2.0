@@ -472,7 +472,7 @@ const Roster: React.FC = () => {
           />
         </Fragment>
       )}
-      <div className="roster__layout">
+      <div className={`roster__layout${sections.length > 0 ? ' roster__layout--sections' : ''}`}>
         {/* Both lists stay mounted, so each keeps its page and its sort while the other is open. */}
         <div className="roster__main">
           <TabPanel idBase={tabsId} value="students" active={tab === 'students'} keepMounted focusable={false}>

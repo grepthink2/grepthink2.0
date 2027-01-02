@@ -25,7 +25,7 @@ export const guide: Guide = {
     {
       text: "Upload the other section's file the same way: the first one stays.",
       scene: 'bring-roster-2',
-      only: 'Classes with two sections',
+      only: 'With two sections',
     },
     { text: 'Press **Invite All Not Registered**.', scene: 'bring-roster-3' },
     { text: 'Check the list, then send the invitations.', scene: 'bring-roster-4' },

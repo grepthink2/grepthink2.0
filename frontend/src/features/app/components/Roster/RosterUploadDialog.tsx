@@ -147,10 +147,9 @@ function Question({ question: { summary, sections, notes, leaving }, disabled, o
             <li key={name} className="roster-upload__section">
               <span id={`${id}-${i}`} className="roster-upload__name">{label}</span>
               <span className="roster-upload__students">{students}</span>
-              <span className="roster-upload__fate">{fate}</span>
+              <span>{fate}</span>
               {removed !== null && (
                 <Checkbox
-                  className="roster-upload__remove"
                   label="Remove"
                   aria-labelledby={`${id}-${i}`}
                   checked={removed}

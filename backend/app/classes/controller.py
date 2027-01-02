@@ -1327,7 +1327,7 @@ def _roster_payload(roster_rows: list[dict], enrollments: list[dict], projects: 
     students: list[dict] = []
     listed_ids: set[str] = set()
 
-    for entry in one_per_student(roster_rows):
+    for entry in one_per_student(roster_rows, profile_by_email):
         email = (entry.get("email") or "").strip().lower()
         profile = profile_by_email.get(email)
         if not profile and entry.get("matched_profile_id"):
@@ -1626,7 +1626,7 @@ def get_class_roster_timeline(class_id: UUID, instructor_id: str) -> dict:
         seen_keys: set[str] = set()
         rows: list[dict] = []
 
-        for entry in one_per_student(roster_rows):
+        for entry in one_per_student(roster_rows, profile_by_email):
             email = (entry.get("email") or "").strip().lower()
             profile = profile_by_email.get(email)
             if not profile and entry.get("matched_profile_id"):
@@ -1830,8 +1830,9 @@ def upload_class_roster(
     - ``inserted_count``, ``matched_count``: the rows added, and those with an account.
     - ``skipped_rows``: the rows left out because they have no email (``_parse_roster_csv``).
     - ``sections``, ``replaced``, ``kept``: what the file lists, what goes and what stays, each
-      ``[{name, students}]`` without the Dropped ones. ``left_out``: how many students the
-      roster loses.
+      ``[{name, students}]`` without the Dropped ones.
+    - ``student_count``, ``replaced_count``, ``left_out``: how many students the file has, the
+      rows that go have, and the roster loses. Each counts once, whatever sections they are in.
     - ``leaving_teams``: ``[{name, project_name}]``, and ``removed_from_teams``, how many.
 
     The new rows are saved in one insert before the old ones are deleted, so an upload that fails
@@ -1878,6 +1879,8 @@ def upload_class_roster(
             "sections": plan.sections,
             "replaced": plan.replaced,
             "kept": plan.kept,
+            "student_count": plan.student_count,
+            "replaced_count": plan.replaced_count,
             "left_out": plan.left_out,
             "leaving_teams": leaving_teams,
         }

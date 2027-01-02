@@ -372,6 +372,9 @@ export interface ApiRosterUploadResult {
   replaced: ApiRosterSection[];
   /** What stays on it. */
   kept: ApiRosterSection[];
+  /** How many students the file has, and how many the rows that go have: each once, without the Dropped ones. */
+  student_count: number;
+  replaced_count: number;
   /** How many students the roster loses. */
   left_out: number;
   /** The file's Dropped students who are on a team, once for each team. */

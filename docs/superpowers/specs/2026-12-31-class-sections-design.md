@@ -104,7 +104,7 @@ Upload winter-01.csv?
   Section 01    149 students    Replaces 151
   Section 02    129 students    Stays as it is        [ ] Remove
 
-  2 students are Dropped and will leave their teams:
+  Students marked Dropped will leave their teams:
   Jonah Whitfield (Tidepool), Mei Okafor (Trailhead)
   If one of them moved to another section, upload that section's file first.
 
@@ -131,7 +131,9 @@ Upload winter.csv?
     section, so it replaces the whole roster: sections 01 and 02."
   - The current roster is from before this shipped, and the file leaves some of it out: "The current roster doesn't
     say who is in which section, so this file replaces all of it. 138 students on it aren't in this file. If the class
-    has another section, upload its file next."
+    has another section, upload its file next." When someone in the file is about to leave a team, the last sentence
+    gives way to one under their names: "If the class has another section and one of them moved to it, upload that
+    section's file first."
 
 ### The page
 
@@ -183,7 +185,7 @@ only the section names are lost until the next upload. The release is reverted f
 | Route | Change |
 | --- | --- |
 | `POST /api/classes/{class_id}/roster` (multipart `file`) | `dry_run` answers what the upload would do and changes nothing. `remove_sections` names other sections to take off. Both optional |
-| | Both answers add `sections`, `replaced` and `kept`: what the file lists, what goes and what stays, each `[{name, students}]`, with `name: null` when the file, or the roster, names no sections. Also `left_out`, how many students the roster loses, and `leaving_teams: [{name, project_name}]` |
+| | Both answers add `sections`, `replaced` and `kept`: what the file lists, what goes and what stays, each `[{name, students}]`, with `name: null` when the file, or the roster, names no sections. Also `student_count` and `replaced_count`, how many students the file and the rows that go have, each once; `left_out`, how many students the roster loses; and `leaving_teams: [{name, project_name}]` |
 | `GET /api/classes/{class_id}/roster` | For the instructor and TAs, each student has `sections: [{name, status}]`, with their status in each |
 
 An older web client that sends only the file still works, by the same rules. Uploading stays the class
@@ -275,3 +277,15 @@ waitlist looks pasted in from another list. What changed above:
 The total was to be a table beside the roster, with a row for each section. The maintainer asked for something simpler. The
 page already counts the class in its charts, so those follow the section filter: All Sections is the total, and a section
 is that section. What goes is seeing two sections' numbers side by side.
+
+## 14. Amendment, 2027-01-02: what the review and the browser showed
+
+1. **The order of the files matters on the first upload after this ships, too.** The question told the instructor to
+   upload the other section's file next, which takes a student who moved there off their team. It now says to upload
+   that file first when someone is about to leave one (section 4).
+2. **A student in two sections counts once in every total,** so the API answers the totals (section 5). The line over
+   the names has no number: someone on two teams is named twice.
+3. **A student stays one person when their address changes.** A new row takes the account from any roster row with the
+   same address, and a student listed under two addresses of one account has one row on the page.
+4. **The table fits a laptop.** With a Section column, the charts are narrower, and a long name or team name takes a
+   second line. A narrower window scrolls, as section 11 says.

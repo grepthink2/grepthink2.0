@@ -60,6 +60,10 @@
     flex-direction: column;
     gap: 4px;
   }
+
+  &__error {
+    margin-top: 12px;
+  }
 }
 
 // A phone has room for two lines: the section and its students, then what becomes of it and its checkbox.

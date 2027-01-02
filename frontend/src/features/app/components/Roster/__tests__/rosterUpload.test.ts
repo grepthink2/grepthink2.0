@@ -111,6 +111,13 @@ describe('a file that replaces more than its own sections', () => {
     ]);
   });
 
+  it('counts a student in two sections once', () => {
+    const both = [section('01', 151), section('02', 129)];
+    const unsorted = uploadAnswer({ sections: [section(null, 279)], replaced: both, replaced_count: 279 });
+    expect(uploadQuestion(unsorted, []).summary).toBe('279 students. They replace the current roster (279 students).');
+    expect(uploadedMessage(uploadAnswer({ sections: both, student_count: 279 }))).toBe('Roster uploaded: 279 students.');
+  });
+
   it('leaves that out for a file that names no section either', () => {
     const answer = uploadAnswer({ sections: [section(null, 11)], replaced: [WHOLE_ROSTER], left_out: 138 });
     expect(uploadQuestion(answer, []).notes).toEqual([]);
@@ -126,10 +133,31 @@ describe('who leaves a team', () => {
   it('names every one of them, in a class with one section too', () => {
     const answer = uploadAnswer({ sections: [section('01', 149)], replaced: [section('01', 151)], leaving_teams: two });
     expect(uploadQuestion(answer, []).leaving).toEqual({
-      title: '2 students are Dropped and will leave their teams:',
+      title: 'Students marked Dropped will leave their teams:',
       names: 'Jonah Whitfield (Tidepool), Mei Okafor (Trailhead)',
       hint: null,
     });
+  });
+
+  it('says which file comes first when the roster is from before sections', () => {
+    const answer = uploadAnswer({
+      sections: [section('01', 11)], replaced: [WHOLE_ROSTER], left_out: 138, leaving_teams: two.slice(1),
+    });
+    const { notes, leaving } = uploadQuestion(answer, []);
+    expect(notes).toEqual([
+      "The current roster doesn't say who is in which section, so this file replaces all of it. 138 students on it aren't in this file.",
+    ]);
+    expect(leaving?.hint).toBe(
+      "If the class has another section and one of them moved to it, upload that section's file first.",
+    );
+  });
+
+  it.each([
+    ['the file has every section', [section('01', 149), section('02', 129)], [section('01', 151), section('02', 129)]],
+    ['the file names none', [section(null, 278)], [section('01', 151), section('02', 129)]],
+    ['nobody is left out', [section('01', 149)], [WHOLE_ROSTER]],
+  ])('sends nobody to another file when %s', (_, sections, replaced) => {
+    expect(uploadQuestion(uploadAnswer({ sections, replaced, leaving_teams: two }), []).leaving?.hint).toBeNull();
   });
 
   it('says what to do first when there is another section they may have moved to', () => {
@@ -137,7 +165,7 @@ describe('who leaves a team', () => {
       sections: [section('01', 149)], replaced: [section('01', 151)], kept: [section('02', 129)], leaving_teams: two.slice(1),
     });
     expect(uploadQuestion(answer, []).leaving).toEqual({
-      title: '1 student is Dropped and will leave their team:',
+      title: 'Students marked Dropped will leave their teams:',
       names: 'Mei Okafor (Trailhead)',
       hint: "If one of them moved to another section, upload that section's file first.",
     });
@@ -148,7 +176,7 @@ describe('what the page says afterwards', () => {
   it.each([
     [[section('01', 100), section('02', 29)], 'Roster uploaded: 129 students.'],
     [[section(null, 1)], 'Roster uploaded: 1 student.'],
-  ])('counts the students of every section', (sections, words) => {
+  ])('counts the students of the file', (sections, words) => {
     expect(uploadedMessage(uploadAnswer({ sections }))).toBe(words);
   });
 });

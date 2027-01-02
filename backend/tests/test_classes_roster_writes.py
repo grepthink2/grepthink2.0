@@ -265,6 +265,8 @@ def test_roster_upload_reports_how_many_students_left_teams(db):
         "sections": [{"name": None, "students": 1}],
         "replaced": [{"name": None, "students": 1}],
         "kept": [],
+        "student_count": 1,
+        "replaced_count": 1,
         "left_out": 0,
         "leaving_teams": [{"name": "Sid Three", "project_name": "Alpha"}],
     }
@@ -436,6 +438,22 @@ def test_a_row_keeps_its_account_when_no_account_has_its_email_any_more(db):
     assert asked["leaving_teams"] == [{"name": "Sid Three", "project_name": "Alpha"}]
     assert classes.upload_class_roster(CLASS, LEFT_ONE, INSTR) == asked
     assert _members(db, P1) == [S1, S4]
+
+
+def test_a_student_whose_address_changed_and_who_moves_section_is_still_their_account(db):
+    classes.upload_class_roster(CLASS, ONE, INSTR)
+    _account(db, S3)["email"] = "sid@home.example.com"  # the files keep s3@ucsc.edu
+    for csv in (JOINED_TWO, LEFT_ONE):
+        classes.upload_class_roster(CLASS, csv, INSTR)
+    assert [
+        (r["section"], r["status"], r["matched_profile_id"])
+        for r in db.rows("roster_entries")
+        if r["email"] == "s3@ucsc.edu"
+    ] == [("02", "enrolled", S3)]
+
+    gone = _csv("2,s2@ucsc.edu,Enrolled,Sara,Two", "2,s3@ucsc.edu,Dropped,Sid,Three")
+    asked = classes.upload_class_roster(CLASS, gone, INSTR, dry_run=True)
+    assert asked["leaving_teams"] == [{"name": "Sid Three", "project_name": "Alpha"}]
 
 
 def test_an_account_the_lookup_finds_wins_over_the_one_on_the_old_row(db):
