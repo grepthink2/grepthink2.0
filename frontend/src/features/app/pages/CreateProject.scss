@@ -289,7 +289,7 @@
   &__textarea {
     width: 100%;
     padding: 0.75rem;
-    font-size: 0.875rem;
+    font-size: max(0.875rem, var(--gt-field-text-min));
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     background: var(--gt-surface);
@@ -324,7 +324,7 @@
   &__input {
     width: 100%;
     padding: 0.75rem;
-    font-size: 0.875rem;
+    font-size: max(0.875rem, var(--gt-field-text-min));
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     background: var(--gt-surface);
@@ -580,7 +580,7 @@
     &__textarea,
     &__input {
       padding: 0.625rem;
-      font-size: 0.8125rem;
+      font-size: max(0.8125rem, var(--gt-field-text-min));
     }
 
     &__button {
@@ -705,12 +705,12 @@
 
     &__textarea {
       padding: 0.625rem;
-      font-size: 0.8125rem;
+      font-size: max(0.8125rem, var(--gt-field-text-min));
     }
 
     &__input {
       padding: 0.625rem;
-      font-size: 0.8125rem;
+      font-size: max(0.8125rem, var(--gt-field-text-min));
     }
 
     &__add-skill-button {
@@ -804,12 +804,12 @@
 
     &__textarea {
       padding: 0.5rem;
-      font-size: 0.75rem;
+      font-size: max(0.75rem, var(--gt-field-text-min));
     }
 
     &__input {
       padding: 0.5rem;
-      font-size: 0.75rem;
+      font-size: max(0.75rem, var(--gt-field-text-min));
     }
 
     &__add-skill-button {

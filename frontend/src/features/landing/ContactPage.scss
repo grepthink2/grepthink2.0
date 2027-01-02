@@ -91,7 +91,7 @@
     input,
     textarea {
       font-family: $primary-font;
-      font-size: $font-size-base;
+      font-size: max($font-size-base, var(--gt-field-text-min));
       color: $text-primary;
       padding: 12px 14px;
       border: 1px solid $border-color;

@@ -1,30 +1,20 @@
 @use '@styles/index.scss' as *;
 
-/* Parent container for centering */
-.pageWrapper {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 100vw;
-  height: 100vh;
-  margin: 0;
-  padding: 0;
-}
-
 .container {
   background-color: var(--gt-canvas);
   box-shadow: var(--gt-shadow-edge);
   border-radius: $border-radius-lg;
   padding: $spacing-xxl;
   width: $container-width;
-  height: 380px;
   box-sizing: border-box;
   margin: 0;
+}
+
+// As tall with two buttons (a Google sign-up) as with the login link under them, and taller when an error or a
+// narrow phone needs it. A class of its own: `.container` here would reach the other sign-in pages' cards.
+.container.roleCard {
+  min-height: 380px;
+  padding-bottom: 40px;
 }
 
 .header {

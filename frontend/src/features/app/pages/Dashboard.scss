@@ -36,6 +36,33 @@
     font-size: $font-size-base;
   }
 
+  // ── Class details: here only where the header is one row (its breakpoint, Header.scss) ──
+  &__class {
+    display: none;
+
+    @media (max-width: 768px) {
+      display: block;
+      margin-bottom: $spacing-md;
+    }
+
+    .class-details {
+      padding-left: 0;
+    }
+
+    // The description has its own line, so nothing stands between it and the code.
+    .class-details__term {
+      flex-basis: 100%;
+    }
+
+    .class-details__dot {
+      display: none;
+    }
+
+    .class-details__pill {
+      min-height: 44px;
+    }
+  }
+
   // ── Metric row ──
   &__metrics {
     display: grid;

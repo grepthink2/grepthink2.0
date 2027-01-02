@@ -35,7 +35,7 @@
 // ── Left panel (height flush with right) ────────────────────────
 .contributions-tab__left {
   flex: 1;
-  min-width: 280px;
+  min-width: min(100%, 280px);
   min-height: 0;
   background: var(--gt-canvas);
   border-radius: $border-radius-md;
@@ -70,7 +70,8 @@
   flex: 1;
 
   .gt-slider__value { display: none; }
-  .gt-field__label { color: var(--gt-text-primary); }
+  // A name is often an email, with nowhere to wrap. It breaks here, so it can be read whole: the legend shortens it.
+  .gt-field__label { color: var(--gt-text-primary); overflow-wrap: anywhere; }
 }
 
 // As tall as the slider's control, so the two share a middle.
@@ -90,7 +91,7 @@
   border-radius: $border-radius-sm;
   background: var(--gt-surface);
   font-family: $primary-font;
-  font-size: $font-size-base;
+  font-size: max($font-size-base, var(--gt-field-text-min));
   font-weight: $font-weight-medium;
   color: var(--gt-text-primary);
   text-align: center;
@@ -148,7 +149,7 @@
 // ── Right panel (height flush with left) ────────────────────────
 .contributions-tab__right {
   flex: 1;
-  min-width: 280px;
+  min-width: min(100%, 280px);
   min-height: 0;
   background: var(--gt-canvas);
   border-radius: $border-radius-md;
@@ -164,9 +165,11 @@
   justify-content: center;
 }
 
+// Two columns where the panel has room for two names, one where it has not. The panel's width decides, not the
+// screen's: side by side on a tablet, the panels are narrower than on a phone.
 .contributions-tab__legend {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(240px, 50% - #{$spacing-sm})), 1fr));
   gap: $spacing-sm;
 }
 
@@ -181,6 +184,7 @@
 }
 
 .contributions-tab__legend-left {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -194,6 +198,10 @@
 }
 
 .contributions-tab__legend-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: $font-size-sm;
   font-weight: 500;
   color: var(--gt-text-primary);

@@ -1,13 +1,13 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useEffect, useRef, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/lib/auth';
-import { Copy, Menu } from 'lucide-react';
-import { DrawnCheck, SwapLabel } from '@/components/SwapLabel/SwapLabel';
+import { ChevronLeft, Menu } from 'lucide-react';
 import { useClass, useSelectedClassRole } from '@/lib/classContext';
 import { NotificationsBell } from '@features/notifications/components/NotificationsBell';
 import ProfileMenu from './ProfileMenu';
 import { SearchTrigger } from '@features/search/components/SearchTrigger';
-import { buildBreadcrumbs } from './breadcrumbs';
+import { buildBreadcrumbs, parentCrumb } from './breadcrumbs';
+import { ClassDetails } from './ClassDetails';
 import './Header.scss';
 
 const pageTitles: Record<string, string> = {
@@ -48,10 +48,6 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onToggleNav, onOpenSear
   // Breadcrumbs and the class details follow your role in the selected class.
   const classRole = useSelectedClassRole();
 
-  const [copiedCode, setCopiedCode] = useState(false);
-  const copiedTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
-
   const headerRef = useRef<HTMLElement>(null);
 
   // Publish the header's height on the app view as --gt-app-header-h, so content that sticks or
@@ -84,19 +80,10 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onToggleNav, onOpenSear
       ),
     [path, classRole, selectedClass?.name, location.state],
   );
+  const parent = parentCrumb(breadcrumbs);
   const isClassRoute = breadcrumbs !== null;
   const showInstructorClassMeta = isClassRoute && classRole === 'instructor';
   const standaloneTitle = standaloneTitleFor(path);
-
-  const handleCopyCode = () => {
-    if (selectedClass?.course_code) {
-      navigator.clipboard.writeText(selectedClass.course_code);
-      setCopiedCode(true);
-      // A second press starts the two seconds again.
-      window.clearTimeout(copiedTimer.current);
-      copiedTimer.current = window.setTimeout(() => setCopiedCode(false), 2000);
-    }
-  };
 
   return (
     <header ref={headerRef} className={`app-header${isClassRoute ? ' app-header--class' : ''}`}>
@@ -108,6 +95,18 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onToggleNav, onOpenSear
       >
         <Menu size={22} />
       </button>
+
+      {/* Mobile-only: the title is the page's name alone there, so this leads to the page above it */}
+      {parent && (
+        <button
+          type="button"
+          className="app-header__back"
+          onClick={() => navigate(parent.path)}
+          aria-label={`Back to ${parent.label}`}
+        >
+          <ChevronLeft size={22} />
+        </button>
+      )}
 
       {/* Left: Page Title */}
       <div className="app-header__title-block">
@@ -134,42 +133,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenSettings, onToggleNav, onOpenSear
           )}
         </h1>
         {showInstructorClassMeta && selectedClass && (
-          <div className="app-header__class-meta">
-            {selectedClass.description && (
-              <span className="app-header__class-term">{selectedClass.description}</span>
-            )}
-            {selectedClass.course_code && (
-              <>
-                {selectedClass.description && (
-                  <span className="app-header__meta-dot">•</span>
-                )}
-                <span className="app-header__meta-label">Access Code:</span>
-                <button
-                  type="button"
-                  className={`app-header__access-pill${
-                    copiedCode ? ' app-header__access-pill--copied' : ''
-                  }`}
-                  onClick={handleCopyCode}
-                  aria-label="Copy access code"
-                  title="Copy access code"
-                >
-                  <span className="app-header__access-code">
-                    {selectedClass.course_code}
-                  </span>
-                  <span
-                    className={`app-header__copy-btn${
-                      copiedCode ? ' app-header__copy-btn--copied' : ''
-                    }`}
-                    aria-hidden="true"
-                  >
-                    <SwapLabel name={copiedCode ? 'copied' : 'copy'}>
-                      {copiedCode ? <DrawnCheck size={14} /> : <Copy size={14} />}
-                    </SwapLabel>
-                  </span>
-                </button>
-              </>
-            )}
-          </div>
+          <ClassDetails description={selectedClass.description} accessCode={selectedClass.course_code} />
         )}
       </div>
 

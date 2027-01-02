@@ -52,3 +52,18 @@ describe('GradientBackgroundWrapper', () => {
     }
   });
 });
+
+describe("the sign-in pages' wrapper", () => {
+  // A sign-in page's own copy would load after this one and undo it.
+  it('has one rule in all the stylesheets, which grows with a tall card', async () => {
+    await Promise.all(Object.values(import.meta.glob('../../**/*.scss')).map((load) => load()));
+    const wrappers = cssRules('.pageWrapper');
+    expect(wrappers).toHaveLength(1);
+    expect(cssRules('.embeddedWrapper')).toHaveLength(1);
+    for (const property of ['position', 'height', 'align-items', 'overflow']) {
+      expect(wrappers[0].getPropertyValue(property), property).toBe('');
+    }
+    expect(wrappers[0].getPropertyValue('min-height')).toMatch(/^100d?vh$/);
+    expect(cssRules('.pageWrapper > .container')[0].getPropertyValue('margin')).toBe('auto');
+  });
+});

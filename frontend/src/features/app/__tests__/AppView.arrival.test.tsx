@@ -26,6 +26,7 @@ vi.mock('@features/app/components/Layout/Header', () => ({
     <header className="app-header">
       <h1 className="app-header__page-title"><Link to="/app/projects">Crumb</Link></h1>
       <Link to="/app/projects/9">Notification</Link>
+      <Link className="app-header__back" to="/app/projects/9">Header back</Link>
     </header>
   ),
 }));
@@ -152,6 +153,13 @@ describe('AppView — a page arriving', () => {
     press('Open 1');
     played();
     press('Crumb');
+    expect(played()).toEqual([]);
+  });
+
+  it("plays nothing for the header's back button, as for a crumb", () => {
+    show('/app/projects');
+    press('Header back');
+    expect(screen.getByTestId('project')).toBeInTheDocument();
     expect(played()).toEqual([]);
   });
 

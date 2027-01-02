@@ -146,7 +146,7 @@ $ta-pill-green-bg: var(--gt-primary-soft);
 
 .ta-card__ta-select {
   font-family: $primary-font;
-  font-size: 0.75rem;
+  font-size: max(0.75rem, var(--gt-field-text-min));
   color: var(--gt-text-primary);
   padding: 6px 8px;
   border: 1px solid var(--gt-border);

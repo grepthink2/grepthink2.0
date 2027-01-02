@@ -173,7 +173,7 @@
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     font-family: $primary-font;
-    font-size: 0.8125rem;
+    font-size: max(0.8125rem, var(--gt-field-text-min));
     outline: none;
     @include gt-transition(border-color, box-shadow);
 
@@ -358,7 +358,7 @@
     @extend %modal-input;
     width: 100%;
     padding: 5px 10px;
-    font-size: 0.8125rem;
+    font-size: max(0.8125rem, var(--gt-field-text-min));
     box-sizing: border-box;
   }
 
@@ -435,7 +435,7 @@
     background-color: var(--gt-surface-raised);
     color: var(--gt-text-primary);
     font-family: $primary-font;
-    font-size: 0.8125rem;
+    font-size: max(0.8125rem, var(--gt-field-text-min));
     width: 100%;
     height: 100%;
     padding: 8px 12px;
