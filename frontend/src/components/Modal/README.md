@@ -26,7 +26,7 @@ The one dialog shell: a titled sheet over a dimmed page, for a short form or a m
 - `variant`, default `form`: `form` puts an 18px title on the left and the footer over a hairline; `message` centres a 28px title.
 - `tabs`: a Tabs strip under the title, for a form in sections. It is as wide as the body's fields, and stays put, with a gap under it, while they scroll.
 - `closeDisabled`: holds the dialog open while it saves. The × is disabled, and Esc and the scrim do nothing.
-- `initialFocusRef`: what takes focus on open. Without it, an element marked `data-autofocus`, then the first field, then the sheet.
+- `initialFocusRef`: what takes focus on open. Without it, an element marked `data-autofocus`, then the first field, then the sheet. A touch screen skips the first field, whose focus would bring up the keyboard: mark a field `data-autofocus` only when typing in it is all the dialog is for (a class code).
 - `glideKey`: a name for what the sheet holds, such as the chosen tab. When it changes, the sheet glides to its new height. A view of its own, reached from the one before, also turns: `useModalTurn`, below.
 - `onBack`: a back arrow left of the title, for a view of this dialog or a form opened from another one. `backLabel` names it (default "Back"), and says where it goes: "Back to Settings". `closeDisabled` holds it with the ×.
 - `hideClose` drops the ×; `role="alertdialog"` is for a confirmation (ConfirmDialog sets it).

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { ApiConversationSummary } from '@/lib/api';
 import { stubMotion } from '@/test/motion';
+import { onTouchScreen } from '@/test/touch';
 import { MessageWidget } from '../components/MessageWidget';
 
 const inbox = vi.hoisted(() => ({ conversations: [] as ApiConversationSummary[], loading: false }));
@@ -40,6 +41,16 @@ describe('MessageWidget', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Back to inbox' }));
     await userEvent.click(screen.getByText('Unknown'));
     expect(avatar()).toHaveTextContent(/^\?$/);
+  });
+
+  it('opens a conversation on a touch screen with focus on the panel, not in the message box', async () => {
+    onTouchScreen();
+    inbox.conversations = [dm('c1', { id: 'u2', email: 'sam@ucsc.edu', name: 'Sam Lee' })];
+    render(<MemoryRouter initialEntries={['/app']}><MessageWidget /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Open messages' }));
+    await userEvent.click(await screen.findByText('Sam Lee'));
+    expect(await screen.findByLabelText('Message')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Messages' })).toHaveFocus());
   });
 
   describe('between the inbox and a conversation', () => {

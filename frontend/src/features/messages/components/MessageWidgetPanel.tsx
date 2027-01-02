@@ -3,6 +3,7 @@ import { ChevronDown as ChevronDownIcon, ChevronLeft as ChevronLeftIcon } from '
 import { Avatar } from '@/components/Avatar/Avatar';
 import { useTurn } from '@/components/hooks/useTurn';
 import { UnreadBadge } from '@/components/UnreadBadge/UnreadBadge';
+import { touchScreen } from '@/lib/touchScreen';
 import { useConversations } from '../hooks/useConversations';
 import { useUnreadTotal } from '../hooks/useUnreadTotal';
 import { conversationAvatarName, conversationTitle } from '../conversationTitle';
@@ -48,14 +49,15 @@ export default function MessageWidgetPanel({ selectedId, onSelect, onMinimize, o
     view: selectedId ?? 'inbox',
     turn: selectedId ? 'next' : 'back',
     parts: () => panelRef.current?.querySelectorAll('.message-widget__header > [data-turns], .message-widget__body') ?? [],
-    // The message box, or the row of the conversation that was open.
+    // The message box (on a touch screen the panel, so the keyboard leaves the messages in view), or the row of the
+    // conversation that was open.
     focus: (way, from) => {
       const panel = panelRef.current;
       const rows = Array.from(panel?.querySelectorAll<HTMLElement>('[data-reorder-id]') ?? []);
       const to = way === 'next'
-        ? panel?.querySelector<HTMLElement>('.messages-composer__input')
+        ? !touchScreen() && panel?.querySelector<HTMLElement>('.messages-composer__input')
         : rows.find((row) => row.dataset.reorderId === from.view);
-      (to ?? panel)?.focus();
+      (to || panel)?.focus();
     },
   });
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { onTouchScreen } from '@/test/touch';
 import StoryModal from '../components/StoryModal';
 import { buildMemberMap } from '../scrumTypes';
 import { makeMembers, makeStory, makeTask } from './fixtures';
@@ -54,6 +55,17 @@ describe('StoryModal — editing the story', () => {
       title: 'Trail search and filters', description_md: 'Filter by difficulty',
     });
     expect(screen.queryByLabelText('Story title')).toBeNull();   // back to reading
+  });
+
+  it('on a touch screen, Edit leaves the keyboard down, and a button for one field goes to it', async () => {
+    onTouchScreen();
+    setup({ acceptance_criteria: [] });
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Story title')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add acceptance criteria' }));
+    expect(screen.getByRole('textbox', { name: 'Criterion 1' })).toHaveFocus();
   });
 
   it('sends only what changed', async () => {

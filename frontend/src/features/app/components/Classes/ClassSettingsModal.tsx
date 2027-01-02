@@ -21,6 +21,7 @@ import {
   rosterStudentToExportRow,
 } from '@features/app/utils/exportClassCsv';
 import { downloadCsv } from '@/lib/csv';
+import { focusOnTouch, touchScreen } from '@/lib/touchScreen';
 import {
   DEFAULT_SPRINT_COUNT,
   DEFAULT_SPRINT_FREQUENCY,
@@ -423,6 +424,9 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
                 <div className="class-settings-modal__section">
                   {/* How many, how often and from when: every team's sprints follow them */}
                   <div
+                    // Set up sprints went away as it was pressed: on a touch screen the group takes its focus.
+                    ref={settingUpSprints ? focusOnTouch : undefined}
+                    tabIndex={-1}
                     className="class-settings-modal__sprint-fields"
                     role="group"
                     aria-labelledby="class-settings-sprints-title"
@@ -441,8 +445,8 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
                       }}
                       helperText={SPRINT_COUNT_HINT}
                       error={sprintCountError}
-                      // Set up sprints went away as it was pressed: the keyboard goes on to the first field.
-                      autoFocus={settingUpSprints}
+                      // Set up sprints went away as it was pressed: focus goes on to the first field.
+                      autoFocus={settingUpSprints && !touchScreen()}
                       // A change made while the save is in flight would be written over by the schedule being saved.
                       disabled={isSavingSprints}
                     />

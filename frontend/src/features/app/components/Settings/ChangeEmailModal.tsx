@@ -131,6 +131,7 @@ const ChangeEmailModal: React.FC<ChangeEmailModalProps> = ({ isOpen, currentEmai
               placeholder="you@example.com"
               autoComplete="email"
               disabled={submitting}
+              data-autofocus // all there is to do here, so a touch screen opens on it too
             />
           </div>
 

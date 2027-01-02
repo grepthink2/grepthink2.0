@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { stubMotion } from '@/test/motion';
+import { onTouchScreen } from '@/test/touch';
 import { Popover } from '@/components/Popover/Popover';
 import { Tooltip } from '@/components/Tooltip/Tooltip';
 import { useDialog } from '../useDialog';
@@ -160,6 +161,18 @@ describe('useDialog', () => {
     ],
   ])('on open, %s', async (_, dialog, role, name) => {
     render(dialog);
+    await settle();
+    expect(screen.getByRole(role, { name })).toHaveFocus();
+  });
+
+  // A field with the focus brings up the keyboard there, so only what asks for it takes it.
+  it.each([
+    ['the sheet, not the first field', <><button type="button">Template</button><input aria-label="Name" /></>, undefined, 'dialog', 'Dialog'],
+    ['a field marked [data-autofocus]', <><button type="button">Help</button><input aria-label="Code" data-autofocus /></>, undefined, 'textbox', 'Code'],
+    ['the initialFocusRef', <><input aria-label="Name" /><button type="button" ref={chosen}>Chosen</button></>, chosen, 'button', 'Chosen'],
+  ])('on a touch screen, opens on %s', async (_, children, initialFocusRef, role, name) => {
+    onTouchScreen();
+    render(<TestDialog open initialFocusRef={initialFocusRef}>{children}</TestDialog>);
     await settle();
     expect(screen.getByRole(role, { name })).toHaveFocus();
   });

@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiClass } from '@/lib/api';
 import { deferred } from '@/test/deferred';
 import { Where } from '@/test/Where';
+import { onTouchScreen } from '@/test/touch';
 
 const api = vi.hoisted(() => ({ joinClass: vi.fn() }));
 const classes = vi.hoisted(() => ({ refreshClasses: vi.fn() }));
@@ -59,6 +60,12 @@ beforeEach(() => {
 });
 
 describe('JoinClassModal', () => {
+  it('opens ready to type on a touch screen too: the code is all there is to do', async () => {
+    onTouchScreen();
+    await renderOpen(); // it waits for the first box to take focus
+    expect(boxes()[0]).toHaveFocus();
+  });
+
   it('names each box by its place in the class code', async () => {
     await renderOpen();
     expect(within(screen.getByRole('group', { name: 'Class code' })).getAllByRole('textbox')).toEqual(boxes());

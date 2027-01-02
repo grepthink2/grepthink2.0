@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
 import { Popover } from '@/components/Popover/Popover';
+import { touchScreen } from '@/lib/touchScreen';
 import './SearchDropdown.scss';
 
 export interface DropdownOption {
@@ -63,9 +64,10 @@ export function SearchDropdown({
     listRef.current?.querySelector(`[data-index="${highlighted}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [highlighted, open]);
 
-  // The keys belong to the search field, or to the list where there is none.
+  // The keys belong to the search field, or to the list where there is none, and on a touch screen, where the search
+  // would bring up the keyboard over the options.
   useEffect(() => {
-    if (open) (searchRef.current ?? listRef.current)?.focus();
+    if (open) ((touchScreen() ? null : searchRef.current) ?? listRef.current)?.focus();
   }, [open]);
 
   const toggle = () => {
@@ -166,8 +168,8 @@ export function SearchDropdown({
           aria-label={label}
           tabIndex={-1}
           hidden={results.length === 0}
-          aria-activedescendant={!searchable && results.length > 0 ? optionId(highlighted) : undefined}
-          onKeyDown={searchable ? undefined : listKeys}
+          aria-activedescendant={results.length > 0 ? optionId(highlighted) : undefined}
+          onKeyDown={listKeys}
         >
           {results.map((o, index) => (
             <li

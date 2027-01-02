@@ -11,6 +11,7 @@ import type {
   ApiBoardStatus, ApiCreateTaskBody, ApiScrumMember, ApiScrumSprint, ApiScrumStory, ApiScrumTask, ApiTaskRef,
   ApiUpdateTaskBody,
 } from '@/lib/api';
+import { touchScreen } from '@/lib/touchScreen';
 import { BOARD_COLUMNS, statusLabel, TASK_TAGS } from '../config/scrumTags';
 import type { BoardStatus, EstimateScale } from '../config/scrumTags';
 import { buildMemberMap } from '../scrumTypes';
@@ -176,11 +177,11 @@ export default function TaskEditorModal({
   const siblingPoints = assignedTaskPoints(story) - (task?.points ?? 0);
   const ceiling = story.points == null ? null : Math.max(0, story.points - siblingPoints);
 
-  // The title takes focus when the editor opens, and only then. One opened to estimate a task before
-  // it starts focuses the hours instead.
+  // The title takes focus when the editor opens, and only then; on a touch screen the sheet does, so the
+  // keyboard stays down. One opened to estimate a task before it starts focuses the hours instead.
   const sheetRef = useRef<HTMLDivElement>(null);
   const { mounted, closing, onScrimDown } = useDialog({
-    open, onClose, sheetRef, initialFocusRef: opensOnHours ? hoursRef : titleRef,
+    open, onClose, sheetRef, initialFocusRef: opensOnHours ? hoursRef : touchScreen() ? sheetRef : titleRef,
   });
   /** A press began on the scrim. The scrim answers the click that ends it: a press on its own scrollbar makes none. */
   const pressed = useRef(false);

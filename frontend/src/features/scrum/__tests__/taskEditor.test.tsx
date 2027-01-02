@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { onTouchScreen } from '@/test/touch';
 import type { ApiTaskRef } from '@/lib/api';
 import TaskEditorModal from '../components/TaskEditorModal';
 import { remainingStoryPoints } from '../utils/rollups';
@@ -58,6 +59,17 @@ describe('TaskEditorModal', () => {
   it('names its parent story so the context is never ambiguous', () => {
     render(<TaskEditorModal {...props()} />);
     expect(screen.getByRole('dialog', { name: /new task in US-1/i })).toBeInTheDocument();
+  });
+
+  it('opens on the title of an existing task too, past its Status', async () => {
+    render(<TaskEditorModal {...props()} task={makeTask({ id: 'a' })} onMove={vi.fn()} />);
+    await waitFor(() => expect(screen.getByLabelText('Title')).toHaveFocus());
+  });
+
+  it('opens on the sheet on a touch screen, so the keyboard stays down', async () => {
+    onTouchScreen();
+    render(<TaskEditorModal {...props()} />);
+    await waitFor(() => expect(screen.getByRole('dialog', { name: /new task in US-1/i })).toHaveFocus());
   });
 
   it('picks labels from the menu and shows the chosen ones as removable badges', async () => {

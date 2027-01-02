@@ -1,6 +1,7 @@
 /** The school-email code check: the six digits go to the server through the profiles client. */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { onTouchScreen } from '@/test/touch';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const client = vi.hoisted(() => ({ apiRequest: vi.fn() }));
@@ -62,6 +63,12 @@ describe('EduVerifyModal', () => {
       edu_email: 'ann@ucsc.edu',
       code: '123456',
     });
+  });
+
+  it('opens ready to type on a touch screen too: the code is all there is to do', async () => {
+    onTouchScreen();
+    render(<EduVerifyModal isOpen eduEmail="ann@ucsc.edu" onVerified={() => {}} onClose={() => {}} />);
+    await waitFor(() => expect(screen.getAllByRole('textbox')[0]).toHaveFocus());
   });
 
   it('takes the next code from the first box after a refused one', async () => {
