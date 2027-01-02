@@ -2,6 +2,7 @@ import { Clock, Mail, Upload } from 'lucide-react';
 import { Badge } from '@components/Badge/Badge';
 import { Button } from '@components/Button/Button';
 import { Card } from '@components/Card/Card';
+import { Checkbox } from '@components/Checkbox/Checkbox';
 import { CountBadge } from '@components/CountBadge/CountBadge';
 import { Input } from '@components/Input/Input';
 import { Modal } from '@components/Modal/Modal';
@@ -21,8 +22,13 @@ export const guide: Guide = {
   open: { to: '/app/roster', label: 'Roster' },
   steps: [
     { text: 'Open **Roster**, press **Upload Roster**, pick your CSV, then press **Upload**.', scene: 'bring-roster-1' },
-    { text: 'Press **Invite All Not Registered**.', scene: 'bring-roster-2' },
-    { text: 'Check the list, then send the invitations.', scene: 'bring-roster-3' },
+    {
+      text: "Upload the other section's file the same way: the first one stays.",
+      scene: 'bring-roster-2',
+      only: 'Classes with two sections',
+    },
+    { text: 'Press **Invite All Not Registered**.', scene: 'bring-roster-3' },
+    { text: 'Check the list, then send the invitations.', scene: 'bring-roster-4' },
   ],
 };
 
@@ -60,6 +66,35 @@ export const scenes: Record<string, DrawnScene> = {
   },
   'bring-roster-2': {
     place: 'Roster',
+    from: 'features/app/components/Roster/rosterUpload.ts',
+    says: ['Section ', 'students', 'New', 'Stays as it is'],
+    spotlight: { target: SPOT, tag: 'Press', align: 'end' },
+    anchor: 'bottom',
+    draw: () => (
+      <Modal
+        {...dialog}
+        title="Upload section-02.csv?"
+        width={460}
+        footer={<><Button variant="outline">Cancel</Button><Button data-spot="">Upload</Button></>}
+      >
+        <div className="gt-scene-stack">
+          <div className="gt-scene-row">
+            <span className="gt-scene-name">Section 02</span>
+            <span className="gt-scene-muted">129 students</span>
+            <span className="gt-scene-muted gt-scene-grow">New</span>
+          </div>
+          <div className="gt-scene-row">
+            <span className="gt-scene-name">Section 01</span>
+            <span className="gt-scene-muted">151 students</span>
+            <span className="gt-scene-muted gt-scene-grow">Stays as it is</span>
+            <span className="gt-scene-wide"><Checkbox label="Remove" checked={false} onChange={noop} /></span>
+          </div>
+        </div>
+      </Modal>
+    ),
+  },
+  'bring-roster-3': {
+    place: 'Roster',
     from: CONTROLS,
     says: ['Invite All Not Registered'],
     spotlight: { target: SPOT, tag: 'Press', side: 'beside' },
@@ -85,7 +120,7 @@ export const scenes: Record<string, DrawnScene> = {
       </Page>
     ),
   },
-  'bring-roster-3': {
+  'bring-roster-4': {
     place: 'Send Invitation Emails',
     from: 'features/app/components/Roster/InviteModal.tsx',
     says: ['Send Invitation Emails', 'Recipients', 'Subject', 'on GrepThink', 'Cancel', '} invitation$'],
