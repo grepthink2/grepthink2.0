@@ -16,17 +16,16 @@ import { normalizePath, parseSync, type ESTree } from 'vite';
 
 const isFile = (file: string) => statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
 
-/** The specifiers a module loads as soon as it loads: no `import()`, and no import of types only. */
+/**
+ * The specifiers a module loads as soon as it loads: no `import()`, and no `import type`.
+ * `import { type B } from './b'` does load './b' (`verbatimModuleSyntax`).
+ */
 function staticImports(file: string): string[] {
-  const { module } = parseSync(file, readFileSync(file, 'utf8'));
-  return [
-    ...module.staticImports
-      .filter(({ entries }) => entries.length === 0 || entries.some((entry) => !entry.isType))
-      .map(({ moduleRequest }) => moduleRequest.value),
-    ...module.staticExports
-      .flatMap(({ entries }) => entries)
-      .flatMap(({ isType, moduleRequest }) => (moduleRequest && !isType ? [moduleRequest.value] : [])),
-  ];
+  return parseSync(file, readFileSync(file, 'utf8')).program.body.flatMap((node) => {
+    if (node.type === 'ImportDeclaration') return node.importKind === 'type' ? [] : [node.source.value];
+    if (node.type !== 'ExportNamedDeclaration' && node.type !== 'ExportAllDeclaration') return [];
+    return node.source && node.exportKind !== 'type' ? [node.source.value] : [];
+  });
 }
 
 /** Every TypeScript file that `entry` reaches through static imports, itself included. Packages are left out. */
@@ -53,15 +52,18 @@ export function firstDownload(entry: string, alias: Record<string, string>): Set
 interface CompilerEvent {
   kind: string;
   fnLoc?: { start: { line: number } } | null;
+  /** Why, when the compiler knows that it cannot handle the code (`CompileError`). */
   detail?: { reason?: string };
+  /** Why, when the compiler itself failed (`PipelineError`). */
+  data?: unknown;
 }
 
 /** The compiler as a preset for `@rolldown/plugin-babel`, for every file but the first download's. */
 export function compilerPreset(root: string, alias: Record<string, string>) {
   const logger = {
-    logEvent(file: string | null, { kind, fnLoc, detail }: CompilerEvent) {
-      if (kind !== 'CompileError') return;
-      console.log(`not compiled: ${path.relative(root, file ?? '')}:${fnLoc?.start.line ?? '?'} ${detail?.reason ?? ''}`);
+    logEvent(file: string | null, { kind, fnLoc, detail, data }: CompilerEvent) {
+      if (kind !== 'CompileError' && kind !== 'PipelineError') return;
+      console.log(`not compiled: ${path.relative(root, file ?? '')}:${fnLoc?.start.line ?? '?'} ${detail?.reason ?? String(data)}`);
     },
   };
   const preset = reactCompilerPreset(process.env.REACT_COMPILER_LOG ? { logger } : {});

@@ -40,6 +40,8 @@ const makeInert = (el: HTMLElement | null) => el?.setAttribute('inert', '');
 export function Scene({
   place, spotlight, anchor = 'center', sceneKey, turn, still = false, children, className = '',
 }: SceneProps) {
+  // Not compiled: the spotlight measures after every render of the scene, so it must render with new contents too.
+  'use no memo';
   return (
     <figure className={['gt-scene', className].filter(Boolean).join(' ')}>
       <div className="gt-scene__stage" ref={makeInert} aria-hidden="true">

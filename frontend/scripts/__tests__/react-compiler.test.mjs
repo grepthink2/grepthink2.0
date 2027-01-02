@@ -33,10 +33,16 @@ describe('firstDownload', () => {
     expect(reached()).toEqual(['App.tsx', 'b.ts', 'main.tsx', 'side.ts']);
   });
 
-  it('stops at a lazy import, and at an import of types only', () => {
-    write('main.tsx', "const Page = import('./Page');\nimport type { A } from './a';\nimport { type B } from './b';\nexport type { C } from './c';\nexport { Page };\nexport type D = A | B;\n");
-    for (const file of ['Page.tsx', 'a.ts', 'b.ts', 'c.ts']) write(file, 'export {};\n');
+  it('stops at a lazy import, and at a type import', () => {
+    write('main.tsx', "const Page = import('./Page');\nimport type { A } from './a';\nexport type { C } from './c';\nexport { Page };\nexport type D = A;\n");
+    for (const file of ['Page.tsx', 'a.ts', 'c.ts']) write(file, 'export {};\n');
     expect(reached()).toEqual(['main.tsx']);
+  });
+
+  it('follows an import whose every name is a type: the build keeps it', () => {
+    write('main.tsx', "import { type B } from './b';\nexport type D = B;\n");
+    write('b.ts', 'export type B = string;\n');
+    expect(reached()).toEqual(['b.ts', 'main.tsx']);
   });
 
   it('follows a file that passes on what another exports', () => {

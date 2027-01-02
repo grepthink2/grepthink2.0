@@ -121,7 +121,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   the compiler skips. It skips one without a word, most often for a `try` with a `finally`;
   `REACT_COMPILER_LOG=1 npx vite build` lists them with the reasons.
   Compiled code renders again only when a prop, a state or a context changes: a value changed in
-  place, or read from outside React during render, stays old on the page. `@babel/core` stays on
+  place, or read from outside React during render, stays old on the page. That includes a helper that
+  reads the clock itself, which oxlint does not see: give it `now`, from `lib/useNow.ts`. `@babel/core` stays on
   version 7: with 8, the compiler skips most components (`src/test/__tests__/reactCompiler.test.tsx`
   fails then).
   React 18 has no `react/compiler-runtime`, so the design system's configs (`design:build`,
