@@ -149,6 +149,7 @@ const EduVerifyModal: React.FC<EduVerifyModalProps> = ({
                 onPaste={handlePaste}
                 disabled={submitting || success}
                 autoComplete="off"
+                data-autofocus={i === 0 || undefined} // all there is to do here, so a touch screen opens on it too
               />
             ))}
           </div>

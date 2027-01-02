@@ -42,7 +42,7 @@ export interface ModalProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'
   onBack?: () => void;
   /** The arrow's name, which says where it goes: "Back to Settings". @default 'Back' */
   backLabel?: string;
-  /** Takes focus on open (otherwise `[data-autofocus]`, then the first field, then the sheet). */
+  /** Takes focus on open (otherwise `[data-autofocus]`, then the first field, except on a touch screen, then the sheet). */
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** @default false */
   hideClose?: boolean;

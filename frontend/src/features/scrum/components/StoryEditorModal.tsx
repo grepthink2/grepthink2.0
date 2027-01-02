@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@components/Button/Button';
 import { Modal } from '@components/Modal/Modal';
 import type { ApiCreateStoryBody, ApiScrumMember, ApiScrumSprint } from '@/lib/api';
@@ -37,7 +37,6 @@ export default function StoryEditorModal({
   const [points, setPoints] = useState<number | undefined>();
   const [assignee, setAssignee] = useState('');
   const [sprintId, setSprintId] = useState(currentSprintId ?? '');
-  const titleRef = useRef<HTMLInputElement>(null);
   // A criterion past its soft limit is kept and flagged; the story waits until it fits.
   const ready = Boolean(title.trim()) && criteriaFit(criteria);
 
@@ -63,7 +62,6 @@ export default function StoryEditorModal({
       onClose={onClose}
       title="New story"
       className="story-editor"
-      initialFocusRef={titleRef}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
@@ -75,7 +73,6 @@ export default function StoryEditorModal({
         <label className="story-editor__field">
           <span className="story-editor__label">Title</span>
           <input
-            ref={titleRef}
             type="text"
             value={title}
             maxLength={200}

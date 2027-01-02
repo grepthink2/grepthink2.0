@@ -162,6 +162,7 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
                 onPaste={handlePaste}
                 disabled={isSubmitting}
                 autoComplete="off"
+                data-autofocus={index === 0 || undefined} // all there is to do here, so a touch screen opens on it too
                 aria-label={`Character ${index + 1} of ${code.length}`}
               />
             ))}

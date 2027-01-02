@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Class } from '@/lib/classContext';
 import { cssRules } from '@/test/cssRules';
+import { onTouchScreen } from '@/test/touch';
 
 const ctx = vi.hoisted(() => ({
   classes: [],
@@ -395,6 +396,15 @@ describe('ClassSettingsModal — sprints', () => {
     expect(screen.queryByRole('spinbutton', { name: 'How many' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Save and update every team's sprints" })).not.toBeInTheDocument();
     expect(lastDaySection().queryByText(/^Sprint \d+ ends/)).not.toBeInTheDocument();
+  });
+
+  it('sets up sprints on a touch screen with focus on the group, so the keyboard stays down', async () => {
+    onTouchScreen();
+    const user = userEvent.setup();
+    renderSettings(course());
+    await user.click(setUp());
+    expect(howMany()).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Sprints' })).toHaveFocus();
   });
 
   it('sets up five sprints every two weeks from the first week of term, ready to save', async () => {

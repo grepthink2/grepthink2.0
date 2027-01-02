@@ -83,6 +83,12 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   text field matches `:focus-visible` on a click too, so a field with no border of its own gets a blue
   square around it. Set `box-shadow: none` on the field's `:focus` (`outline: none` does nothing here), and
   show the focus on the box around it with `:focus-within`, as `components/Input/Input.scss` does.
+- **Nothing opens with the keyboard up on a touch screen.** Focus in a text field brings up the on-screen
+  keyboard, so there (`touchScreen()`, `lib/touchScreen.ts`) `useDialog` skips the first field and focuses the sheet.
+  Mark a field `data-autofocus` or `autoFocus` only when typing in it is the one thing to do (a class code, the search
+  palette, a rename). A popover with a list under its search takes `autoFocus={!touchScreen()}` on the search and
+  `focusOnTouch` on its panel, and `initialFocusRef` never names a form's first field. Tests: `onTouchScreen()`
+  (`src/test/touch.ts`). In a browser: a Playwright context with `hasTouch: true` matches `(pointer: coarse)`.
 - **A field shows one focus mark.** Use the kit's fields. A field that a feature still draws itself takes
   `@include gt-field-focus` on its `:focus` (`gt-field-focus-error` while in error, `gt-underline-focus` when it
   has only a line under it; `src/styles/_mixins.scss`): the kit's accent border and tight ring. A border colour

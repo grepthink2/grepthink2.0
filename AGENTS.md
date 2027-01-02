@@ -217,6 +217,7 @@ frontend/src/
   lib/openClassDialogs.ts # openJoinClass(), openCreateClass(): the shell opens those dialogs (a guide's "Take me there")
   lib/openSettings.ts # openSettings(section): the shell opens Settings on that section (/app/settings/<section> too)
   lib/profileSaved.ts # announceProfileSaved(): Settings saved a profile, so a page showing it asks again
+  lib/touchScreen.ts  # touchScreen(), focusOnTouch(): keep the on-screen keyboard down as something opens
   lib/sidebarGroups.ts # which sidebar groups a person left open, for this tab (sessionStorage); lib/auth.tsx forgets them at sign-out
   components/         # the shared UI kit, each component with its README.md guide and <Folder>.preview.tsx
                       # Stepper for ordered form progress, OrderControls for reordering a list's rows

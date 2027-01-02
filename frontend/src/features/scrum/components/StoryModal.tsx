@@ -7,6 +7,7 @@ import MarkdownText from '@components/Markdown/MarkdownText';
 import type {
   ApiScrumSprint, ApiScrumStory, ApiScrumTask, ApiUpdateStoryBody,
 } from '@/lib/api';
+import { touchScreen } from '@/lib/touchScreen';
 import { statusLabel } from '../config/scrumTags';
 import type { EstimateScale } from '../config/scrumTags';
 import type { MemberMap } from '../scrumTypes';
@@ -144,7 +145,8 @@ export default function StoryModal({
 
   /**
    * `focus` picks which field takes the cursor: the one the reader asked to change. Adding criteria
-   * to a story without any opens on one empty row.
+   * to a story without any opens on one empty row. Edit asks for no field of its own, so on a touch
+   * screen the sheet takes focus and the keyboard stays down.
    */
   const startEdit = (focus: EditFocus) => {
     setDraftTitle(story.title);
@@ -152,6 +154,7 @@ export default function StoryModal({
     setDraftCriteria(focus === 'criteria' && criteria.length === 0 ? [''] : criteria);
     setEdit(edit + 1);
     setEditing(focus);
+    if (focus === 'title' && touchScreen()) sheetRef.current?.focus({ preventScroll: true });
   };
 
   const saveEdit = () => {
@@ -190,7 +193,7 @@ export default function StoryModal({
                 aria-label="Story title"
                 value={draftTitle}
                 maxLength={200}
-                autoFocus={editing === 'title'}
+                autoFocus={editing === 'title' && !touchScreen()}
                 onChange={(e) => setDraftTitle(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); }}
               />

@@ -4,6 +4,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubMotion } from '@/test/motion';
+import { onTouchScreen } from '@/test/touch';
 import { SearchDropdown } from '../SearchDropdown';
 import { stubScrolling } from './support';
 
@@ -216,4 +217,15 @@ it('disabled, it says what it waits for and doesn’t open', async () => {
   expect(trigger('Team: Loading…')).toBeDisabled();
   await user.click(trigger('Team: Loading…'));
   expect(list()).not.toBeInTheDocument();
+});
+
+it('opens on the list on a touch screen, where the keys still work', async () => {
+  onTouchScreen();
+  const user = userEvent.setup();
+  render(<Menu />);
+  await user.click(trigger());
+  expect(list()).toHaveFocus();
+  expect(current()).toBe('Birch 4 members');
+  await user.keyboard('{ArrowDown}{Enter}');
+  expect(onChange).toHaveBeenCalledWith('cedar');
 });
