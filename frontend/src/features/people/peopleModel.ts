@@ -88,6 +88,14 @@ export function staffGroups(
     .map((entry) => ({ entry, links: staffLinksFor(entry) }));
 }
 
+/**
+ * Whether a message can be sent to the person: not to yourself, nor to someone who has no account
+ * here. An answer that does not say is one from before it did, when everyone else could be.
+ */
+export function canMessage(person: ApiPersonProfile['person']): boolean {
+  return person.can_message ?? true;
+}
+
 /** The school email, when the answer carries one and no class is being previewed as a student. */
 export function schoolEmailOf(profile: ApiPersonProfile, isPreviewing: boolean): string | null {
   return isPreviewing ? null : profile.person.school_email || null;

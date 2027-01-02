@@ -110,6 +110,22 @@ describe('PersonPage', () => {
     expect(where()).toBe('/app/messages/compose?to=u1&name=Bo+Park');
   });
 
+  it('offers no Message to someone who cannot be messaged, and says nothing about it', async () => {
+    getPersonProfile.mockResolvedValue(bo({}, { can_message: false }));
+    const { container } = show();
+    await name('Bo Park');
+    expect(screen.queryByRole('button', { name: 'Message' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Trailhead' })).toBeInTheDocument();
+    // No empty row where the button would be.
+    expect(container.querySelector('.gt-profile-header__actions')).toBeNull();
+  });
+
+  it('offers Message when the answer says so', async () => {
+    getPersonProfile.mockResolvedValue(bo({}, { can_message: true }));
+    show();
+    expect(await screen.findByRole('button', { name: 'Message' })).toBeInTheDocument();
+  });
+
   it('staff see the school email and the two links', async () => {
     getPersonProfile.mockResolvedValue(bo({ shared: [cls({ viewer_role: 'ta' })] }, { school_email: 'bo@ucsc.edu' }));
     show();

@@ -1509,16 +1509,16 @@ def _not_on_roster_count(students: list[dict]) -> int:
 
 @retry_on_disconnect()
 def get_attention_summary(user_id: str) -> dict:
-    """Roster alerts for every class the caller created, for the instructor home page.
+    """Roster alerts for every active class the caller created, for the instructor home page.
 
     Returns ``{"classes": [{"class_id", "roster_uploaded_at", "not_on_roster"}]}``.
     ``roster_uploaded_at`` is what ``get_class_roster`` returns as ``uploaded_at``
     (``None`` before any upload) and ``not_on_roster`` counts that roster's rows
-    for registered students, not TAs, who are not on the official roster. Every
-    class status is included; the page shows the active ones. A caller who created
-    no classes gets an empty list.
+    for registered students, not TAs, who are not on the official roster. A finished
+    class asks for nothing, so it is not read. A caller with no active class gets an
+    empty list.
 
-    One query however many classes: the caller's classes with their enrollments
+    One query however many classes: those classes with their enrollments
     (profiles embedded) and roster rows embedded, merged by the same
     ``_roster_payload`` the roster page uses. The home page used to request the
     full roster of every class.
@@ -1534,6 +1534,7 @@ def get_attention_summary(user_id: str) -> dict:
                 f"roster_entries({_ROSTER_ENTRY_COLUMNS})"
             )
             .eq("created_by", user_id)
+            .eq("status", "active")
             .execute()
         ).data or []
 

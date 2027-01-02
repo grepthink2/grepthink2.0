@@ -26,6 +26,8 @@ UCSC, SJSU = _id(201), _id(202)
 TRAILHEAD, ECHO = _id(301), _id(302)
 # An id with letters in it, so that its case can differ.
 HEXY = "abcdef12-0000-4000-8000-00000000000a"
+# Someone from the old GrepThink: in its classes, without an account here.
+OLD_PERSON = "01d01d01-0001-8000-8000-000000000042"
 NOT_FOUND = {"detail": "Profile not found"}
 
 
@@ -138,6 +140,7 @@ def test_a_classmate_sees_the_person_and_no_email(client, db):
         "image_url": "https://img/bo.png",
         "github": "bopark",
         "linkedin": None,
+        "can_message": True,
     }
     assert body["is_self"] is False
     assert "email" not in res.text  # no login email, no school email, not even the key
@@ -193,6 +196,18 @@ def test_your_own_page_lists_every_class_and_your_school_email(client, db):
     assert body["is_self"] is True
     assert {s["class_id"] for s in body["shared"]} == {C115A, C115B, COTHER}
     assert body["person"]["school_email"] == "bo@ucsc.edu"
+
+
+@pytest.mark.parametrize("viewer", [ANN, TARA, PROF], ids=["classmate", "TA", "instructor"])
+def test_someone_without_an_account_is_shown_and_cannot_be_messaged(client, db, viewer):
+    db.rows("profiles").append({**_profile(OLD_PERSON, "Olive", "Older"), "email": None})
+    db.rows("class_enrollments").append(_enrolled(C115A, OLD_PERSON))
+    person = get(client, viewer, OLD_PERSON).json()["person"]
+    assert (person["name"], person["can_message"]) == ("Olive Older", False)
+
+
+def test_you_cannot_message_yourself(client, db):
+    assert get(client, BO, BO).json()["person"]["can_message"] is False
 
 
 def test_your_own_page_answers_before_you_are_in_a_class(client, db):
@@ -292,6 +307,7 @@ def test_nobody_is_sent_the_login_email_or_the_account_role(client, db, viewer):
         "image_url",
         "github",
         "linkedin",
+        "can_message",
         "school_email",
     }
     assert "gmail.com" not in res.text

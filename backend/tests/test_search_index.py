@@ -670,6 +670,21 @@ def test_class_without_term_shows_its_description(monkeypatch):
     assert fake.executes <= 8
 
 
+def test_someone_without_an_account_is_not_among_the_people(monkeypatch):
+    """The old GrepThink's people are in its classes, and nobody can message them."""
+    old_person = "01d01d01-0001-8000-8000-000000000042"
+    fake = world()
+    monkeypatch.setattr("app.core.db.service_client", fake)
+    fake.rows("profiles").append({**profile(old_person, "Olive", "Older", ""), "email": None})
+    fake.rows("class_enrollments").append(
+        {"id": "e-old", "class_id": ALPHA, "user_id": old_person, "enrollment_role": "student"}
+    )
+
+    people = {i["id"] for i in controller.build_index(UID)["items"] if i["type"] == "person"}
+
+    assert people == {S2, INSTR, TA1}
+
+
 @pytest.mark.parametrize("table", ["projects", "assignments"])
 def test_every_row_of_the_callers_classes_is_indexed_past_the_row_limit(monkeypatch, table):
     """PostgREST answers 1,000 rows at most, and a professor's classes together can hold more."""

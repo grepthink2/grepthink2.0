@@ -15,6 +15,7 @@ from urllib.parse import quote
 from fastapi import HTTPException
 
 from app.core.db import fan_out, get_client, paged
+from app.core.imported import is_imported
 from app.messages import controller as messages
 
 logger = logging.getLogger(__name__)
@@ -184,8 +185,10 @@ def _people(
         ]
         for raw_id, profile, role in members:
             person_id = str(raw_id)
-            if person_id == uid or not profile:
-                continue  # self, or an enrollment whose profile row is missing (as list_contacts)
+            # Self, an enrollment whose profile row is missing, or someone from the old GrepThink
+            # without an account (as list_contacts).
+            if person_id == uid or not profile or is_imported(person_id):
+                continue
             entry = seen.setdefault(person_id, {"profile": profile, "role": role, "classes": []})
             name = cls.get("name")
             if len(entry["classes"]) < 2 and name not in entry["classes"]:

@@ -14,6 +14,7 @@ from fastapi import HTTPException
 
 from app.core.db import fan_out, get_client
 from app.core.errors import DatabaseConflictError, DatabaseError, DatabaseUnavailableError
+from app.core.imported import is_imported
 from app.emails import render_email
 from app.institutions.controller import is_school_email
 from app.utils.email import send_email
@@ -168,8 +169,10 @@ def get_person_profile(viewer_id: str, target_user_id: str) -> dict:
     message whom. Everyone may read their own. The answer holds the name, the avatar and the
     links, the classes shared (all of them, on a person's own page) with each one's role, school
     and team, and ``is_self``. ``school_email`` is in ``person`` only for the person themself and
-    for staff of a shared class in which the person is a student, as the roster shows it. The
-    login email and the account role are never read.
+    for staff of a shared class in which the person is a student, as the roster shows it.
+    ``can_message`` is what ``app.messages.controller.can_message`` answers for the two: false for
+    the person themself, and for someone from the old GrepThink, who has no account. The login
+    email and the account role are never read.
 
     Raises 404 :data:`PROFILE_NOT_FOUND` for an id that is not a plainly spelled UUID (lower or
     upper case, with its dashes), for one that names nobody
@@ -271,6 +274,8 @@ def get_person_profile(viewer_id: str, target_user_id: str) -> dict:
         "image_url": row.get("image_url"),
         "github": row.get("github"),
         "linkedin": row.get("linkedin"),
+        # The two share a class, or this would have been a 404.
+        "can_message": not is_self and not is_imported(target_id),
     }
     staff_of_their_class = any(
         entry["viewer_role"] in _STAFF_ROLES and entry["role"] == "student" for entry in shared
