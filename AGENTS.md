@@ -122,7 +122,8 @@ review shape below, not the skill's own.
 - **A new or changed route** moves its client method (`frontend/src/lib/api/<domain>.ts`) and its entry
   in the agent catalog in the same pull request.
 - **Times:** store instants, compute calendar boundaries in the school's zone, show the viewer's zone.
-- **Frontend UI** comes from `frontend/src/components/`; the first download must not grow.
+- **Frontend UI** comes from `frontend/src/components/`; the first download stays lean and within
+  its budget (`npm run size`).
 
 ## Tech stack
 
@@ -340,8 +341,8 @@ The full agent-facing action catalog (method, params, role) lives at
 ## Before you commit
 - Backend: `.venv/bin/ruff format . && .venv/bin/ruff check . && .venv/bin/python -m pytest --cov` (all green,
   coverage above `.coveragerc`'s `fail_under`).
-- Frontend: `npm run lint && npm run lint:design && npm run build && npm run test:coverage` (no lint findings,
-  all green, thresholds met), then `npm run design:build && npm run design:test && npm run design:check`.
+- Frontend: `npm run lint && npm run lint:design && npm run build && npm run size && npm run test:coverage`
+  (no lint findings, all green, thresholds met), then `npm run design:build && npm run design:test && npm run design:check`.
 - Backend package added or upgraded → edit `requirements.in` or `requirements-dev.in`, then compile both
   `.txt` files (`docs/agents/backend.md`, "Packages"). Never edit a `.txt` by hand.
 - New backend route → add the matching method to `frontend/src/lib/api/<domain>.ts`, and an entry in the

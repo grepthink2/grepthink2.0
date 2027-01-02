@@ -21,6 +21,7 @@ npm run dev          # dev server on :5173; proxies /api to the backend on :5001
 npm run lint         # oxlint: any finding fails; the react-hooks and React Compiler rules are errors
 npm run lint:design  # no raw hex outside the token files, no copied kit classes, kit names match the design manifest, each kit folder has its guide and preview
 npm run build        # tsc -b && vite build (the type-check gate)
+npm run size         # after a build: fails when the first download is over its budget in first-download.json
 npx vitest run       # unit and component tests
 npm run test:coverage  # the same with coverage; thresholds in vite.config.ts fail the run when missed
 npm run design:build # the Design System artifact's files from the kit, in .design-system/ (build output)
@@ -74,7 +75,7 @@ src/
 - The header's notifications panel is its own chunk (`features/notifications/loadNotificationsPanel.ts`): the bell loads it the first time it opens and starts loading it on hover or focus. Only the bell, its `bellModel.ts` and `useNotifications` are in the entry; import nothing from `notificationsModel.ts` or the panel into the shell, or the bundler moves the shared module into the entry.
 - The floating message widget's open popover is its own chunk (`MessageWidgetPanel.tsx`, with the inbox, the thread and `Messages.scss`): the collapsed tab (`MessageWidget.tsx` and its `MessageWidget.scss`) loads it on first open and starts loading it on hover or focus. The command palette's dialog (`PaletteDialog.tsx`) loads the same way: `CommandPalette` keeps only the hotkey and the close timer in the entry, and AppView starts the import when the header's search trigger is hovered or focused. Import neither panel's pieces (`ConversationList`, `ConversationThread`, `searchModel`, `recents`, `ResultRow`) into the shell.
 - The Markdown renderer is its own chunk, and only lazy code loads it: the notifications panel's message previews (`lazy` + `Suspense` in `NotificationItem.tsx`), the Messages page and the message widget's panel; nothing in the entry may import `react-markdown` or `MarkdownText` statically.
-- `vite.config.ts` splits `react` and `@supabase` into long-lived vendor chunks. Check the `npm run build` output when adding a dependency or a route; `docs/agents/frontend.md` ("The entry chunk stays lean") lists the files to check and holds the last measured sizes.
+- `vite.config.ts` splits `react` and `@supabase` into long-lived vendor chunks. Run `npm run size` after a build when adding a dependency or a route; `docs/agents/frontend.md` ("The entry chunk stays lean") says what it checks.
 - Memoise context provider values with `useMemo`, and keep expensive list work out of the render body.
 
 ## Styling
