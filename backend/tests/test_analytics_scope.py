@@ -179,6 +179,35 @@ def test_get_scope_lists_classes_with_labels_in_a_fixed_order_and_never_the_join
     assert fake.executes == 2
 
 
+def _old_class(institution: dict, created_by: str) -> dict:
+    """A class of the old GrepThink, as the import writes it: known by its id."""
+    return {
+        "id": "01d01d01-0002-8000-8000-000000000007",
+        "name": "CSE 115A",
+        "term": "Fall 2017",
+        "start_date": "2017-09-28",
+        "created_at": "2017-09-01T10:00:00+00:00",
+        "created_by": created_by,
+        "institution_id": institution["id"],
+        "course_code": "JOIN0017",
+    }
+
+
+def test_get_scope_leaves_out_the_old_sites_classes_and_keeps_their_school(fake):
+    fake.rows("classes").append(_old_class(UCSC, "prof"))
+    ucsc = next(
+        i for i in controller.get_scope("prof", None)["institutions"] if i["slug"] == "ucsc"
+    )
+    assert [c["id"] for c in ucsc["classes"]] == ["c6", "c1", "c2"]
+    assert fake.executes == 2
+
+
+def test_someone_who_only_taught_on_the_old_site_still_sees_their_school(fake):
+    fake.rows("classes").append(_old_class(ZED, "retired-prof"))
+    [zed] = controller.get_scope("retired-prof", None)["institutions"]
+    assert zed == {**ZED, "access": "instructor", "classes": []}
+
+
 def test_get_scope_stays_inside_the_callers_institutions(fake):
     out = controller.get_scope("someone-else", None)
     assert [i["slug"] for i in out["institutions"]] == ["istinye"]
