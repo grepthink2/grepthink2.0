@@ -142,6 +142,17 @@ def test_ucscs_own_export_is_read():
     )
 
 
+@pytest.mark.parametrize("second", ["Section", "section "])
+def test_a_file_with_two_section_columns_is_refused(second):
+    header = f"Section,Email Address,Status,{second}\n"
+    with pytest.raises(HTTPException) as refused:
+        _read("1,ann@example.edu,Enrolled,\n", header)
+    assert (refused.value.status_code, refused.value.detail) == (
+        400,
+        "CSV has more than one 'Section' column",
+    )
+
+
 def test_a_header_with_a_space_after_it_is_read():
     assert _read("1,ann@example.edu,Enrolled,,\n", HEADER.replace("Section,", "Section ,")) == [
         ("ann@example.edu", "01", "enrolled")
@@ -177,6 +188,11 @@ def _roster(text: str, profiles: dict[str, str] | None = None) -> list[dict]:
         }
         for row in _rows(text)
     ]
+
+
+def _accounts(ids: dict[str, str]) -> dict[str, dict]:
+    """What looking the file's emails up finds: an account for each of ``ids``, by that email."""
+    return {email: {"id": uid, "email": email, "edu_email": None} for email, uid in ids.items()}
 
 
 def _written(rows: list[dict]) -> str:
@@ -251,7 +267,7 @@ def test_an_upload_replaces_the_sections_its_file_lists(line):
 )
 def test_one_person_under_two_addresses_is_one_student(looked_up, on_the_row):
     plan = plan_upload(
-        _rows("bo.new 01 dropped"), _roster("bo.old 02", on_the_row), looked_up, remove=()
+        _rows("bo.new 01 dropped"), _roster("bo.old 02", on_the_row), _accounts(looked_up)
     )
     assert _said(plan) == {
         "added": "",
@@ -267,8 +283,77 @@ def test_a_row_from_before_someone_signed_up_does_not_hide_who_they_are():
     # bo.old's row in 02 matched their account; the one in 03, saved earlier, matched nobody.
     roster = _roster("bo.old 02, bo.old 03", {"bo.old@example.edu": "P"})
     roster[1]["matched_profile_id"] = None
-    plan = plan_upload(_rows("bo.new 01 dropped"), roster, {"bo.new@example.edu": "P"})
+    plan = plan_upload(_rows("bo.new 01 dropped"), roster, _accounts({"bo.new@example.edu": "P"}))
     assert (_said(plan)["added"], _said(plan)["kept"]) == ("", "02: 1, 03: 1")
+
+
+@pytest.mark.parametrize("login, school", [("bo.new", "bo.old"), ("bo.old", "bo.new")])
+def test_an_account_found_by_one_address_is_known_by_its_other_one(login, school):
+    # bo.old's row was saved before they had an account, so it names none.
+    account = {
+        "id": "P",
+        "email": f"{login}@example.edu",
+        "edu_email": f"{school.title()}@Example.edu ",
+    }
+    plan = plan_upload(
+        _rows("bo.new 01 dropped"), _roster("bo.old 02"), {"bo.new@example.edu": account}
+    )
+    assert (_said(plan)["added"], _said(plan)["kept"]) == ("", "02: 1")
+
+
+@pytest.mark.parametrize(
+    ("looked_up", "on_the_row"),
+    [
+        ({"bo.old@example.edu": "Q"}, {}),
+        ({}, {"bo.old@example.edu": "Q"}),
+    ],
+    ids=["the-files-lookup", "the-rows-own-match"],
+)
+def test_an_accounts_other_address_comes_after_what_is_known_of_a_row(looked_up, on_the_row):
+    # P's school address is bo.old, but bo.old is Q here: two students.
+    found = {
+        "bo.new@example.edu": {
+            "id": "P",
+            "email": "bo.new@example.edu",
+            "edu_email": "bo.old@example.edu",
+        },
+        **_accounts(looked_up),
+    }
+    plan = plan_upload(_rows("bo.new 01 dropped"), _roster("bo.old 02", on_the_row), found)
+    assert _said(plan)["added"] == "bo.new 01 dropped"
+
+
+def test_a_new_row_has_the_account_the_lookup_finds_else_the_one_on_the_row_it_replaces():
+    roster = _roster("ann 01, bo 01, cy 01, di 02", {f"{n}@example.edu": n for n in ("ann", "bo")})
+    roster[3]["matched_profile_id"] = "di"  # in a section that stays
+    plan = plan_upload(
+        _rows("ann 01, bo 01, cy 01, di 01"), roster, _accounts({"bo@example.edu": "new-bo"})
+    )
+    assert [(row["email"][:3], row["matched_profile_id"]) for row in plan.insert] == [
+        ("ann", "ann"),
+        ("bo@", "new-bo"),
+        ("cy@", None),
+        ("di@", None),
+    ]
+
+
+def test_a_student_counts_once_in_a_section_whatever_rows_they_have():
+    # bo is listed under two addresses, and a delete that failed left two rows of ann's.
+    both = {"bo@example.edu": "P", "bo.new@example.edu": "P"}
+    roster = [
+        *_roster("ann 01, bo 01, bo.new 01, cy 02", both),
+        {**_roster("ann 01")[0], "id": "x"},
+    ]
+    roster += _roster("bo 02, bo.new 02", both)
+    plan = plan_upload(_rows("ann 01, bo 01, bo.new 01"), roster, _accounts(both))
+    assert _said(plan) == {
+        "added": "ann 01, bo 01, bo.new 01",
+        "deleted": "ann 01, bo 01, bo.new 01, x",
+        "sections": "01: 2",
+        "replaced": "01: 2",
+        "kept": "02: 2",
+        "left_out": "0",
+    }
 
 
 def test_two_addresses_without_a_profile_are_two_students():
@@ -276,6 +361,6 @@ def test_two_addresses_without_a_profile_are_two_students():
     assert (_said(plan)["added"], plan.left_out) == ("bo.new 01 dropped", 0)
 
 
-def test_the_plan_keeps_the_files_rows_as_they_were_read():
-    file = [{**row, "first_name": "Cy", "last_name": "Park"} for row in _rows("cy 02")]
-    assert plan_upload(file, _roster("ann 01"), {}).insert == file
+def test_the_plan_keeps_what_the_file_says_of_a_student():
+    [cy] = [{**row, "first_name": "Cy", "last_name": "Park"} for row in _rows("cy 02")]
+    assert plan_upload([cy], _roster("ann 01"), {}).insert == [{**cy, "matched_profile_id": None}]

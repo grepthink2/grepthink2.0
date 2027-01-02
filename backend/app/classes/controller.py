@@ -226,6 +226,10 @@ def _parse_roster_csv(csv_text: str) -> tuple[list[dict], list[dict]]:
     if not reader.fieldnames:
         raise HTTPException(status_code=400, detail="CSV has no header row")
 
+    headers = [h.strip().lower() for h in reader.fieldnames if h]
+    if headers.count("section") > 1:
+        # Reading one of them would be a guess, and a blank one would replace every section.
+        raise HTTPException(status_code=400, detail="CSV has more than one 'Section' column")
     field_map = {h.strip().lower(): h for h in reader.fieldnames if h}
     email_col = field_map.get("email address") or field_map.get("email")
     status_col = field_map.get("status")
@@ -1772,7 +1776,8 @@ def _leaving_teams(
 ) -> list[dict]:
     """``{name, project_name}`` for each dropped student and each team they are on, by name.
 
-    Named as the roster page names them. ``profiles`` are by email.
+    Named as the roster page names them. ``profiles`` are by email; someone whose account has the
+    row's email no more goes by the row's name.
     """
     leaving = []
     for project in projects:
@@ -1817,7 +1822,10 @@ def upload_class_roster(
 
     The new rows are saved in one insert before the old ones are deleted, so an upload that fails
     never leaves the class without a roster. If it fails in between, both are there until the same
-    file is uploaded again, which replaces both.
+    file is uploaded again, which replaces both. Two uploads of one class at the same moment can
+    leave as much: each deletes only the rows it read, so a section in both files has both sets of
+    rows, and a student one file marks Dropped can keep that row while the other lists them as
+    active. The next upload of those sections repairs it. Nothing locks the roster.
 
     Round trips: the class; then the accounts behind the file's emails (one per 100), the
     uploaded rows and the teams, in one concurrent wave; then one insert, one delete per 100 old
@@ -1840,18 +1848,17 @@ def upload_class_roster(
             }
         )
         profiles, projects = reads["profiles"], reads["projects"]
-        profile_ids = {email: profile["id"] for email, profile in profiles.items()}
 
-        plan = plan_upload(parsed_rows, reads["current"], profile_ids, remove)
+        plan = plan_upload(parsed_rows, reads["current"], profiles, remove)
         dropped_by_user = {
-            profile_ids[row["email"]]: row
+            row["matched_profile_id"]: row
             for row in plan.insert
-            if row["status"] == "dropped" and row["email"] in profile_ids
+            if row["status"] == "dropped" and row["matched_profile_id"]
         }
         leaving_teams = _leaving_teams(dropped_by_user, profiles, projects)
         answer = {
             "inserted_count": len(plan.insert),
-            "matched_count": sum(row["email"] in profile_ids for row in plan.insert),
+            "matched_count": sum(bool(row["matched_profile_id"]) for row in plan.insert),
             "removed_from_teams": len(leaving_teams),
             "skipped_rows": skipped_rows,
             "sections": plan.sections,
@@ -1872,7 +1879,7 @@ def upload_class_roster(
                 "section": row["section"],
                 "first_name": row["first_name"] or None,
                 "last_name": row["last_name"] or None,
-                "matched_profile_id": profile_ids.get(row["email"]),
+                "matched_profile_id": row["matched_profile_id"],
                 "uploaded_at": now,
                 "is_manual": False,
             }

@@ -333,6 +333,10 @@ JOINED_TWO = _csv("2,s2@ucsc.edu,Enrolled,Sara,Two", "2,s3@ucsc.edu,Enrolled,Sid
 NO_SECTIONS = "Email Address,Status\ns1@ucsc.edu,Enrolled\n"
 
 
+def _account(db, uid: str) -> dict:
+    return next(p for p in db.rows("profiles") if p["id"] == uid)
+
+
 def _uploaded(db) -> list[tuple]:
     return sorted((r["email"][:2], r["section"], r["status"]) for r in db.rows("roster_entries"))
 
@@ -393,8 +397,7 @@ def test_a_student_who_moves_section_keeps_their_team(db):
 
 
 def test_a_student_enrolled_under_one_address_and_dropped_under_another_keeps_their_team(db):
-    sid = next(p for p in db.rows("profiles") if p["id"] == S3)
-    sid["edu_email"] = "sid@school.example.edu"
+    _account(db, S3)["edu_email"] = "sid@school.example.edu"
     classes.upload_class_roster(CLASS, JOINED_TWO, INSTR)  # as s3@ucsc.edu
     before = _ids(db)
     out = classes.upload_class_roster(
@@ -403,6 +406,45 @@ def test_a_student_enrolled_under_one_address_and_dropped_under_another_keeps_th
     assert (out["inserted_count"], out["leaving_teams"], out["removed_from_teams"]) == (0, [], 0)
     assert _ids(db) == before
     assert S3 in _members(db, P1)
+
+
+def test_a_student_listed_before_they_had_an_account_is_known_by_its_other_address(db):
+    sid = _account(db, S3)
+    sid["email"] = "someone.else@example.com"  # nobody has the school address yet
+    classes.upload_class_roster(CLASS, _csv("2,sid@school.example.edu,Enrolled,Sid,Three"), INSTR)
+    assert [r["matched_profile_id"] for r in db.rows("roster_entries")] == [None]
+    sid.update(email="sid@home.example.com", edu_email="sid@school.example.edu")
+
+    out = classes.upload_class_roster(
+        CLASS, _csv("1,sid@home.example.com,Dropped,Sid,Three"), INSTR
+    )
+    assert (out["leaving_teams"], out["removed_from_teams"]) == ([], 0)
+    assert S3 in _members(db, P1)
+
+
+def test_a_row_keeps_its_account_when_no_account_has_its_email_any_more(db):
+    classes.upload_class_roster(CLASS, ONE, INSTR)
+    _account(db, S3).update(email="sid@home.example.com", edu_email="sid@school.example.edu")
+
+    out = classes.upload_class_roster(CLASS, ONE, INSTR)
+    assert out["matched_count"] == 2
+    assert {r["email"]: r["matched_profile_id"] for r in db.rows("roster_entries")} == {
+        "s1@ucsc.edu": S1,
+        "s3@ucsc.edu": S3,
+    }
+    asked = classes.upload_class_roster(CLASS, LEFT_ONE, INSTR, dry_run=True)
+    assert asked["leaving_teams"] == [{"name": "Sid Three", "project_name": "Alpha"}]
+    assert classes.upload_class_roster(CLASS, LEFT_ONE, INSTR) == asked
+    assert _members(db, P1) == [S1, S4]
+
+
+def test_an_account_the_lookup_finds_wins_over_the_one_on_the_old_row(db):
+    classes.upload_class_roster(CLASS, ONE, INSTR)
+    _account(db, S3)["email"] = "sid@home.example.com"
+    _account(db, S6)["email"] = "s3@ucsc.edu"
+    classes.upload_class_roster(CLASS, LEFT_ONE, INSTR)
+    assert S3 in _members(db, P1)
+    assert _members(db, P3) == []
 
 
 def test_a_student_put_back_on_a_team_keeps_it_when_another_section_is_uploaded(db):
@@ -499,8 +541,7 @@ def test_no_upload_touches_a_student_added_by_hand_or_another_class(db):
 
 
 def test_who_leaves_a_team_is_named_as_the_page_names_them_once_for_each_team(db):
-    sid = next(p for p in db.rows("profiles") if p["id"] == S3)
-    sid.update(first_name="Zed", last_name="Three", edu_email="sid@school.example.edu")
+    _account(db, S3).update(first_name="Zed", last_name="Three", edu_email="sid@school.example.edu")
     db.rows("project_members").append(_member(P3, S3))
     csv = _csv(
         "1,s3@ucsc.edu,Dropped,Sid,Three",
