@@ -14,7 +14,7 @@ from fastapi import HTTPException
 from app.assignments import deadlines
 from app.classes import invites, terms
 from app.classes.models import END_BEFORE_START, END_TOO_LATE, UpdateClassSprintsRequest
-from app.classes.roster_sections import plan_upload, section_name
+from app.classes.roster_sections import one_per_student, plan_upload, section_name
 from app.config import settings
 from app.core import authz
 from app.core.db import fan_out, get_client, paged, retry_on_disconnect
@@ -1214,7 +1214,7 @@ def invite_student_to_class(class_id: UUID, student_email: str, instructor_id: s
 _STUDENT_PROFILE_COLUMNS = "id, email, role, first_name, last_name"
 _ROSTER_PROFILE_COLUMNS = "id, email, edu_email, first_name, last_name, role"
 _ROSTER_ENTRY_COLUMNS = (
-    "id, email, status, matched_profile_id, uploaded_at, first_name, last_name, is_manual"
+    "id, email, status, section, matched_profile_id, uploaded_at, first_name, last_name, is_manual"
 )
 
 
@@ -1292,10 +1292,13 @@ def _roster_payload(roster_rows: list[dict], enrollments: list[dict], projects: 
 
     ``enrollments`` come from :func:`_enrollments_with_profiles` with
     ``_ROSTER_PROFILE_COLUMNS``; ``projects`` from :func:`_projects_with_member_ids`
-    (pass ``[]`` when project names are not needed). A TA's ``ta_projects`` are the
-    teams they are the meeting TA of (``projects.assigned_ta_id``; being a Review TA
-    does not count), and everyone else's are empty. No database access, so the
-    attention summary counts exactly what the roster page shows.
+    (pass ``[]`` when project names are not needed). A student in several sections has
+    one row (``one_per_student``), and so has someone the roster knows only by their
+    account, because their emails changed since. ``sections`` are for staff alone: see
+    ``get_class_roster``. A TA's ``ta_projects`` are the teams they are the meeting TA of
+    (``projects.assigned_ta_id``; being a Review TA does not count), and everyone else's
+    are empty. No database access, so the attention summary counts exactly what the
+    roster page shows.
     """
     enrollment_role_by_user = {
         e["user_id"]: (e.get("enrollment_role") or "student") for e in enrollments
@@ -1322,14 +1325,17 @@ def _roster_payload(roster_rows: list[dict], enrollments: list[dict], projects: 
         names.sort(key=str.casefold)
 
     students: list[dict] = []
+    listed_ids: set[str] = set()
 
-    for entry in roster_rows:
+    for entry in one_per_student(roster_rows):
         email = (entry.get("email") or "").strip().lower()
         profile = profile_by_email.get(email)
         if not profile and entry.get("matched_profile_id"):
             profile = profile_by_id.get(entry["matched_profile_id"])
 
         profile_id = profile["id"] if profile else None
+        if profile_id:
+            listed_ids.add(profile_id)
         is_registered = bool(profile_id and profile_id in enrollment_role_by_user)
         project_names = projects_by_user.get(profile_id, []) if profile_id else []
         first_name, last_name = _resolve_roster_export_names(profile, entry)
@@ -1356,10 +1362,13 @@ def _roster_payload(roster_rows: list[dict], enrollments: list[dict], projects: 
                 # regardless of whether the row's id above resolved to a
                 # matched profile.
                 "roster_entry_id": entry["id"] if entry.get("is_manual") else None,
+                "sections": entry["sections"],
             }
         )
 
     for profile in profiles:
+        if profile["id"] in listed_ids:
+            continue
         edu = (profile.get("edu_email") or "").strip().lower()
         primary = (profile.get("email") or "").strip().lower()
         roster_email = edu or primary
@@ -1387,6 +1396,7 @@ def _roster_payload(roster_rows: list[dict], enrollments: list[dict], projects: 
                 "projects": project_names,
                 "ta_projects": ta_projects_by_user.get(uid, []),
                 "roster_entry_id": None,
+                "sections": [],
             }
         )
 
@@ -1439,7 +1449,8 @@ def get_class_roster(class_id: UUID, user_id: str) -> dict:
 
     Combines uploaded roster_entries with enrolled GrepThink students who are
     not on the official roster (classStatus = not_on_roster). Readable by the
-    class instructor and enrolled students / TAs.
+    class instructor and enrolled students / TAs. The instructor and the TAs also get
+    each student's ``sections``, ``[{name, status}]``; a student's answer has no such key.
 
     Round trips: the access check (1 for the instructor, 2 for a member), the
     enrollments with profiles, the roster rows, and the projects with member ids,
@@ -1467,6 +1478,10 @@ def get_class_roster(class_id: UUID, user_id: str) -> dict:
             }
         )
         payload = _roster_payload(reads["roster"], reads["enrollments"], reads["projects"])
+        access = reads["access"]
+        if not access["is_instructor"] and access["enrollment_role"] != "ta":
+            for student in payload["students"]:
+                del student["sections"]
         logger.debug("get_class_roster: class=%s count=%d", class_id, len(payload["students"]))
         return payload
     except HTTPException:
@@ -1546,7 +1561,8 @@ def get_class_roster_timeline(class_id: UUID, instructor_id: str) -> dict:
     - ``team_joined_at`` / ``project_name``: earliest ``project_members.created_at``
       in this class (if the student joined a team).
     - ``dropped_at``: ``roster_entries.uploaded_at`` when the roster row status is
-      ``dropped`` (reflects when the roster was updated to mark them dropped).
+      ``dropped`` (reflects when the roster was updated to mark them dropped; the first
+      of those uploads for a student dropped in every section they are in).
 
     Round trips: the class, the enrollments with profiles, the roster rows and the
     projects with their members, all in one concurrent wave (was 6 sequential).
@@ -1567,9 +1583,7 @@ def get_class_roster_timeline(class_id: UUID, instructor_id: str) -> dict:
                 "roster": lambda: (
                     (
                         client.table("roster_entries")
-                        .select(
-                            "email, status, matched_profile_id, uploaded_at, first_name, last_name"
-                        )
+                        .select(_ROSTER_ENTRY_COLUMNS)
                         .eq("course_id", cid)
                         .execute()
                     ).data
@@ -1612,7 +1626,7 @@ def get_class_roster_timeline(class_id: UUID, instructor_id: str) -> dict:
         seen_keys: set[str] = set()
         rows: list[dict] = []
 
-        for entry in roster_rows:
+        for entry in one_per_student(roster_rows):
             email = (entry.get("email") or "").strip().lower()
             profile = profile_by_email.get(email)
             if not profile and entry.get("matched_profile_id"):

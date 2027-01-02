@@ -1,5 +1,5 @@
-"""Sections on a class's roster: how a file's ``Section`` cells are read and stored, and what an
-upload replaces."""
+"""Sections on a class's roster: how a file's ``Section`` cells are read and stored, what an upload
+replaces, and a student's rows as one."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.classes import controller as classes
-from app.classes.roster_sections import plan_upload, section_name
+from app.classes.roster_sections import one_per_student, plan_upload, section_name
 
 HEADER = "Section,Email Address,Status,First Name,Last Name\n"
 #: The header of the file UCSC exports, two of its columns with one name.
@@ -185,6 +185,7 @@ def _roster(text: str, profiles: dict[str, str] | None = None) -> list[dict]:
             **row,
             "id": f"{row['email'].split('@')[0]} {row['section'] or '-'}",
             "matched_profile_id": (profiles or {}).get(row["email"]),
+            "is_manual": False,
         }
         for row in _rows(text)
     ]
@@ -287,7 +288,7 @@ def test_a_row_from_before_someone_signed_up_does_not_hide_who_they_are():
     assert (_said(plan)["added"], _said(plan)["kept"]) == ("", "02: 1, 03: 1")
 
 
-@pytest.mark.parametrize("login, school", [("bo.new", "bo.old"), ("bo.old", "bo.new")])
+@pytest.mark.parametrize(("login", "school"), [("bo.new", "bo.old"), ("bo.old", "bo.new")])
 def test_an_account_found_by_one_address_is_known_by_its_other_one(login, school):
     # bo.old's row was saved before they had an account, so it names none.
     account = {
@@ -364,3 +365,57 @@ def test_two_addresses_without_a_profile_are_two_students():
 def test_the_plan_keeps_what_the_file_says_of_a_student():
     [cy] = [{**row, "first_name": "Cy", "last_name": "Park"} for row in _rows("cy 02")]
     assert plan_upload([cy], _roster("ann 01"), {}).insert == [{**cy, "matched_profile_id": None}]
+
+
+# ------------------------------------------------------------ a student's rows as one
+
+
+def _merged(text: str) -> list[tuple]:
+    """The class's rows, uploaded in the order they are written, as one per student."""
+    rows = [{**row, "uploaded_at": f"2026-01-{n:02d}"} for n, row in enumerate(_roster(text), 1)]
+    return [
+        (row["id"], ", ".join(f"{s['name']} {s['status']}" for s in row["sections"]))
+        for row in one_per_student(rows)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("rows", "one"),
+    [
+        ("wu 01 waitlisted, wu 02", ("wu 02", "01 waitlisted, 02 enrolled")),
+        ("wu 02, wu 01", ("wu 02", "01 enrolled, 02 enrolled")),
+        ("wu 02 dropped, wu 01 dropped", ("wu 02", "01 dropped, 02 dropped")),
+        ("wu 01 dropped, wu 02 waitlisted", ("wu 02", "02 waitlisted")),
+        ("wu -", ("wu -", "")),
+        # Copies that a delete left behind when it failed.
+        ("wu 01 dropped, wu 01 waitlisted, wu 01", ("wu 01", "01 enrolled")),
+        ("wu -, wu 01", ("wu -", "01 enrolled")),
+    ],
+    ids=[
+        "the-best-status",
+        "then-the-first-upload",
+        "dropped-in-all",
+        "dropped-in-one",
+        "no-section",
+        "copies-of-one-section",
+        "a-copy-without-a-section",
+    ],
+)
+def test_a_students_rows_become_one(rows, one):
+    assert _merged(rows) == [one]
+
+
+def test_students_stay_apart_and_in_order():
+    assert _merged("bo 02, ann 01, bo 01") == [
+        ("bo 02", "01 enrolled, 02 enrolled"),
+        ("ann 01", "01 enrolled"),
+    ]
+
+
+def test_a_row_added_by_hand_comes_back_as_it_is():
+    by_hand = {**_roster("ann -")[0], "status": "manual", "is_manual": True, "uploaded_at": "1"}
+    uploaded = {**_roster("ann 01")[0], "uploaded_at": "2"}
+    assert one_per_student([by_hand, uploaded]) == [
+        {**by_hand, "sections": []},
+        {**uploaded, "sections": [{"name": "01", "status": "enrolled"}]},
+    ]

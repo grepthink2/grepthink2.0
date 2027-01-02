@@ -1,5 +1,6 @@
 """
-Sections on a class's roster: how a section's name is stored, and what an upload replaces.
+Sections on a class's roster: how a section's name is stored, what an upload replaces, and a
+student's rows as one.
 
 UCSC can split one class into sections, each with a roster of its own. Only the roster knows them:
 the class keeps one set of teams, TAs, assignments and deadlines. No database access here.
@@ -14,6 +15,8 @@ from dataclasses import dataclass
 
 #: What the database takes as a section: the CHECK ``roster_entries_section_valid``.
 _STORED = re.compile(r"[0-9A-Z]([0-9A-Z .-]{0,18}[0-9A-Z])?")
+#: The statuses a file gives a student, by which one counts for more.
+_STANDING = {"enrolled": 0, "waitlisted": 1, "dropped": 2}
 #: A number as a file writes it: ``01``, or the ``1`` and ``1.0`` a spreadsheet makes of it.
 _NUMBER = re.compile(r"([0-9]+)(?:\.0+)?")
 
@@ -153,3 +156,37 @@ def _students_by_section(
         {"name": name, "students": students[name]}
         for name in sorted(sections, key=lambda name: name or "")
     ]
+
+
+def one_per_student(rows: list[dict]) -> list[dict]:
+    """A class's roster rows with one for each student, and the student's ``sections``.
+
+    The uploaded rows of one email become one: the row with the best status (Enrolled, then
+    Waitlisted, then Dropped), the earliest upload among those, with the account any of them was
+    matched to. ``sections`` is ``[{"name", "status"}]`` by name, from the rows that aren't
+    Dropped, or from all of them when all are. It is empty for a row without a section. A row
+    added by hand has none, and stays a row of its own. Students keep the order of their first rows.
+    """
+    students: dict[str, list[dict]] = {}
+    for row in rows:
+        email = (row["email"] or "").strip().lower()
+        students.setdefault(row["id"] if row["is_manual"] else email, []).append(row)
+    return [_as_one(student) for student in students.values()]
+
+
+def _as_one(rows: list[dict]) -> dict:
+    """One student's rows as one row (``one_per_student``)."""
+    best_first = sorted(
+        rows, key=lambda row: (_STANDING.get(row["status"], 0), row["uploaded_at"] or "")
+    )
+    best = best_first[0]
+    accounts = [row["matched_profile_id"] for row in best_first if row["matched_profile_id"]]
+    status_in: dict[str, str] = {}
+    for row in best_first:
+        if row["section"] and (_is_active(row) or not _is_active(best)):
+            status_in.setdefault(row["section"], row["status"])
+    return {
+        **best,
+        "matched_profile_id": accounts[0] if accounts else None,
+        "sections": [{"name": name, "status": status_in[name]} for name in sorted(status_in)],
+    }

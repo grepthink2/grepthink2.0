@@ -161,14 +161,28 @@ def test_summary_matches_what_the_roster_page_counts(db):
             "not_on_roster": _not_on_roster(roster),
         }
 
-    # Concretely: A counts A_NOT_ON_ROSTER, and A_BY_ID, whose roster row only matches
-    # by id so the roster page lists them a second time as not on the roster. The
-    # latest upload is the manual row. B has no roster, so both students count.
+    # Concretely: A counts A_NOT_ON_ROSTER, and not A_BY_ID, whose roster row matches only by
+    # id. The latest upload is the manual row. B has no roster, so both students count.
     assert {cid: (e["not_on_roster"], e["roster_uploaded_at"]) for cid, e in by_class.items()} == {
-        CLASS_A: (2, MANUAL_UPLOADED_AT),
+        CLASS_A: (1, MANUAL_UPLOADED_AT),
         CLASS_B: (2, None),
         CLASS_C: (0, None),
     }
+
+
+def test_someone_whose_emails_changed_is_on_the_roster(db):
+    # Neither address of A_BY_ID's account is the one the roster lists them under.
+    next(p for p in db.rows("profiles") if p["id"] == A_BY_ID)["edu_email"] = "new@ucsc.edu"
+    db.rows("class_enrollments")[:] = [_enroll(CLASS_A, A_BY_ID)]
+
+    [row] = [s for s in classes.get_class_roster(CLASS_A, INSTR)["students"] if s["id"] == A_BY_ID]
+    assert (row["email"], row["class_status"]) == ("old-address@ucsc.edu", "enrolled")
+    [summary] = [
+        entry
+        for entry in classes.get_attention_summary(INSTR)["classes"]
+        if entry["class_id"] == CLASS_A
+    ]
+    assert summary["not_on_roster"] == 0
 
 
 def test_summary_query_count_does_not_grow_with_classes(db):
