@@ -64,99 +64,11 @@ $app-header-text: var(--gt-text-secondary);
   flex-shrink: 0;
 }
 
-// Title block (wraps heading + class meta subtitle)
+// Title block (the heading, and the class details under it)
 .app-header__title-block {
   display: flex;
   flex-direction: column;
   gap: 3px;
-}
-
-// Class meta row: "Winter 2026 • Access Code: DB2024-SPR [copy]"
-.app-header__class-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 8px;
-  flex-wrap: wrap;
-}
-
-.app-header__class-term {
-  font-size: 0.8rem;
-  font-weight: $font-weight-medium;
-  color: var(--gt-text-tertiary);
-  font-family: $primary-font;
-}
-
-.app-header__meta-dot {
-  font-size: 0.8rem;
-  color: var(--gt-text-tertiary);
-}
-
-.app-header__meta-label {
-  font-size: 0.8rem;
-  font-weight: $font-weight-medium;
-  color: var(--gt-text-tertiary);
-  font-family: $primary-font;
-}
-
-// Access code pill: green-themed background with inline copy icon
-.app-header__access-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 10px 2px 12px;
-  border-radius: 5px;
-  // Brand-green alpha ladder (rest 0.18 / hover 0.22 / copied 0.26) gives
-  // three distinct, meaningfully-different pill states; flattening to the
-  // flat --gt-primary-soft swatch would collapse hover and copied into the
-  // same color, so this stays an alpha blend over --gt-primary.
-  background-color: color-mix(in srgb, var(--gt-primary) 18%, transparent);
-  color: var(--gt-primary-text);
-  border: none;
-  cursor: pointer;
-  @include gt-transition(background-color, box-shadow);
-
-  &:hover {
-    background-color: color-mix(in srgb, var(--gt-primary) 22%, transparent);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--gt-primary) 12%, transparent);
-  }
-
-  &:focus {
-    outline: none;
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: var(--gt-focus-ring);
-  }
-}
-
-.app-header__access-pill--copied {
-  background-color: color-mix(in srgb, var(--gt-primary) 26%, transparent);
-}
-
-.app-header__access-code {
-  font-size: 0.8rem;
-  font-weight: $font-weight-semibold;
-  color: var(--gt-primary-text);
-  font-family: $primary-font;
-}
-
-.app-header__copy-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  background: none;
-  border-radius: 50%;
-  color: var(--gt-primary-text);
-  @include gt-transition(color);
-}
-
-.app-header__copy-btn--copied {
-  color: var(--gt-primary-hover);
 }
 
 // Mobile hamburger — opens the off-canvas nav drawer. Hidden on desktop.
@@ -184,19 +96,66 @@ $app-header-text: var(--gt-text-secondary);
   }
 }
 
-/* Mobile: show the hamburger (the search trigger's icon-only form is in search.scss) */
+// Mobile: back to the page above, beside the page's name. Hidden on desktop, where the breadcrumb leads there.
+.app-header__back {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: $border-radius-sm;
+  color: $app-header-text;
+  cursor: pointer;
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  &:hover {
+    background-color: var(--gt-fill-quiet);
+  }
+}
+
+/* Mobile: one 64px row, with the page's name alone as its title; show the hamburger (the search trigger's icon-only form is in search.scss) */
 @media (max-width: 768px) {
   .app-header {
-    padding: $spacing-md;
-    gap: $spacing-sm;
+    padding: 0 $spacing-sm;
+    gap: $spacing-xs;
+  }
+
+  .app-header--class {
+    height: 64px;
   }
 
   .app-header__menu-button {
     display: inline-flex;
     flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    margin-right: 0;
   }
 
-  // Title may be a long breadcrumb — let it shrink/truncate instead of
+  .app-header__back {
+    display: inline-flex;
+  }
+
+  // The class is named in the menu, and the page above is the back button's.
+  .app-header__breadcrumb-link,
+  .app-header__breadcrumb-separator,
+  .app-header__breadcrumb-rest:not(:last-child) {
+    display: none;
+  }
+
+  // On the Dashboard instead, where they scroll away with the page.
+  .app-header__title-block .class-details {
+    display: none;
+  }
+
+  // A project's or an assignment's name can be long: let it shrink instead of
   // pushing the row wider than the viewport.
   .app-header__title-block {
     min-width: 0;
@@ -207,9 +166,12 @@ $app-header-text: var(--gt-text-secondary);
   .app-header .app-header__page-title {
     padding-left: 0;
     font-size: 18px;
+    // Two lines still fit the row.
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .gt-header-actions {
@@ -232,5 +194,24 @@ $app-header-text: var(--gt-text-secondary);
 
   .gt-header-actions .gt-profile-menu__chevron {
     display: none;
+  }
+}
+
+/* The narrowest phones: room for the longest word of a page's name ("Description") beside the back button */
+@media (max-width: 360px) {
+  .app-header {
+    padding: 0 $spacing-xs;
+  }
+
+  .app-header__back {
+    width: 28px;
+  }
+
+  .app-header .app-header__page-title {
+    font-size: 15px;
+  }
+
+  .gt-header-actions {
+    gap: $spacing-xs;
   }
 }

@@ -219,6 +219,20 @@ describe('Header', () => {
   });
 });
 
+describe('Header — the back button phones show', () => {
+  // jsdom is 1024px wide, where the stylesheet hides it: found by its label, not its role.
+  it('leads to the page above', () => {
+    renderAt('/app/staff-projects');
+    fireEvent.click(screen.getByLabelText('Back to Projects'));
+    expect(screen.getByTestId('where').textContent).toBe('/app/projects');
+  });
+
+  it.each(['/app/dashboard', '/app/home'])('is not there on %s', (path) => {
+    renderAt(path);
+    expect(screen.queryByLabelText(/^Back to/)).toBeNull();
+  });
+});
+
 describe('Header — the profile photo', () => {
   it('shows the photo AuthProvider read, without asking for the profile itself', () => {
     state.avatarUrl = 'https://img.example/me.png';
