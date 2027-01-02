@@ -209,6 +209,8 @@ export default function DocumentShell({
                 <IconButton
                   ref={moreRef}
                   ariaLabel="More actions"
+                  // At the page's edge, where a centred label would make the page wider than the window.
+                  tooltipSide="left"
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
                   onClick={() => setMenuOpen((open) => !open)}

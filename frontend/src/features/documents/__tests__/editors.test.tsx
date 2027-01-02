@@ -44,6 +44,15 @@ describe('SprintReportEditor', () => {
     expect(last.satisfied_note).toBe('All good');
   });
 
+  it('keeps an action one line of text: Enter adds nothing, and a pasted break is a space', async () => {
+    const onBody = vi.fn();
+    render(<Editing initial={{ stop: [], start: [{ id: 'a', action: '', reason: '' }], keep: [], satisfied_note: '' }} onBody={onBody} />);
+    const action = screen.getByRole('textbox', { name: 'Action 1, Start doing' });
+    await userEvent.type(action, 'Pair{Enter}');
+    await userEvent.paste(' on reviews\n  every week');
+    expect(action).toHaveValue('Pair on reviews every week');
+  });
+
   it("shows the board's sprint as it ended: stories, rates to date and the burnup", () => {
     const doc = makeDocument('sprint_report', { derived: sprintReportDerived(), derived_frozen: true });
     render(<SprintReportEditor doc={doc} body={doc.body} editable={false} onChange={vi.fn()} />);
