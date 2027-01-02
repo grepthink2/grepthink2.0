@@ -34,7 +34,7 @@ deprecation==2.1.0
     # via
     #   postgrest
     #   storage3
-fastapi==0.168.3
+fastapi==0.168.5
     # via -r requirements.in
 h11==0.16.0
     # via
@@ -47,7 +47,7 @@ hpack==4.2.0
     # via h2
 httpcore==1.0.9
     # via httpx
-httpcore2==2.18.1 ; sys_platform != 'emscripten'
+httpcore2==2.18.2 ; sys_platform != 'emscripten'
     # via httpx2
 httpx==0.28.1
     # via
@@ -58,7 +58,7 @@ httpx==0.28.1
     #   supabase
     #   supabase-auth
     #   supabase-functions
-httpx2==2.18.1
+httpx2==2.18.2
     # via
     #   -r requirements.in
     #   mcp
@@ -84,9 +84,9 @@ markupsafe==3.0.4
     # via
     #   -r requirements.in
     #   jinja2
-mcp==2.4.0
+mcp==2.4.1
     # via -r requirements.in
-mcp-types==2.4.0
+mcp-types==2.4.1
     # via
     #   -r requirements.in
     #   mcp
@@ -125,7 +125,7 @@ pyjwt==2.15.1
     #   -r requirements.in
     #   mcp
     #   supabase-auth
-python-dotenv==1.2.4
+python-dotenv==1.2.5
     # via -r requirements.in
 python-multipart==0.0.37
     # via
@@ -139,7 +139,7 @@ referencing==0.37.0
     # via
     #   jsonschema
     #   jsonschema-specifications
-rpds-py==2026.9.1
+rpds-py==2026.12.2
     # via
     #   jsonschema
     #   referencing
@@ -147,7 +147,7 @@ sentry-sdk==3.1.0
     # via -r requirements.in
 slowapi==0.1.10
     # via -r requirements.in
-sse-starlette==4.0.1
+sse-starlette==4.0.2
     # via mcp
 starlette==1.11.2
     # via

@@ -4,22 +4,22 @@
 #   uv pip compile requirements.in --universal --python-version 3.12 --exclude-newer "7 days" -o requirements.txt
 #   uv pip compile requirements-dev.in --universal --python-version 3.12 --exclude-newer "7 days" -c requirements.txt -o requirements-dev.txt
 # Development and test tools live in requirements-dev.in. More: docs/agents/backend.md, "Packages".
-fastapi==0.168.3
+fastapi==0.168.5
 starlette==1.11.2
 pydantic==2.14.4
 uvicorn==0.58.0
 python-multipart==0.0.37   # UploadFile (roster CSV upload)
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 supabase==2.34.3
 postgrest                  # supabase's database client, imported in app/core/db.py. No pin here: supabase names
                            # its exact version, and a second pin would stop Dependabot raising either
 httpx==0.28.1              # the database only: supabase-py is built on it and 2.34 needs httpx<0.29 (app/core/db.py)
-httpx2==2.18.1             # our own outgoing calls: email, chat, AI, GitHub and GitLab; starlette.testclient too
+httpx2==2.18.2             # our own outgoing calls: email, chat, AI, GitHub and GitLab; starlette.testclient too
 PyJWT[crypto]==2.15.1      # [crypto] pulls `cryptography`, needed to verify RS256/ES256 tokens
 slowapi==0.1.10
 mcp-types                  # mcp's types (app/mcp/server.py). No pin here: mcp names its exact version
 anyio==4.16.0              # running blocking work off the event loop (app/mcp, app/middleware)
-mcp==2.4.0                 # the scrum board MCP connector (app/mcp): server, auth middleware, metadata
+mcp==2.4.1                 # the scrum board MCP connector (app/mcp): server, auth middleware, metadata
 sentry-sdk==3.1.0          # error reporting; inert unless SENTRY_DSN is set (app/core/sentry.py)
 tzdata==2026.6            # zoneinfo data (America/Los_Angeles) on hosts without a system tz database
 jinja2==3.1.6             # the email templates (app/emails)
