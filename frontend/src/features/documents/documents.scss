@@ -135,7 +135,13 @@
     gap: 6px;
     margin-left: auto;
 
-    @media (max-width: 600px) { margin-left: 0; }
+    // The whole row, with the overflow menu at its end: its menu hangs from there towards the page.
+    @media (max-width: 600px) {
+      width: 100%;
+      margin-left: 0;
+
+      .gt-popover-anchor { margin-left: auto; }
+    }
   }
 
   // Under the tools it is about, at the row's end like them.
@@ -155,6 +161,46 @@
     margin: 0;
     padding-left: 18px;
   }
+}
+
+// ----- A phone's save bar -----------------------------------------------------------------------------
+
+.document-savebar-place {
+  position: sticky;
+  bottom: $spacing-md;
+  z-index: 5;
+  min-height: 62px;
+  pointer-events: none;
+}
+
+.document-savebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gt-space-sm);
+  min-height: 62px;
+  box-sizing: border-box;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--gt-border);
+  border-radius: var(--gt-radius-md);
+  background: var(--gt-surface-raised);
+  box-shadow: var(--gt-shadow-pop);
+  pointer-events: auto;
+  @include gt-settle(0, 1);
+
+  &--leaving { @include gt-settle-leave; }
+
+  &__text {
+    min-width: 0;
+    font-size: var(--gt-text-caption);
+    font-weight: var(--gt-weight-medium);
+    color: var(--gt-text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  &__text--problem { color: var(--gt-error-text); }
+
+  .gt-button { flex-shrink: 0; }
 }
 
 // ----- Checks ----------------------------------------------------------------------------------------
@@ -311,6 +357,9 @@
   &__item,
   &__item :is(input, textarea, button) {
     scroll-margin-block: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px) + 8px) 8px;
+
+    // And of the save bar.
+    @media (max-width: 767px) { scroll-margin-bottom: calc(#{$spacing-md} + 62px + 8px); }
   }
 
   &__body {
@@ -441,6 +490,11 @@
   &--editing { gap: 8px; }
 
   &__reason { color: var(--gt-text-secondary); }
+
+  // One row, as tall as the kit's one-line fields on a phone.
+  @media (max-width: 767px) {
+    &__field .gt-textarea { min-height: 44px; }
+  }
 }
 
 // ----- Release summary -------------------------------------------------------------------------------
@@ -936,5 +990,55 @@
     .documents-tab__revision { width: 7rem; }
     .documents-tab__saved { width: 14rem; }
     .documents-tab__action { width: 9.5rem; }
+  }
+
+  // On a phone each document is a card: its name, its state, its revision and who saved it, then Start
+  // across the whole card. A made document's card opens it wherever it is pressed.
+  @media (max-width: 600px) {
+    .gt-table,
+    .gt-table tbody { display: block; }
+    .gt-table thead { display: none; }
+
+    .gt-table tbody tr {
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      padding: 14px;
+      border: 1px solid var(--gt-border);
+      border-radius: var(--gt-radius-md);
+      background: var(--gt-surface);
+
+      & + tr { margin-top: 10px; }
+    }
+
+    .gt-table tbody :is(tr, tr:hover) > :is(th, td) {
+      padding: 0;
+      border: none;
+      background: none;
+
+      &:empty { display: none; }
+    }
+
+    .gt-table tbody :is(th, .documents-tab__saved, .documents-tab__action, .gt-table__empty-cell) { flex: 1 0 100%; }
+    .gt-table tbody tr:has(.gt-table__empty-cell) { padding: 0; }
+    .gt-table tbody :is(.documents-tab__revision, .documents-tab__saved) {
+      font-size: var(--gt-text-caption);
+      color: var(--gt-text-secondary);
+    }
+
+    .documents-tab__open::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--gt-radius-md);
+    }
+    .documents-tab__open:focus-visible { box-shadow: none; }
+    .documents-tab__open:focus-visible::after { box-shadow: var(--gt-focus-ring); }
+    // The person who saved it has a link of their own, over the card's.
+    .documents-tab__saved a { position: relative; z-index: 1; }
+
+    .documents-tab__action .gt-button { width: 100%; }
   }
 }

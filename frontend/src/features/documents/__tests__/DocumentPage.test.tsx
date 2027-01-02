@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -7,6 +7,7 @@ import type { ApiSprintReportBody } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { PreviewProvider, usePreview } from '@/lib/previewContext';
 import { Where } from '@/test/Where';
+import { stubMedia } from '@features/landing/__tests__/stubMedia';
 import DocumentPage from '../pages/DocumentPage';
 import DocumentRedirect from '../pages/DocumentRedirect';
 import { makeDocument, releaseSummaryDerived } from './fixtures';
@@ -151,6 +152,39 @@ describe('DocumentPage: a team member on the head', () => {
     expect(alert).toHaveTextContent('Can’t save yet');
     expect(alert).toHaveTextContent('Start doing 1 needs an action');
     expect(api.saveDocument).not.toHaveBeenCalled();
+  });
+
+  describe('on a phone', () => {
+    beforeEach(() => { stubMedia({ '(max-width: 767px)': true }); });
+    afterEach(() => { vi.unstubAllGlobals(); });
+    const saves = () => screen.getAllByRole('button', { name: 'Save' });
+
+    it('has a second Save at the foot of the screen while there are unsaved changes', async () => {
+      renderAt();
+      const field = await screen.findByRole('textbox', { name: 'Action 1, Start doing' });
+      expect(saves()).toHaveLength(1);
+      await userEvent.type(field, ' daily');
+      expect(saves()).toHaveLength(2);
+
+      vi.mocked(api.saveDocument).mockResolvedValueOnce({ revision: 4, overwrote: null });
+      vi.mocked(api.getDocument).mockResolvedValueOnce(makeDocument('sprint_report', {
+        body: ready({ start: [{ id: 'b', action: 'Pair daily', reason: 'fewer bugs' }] }),
+        document: { head_revision: 4 },
+        revision: { number: 4 },
+      }));
+      await userEvent.click(saves()[1]);
+      expect(await screen.findByText('Saved as revision 4')).toBeInTheDocument();
+      expect(api.saveDocument).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(saves()).toHaveLength(1));
+    });
+
+    it('says beside it why a save is refused, as the page says far above', async () => {
+      renderAt();
+      await userEvent.clear(await screen.findByRole('textbox', { name: 'Action 1, Start doing' }));
+      await userEvent.click(saves()[1]);
+      expect(await screen.findAllByText('Start doing 1 needs an action')).toHaveLength(2);
+      expect(api.saveDocument).not.toHaveBeenCalled();
+    });
   });
 
   it('finalizes after asking, and says the TAs are told', async () => {
