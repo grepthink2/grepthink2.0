@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Modal } from '@/components/Modal/Modal';
 import { ToastStack } from '@/components/Toast/Toast';
 import { useToasts } from '@/components/Toast/useToasts';
@@ -148,7 +148,7 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
             </div>
           </GapFold>
 
-          <div className="join-class-modal__code-container">
+          <div className="join-class-modal__code-container" role="group" aria-label="Class code">
             {code.map((char, index) => (
               <input
                 key={index}
@@ -162,6 +162,8 @@ const JoinClassModal: React.FC<JoinClassModalProps> = ({ isOpen, onClose }) => {
                 onPaste={handlePaste}
                 disabled={isSubmitting}
                 autoComplete="off"
+                data-autofocus={index === 0 || undefined} // all there is to do here, so a touch screen opens on it too
+                aria-label={`Character ${index + 1} of ${code.length}`}
               />
             ))}
           </div>

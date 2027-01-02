@@ -53,6 +53,27 @@ describe('MemberManagerModal — Add Members', () => {
   });
 });
 
+describe('MemberManagerModal — someone without an email', () => {
+  it('is shown, and found, by name', async () => {
+    const olive = { first_name: 'Olive', last_name: 'Older' };
+    vi.mocked(api.getClassStudents).mockResolvedValueOnce({
+      students: [...students, { ...olive, id: 'u9', email: null as unknown as string, role: 'student', enrollment_role: 'student' }],
+    });
+    const member: ApiProjectMember = { ...olive, last_name: 'Oldest', user_id: 'u8', project_role: 'member', joined_at: '2017-10-01' };
+    const user = userEvent.setup();
+    render(
+      <MemberManagerModal isOpen onClose={() => {}} projectId="p1" classId="c1" project={project} initialMembers={[member]} />,
+    );
+    expect(screen.getByText('Olive Oldest')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /add members/i }));
+    expect(await screen.findByText('Olive Older')).toBeInTheDocument();
+    await user.type(screen.getByRole('searchbox', { name: 'Search members' }), 'olive old');
+    expect(screen.getByText('Olive Older')).toBeInTheDocument();
+    expect(screen.queryByText('kim.ta@ucsc.edu')).not.toBeInTheDocument();
+    expect(screen.queryByText('Unknown')).not.toBeInTheDocument();
+  });
+});
+
 describe('MemberManagerModal — adding and inviting', () => {
   afterEach(() => {
     classRole.current = 'instructor';

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Alert } from '@components/Alert/Alert';
 import { Badge } from '@components/Badge/Badge';
 import { Button } from '@components/Button/Button';
@@ -10,6 +10,7 @@ import { Input } from '@components/Input/Input';
 import { SegmentedControl } from '@components/SegmentedControl/SegmentedControl';
 import { SwapLabel } from '@components/SwapLabel/SwapLabel';
 import { LIMITS } from '../../model/limits';
+import { NOUN } from '../../model/labels';
 import type { FormUse } from '../../model/types';
 import type { FilledInBy, Saving } from '../../hooks/useFormDraft';
 
@@ -51,11 +52,12 @@ const FILLED_IN_BY: { value: FilledInBy; label: string }[] = [
 function statusLine({ use, status, changesLine, assignment }: Pick<HeadProps, 'use' | 'status' | 'changesLine' | 'assignment'>): string {
   if (status === 'changed') return `${changesLine}.`;
   if (use === 'final_review') return status === 'draft' ? 'Only you can see it.' : 'Your staff are using it.';
+  if (use === 'project_description') return status === 'draft' ? 'Only you can see it.' : 'Create Project asks its prompts.';
   if (status === 'draft') return 'Students cannot see it.';
   return assignment?.published ? 'Students have it while the assignment is open.' : 'Students see it once the assignment is published.';
 }
 
-function Title({ title, onTitle, settled = 0 }: Pick<HeadProps, 'title' | 'onTitle' | 'settled'>) {
+function Title({ use, title, onTitle, settled = 0 }: Pick<HeadProps, 'use' | 'title' | 'onTitle' | 'settled'>) {
   const [naming, setNaming] = useState(false);
   const rename = useRef<HTMLButtonElement>(null);
   const name = useRef<HTMLHeadingElement>(null);
@@ -69,7 +71,7 @@ function Title({ title, onTitle, settled = 0 }: Pick<HeadProps, 'title' | 'onTit
   if (naming) {
     return (
       <Input
-        label="Form title"
+        label={use === 'project_description' ? 'Template title' : 'Form title'}
         hideLabel
         autoFocus
         value={title}
@@ -86,8 +88,8 @@ function Title({ title, onTitle, settled = 0 }: Pick<HeadProps, 'title' | 'onTit
   }
   return (
     <h2 ref={name} tabIndex={-1}>
-      {title.trim() || 'Untitled form'}
-      <IconButton ref={rename} size="sm" ariaLabel="Rename the form" tooltip="Rename" tooltipSide="bottom" onClick={() => setNaming(true)}><Pencil size={14} aria-hidden="true" /></IconButton>
+      {title.trim() || `Untitled ${NOUN[use]}`}
+      <IconButton ref={rename} size="sm" ariaLabel={`Rename the ${NOUN[use]}`} tooltip="Rename" tooltipSide="bottom" onClick={() => setNaming(true)}><Pencil size={14} aria-hidden="true" /></IconButton>
     </h2>
   );
 }
@@ -102,7 +104,7 @@ export function Head(props: HeadProps) {
     <>
       <div className="fb-head">
         <div className="fb-head__name">
-          <Title title={title} onTitle={onTitle} settled={settled} />
+          <Title use={use} title={title} onTitle={onTitle} settled={settled} />
           <p>{classLine}</p>
         </div>
         <div className="fb-head__bar">
@@ -139,8 +141,8 @@ export function Head(props: HeadProps) {
         <Alert
           open={saving === 'stale'}
           tone="error"
-          title="This form was changed somewhere else"
-          actions={<Button size="sm" variant="outline" onClick={onReload}>Reload the form</Button>}
+          title={`This ${NOUN[use]} was changed somewhere else`}
+          actions={<Button size="sm" variant="outline" onClick={onReload}>Reload the {NOUN[use]}</Button>}
         >
           Another tab or window saved it after you opened it here. Reload it to go on. What you typed here since is not saved, and reloading drops it.
         </Alert>

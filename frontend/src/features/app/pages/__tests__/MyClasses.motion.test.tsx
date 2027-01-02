@@ -1,7 +1,7 @@
 /** What moves on My Classes: the first arrival, a card that leaves, and the notes a finished action gives. */
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cssRules } from '@/test/cssRules';
 import { stubMotion } from '@/test/motion';
@@ -20,8 +20,8 @@ vi.mock('@/lib/classContext', () => ({ useClass: () => ({ ...ctx }) }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ canCreateClasses: false }) }));
 vi.mock('@/lib/previewContext', () => ({ usePreview: () => ({ isPreviewing: false }) }));
 vi.mock('@/lib/api', () => ({ api: { leaveClass: vi.fn() } }));
-vi.mock('react-router-dom', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-router-dom')>()),
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
   useOutletContext: () => ({ openJoinClassModal: vi.fn() }),
 }));
 
@@ -34,6 +34,10 @@ const cls = (id: string, more = {}) => ({
 });
 const page = () => <MemoryRouter><MyClasses /></MemoryRouter>;
 const card = (id: string) => document.querySelector<HTMLElement>(`[data-reorder-id="${id}"]`);
+const pickFilter = async (name: string) => {
+  await userEvent.click(screen.getByRole('button', { name: /^Filter courses/ }));
+  await userEvent.click(screen.getByRole('menuitemradio', { name }));
+};
 const names = () => Array.from(document.querySelectorAll<HTMLElement>('[data-reorder-id]'), (el) => el.dataset.reorderId);
 
 let motion: ReturnType<typeof stubMotion>;
@@ -66,8 +70,8 @@ describe('My Classes — cards arriving', () => {
     ctx.visibleClasses = [cls('a', { enrolled_count: 4 }), cls('b'), cls('c')];
     rerender(page());
     expect(screen.getByText('4 enrolled')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'Completed' }));
-    await userEvent.click(screen.getByRole('tab', { name: 'All' }));
+    await pickFilter('Completed');
+    await pickFilter('All');
     expect(motion.played).toHaveLength(3);
   });
 
@@ -130,14 +134,14 @@ describe('My Classes — a card leaving', () => {
     ctx.visibleClasses = [cls('a'), cls('c')];
     rerender(page());
     expect(names()).toEqual(['a', 'b', 'c']);
-    await userEvent.click(screen.getByRole('tab', { name: 'Active' }));
+    await pickFilter('Active');
     expect(names()).toEqual(['a', 'c']);
   });
 
   it('goes at once under a filter', async () => {
     ctx.visibleClasses = [cls('a'), cls('b', { status: 'complete' })];
     render(page());
-    await userEvent.click(screen.getByRole('tab', { name: 'Active' }));
+    await pickFilter('Active');
     expect(names()).toEqual(['a']);
   });
 });

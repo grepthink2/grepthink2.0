@@ -14,6 +14,8 @@ become values supabase-py can send as JSON.
 
 from __future__ import annotations
 
+import contextvars
+import logging
 import threading
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future, wait
@@ -21,7 +23,7 @@ from datetime import date, time
 from typing import Any, TypeVar
 from uuid import UUID
 
-import httpx
+import httpx  # what supabase-py raises; httpx2's errors are other classes (app/database/client.py)
 from postgrest.exceptions import APIError
 
 from app.core.errors import (
@@ -53,6 +55,8 @@ __all__ = [
     "to_database_error",
 ]
 
+logger = logging.getLogger(__name__)
+
 T = TypeVar("T")
 
 #: ``query_pool`` worker threads are named ``supabase-query_<n>``.
@@ -65,6 +69,12 @@ PAGE_ROWS = 1000
 #: Postgres SQLSTATEs the application reacts to.
 UNIQUE_VIOLATION = "23505"
 FOREIGN_KEY_VIOLATION = "23503"
+
+#: Cloudflare's statuses for a request that never reached Supabase's server: it refused the
+#: connection, did not answer it, had no route, failed the TLS handshake or showed a bad
+#: certificate. Not 520, which postgrest-py retries on its own, nor 524: the server took the
+#: request and ran out of time.
+_NEVER_ARRIVED_CODES = frozenset({"521", "522", "523", "525", "526"})
 
 #: Codes meaning "the database is unreachable or overloaded", not "this request was
 #: wrong": statement timeout, shutdowns, too many connections, PostgREST's own
@@ -85,7 +95,10 @@ _UNAVAILABLE_CODES = frozenset(
         "502",
         "503",
         "504",
+        "520",
+        "524",
     }
+    | _NEVER_ARRIVED_CODES
 )
 
 #: The builder method that decides whether a failed request was a read or a write.
@@ -176,17 +189,43 @@ class _Request:
     Proxies every builder method and property. The first of ``select`` /
     ``insert`` / ``upsert`` / ``update`` / ``delete`` decides whether a failure is
     reported as a read or a write.
+
+    A ``select`` that never reached the database (``_NEVER_ARRIVED_CODES``) is sent once more.
+    A write is not, nor is a function call (``is_rpc``): a function can write, whatever its label.
     """
 
-    __slots__ = ("_builder", "_operation", "_target")
+    __slots__ = ("_builder", "_is_rpc", "_operation", "_target")
 
-    def __init__(self, builder: Any, target: str | None, operation: Operation | None) -> None:
+    def __init__(
+        self,
+        builder: Any,
+        target: str | None,
+        operation: Operation | None,
+        *,
+        is_rpc: bool = False,
+    ) -> None:
         self._builder = builder
         self._target = target
         self._operation = operation
+        self._is_rpc = is_rpc
 
     def execute(self) -> Any:
-        return _translated(self._operation or "read", self._target, self._builder.execute)
+        operation = self._operation or "read"
+        try:
+            return _translated(operation, self._target, self._builder.execute)
+        except DatabaseUnavailableError as error:
+            if (
+                self._is_rpc
+                or self._operation != "read"
+                or error.pg_code not in _NEVER_ARRIVED_CODES
+            ):
+                raise
+            logger.warning(
+                "database: read did not arrive, asking once more | target=%s pg_code=%s",
+                self._target,
+                error.pg_code,
+            )
+        return _translated(operation, self._target, self._builder.execute)
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         result = _translated(
@@ -202,7 +241,7 @@ class _Request:
         operation = self._operation or _OPERATION_OF_METHOD.get(name)
         attr = getattr(self._builder, name)
         if _is_request_builder(attr):
-            return _Request(attr, self._target, operation)
+            return _Request(attr, self._target, operation, is_rpc=self._is_rpc)
         if not callable(attr):
             return attr
 
@@ -217,7 +256,7 @@ class _Request:
     def _wrap(self, value: Any, operation: Operation | None) -> Any:
         if isinstance(value, _Request) or not _is_request_builder(value):
             return value
-        return _Request(value, self._target, operation)
+        return _Request(value, self._target, operation, is_rpc=self._is_rpc)
 
 
 class DatabaseClient:
@@ -259,7 +298,7 @@ class DatabaseClient:
             *_jsonable(args),
             **_jsonable(kwargs),
         )
-        return _Request(builder, fn, operation)
+        return _Request(builder, fn, operation, is_rpc=True)
 
     def schema(self, name: str) -> DatabaseClient:
         return DatabaseClient(self._client.schema(name))
@@ -325,7 +364,11 @@ def fan_out(jobs: Mapping[str, Callable[[], T]]) -> dict[str, T]:
     if len(jobs) <= 1 or threading.current_thread().name.startswith(_POOL_THREAD_PREFIX):
         futures = {key: _run_inline(job) for key, job in jobs.items()}
     else:
-        futures = {key: query_pool.submit(job) for key, job in jobs.items()}
+        # Each thread gets a copy of the caller's context, so its log lines name the request too
+        # (app.core.request_context). One copy each: two threads cannot run in the same one.
+        futures = {
+            key: query_pool.submit(contextvars.copy_context().run, job) for key, job in jobs.items()
+        }
         wait(futures.values())
     return {key: future.result() for key, future in futures.items()}
 

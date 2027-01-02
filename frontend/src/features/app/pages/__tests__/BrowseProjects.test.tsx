@@ -1,6 +1,6 @@
 /** Browse Projects: every team in the class, and whether it still takes members. */
 import { act, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { stubMotion } from '@/test/motion';
 

@@ -69,15 +69,40 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   same values in their own stylesheets. The bell's panel (`features/notifications/`) is a lazy chunk, a
   non-modal dialog in the kit's Popover, and a sheet under the header on phones; its rows' keyboard and
   focus rules are in `NotificationsPanel.tsx`.
+- **On phones the header is one 64px row** (to 768px). Its title is the page's name alone, the last crumb, in up to
+  two lines; `parentCrumb` (`Layout/breadcrumbs.ts`) gives the back button beside it, never the class itself. An
+  instructor's class description and access code (`Layout/ClassDetails.tsx`) are on the Dashboard there, not in the header.
+- **The sidebar's groups** are data, in `features/app/config/sidebar.ts`: a group has an id, a title, an icon and its pages;
+  pages in no group are always in sight. An id is one group in every role that has it (`team` is Team and Teams), because
+  what is open is kept by id. No two icons in one sidebar are the same, the groups' included. `Layout/Sidebar.tsx` draws a
+  group as a `FoldingGroup`, a title over a `Fold`.
+  What is open comes from `useSidebarGroups`, over `lib/sidebarGroups.ts`: kept in `sessionStorage` for this tab and this
+  person, forgotten at sign-out. A session starts with the current page's group open. After that only a press on a title
+  opens or closes a group, so don't open one for a page that search or a link leads to: its title lights up instead.
+  Closed, the sidebar shows an open group's icons on one panel, `--gt-sidebar-group`. Every row is as tall closed as open, so
+  nothing moves under the pointer. The panel goes as the sidebar opens: a white label on it is 3.6:1 in light, too little
+  for text. The Help Center's pictures of the sidebar (`SidebarScene`) read the same data.
 - **A borderless field drops the global focus ring.** `index.css` draws the ring as a `box-shadow`, and a
   text field matches `:focus-visible` on a click too, so a field with no border of its own gets a blue
   square around it. Set `box-shadow: none` on the field's `:focus` (`outline: none` does nothing here), and
   show the focus on the box around it with `:focus-within`, as `components/Input/Input.scss` does.
+- **Nothing opens with the keyboard up on a touch screen.** Focus in a text field brings up the on-screen
+  keyboard, so there (`touchScreen()`, `lib/touchScreen.ts`) `useDialog` skips the first field and focuses the sheet.
+  Mark a field `data-autofocus` or `autoFocus` only when typing in it is the one thing to do (a class code, the search
+  palette, a rename). A popover with a list under its search takes `autoFocus={!touchScreen()}` on the search and
+  `focusOnTouch` on its panel, and `initialFocusRef` never names a form's first field. Tests: `onTouchScreen()`
+  (`src/test/touch.ts`). In a browser: a Playwright context with `hasTouch: true` matches `(pointer: coarse)`.
 - **A field shows one focus mark.** Use the kit's fields. A field that a feature still draws itself takes
   `@include gt-field-focus` on its `:focus` (`gt-field-focus-error` while in error, `gt-underline-focus` when it
   has only a line under it; `src/styles/_mixins.scss`): the kit's accent border and tight ring. A border colour
   with no `box-shadow` leaves the global ring outside it, two marks at once, and
   `scripts/__tests__/fieldFocus.test.mjs` fails. In a scrolling box, leave the ring 2px of room at the edges.
+- **A field's text is 16px or more on phones.** iOS zooms the page in when a smaller one takes focus, and leaves it
+  zoomed. Use the kit's fields. A field that a feature still draws itself, a `contentEditable` too, writes its size as
+  `font-size: max(14px, var(--gt-field-text-min))`: the token (`styles/tokens/typography.css`) is 0px from 768px up and
+  16px below. `scripts/__tests__/fieldTextSize.test.mjs` fails on a field sized any other way, `inherit` included.
+  Larger text also widens a field that keeps the browser's own width: give it `min-width: 0` or `width: 100%`.
+  Never `maximum-scale=1` on the viewport, which takes pinch zoom away.
 - **Links from emails open from a fresh sign-in.** `ProtectedRoute` sends a signed-out reader through
   `/login` and back, its query string and hash included (a password login only: a Google sign-in
   lands on Home, since `lib/returnTo.ts` remembers only the consent page). `/app/assignments/<id>` (a deadline reminder) loads the assignment by its id and
@@ -96,12 +121,28 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
 - **The entry chunk stays lean.** Every `/app` page except Home is a `lazy()` route in
   `frontend/src/App.tsx`, heavy modals (Settings among them) go through `lib/lazyModal.ts`, and the
   shell (`AppView`, `Header`, `Sidebar`) imports no page and no Markdown renderer statically: whatever
-  they import lands in the chunk every visitor downloads. After adding a route or a dependency, check
-  every JS and CSS file `frontend/dist/index.html` loads (its scripts, stylesheets and modulepreload
-  links), not only the `index-*.js` line of `npm run build`: rolldown can split a shared module out of
-  `index-*.js` into a chunk that is still preloaded. The floating message widget's popover and the
-  command palette's dialog are lazy too (`frontend/README.md`, Performance). Measured 2026-12-16: `index-*.js` 170 kB minified; all the files `index.html` loads, 693 kB of JS
-  (205 kB gzipped, each file on its own) and 116 kB of CSS (22 kB gzipped).
+  they import lands in the chunk every visitor downloads. After a build,
+  `npm run size` measures every file of the site that `frontend/dist/index.html` loads, not only `index-*.js`:
+  rolldown can split a shared module out of it into a chunk that is still preloaded. It fails when their
+  gzipped total is above the budget in `frontend/first-download.json`, and CI runs it and puts the sizes in
+  the job summary. The budget is a ceiling, not a target: keep new code out of the first download even
+  while there is room. Only the maintainer raises it. The floating message widget's popover and the
+  command palette's dialog are lazy too (`frontend/README.md`, Performance).
+
+- **The React Compiler compiles what loads after the first download.** `scripts/react-compiler.ts`
+  gives it to the dev server, the tests and the build alike, through Babel. It makes files larger, so
+  every file `src/main.tsx` reaches without a lazy import stays as it is written (a kit component that
+  the shell uses, too); the dev server reads that list once, as it starts. Keep writing `useMemo`,
+  `useCallback` and `memo` where a value must stay the same: those files have nothing else, nor does a component
+  the compiler skips. It skips one without a word, most often for a `try` with a `finally`;
+  `REACT_COMPILER_LOG=1 npx vite build` lists them with the reasons.
+  Compiled code renders again only when a prop, a state or a context changes: a value changed in
+  place, or read from outside React during render, stays old on the page. That includes a helper that
+  reads the clock itself, which oxlint does not see: give it `now`, from `lib/useNow.ts`. `@babel/core` stays on
+  version 7: with 8, the compiler skips most components (`src/test/__tests__/reactCompiler.test.tsx`
+  fails then).
+  React 18 has no `react/compiler-runtime`, so the design system's configs (`design:build`,
+  `design:test`, `design:check`) never take the app's plugins: the published kit is not compiled.
 
 ## Themes
 
@@ -153,7 +194,13 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
     `components/hooks/`.
   - Popover, Modal and Drawer do this for their callers. Keep a dialog's `open` and its content apart: a dialog
     rendered as `{item && <Modal open …>}` goes in one frame, and one whose title comes from a cleared item goes
-    blank as it leaves. `glideKey` (Modal, Popover) glides the height when the named content changes.
+    blank as it leaves. `glideKey` (Modal, Popover) glides the height when the named content changes. The
+    search palette, which is neither, calls `useGlideHeight` itself, with a key that names its rows.
+  - A dialog that moves on to a view of its own calls `useModalTurn({ view, turn, open })` and gives the Modal its ref,
+    the view as `glideKey` and `onBack` for the arrow left of its title. Set the turn (`'next' | 'back'`) in the same
+    update as the view, and none for a skeleton giving way to content: `OfficeHoursModal` is the example. The hook is
+    apart from Modal, which the landing page loads, so that the entry chunk has none of it. A card that is not a Modal calls `useTurn` itself (`MessageWidgetPanel`),
+    says which elements settle and gives focus its place. A form opened over another dialog takes `onBack` too.
   - Content that opens in the page is a `Fold`, and a list whose items come and go a `FoldList`. A gap goes inside the
     fold, or it stays behind. Mount a FoldList when its data is there, and give a sort, a filter or a page as
     its `resetKey`; its empty message is its `empty`, so the message and the last row never stand together.
@@ -167,6 +214,9 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
     first render does not play. Its `arrivalKey` is the class of the rows on show, not of the selection. `useReorder(ref, { order, moved })` glides `[data-reorder-id]` elements; it reads the
     old places while rendering the new `order`, so the order must be in the state of the component that calls it, or
     above. Measure from a root whose top left corner stays put: one that shrinks from the top hides the move.
+  - A sort glides the rows it keeps on screen: `Table` does it by itself. A table drawn by hand gives its rows
+    `data-reorder-id` and calls `useReorder(ref, { order: 'name asc', sorted: true })`, with `order` naming the sort and
+    not the rows, so that a filter or a page still swaps them at once (`RosterList`, `StudentAssignmentsTable`).
   - A chart draws once, on its first data and on screen: `PieChart` by itself, a page's own SVG marks as
     `features/analytics/utils/useDrawIn.ts` does (a clip over each mark; the page remembers what has drawn, so a table
     toggle does not replay it). Show a skeleton until the first answer, or the drawing is spent on zeros.
@@ -174,7 +224,7 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
 - **A page gets its arrival from the shell,** and does nothing for it: `usePageArrival` (called in `AppView`) plays it on
   the children of `<main>` but the header, as the address commits. `arrivalFor` (`features/app/pageArrival.ts`) decides
   which, from the two paths, the router's navigation type and where the last press was: a fade from the sidebar, the
-  header or a dialog; from the right for a press in the page that goes deeper; nothing for Back, a breadcrumb, a link up,
+  header or a dialog; from the right for a press in the page that goes deeper; nothing for Back, a breadcrumb, the header's back button, a link up,
   a redirect (`replace`) or a change of `?…` or `#…` alone.
   - A path is as deep as its parts under `/app`, so a new page needs an entry only when its path does not say how it
     relates to the others. `pageOf` there lists the paths that are one page, whose tabs or panes have addresses: Modules
@@ -189,6 +239,9 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
   `filter`). Reduced motion pauses it, with `!important` over the cut in `index.css`, which would send every disc back to
   its start. An error above a form there is a `FormError`: give it a new object for each failure, or the same words twice
   in a row are announced once.
+- **The sign-in pages share one wrapper,** `.pageWrapper` in `GradientBackGroundWrapper.scss` (`.embeddedWrapper` inside
+  sign-up's sliding panels). It grows with its card and the window scrolls. A page's stylesheet never declares its own:
+  they are all global, and the one loaded last would win.
 - **The slug crosses the foot of a page once per visit.** Put the kit's `Slug` last in a `position: relative` box with
   24px free at its foot, and give it the router's `location.key` as `visit`. It remembers the visits it has begun, in
   memory, so a skeleton or a refetch does not start it again; leaving the page and coming Back does. Under reduced motion
@@ -223,8 +276,8 @@ Read this before changing anything under `frontend/`. The root [AGENTS.md](../..
 - **Scrollers inside a page share one thin style,** a rule for everything in `body` in `index.css` (the kit's
   bundle carries it in its base layer). A stylesheet never styles a scrollbar; it may hide one with `scrollbar-width: none`, and
   `scrollStyle.test.ts` lists the four that do.
-- **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a stage's and
-  the course band's). Its holder cuts it down to the box with a clip or a mask, which reach a fixed box where
+- **A sheet of dots on the landing page is fixed to the window** (`components/_sheet.scss`: a stage's,
+  the course band's and the footer's). Its holder cuts it down to the box with a clip or a mask, which reach a fixed box where
   `overflow` does not. A transform on anything a sheet is in makes that thing the sheet's frame, and the dots jump:
   move what is beside or inside the sheet's holder, never the holder or what it is in.
 - **jsdom applies media queries, at its own 1024px by 768px.** What a stylesheet hides there has no role or name
@@ -249,7 +302,7 @@ design copies. In `frontend/`:
 - `npm run design:test` runs the kit's own tests on React 18 (`vitest.design.config.ts`): React and
   React DOM 18 from the `react18` / `react-dom18` packages, the ref adapter's JSX runtime, and
   `design-system/runtime/react.ts` for every `react` import (React 19's `ref` prop and
-  `useEffectEvent` on React 18). `react-router-dom` stays the real package there.
+  `useEffectEvent` on React 18). `react-router` stays the real package there.
 - `npm run design:check` holds the built tree to the artifact's format, and renders every preview in
   jsdom on React 18 against the built bundle, in both themes for the kit. It also fails when the header names a component without a
   preview or leaves out one with a preview, when an export without a card is named in no guide, when

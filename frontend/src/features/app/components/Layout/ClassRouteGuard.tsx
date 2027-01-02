@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router';
 import { useClass, useSelectedClassRole } from '@/lib/classContext';
 import PageFallback from '@features/app/components/PageFallback';
 import {

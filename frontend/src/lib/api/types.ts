@@ -313,6 +313,8 @@ export interface ApiProjectTA {
   name: string;
   email: string | null;
   assigned_at?: string;
+  /** As on `ApiProjectMember`. */
+  can_message?: boolean;
 }
 
 export interface ApiRosterStudent {
@@ -333,6 +335,8 @@ export interface ApiRosterStudent {
   ta_projects?: string[];
   /** roster_entries.id — present only for manually added rows; used to delete them. */
   roster_entry_id?: string | null;
+  /** The sections they are in, with their status in each; for the class's instructor and TAs only. */
+  sections?: { name: string; status: ApiRosterStudent['class_status'] }[];
 }
 
 export interface ApiRosterTimelineStudent {
@@ -352,11 +356,31 @@ export interface ApiSkippedRosterRow {
   name: string | null;
 }
 
+/** A section and its students, without the Dropped ones. `name` is null for a file, or a roster, that names no sections. */
+export interface ApiRosterSection {
+  name: string | null;
+  students: number;
+}
+
+/** What a roster upload did, or would do for a dry run. */
 export interface ApiRosterUploadResult {
   inserted_count: number;
   matched_count: number;
   removed_from_teams: number;
   skipped_rows: ApiSkippedRosterRow[];
+  /** What the file lists. */
+  sections: ApiRosterSection[];
+  /** What goes from the roster. */
+  replaced: ApiRosterSection[];
+  /** What stays on it. */
+  kept: ApiRosterSection[];
+  /** How many students the file has, and how many the rows that go have: each once, without the Dropped ones. */
+  student_count: number;
+  replaced_count: number;
+  /** How many students the roster loses. */
+  left_out: number;
+  /** The file's Dropped students who are on a team, once for each team. */
+  leaving_teams: { name: string; project_name: string }[];
 }
 
 export interface ApiBulkInviteResult {
@@ -378,6 +402,10 @@ export interface ApiProfile {
   github?: string;
   image_url?: string;
   edu_email?: string;
+  /** Plain text, 500 characters at most; null when not filled in. */
+  bio?: string | null;
+  /** Plain text, 100 characters at most; null when not filled in. */
+  location?: string | null;
 }
 
 /** Someone as a profile page or a list names them: `name` is '' for a person who has entered none. */
@@ -419,7 +447,16 @@ export interface ApiPersonSharedClass {
  * which the person is a student. `shared` is every class of the person's on their own page.
  */
 export interface ApiPersonProfile {
-  person: ApiPersonRef & { github: string | null; linkedin: string | null; school_email?: string | null };
+  person: ApiPersonRef & {
+    github: string | null;
+    linkedin: string | null;
+    /** What the person wrote about themself: plain text, with its line breaks. */
+    bio?: string | null;
+    location?: string | null;
+    /** False on your own page, and for someone who has no account here. Missing: true. */
+    can_message?: boolean;
+    school_email?: string | null;
+  };
   shared: ApiPersonSharedClass[];
   is_self: boolean;
 }
@@ -517,6 +554,8 @@ export interface ApiProjectMember {
   image_url?: string;
   /** The school email: only for the class instructor, the class's TAs and the member's own row. */
   edu_email?: string | null;
+  /** False for yourself, and for someone from the old GrepThink who has no account here. */
+  can_message?: boolean;
 }
 
 /**
@@ -696,8 +735,11 @@ export interface ApiAssignment {
   teams_partial?: number;
   students_total?: number;
   students_submitted?: number;
+  /** Of `feedback_total`: the class's students, without its TAs and those the roster marks dropped. */
   feedback_submitted?: number;
   feedback_total?: number;
+  /** Instructor list: anyone answered this feedback form, a TA too, who is not counted. */
+  has_feedback_responses?: boolean;
   /** Custom assignments only, for every reader; null while there is no form (the instructor's list). */
   form_filled_in_by?: 'each_student' | 'team' | null;
   /** Instructor list, custom assignments only: how its form stands. It can be published once the form is. */
@@ -758,7 +800,7 @@ export interface ApiMySubmissions {
 /** Fallback when the submissions read fails: treat everything as not yet submitted. */
 export const emptyMySubmissions = (): ApiMySubmissions => ({ tsrs: [], feedback_assignment_ids: [], custom: [] });
 
-/** Roster alerts for one class the caller created (GET /api/classes/attention-summary). */
+/** Roster alerts for one active class the caller created (GET /api/classes/attention-summary). */
 export interface ApiClassAttention {
   class_id: string;
   /** When the official roster was uploaded; null if it never was. */
@@ -809,6 +851,11 @@ export interface ApiFeedbackSubmission {
   assignment_id: string;
   student_id: string;
   student_name?: string;
+  /**
+   * In the instructor's overview, who answered. Only a `student` is counted: a TA, a student the roster marks
+   * dropped and someone no longer in the class are not.
+   */
+  respondent?: 'student' | 'ta' | 'dropped' | 'left';
   q1_liked: string;
   q2_frustrating: string;
   q3_missing_feature: string;
@@ -2039,7 +2086,8 @@ export interface OfficeHoursInput {
 // Forms
 
 /** What a form is for: the class's final review, or one custom assignment. */
-export type ApiFormUse = 'final_review' | 'assignment';
+/** `project_description`: the class's description template, the prompts of Create Project. */
+export type ApiFormUse = 'final_review' | 'assignment' | 'project_description';
 export type ApiFormRole = 'meeting_ta' | 'review_ta' | 'instructor';
 export type ApiFormSource =
   | 'sprint_report'
@@ -2114,8 +2162,8 @@ export interface ApiForm {
   blocks: ApiFormBlock[];
   /** What people use now; null until the first publish. */
   published_blocks: ApiFormBlock[] | null;
-  /** Of the class's teams (or students) as it is now. */
-  answers: { answered: number; total: number; unit: 'teams' | 'students' };
+  /** Of the class's teams (or students) as it is now; zero `projects` on a description template, which keeps no answers. */
+  answers: { answered: number; total: number; unit: 'teams' | 'students' | 'projects' };
   /** How many answered each block, earlier versions of it included. */
   answers_by_block: Record<string, number>;
 }
@@ -2190,6 +2238,30 @@ export interface ApiFormAnswer {
 
 /** An answer to a question that has changed since, or about someone who left the team, with the block as it was asked. */
 export type ApiEarlierAnswer = ApiFormAnswer & { block: ApiFormBlock };
+
+// the description template in use
+
+interface ApiProjectPrompt {
+  id: string;
+  question: string;
+  guidelines_md: string;
+  required: boolean;
+}
+
+/** One block of a description template, as whoever creates a project reads it. */
+export type ApiProjectTemplateBlock =
+  | { id: string; kind: 'section'; title: string; intro_md: string }
+  | (ApiProjectPrompt & { kind: 'short_answer' | 'long_answer'; placeholder: string })
+  | (ApiProjectPrompt & ApiFormChoiceSettings & { kind: 'choice' })
+  | { id: string; kind: 'text'; body_md: string };
+
+/** What Create Project asks in a class: GET /api/classes/:classId/project-template. */
+export interface ApiProjectTemplate {
+  /** Null for GrepThink's own, while the class has none published. */
+  version: number | null;
+  title: string;
+  blocks: ApiProjectTemplateBlock[];
+}
 
 // the review form in use
 

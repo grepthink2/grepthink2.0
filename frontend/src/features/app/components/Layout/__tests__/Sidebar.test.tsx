@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Class, ClassRole } from '@/lib/classContext';
 import { stubMotion } from '@/test/motion';
@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
     selectedClass: null as Class | null,
     setSelectedClass: vi.fn(),
     showSchoolSwitcher: false,
+    loaded: true,
   },
 }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ canCreateClasses: state.canCreateClasses }) }));
@@ -58,6 +59,10 @@ function renderAt(path: string) {
 }
 
 const openClassSwitcher = () => fireEvent.click(screen.getByRole('button', { name: /^Alpha/ }));
+const group = (title: string) => screen.getByRole('button', { name: title });
+const press = (...titles: string[]) => titles.forEach((title) => fireEvent.click(group(title)));
+/** The titles of the open groups, top to bottom. */
+const openGroups = () => screen.queryAllByRole('button', { expanded: true }).map((el) => el.textContent);
 
 beforeAll(() => {
   // jsdom has no matchMedia; the sidebar reads it for the mobile breakpoint.
@@ -93,19 +98,21 @@ describe('Sidebar', () => {
     state.role = 'ta';
     state.ctx.selectedClass = assisted;
     renderAt('/app/home');
+    press('Classes', 'TA Duties');
     expect(screen.queryByRole('heading', { name: 'Beta' })).not.toBeInTheDocument(); // the class tile names it
     expect(screen.getByText('Create Class')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'TA Review' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'TA Duties' })).toBeInTheDocument();
     expect(screen.getByText('TSRs')).toBeInTheDocument();
     expect(screen.getByText('Final Reviews')).toBeInTheDocument();
     expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
   });
 
-  it("shows a TA whose account can't create classes the student sidebar plus TA Review", () => {
+  it("shows a TA whose account can't create classes the student sidebar plus TA Duties", () => {
     state.canCreateClasses = false;
     state.role = 'ta';
     state.ctx.selectedClass = assisted;
     renderAt('/app/home');
+    press('Classes', 'Team', 'TA Duties');
     expect(screen.getByText('Join Class')).toBeInTheDocument();
     expect(screen.queryByText('Create Class')).not.toBeInTheDocument();
     expect(screen.getByText('My Project')).toBeInTheDocument();
@@ -122,8 +129,9 @@ describe('Sidebar', () => {
 
     state.canCreateClasses = false;
     renderAt('/app/home');
+    press('Team');
     expect(screen.getByText('My Project')).toBeInTheDocument();
-    expect(screen.queryByText('TSRs')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'TA Duties' })).not.toBeInTheDocument();
   });
 
   it('keeps Projects lit on a project page while the classes load', () => {
@@ -137,6 +145,7 @@ describe('Sidebar', () => {
     state.previewing = true;
     state.role = 'student'; // the previewed class shows as a student's
     renderAt('/app/home');
+    press('Classes', 'Team');
     expect(screen.getByText('Join Class')).toBeInTheDocument();
     expect(screen.queryByText('Create Class')).not.toBeInTheDocument();
     expect(screen.getByText('My Project')).toBeInTheDocument();
@@ -150,7 +159,7 @@ describe('Sidebar', () => {
     renderAt('/app/home');
     expect(screen.getByText('No class selected')).toBeInTheDocument();
     expect(screen.getByText('Join Class')).toBeInTheDocument();
-    expect(screen.queryByText('My Project')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Team' })).not.toBeInTheDocument();
     expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
   });
 
@@ -238,6 +247,7 @@ describe('the Tasks - External link', () => {
     state.role = 'student';
     state.ctx.selectedClass = { ...cls('job', 'JOB-191', 'student'), external_tasks_url: JOB_BOARD };
     renderAt('/app/home');
+    press('Coursework');
 
     const link = tasksLink();
     expect(link).toHaveAttribute('href', JOB_BOARD);
@@ -252,11 +262,13 @@ describe('the Tasks - External link', () => {
   it("shows the instructor their class's link too", () => {
     state.ctx.selectedClass = { ...taught, external_tasks_url: JOB_BOARD };
     renderAt('/app/home');
+    press('Coursework');
     expect(tasksLink()).toHaveAttribute('href', JOB_BOARD);
   });
 
   it('is not there when the class has no link', () => {
     renderAt('/app/home');
+    press('Coursework');
     expect(screen.getByText('Modules')).toBeInTheDocument();
     expect(tasksLink()).not.toBeInTheDocument();
     expect(screen.queryByText('Tasks - External')).not.toBeInTheDocument();
@@ -265,6 +277,7 @@ describe('the Tasks - External link', () => {
   it('never turns a stored link that is not http(s) into a link', () => {
     state.ctx.selectedClass = { ...taught, external_tasks_url: 'javascript:alert(document.cookie)' };
     renderAt('/app/home');
+    press('Coursework');
     expect(screen.queryByText('Tasks - External')).not.toBeInTheDocument();
   });
 
@@ -273,6 +286,7 @@ describe('the Tasks - External link', () => {
     // rail would read as keyboard focus inside it.
     state.ctx.selectedClass = { ...taught, external_tasks_url: JOB_BOARD };
     renderAt('/app/home');
+    press('Coursework');
     const link = tasksLink() as HTMLElement;
     link.addEventListener('click', (event) => event.preventDefault()); // jsdom cannot open a tab
     link.focus();
@@ -283,6 +297,7 @@ describe('the Tasks - External link', () => {
   it('keeps focus on the link after a keyboard press', () => {
     state.ctx.selectedClass = { ...taught, external_tasks_url: JOB_BOARD };
     renderAt('/app/home');
+    press('Coursework');
     const link = tasksLink() as HTMLElement;
     link.addEventListener('click', (event) => event.preventDefault());
     link.focus();
@@ -298,11 +313,130 @@ describe('the Tasks - External link', () => {
         <Sidebar mobileOpen onMobileClose={onMobileClose} />
       </MemoryRouter>,
     );
+    press('Coursework');
     // jsdom cannot open a tab; keep it from trying.
     const link = tasksLink() as HTMLElement;
     link.addEventListener('click', (event) => event.preventDefault());
     fireEvent.click(link);
     expect(onMobileClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the groups', () => {
+  it("start with the current page's alone open, and the pages in no group in sight", () => {
+    renderAt('/app/modules');
+    expect(openGroups()).toEqual(['Coursework']);
+    expect(screen.getByText('Modules').closest('button')).toHaveClass('active');
+    expect(screen.getByText('Dashboard')).toBeInTheDocument();
+    expect(screen.queryByText('Projects')).not.toBeInTheDocument();
+  });
+
+  it('start closed on Home, and with Classes open while no class is selected', () => {
+    const { unmount } = renderAt('/app/home');
+    expect(openGroups()).toEqual([]);
+    unmount();
+
+    state.role = null;
+    state.ctx.selectedClass = null;
+    renderAt('/app/home');
+    expect(openGroups()).toEqual(['Classes']);
+  });
+
+  it('open and close one at a time, and stay as they are from page to page', () => {
+    renderAt('/app/home');
+    press('Teams', 'TAs');
+    expect(openGroups()).toEqual(['Teams', 'TAs']);
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/home');
+    fireEvent.click(screen.getByText('Roster'));
+    fireEvent.click(screen.getByText('Dashboard'));
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/dashboard');
+    expect(openGroups()).toEqual(['Teams', 'TAs']);
+    press('Teams');
+    expect(openGroups()).toEqual(['TAs']);
+    expect(screen.queryByText('Roster')).not.toBeInTheDocument();
+  });
+
+  it('light the title of a closed one that holds the current page', () => {
+    renderAt('/app/modules');
+    expect(group('Coursework')).not.toHaveClass('active');
+    expect(group('Coursework')).not.toHaveAttribute('aria-current');
+    press('Coursework');
+    expect(group('Coursework')).toHaveClass('active');
+    expect(group('Coursework')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/modules');
+  });
+
+  it('stay closed when a link elsewhere leads into one', () => {
+    render(
+      <MemoryRouter initialEntries={['/app/home']}>
+        <Sidebar />
+        <Link to="/app/projects/p1">A search result</Link>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByText('A search result'));
+    expect(openGroups()).toEqual([]);
+    expect(group('Teams')).toHaveClass('active');
+  });
+
+  it('have a heading each, and name their list while it is there', () => {
+    renderAt('/app/home');
+    expect(screen.getByRole('heading', { name: 'Teams' })).toContainElement(group('Teams'));
+    expect(group('Teams')).not.toHaveAttribute('aria-controls');
+    press('Teams');
+    const list = document.getElementById(group('Teams').getAttribute('aria-controls') ?? '');
+    expect(within(list as HTMLElement).getByText('Roster')).toBeInTheDocument();
+  });
+
+  it('leave the phone drawer open, which goes with a page', () => {
+    const onMobileClose = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/app/home']}>
+        <Sidebar mobileOpen onMobileClose={onMobileClose} />
+      </MemoryRouter>,
+    );
+    press('Teams', 'Teams', 'Teams');
+    expect(onMobileClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Roster'));
+    expect(onMobileClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a group that opens near the foot of a short window', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  const scroll = vi.fn();
+  beforeEach(() => {
+    motion = stubMotion();
+    scroll.mockReset();
+    Element.prototype.scrollIntoView = scroll; // jsdom has none
+  });
+  afterEach(() => {
+    motion.restore();
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+  const frame = () => act(async () => { await new Promise(requestAnimationFrame); });
+
+  it('comes into view once it has its height, just far enough', async () => {
+    renderAt('/app/home');
+    press('Coursework');
+    await frame();
+    expect(scroll).not.toHaveBeenCalled();
+    await motion.finish();
+    expect(scroll.mock.calls).toEqual([[{ block: 'nearest' }]]);
+    expect(scroll.mock.contexts[0]).toBe(group('Coursework').closest('.sidebar-group'));
+  });
+
+  it('is left where it is when it was open from the start, closes, or is closed again at once', async () => {
+    renderAt('/app/modules');
+    await frame();
+    await motion.finish();
+    press('Coursework');
+    await frame();
+    await motion.finish();
+    press('Teams', 'Teams');
+    await frame();
+    await motion.finish();
+    expect(openGroups()).toEqual([]);
+    expect(scroll).not.toHaveBeenCalled();
   });
 });
 
@@ -379,6 +513,14 @@ describe('the rail', () => {
     expect(isExpanded()).toBe(true);
     fireEvent.blur(home, { relatedTarget: null });
     expect(isExpanded()).toBe(false);
+  });
+
+  it('stays open for a group that the keyboard opens', () => {
+    renderAt('/app/home');
+    fireEvent.focus(group('Teams'));
+    press('Teams');
+    expect(openGroups()).toEqual(['Teams']);
+    expect(isExpanded()).toBe(true);
   });
 
   it('does not hold for the focus a click leaves behind', () => {

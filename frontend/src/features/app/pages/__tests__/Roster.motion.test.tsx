@@ -1,10 +1,11 @@
 /** What moves on the Roster page: rows that arrive, join and leave, the banner's fold, the questions and the row's menu. */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterStudent } from '@/lib/api';
 import { deferred } from '@/test/deferred';
 import { stubMotion } from '@/test/motion';
+import { uploadAnswer } from '@/test/rosterUpload';
 
 const selected = vi.hoisted(() => ({ id: 'c1' }));
 vi.mock('@/lib/classContext', () => ({
@@ -18,6 +19,7 @@ vi.mock('@/lib/api', () => ({
     removeStudentFromClass: vi.fn(),
     deleteManualRosterEntry: vi.fn(),
     addManualRosterStudent: vi.fn(),
+    previewClassRoster: vi.fn(),
     uploadClassRoster: vi.fn(),
     queueInvite: vi.fn(),
   },
@@ -60,6 +62,13 @@ const click = async (el: HTMLElement) => {
   await settle();
 };
 const answer = (button: string) => click(within(screen.getByRole('alertdialog')).getByRole('button', { name: button }));
+
+/** Chooses a file, and uploads it once it has been read. */
+async function upload(container: HTMLElement) {
+  fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'r.csv')] } });
+  await settle();
+  await click(within(screen.getByRole('dialog', { name: 'Upload r.csv?' })).getByRole('button', { name: 'Upload' }));
+}
 
 async function openRoster() {
   const view = render(<Roster />, { wrapper: MemoryRouter });
@@ -107,7 +116,7 @@ afterEach(() => {
 });
 
 describe('Roster — the rows arriving', () => {
-  it('play once when a class opens, and not on a sort, a search or a page', async () => {
+  it('play once when a class opens, and not on a search, a filter or a page', async () => {
     roster = people(30);
     await openRoster();
     // Those in or near the window (768px): the rest of the page of 25 is there without moving.
@@ -116,7 +125,6 @@ describe('Roster — the rows arriving', () => {
     expect(first.length).toBeGreaterThan(15);
     expect(first.length).toBeLessThan(25);
 
-    await click(within(table()).getByRole('button', { name: /Email/ }));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Student 0' } });
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
     await click(screen.getByRole('button', { name: /^Status filter/ }));
@@ -126,6 +134,21 @@ describe('Roster — the rows arriving', () => {
     await click(screen.getByRole('button', { name: /Next/ }));
     expect(played()).toEqual([]);
     expect(rows()).toHaveLength(5);
+  });
+
+  it('glide to their new places on a sort, and fade in when they were not in view', async () => {
+    roster = people(30);
+    await openAtRest();
+    await click(within(table()).getByRole('button', { name: /Email/ }));
+
+    // By email the order is s1, s10 to s19, s2, s20 to s29, s3: the window held the first 22 rows.
+    const frames = (name: string) => motion.played.filter(({ el }) => el === row(name)).map((move) => move.frames);
+    expect(frames('Student 01')).toEqual([]);
+    expect(frames('Student 10')).toEqual([[{ offset: 0, translate: '0px 320px' }]]);
+    expect(frames('Student 02')).toEqual([[{ offset: 0, translate: '0px -400px' }]]);
+    expect(frames('Student 26')).toEqual([[{ offset: 0, opacity: 0 }]]);
+    // The last row on the page is far below the window: it is there without moving.
+    expect(frames('Student 04')).toEqual([]);
   });
 
   it("plays the next class's rows, not the last one's while it loads", async () => {
@@ -249,13 +272,14 @@ describe('Roster — the cards on a phone, and lists that change under the rows'
 
   it('swaps the rows at once, with nothing gliding, when a file replaces most of them', async () => {
     roster = people(24);
+    const answer = uploadAnswer({ sections: [{ name: null, students: 2 }] });
+    vi.mocked(api.previewClassRoster).mockResolvedValue(answer);
     vi.mocked(api.uploadClassRoster).mockImplementation(async () => {
       roster = [person(24), person(25)];
-      return { inserted_count: 2, matched_count: 0, removed_from_teams: 0, skipped_rows: [] };
+      return answer;
     });
     const { container } = await openAtRest();
-    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'r.csv')] } });
-    await answer('Upload');
+    await upload(container);
     expect(rows()).toHaveLength(2);
     expect(played()).toEqual([]);
   });
@@ -364,12 +388,11 @@ describe("Roster — the row's menu", () => {
 
 describe('Roster — the messages above the list', () => {
   it('keep their words while they fold away', async () => {
-    vi.mocked(api.uploadClassRoster).mockResolvedValue({
-      inserted_count: 3, matched_count: 0, removed_from_teams: 0, skipped_rows: [{ row: 5, name: null }],
-    });
+    const answer = uploadAnswer({ sections: [{ name: null, students: 3 }], skipped_rows: [{ row: 5, name: null }] });
+    vi.mocked(api.previewClassRoster).mockResolvedValue(answer);
+    vi.mocked(api.uploadClassRoster).mockResolvedValue(answer);
     const { container } = await openAtRest();
-    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'r.csv')] } });
-    await answer('Upload');
+    await upload(container);
     await motion.finish();
     for (const words of ['Roster uploaded: 3 students.', '1 row was skipped: no email']) {
       const message = screen.getByText(words);

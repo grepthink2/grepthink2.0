@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { api } from '@/lib/api';
 import type { ApiProject, ApiRosterStudent } from '@/lib/api';
 import { useClass } from '@/lib/classContext';
 import AddProjectButton from '@features/app/components/Project/AddProjectButton';
+import EditTemplateButton from '@features/app/components/Project/EditTemplateButton';
 import AssignProjectsButton from '@features/app/components/Project/AssignProjectsButton';
 import ProjectList, {
   type UiProject,
@@ -138,6 +139,7 @@ const Projects: React.FC = () => {
           <div className="projects__header">
             <div className="projects__header-actions">
               <AddProjectButton />
+              <EditTemplateButton />
               <AssignProjectsButton />
             </div>
           </div>

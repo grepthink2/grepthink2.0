@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Mail, MessageCircleMore, School, UserPen } from 'lucide-react';
+import { Mail, MapPin, MessageCircleMore, School, UserPen } from 'lucide-react';
 import { Avatar } from '@components/Avatar/Avatar';
 import { Button } from '@components/Button/Button';
 import { Tag } from '@components/Tag/Tag';
@@ -8,6 +8,7 @@ import { useMessageUser } from '@features/messages/hooks/useMessageUser';
 import { openSettings } from '@/lib/openSettings';
 import type { ApiPersonProfile } from '@/lib/api';
 import {
+  canMessage,
   classRoleLabel,
   displayName,
   githubLink,
@@ -33,10 +34,12 @@ interface ProfileHeaderProps {
 }
 
 /**
- * The top of a person's page: the avatar, the name (an h2, under the app header's "Profile"), the
- * schools of the classes shared, a Tag for each of those classes ("CSE 115A · Student"), and the
- * person's links: GitHub, LinkedIn and, when the answer carries it, the school email. One action:
- * "Edit profile" on your own page, which opens Settings, and "Message" on anyone else's.
+ * The top of a person's page: the avatar, the name (an h2, under the app header's "Profile"), their
+ * bio, the schools of the classes shared with their location beside them, a Tag for each of those
+ * classes ("CSE 115A · Student"), and the person's links: GitHub, LinkedIn and, when the answer
+ * carries it, the school email. One action:
+ * "Edit profile" on your own page, which opens Settings, and "Message" on the page of anyone else
+ * who can be messaged.
  */
 export function ProfileHeader({ profile, isPreviewing }: ProfileHeaderProps) {
   const { person, shared, is_self: isSelf } = profile;
@@ -72,11 +75,23 @@ export function ProfileHeader({ profile, isPreviewing }: ProfileHeaderProps) {
       />
       <div className="gt-profile-header__main">
         <h2 className="gt-profile-header__name">{name}</h2>
-        {schools.length > 0 && (
-          <p className="gt-profile-header__school">
-            <School size={15} aria-hidden="true" />
-            {schools.join(' · ')}
-          </p>
+        {/* Plain text: a link or markup in it is shown as it was typed. */}
+        {person.bio && <p className="gt-profile-header__bio">{person.bio}</p>}
+        {(schools.length > 0 || person.location) && (
+          <div className="gt-profile-header__places">
+            {schools.length > 0 && (
+              <p className="gt-profile-header__place">
+                <School size={15} aria-hidden="true" />
+                <span>{schools.join(' · ')}</span>
+              </p>
+            )}
+            {person.location && (
+              <p className="gt-profile-header__place">
+                <MapPin size={15} aria-hidden="true" />
+                <span>{person.location}</span>
+              </p>
+            )}
+          </div>
         )}
         {shared.length > 0 && (
           <ul className="gt-profile-header__roles" aria-label={isSelf ? 'Your classes' : 'Classes you share'}>
@@ -108,27 +123,29 @@ export function ProfileHeader({ profile, isPreviewing }: ProfileHeaderProps) {
           <p className="gt-profile-header__nolinks">{isSelf ? 'No GitHub or LinkedIn yet.' : 'No links added.'}</p>
         )}
       </div>
-      <div className="gt-profile-header__actions">
-        {isSelf ? (
-          <Button
-            variant="outline"
-            size="sm"
-            iconLeft={<UserPen size={15} aria-hidden="true" />}
-            onClick={() => openSettings('profile')}
-          >
-            Edit profile
-          </Button>
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            iconLeft={<MessageCircleMore size={15} aria-hidden="true" />}
-            onClick={() => message(person.id, named ? name : null)}
-          >
-            Message
-          </Button>
-        )}
-      </div>
+      {(isSelf || canMessage(person)) && (
+        <div className="gt-profile-header__actions">
+          {isSelf ? (
+            <Button
+              variant="outline"
+              size="sm"
+              iconLeft={<UserPen size={15} aria-hidden="true" />}
+              onClick={() => openSettings('profile')}
+            >
+              Edit profile
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              iconLeft={<MessageCircleMore size={15} aria-hidden="true" />}
+              onClick={() => message(person.id, named ? name : null)}
+            >
+              Message
+            </Button>
+          )}
+        </div>
+      )}
     </header>
   );
 }

@@ -4,9 +4,9 @@
  * change must commit together with its navigation; committed first, it meets the class route guard
  * on the old page, which redirects from there.
  */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { lazy, Suspense, useLayoutEffect, type ComponentType } from 'react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiMyClass, ApiNotification } from '@/lib/api';
 import { deferred } from '@/test/deferred';
@@ -152,6 +152,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   commits.length = 0;
   state.canCreateClasses = true;
   state.notifications = [];
@@ -181,6 +182,7 @@ describe('"View class as student"', () => {
     await start('/app/home', [taught]);
     pickFromProfileMenu('View class as student');
     await landsOn('/app/home');
+    fireEvent.click(screen.getByRole('button', { name: 'Team' }));
     fireEvent.click(screen.getByText('My Project')); // the sidebar shows the student items
     await landsOn('/app/my-project');
     commits.length = 0;
@@ -194,6 +196,7 @@ describe('"View class as student"', () => {
     await start('/app/home', [taught]);
     pickFromProfileMenu('View class as student');
     await landsOn('/app/home');
+    fireEvent.click(screen.getByRole('button', { name: 'Team' }));
     fireEvent.click(screen.getByText('My Project'));
     await landsOn('/app/my-project');
     commits.length = 0;
@@ -331,5 +334,49 @@ describe('opening a notification for another class', () => {
     // The page and the class commit together, and the page never shows under the old class.
     expect(commits).toEqual(['/app/roster B']);
     expect(pagesVisited()).not.toContain('/app/dashboard');
+  });
+});
+
+describe("the sidebar's groups", () => {
+  it('are as they were left after a reload, in another class and back', async () => {
+    state.canCreateClasses = false;
+    const classes = [cls('A', 'Alpha', 'student'), cls('B', 'Beta', 'ta')];
+    const group = (title: string) => screen.getByRole('button', { name: title });
+    await start('/app/home', classes);
+    fireEvent.click(group('Team'));
+
+    cleanup(); // the tab reloads, on another page
+    await start('/app/assignments', classes);
+    expect(group('Team')).toHaveAttribute('aria-expanded', 'true');
+    expect(group('Coursework')).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Alpha/ }));
+    fireEvent.click(screen.getByText('Beta'));
+    await waitFor(() => expect(group('TA Duties')).toHaveAttribute('aria-expanded', 'false'));
+    expect(group('Team')).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(group('TA Duties'));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Beta/ }));
+    fireEvent.click(screen.getByText('Alpha'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'TA Duties' })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /^Alpha/ }));
+    fireEvent.click(screen.getByText('Beta'));
+    await waitFor(() => expect(group('TA Duties')).toHaveAttribute('aria-expanded', 'true'));
+  });
+
+  it('start from the page once the classes load, after a first load that failed', async () => {
+    state.canCreateClasses = false;
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {}); // the failed load is logged
+    api.getClasses.mockRejectedValueOnce(new Error('offline'));
+    api.getClasses.mockResolvedValue({ classes: [cls('B', 'Beta', 'ta')] });
+    const group = (title: string) => screen.getByRole('button', { name: title });
+    render(<App initial="/app/assignments/asgB" />); // a page that stays while there is no class
+    await waitFor(() => expect(logged).toHaveBeenCalledWith('Failed to fetch classes:', expect.any(Error)));
+    await act(async () => {}); // the load has settled: a focus before that starts no other
+    expect(group('Classes')).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.focus(window); // back in the tab, the classes load again
+    await waitFor(() => expect(group('Coursework')).toHaveAttribute('aria-expanded', 'true'));
+    expect(group('Classes')).toHaveAttribute('aria-expanded', 'false');
   });
 });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { cssRules } from '@/test/cssRules';
 import { HOVER_CLOSE_MS, HOVER_OPEN_MS, PersonLink } from '../PersonLink';
 import { PersonHoverCard } from '../PersonHoverCard';

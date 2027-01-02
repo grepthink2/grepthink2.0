@@ -11,6 +11,7 @@ import type {
   ApiBoardStatus, ApiCreateTaskBody, ApiScrumMember, ApiScrumSprint, ApiScrumStory, ApiScrumTask, ApiTaskRef,
   ApiUpdateTaskBody,
 } from '@/lib/api';
+import { touchScreen } from '@/lib/touchScreen';
 import { BOARD_COLUMNS, statusLabel, TASK_TAGS } from '../config/scrumTags';
 import type { BoardStatus, EstimateScale } from '../config/scrumTags';
 import { buildMemberMap } from '../scrumTypes';
@@ -57,6 +58,8 @@ interface Props {
   taskIndex: ApiTaskRef[];
   /** Open another task from its key (a dependency or a dependent); the page switches sprints if needed. */
   onOpenRef: (ref: ApiTaskRef) => void;
+  /** It leaves for the task opened from its key, and not for its story. @default false */
+  wentOn?: boolean;
   /** Present only when the viewer can edit dependencies (a team member). */
   onAddDependency?: (dependsOnTaskId: string) => void;
   onRemoveDependency?: (dependsOnTaskId: string) => void;
@@ -93,7 +96,7 @@ interface Props {
  */
 export default function TaskEditorModal({
   open = true, story, task = null, members, scale, saving = false, onClose, onBack, onCreate, onSave, onMove,
-  onCommentError, onCommentPosted, sprints, taskIndex, onOpenRef, onAddDependency, onRemoveDependency,
+  onCommentError, onCommentPosted, sprints, taskIndex, onOpenRef, wentOn = false, onAddDependency, onRemoveDependency,
   progressUnit = 'points', startIn, onSaveAndMove,
 }: Props) {
   const hourly = progressUnit === 'hours';
@@ -174,11 +177,11 @@ export default function TaskEditorModal({
   const siblingPoints = assignedTaskPoints(story) - (task?.points ?? 0);
   const ceiling = story.points == null ? null : Math.max(0, story.points - siblingPoints);
 
-  // The title takes focus when the editor opens, and only then. One opened to estimate a task before
-  // it starts focuses the hours instead.
+  // The title takes focus when the editor opens, and only then; on a touch screen the sheet does, so the
+  // keyboard stays down. One opened to estimate a task before it starts focuses the hours instead.
   const sheetRef = useRef<HTMLDivElement>(null);
   const { mounted, closing, onScrimDown } = useDialog({
-    open, onClose, sheetRef, initialFocusRef: opensOnHours ? hoursRef : titleRef,
+    open, onClose, sheetRef, initialFocusRef: opensOnHours ? hoursRef : touchScreen() ? sheetRef : titleRef,
   });
   /** A press began on the scrim. The scrim answers the click that ends it: a press on its own scrollbar makes none. */
   const pressed = useRef(false);
@@ -253,7 +256,7 @@ export default function TaskEditorModal({
     >
       <div
         ref={sheetRef}
-        className="task-editor"
+        className={wentOn ? 'task-editor task-editor--went-on' : 'task-editor'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${uid}-title`}

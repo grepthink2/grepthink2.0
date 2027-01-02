@@ -87,6 +87,14 @@ describe('baseLayer', () => {
     expect(layer).toContain(`:where([class^="gt-"], .dpf) * { ${app.replace(/\s+/g, ' ')} }`);
   });
 
+  it("gives kit text the app's selection colours, in index.css's own values", () => {
+    const [, app] = /\n  ::selection \{\s*([^}]*?)\s*\}/.exec(readFileSync(new URL('../../src/index.css', import.meta.url), 'utf8'));
+    const kit = ':where([class^="gt-"], .dpf)';
+    expect(layer).toContain(`@media (forced-colors: none) { ${kit}::selection, ${kit} *::selection { ${app.replace(/\s+/g, ' ')} }`);
+    const [, image] = /\n  img::selection \{\s*([^}]*?)\s*\}/.exec(readFileSync(new URL('../../src/index.css', import.meta.url), 'utf8'));
+    expect(layer).toContain(`${kit}:where(img)::selection, ${kit} :where(img)::selection { ${image} }`);
+  });
+
   it("gives the outermost kit element the app's font, line height and text colour", () => {
     expect(layer).toContain(':where(:where([class^="gt-"], .dpf):not(:where([class^="gt-"], .dpf) *))');
     expect(layer).toContain('font-family: var(--gt-font-sans); line-height: 1.5; color: var(--gt-text-primary);');

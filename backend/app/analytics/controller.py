@@ -3,6 +3,9 @@
 Authorization is decided here, in Python: the service role bypasses RLS. A maintainer (e-mail in
 ``ANALYTICS_ADMIN_EMAILS``) sees every institution; an instructor sees the institutions of the
 classes they created; everyone else has an empty scope.
+
+The classes imported from the old GrepThink are in no number and no list: these charts are about this
+site's use. The SQL leaves them out through ``analytics_scope_classes`` and ``analytics_user_roles``.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ from app.analytics.trends import build_panels, build_sparklines, delta, dense_we
 from app.config import settings
 from app.core.db import fan_out, get_client
 from app.core.errors import DatabaseError
+from app.core.imported import is_imported
 
 ANALYTICS_FORBIDDEN = "Analytics is available to instructors and maintainers"
 CLASS_NOT_IN_INSTITUTION = "class does not belong to this institution"
@@ -90,7 +94,8 @@ def _class_key(row: dict) -> tuple[str, str, str]:
 
 
 def get_scope(user_id: str, email: str | None) -> dict:
-    """``GET /api/analytics/scope``: the institutions in scope with every class of each."""
+    """``GET /api/analytics/scope``: the institutions in scope with every class of each, but those
+    of the old GrepThink. A school whose only classes are old ones stays, with none."""
     scope = scope_for_user(user_id, email)
     if not scope:
         return {"institutions": []}
@@ -101,7 +106,7 @@ def get_scope(user_id: str, email: str | None) -> dict:
         or []
     )
     by_inst: dict[str, list[dict]] = {i: [] for i in ids}
-    for c in sorted(classes, key=_class_key):
+    for c in sorted((c for c in classes if not is_imported(c["id"])), key=_class_key):
         by_inst[str(c["institution_id"])].append(
             {
                 "id": str(c["id"]),
@@ -209,7 +214,12 @@ def get_dashboard(
             selected.get("created_at"), tz
         )
     all_from = min(
-        (windows.local_date(c.get("created_at"), tz) or today for c in classes), default=today
+        (
+            windows.local_date(c.get("created_at"), tz) or today
+            for c in classes
+            if not is_imported(c["id"])
+        ),
+        default=today,
     )
     bounds = windows.range_bounds(
         window,

@@ -5,7 +5,7 @@
  * It provides a form for users to enter and confirm their new password.
  */
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { supabase } from '@/lib/supabaseClient';
 import './ResetPassword.scss';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
@@ -15,10 +15,15 @@ import { PasswordField } from '@/components/PasswordField/PasswordField';
 
 const NO_SESSION: FormFailure = { message: 'No reset session found. Please open the reset link from your email.' };
 
+const CHECK_FAILED: FormFailure = {
+  message: "We couldn't check your reset link. Reload the page, or open the link from your email again.",
+};
+
 const ResetPassword: React.FC = () => {
   const navigate = useNavigate();
   const [canReset, setCanReset] = React.useState(false);
   const [checkingSession, setCheckingSession] = React.useState(true);
+  const [checkFailed, setCheckFailed] = React.useState(false);
 
   React.useEffect(() => {
     let mounted = true;
@@ -26,6 +31,10 @@ const ResetPassword: React.FC = () => {
     supabase.auth.getSession().then(({ data }) => {
       if (!mounted) return;
       setCanReset(!!data.session);
+      setCheckingSession(false);
+    }, () => {
+      if (!mounted) return;
+      setCheckFailed(true);
       setCheckingSession(false);
     });
 
@@ -116,7 +125,7 @@ const ResetPassword: React.FC = () => {
           <Fold open={checkingSession}>
             <div className="subtext">Checking reset link...</div>
           </Fold>
-          <FormError failure={checkingSession || canReset ? null : NO_SESSION} />
+          <FormError failure={checkingSession || canReset ? null : checkFailed ? CHECK_FAILED : NO_SESSION} />
 
           {/* Reset Password Form */}
           <FormError failure={error} />

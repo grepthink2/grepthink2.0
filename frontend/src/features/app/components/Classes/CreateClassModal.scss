@@ -44,7 +44,7 @@
   background-color: var(--gt-surface);
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  font-size: $font-size-base;
+  font-size: max($font-size-base, var(--gt-field-text-min));
   font-weight: $font-weight-normal;
   font-family: $primary-font;
   color: var(--gt-text-primary);

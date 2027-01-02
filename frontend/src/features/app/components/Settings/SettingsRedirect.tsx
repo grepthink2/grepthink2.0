@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Navigate, useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router';
 import { openSettings, type SettingsSection } from '@/lib/openSettings';
 
 const SECTIONS: readonly SettingsSection[] = ['profile', 'general', 'email', 'calendar', 'apps'];

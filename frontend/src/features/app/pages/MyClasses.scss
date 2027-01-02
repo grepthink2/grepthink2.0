@@ -12,9 +12,7 @@ $my-classes-banner-min-height: 120px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  padding: 0 $spacing-md $spacing-md;
-  max-width: 1200px;
-  margin: 0;
+  padding-bottom: $spacing-md;
   font-family: $primary-font;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -43,17 +41,9 @@ $my-classes-banner-min-height: 120px;
   background-color: var(--gt-surface);
 }
 
-.my-classes-toolbar__filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-sm;
-  align-items: center;
-
-  .my-classes-toolbar__filter-btn {
-    flex: 0 1 auto;
-    min-width: unset;
-    padding: 10px 16px;
-  }
+// As tall as the buttons across from it.
+.my-classes-toolbar .gt-dropdown__button {
+  min-height: 41px;
 }
 
 .my-classes-toolbar__create-btn {
@@ -440,18 +430,18 @@ $my-classes-banner-min-height: 120px;
   text-transform: uppercase;
 }
 
-// Phones: the filter is a menu, so it and the buttons share one row, and the page has one narrow gutter.
+// Phones: the filter and the buttons share one row, and the page has one narrow gutter.
 @media (max-width: 767px) {
-  .my-classes {
-    padding: 0 0 $spacing-md;
-  }
-
   .my-classes-toolbar {
     gap: $spacing-sm;
     padding: $spacing-sm $spacing-md;
 
+    .gt-dropdown__button,
     .add-assignment-btn {
       min-height: 44px;
+    }
+
+    .add-assignment-btn {
       padding: 0 12px;
       font-size: 13px;
 

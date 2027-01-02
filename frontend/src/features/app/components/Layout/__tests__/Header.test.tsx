@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiNotification } from '@/lib/api';
 import { cssRules } from '@/test/cssRules';
@@ -216,6 +216,20 @@ describe('Header', () => {
     state.ctx.selectedClass = selected;
     renderAt(path);
     expect(screen.getByRole('heading', { level: 1 }).textContent?.replace(/ > /g, '')).toBe(crumbs);
+  });
+});
+
+describe('Header — the back button phones show', () => {
+  // jsdom is 1024px wide, where the stylesheet hides it: found by its label, not its role.
+  it('leads to the page above', () => {
+    renderAt('/app/staff-projects');
+    fireEvent.click(screen.getByLabelText('Back to Projects'));
+    expect(screen.getByTestId('where').textContent).toBe('/app/projects');
+  });
+
+  it.each(['/app/dashboard', '/app/home'])('is not there on %s', (path) => {
+    renderAt(path);
+    expect(screen.queryByLabelText(/^Back to/)).toBeNull();
   });
 });
 

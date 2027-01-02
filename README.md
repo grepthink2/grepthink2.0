@@ -54,7 +54,7 @@ Otherwise the UI loads but every request fails until the backend is up.
 
 ### One-time setup
 
-You need Node 24 (pinned in `.nvmrc`) and Python 3.12 or newer. CI runs 3.12.
+You need Node 26 (pinned in `.nvmrc`) and Python 3.12 or newer. CI runs 3.12.
 
 Copy the environment template to the repo root and fill it in. Both halves read only that one
 file (see Nuance 1):
@@ -75,6 +75,9 @@ Then install both halves:
 npm --prefix frontend ci
 cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 ```
+
+`requirements-dev.txt` pins every backend package, so run that `pip install` again whenever a pull
+changes it. To add or upgrade a package, see `backend/README.md`, "Getting Started".
 
 ### Start
 

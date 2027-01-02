@@ -194,6 +194,21 @@ _PROJECT_PROPOSAL = [
 ]
 
 
+# A project's description is written under these headings and read back by them: a change of a title or a
+# question here would stop the descriptions that exist from being read into the prompts.
+_PROJECT_DESCRIPTION = [
+    _section(
+        "s-overview",
+        "Project Overview",
+        "A concise summary of the problem, goals, scope, and tools behind this project.",
+    ),
+    _question("d-problem", "long_answer", "Problem Statement", "What problem are you solving?"),
+    _question("d-goals", "long_answer", "Project Goals", "What should the project achieve?"),
+    _question("d-scope", "long_answer", "Scope of Work", "What you'll be working on"),
+    _question("d-stack", "short_answer", "Tech Stack", "e.g., React, Node.js, PostgreSQL"),
+]
+
+
 def _template(key: str, use: str, title: str, about: str, blocks: list[dict]) -> Template:
     return Template(key, use, title, about, normalise(blocks, use))
 
@@ -229,6 +244,13 @@ TEMPLATES: dict[str, Template] = {
             "Project proposal",
             "The problem, the users, the first release",
             _PROJECT_PROPOSAL,
+        ),
+        _template(
+            "project_description",
+            "project_description",
+            "Project description",
+            "The prompts Create Project asks today",
+            _PROJECT_DESCRIPTION,
         ),
     )
 }

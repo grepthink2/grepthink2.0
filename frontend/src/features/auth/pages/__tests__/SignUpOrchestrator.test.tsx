@@ -1,7 +1,7 @@
 /** The two sign-up addresses: each creates its own kind of account, then asks for that person's details. */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const supabase = vi.hoisted(() => ({ auth: { signUp: vi.fn() } }));
@@ -41,6 +41,7 @@ const accountRole = () => supabase.auth.signUp.mock.calls.map(([account]) => acc
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   supabase.auth.signUp.mockResolvedValue({
     data: { user: { id: 'u7' }, session: { access_token: 'token' } },
     error: null,
@@ -60,6 +61,8 @@ describe('SignUpOrchestrator', () => {
       userType: 'student',
     });
     expect(screen.getByLabelText('School email')).toHaveValue('ann@ucsc.edu');
+    // The button just pressed is at the foot of a form taller than a small phone.
+    expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
   });
 
   it('/instructorsignup creates an instructor, who is not asked for a roster email', async () => {

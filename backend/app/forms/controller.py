@@ -1,4 +1,5 @@
-"""Business logic for forms: an instructor builds the class's final review form, or a custom assignment's.
+"""Business logic for forms: an instructor builds the class's final review form, a custom assignment's, or the
+class's description template (what Create Project asks; nobody's answers to it are ever here).
 
 Who may, for everything here: the class instructor (``classes.created_by``) and nobody else, a class TA
 included (the service-role client bypasses RLS, so every check is here). A form that does not exist is 404,
@@ -41,6 +42,7 @@ from app.forms.templates import TEMPLATES
 
 FINAL_REVIEW = "final_review"
 ASSIGNMENT = "assignment"
+PROJECT_DESCRIPTION = "project_description"
 #: ``assignments.assignment_type`` of an assignment whose questions are a form.
 CUSTOM_TYPE = "custom"
 
@@ -52,9 +54,15 @@ START_NOT_FOUND = "Starting point not found"
 ASSIGNMENT_NOT_FOUND = "Assignment not found"
 #: 400: only a custom assignment has a form.
 NOT_A_CUSTOM_ASSIGNMENT = "This assignment does not take a form"
-#: 409: one review form per class, one form per assignment.
+#: 409: one review form and one description template per class, one form per assignment.
 REVIEW_FORM_EXISTS = "This class already has a review form"
+DESCRIPTION_TEMPLATE_EXISTS = "This class already has a description template"
 ASSIGNMENT_FORM_EXISTS = "This assignment already has a form"
+#: The uses a class has one form of: what refuses a second, and the title of one that has none of its own.
+_ONE_PER_CLASS = {
+    FINAL_REVIEW: (REVIEW_FORM_EXISTS, "Final review form"),
+    PROJECT_DESCRIPTION: (DESCRIPTION_TEMPLATE_EXISTS, "Project description"),
+}
 #: 400: who fills in a form is an assignment's to say, and settled by its first publish.
 FILLED_IN_BY_REVIEW = "Only an assignment's form says who fills it in"
 FILLED_IN_BY_SETTLED = "Who fills in a form can't change once it is published"
@@ -110,9 +118,18 @@ def load_form(client, form_id, *, columns: str = FORM_COLUMNS) -> dict:
     return form
 
 
+def _form_of_class(client, class_id, use: str) -> dict | None:
+    return _first(client, FORM_COLUMNS, class_id=class_id, use=use)
+
+
 def review_form_of(client, class_id) -> dict | None:
     """The class's final review form, published or not."""
-    return _first(client, FORM_COLUMNS, class_id=class_id, use=FINAL_REVIEW)
+    return _form_of_class(client, class_id, FINAL_REVIEW)
+
+
+def description_template_of(client, class_id) -> dict | None:
+    """The class's description template, published or not."""
+    return _form_of_class(client, class_id, PROJECT_DESCRIPTION)
 
 
 def form_of_assignment(client, assignment_id) -> dict | None:
@@ -189,16 +206,21 @@ def form_out(client, form: dict) -> dict:
 
     ``answers`` counts the teams (or the students) of the class as it is now, so someone who answered and
     left is not in it. ``answers_by_block`` counts every answer a block has, those given under an earlier
-    version included."""
+    version included. A description template has none to count: what is typed into it goes into a project's
+    description, in the browser."""
     published = form["published_version"] is not None
-    jobs = {"asked": lambda: _asked_of(client, form)}
-    if published:  # nobody can have answered a form that never was
+    answerable = form["use"] != PROJECT_DESCRIPTION
+    jobs = {}
+    if answerable:
+        jobs["asked"] = lambda: _asked_of(client, form)
+    if published:
         jobs["blocks"] = lambda: published_blocks(client, form)
+    if published and answerable:  # nobody can have answered a form that never was
         jobs["answers"] = lambda: answers.read_answers(
             client, form["id"], columns=answers.COUNT_COLUMNS
         )
     reads = fan_out(jobs)
-    rows = reads.get("answers", [])
+    rows, asked = reads.get("answers", []), reads.get("asked", set())
     by_student = form["filled_in_by"] == "each_student"
     answered = {str(row["respondent_id" if by_student else "project_id"]) for row in rows}
     return {
@@ -218,9 +240,9 @@ def form_out(client, form: dict) -> dict:
         "blocks": form["draft"],
         "published_blocks": reads.get("blocks"),
         "answers": {
-            "answered": len(answered & reads["asked"]),
-            "total": len(reads["asked"]),
-            "unit": "students" if by_student else "teams",
+            "answered": len(answered & asked),
+            "total": len(asked),
+            "unit": "students" if by_student else "teams" if answerable else "projects",
         },
         "answers_by_block": answers.counts_by_block(rows),
     }
@@ -357,11 +379,12 @@ def _custom_assignment(client, class_id, assignment_id) -> dict:
 
 
 def create_form(user_id: str, class_id: UUID, data: CreateFormRequest) -> dict:
-    """Start the class's review form, or a custom assignment's form, from a copy of its start.
+    """Start the class's review form or description template, or a custom assignment's form, from a copy of its
+    start.
 
-    Who: the class instructor. Without a title of its own, a review form takes the one of the form it is
+    Who: the class instructor. Without a title of its own, a form of the class takes the one of the form it is
     copied from, and an assignment's form the assignment's. An assignment's form begins as filled in by each
-    student. 409 when the class has a review form, or the assignment a form."""
+    student. 409 when the class has a form of that use, or the assignment a form."""
     client = get_client()
     authz.require_class_instructor(client, user_id, class_id)
     if data.use == ASSIGNMENT:
@@ -370,13 +393,12 @@ def create_form(user_id: str, class_id: UUID, data: CreateFormRequest) -> dict:
         exists = ASSIGNMENT_FORM_EXISTS
         default_title = assignment["Title"] or "Untitled form"
     else:
-        taken = review_form_of(client, class_id)
-        exists = REVIEW_FORM_EXISTS
-        default_title = "Final review form"
+        taken = _form_of_class(client, class_id, data.use)
+        exists, default_title = _ONE_PER_CLASS[data.use]
     if taken is not None:
         raise HTTPException(status_code=409, detail=exists)
     found, started_from, copied_title = _started(client, user_id, data.start, data.use)
-    if data.use == FINAL_REVIEW and copied_title:
+    if data.use != ASSIGNMENT and copied_title:
         default_title = copied_title
     now = deadlines.now_utc().isoformat()
     row = {

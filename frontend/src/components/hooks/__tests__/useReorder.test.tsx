@@ -185,4 +185,42 @@ describe('useReorder', () => {
     expect(document.querySelector('.gt-moved')).toBeNull();
     motion = stubMotion();
   });
+
+  describe('of a sort', () => {
+    function Sorted({ ids, sort }: { ids: string; sort: string }) {
+      const ref = useRef<HTMLDivElement>(null);
+      useReorder(ref, { order: sort, sorted: true });
+      return <div ref={ref}><ul>{ids.split('').map((id) => <li key={id}><div data-reorder-id={id}>{id}</div></li>)}</ul></div>;
+    }
+    const all = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const flipped = all.split('').reverse().join('');
+
+    it('glides what has both places in the window, and fades in what comes into it', () => {
+      const { rerender } = render(<Sorted ids="abc" sort="name asc" />);
+      rerender(<Sorted ids="cbax" sort="name desc" />);
+      expect(plays()).toEqual({ a: '0px -80px', c: '0px 80px', x: undefined });
+      expect(timing('a')).toEqual({ duration: 320, easing: 'cubic-bezier(.4, 0, .2, 1)' });
+      expect(motion.played.find(({ el }) => el.textContent === 'x')?.frames).toEqual([{ offset: 0, opacity: 0 }]);
+      expect(timing('x')).toEqual({ duration: 160, easing: 'linear' });
+      expect(document.querySelector('.gt-moved')).toBeNull();
+    });
+
+    it('sends nothing across the window to a place out of it', () => {
+      const { rerender } = render(<Sorted ids={all} sort="name asc" />);
+      rerender(<Sorted ids={flipped} sort="name desc" />);
+      // The window is 768px tall in jsdom, with 100px around it: 22 rows of 52, none of them there before.
+      expect(motion.played.map(({ el }) => el.textContent).join('')).toBe(flipped.slice(0, motion.played.length));
+      expect(motion.played.every(({ frames }) => frames[0].translate === undefined)).toBe(true);
+    });
+
+    it('moves nothing for a filter or a page, nor under reduced motion', () => {
+      const { rerender } = render(<Sorted ids="abc" sort="name asc" />);
+      rerender(<Sorted ids="cb" sort="name asc" />);
+      expect(motion.played).toEqual([]);
+      motion.restore();
+      motion = stubMotion({ reduced: true });
+      rerender(<Sorted ids="xbc" sort="name desc" />);
+      expect(motion.played).toEqual([]);
+    });
+  });
 });

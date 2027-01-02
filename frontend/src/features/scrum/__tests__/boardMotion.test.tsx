@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, Route, Routes } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiScrumBoard, ApiTaskRef } from '@/lib/api';
 import { cssRules } from '@/test/cssRules';
@@ -219,6 +220,7 @@ describe('the dialogs leaving', () => {
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Build form' }));
     await waitFor(() => expect(dialogs()).toHaveLength(2));
     let [old, now] = dialogs();
+    expect(old).not.toHaveClass('story-modal--came-back');
     expect(old).toHaveAttribute('inert');
     expect(old).toHaveTextContent('Login flow');
     expect(now).toHaveTextContent('Edit T-1');
@@ -231,7 +233,10 @@ describe('the dialogs leaving', () => {
     [old, now] = dialogs();
     expect(old).toHaveTextContent('Edit T-1');
     expect(old).toHaveAttribute('inert');
+    expect(old).not.toHaveClass('task-editor--went-on');
     for (const sheet of [old, now]) expect(sheet.parentElement).toHaveAttribute('data-swap');
+    // It went to the left for its task, and settles from there.
+    expect(now).toHaveClass('story-modal--came-back');
   });
 
   it('a task gives way to one it depends on, each on its own sheet', async () => {
@@ -247,7 +252,10 @@ describe('the dialogs leaving', () => {
     const old = dialogs().find((sheet) => sheet.hasAttribute('inert'))!;
     expect(old).toHaveTextContent('Edit T-1');
     expect(old.parentElement).toHaveAttribute('data-swap');
+    // On to the next, so it leaves to the left; back to its story, it leaves to the right.
+    expect(old).toHaveClass('task-editor--went-on');
     const now = screen.getByRole('dialog', { name: 'Edit T-2' });
+    expect(now).not.toHaveClass('task-editor--went-on');
     expect(now).not.toHaveAttribute('inert');
     expect(within(now).getByLabelText('Title')).toHaveValue('Wire session');
     await motion.finish();

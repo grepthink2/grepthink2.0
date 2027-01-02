@@ -1,6 +1,7 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
-import { Link, type LinkProps } from 'react-router-dom';
+import { Link, type LinkProps } from 'react-router';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
+import { useReorder } from '@/components/hooks/useReorder';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { SortableHeader } from './SortableHeader';
 import { nextSortState } from './useTableSort';
@@ -86,6 +87,8 @@ const byIdOrIndex = (row: object, index: number) => (row as { id?: string | numb
  * (its `max-height` is the feature's). The wrapper scrolls sideways on phones, and while the table
  * overflows it is a focusable region named by the caption, so a keyboard can scroll it.
  *
+ * A new `sort` glides the rows to their new places (useReorder), so `rowKey` must name the row and not its place.
+ *
  * A sortable column needs `onSort` to be a button, `onRowClick` gets the row alone, and `rowTo` is an
  * in-app route where `rowHref` is another site. Codebase-side: `caption` is required, since every
  * table needs a name, and the region is labelled by it (`aria-labelledby`), so a caption that is not a
@@ -101,6 +104,7 @@ export function Table<Row extends object = Record<string, unknown>>({
   const captionId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
   const [scrolls, setScrolls] = useState(false);
   useImperativeHandle(ref, () => wrapRef.current as HTMLDivElement, []);
 
@@ -117,6 +121,9 @@ export function Table<Row extends object = Record<string, unknown>>({
     observer.observe(table);
     return () => observer.disconnect();
   }, []);
+
+  // Only a sort moves the rows: a filter, a page or a refetch swaps them at once.
+  useReorder(bodyRef, { order: sort ? `${sort.key} ${sort.dir}` : '', sorted: true });
 
   const opens = Boolean(onRowClick || rowHref || rowTo);
   const current = sort ? { key: sort.key, direction: sort.dir } : null;
@@ -162,7 +169,7 @@ export function Table<Row extends object = Record<string, unknown>>({
             })}
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={bodyRef}>
           {loading
             ? Array.from({ length: skeletonRows }, (_, r) => (
               <tr key={`skeleton-${r}`} aria-hidden="true">
@@ -172,7 +179,7 @@ export function Table<Row extends object = Record<string, unknown>>({
               </tr>
             ))
             : rows.map((row, i) => (
-              <tr key={rowKey(row, i)} className={rowClassName?.(row, i)}>
+              <tr key={rowKey(row, i)} data-reorder-id={sort || onSort ? rowKey(row, i) : undefined} className={rowClassName?.(row, i)}>
                 {columns.map((col, ci) => {
                   const content = col.render ? col.render(row) : ((row as Record<string, unknown>)[col.key] as ReactNode);
                   let cell = content;

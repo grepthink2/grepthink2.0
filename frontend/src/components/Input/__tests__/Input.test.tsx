@@ -164,6 +164,13 @@ describe('Input', () => {
     expect(screen.getByText('80 / 100')).toBeInTheDocument();
   });
 
+  it('holds `count` against the limit when the form counts its own way', () => {
+    const four = String.fromCodePoint(0x1f600).repeat(4);
+    const { container } = render(<Input label="Location" value={four} onChange={() => {}} maxLength={5} count={4} />);
+    expect(screen.getByLabelText('Location')).not.toHaveAttribute('aria-invalid');
+    expect(container.querySelector('.gt-field__count')).toHaveTextContent('4 / 5');
+  });
+
   it('keeps text past the limit and flags it', async () => {
     const { container } = render(<Controlled label="Title" maxLength={5} />);
     const input = screen.getByRole('textbox', { name: 'Title' });

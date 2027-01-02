@@ -45,7 +45,7 @@ export function blankBlock(kind: BlockKind, like: QuestionBlock | undefined, use
   if (kind === 'section') return { id, kind, title: '', intro_md: '' };
   if (kind === 'text') return { id, kind, body_md: '' };
   if (kind === 'evidence') return { id, kind, source: 'sprint_report' };
-  const b = { id, kind, question: '', guidelines_md: '', required: false, asked: like?.asked ?? 'once' } as QuestionBlock;
+  const b = { id, kind, question: '', guidelines_md: '', required: false, asked: use === 'project_description' ? 'once' : like?.asked ?? 'once' } as QuestionBlock;
   if (use === 'final_review') {
     b.team_note_md = '';
     b.answered_by = like?.answered_by?.length ? [...like.answered_by] : ['review_ta'];
@@ -167,7 +167,7 @@ export function summary(b: Block, use: FormUse): string {
   if (b.kind === 'choice') what += b.multiple ? ', several' : ', one';
   return [
     what,
-    b.asked === 'once' ? 'Once' : 'For each team member',
+    use === 'project_description' ? '' : b.asked === 'once' ? 'Once' : 'For each team member',
     use === 'final_review' ? (b.answered_by ?? []).map((r) => ROLE_LABEL[r]).join(', ') : '',
     b.required ? 'Required' : '',
   ].filter(Boolean).join(' · ');

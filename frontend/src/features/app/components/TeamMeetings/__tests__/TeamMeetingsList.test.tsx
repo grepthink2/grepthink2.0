@@ -805,7 +805,7 @@ describe('TeamMeetingsList in the Edit Project modal', () => {
 
   it('keeps Save Changes on the Meetings tab while Details has unsaved edits, and saves them', async () => {
     const user = userEvent.setup();
-    updateProject.mockResolvedValue({ message: 'Project updated', project: { ...project, name: 'Beta' } });
+    updateProject.mockResolvedValue({ ...project, name: 'Beta' });
     const onProjectChange = vi.fn();
     const { onClose } = renderModal({ onProjectChange });
 

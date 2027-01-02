@@ -503,35 +503,38 @@ def _unread_roster_reminders(client, user_id: str) -> list[dict]:
 
 
 def ensure_roster_upload_notifications(user_id: str, classes: list[dict] | None = None) -> None:
-    """Remind a class's instructor to upload the roster CSV for each of their classes without one.
+    """Remind a class's instructor to upload the roster CSV for each of their active classes
+    without one. A finished class (``status`` is ``complete``) asks for nothing.
 
     Decided by ``classes.created_by`` alone, like every other class-instructor check, never by
     ``profiles.role``: an account whose role is ``student`` can own a class, and an
     ``instructor`` account that is only a TA or student somewhere owns none. An account that owns
     no class costs one read, or none when the caller passes the classes it read (``classes``: rows
-    with ``id`` and ``name``).
+    with ``id``, ``name`` and ``status``).
 
-    Round trips: side by side, one read per class of at most one roster row (a read of every
+    Round trips: side by side, one read per active class of at most one roster row (a read of every
     class's roster could pass PostgREST's row cap and look like no roster) and one read of the
     user's unread reminders. Then only what differs is written: one insert of the missing
     reminders, one update for each reminder whose text changed (a renamed class), and one update
-    that dismisses the reminders of classes that now have a roster. Reminders already up to date
-    are not written: this runs on every first page of the list, and a no-op write emits a realtime
-    change that the client turns into another GET, an endless refetch loop. A reminder read
-    between the lookup and its update keeps what it showed, and a new one is inserted.
+    that dismisses the reminders of classes that have finished or now have a roster. Reminders
+    already up to date are not written: this runs on every first page of the list, and a no-op write
+    emits a realtime change that the client turns into another GET, an endless refetch loop. A
+    reminder read between the lookup and its update keeps what it showed, and a new one is inserted.
     """
     client = _client()
     if classes is None:
         classes = (
-            client.table("classes").select("id, name").eq("created_by", user_id).execute()
+            client.table("classes").select("id, name, status").eq("created_by", user_id).execute()
         ).data or []
     if not classes:
         return
 
     class_ids = [str(cls["id"]) for cls in classes]
+    finished = {str(cls["id"]) for cls in classes if cls.get("status") == "complete"}
     jobs = {
         f"roster:{class_id}": lambda class_id=class_id: _class_has_roster(client, class_id)
         for class_id in class_ids
+        if class_id not in finished
     }
     reads = fan_out({**jobs, "unread": lambda: _unread_roster_reminders(client, user_id)})
     newest: dict[str, dict] = {}
@@ -542,7 +545,7 @@ def ensure_roster_upload_notifications(user_id: str, classes: list[dict] | None 
     to_insert: list[dict] = []
     for cls, class_id in zip(classes, class_ids, strict=True):
         existing = newest.get(class_id)
-        if reads[f"roster:{class_id}"]:
+        if class_id in finished or reads[f"roster:{class_id}"]:
             if existing is not None:
                 to_dismiss.append(class_id)
             continue
@@ -653,17 +656,17 @@ def _rotation_skipped(user_id: str, what: str, exc: Exception) -> None:
 def _reminder_reads(client, user_id: str) -> dict:
     """The first page's reminder reads, side by side.
 
-    ``classes``: the classes the user created, ``id, name, institution_id, end_date`` and nothing
-    embedded (the roster reminder's read; a failure raises, as it always has). ``managed``: the
-    user's memberships as a team's owner, Product Owner or admin, each with its team. ``nudges``:
-    the user's rotation nudges. A failed ``managed`` or ``nudges`` read is ``None``, which skips the
-    nudge and never the list.
+    ``classes``: the classes the user created, ``id, name, status, institution_id, end_date`` and
+    nothing embedded (the roster reminder's read; a failure raises, as it always has). ``managed``:
+    the user's memberships as a team's owner, Product Owner or admin, each with its team.
+    ``nudges``: the user's rotation nudges. A failed ``managed`` or ``nudges`` read is ``None``,
+    which skips the nudge and never the list.
     """
 
     def classes() -> list[dict]:
         return (
             client.table("classes")
-            .select("id, name, institution_id, end_date")
+            .select("id, name, status, institution_id, end_date")
             .eq("created_by", user_id)
             .execute()
         ).data or []
@@ -671,7 +674,9 @@ def _reminder_reads(client, user_id: str) -> dict:
     def managed() -> list[dict]:
         return (
             client.table("project_members")
-            .select(f"project_id, role, projects({_ROTATION_TEAM}, classes(institution_id))")
+            .select(
+                f"project_id, role, projects({_ROTATION_TEAM}, classes(institution_id, status))"
+            )
             .eq("user_id", user_id)
             .in_("role", list(ELEVATED_PROJECT_ROLES))
             .execute()
@@ -704,7 +709,10 @@ def _reminder_reads(client, user_id: str) -> dict:
 
 def _class_running(cls: dict, now: datetime) -> bool:
     """Whether a class's last sprint week (through the Sunday of its last day of classes) has not
-    ended by today in its school's zone. A class with no ``end_date`` is running."""
+    ended by today in its school's zone. A class with no ``end_date`` is running, and a finished
+    one (``status`` is ``complete``) is not."""
+    if cls.get("status") == "complete":
+        return False
     end_date = cls.get("end_date")
     if not end_date:
         return True
@@ -728,14 +736,14 @@ def _class_teams(client, classes: list[dict], now: datetime) -> list[dict]:
 def _rotation_teams(class_teams: list[dict], managed: list[dict]) -> dict[str, dict]:
     """The teams whose scrum master the user can change, by id, each with its school's id
     (``institution_id``): those they are an owner, Product Owner or admin of, and, in the
-    classes they created (``class_teams``), those with none of the three. A membership row
-    without a person counts for nobody."""
+    classes they created (``class_teams``), those with none of the three. A finished class's teams
+    are left out. A membership row without a person counts for nobody."""
     teams: dict[str, dict] = {}
     for row in managed:
         team = row.get("projects")
-        if team:
-            school = (team.get("classes") or {}).get("institution_id")
-            teams[str(team["id"])] = {**team, "institution_id": school}
+        cls = (team or {}).get("classes") or {}
+        if team and cls.get("status") != "complete":
+            teams[str(team["id"])] = {**team, "institution_id": cls.get("institution_id")}
     for team in class_teams:
         if not any(
             m.get("user_id") and m.get("role") in ELEVATED_PROJECT_ROLES

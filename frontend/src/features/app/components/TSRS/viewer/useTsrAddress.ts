@@ -3,7 +3,7 @@
  * comes back to both. A team replaces the address, so Back doesn't walk through teams; a TSR adds one.
  */
 import { useCallback, useEffect } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { ViewerTeam } from './viewerTeams';
 
 interface TsrPaths {

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiProject, ApiProjectMeeting, ApiProjectMember } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
@@ -173,8 +173,17 @@ describe('ProjectView', () => {
   it('lists roles needed without a count badge', () => {
     renderView({ selectedRoles: ['frontend'] });
     const roles = screen.getByRole('region', { name: 'Roles needed' });
-    expect(within(roles).getByText('Frontend Developer')).toBeInTheDocument();
+    expect(within(roles).getByText('Frontend Engineer')).toBeInTheDocument();
     expect(screen.queryByText('+1')).not.toBeInTheDocument();
+  });
+
+  it('names an old role, a new one and somebody’s own, which gets a neutral icon', () => {
+    renderView({ selectedRoles: ['designer', 'ml-engineer', 'Biologist'] });
+    const rows = within(screen.getByRole('region', { name: 'Roles needed' })).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual(['Designer (UI/UX)', 'ML / AI Engineer', 'Biologist']);
+    expect(rows.map((row) => row.querySelector('svg')?.classList[1])).toEqual([
+      'lucide-brush', 'lucide-brain-circuit', 'lucide-user-round',
+    ]);
   });
 
   it('renders the description as Markdown', () => {

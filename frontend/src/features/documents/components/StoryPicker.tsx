@@ -6,6 +6,7 @@ import { SearchField } from '@components/SearchField/SearchField';
 import { useHeld } from '@components/hooks/usePresence';
 import { useStagger } from '@components/hooks/useStagger';
 import type { ApiDocumentStory } from '@/lib/api';
+import { focusOnTouch, touchScreen } from '@/lib/touchScreen';
 import type { ProjectStoriesStatus } from '../hooks/useProjectStories';
 
 interface StoryPickerProps {
@@ -140,7 +141,8 @@ export default function StoryPicker({
         </Button>
       )}
     >
-      <div className="story-picker" role="dialog" aria-label={label}>
+      {/* On a touch screen the panel takes focus: the stories are there to pick, and the keyboard would cover them. */}
+      <div ref={focusOnTouch} className="story-picker" role="dialog" aria-label={label} tabIndex={-1}>
         <SearchField
           label="Search the board’s stories"
           placeholder="Key or title"
@@ -148,7 +150,7 @@ export default function StoryPicker({
           onChange={setQuery}
           compact
           fullWidth
-          autoFocus
+          autoFocus={!touchScreen()}
         />
         {shown}
       </div>

@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { ArrowLeft, Monitor, Save } from 'lucide-react';
 import { useClass } from '@/lib/classContext';
 import { api } from '@/lib/api';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import type {
   ApiStaffingAssignmentRow,
   ApiStaffingProjectRank,
@@ -20,8 +21,12 @@ import { buildWorkWithGroups, compareStudentDisplayName } from './workWithGroups
 import { useReorder } from '@/components/hooks/useReorder';
 import { useStagger } from '@/components/hooks/useStagger';
 import { Alert } from '@/components/Alert/Alert';
+import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import './Assign.scss';
+
+/** Too narrow for the students and the seats side by side: the page says so in their place. */
+const TOO_NARROW = '(max-width: 767px)';
 
 function cloneAssignmentRows(
   rows: ApiStaffingAssignmentRow[],
@@ -136,6 +141,7 @@ const Assign: React.FC = () => {
   const navigate = useNavigate();
   const { selectedClass } = useClass();
   const classId = selectedClass?.id ?? null;
+  const tooNarrow = useMediaQuery(TOO_NARROW);
 
   const [projects, setProjects] = useState<AssignProject[]>([]);
   const [studentRows, setStudentRows] = useState<ApiStaffingStudent[]>([]);
@@ -473,16 +479,19 @@ const Assign: React.FC = () => {
             <ArrowLeft size={15} />
             Back to Staffing
           </button>
-          <button
-            type="button"
-            className="assign-page__save-btn"
-            onClick={() => void handleSaveAssignments()}
-            disabled={saving || loading || !isShown}
-            title="Apply all project placements to the class"
-          >
-            <Save size={16} />
-            {saving ? 'Saving…' : 'Save assignments'}
-          </button>
+          {/* A window made narrow with placements still to save can save them. */}
+          {(!tooNarrow || hasUnsavedAssignments || saving) && (
+            <button
+              type="button"
+              className="assign-page__save-btn"
+              onClick={() => void handleSaveAssignments()}
+              disabled={saving || loading || !isShown}
+              title="Apply all project placements to the class"
+            >
+              <Save size={16} />
+              {saving ? 'Saving…' : 'Save assignments'}
+            </button>
+          )}
         </div>
 
         <Alert open={actionError !== null} tone="error" className="assign-page__message">{actionError}</Alert>
@@ -495,7 +504,15 @@ const Assign: React.FC = () => {
         summary={{ studentsUnassigned, ...seatSummary }}
       />
 
-      {loading ? (
+      {tooNarrow ? (
+        <EmptyState
+          icon={<Monitor size={28} />}
+          title="Assigning needs a wider screen"
+          description="Students and seats sit side by side here. Open this page on a computer or a tablet to place students. You can still set each project’s seats in Staffing."
+          titleAs="h2"
+          compact
+        />
+      ) : loading ? (
         <div className="assign-page__columns" aria-busy="true">
           {[0, 1].map((col) => (
             <div

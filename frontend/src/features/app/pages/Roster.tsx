@@ -1,9 +1,10 @@
 import React, { Fragment, useState, useMemo, useEffect, useCallback, useId, useRef } from 'react';
 import { useClass, useSelectedClassRole } from '@/lib/classContext';
-import { api, ApiError, type ApiSkippedRosterRow } from '@/lib/api';
+import { api, ApiError, type ApiRosterUploadResult, type ApiSkippedRosterRow } from '@/lib/api';
 import { Alert } from '@/components/Alert/Alert';
 import { Button } from '@/components/Button/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
+import { FoldList } from '@/components/Fold/Fold';
 import { useHeld } from '@/components/hooks/usePresence';
 import { TabPanel, Tabs } from '@/components/Tabs/Tabs';
 import ControlBar from '@features/app/components/Roster/ControlBar';
@@ -13,13 +14,18 @@ import InviteModal, { type InvitePayload } from '@features/app/components/Roster
 import AddStudentModal, { type AddStudentPayload } from '@features/app/components/Roster/AddStudentModal';
 import SkippedRosterRows from '@features/app/components/Roster/SkippedRosterRows';
 import RosterTimelineModal from '@features/app/components/Roster/RosterTimelineModal';
+import RosterUploadDialog from '@features/app/components/Roster/RosterUploadDialog';
+import { uploadedMessage } from '@features/app/components/Roster/rosterUpload';
 import {
+  ALL_SECTIONS,
   applyFilter,
   applySearch,
+  applySection,
   countableStudents,
   isBulkInviteCandidate,
   mapApiRosterStudent,
   rosterTas,
+  sectionFilters,
   type FilterOption,
   type RosterTab,
   type UiStudent,
@@ -32,34 +38,18 @@ interface ActionMessage {
 }
 
 /** What a ConfirmDialog is asking before it happens. */
-type Ask = { kind: 'upload'; file: File } | { kind: 'remove' | 'delete'; student: UiStudent };
+interface Ask {
+  kind: 'remove' | 'delete';
+  student: UiStudent;
+}
 
 const FAILED: Record<Ask['kind'], string> = {
-  upload: 'Failed to upload roster',
   remove: 'Failed to remove student',
   delete: 'Failed to remove student from roster',
 };
 
-/** A browser won't read a file that was saved again after it was picked, so sending the same one again can't work. */
-async function canStillRead(file: File): Promise<boolean> {
-  try {
-    await file.slice(0, 1).arrayBuffer();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** The question for each, with what its button says. */
 function askWords(ask: Ask) {
-  if (ask.kind === 'upload') {
-    return {
-      title: "Replace this class's roster?",
-      message: 'The new file replaces the current roster.',
-      confirmLabel: 'Upload',
-      busyLabel: 'Uploading…',
-    };
-  }
   if (ask.kind === 'remove') {
     return {
       title: `Remove ${ask.student.name} from this class?`,
@@ -87,9 +77,18 @@ interface Asking {
   error: string | null;
 }
 
+/** A roster file chosen to upload, and the class it was chosen for. Each choice has an `id`, and a dialog of its own. */
+interface Upload {
+  id: number;
+  classId: string;
+  file: File;
+}
+
+/** Invitations sent together, while they can still be taken back. */
 interface UnsendJob {
   jobId: string;
   classId: string;
+  count: number;
   secondsLeft: number;
 }
 
@@ -117,6 +116,7 @@ const Roster: React.FC = () => {
   const [tab, setTab] = useState<RosterTab>('students');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterOption>('all');
+  const [section, setSection] = useState(ALL_SECTIONS);
   const [students, setStudents] = useState<UiStudent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<ActionMessage | null>(null);
@@ -129,21 +129,23 @@ const Roster: React.FC = () => {
   const [timelineOpen, setTimelineOpen] = useState(false);
   /** What the last upload left out, and the class it was for. Stays until dismissed or the next upload. */
   const [skipped, setSkipped] = useState<{ classId: string; rows: ApiSkippedRosterRow[] } | null>(null);
-  const [unsendJob, setUnsendJob] = useState<UnsendJob | null>(null);
+  const [unsendJobs, setUnsendJobs] = useState<UnsendJob[]>([]);
   const [asking, setAsking] = useState<Asking | null>(null);
   const shownAsk = useHeld(asking);
+  const [upload, setUpload] = useState<Upload | null>(null);
+  const shownUpload = useHeld(upload);
+  const uploads = useRef(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
   /** The question on screen was answered and done, so the row it was asked from may have gone. */
   const askDone = useRef(false);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const unsendIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** The countdown of each of `unsendJobs`, by its job. */
+  const unsendIntervals = useRef(new Map<string, ReturnType<typeof setInterval>>());
 
-  const clearUnsend = useCallback(() => {
-    if (unsendIntervalRef.current) {
-      clearInterval(unsendIntervalRef.current);
-      unsendIntervalRef.current = null;
-    }
-    setUnsendJob(null);
+  const clearUnsend = useCallback((jobId: string) => {
+    clearInterval(unsendIntervals.current.get(jobId));
+    unsendIntervals.current.delete(jobId);
+    setUnsendJobs((jobs) => jobs.filter((job) => job.jobId !== jobId));
   }, []);
 
   const showMessage = useCallback((type: 'success' | 'error', text: string) => {
@@ -186,16 +188,18 @@ const Roster: React.FC = () => {
   const loading = classId !== null && loadedClassId !== classId;
 
   // A newly selected class starts on its students, with a clear search, filter and error, and without the last class's
-  // message. Invitations that can still be unsent keep theirs, which holds the button.
+  // message. Invitations that can still be unsent keep theirs.
   const [prevClassId, setPrevClassId] = useState(classId);
   if (prevClassId !== classId) {
     setPrevClassId(classId);
     setTab('students');
     setSearch('');
     setFilter('all');
+    setSection(ALL_SECTIONS);
     setError(null);
     setAsking(null);
-    if (!unsendJob || actionMessage?.type === 'error') setActionMessage(null);
+    setUpload(null);
+    setActionMessage(null);
     if (!classId) setStudents([]);
   }
 
@@ -221,9 +225,10 @@ const Roster: React.FC = () => {
 
   // Clean up timers on unmount
   useEffect(() => {
+    const intervals = unsendIntervals.current;
     return () => {
       if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
-      if (unsendIntervalRef.current) clearInterval(unsendIntervalRef.current);
+      intervals.forEach((interval) => clearInterval(interval));
     };
   }, []);
 
@@ -231,13 +236,22 @@ const Roster: React.FC = () => {
   // the status filter narrows the students alone.
   const allStudents = useMemo(() => countableStudents(students), [students]);
   const allTas = useMemo(() => rosterTas(students), [students]);
+  // Sections are for the class's staff. None while another class loads (`students` still holds the last one's rows).
+  const seesSections = classRole === 'instructor' || classRole === 'ta';
+  const sections = useMemo(
+    () => (seesSections && !loading ? sectionFilters(students) : []),
+    [seesSections, loading, students],
+  );
+  // An upload can take the chosen section off the roster: the list is whole again then.
+  const chosen = sections.find(({ value }) => value === section && value !== ALL_SECTIONS);
+  const openSection = chosen?.value ?? ALL_SECTIONS;
   const filteredStudents = useMemo(
-    () => applySearch(applyFilter(allStudents, filter), search),
-    [allStudents, filter, search],
+    () => applySearch(applyFilter(applySection(allStudents, openSection), filter), search),
+    [allStudents, openSection, filter, search],
   );
   const filteredTas = useMemo(() => applySearch(allTas, search), [allTas, search]);
   // A new search or filter takes the student list back to its first page.
-  const pageResetKey = `${filter}|${search}`;
+  const pageResetKey = `${openSection}|${filter}|${search}`;
 
   // The whole class whatever the search says, and dropped students left out, as in Roster Count. None
   // while another class loads (`students` still holds the last one's rows) or after a failed read.
@@ -258,15 +272,8 @@ const Roster: React.FC = () => {
   );
 
   /** Does what was asked, reads the roster again, and gives the banner's words. A refusal is thrown. */
-  const carryOut = async (ask: Ask, changedClassId: string): Promise<string> => {
-    if (ask.kind === 'upload') {
-      const { inserted_count: added, skipped_rows: rows } = await api.uploadClassRoster(changedClassId, ask.file);
-      setSkipped({ classId: changedClassId, rows });
-      await reloadRoster(changedClassId);
-      return `Roster uploaded: ${added} ${added === 1 ? 'student' : 'students'}.`;
-    }
-    const { student } = ask;
-    if (ask.kind === 'remove') {
+  const carryOut = async ({ kind, student }: Ask, changedClassId: string): Promise<string> => {
+    if (kind === 'remove') {
       await api.removeStudentFromClass(changedClassId, student.id);
       await reloadRoster(changedClassId);
       return `${student.name} removed from the class.`;
@@ -284,29 +291,34 @@ const Roster: React.FC = () => {
     const whileAsked = (next: Asking | null) => setAsking((now) => (now?.ask === ask ? next : now));
     whileAsked({ ask, error: null });
     setActionMessage(null);
-    if (ask.kind === 'upload') setSkipped(null);
     try {
       const done = await carryOut(ask, classId);
       if (openClassId.current === classId) askDone.current = true;
       whileAsked(null);
       showClassMessage(classId, 'success', done);
     } catch (err) {
-      const reason = err instanceof Error ? err.message : FAILED[ask.kind];
-      const changed = ask.kind === 'upload' && !(await canStillRead(ask.file));
-      whileAsked({ ask, error: changed ? 'The file has changed since you chose it. Cancel, and choose it again.' : reason });
+      whileAsked({ ask, error: err instanceof Error ? err.message : FAILED[ask.kind] });
     }
+  };
+
+  /** The roster is in: reads it again, and says so, unless another class has been opened since. */
+  const handleUploaded = async (changedClassId: string, result: ApiRosterUploadResult) => {
+    setSkipped({ classId: changedClassId, rows: result.skipped_rows });
+    await reloadRoster(changedClassId);
+    if (openClassId.current === changedClassId) askDone.current = true;
+    showClassMessage(changedClassId, 'success', uploadedMessage(result));
   };
 
   // The dialog has given focus back by now. When that was to a button in a row that has gone, focus is nowhere: it goes
   // to the list's heading, or to the tab of the list that has none.
   useEffect(() => {
-    if (asking || !askDone.current) return;
+    if (asking || upload || !askDone.current) return;
     askDone.current = false;
     const active = document.activeElement;
     if (active && active !== document.body && !active.closest('[inert]')) return;
     const place = tab === 'students' ? headingRef.current : document.getElementById(`${tabsId}-tab-${tab}`);
     place?.focus({ preventScroll: true });
-  }, [asking, tab, tabsId]);
+  }, [asking, upload, tab, tabsId]);
 
   const handleInviteAll = () => {
     if (!selectedClass?.id) return;
@@ -320,21 +332,18 @@ const Roster: React.FC = () => {
     setInviteModal({ initialEmails: [student.email] });
   };
 
-  const startUnsendCountdown = useCallback((jobId: string, jobClassId: string) => {
-    clearUnsend();
+  const startUnsendCountdown = useCallback((jobId: string, jobClassId: string, count: number) => {
     let secondsLeft = UNSEND_SECONDS;
-    setUnsendJob({ jobId, classId: jobClassId, secondsLeft });
-    unsendIntervalRef.current = setInterval(() => {
+    setUnsendJobs((jobs) => [...jobs, { jobId, classId: jobClassId, count, secondsLeft }]);
+    unsendIntervals.current.set(jobId, setInterval(() => {
       secondsLeft -= 1;
       if (secondsLeft > 0) {
-        setUnsendJob({ jobId, classId: jobClassId, secondsLeft });
+        setUnsendJobs((jobs) => jobs.map((job) => (job.jobId === jobId ? { ...job, secondsLeft } : job)));
         return;
       }
-      // Together, so the banner folds with its button in it.
-      clearUnsend();
-      setActionMessage(null);
+      clearUnsend(jobId);
       void reloadRoster(jobClassId);
-    }, 1000);
+    }, 1000));
   }, [clearUnsend, reloadRoster]);
 
   const handleModalSend = async ({ emails, cc, bcc, subject, body, bodyHtml }: InvitePayload) => {
@@ -344,11 +353,9 @@ const Roster: React.FC = () => {
     try {
       const result = await api.queueInvite(selectedClass.id, emails, subject, body, bodyHtml, cc, bcc);
       setInviteModal(null);
-      // Don't use showMessage here — it auto-dismisses after 4s, but we need
-      // the banner to stay for the full 60s unsend window.
-      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
-      setActionMessage({ type: 'success', text: `${emails.length} invitation${emails.length !== 1 ? 's' : ''} queued.` });
-      startUnsendCountdown(result.job_id, selectedClass.id);
+      setActionMessage(null);
+      // A message of its own, for the whole minute, whatever other actions say meanwhile.
+      startUnsendCountdown(result.job_id, selectedClass.id, emails.length);
     } catch (err) {
       setModalError(inviteErrorMessage(err));
     } finally {
@@ -356,11 +363,10 @@ const Roster: React.FC = () => {
     }
   };
 
-  const handleUnsend = async () => {
-    if (!unsendJob) return;
-    clearUnsend();
+  const handleUnsend = async (job: UnsendJob) => {
+    clearUnsend(job.jobId);
     try {
-      await api.cancelInvite(unsendJob.classId, unsendJob.jobId);
+      await api.cancelInvite(job.classId, job.jobId);
       showMessage('success', 'Invitations cancelled.');
     } catch (err) {
       showMessage('error', err instanceof Error ? err.message : 'Could not cancel invitations');
@@ -385,6 +391,12 @@ const Roster: React.FC = () => {
     } finally {
       setIsAddingStudent(false);
     }
+  };
+
+  const handleFileSelected = (file: File) => {
+    if (!classId) return;
+    uploads.current += 1;
+    setUpload({ id: uploads.current, classId, file });
   };
 
   const askFor = (ask: Ask) => setAsking({ ask, error: null });
@@ -417,10 +429,13 @@ const Roster: React.FC = () => {
         onSearchChange={setSearch}
         filter={filter}
         onFilterChange={setFilter}
+        sections={sections}
+        section={openSection}
+        onSectionChange={setSection}
         {...(canManage && {
           notRegisteredCount: bulkInviteEmails.length,
           onInviteAll: handleInviteAll,
-          onRosterFileSelected: (file) => askFor({ kind: 'upload', file }),
+          onRosterFileSelected: handleFileSelected,
           onShowTimeline: () => setTimelineOpen(true),
         })}
       />
@@ -431,20 +446,25 @@ const Roster: React.FC = () => {
             open={actionMessage !== null}
             tone={actionMessage?.type}
             className="roster__banner roster__banner--message"
-            onDismiss={() => {
-              setActionMessage(null);
-              clearUnsend();
-            }}
+            onDismiss={() => setActionMessage(null)}
           >
-            <div className="roster__banner-row">
-              <span>{actionMessage?.text}</span>
-              {unsendJob && actionMessage?.type === 'success' && (
-                <Button variant="outline" size="sm" onClick={handleUnsend}>
-                  Unsend ({formatCountdown(unsendJob.secondsLeft)})
-                </Button>
-              )}
-            </div>
+            {actionMessage?.text}
           </Alert>
+          <FoldList
+            as="div"
+            items={unsendJobs}
+            itemKey={(job) => job.jobId}
+            renderItem={(job) => (
+              <Alert tone="success" className="roster__banner roster__banner--message" onDismiss={() => clearUnsend(job.jobId)}>
+                <div className="roster__banner-row">
+                  <span>{`${job.count} invitation${job.count !== 1 ? 's' : ''} queued.`}</span>
+                  <Button variant="outline" size="sm" onClick={() => handleUnsend(job)}>
+                    Unsend ({formatCountdown(job.secondsLeft)})
+                  </Button>
+                </div>
+              </Alert>
+            )}
+          />
           <SkippedRosterRows
             rows={skipped?.classId === selectedClass.id ? skipped.rows : []}
             onDismiss={() => setSkipped(null)}
@@ -452,7 +472,7 @@ const Roster: React.FC = () => {
           />
         </Fragment>
       )}
-      <div className="roster__layout">
+      <div className={`roster__layout${sections.length > 0 ? ' roster__layout--sections' : ''}`}>
         {/* Both lists stay mounted, so each keeps its page and its sort while the other is open. */}
         <div className="roster__main">
           <TabPanel idBase={tabsId} value="students" active={tab === 'students'} keepMounted focusable={false}>
@@ -463,6 +483,7 @@ const Roster: React.FC = () => {
               loading={loading}
               error={error}
               showActions={canManage}
+              showSections={sections.length > 0}
               pageResetKey={pageResetKey}
               headingRef={headingRef}
               {...(canManage && {
@@ -497,7 +518,7 @@ const Roster: React.FC = () => {
         </div>
         {canManage && (
           <div className="roster__sidebar">
-            <PieCharts students={students} />
+            <PieCharts students={applySection(students, openSection)} scope={chosen?.label} />
           </div>
         )}
       </div>
@@ -511,6 +532,18 @@ const Roster: React.FC = () => {
               error={shownAsk.error}
               onConfirm={handleConfirm}
               onCancel={() => setAsking(null)}
+            />
+          )}
+
+          {shownUpload && (
+            <RosterUploadDialog
+              key={shownUpload.id}
+              open={upload !== null}
+              classId={shownUpload.classId}
+              file={shownUpload.file}
+              // Another class may have been opened since, and a file chosen for it.
+              onClose={() => setUpload((now) => (now?.id === shownUpload.id ? null : now))}
+              onUploaded={(result) => handleUploaded(shownUpload.classId, result)}
             />
           )}
 

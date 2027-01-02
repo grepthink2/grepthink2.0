@@ -1,9 +1,10 @@
 import { createRef, useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { cssRules } from '@/test/cssRules';
+import { stubMotion } from '@/test/motion';
 import { Table, type TableColumn, type TableSort } from '../Table';
 
 interface Student {
@@ -368,5 +369,45 @@ describe('Table', () => {
     expect(th.getPropertyValue('white-space')).toBe('nowrap');
     expect(cssRules('.gt-table__open', 'prefers-reduced-motion')[0].getPropertyValue('transition')).toBe('none');
     expect(cssRules('.gt-table__open:focus-visible')[0].getPropertyValue('box-shadow')).toBe('var(--gt-focus-ring-tight)');
+  });
+});
+
+describe('a sort', () => {
+  let motion: ReturnType<typeof stubMotion>;
+  beforeEach(() => {
+    motion = stubMotion();
+    // jsdom lays nothing out: each row is 40px, in the order the body has them.
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const top = this.tagName === 'TR' ? Array.from(this.parentElement!.children).indexOf(this) * 40 : 0;
+      return { left: 0, top, bottom: top + 40 } as DOMRect;
+    });
+  });
+  afterEach(() => {
+    motion.restore();
+    vi.restoreAllMocks();
+  });
+
+  it('glides the rows to their new places', async () => {
+    render(<Roster />);
+    await userEvent.click(within(header('Name')).getByRole('button'));
+    expect(names()).toEqual(['Cho Park', 'Ben Okafor', 'Ana Ruiz']);
+    const glides = motion.played.map(({ el, frames }) => [el.querySelector('td')?.textContent, frames[0].translate]);
+    expect(glides).toEqual([['Cho Park', '0px 80px'], ['Ana Ruiz', '0px -80px']]);
+  });
+
+  it('glides them the first time too, in a table that starts with no sort', () => {
+    const table = (rows: Student[], sort?: TableSort) => <Table caption="Class roster" columns={COLUMNS} rows={rows} sort={sort} onSort={() => {}} />;
+    const { rerender } = render(table(ROWS));
+    rerender(table([...ROWS].reverse(), { key: 'name', dir: 'desc' }));
+    expect(motion.played.length).toBeGreaterThan(0);
+    expect(motion.played.every(({ frames }) => frames[0].translate !== undefined)).toBe(true);
+  });
+
+  it('is what moves them: a filter does not', () => {
+    const table = (rows: Student[]) => <Table caption="Class roster" columns={COLUMNS} rows={rows} sort={{ key: 'name', dir: 'asc' }} onSort={() => {}} />;
+    const { rerender } = render(table(ROWS));
+    rerender(table(ROWS.slice(1)));
+    expect(motion.played).toEqual([]);
   });
 });

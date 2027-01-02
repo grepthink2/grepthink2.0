@@ -1,7 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
+import { act } from 'react';
+import { stubMedia } from '@features/landing/__tests__/stubMedia';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   ApiProject,
   ApiStaffingAssignmentRow,
@@ -103,6 +105,26 @@ describe('Assign', () => {
     vi.mocked(api.getStaffingAssignments).mockResolvedValue({ assignments: [ADA_UNPLACED] });
   });
 
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('says it needs a wider screen on a phone, and keeps what was placed when the window narrows', async () => {
+    const media = stubMedia({ '(max-width: 767px)': true });
+    const user = userEvent.setup();
+    render(assignPage());
+    expect(await screen.findByRole('heading', { name: 'Assigning needs a wider screen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back to Staffing' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save assignments' })).not.toBeInTheDocument();
+
+    act(() => media.set('(max-width: 767px)', false));
+    await user.click(await screen.findByRole('button', { name: 'Add Ada Lovelace to focused project' }));
+    act(() => media.set('(max-width: 767px)', true));
+    expect(screen.queryByText('Project Assignment')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save assignments' })).toBeEnabled();
+
+    act(() => media.set('(max-width: 767px)', false));
+    expect(screen.getByRole('button', { name: 'Remove Ada Lovelace from this slot' })).toBeInTheDocument();
+  });
+
   it.each(['Add a seat', 'Remove a seat'])(
     'keeps the error from a failed "%s" after the reload',
     async (seatButton) => {
@@ -159,10 +181,7 @@ describe('Assign', () => {
   });
 
   it('clears the error when the next seat change starts', async () => {
-    vi.mocked(api.updateProject).mockResolvedValue({
-      message: 'Project updated',
-      project: ROBOT_ARM_WITH_4_SEATS,
-    });
+    vi.mocked(api.updateProject).mockResolvedValue(ROBOT_ARM_WITH_4_SEATS);
     const user = userEvent.setup();
     render(assignPage());
     await failSeatChange(user, 'Add a seat');

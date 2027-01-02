@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/Button/Button';
 import { Modal } from '@/components/Modal/Modal';
+import { useModalTurn } from '@/components/Modal/useModalTurn';
 import { api } from '@/lib/api';
 import { supabase } from '@/lib/supabaseClient';
 import { GapFold } from '@features/app/components/Classes/GapFold';
@@ -79,6 +80,8 @@ const ChangeEmailModal: React.FC<ChangeEmailModalProps> = ({ isOpen, currentEmai
     }
   };
 
+  const view = sentTo ? 'sent' : 'form';
+  const sheetRef = useModalTurn({ view, turn: 'next', open: isOpen });
   return (
     <Modal
       open={isOpen}
@@ -88,7 +91,10 @@ const ChangeEmailModal: React.FC<ChangeEmailModalProps> = ({ isOpen, currentEmai
       title="Change email address"
       width={500}
       className="join-class-modal"
-      glideKey={sentTo ? 'sent' : 'form'}
+      ref={sheetRef}
+      glideKey={view}
+      onBack={onClose}
+      backLabel="Back to Settings"
     >
       {sentTo ? (
         <div className="join-class-modal__content">
@@ -125,6 +131,7 @@ const ChangeEmailModal: React.FC<ChangeEmailModalProps> = ({ isOpen, currentEmai
               placeholder="you@example.com"
               autoComplete="email"
               disabled={submitting}
+              data-autofocus // all there is to do here, so a touch screen opens on it too
             />
           </div>
 

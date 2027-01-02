@@ -17,8 +17,8 @@ $sidebar-divider: color-mix(in srgb, var(--gt-on-fill) 18%, transparent);
 
 $sidebar-shadow: 8px 0 24px rgba(0, 0, 0, 0.18);
 
-// Everything that fades with the rail: the labels, the headings, the dividers, a count, the shadow. They keep
-// their fade under reduced motion, where index.css cuts every other transition with !important.
+// Everything that fades with the rail: the labels, the chevrons, the divider, a group's panel, a count, the shadow.
+// They keep their fade under reduced motion, where index.css cuts every other transition with !important.
 @mixin rail-fade {
   transition: opacity var(--gt-dur-fast) linear;
 
@@ -183,22 +183,25 @@ $sidebar-shadow: 8px 0 24px rgba(0, 0, 0, 0.18);
   @include rail-fade;
 }
 
-.class-selector-chevron {
+// The class tile's chevron and a group's.
+.class-selector-chevron,
+.sidebar-group__chevron {
   opacity: 0;
   transition: opacity var(--gt-dur-fast) linear, transform var(--gt-transition-fast);
 
   @media (prefers-reduced-motion: reduce) {
     transition-duration: var(--gt-dur-fast), 0.01ms !important;
   }
+}
 
-  &.rotated {
-    transform: rotate(180deg);
-  }
+.class-selector-chevron.rotated {
+  transform: rotate(180deg);
 }
 
 .sidebar.expanded {
   .class-selector-title,
-  .class-selector-chevron {
+  .class-selector-chevron,
+  .sidebar-group__chevron {
     opacity: 1;
   }
 }
@@ -299,89 +302,75 @@ $sidebar-shadow: 8px 0 24px rgba(0, 0, 0, 0.18);
 .sidebar-section {
   flex-shrink: 0;
 
+  &--classes,
+  &--class {
+    margin-top: 0.5rem;
+  }
+
+  // The one line of the closed rail, between the account's pages and the class's. Open, the gap alone separates them.
+  &--class {
+    position: relative;
+    padding-top: 0.5rem;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 1rem;
+      right: 1rem;
+      height: 1px;
+      background: $sidebar-divider;
+      @include rail-fade;
+    }
+
+    .sidebar.expanded &::before {
+      opacity: 0;
+    }
+  }
+
   // Settings and help sit at the bottom.
   &--footer {
     margin-top: auto;
+    padding-top: 0.5rem;
   }
 }
 
-// Headings: a section's (the selected class's name) and its categories'. Each keeps one height
-// open or closed, so nothing shifts as the rail opens; closed, it shows as a divider between the
-// icon clusters instead of its text.
-.section-title,
-.group-title {
+// A title and, while it is open, its pages. Every row is as tall in the closed rail as in the open sidebar, so nothing
+// moves as it opens.
+.sidebar-group {
   position: relative;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  margin: 0.25rem 0 0;
-  padding: 0 $sidebar-gutter 0 calc(#{$sidebar-gutter} + #{$sidebar-item-pad-x});
-  color: var(--gt-on-fill);
-  font-size: 0.65rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
 
-  span {
+  * + & {
+    margin-top: 0.5rem;
+  }
+
+  // In the closed rail, the panel that holds an open group's icons together. It is before the rows, which are
+  // positioned too, so it is under them. Open, the titles and chevrons say what is open, and a label on the panel
+  // would be too faint.
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: -2px;
+    left: calc(#{$sidebar-gutter} - 2px);
+    width: calc(#{$sidebar-rail-width} - 2 * #{$sidebar-gutter} + 4px);
+    border-radius: var(--gt-radius-md);
+    background: var(--gt-sidebar-group);
     opacity: 0;
     @include rail-fade;
   }
 
-  &::before {
-    content: '';
-    position: absolute;
-    left: 1rem;
-    right: 1rem;
-    top: 50%;
-    height: 1px;
-    background: $sidebar-divider;
-    @include rail-fade;
-  }
-
-  .sidebar.expanded & {
-    span {
-      opacity: 1;
-    }
-
-    &::before {
-      opacity: 0;
-    }
-  }
-}
-
-.group-title {
-  font-size: 0.6rem;
-  color: color-mix(in srgb, var(--gt-on-fill) 72%, transparent);
-}
-
-// A category heading right under its section's: one divider between them is enough.
-.section-title + .sidebar-group > .group-title::before {
-  display: none;
-}
-
-// The class section has no heading of its own. Where its first group has none either (the
-// instructor's Dashboard), the rail still gets a divider between the account items and the
-// class's; open, the gap alone separates them, like every other divider.
-.sidebar-section--class > .sidebar-group:first-child > .section-items:first-child {
-  position: relative;
-  margin-top: 0.5rem;
-  padding-top: 0.5rem;
-
-  &::before {
-    content: '';
-    position: absolute;
-    left: 1rem;
-    right: 1rem;
-    top: 0;
-    height: 1px;
-    background: $sidebar-divider;
-    @include rail-fade;
+  &--open::before {
+    opacity: 1;
   }
 
   .sidebar.expanded &::before {
     opacity: 0;
   }
+}
+
+.sidebar-group__heading {
+  margin: 0;
+  padding: 0 $sidebar-gutter;
 }
 
 .section-items {
@@ -505,4 +494,22 @@ $sidebar-shadow: 8px 0 24px rgba(0, 0, 0, 0.18);
       opacity: 1;
     }
   }
+}
+
+// A group's title is a row like its pages, in semibold, on the current page's tile too. Its pages' labels are a step in.
+.sidebar-group__toggle,
+.sidebar-group__toggle.active {
+  font-weight: 600;
+}
+
+.sidebar-group__chevron {
+  margin-left: auto;
+
+  .sidebar-group__toggle[aria-expanded='true'] & {
+    transform: rotate(90deg);
+  }
+}
+
+.sidebar-group .section-items .sidebar-item__label {
+  margin-left: 0.5rem;
 }

@@ -5,7 +5,7 @@
  * swipe transition to account details (name + roster school email).
  */
 import React from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import SignUp from '@features/auth/components/SignUp';
 import AccountDetails from '@features/auth/pages/AccountDetails';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
@@ -25,6 +25,8 @@ const SignUpOrchestrator: React.FC = () => {
   const handleAccountCreated = (email: string) => {
     setSignupEmail(email);
     setStep('details');
+    // The form's button is at its foot: on a small phone the next step would come in with its heading out of sight.
+    window.scrollTo(0, 0);
   };
 
   return (

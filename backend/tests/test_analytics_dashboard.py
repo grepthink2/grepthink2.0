@@ -590,6 +590,46 @@ def test_all_window_starts_at_the_oldest_class_and_has_no_previous_range_or_delt
     }
 
 
+#: A class of the old GrepThink, as the import writes it: known by its id.
+OLD_CLASS = {
+    "id": "01d01d01-0002-8000-8000-000000000007",
+    "name": "CSE 115A",
+    "term": "Fall 2017",
+    "start_date": "2017-09-28",
+    "created_at": "2017-09-01T10:00:00+00:00",
+    "created_by": "prof",
+    "institution_id": UCSC["id"],
+}
+
+
+def test_all_window_does_not_start_at_a_class_of_the_old_site(fake):
+    fake().rows("classes").append(dict(OLD_CLASS))
+    assert dashboard(window="all")["meta"]["range"]["from"] == "2026-01-10"
+
+
+@pytest.mark.parametrize("window", ["30d", "class", "all"])
+def test_a_class_of_the_old_site_named_by_hand_has_no_numbers_and_no_error(fake, window):
+    # What the SQL answers for a class that is in no scope: zeros and empty lists.
+    db = fake(
+        analytics_scope_counts=lambda p: {
+            "classes": 0,
+            "teams": 0,
+            "students": 0,
+            "by_class": [],
+            "by_team": [],
+        },
+        analytics_conversations=lambda p: {"team_members": 0, "dm": 0, "total": 0, "weekly": []},
+        analytics_scrum=lambda p: {},
+        analytics_trends=lambda p: {"as_of": "2026-10-06", "weekly": []},
+    )
+    db.rows("classes").append(dict(OLD_CLASS))
+    p = dashboard(class_id=OLD_CLASS["id"], window=window)
+    assert p["failures"] == []
+    assert p["breakdown"] == {"kind": "team", "rows": []}
+    shown = ("active_classes", "teams", "students", "messages", "stories_created", "tasks_created")
+    assert {p["overview"][tile] for tile in shown} == {0}
+
+
 def test_the_cache_serves_a_second_identical_call_and_fresh_bypasses_it(fake):
     db = fake()
     first = dashboard()

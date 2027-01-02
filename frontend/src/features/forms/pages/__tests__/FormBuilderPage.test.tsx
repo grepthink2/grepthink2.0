@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { api, type ApiAssignmentDetail, type ApiForm, type ApiFormStart, type ClassRole } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import ClassRouteGuard from '@features/app/components/Layout/ClassRouteGuard';
@@ -77,7 +77,8 @@ function open(path = '/app/forms/review') {
         <ClassRouteGuard>
           <Routes>
             <Route path="/app/forms/review" element={<FormBuilderPage />} />
-            <Route path="/app/forms/assignment/:assignmentId" element={<FormBuilderPage />} />
+            <Route path="/app/forms/project" element={<FormBuilderPage use="project_description" />} />
+            <Route path="/app/forms/assignment/:assignmentId" element={<FormBuilderPage use="assignment" />} />
             <Route path="*" element={null} />
           </Routes>
         </ClassRouteGuard>
@@ -178,6 +179,8 @@ describe('opening it', () => {
   it.each([
     ['ta', '/app/forms/review', '/app/ta-meetings'],
     ['student', '/app/forms/review', '/app/my-project'],
+    ['ta', '/app/forms/project', '/app/ta-meetings'],
+    ['student', '/app/forms/project', '/app/my-project'],
     ['ta', '/app/forms/assignment/as', '/app/ta-meetings'],
     ['student', '/app/forms/assignment/as', '/app/my-project'],
   ] as const)('sends a %s at %s away before anything is asked for', (role, path, landing) => {
@@ -185,6 +188,54 @@ describe('opening it', () => {
     open(path);
     expect(at()).toBe(landing);
     Object.values(mocked).forEach((fn) => expect(fn).not.toHaveBeenCalled());
+  });
+});
+
+describe('the description template', () => {
+  const P = q({ id: 'a', question: 'Scope' });
+  const template = (rest: Partial<ApiForm> = {}) => form({
+    use: 'project_description', title: 'Project description', blocks: [P], answers: { answered: 0, total: 0, unit: 'projects' }, ...rest,
+  });
+  const FROM: ApiFormStart = { ...START, id: 'project_description', title: 'Project description', questions: 4 };
+
+  it('starts from GrepThink’s', async () => {
+    serve(template());
+    mocked.getClassForms.mockResolvedValue({ forms: [form()] } as never);
+    mocked.getFormStarts.mockResolvedValue({ starts: [FROM] });
+    mocked.createForm.mockResolvedValue(template());
+    const user = open('/app/forms/project');
+    expect(await screen.findByRole('heading', { name: 'Start the description template' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Project description' }));
+    await ready();
+    expect(mocked.getFormStarts).toHaveBeenCalledWith('k', 'project_description');
+    expect(mocked.createForm).toHaveBeenCalledWith('k', {
+      use: 'project_description', start: { from: 'template', id: 'project_description' }, title: 'Project description',
+    });
+  });
+
+  it('opens beside the class’s review form, with no team and no scores, and asks for no team', async () => {
+    serve(template());
+    mocked.getClassForms.mockResolvedValue({ forms: [form({ id: 'review' }), template()] } as never);
+    open('/app/forms/project');
+    await ready();
+    expect(mocked.getForm).toHaveBeenCalledWith('f');
+    expect(mocked.getClassProjectsOverview).not.toHaveBeenCalled();
+    expect(screen.queryByText('Shown with')).not.toBeInTheDocument();
+    expect(screen.queryByText('Same in every class')).not.toBeInTheDocument();
+    expect(screen.getByText('1 prompt')).toBeInTheDocument();
+  });
+
+  it('is published, and says what that does', async () => {
+    serve(template());
+    const user = open('/app/forms/project');
+    await ready();
+    expect(screen.getByText('Only you can see it.')).toBeInTheDocument();
+    await user.click(button('Publish'));
+    expect(await screen.findByRole('alertdialog', { name: 'Publish “Project description”?' })).toHaveTextContent(
+      'From now on, new projects in this class are described with this template. Projects that exist keep their description.',
+    );
+    await confirm(user, 'Publish');
+    expect(await screen.findByText('Create Project asks its prompts.')).toBeInTheDocument();
   });
 });
 

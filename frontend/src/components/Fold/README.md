@@ -74,7 +74,8 @@ More than 20 items that come or go in one update do not fold: the list swaps at 
 `useReorder(rootRef, { order, moved, resetKey })` glides the elements that carry `data-reorder-id` inside `rootRef` from their old places to their new ones when `order`, their ids in one string, changes.
 
 - `moved`: the id a person moved. It settles last, ringed in the accent until it rests. Set it with the order that moves it, and clear it for a change that is not the person's.
-- `resetKey`: a new value moves nothing: a sort, a filter, another class.
+- `resetKey`: a new value moves nothing: a filter, another class.
+- `sorted`: for a list a person sorts by its headers. `order` then names the sort ("name asc") and not the ids: rows with both places in the window glide, and one that comes into it fades in. A filter or a page leaves the sort as it was, and so moves nothing. Table does this by itself.
 - Ids may sit in different columns under one root. The root's own top left corner should stay where it is as its rows move.
 
 ## Themes

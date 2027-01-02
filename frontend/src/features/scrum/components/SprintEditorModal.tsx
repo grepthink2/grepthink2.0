@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/Button/Button';
 import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
 import { Input } from '@/components/Input/Input';
@@ -36,7 +36,6 @@ export default function SprintEditorModal({ open = true, defaults, saving = fals
   const [name, setName] = useState(defaults.name);
   const [startsAt, setStartsAt] = useState(defaults.starts_at);
   const [endsAt, setEndsAt] = useState(defaults.ends_at);
-  const nameRef = useRef<HTMLInputElement>(null);
 
   const trimmed = name.trim();
   // The dates are 'yyyy-MM-dd', so comparing the strings compares the days.
@@ -56,7 +55,6 @@ export default function SprintEditorModal({ open = true, defaults, saving = fals
       title="New sprint"
       subtitle="Stories move onto the board once they are in a sprint."
       closeDisabled={saving}
-      initialFocusRef={nameRef}
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
@@ -71,7 +69,6 @@ export default function SprintEditorModal({ open = true, defaults, saving = fals
         onSubmit={(e) => { e.preventDefault(); submit(); }}
       >
         <Input
-          ref={nameRef}
           label="Name"
           value={name}
           maxLength={NAME_MAX}

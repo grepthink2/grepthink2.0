@@ -3,7 +3,7 @@
 # router are reviewed on their own. Targets beta because that is where pull requests go
 # (README, "Branches, releases and the database").
 # Security updates (Dependabot alerts) are a repository setting, not this file.
-# Minor and patch npm and pip updates merge themselves (.github/workflows/auto-merge.yml), so a new
+# Minor and patch npm and Python updates merge themselves (.github/workflows/auto-merge.yml), so a new
 # version waits seven days (cooldown): time for a broken or malicious release to be pulled.
 version: 2
 updates:
@@ -24,8 +24,16 @@ updates:
       npm-minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
+    # babel-plugin-react-compiler 1.0.0 reads Babel 7's syntax tree: with Babel 8 it skips most
+    # components without an error. Remove this once a release of it supports Babel 8.
+    ignore:
+      - dependency-name: "@babel/core"
+        versions: [">=8"]
 
-  - package-ecosystem: pip
+  # uv, not pip: requirements.txt and requirements-dev.txt are compiled from the .in files by
+  # `uv pip compile`. "all" adds the packages that only other packages bring, so they are updated,
+  # and wait their seven days, too.
+  - package-ecosystem: uv
     directory: /backend
     target-branch: beta
     schedule:
@@ -42,9 +50,10 @@ updates:
       pip-minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
-    # Dependabot bumps each pin on its own and never checks that the set installs. supabase 2.34
-    # requires httpx<0.29, so a bump to 0.29 breaks pip install, CI and the Vercel build. Remove
-    # this once a supabase release allows httpx 0.29.
+    allow:
+      - dependency-type: all
+    # supabase 2.34 requires httpx<0.29, so 0.29 cannot be installed with it. Remove this once a
+    # supabase release allows httpx 0.29.
     ignore:
       - dependency-name: httpx
         versions: [">=0.29"]

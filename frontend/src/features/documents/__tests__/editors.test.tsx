@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { onTouchScreen } from '@/test/touch';
+import { MemoryRouter } from 'react-router';
 import type { ApiDocumentStory, ApiReleaseSummaryBody, ApiSprintReportBody, ApiTestReportBody } from '@/lib/api';
 import ReleaseSummaryEditor from '../components/ReleaseSummaryEditor';
 import SprintReportEditor from '../components/SprintReportEditor';
@@ -42,6 +43,15 @@ describe('SprintReportEditor', () => {
     const last = onBody.mock.calls.at(-1)?.[0] as ApiSprintReportBody;
     expect(last.start).toEqual([expect.objectContaining({ action: 'Pair on reviews', reason: 'fewer bugs' })]);
     expect(last.satisfied_note).toBe('All good');
+  });
+
+  it('keeps an action one line of text: Enter adds nothing, and a pasted break is a space', async () => {
+    const onBody = vi.fn();
+    render(<Editing initial={{ stop: [], start: [{ id: 'a', action: '', reason: '' }], keep: [], satisfied_note: '' }} onBody={onBody} />);
+    const action = screen.getByRole('textbox', { name: 'Action 1, Start doing' });
+    await userEvent.type(action, 'Pair{Enter}');
+    await userEvent.paste(' on reviews\n  every week');
+    expect(action).toHaveValue('Pair on reviews every week');
   });
 
   it("shows the board's sprint as it ended: stories, rates to date and the burnup", () => {
@@ -172,6 +182,14 @@ describe('ReleaseSummaryEditor', () => {
     expect(onBody).toHaveBeenLastCalledWith(expect.objectContaining({ key_story_ids: ['s1', 's2', 's3'] }));
     expect(screen.queryByRole('dialog', { name: 'Add a key story' })).not.toBeInTheDocument();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a key story' }));
+  });
+
+  it.each([['its search', false], ['its panel on a touch screen', true]])('opens the picker on %s', async (_, touch) => {
+    if (touch) onTouchScreen();
+    render(<Editing stories={[boardStory({ id: 's3', key: 'US-3' })]} onBody={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add a key story' }));
+    const panel = screen.getByRole('dialog', { name: 'Add a key story' });
+    expect(touch ? panel : within(panel).getByRole('searchbox')).toHaveFocus();
   });
 
   it('hands focus to the new row when a pick fills the key stories, not to the picker it turned off', async () => {

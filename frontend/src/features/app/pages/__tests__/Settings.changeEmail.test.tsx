@@ -73,6 +73,14 @@ describe('Settings — changing the login email', () => {
     expect(screen.getByLabelText('Email Address')).toHaveValue('ann@gmail.com');
   });
 
+  it('goes back to Settings by its arrow, with focus on the button that opened it', async () => {
+    const { user, dialog } = await openChangeEmail();
+    await user.click(within(dialog).getByRole('button', { name: 'Back to Settings' }));
+    expect(dialog).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change' })).toHaveFocus();
+  });
+
   it('refuses an address another account holds before Supabase is asked', async () => {
     vi.mocked(api.checkEmail).mockResolvedValue({ available: false });
 

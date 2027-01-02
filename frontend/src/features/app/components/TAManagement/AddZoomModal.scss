@@ -29,7 +29,7 @@ $ta-placeholder: #9a9a9a;
   padding: 10px 12px;
   border: 1px solid var(--gt-border);
   border-radius: $border-radius-sm;
-  font-size: 0.8125rem;
+  font-size: max(0.8125rem, var(--gt-field-text-min));
   font-family: $primary-font;
   color: var(--gt-text-primary);
   background: var(--gt-surface);

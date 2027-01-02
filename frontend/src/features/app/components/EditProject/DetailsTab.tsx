@@ -3,6 +3,7 @@ import { Camera, FolderKanban } from 'lucide-react';
 import { FieldShell } from '@/components/FieldShell/FieldShell';
 import { Fold } from '@/components/Fold/Fold';
 import { SwapLabel } from '@/components/SwapLabel/SwapLabel';
+import RolePicker from '../RolePicker/RolePicker';
 
 /** A field's error, said as it appears: Save may bring you here from another tab. */
 const said = (error: string | null, time = 0) => error && <span key={time} role="alert">{error}</span>;
@@ -19,6 +20,8 @@ interface DetailsTabProps {
   teamSize: string;
   onTeamSizeChange: (value: string) => void;
   teamSizeError: string | null;
+  lookingFor: string[];
+  onLookingForChange: (roles: string[]) => void;
   logoPreview: string | null;
   logoUrl: string | null;
   onLogoFileChange: (file: File | null) => void;
@@ -34,6 +37,8 @@ const DetailsTab: React.FC<DetailsTabProps> = ({
   teamSize,
   onTeamSizeChange,
   teamSizeError,
+  lookingFor,
+  onLookingForChange,
   logoPreview,
   logoUrl,
   onLogoFileChange,
@@ -170,6 +175,14 @@ const DetailsTab: React.FC<DetailsTabProps> = ({
             />
           )}
         </FieldShell>
+      </section>
+
+      <section className="edit-project__section">
+        <h3 className="edit-project__section-title">Looking for</h3>
+        <p className="edit-project__section-hint">
+          The teammates this project needs, shown on its page under Roles needed.
+        </p>
+        <RolePicker roles={lookingFor} onChange={onLookingForChange} />
       </section>
     </>
   );

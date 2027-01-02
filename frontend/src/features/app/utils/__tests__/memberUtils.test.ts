@@ -1,4 +1,4 @@
-import { canUnseatProductOwner, emailToDisplayName, getInitials, getMemberCopyEmail, projectRoleLabel } from '../memberUtils';
+import { canUnseatProductOwner, emailToDisplayName, getInitials, getMemberCopyEmail, personName, projectRoleLabel } from '../memberUtils';
 
 describe('emailToDisplayName', () => {
   it('falls back to "Unknown" when email is missing', () => {
@@ -12,6 +12,19 @@ describe('emailToDisplayName', () => {
 
   it('handles a single-token local part', () => {
     expect(emailToDisplayName('turing@kingscollege.ac.uk')).toBe('Turing');
+  });
+});
+
+describe('personName', () => {
+  it('is the first and last name, with an email or without one', () => {
+    expect(personName({ first_name: 'Olive', last_name: 'Older', email: 'oo@ucsc.edu' })).toBe('Olive Older');
+    expect(personName({ first_name: 'Olive', last_name: 'Older', email: null })).toBe('Olive Older');
+    expect(personName({ first_name: ' Olive ', last_name: ' ' })).toBe('Olive');
+  });
+
+  it('comes from the email for someone who gave none', () => {
+    expect(personName({ first_name: '', last_name: null, email: 'ada.lovelace@ucsc.edu' })).toBe('Ada Lovelace');
+    expect(personName({})).toBe('Unknown');
   });
 });
 

@@ -1,6 +1,6 @@
 import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiStaffingAssignmentRow, ApiStaffingProjectRank, ApiStaffingStudent } from '@/lib/api';
 import { stubMotion } from '@/test/motion';
@@ -271,7 +271,7 @@ describe('Assign: what is left behind', () => {
 describe('Assign: seats', () => {
   it('folds a seat in and out at the end, and turns round when pressed quickly', async () => {
     const user = userEvent.setup();
-    vi.mocked(api.updateProject).mockResolvedValue({ message: '', project: { id: 'arm', class_id: 'class-1', name: 'Robot Arm', created_by: 'i', created_at: '' } });
+    vi.mocked(api.updateProject).mockResolvedValue({ id: 'arm', class_id: 'class-1', name: 'Robot Arm', created_by: 'i', created_at: '' });
     await open();
     const folds = () => Array.from(document.querySelectorAll('.assignment-panel__seats > *'));
     const last = folds()[3];
@@ -302,7 +302,7 @@ describe('Assign: a row', () => {
     await user.click(add('Ben'));
     await motion.finish();
     const button = add('Cy');
-    vi.mocked(api.updateProject).mockResolvedValue({ message: '', project: { id: 'arm', class_id: 'class-1', name: 'Robot Arm', created_by: 'i', created_at: '' } });
+    vi.mocked(api.updateProject).mockResolvedValue({ id: 'arm', class_id: 'class-1', name: 'Robot Arm', created_by: 'i', created_at: '' });
     await user.click(screen.getByRole('button', { name: 'Remove a seat' }));
     expect(button).toBeInTheDocument();
     expect(button).toHaveClass('student-item__quick-add--leaving');

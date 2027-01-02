@@ -59,8 +59,8 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Voice:** plain, task-first, friendly-but-not-cute. Verb-led labels: "Join a Class",
   "Create Project", "Browse Projects", "Mark attendance", "See All".
 - **Casing:** Title Case for page titles, nav items and buttons ("Upcoming Deadlines",
-  "Edit Submission"); sentence case for helper text and descriptions. Sidebar section titles
-  are ALL-CAPS 10–11px ("MAIN", "ACTIVITY", "SETTINGS").
+  "Edit Submission"); sentence case for helper text and descriptions. A sidebar group's
+  title is Title Case too, in semibold ("Team", "Coursework").
 - **Person:** second person ("your team", "Welcome Back, Josh"). The app addresses the student;
   it never says "I".
 - **Numbers & dates:** "Jan 18, 2026" date format; counts as "4 members", "8" unread. IDs,
@@ -78,7 +78,7 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Color:** use `--gt-primary` and `--gt-primary-hover` for main actions, and `--gt-success`
   for solid success fills. Use `--gt-text-link` for links and `--gt-info-text` for other blue text.
   Set the page on `--gt-canvas` and its cards on `--gt-surface`. Reserve gold
-  for achievements, stars and "team set", and for the slug, whose own colour it is.
+  for achievements, stars, "team set" and a toast's lit bulb, and for the slug, whose own colour it is.
 - **Type:** Poppins everywhere (400/500/600/700); UI labels default to Medium 500. Scale:
   caption 12 · body 14 · body-lg 16 · h3 20 · h2 24 · h1 32 · display 40; line-heights
   1.2/1.4/1.5/1.7. Fira Code (400/500) for IDs/codes/join codes (`--gt-font-mono`, system mono fallback).
@@ -92,15 +92,20 @@ solid fills with `--gt-on-fill`. Pair `--gt-surface-inverse` with `--gt-text-inv
 - **Press:** slight translateY(0.5px) on a button and on a card that is one; no shrink effects.
 - **Motion:** has a section of its own, below.
 - **Focus:** always-visible 2px accent-blue ring (`--gt-focus-ring`), tight variant for fields.
-- **Layout:** fixed sidebar 256px (64px collapsed; off-canvas drawer < 768px), canvas
-  content column, floating messages tab bottom-right (48px clearance). Tables collapse into
-  2-col grid cards on mobile.
+- **Fields on phones:** their text is 16px below 768px, whatever its size on a desktop, so that iOS does not zoom in
+  on focus. A field of your own writes `max(<size>, var(--gt-field-text-min))`.
+- **Selected text:** accent blue, `--gt-on-selection` on `--gt-selection`: dark text on a light blue in
+  light, white on a deep blue in dark. One pair on every ground, set globally; a component never sets its own.
+- **Layout:** fixed sidebar 256px (64px collapsed; off-canvas drawer < 768px), its pages in
+  groups that open and close: collapsed, an open group's icons share one translucent panel and a
+  closed group is one icon. Then the canvas content column, floating messages tab bottom-right
+  (48px clearance). Tables collapse into 2-col grid cards on mobile.
 - **Imagery:** essentially none — no photography, no full-bleed images. The mascot logo is the
   only illustration. Backgrounds are flat token colors (one legacy noise texture png exists in
   the codebase but is unused in the current UI).
-- **Transparency/blur:** only the modal scrim (blur 4px) and white-alpha hovers on green. A backdrop filter has
-  one other use, the veil in a Scene (`grayscale(1)`), which takes the colour out of everything but the control
-  the picture is about.
+- **Transparency/blur:** only the modal scrim (blur 4px) and low-alpha white on the green sidebar: its hovers, its
+  hairline and the panel under an open group (`--gt-sidebar-group`). A backdrop filter has one other use, the veil in
+  a Scene (`grayscale(1)`), which takes the colour out of everything but the control the picture is about.
 - **Corner radii:** 7 / 10 / 20 — note the deliberately odd 7px; never snap it to 8.
 
 ## MOTION
@@ -132,8 +137,24 @@ spinner, the skeleton) and the sign-up pages.
 
 A scrim only fades, `--gt-dur-fast` each way, and its sheet settles inside it. A dialog that replaces a dialog
 keeps the scrim: the old sheet leaves as the new one settles. A dialog or popover that changes height glides to it,
-`--gt-dur-base` on `--gt-ease-glide`, and its panel still swaps at once. Tabs and segmented controls switching a
-panel do not move it, even where the tab has an address of its own, nor do a card's own contents.
+`--gt-dur-base` on `--gt-ease-glide`, and its panel still swaps at once. So does the palette, as typing, a type
+filter or a page gives it more or fewer results: its foot moves, and the results are there at once.
+Tabs and segmented controls switching a panel do not move it, even where the tab has an address of its own.
+
+**A card within a card.** Two ways on from a card that is open, and each has a way back.
+- **Turn,** for a card that moves on to a view of its own (Office hours to "Add office hours", the inbox to a
+  conversation, a form to "We sent a confirmation link"): the card and its scrim stay, its height glides, and the new view's title
+  and body settle from the right, `--gt-travel` in `--gt-dur-base` on `--gt-ease-settle`. Back settles them from the
+  left. The old view goes at once; the actions at the foot, the × and a title that says the same stay where they are.
+  Focus goes into the new view, and on the way back to the button that opened it.
+- **A dialog over a dialog,** for a question or a short form that returns to the same place: it settles from below on a
+  scrim of its own, as any dialog, and the one under it stays still.
+- **A back arrow** stands left of the title of a view or a form reached from another card, and its name says where it
+  goes: "Back to Settings". A question has Cancel instead, and a step that cannot be undone has neither. The arrow and
+  the × are two things: the × closes the card.
+- **Dialogs that lead to one another** and replace each other on one scrim keep to their sides: on the scrum board a
+  task comes from the right of its story and goes back there, and the story leaves to the left and comes back from it. A
+  task opened from another task's link comes from the right too, and the first one leaves to the left.
 
 **A page arriving.** The page's column arrives; the sidebar, the header, open toasts and the chat window stay still.
 - **Across** (the sidebar, search, the bell, the profile menu, a class switch): a fade, `--gt-dur-fast`, linear.
@@ -143,7 +164,7 @@ panel do not move it, even where the tab has an address of its own, nor do a car
 - The old page goes at once, and the new one can be used from its first frame. Focus and scroll are not motion's.
 - Once per arrival: not on a redirect, a change of `?…` or `#…`, a refetch, or a skeleton giving way to content.
 
-**Six more moves**
+**Seven more moves**
 - **Stagger,** a list arriving: each item fades in and travels `--gt-travel-sm`, `--gt-dur-base` on
   `--gt-ease-settle`, in reading order. The first gap is `--gt-stagger-base` and each later gap is half the one
   before, so thirty items take no longer than three. Every list does it once, when its data is there and it is
@@ -156,8 +177,11 @@ panel do not move it, even where the tab has an address of its own, nor do a car
 - **Reorder,** one item a person moves between two places on screen: its neighbours glide, `--gt-dur-steady` on
   `--gt-ease-glide`, and it settles last, `--gt-dur-slow` on `--gt-ease-settle` after `--gt-stagger-base`, ringed
   in the accent until it rests. So do a move made from a menu and an edit that re-sorts, when both places are on
-  screen and no dialog covers them; under a dialog the item takes its place at once. A sort or a filter swaps the
-  list at once.
+  screen and no dialog covers them; under a dialog the item takes its place at once.
+- **Sort,** a list put in another order by its header: each row with both places on screen glides from one to the other,
+  as a neighbour does and all together, a row that comes into view fades in, `--gt-dur-fast`, and one that leaves it is
+  gone at once. No row crosses the window to a place out of it, and none is ringed. A filter, a search and another page
+  swap the list at once: they change which rows there are, and not their order.
 - **Real time:** nothing the clock changes jumps. A label it flips crossfades in `--gt-dur-fast`, a place in a
   list glides as a neighbour does, and a count changes its text with no motion. The clock never takes focus,
   scrolls the page or raises a toast. A message, a notification or a row that arrives by itself fades in and
@@ -191,8 +215,8 @@ panel do not move it, even where the tab has an address of its own, nor do a car
 - **One layer at a time.** A menu inside a dialog takes its own move, and the dialog stays still.
 - **The same by mouse and by keyboard.** An open or close delay is hover intent, not motion: the move starts
   when it ends.
-- **Only `opacity` and position (`translate`) move,** plus a fold's rows, the sidebar's width, a dialog's or
-  popover's height, a progress bar's width and a chart line's stroke. Never further than
+- **Only `opacity` and position (`translate`) move,** plus a fold's rows, the sidebar's width, the height of a
+  dialog, a popover or the palette, a progress bar's width and a chart line's stroke. Never further than
   `--gt-travel`, never from off screen, and no spring, overshoot or scale.
 
 **The page's scrollbar,** on every page from 768px with a mouse or trackpad: GrepThink draws its own at the right edge,
@@ -225,11 +249,13 @@ every distance and every size-change duration by it.
 **Today and still to come.**
 - **Today:** the kit's cards settle and leave at the values above: Popover (with Menu, Dropdown and InfoPopover),
   PersonHoverCard, the DatePickerField calendar, Modal, ConfirmDialog, Drawer and Toast. A dialog that replaces a
-  dialog keeps the scrim, and Modal and Popover glide to a new height when their `glideKey` changes. Tooltip and
+  dialog keeps the scrim, and Modal and Popover glide to a new height when their `glideKey` changes. Modal turns with
+  `useModalTurn` and draws the back arrow with `onBack`. Table glides its rows on a sort. Tooltip and
   IconButton's label fade. Fold and FoldList fold, and so do Alert and InlineConfirm with `open`, and a field's
   error line, which crossfades with its help line. SwapLabel crossfades a label, and DrawnCheck draws the check of a
   success Toast. A Scene settles from the side the reader turned to, then its veil fades in and its Spotlight's ring
-  settles (under reduced motion those two are simply there). UnreadBadge fades from and to none and swaps its number. ProgressBar draws. `useStagger` plays a
+  settles (under reduced motion those two are simply there). UnreadBadge fades from and to none and swaps its number. ProgressBar draws. A Toast's
+  bulb glows out over the time it has left, under reduced motion too. `useStagger` plays a
   list's arrival, and `useReorder` a reorder; the ToastStack glides with it. All of them keep their fades under
   reduced motion and lose their travel. Controls change state on the two transitions. Skeleton shimmers and Spinner
   turns, more slowly under reduced motion.

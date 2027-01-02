@@ -6,7 +6,7 @@
  *   `window.GrepThinkDesignSystem_36e7e3`; minified, production React paths.
  * - React stays the page's: `react` is design-system/runtime/react.ts over `window.React`
  *   (react18-plugin.ts), and `react-dom` is `window.ReactDOM`.
- * - The JSX runtime is the ref adapter's, `react-router-dom` is the Link stand-in, and `Icon`
+ * - The JSX runtime is the ref adapter's, `react-router` is the Link stand-in, and `Icon`
  *   reads the generated icon list.
  * - Output goes to .design-system/raw/ (bundle.js and bundle.css), which bundle.mjs finishes.
  *
@@ -32,7 +32,7 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^react\/jsx(-dev)?-runtime$/, replacement: here('design-system/runtime/jsx-runtime.ts') },
-      { find: /^react-router-dom$/, replacement: here('design-system/runtime/router-stub.tsx') },
+      { find: /^react-router$/, replacement: here('design-system/runtime/router-stub.tsx') },
       { find: /^virtual:design-system-icons$/, replacement: here('.design-system/gen/icons.ts') },
       ...Object.entries(app.resolve?.alias ?? {}).map(([find, replacement]) => ({ find, replacement })),
     ],

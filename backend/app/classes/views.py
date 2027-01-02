@@ -4,7 +4,7 @@ Classes views — parameter handling and responses
 
 from uuid import UUID
 
-from fastapi import Depends, File, HTTPException, UploadFile
+from fastapi import Depends, File, Form, HTTPException, UploadFile
 
 from app.auth.controller import get_user_role
 from app.classes import controller
@@ -156,19 +156,40 @@ def get_class_roster_timeline(
     return controller.get_class_roster_timeline(class_id, user_id)
 
 
+async def _roster_csv_text(file: UploadFile) -> str:
+    try:
+        return (await file.read()).decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise HTTPException(status_code=400, detail="CSV must be UTF-8 encoded") from exc
+
+
 async def upload_class_roster(
     class_id: UUID,
     file: UploadFile = File(...),
+    remove_sections: list[str] = Form([]),
     user_id: str = Depends(require_user),
 ):
-    """Replace the class roster from a UCSC CSV export (the class instructor; checked in the
-    controller)."""
-    raw = await file.read()
-    try:
-        csv_text = raw.decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise HTTPException(status_code=400, detail="CSV must be UTF-8 encoded") from exc
-    return controller.upload_class_roster(class_id, csv_text, user_id)
+    """Upload a UCSC CSV export to the class roster, replacing the sections it lists and those in
+    ``remove_sections`` (the class instructor; checked in the controller)."""
+    csv_text = await _roster_csv_text(file)
+    return controller.upload_class_roster(
+        class_id, csv_text, user_id, remove_sections=remove_sections
+    )
+
+
+async def preview_class_roster_upload(
+    class_id: UUID,
+    file: UploadFile = File(...),
+    remove_sections: list[str] = Form([]),
+    user_id: str = Depends(require_user),
+):
+    """What the same upload would do, changing nothing (the class instructor; checked in the
+    controller). A route of its own, not a field of the upload: a server that doesn't know it
+    answers 404, where one that ignored the field would replace the roster."""
+    csv_text = await _roster_csv_text(file)
+    return controller.upload_class_roster(
+        class_id, csv_text, user_id, dry_run=True, remove_sections=remove_sections
+    )
 
 
 def add_manual_roster_student(

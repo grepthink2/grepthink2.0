@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { assignmentOpensAt, formatDeadline, formatInstant } from '@/lib/dateUtils';
 import { datesLine } from '../dates';
 import { Head, type HeadProps } from '../Head';

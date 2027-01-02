@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import type { ApiDocumentStory, ApiSprintReportBody, ApiTestReportBody } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
 import { PreviewProvider } from '@/lib/previewContext';

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Alert } from '@components/Alert/Alert';
 import { Card } from '@components/Card/Card';
 import type { ApiFormStart } from '@/lib/api';
+import { NOUN } from '../../model/labels';
 import type { Block, FormUse } from '../../model/types';
 import { plural } from '../../model/words';
 import { OutlinePaste } from './OutlinePaste';
@@ -43,6 +44,17 @@ function Entry({ title, onPick, children }: { title: string; onPick: () => void;
   );
 }
 
+const HEADING: Record<FormUse, string> = {
+  final_review: 'Start the final review form',
+  assignment: 'Start a custom form',
+  project_description: 'Start the description template',
+};
+const ABOUT: Record<FormUse, string> = {
+  final_review: 'Nobody else sees it until you publish. The five scores stay as they are: this is the worksheet under them.',
+  assignment: 'Students see it when the assignment opens.',
+  project_description: 'It is what Create Project asks in this class. Until you publish yours, it asks GrepThink’s prompts.',
+};
+
 /** Where a form starts: a copy of a template, of one of the instructor's own forms, an outline, or nothing. */
 export function Start({ use, starts, onPick, busy = false, error }: StartProps) {
   const [pasting, setPasting] = useState(false);
@@ -82,16 +94,11 @@ export function Start({ use, starts, onPick, busy = false, error }: StartProps) 
   return (
     <div className="fb-start" aria-busy={busy || undefined}>
       <header>
-        <h2>{review ? 'Start the final review form' : 'Start a custom form'}</h2>
-        <p>
-          You get a copy to change as you like.{' '}
-          {review
-            ? 'Nobody else sees it until you publish. The five scores stay as they are: this is the worksheet under them.'
-            : 'Students see it when the assignment opens.'}
-        </p>
+        <h2>{HEADING[use]}</h2>
+        <p>You get a copy to change as you like. {ABOUT[use]}</p>
       </header>
-      <Alert open={Boolean(error)} tone="error" title="The form could not be started">{error}</Alert>
-      <span className="gt-visually-hidden" role="status">{busy ? 'Starting the form…' : ''}</span>
+      <Alert open={Boolean(error)} tone="error" title={`The ${NOUN[use]} could not be started`}>{error}</Alert>
+      <span className="gt-visually-hidden" role="status">{busy ? `Starting the ${NOUN[use]}…` : ''}</span>
       {pasting ? (
         <OutlinePaste
           use={use}
@@ -102,7 +109,7 @@ export function Start({ use, starts, onPick, busy = false, error }: StartProps) 
       ) : (
         <>
           {group('grepthink', 'From GrepThink')}
-          {group('own', 'Your earlier forms')}
+          {group('own', `Your earlier ${NOUN[use]}s`)}
           {group('blank', 'From nothing', (
             <Entry title="Paste an outline" onPick={() => setPasting(true)}>
               Headings become sections and lines become questions. You fix the rest.

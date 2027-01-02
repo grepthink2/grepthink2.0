@@ -13,9 +13,9 @@ import {
   type TeamMeetingsEditorState,
   type TeamMeetingsListProps,
 } from '../TeamMeetings/TeamMeetingsList';
-import { emailToDisplayName } from '@/features/app/utils/memberUtils';
+import { personName } from '@/features/app/utils/memberUtils';
 import { api } from '@/lib/api';
-import { supabase } from '@/lib/supabaseClient';
+import { uploadProjectLogo } from '@/lib/projectLogo';
 import type { ApiProject, ApiProjectMember } from '@/lib/api';
 import type { MemberOption } from './types';
 import './EditProjectModal.scss';
@@ -102,6 +102,13 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
   const [description, setDescription] = useState(project.description ?? '');
   const [teamSize, setTeamSize] = useState(String(project.team_size ?? ''));
 
+  // Its baseline is state, not `project`: a save that got this far and then failed on a later step
+  // leaves `project` as it was before.
+  const [savedLookingFor, setSavedLookingFor] = useState(() => project.looking_for_roles ?? []);
+  const [lookingFor, setLookingFor] = useState(savedLookingFor);
+  const lookingForChanged =
+    lookingFor.length !== savedLookingFor.length || lookingFor.some((role, i) => role !== savedLookingFor[i]);
+
   // ── Logo fields ───────────────────────────────────
   const [logoUrl, setLogoUrl] = useState<string | null>(project.image_url ?? null);
   const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
@@ -121,6 +128,8 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
   const [teamSizeError, setTeamSizeError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  /** A save was sent, so something may be saved that the page has not read yet. */
+  const savedUnseen = useRef(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   /** Why the last delete was refused, shown in the delete confirm. */
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -145,6 +154,8 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
       setName(project.name ?? '');
       setDescription(project.description ?? '');
       setTeamSize(String(project.team_size ?? ''));
+      setSavedLookingFor(project.looking_for_roles ?? []);
+      setLookingFor(project.looking_for_roles ?? []);
       setLogoUrl(project.image_url ?? null);
       setPendingLogoFile(null);
       setLogoPreview(null); // the cleanup effect below revokes the dropped preview URL
@@ -200,6 +211,14 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
     setLogoRemoved(true);
   };
 
+  // Leaving after a save, whole or in part, has the page read the project again: it would otherwise
+  // go on showing, and seed this dialog with, what was there before.
+  const close = () => {
+    if (savedUnseen.current) onProjectChange?.();
+    savedUnseen.current = false;
+    onClose();
+  };
+
   const handleSave = async () => {
     setNameError(null);
     setTeamSizeError(null);
@@ -222,19 +241,13 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
     }
 
     setSaving(true);
+    savedUnseen.current = true; // several requests: one that fails may follow one that saved
     try {
       const projectId = project.id;
       let resolvedLogoUrl: string | null = logoUrl;
 
       if (canEditProjectDetails && pendingLogoFile) {
-        const ext = pendingLogoFile.name.split('.').pop() ?? 'jpg';
-        const path = `${projectId}/logo.${ext}`;
-        const { error: uploadError } = await supabase.storage
-          .from('project')
-          .upload(path, pendingLogoFile, { upsert: true, contentType: pendingLogoFile.type });
-        if (uploadError) throw uploadError;
-        const { data: urlData } = supabase.storage.from('project').getPublicUrl(path);
-        resolvedLogoUrl = urlData.publicUrl;
+        resolvedLogoUrl = await uploadProjectLogo(projectId, pendingLogoFile);
       } else if (canEditProjectDetails && logoRemoved) {
         resolvedLogoUrl = null;
       }
@@ -250,13 +263,16 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
           pendingLogoFile !== null ||
           resolvedLogoUrl !== (project.image_url ?? null);
 
-        if (nameChanged || descriptionChanged || teamSizeChanged || logoChanged) {
+        const detailsChanged = nameChanged || descriptionChanged || teamSizeChanged || logoChanged;
+        if (detailsChanged || lookingForChanged) {
+          // One request, so a refused role leaves nothing half saved. New roles alone go alone: they
+          // must not write back a name or description somebody else has changed since.
           await api.updateProject(projectId, {
-            name: trimmedName,
-            description,
-            team_size: teamSizeNum,
+            ...(detailsChanged ? { name: trimmedName, description, team_size: teamSizeNum } : {}),
             ...(logoChanged ? { image_url: resolvedLogoUrl ?? '' } : {}),
+            ...(lookingForChanged ? { looking_for_roles: lookingFor } : {}),
           });
+          setSavedLookingFor(lookingFor);
           if (logoPreview) URL.revokeObjectURL(logoPreview);
           setLogoPreview(null);
           setLogoUrl(resolvedLogoUrl); // the picture on show stays while the dialog leaves
@@ -294,8 +310,7 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
         ]);
       }
 
-      onProjectChange?.();
-      onClose();
+      close();
     } catch (err) {
       setApiError(err instanceof Error ? err.message : 'Failed to save changes');
     } finally {
@@ -331,6 +346,7 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
     teamSize !== String(project.team_size ?? '') ||
     pendingLogoFile !== null ||
     logoRemoved ||
+    lookingForChanged ||
     productOwnerId !== initialRoles.productOwnerId ||
     scrumMasterId !== initialRoles.scrumMasterId ||
     adminIds.size !== initialRoles.adminIds.size ||
@@ -343,7 +359,7 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
 
   const memberOptions: MemberOption[] = projectMembers.map((m) => ({
     userId: m.user_id,
-    displayName: emailToDisplayName(m.email),
+    displayName: personName(m),
     email: m.email ?? '',
     projectRole: m.project_role,
   }));
@@ -376,7 +392,7 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
     <>
       <Modal
         open={isOpen}
-        onClose={onClose}
+        onClose={close}
         size="lg"
         className="edit-project"
         title={canEditProjectDetails ? 'Edit Project' : 'Manage Project Admins'}
@@ -430,12 +446,12 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
                 )}
                 {activeTab === 'meetings' && !hasStagedEdits ? (
                   // Each meeting saves on its own, so with nothing staged elsewhere Done just closes.
-                  <Button onClick={onClose} disabled={saving || meetingHolds} aria-describedby={meetingHint}>
+                  <Button onClick={close} disabled={saving || meetingHolds} aria-describedby={meetingHint}>
                     Done
                   </Button>
                 ) : (
                   <>
-                    <Button variant="outline" onClick={onClose} disabled={saving}>
+                    <Button variant="outline" onClick={close} disabled={saving}>
                       Cancel
                     </Button>
                     <Button
@@ -467,6 +483,8 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
                 teamSize={teamSize}
                 onTeamSizeChange={setTeamSize}
                 teamSizeError={teamSizeError}
+                lookingFor={lookingFor}
+                onLookingForChange={setLookingFor}
                 logoPreview={logoPreview}
                 logoUrl={logoUrl}
                 onLogoFileChange={handleLogoFileChange}

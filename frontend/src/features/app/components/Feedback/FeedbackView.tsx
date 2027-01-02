@@ -3,6 +3,7 @@ import { api } from '@/lib/api';
 import type { ApiFeedbackSubmission } from '@/lib/api';
 import NonSubmittersList from '@features/app/components/NonSubmittersList/NonSubmittersList';
 import { useStagger } from '@/components/hooks/useStagger';
+import { Badge } from '@/components/Badge/Badge';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import './FeedbackView.scss';
 
@@ -13,6 +14,20 @@ const QUESTIONS: { key: keyof ApiFeedbackSubmission; label: string }[] = [
   { key: 'q4_bugs',            label: 'Bugs or issues?' },
   { key: 'q5_suggestions',     label: 'Other suggestions?' },
 ];
+
+/** Beside the name of someone who is not in the count: a TA, or a student no longer taking the class. */
+function RespondentMark({ respondent }: Pick<ApiFeedbackSubmission, 'respondent'>) {
+  switch (respondent) {
+    case 'ta':
+      return <>{' '}<Badge category="ta" size="sm" /></>;
+    case 'dropped':
+      return <>{' '}<Badge status="roster.dropped" size="sm" /></>;
+    case 'left':
+      return <>{' '}<Badge size="sm">Left the class</Badge></>;
+    default:
+      return null;
+  }
+}
 
 interface FeedbackViewProps {
   assignmentId: string;
@@ -112,7 +127,10 @@ const FeedbackView: React.FC<FeedbackViewProps> = ({ assignmentId }) => {
               <tbody ref={bodyRef}>
                 {submissions.map((sub) => (
                   <tr key={sub.id} className="feedback-view__row">
-                    <td className="feedback-view__name">{sub.student_name || '—'}</td>
+                    <td className="feedback-view__name">
+                      {sub.student_name || '—'}
+                      <RespondentMark respondent={sub.respondent} />
+                    </td>
                     {QUESTIONS.map((q) => (
                       <td key={q.key} className="feedback-view__answer">
                         {(sub[q.key] as string) || '—'}

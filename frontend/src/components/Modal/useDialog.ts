@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { usePresence } from '@/components/hooks/usePresence';
+import { touchScreen } from '@/lib/touchScreen';
 import { isTopDialog, popDialog, pushDialog } from './dialogStack';
 import { closeScrim, openScrim } from './scrimSwap';
 import { lockBodyScroll } from './scrollLock';
@@ -14,7 +15,7 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
-/** The fields a dialog opens on when nothing is marked to take focus first. */
+/** The fields a dialog opens on when nothing is marked to take focus first, except on a touch screen. */
 const FIELDS = 'input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled)';
 
 export interface UseDialogOptions {
@@ -23,7 +24,7 @@ export interface UseDialogOptions {
   onClose?: () => void;
   /** Holds the dialog open, as while it saves: Esc and the scrim do nothing. @default false */
   closeDisabled?: boolean;
-  /** Takes focus on open, ahead of `[data-autofocus]`, the first field and the sheet. */
+  /** Takes focus on open, ahead of `[data-autofocus]`, the first field (not on a touch screen) and the sheet. */
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** The sheet: the element with the dialog role, which Tab stays inside. Its parent element is the scrim. */
   sheetRef: RefObject<HTMLElement | null>;
@@ -45,7 +46,7 @@ export interface UseDialogResult {
  * `checkVisibility` answers the last part where it exists; elsewhere (Safari before 17.4, jsdom) the
  * computed styles do: not `visibility: hidden`, and no `display: none` on it or on a box around it.
  */
-function canTakeFocus(el: HTMLElement): boolean {
+export function canTakeFocus(el: HTMLElement): boolean {
   if (el.closest('[hidden], [inert]')) return false;
   if (typeof el.checkVisibility === 'function') return el.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true });
   if (window.getComputedStyle(el).visibility === 'hidden') return false;
@@ -78,10 +79,12 @@ function tabStops(sheet: HTMLElement): HTMLElement[] {
 
 /**
  * Focus on open: `initialFocusRef`, else `[data-autofocus]`, else the first field that takes it (a
- * file input styled away does not), else the sheet.
+ * file input styled away does not), else the sheet. A touch screen skips the first field: focus there
+ * brings up the keyboard, over the dialog, before anything in it has been read or chosen.
  */
-function focusInside(sheet: HTMLElement, initial: HTMLElement | null | undefined) {
-  const candidates = [initial, sheet.querySelector<HTMLElement>('[data-autofocus]'), ...sheet.querySelectorAll<HTMLElement>(FIELDS)];
+export function focusInside(sheet: HTMLElement, initial: HTMLElement | null | undefined) {
+  const fields = touchScreen() ? [] : sheet.querySelectorAll<HTMLElement>(FIELDS);
+  const candidates = [initial, sheet.querySelector<HTMLElement>('[data-autofocus]'), ...fields];
   for (const el of candidates) {
     if (!el || !canTakeFocus(el)) continue;
     el.focus();
@@ -123,10 +126,11 @@ function trapTab(e: KeyboardEvent, sheet: HTMLElement) {
  *
  * - Open dialogs form a stack (dialogStack), and only the topmost answers Esc and its scrim.
  * - On open, focus moves in, a moment later (after the key or press that opened it): `initialFocusRef`,
- *   else `[data-autofocus]`, else the first field, else the sheet. Tab and Shift+Tab wrap inside the
- *   sheet. On close, focus goes back to the element that had it, if that still exists and nothing has
- *   moved focus out of the dialog on purpose; past a dialog under it that closed in the same update,
- *   to where that one came from (dialogStack).
+ *   else `[data-autofocus]`, else the first field (not on a touch screen, where it would bring up the
+ *   keyboard), else the sheet. Tab and Shift+Tab wrap inside the sheet. On close, focus goes back to
+ *   the element that had it, if that still exists and nothing has moved focus out of the dialog on
+ *   purpose; past a dialog under it that closed in the same update, to where that one came from
+ *   (dialogStack).
  * - Esc is heard on `document` in the bubble phase, so every layer inside that takes it first wins:
  *   Popover and the ⌘K palette (capture phase), Tooltip and the date picker's calendar (the window,
  *   capture phase), and a form or row that stops it (team meetings). An Esc that something already

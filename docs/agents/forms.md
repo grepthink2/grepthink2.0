@@ -7,7 +7,8 @@ Read this before changing anything under `backend/app/forms/`, or anything that 
 ## What it is
 
 A class instructor builds a form out of blocks: the class's **final review form** (one per class, staff answer
-it for each team), or a **custom assignment**'s form (one per assignment, students or teams answer it). The five
+it for each team), a **custom assignment**'s form (one per assignment, students or teams answer it), or the class's
+**description template** (one per class, the prompts of Create Project; "The description template" below). The five
 review scores are not blocks: `final_review_scores` and its routes stay as they are.
 
 | File (`backend/app/forms/`) | Holds |
@@ -16,7 +17,8 @@ review scores are not blocks: `final_review_scores` and its routes stay as they 
 | `values.py` | one answer's value against its block. No database |
 | `answers.py` | the only code that touches `form_answers` and `form_submissions` |
 | `templates.py` | GrepThink's own starting points |
-| `controller.py`, `views.py`, `url.py`, `models.py` | the routes, in three marked regions: authoring, the review form in use, custom assignments |
+| `project_template.py` | what a class's Create Project asks |
+| `controller.py`, `views.py`, `url.py`, `models.py` | the routes, in marked regions: authoring, the review form in use, custom assignments, the description template in use |
 
 Web client: `lib/api/forms.ts`, and the types under `// Forms` in `lib/api/types.ts`.
 
@@ -26,6 +28,8 @@ Web client: `lib/api/forms.ts`, and the types under `// Forms` in `lib/api/types
   most 60 blocks and 200,000 bytes. It may be incomplete, because the editor saves while its author types. A
   question keeps the settings of a kind it used to have (a Long answer with a `min`), so choosing that kind
   again brings them back. A `DraftError` names a place and a field, never what was typed: it reaches logs.
+- **Each use has its own kinds** (`blocks.KINDS_OF_USE`, and the web client's `KINDS_OF_USE`: change both), and its own
+  rules in `_check_use`.
 - **Publishing asks for the rest** (`blocks.publish_errors`): `[{block_id, field, message}]`, at most one per field.
   `blocks.normalise` then keeps each kind's own fields only, trims texts and drops blank options. The texts are
   `blocks.MESSAGES`; the web client says the same ones, so change both.
@@ -202,3 +206,32 @@ rules live in `app/assignments/controller.py`; reading, submitting and the instr
   new version, people who changed, or (one per team) a teammate's submit since the page was read, asks for a reload, which keeps what `refit` says still fits and shows the rest to copy.
 - **No reminder email.** `custom` stays out of `REMINDED_TYPES` (`app/outbox/reminders.py`): the last branch there
   means "interest form", and would tell a student to rank projects.
+
+## The description template
+
+The third use, `project_description`: what Create Project's Template mode asks in a class, one form per class. Its
+instructor edits it at `/app/forms/project`.
+
+- **The server never sees an answer.** It stores and serves the prompts (`project_template.py`,
+  `GET /api/classes/{class_id}/project-template`, for the instructor and anyone enrolled). The browser writes the
+  project's description, one Markdown text, from what is typed, and `POST /api/projects` takes that text as it always
+  did. So nothing of this use is in `form_answers` or `form_submissions`, `FormOut.answers` is zero, an edit touches
+  nobody's answers, and `required` is checked in the browser only.
+- **Its blocks** are Section, Short answer, Long answer, Choice and Text; a question is asked once, with no
+  `answered_by` and no `team_note_md`. A draft with anything else is malformed.
+- **A class with none published gets GrepThink's start** from the same route, with `version` null. A draft is never
+  served. What is served is built from `project_template._FIELDS`: a new block field reaches nobody until it is there.
+- **The start's headings must not change** (`templates._PROJECT_DESCRIPTION`: `Project Overview`, `Problem Statement`,
+  `Project Goals`, `Scope of Work`, `Tech Stack`). Descriptions written before this use existed have them, and Template
+  mode finds an answer by its heading.
+- **The description's shape** (`features/forms/model/describe.ts`): `### <title>` and the introduction for a Section,
+  `#### <question>` and the answer for a question, a blank line between each. A Choice writes its labels, joined by
+  `, `. A Text and an unanswered question write nothing, and nothing answered is an empty description. `describe`
+  writes it; `readBack` reads it, and says with `fits` whether every word has a prompt to go to. When `fits` is false,
+  going to Template mode asks first: never drop typed text without that dialog.
+- **What is typed outlives the template** (`features/app/hooks/`): `useProjectTemplate` reads a class's template once
+  while the page is open, so one published meanwhile changes nothing under the student. `useProjectDescription` holds
+  what was typed: picking another class puts it in the new prompts if it fits, else keeps it whole as Markdown, and a
+  template that did not load leaves Markdown mode with a way to try again.
+- **One component draws the prompts**, `components/describe/DescriptionPrompts`, in Create Project and in the
+  builder's Preview. Create Project loads it lazily.

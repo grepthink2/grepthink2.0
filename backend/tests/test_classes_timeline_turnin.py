@@ -197,6 +197,25 @@ def test_roster_timeline_shape_order_and_cost(timeline_db):
     assert timeline_db.executes <= 4, timeline_db.trace()
 
 
+def test_a_student_in_two_sections_has_one_line(timeline_db):
+    [s1] = [r for r in timeline_db.rows("roster_entries") if r["id"] == "r1"]
+    s1["section"] = "02"
+    timeline_db.rows("roster_entries").append(
+        {**s1, "id": "r1-01", "section": "01", "status": "waitlisted", "uploaded_at": _ts(20)}
+    )
+    assert classes.get_class_roster_timeline(CLASS, INSTR) == {"students": EXPECTED_TIMELINE}
+    assert timeline_db.executes <= 4, timeline_db.trace()
+
+
+def test_a_student_dropped_in_both_sections_was_dropped_at_the_first(timeline_db):
+    [s2] = [r for r in timeline_db.rows("roster_entries") if r["id"] == "r2"]
+    s2["section"] = "01"  # dropped there on 2026-02-01
+    timeline_db.rows("roster_entries").append(
+        {**s2, "id": "r2-02", "section": "02", "uploaded_at": "2026-02-09T00:00:00+00:00"}
+    )
+    assert classes.get_class_roster_timeline(CLASS, INSTR) == {"students": EXPECTED_TIMELINE}
+
+
 def test_roster_timeline_of_an_empty_class(timeline_db):
     timeline_db.rows("classes").append({"id": OTHER_CLASS, "created_by": INSTR})
     assert classes.get_class_roster_timeline(OTHER_CLASS, INSTR) == {"students": []}

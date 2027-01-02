@@ -45,6 +45,11 @@
   flex-shrink: 0;
 }
 
+// The table has a Section column more, and the charts leave it the room.
+.roster__layout--sections .roster__sidebar {
+  flex: 0 0 266px;
+}
+
 // The strip is as wide as its two tabs, and each tab as wide as its own words.
 .roster__tabs {
   width: fit-content;

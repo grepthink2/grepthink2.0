@@ -81,7 +81,7 @@ export const scenes: Record<string, DrawnScene> = {
     spotlight: { target: SPOT, tag: 'Set this', side: 'bottom', align: 'end' },
     anchor: 'top',
     draw: () => (
-      <Modal {...dialog} title="Add office hours" width={460} footer={foot()}>
+      <Modal {...dialog} title="Add office hours" onBack={noop} width={460} footer={foot()}>
         <div className="gt-scene-stack">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(108px, 1fr))', gap: 12 }}>
             <Select label="Day" value="Monday" onChange={noop} options={only('Monday')} />
@@ -100,7 +100,7 @@ export const scenes: Record<string, DrawnScene> = {
     spotlight: { target: SPOT, tag: 'Press', align: 'end' },
     anchor: 'bottom',
     draw: () => (
-      <Modal {...dialog} title="Add office hours" width={460} footer={foot(true)}>
+      <Modal {...dialog} title="Add office hours" onBack={noop} width={460} footer={foot(true)}>
         <div className="gt-scene-stack">{place}</div>
       </Modal>
     ),

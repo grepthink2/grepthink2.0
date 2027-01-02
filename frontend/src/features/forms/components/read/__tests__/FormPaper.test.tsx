@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { FIXED_SCORES } from '../../../model/fixedScores';
 import { checkin, draft115b, q, question, TIDEPOOL } from '../../../model/__tests__/sample';
 import type { Answer, AnswerMap, AnswerValue, Block, QuestionBlock } from '../../../model/types';

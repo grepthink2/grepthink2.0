@@ -1,4 +1,3 @@
-import { Input } from '@components/Input/Input';
 import { Table, type TableColumn } from '@components/Table/Table';
 import { Textarea } from '@components/Textarea/Textarea';
 import type {
@@ -50,11 +49,16 @@ function ActionFields({ item, index, list, editable, onChange }: ActionFieldsPro
   const where = <>{' '}<span className="gt-visually-hidden">{`${index + 1}, ${list}`}</span></>;
   return (
     <div className="document-action document-action--editing">
-      <Input
+      {/* One line of text, in a box as tall as it wraps to: Enter adds no line, and a pasted break is a space. */}
+      <Textarea
+        className="document-action__field"
         label={<>Action{where}</>}
+        rows={1}
+        autoGrow
         value={item.action}
         maxLength={ACTION_MAX}
-        onChange={(e) => onChange({ ...item, action: e.target.value })}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.preventDefault(); }}
+        onChange={(e) => onChange({ ...item, action: e.target.value.replace(/\s*[\r\n]+\s*/g, ' ') })}
       />
       <Textarea
         label={<>Reason{where}</>}

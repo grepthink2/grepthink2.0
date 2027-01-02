@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { ArrowLeft, CalendarCheck, Check, ClipboardList, Video } from 'lucide-react';
 import {
   api,
@@ -66,6 +66,9 @@ const OTHER_ROLE_NOTE_BLOCK_MESSAGE: Record<FinalReviewScoreRole, string> = {
 };
 
 const SCORE_ROLES = ['home', 'review', 'instructor'] as const;
+
+/** What each score column is called where its heading is not on screen: on a phone, over the score itself. */
+const SCORE_LABELS = { product: 'Product', team: 'Team', scrum: 'Scrum', review: 'Review TA', instructor: 'Instructor' } as const;
 
 const num = (v: number | null | undefined): string => (v == null ? '' : String(v));
 
@@ -829,7 +832,7 @@ const FinalReviewDetail: React.FC = () => {
                     {(['product', 'team', 'scrum'] as const).map((f) => {
                       const col: SetAllColumn = f === 'product' ? 'home-product' : f === 'team' ? 'home-team' : 'home-scrum';
                       return (
-                        <th key={f}>
+                        <th key={f} data-label={SCORE_LABELS[f]}>
                           {canEditHome ? (
                             <span className="frd__setall-control">
                               <ScoreInput
@@ -854,7 +857,7 @@ const FinalReviewDetail: React.FC = () => {
                         </th>
                       );
                     })}
-                    <th>
+                    <th data-label={SCORE_LABELS.review}>
                       {canEditReview ? (
                         <span className="frd__setall-control">
                           <ScoreInput
@@ -877,7 +880,7 @@ const FinalReviewDetail: React.FC = () => {
                         </span>
                       ) : null}
                     </th>
-                    <th>
+                    <th data-label={SCORE_LABELS.instructor}>
                       {canEditInstructor ? (
                         <span className="frd__setall-control">
                           <ScoreInput
@@ -940,7 +943,7 @@ const FinalReviewDetail: React.FC = () => {
                         ))}
                       </td>
                       {(['product', 'team', 'scrum'] as const).map((f) => (
-                        <td key={f}>
+                        <td key={f} data-label={SCORE_LABELS[f]}>
                           {canEditHome ? (
                             <ScoreInput
                               value={h[f]}
@@ -954,7 +957,7 @@ const FinalReviewDetail: React.FC = () => {
                           )}
                         </td>
                       ))}
-                      <td>
+                      <td data-label={SCORE_LABELS.review}>
                         {canEditReview ? (
                           <ScoreInput value={r.overall} label={`Review overall for ${m.name}`} disabled={saving}
                             invalid={scoreMissing('review')}
@@ -963,7 +966,7 @@ const FinalReviewDetail: React.FC = () => {
                           <span className="frd__score-read">{num(savedRow('review', m.user_id)?.overall ?? null) || '–'}</span>
                         )}
                       </td>
-                      <td>
+                      <td data-label={SCORE_LABELS.instructor}>
                         {canEditInstructor ? (
                           <ScoreInput value={p.overall} label={`Instructor overall for ${m.name}`} disabled={saving}
                             invalid={scoreMissing('instructor')}
@@ -996,10 +999,10 @@ const FinalReviewDetail: React.FC = () => {
                 <tr className="frd__avg">
                   <td className="frd__col-student">Team average (saved)</td>
                   {(['product', 'team', 'scrum'] as const).map((f) => (
-                    <td key={f}>{teamAverage(detail.members.map((m) => savedRow('home', m.user_id)?.[f]))}</td>
+                    <td key={f} data-label={SCORE_LABELS[f]}>{teamAverage(detail.members.map((m) => savedRow('home', m.user_id)?.[f]))}</td>
                   ))}
-                  <td>{teamAverage(detail.members.map((m) => savedRow('review', m.user_id)?.overall))}</td>
-                  <td>{teamAverage(detail.members.map((m) => savedRow('instructor', m.user_id)?.overall))}</td>
+                  <td data-label={SCORE_LABELS.review}>{teamAverage(detail.members.map((m) => savedRow('review', m.user_id)?.overall))}</td>
+                  <td data-label={SCORE_LABELS.instructor}>{teamAverage(detail.members.map((m) => savedRow('instructor', m.user_id)?.overall))}</td>
                   {noteRole && <td />}
                 </tr>
               </tfoot>

@@ -17,19 +17,15 @@ $seam: 3px;
   background:
     dark-band-edge($mkt-band-alt-bg, to bottom) top / 100% $edge no-repeat,
     dark-band-edge($white, to top) bottom / 100% $edge no-repeat,
-    $mkt-closing-tint,
     $mkt-closing-bg;
-  background-clip: border-box, border-box, padding-box, padding-box;
+  background-clip: border-box, border-box, padding-box;
   background-origin: border-box;
   color: $white;
   font-family: $primary-font;
 
-  // Its dots (_sheet.scss): they are on the sheet under the page, and the band passes over them.
+  // Its dots: as strong by the title as at the foot.
   &__sheet {
-    @include sheet($dark-band-dot, $mkt-closing-dot-size);
-
-    -webkit-mask-image: $mkt-closing-dot-mask;
-    mask-image: $mkt-closing-dot-mask;
+    @include dark-band-sheet;
   }
 
   &__inner {

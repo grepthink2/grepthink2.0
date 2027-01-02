@@ -1,0 +1,10 @@
+// The prompts of a project's description, inside the section that holds them: a template's Sections are parts of that
+// one card, not cards on it.
+
+.fb-prompts { font-family: var(--gt-font-sans); color: var(--gt-text-primary); }
+.fb-prompts .fb-papers { gap: 24px; }
+.fb-prompts .gt-card { background: none; box-shadow: none; }
+.fb-prompts .gt-card__body { padding: 0; }
+.fb-prompts .fb-paper h2 { font-size: 16px; line-height: 24px; }
+// A prompt the page moves to stops below the sticky header with its label in sight.
+.fb-prompts :is(input, textarea) { scroll-margin-block: calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px) + 72px) 32px; }

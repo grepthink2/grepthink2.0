@@ -1,14 +1,19 @@
 @use '@styles/index.scss' as *;
-
-// Landing-only bespoke dark surface (matches Header.scss's $header-dark) —
-// no --gt-* equivalent.
-$footer-dark: #0c1f18;
+@use '@features/landing/landing-tokens' as *;
+@use './dark-band' as *;
 
 .landing-footer {
-  background: $footer-dark;
+  // The course band's green and dots.
+  position: relative;
+  background: $mkt-closing-bg;
   color: rgba(255, 255, 255, 0.78);
 
+  &__sheet {
+    @include dark-band-sheet;
+  }
+
   &__inner {
+    position: relative;
     max-width: 1080px;
     margin: 0 auto;
     padding: clamp(56px, 8vw, 88px) $spacing-lg $spacing-xl;
@@ -78,11 +83,12 @@ $footer-dark: #0c1f18;
     font-weight: $font-weight-semibold;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.45);
+    color: rgba(255, 255, 255, 0.5);
     margin-bottom: 4px;
   }
 
   &__bar {
+    position: relative;
     border-top: 1px solid rgba(255, 255, 255, 0.1);
     padding: $spacing-md $spacing-lg;
     text-align: center;

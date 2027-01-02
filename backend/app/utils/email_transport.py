@@ -35,7 +35,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import parseaddr
 
-import httpx
+import httpx2
 
 from app.config import settings
 
@@ -224,7 +224,7 @@ def _certificate_failure(exc: BaseException) -> ssl.SSLCertVerificationError | N
 
     A certificate nobody trusts (a wrong host, a missing CA store, a wrong clock, something
     intercepting the connection) is the same for every email, so it is for the settings to fix, not
-    something each row should back off from. httpx wraps it: ConnectError <- httpcore.ConnectError
+    something each row should back off from. httpx2 wraps it: ConnectError <- httpcore2.ConnectError
     <- ssl.SSLCertVerificationError.
     """
     seen: set[int] = set()
@@ -244,9 +244,9 @@ def _certificate_reason(failure: ssl.SSLCertVerificationError) -> str:
 # ── Maileroo HTTP API ────────────────────────────────────────────────────────────────
 
 
-def _http_client() -> httpx.Client:
+def _http_client() -> httpx2.Client:
     """A new client for one send, which the caller closes. Tests swap this for a MockTransport."""
-    return httpx.Client(timeout=httpx.Timeout(10.0, connect=5.0))
+    return httpx2.Client(timeout=httpx2.Timeout(10.0, connect=5.0))
 
 
 def _is_header_safe(value: str) -> bool:
@@ -311,12 +311,12 @@ def _send_http(message: EmailMessage) -> str | None:
                 json=_http_payload(message, sender),
                 headers={"Authorization": f"Bearer {key}"},
             )
-    except (httpx.UnsupportedProtocol, httpx.InvalidURL) as exc:
+    except (httpx2.UnsupportedProtocol, httpx2.InvalidURL) as exc:
         # No scheme, a control character: no email will ever get through until it is fixed.
         raise _misconfigured(
             f"MAILEROO_API_URL is not a usable URL ({type(exc).__name__})"
         ) from exc
-    except httpx.RequestError as exc:  # timeouts, refused connections, dropped links, bad bodies
+    except httpx2.RequestError as exc:  # timeouts, refused connections, dropped links, bad bodies
         failure = _certificate_failure(exc)
         if failure is not None:
             raise _misconfigured(
@@ -335,7 +335,7 @@ def _send_http(message: EmailMessage) -> str | None:
     return reference_id
 
 
-def _http_error(response: httpx.Response) -> EmailDeliveryError:
+def _http_error(response: httpx2.Response) -> EmailDeliveryError:
     """Classify a non-2xx answer."""
     status = response.status_code
     detail = _detail(response)
@@ -354,7 +354,7 @@ def _http_error(response: httpx.Response) -> EmailDeliveryError:
     return TransientEmailError(f"Maileroo could not take the email ({summary})", code=status)
 
 
-def _accepted_reference_id(message: EmailMessage, response: httpx.Response) -> str | None:
+def _accepted_reference_id(message: EmailMessage, response: httpx2.Response) -> str | None:
     """Read a 2xx answer: the provider's reference id, else the one we sent.
 
     A 2xx that does not confirm the email (``success`` is not true, or the body is not JSON) is
@@ -374,7 +374,7 @@ def _accepted_reference_id(message: EmailMessage, response: httpx.Response) -> s
     return message.reference_id
 
 
-def _detail(response: httpx.Response) -> str:
+def _detail(response: httpx2.Response) -> str:
     """What the provider said: its JSON ``message``, else the start of the body."""
     try:
         body = response.json()

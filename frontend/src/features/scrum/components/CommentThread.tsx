@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatDistanceToNowStrict } from 'date-fns';
 import { Loader2 } from 'lucide-react';
 import { FoldList } from '@components/Fold/Fold';
 import { useStagger } from '@components/hooks/useStagger';
@@ -7,7 +6,9 @@ import MarkdownText from '@components/Markdown/MarkdownText';
 import { Avatar } from '@/components/Avatar/Avatar';
 import { api } from '@/lib/api';
 import type { ApiScrumComment } from '@/lib/api';
+import { useNow } from '@/lib/useNow';
 import { avatarName, type MemberMap } from '../scrumTypes';
+import { relativeTime } from '../utils/relativeTime';
 
 /** Mirrors the backend's body_md CHECK — the server is authoritative. */
 const MAX_COMMENT = 4000;
@@ -39,6 +40,7 @@ export default function CommentThread({ parent, members, onError, onPosted }: Pr
   const [comments, setComments] = useState<ApiScrumComment[] | null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const now = useNow();
   // The thread arrives once, when it is first read; a comment posted later folds in by itself.
   const listRef = useRef<HTMLDivElement>(null);
   useStagger(listRef, comments !== null, { items: '.gt-comments__item' });
@@ -87,7 +89,7 @@ export default function CommentThread({ parent, members, onError, onPosted }: Pr
                   <div className="gt-comments__meta">
                     <span className="gt-comments__author">{c.author_name}</span>
                     <span className="gt-comments__time">
-                      {formatDistanceToNowStrict(new Date(c.created_at))} ago
+                      {relativeTime(c.created_at, now)}
                     </span>
                   </div>
                   <MarkdownText>{c.body_md}</MarkdownText>

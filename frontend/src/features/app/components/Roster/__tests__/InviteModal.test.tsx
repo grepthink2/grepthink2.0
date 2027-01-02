@@ -369,7 +369,7 @@ describe('InviteModal — links in the message', () => {
     const { body, bodyHtml } = onSend.mock.calls[0][0];
     expect(bodyHtml).toBe(`${before} <a href="https://canvas.ucsc.edu/115c">Syllabus</a>`);
     // Apart from the access code the message ends with.
-    expect(body).toBe(`${defaultBody()} Syllabus`);
+    expect(body).toBe(`${defaultBody()} Syllabus (https://canvas.ucsc.edu/115c)`);
   });
 
   it('still puts it at the end after the panel was closed once', async () => {
@@ -384,7 +384,7 @@ describe('InviteModal — links in the message', () => {
     await fillLink(user, 'Syllabus', 'https://canvas.ucsc.edu/115c');
     await user.click(sendButton());
 
-    expect(onSend.mock.calls[0][0].body).toBe(`${defaultBody()} Syllabus`);
+    expect(onSend.mock.calls[0][0].body).toBe(`${defaultBody()} Syllabus (https://canvas.ucsc.edu/115c)`);
   });
 
   it('adds a link on Enter in either box, and none without a text', async () => {
@@ -401,9 +401,71 @@ describe('InviteModal — links in the message', () => {
     await user.type(textBox(), 'Zoom');
     await user.type(urlBox(), 'ucsc.zoom.us{Enter}');
     await user.click(sendButton());
-    expect(onSend.mock.calls[0][0].body).toBe(`${defaultBody()} Syllabus Zoom`);
+    expect(onSend.mock.calls[0][0].body).toBe(
+      `${defaultBody()} Syllabus (https://canvas.ucsc.edu) Zoom (https://ucsc.zoom.us)`,
+    );
     expect(onSend.mock.calls[0][0].bodyHtml).toMatch(
       /<a href="https:\/\/canvas\.ucsc\.edu">Syllabus<\/a> <a href="https:\/\/ucsc\.zoom\.us">Zoom<\/a>$/,
+    );
+  });
+
+  it.each([
+    ['docs.example.edu/syllabus', 'https://docs.example.edu/syllabus', 'https://docs.example.edu/syllabus'],
+    ['ta@ucsc.edu', 'mailto:ta@ucsc.edu', 'ta@ucsc.edu'],
+  ])('completes an address typed as %s', async (typed, href, shown) => {
+    const user = userEvent.setup();
+    const { onSend } = renderModal();
+    await openLinkPanel(user);
+    await fillLink(user, 'Syllabus', typed);
+    await user.click(sendButton());
+    const { body, bodyHtml } = onSend.mock.calls[0][0];
+    expect(bodyHtml).toMatch(new RegExp(` <a href="${href}">Syllabus</a>$`));
+    expect(body).toBe(`${defaultBody()} Syllabus (${shown})`);
+  });
+
+  it('refuses an address that is no link, says so at its box, and takes it once it is one', async () => {
+    const user = userEvent.setup();
+    const { onSend } = renderModal();
+    const before = editor().innerHTML;
+    await openLinkPanel(user);
+    await fillLink(user, 'Syllabus', 'the syllabus');
+
+    expect(editor().innerHTML).toBe(before);
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a full link, like https://docs.example.edu/syllabus');
+    expect(urlBox()).toHaveFocus();
+    expect(urlBox()).toBeInvalid();
+    expect(urlBox()).toHaveAccessibleDescription(/^Enter a full link/);
+
+    await user.clear(urlBox());
+    expect(screen.queryByText(/^Enter a full link/)).not.toBeInTheDocument();
+    expect(urlBox()).toBeValid();
+    await user.type(urlBox(), 'docs.example.edu{Enter}');
+    await user.click(sendButton());
+    expect(onSend.mock.calls[0][0].bodyHtml).toBe(`${before} <a href="https://docs.example.edu">Syllabus</a>`);
+  });
+
+  it('opens without the last address error', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    await openLinkPanel(user);
+    await fillLink(user, 'Syllabus', 'https://');
+    expect(screen.getByText(/^Enter a full link/)).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await openLinkPanel(user);
+    expect(screen.queryByText(/^Enter a full link/)).not.toBeInTheDocument();
+  });
+
+  it('writes an address once in the plain text when it is the text of its link', async () => {
+    const user = userEvent.setup();
+    const { onSend } = renderModal();
+    writeMessage(
+      '<a href="https://docs.example.edu/a">https://docs.example.edu/a</a>, '
+      + '<a href="mailto:ta@ucsc.edu">ta@ucsc.edu</a>, <a href="https://docs.example.edu/b"><b>Course</b> plan</a>, '
+      + '<a href="javascript:void(0)">nothing</a>',
+    );
+    await user.click(sendButton());
+    expect(onSend.mock.calls[0][0].body).toBe(
+      'https://docs.example.edu/a, ta@ucsc.edu, Course plan (https://docs.example.edu/b), nothing',
     );
   });
 
@@ -430,7 +492,9 @@ describe('InviteModal — links in the message', () => {
     await fillLink(user, 'Zoom', 'https://ucsc.zoom.us/j/1');
     await user.click(sendButton());
 
-    expect(onSend.mock.calls[0][0].body).toBe(`${defaultBody()} Syllabus Zoom`);
+    expect(onSend.mock.calls[0][0].body).toBe(
+      `${defaultBody()} Syllabus (https://canvas.ucsc.edu/115c) Zoom (https://ucsc.zoom.us/j/1)`,
+    );
   });
 
   it('puts a link at the end of a restored draft, wherever the cursor was before', async () => {
@@ -446,7 +510,7 @@ describe('InviteModal — links in the message', () => {
     await fillLink(user, 'Syllabus', 'https://canvas.ucsc.edu/115c');
     await user.click(sendButton());
 
-    expect(onSend.mock.calls[0][0].body).toBe('See you Monday Syllabus');
+    expect(onSend.mock.calls[0][0].body).toBe('See you Monday Syllabus (https://canvas.ucsc.edu/115c)');
   });
 
   it('puts a link over the words selected in the message', async () => {
@@ -463,7 +527,7 @@ describe('InviteModal — links in the message', () => {
 
     const { body, bodyHtml } = onSend.mock.calls[0][0];
     expect(bodyHtml).toMatch(/^Your <a href="https:\/\/ucsc\.edu\/prof">professor<\/a> has invited you/);
-    expect(body).toBe(defaultBody().replace('instructor', 'professor'));
+    expect(body).toBe(defaultBody().replace('instructor', 'professor (https://ucsc.edu/prof)'));
   });
 
   it('changes a link that is clicked, and Remove leaves its text', async () => {
@@ -478,7 +542,7 @@ describe('InviteModal — links in the message', () => {
     await fillLink(user, 'Course plan', 'https://new.example/b');
     await user.click(sendButton());
     expect(onSend.mock.calls[0][0]).toMatchObject({
-      body: 'Read the Course plan first',
+      body: 'Read the Course plan (https://new.example/b) first',
       bodyHtml: 'Read the <a href="https://new.example/b">Course plan</a> first',
     });
 

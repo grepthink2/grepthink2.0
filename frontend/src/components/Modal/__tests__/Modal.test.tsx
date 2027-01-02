@@ -126,6 +126,19 @@ describe('Modal', () => {
     });
   });
 
+  it('has an arrow back only with onBack, first in the sheet, named for where it goes and held with the ×', async () => {
+    const onBack = vi.fn();
+    const { rerender } = render(<Modal open title="Settings" />);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    rerender(<Modal open title="Change email" onBack={onBack} backLabel="Back to Settings" />);
+    const back = screen.getByRole('button', { name: 'Back to Settings' });
+    expect(screen.getAllByRole('button')[0]).toBe(back);
+    await userEvent.click(back);
+    expect(onBack).toHaveBeenCalledExactlyOnceWith();
+    rerender(<Modal open title="Change email" onBack={onBack} closeDisabled />);
+    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
+  });
+
   it('takes its name from ariaLabel when it has no title, and alertdialog as its role', () => {
     const { rerender } = render(<Modal open ariaLabel="Preview" />);
     expect(screen.getByRole('dialog', { name: 'Preview' })).not.toHaveAttribute('aria-labelledby');
@@ -302,5 +315,15 @@ describe('Modal bodyLabel', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
     await user.tab();
     expect(region).toHaveFocus();
+  });
+
+  it('runs the tabs out to the body’s edges, and keeps a gap between the head and what scrolls', () => {
+    const px = (selector: string, property: string, condition?: string) =>
+      parseFloat(cssRules(selector, condition).map((rule) => rule.getPropertyValue(property)).find(Boolean) ?? 'NaN');
+    for (const condition of [undefined, 'max-width: 767px']) {
+      const tabsRight = px('.gt-modal__head', 'padding-right', condition) + px('.gt-modal__tabs', 'margin-right', condition);
+      expect(tabsRight, condition).toBe(px('.gt-modal__body', 'padding-right', condition));
+      expect(px('.gt-modal__head', 'padding-bottom', condition), condition).toBeGreaterThanOrEqual(10);
+    }
   });
 });

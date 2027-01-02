@@ -14,6 +14,7 @@ from fastapi import HTTPException
 
 from app.core.db import fan_out, get_client
 from app.core.errors import DatabaseConflictError, DatabaseError, DatabaseUnavailableError
+from app.core.imported import is_imported
 from app.emails import render_email
 from app.institutions.controller import is_school_email
 from app.utils.email import send_email
@@ -26,7 +27,9 @@ from app.utils.profiles import needs_roster_email
 
 logger = logging.getLogger(__name__)
 
-PROFILE_FIELDS = "id, email, role, first_name, last_name, linkedin, github, image_url, edu_email"
+PROFILE_FIELDS = (
+    "id, email, role, first_name, last_name, linkedin, github, image_url, edu_email, bio, location"
+)
 
 _ALLOWED_UPDATE_FIELDS = {
     "first_name",
@@ -35,6 +38,8 @@ _ALLOWED_UPDATE_FIELDS = {
     "github",
     "image_url",
     "edu_email",
+    "bio",
+    "location",
 }
 
 # Pending school-email verifications live in the ``edu_email_verifications`` table, one row
@@ -83,7 +88,7 @@ def get_profile(user_id: str, *, token_email: str | None = None) -> dict:
 PROFILE_NOT_FOUND = "Profile not found"
 
 # What another person may be shown of a profile. Never ``email`` or ``role``.
-_PERSON_FIELDS = "id, first_name, last_name, image_url, github, linkedin, edu_email"
+_PERSON_FIELDS = "id, first_name, last_name, image_url, github, linkedin, edu_email, bio, location"
 # Never ``course_code``: that is the code a student joins the class with, not a label for it.
 _SHARED_CLASS_FIELDS = "id, name, term, year, status, created_by, institutions(id, name)"
 # Each member comes with the classes they are enrolled in: a team can hold someone from outside
@@ -165,11 +170,14 @@ def get_person_profile(viewer_id: str, target_user_id: str) -> dict:
     """One person, as ``viewer_id`` may see them.
 
     The two must share a class: each is its instructor or enrolled in it, the rule for who may
-    message whom. Everyone may read their own. The answer holds the name, the avatar and the
-    links, the classes shared (all of them, on a person's own page) with each one's role, school
-    and team, and ``is_self``. ``school_email`` is in ``person`` only for the person themself and
-    for staff of a shared class in which the person is a student, as the roster shows it. The
-    login email and the account role are never read.
+    message whom. Everyone may read their own. The answer holds the name, the avatar, the
+    links, the bio and the location (plain text, None when not filled in), the classes shared (all
+    of them, on a person's own page) with each one's role, school and team, and ``is_self``.
+    ``school_email`` is in ``person`` only for the person themself and for staff of a shared class
+    in which the person is a student, as the roster shows it.
+    ``can_message`` is what ``app.messages.controller.can_message`` answers for the two: false for
+    the person themself, and for someone from the old GrepThink, who has no account. The login
+    email and the account role are never read.
 
     Raises 404 :data:`PROFILE_NOT_FOUND` for an id that is not a plainly spelled UUID (lower or
     upper case, with its dashes), for one that names nobody
@@ -271,6 +279,10 @@ def get_person_profile(viewer_id: str, target_user_id: str) -> dict:
         "image_url": row.get("image_url"),
         "github": row.get("github"),
         "linkedin": row.get("linkedin"),
+        "bio": row.get("bio"),
+        "location": row.get("location"),
+        # The two share a class, or this would have been a 404.
+        "can_message": not is_self and not is_imported(target_id),
     }
     staff_of_their_class = any(
         entry["viewer_role"] in _STAFF_ROLES and entry["role"] == "student" for entry in shared

@@ -51,14 +51,6 @@ function persistSelectedClassId(classId: string | null): void {
 /** Re-read the class list when the tab regains focus, at most this often. */
 const REFRESH_ON_FOCUS_MS = 30_000;
 
-function resolveSelectedClass(classes: Class[], preferredId: string | null): Class | null {
-  if (preferredId) {
-    const match = classes.find((c) => c.id === preferredId);
-    if (match) return match;
-  }
-  return classes.length > 0 ? classes[0] : null;
-}
-
 /** Resolves once the newest load has settled, following any load started while it waits. */
 async function untilSettled(newestLoad: { current: Promise<void> }): Promise<void> {
   let load: Promise<void>;
@@ -96,6 +88,8 @@ interface ClassContextValue {
   // Resolves once the newest load has settled, so that class is selected by then.
   refreshClasses: (showLoading?: boolean, selectClassId?: string | null) => Promise<void>;
   loading: boolean;
+  /** A load has answered: with no class selected, there is none, rather than a load that failed. */
+  loaded: boolean;
   // Success message state for cross-component notifications (e.g., after joining class)
   successMessage: string | null;
   setSuccessMessage: (message: string | null) => void;
@@ -135,6 +129,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [classes, setClasses] = useState<Class[]>([]);
   const [selectedClass, setSelectedClassState] = useState<Class | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [preferences, setPreferences] = useState<ClassPreferenceMap>(() => loadClassPreferences());
   const [previewClassId, setPreviewClassId] = useState<string | null>(null);
@@ -203,6 +198,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           const all = reuseUnchangedClasses(classesRef.current, response.classes);
           classesRef.current = all;
           setClasses(all);
+          setLoaded(true);
 
           // A load that started before the request may not know the class yet.
           const request = requestedClass.current;
@@ -216,9 +212,9 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           const preferredId = honorsRequest
             ? request.id
             : (tabClassId.current ?? getStoredSelectedClassId());
-          // Keep focus on completed classes chosen from My Classes; fall back to an active class.
-          const resolved =
-            resolveSelectedClass(visible, preferredId) ?? resolveSelectedClass(active, null);
+          // Keep focus on completed classes chosen from My Classes; fall back to an active class, and
+          // to a completed one for someone who has no other.
+          const resolved = visible.find((c) => c.id === preferredId) ?? active[0] ?? visible[0] ?? null;
           // A class picked since the last commit (the class switchers pick in a transition,
           // which waits while the next page's code loads) is already on its way. Selecting it
           // again here, outside that transition, would commit it at once on the page being
@@ -320,7 +316,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       const next = patchClassPreference(classId, { hidden: true });
       setPreferences(next);
       if (selectedClass?.id === classId) {
-        setSelectedClass(resolveSelectedClass(filterActiveClasses(classes, next), null));
+        setSelectedClass(filterActiveClasses(classes, next)[0] ?? null);
       }
     },
     [selectedClass?.id, classes, setSelectedClass],
@@ -357,7 +353,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // when completed), falling back to the first active class. Adjusted while
   // rendering; the effect below saves the fallback.
   if (selectedClass && !visibleClasses.some((c) => c.id === selectedClass.id)) {
-    setSelectedClassState(resolveSelectedClass(activeClasses, null));
+    setSelectedClassState(activeClasses[0] ?? null);
   }
 
   const selectedClassId = selectedClass?.id;
@@ -437,6 +433,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       setSelectedClass,
       refreshClasses,
       loading,
+      loaded,
       successMessage,
       setSuccessMessage,
       getClassStatus,
@@ -460,6 +457,7 @@ export const ClassProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       setSelectedClass,
       refreshClasses,
       loading,
+      loaded,
       successMessage,
       getClassStatus,
       setClassLifecycleStatus,

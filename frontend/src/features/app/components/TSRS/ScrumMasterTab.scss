@@ -128,7 +128,7 @@
   border-radius: $border-radius-sm;
   background: var(--gt-surface);
   font-family: $primary-font;
-  font-size: $font-size-base;
+  font-size: max($font-size-base, var(--gt-field-text-min));
   color: var(--gt-text-primary);
   resize: vertical;
   outline: none;
@@ -147,7 +147,7 @@
 
   &--mono {
     font-family: 'SFMono-Regular', 'Consolas', 'Liberation Mono', monospace;
-    font-size: $font-size-sm;
+    font-size: max($font-size-sm, var(--gt-field-text-min));
   }
 
   &--error {

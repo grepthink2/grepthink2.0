@@ -27,6 +27,7 @@ A toolbar filter, with its label kept for screen readers:
 - `value` with `onChange` (the native change event), or `defaultValue` for an uncontrolled field.
 - `helperText` under the field; `error` replaces it, turns the border red and marks the field invalid.
 - `maxLength` is a soft limit, not the native attribute: the "14 / 40" counter appears from 80% of it (always with `showCount`), and past it the field turns red and is invalid, but the text is kept.
+- `count`: the length to hold against `maxLength` when the form counts its own way. `value.length`, the default, counts an emoji as two; the database counts it as one.
 - Inside the border: `iconLeft` (a 16px icon), `prefixText` (fixed text before the value: "linkedin.com/in/", "@"), `suffix` (a unit: "hrs") and `action` (a small button, as PasswordField's eye).
 - `compact`: 32px tall instead of 40px, for toolbars and filter rows. Every field is 44px on phones.
 - `type`, default `text`; any other input prop (`name`, `autoComplete`, `inputMode`) reaches the `<input>`.

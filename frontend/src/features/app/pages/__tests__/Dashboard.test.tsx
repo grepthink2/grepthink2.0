@@ -1,12 +1,20 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterStudent } from '@/lib/api';
+import { cssRules } from '@/test/cssRules';
 import { stubMotion } from '@/test/motion';
 import { Where } from '@/test/Where';
 
-const chosen = vi.hoisted(() => ({ selectedClass: { id: 'c1', enrolled_count: 12 } }));
+const chosen = vi.hoisted(() => ({
+  selectedClass: { id: 'c1', enrolled_count: 12, description: 'Fall 2026', course_code: 'ABC123' } as {
+    id: string;
+    enrolled_count: number;
+    description?: string;
+    course_code?: string;
+  },
+}));
 const api = vi.hoisted(() => ({
   getProjects: vi.fn(),
   getAssignments: vi.fn(),
@@ -49,6 +57,14 @@ beforeEach(() => {
 });
 
 describe('Dashboard', () => {
+  it("has the class's description and access code for phones, whose header has no room for them", async () => {
+    renderDashboard();
+    const details = (await screen.findByText('Fall 2026')).closest('.dashboard__class') as HTMLElement;
+    expect(within(details).getByText('ABC123')).toBeInTheDocument();
+    expect(cssRules('.dashboard__class')[0].getPropertyValue('display')).toBe('none');
+    expect(cssRules('.dashboard__class', 'max-width: 768px')[0].getPropertyValue('display')).toBe('block');
+  });
+
   it('shows the class figures on four metric cards, each a button to its page', async () => {
     const user = userEvent.setup();
     renderDashboard();

@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiProject, ApiProjectMember } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
@@ -197,6 +197,28 @@ describe('ProjectDetails', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load the team’s TAs');
     expect(screen.getByRole('button', { name: /2\/4 members/ })).toBeInTheDocument();
+  });
+
+  it('keeps the project on screen and says it could not refresh, until Try again works', async () => {
+    api.getProjectMembers.mockRejectedValueOnce(new Error('Request failed'));
+    const user = userEvent.setup();
+    renderPage();
+    const tryAgain = async () =>
+      user.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Try again' }));
+    await screen.findByRole('alert');
+
+    // The members answer this time; the project's own read fails.
+    api.getProject.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await tryAgain();
+    expect(await screen.findByText('Couldn’t refresh the project')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Alpha' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /2\/4 members/ })).toBeInTheDocument();
+    expect(screen.queryByText('Unable to load project')).not.toBeInTheDocument();
+
+    api.getProject.mockResolvedValue({ project: { ...project, name: 'Alpha Two' } });
+    await tryAgain();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Alpha Two' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('keeps a member on the page with the reason when leaving is refused, and leaves when it is not', async () => {

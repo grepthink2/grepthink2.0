@@ -4,7 +4,7 @@
  */
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiFinalReviewDetail, ApiFinalReviewScoreRow, FinalReviewScoreRole } from '@/lib/api';
 import { deferred } from '@/test/deferred';
@@ -465,6 +465,15 @@ describe('FinalReviewDetail: who may type what', () => {
     expect(screen.getByText('Review: Bo wrote the parser')).toBeInTheDocument();
     expect(screen.getByText('A campus map')).toBeInTheDocument();
     expect(screen.getByText('The API')).toBeInTheDocument();
+  });
+
+  it('names every score in its own cell, for a phone, where the headings are gone', async () => {
+    await open();
+    const labels = (row: HTMLElement) => [...row.querySelectorAll('[data-label]')].map((cell) => cell.getAttribute('data-label'));
+    // "Set all", the two students and the average, under the two rows of headings.
+    const rows = screen.getAllByRole('row').slice(2);
+    expect(rows).toHaveLength(4);
+    for (const row of rows) expect(labels(row)).toEqual(['Product', 'Team', 'Scrum', 'Review TA', 'Instructor']);
   });
 });
 

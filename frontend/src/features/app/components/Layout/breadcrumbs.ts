@@ -137,6 +137,9 @@ export function buildBreadcrumbs(
     if (pathname === '/app/forms/review') {
       return [classSegment, { label: 'Final Reviews', path: '/app/ta-review/final-reviews' }, { label: 'Review form' }];
     }
+    if (pathname === '/app/forms/project') {
+      return [classSegment, { label: 'Projects', path: '/app/projects' }, { label: 'Description template' }];
+    }
     if (pathname.startsWith('/app/forms/assignment/')) {
       return [classSegment, { label: 'Modules', path: '/app/modules' }, { label: state?.assignmentName ?? 'Assignment' }, { label: 'Form' }];
     }
@@ -158,5 +161,16 @@ export function buildBreadcrumbs(
     if (pathname === '/app/roster')          return [classSegment, { label: 'Roster' }];
   }
 
+  return null;
+}
+
+/**
+ * The page a phone's back button leads to: the nearest crumb with a page of its own. Not the class
+ * crumb: that is the Dashboard, a row of the menu, and the Dashboard's own header has it too.
+ */
+export function parentCrumb(crumbs: BreadcrumbSegment[] | null): { label: string; path: string } | null {
+  for (const { label, path } of (crumbs ?? []).slice(1, -1).reverse()) {
+    if (path) return { label, path };
+  }
   return null;
 }

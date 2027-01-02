@@ -1,5 +1,5 @@
 import { useCallback, useId, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { Menu as MenuIcon, X } from 'lucide-react';
 import { Menu, MenuItem } from '@/components/Menu/Menu';
 import { NewDot } from '@/components/NewDot/NewDot';

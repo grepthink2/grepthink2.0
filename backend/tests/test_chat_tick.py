@@ -3,7 +3,7 @@ email producers can stop the other."""
 
 from __future__ import annotations
 
-import httpx
+import httpx2
 import pytest
 
 from app.chat import posts, reminders, tick
@@ -490,7 +490,7 @@ def test_a_real_plan_and_delivery_post_one_message(db, clock, discord, fixed_sch
     assert _run(db, clock) == {"chat_planned": 0, "chat_posted": 1}
 
     [request] = discord.made("POST")
-    content = httpx.Response(200, content=request.content).json()["content"]
+    content = httpx2.Response(200, content=request.content).json()["content"]
     assert content.startswith("**TA meeting** <t:")
     assert "E2-506" in content
     assert "Join on Zoom" not in content  # the stored link is not a link

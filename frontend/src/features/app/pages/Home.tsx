@@ -1,7 +1,7 @@
 import React from 'react';
 import { useUser, useAuth } from '@/lib/auth';
 import { useSelectedClassRole } from '@/lib/classContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import StudentHomeDashboard from '@features/app/components/Home/StudentHomeDashboard';
 import InstructorHomeDashboard from '@features/app/components/Home/InstructorHomeDashboard';
 import { Skeleton } from '@/components/Skeleton/Skeleton';

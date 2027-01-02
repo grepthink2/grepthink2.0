@@ -13,8 +13,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from slowapi import _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from starlette.routing import Route
 
@@ -29,6 +27,7 @@ from app.classes.url import router as classes_router
 from app.config import settings
 from app.contact.url import router as contact_router
 from app.core.errors import install_exception_handlers
+from app.core.request_context import name_requests_in_the_log
 from app.core.sentry import SentryFlushMiddleware, TracedFastAPI, init_sentry
 from app.documents.url import router as documents_router
 from app.forms.url import router as forms_router
@@ -40,7 +39,7 @@ from app.limiter import limiter
 from app.mcp.server import MCP_PATHS, mcp_endpoint
 from app.mcp.url import router as mcp_router
 from app.messages.url import router as messages_router
-from app.middleware import SecurityHeadersMiddleware
+from app.middleware import RequestLogMiddleware, SecurityHeadersMiddleware
 from app.notifications.url import router as notifications_router
 from app.office_hours.url import router as office_hours_router
 from app.outbox.url import router as email_router
@@ -55,6 +54,10 @@ from app.team_meetings.url import router as team_meetings_router
 from app.tsr.url import router as tsr_router
 
 logger = logging.getLogger(__name__)
+
+# After the imports: the MCP SDK gives the root logger its handler as app.mcp loads, unless Vercel's
+# runtime already has.
+name_requests_in_the_log()
 
 
 @asynccontextmanager
@@ -98,12 +101,13 @@ app = TracedFastAPI(
     description="Backend API for GrepThink 2.0",
     version="2.0.0",
     lifespan=lifespan,
+    # One log line for each request, and a record of each one a signed-in user was refused.
+    outermost=RequestLogMiddleware,
 )
 
-# Errors: rate-limit responses from slowapi, and a fixed 500 body for anything
+# Errors: a refusal from a rate limit, and a fixed 500 body for anything
 # a route did not translate into an HTTPException (never leaks exception text).
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 install_exception_handlers(app)
 
 app.add_middleware(

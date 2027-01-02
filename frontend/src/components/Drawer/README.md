@@ -25,7 +25,7 @@ A side sheet that slides in over the page (an editor that keeps the page in view
 - `side`, default `right` (editors); `left` for the phone navigation.
 - `width`: px or any CSS length, default 420px. It is full width on phones.
 - `closeDisabled`: holds it open while it saves.
-- `initialFocusRef`: what takes focus on open; otherwise `data-autofocus`, then the first field.
+- `initialFocusRef`: what takes focus on open; otherwise `data-autofocus`, then the first field (on a touch screen the sheet, so the keyboard stays down).
 
 The header and footer stay put while the body scrolls. It settles in from its own edge and goes back the same way while the scrim fades, and only fades under reduced motion.
 

@@ -1,5 +1,5 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Copy, Download, History, MoreHorizontal, Trash2 } from 'lucide-react';
 import { Badge } from '@components/Badge/Badge';
 import { Button } from '@components/Button/Button';
@@ -209,6 +209,8 @@ export default function DocumentShell({
                 <IconButton
                   ref={moreRef}
                   ariaLabel="More actions"
+                  // At the page's edge, where a centred label would make the page wider than the window.
+                  tooltipSide="left"
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
                   onClick={() => setMenuOpen((open) => !open)}

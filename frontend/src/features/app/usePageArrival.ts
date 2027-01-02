@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import { useLocation, useNavigationType } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router';
 import { motionTokens, play } from '@/components/hooks/motion';
 import { useClass } from '@/lib/classContext';
 import { arrivalFor, type Arrival, type PressOrigin } from './pageArrival';
@@ -20,7 +20,7 @@ function pressOn(target: EventTarget | null, main: HTMLElement | null): Press {
   if (!main?.contains(target) || target.closest('[role="dialog"], [role="alertdialog"]')) {
     return { origin: 'elsewhere', switchesClass };
   }
-  if (target.closest('.app-header__page-title')) return { origin: 'title', switchesClass };
+  if (target.closest('.app-header__page-title, .app-header__back')) return { origin: 'title', switchesClass };
   return { origin: target.closest('.app-header') ? 'elsewhere' : 'page', switchesClass };
 }
 

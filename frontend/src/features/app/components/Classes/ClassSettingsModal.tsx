@@ -20,7 +20,9 @@ import {
   buildExportFilename,
   rosterStudentToExportRow,
 } from '@features/app/utils/exportClassCsv';
+import { mapApiRosterStudent, rosterSections } from '@features/app/components/Roster/rosterTypes';
 import { downloadCsv } from '@/lib/csv';
+import { focusOnTouch, touchScreen } from '@/lib/touchScreen';
 import {
   DEFAULT_SPRINT_COUNT,
   DEFAULT_SPRINT_FREQUENCY,
@@ -204,7 +206,7 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
       setSavedTasksUrl(next);
       setTasksUrl(next ?? '');
       setTasksUrlChecked(false);
-      setTasksUrlNotice(next ? 'Link saved. It is in the class sidebar now.' : 'Link removed from the class sidebar.');
+      setTasksUrlNotice(next ? 'Link saved. It is under Coursework in the sidebar now.' : 'Link removed from the sidebar.');
       // Remove goes away and Save turns disabled: keep the keyboard in the box, not on the page.
       tasksUrlInput.current?.focus();
     } catch (err) {
@@ -307,7 +309,7 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
     try {
       const { students } = await api.getClassRoster(classItem.id);
       const rows = students.map(rosterStudentToExportRow);
-      const csv = buildClassExportCsv(rows);
+      const csv = buildClassExportCsv(rows, rosterSections(students.map(mapApiRosterStudent)).length > 1);
       downloadCsv(buildExportFilename(classItem), csv);
     } catch (err) {
       console.error('Failed to export class data:', err);
@@ -423,6 +425,9 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
                 <div className="class-settings-modal__section">
                   {/* How many, how often and from when: every team's sprints follow them */}
                   <div
+                    // Set up sprints went away as it was pressed: on a touch screen the group takes its focus.
+                    ref={settingUpSprints ? focusOnTouch : undefined}
+                    tabIndex={-1}
                     className="class-settings-modal__sprint-fields"
                     role="group"
                     aria-labelledby="class-settings-sprints-title"
@@ -441,8 +446,8 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
                       }}
                       helperText={SPRINT_COUNT_HINT}
                       error={sprintCountError}
-                      // Set up sprints went away as it was pressed: the keyboard goes on to the first field.
-                      autoFocus={settingUpSprints}
+                      // Set up sprints went away as it was pressed: focus goes on to the first field.
+                      autoFocus={settingUpSprints && !touchScreen()}
                       // A change made while the save is in flight would be written over by the schedule being saved.
                       disabled={isSavingSprints}
                     />
@@ -505,8 +510,8 @@ const ClassSettingsModal: React.FC<ClassSettingsModalProps> = ({ isOpen, onClose
                 <label htmlFor="class-settings-tasks-url">Tasks - External link</label>
               </h2>
               <p id="class-settings-tasks-url-hint" className="class-settings-modal__hint">
-                Your class&apos;s task board elsewhere. Everyone in the class sees it as Tasks&nbsp;-&nbsp;External in
-                the sidebar. Leave it empty to hide it.
+                Your class&apos;s task board elsewhere. Everyone in the class sees it as Tasks&nbsp;-&nbsp;External, under
+                Coursework in the sidebar. Leave it empty to hide it.
               </p>
             </div>
             <input

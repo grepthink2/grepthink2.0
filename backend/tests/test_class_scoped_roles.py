@@ -274,6 +274,41 @@ def test_a_class_owner_whose_account_is_a_student_reaches_the_owner_check(
     assert str(call.arguments[scope]) == SCOPES[scope]
 
 
+@pytest.mark.parametrize(
+    ("path", "fields", "asked"),
+    [
+        # A client from before there were sections sends the file alone.
+        ("roster", {}, {"remove_sections": []}),
+        ("roster", {"remove_sections": "02"}, {"remove_sections": ["02"]}),
+        ("roster/preview", {}, {"dry_run": True, "remove_sections": []}),
+        (
+            "roster/preview",
+            {"remove_sections": ["02", "03"]},
+            {"dry_run": True, "remove_sections": ["02", "03"]},
+        ),
+    ],
+    ids=["file-only", "one-section", "preview", "preview-two-sections"],
+)
+def test_a_roster_upload_and_its_preview_reach_the_controller(
+    client: TestClient, monkeypatch, path, fields, asked
+):
+    calls = []
+    monkeypatch.setattr(
+        f"{CLASSES}.upload_class_roster",
+        lambda *args, **kwargs: calls.append((args, kwargs)) or {"ok": True},
+    )
+    res = client.post(
+        f"/api/classes/{CLASS}/{path}",
+        headers=header_for(sub=OWNER),
+        files={"file": ("roster.csv", b"Section,Email Address,Status\n", "text/csv")},
+        data=fields,
+    )
+    assert res.status_code == 200, res.text
+    [(args, kwargs)] = calls
+    assert (str(args[0]), *args[1:]) == (CLASS, "Section,Email Address,Status\n", OWNER)
+    assert kwargs == asked
+
+
 def test_cancelling_an_invite_with_a_job_id_that_is_not_a_uuid_answers_422(
     client: TestClient, monkeypatch
 ):
@@ -359,3 +394,16 @@ def test_the_roster_reminder_goes_to_the_class_instructor_whatever_the_account_r
 def test_an_account_that_owns_no_class_costs_the_roster_reminder_one_read(roster_db):
     ensure_roster_upload_notifications(MEMBER)
     assert [(q["table"], q["op"]) for q in roster_db.queries] == [("classes", "select")]
+
+
+@pytest.mark.parametrize("path", ["roster", "roster/preview"])
+def test_a_roster_file_that_is_not_utf8_is_refused(client: TestClient, monkeypatch, path):
+    monkeypatch.setattr(
+        f"{CLASSES}.upload_class_roster", lambda *_, **__: pytest.fail("the file was not read")
+    )
+    res = client.post(
+        f"/api/classes/{CLASS}/{path}",
+        headers=header_for(sub=OWNER),
+        files={"file": ("roster.csv", "Section,Señor\n".encode("latin-1"), "text/csv")},
+    )
+    assert (res.status_code, res.json()["detail"]) == (400, "CSV must be UTF-8 encoded")

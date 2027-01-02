@@ -7,6 +7,7 @@ import MarkdownText from '@components/Markdown/MarkdownText';
 import type {
   ApiScrumSprint, ApiScrumStory, ApiScrumTask, ApiUpdateStoryBody,
 } from '@/lib/api';
+import { touchScreen } from '@/lib/touchScreen';
 import { statusLabel } from '../config/scrumTags';
 import type { EstimateScale } from '../config/scrumTags';
 import type { MemberMap } from '../scrumTypes';
@@ -25,6 +26,8 @@ import './StoryModal.scss';
 export interface StoryModalProps {
   /** False while it leaves: the page keeps it, and its story, until it has gone. @default true */
   open?: boolean;
+  /** It takes the place of a task it holds, by that task's Back, so it settles from the side it went to. @default false */
+  cameBack?: boolean;
   story: ApiScrumStory;
   members: MemberMap;
   sprints: ApiScrumSprint[];
@@ -63,7 +66,7 @@ type EditFocus = 'title' | 'description' | 'criteria';
  * keyboard/assistive path (HTML5 drag and drop is mouse-only).
  */
 export default function StoryModal({
-  open = true, story, members, sprints, scale, canWrite = true,
+  open = true, cameBack = false, story, members, sprints, scale, canWrite = true,
   onClose, onUpdateStory, onOpenTask, onAddTask, onDeleteTask, onDeleteStory, deleting = false,
   onCommentError, onCommentPosted,
 }: StoryModalProps) {
@@ -142,7 +145,8 @@ export default function StoryModal({
 
   /**
    * `focus` picks which field takes the cursor: the one the reader asked to change. Adding criteria
-   * to a story without any opens on one empty row.
+   * to a story without any opens on one empty row. Edit asks for no field of its own, so on a touch
+   * screen the sheet takes focus and the keyboard stays down.
    */
   const startEdit = (focus: EditFocus) => {
     setDraftTitle(story.title);
@@ -150,6 +154,7 @@ export default function StoryModal({
     setDraftCriteria(focus === 'criteria' && criteria.length === 0 ? [''] : criteria);
     setEdit(edit + 1);
     setEditing(focus);
+    if (focus === 'title' && touchScreen()) sheetRef.current?.focus({ preventScroll: true });
   };
 
   const saveEdit = () => {
@@ -173,7 +178,7 @@ export default function StoryModal({
       open={open}
       onClose={onClose}
       width={640}
-      className="story-modal"
+      className={cameBack ? 'story-modal story-modal--came-back' : 'story-modal'}
       // The sheet, not its first field: that is the comment box, at the end of the story.
       initialFocusRef={sheetRef}
       glideKey={editing ? 'edit' : 'read'}
@@ -188,7 +193,7 @@ export default function StoryModal({
                 aria-label="Story title"
                 value={draftTitle}
                 maxLength={200}
-                autoFocus={editing === 'title'}
+                autoFocus={editing === 'title' && !touchScreen()}
                 onChange={(e) => setDraftTitle(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); }}
               />

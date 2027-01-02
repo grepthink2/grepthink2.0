@@ -10,7 +10,7 @@
  * `/complete-profile`). With it off, the session comes back at once and the details step follows.
  */
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/lib/auth';
 import { api, ApiError, type ApiInstitution } from '@/lib/api';

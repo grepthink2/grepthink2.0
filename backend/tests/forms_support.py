@@ -2,8 +2,8 @@
 enrollment, project, member and assignment tables, the embeds ``app.forms`` reads, and row builders.
 
 ``FormsFake`` imitates what that file's tables do on an insert, which the plain fake does not: a new form gets
-the columns' defaults, and a second row of a unique key is refused with 23505 (a class's review form, an
-assignment's form, a form's version). The CHECKs and the cascades are for a real database to prove.
+the columns' defaults, and a second row of a unique key is refused with 23505 (a class's review form or
+description template, an assignment's form, a form's version). The CHECKs and the cascades are for a real database to prove.
 """
 
 from __future__ import annotations
@@ -49,13 +49,15 @@ def _form_inserted(db: FakeSupabase, row: dict) -> None:
     for column, default in _FORM_DEFAULTS.items():
         row.setdefault(column, default)
     for other in db.rows("forms"):
-        same_review = row["use"] == other["use"] == "final_review" and str(row["class_id"]) == str(
-            other["class_id"]
+        one_per_class = (
+            row["use"] == other["use"]
+            and row["use"] in ("final_review", "project_description")
+            and str(row["class_id"]) == str(other["class_id"])
         )
         same_assignment = row["assignment_id"] is not None and str(row["assignment_id"]) == str(
             other["assignment_id"]
         )
-        if same_review or same_assignment:
+        if one_per_class or same_assignment:
             _refuse_duplicate()
 
 

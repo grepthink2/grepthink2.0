@@ -1,0 +1,52 @@
+// RolePicker: the "Looking for" panel of Create Project and the edit dialog. Tokens only, so no @use.
+
+.role-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gt-space-sm);
+
+  &__own {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    > li {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    // Chosen, as the solid chips above are; and a long label wraps rather than being cut.
+    .gt-tag {
+      background: var(--gt-primary);
+      color: var(--gt-on-primary);
+    }
+
+    .gt-tag__text {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    // Room for each ×'s 44px hit area, so that one never lies over the next.
+    @media (max-width: 767px) {
+      gap: 10px;
+
+      .gt-tag {
+        padding-block: 9px;
+      }
+    }
+  }
+
+  &__count {
+    margin: 0;
+    font-size: var(--gt-text-caption);
+    color: var(--gt-text-secondary);
+
+    // Kept in the page while it is empty, so a screen reader hears the first count.
+    &:empty {
+      margin-top: calc(-1 * var(--gt-space-sm));
+    }
+  }
+}

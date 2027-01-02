@@ -59,13 +59,19 @@
     {
       "id": "upload_roster", "title": "Upload the class roster (UCSC CSV)", "role": "instructor",
       "method": "POST", "endpoint": "/api/classes/{class_id}/roster",
-      "params": {"file": "CSV multipart!"}, "uiRoute": "/app/roster", "multiStep": true,
-      "note": "Answers {inserted_count, matched_count, removed_from_teams, skipped_rows: [{row, name}]}. A row with no email is not added; skipped_rows lists each by its line in the file, with the student's name or null."
+      "params": {"file": "CSV multipart!", "remove_sections": "string[] (multipart, repeated)"}, "uiRoute": "/app/roster", "multiStep": true,
+      "note": "Replaces the sections the file's Section column lists and leaves the class's other sections alone; a file that names no section replaces the whole uploaded roster. Students added by hand always stay. Ask first with preview_roster_upload. remove_sections takes other sections off with this upload. Answers {inserted_count, matched_count, removed_from_teams, skipped_rows: [{row, name}], sections, replaced, kept, student_count, replaced_count, left_out, leaving_teams: [{name, project_name}]}: sections is what the file lists, replaced what goes and kept what stays, each [{name, students}] without the Dropped students, with name null when the file, or the roster, names no sections; student_count is how many students the file has and replaced_count how many the rows that go have, each once even in two sections; left_out is how many students the roster loses; leaving_teams names the students the file marks Dropped and the team each one leaves, once for each team. A row with no email is not added; skipped_rows lists each by its line in the file, with the student's name or null."
+    },
+    {
+      "id": "preview_roster_upload", "title": "See what a roster upload would do", "role": "instructor",
+      "method": "POST", "endpoint": "/api/classes/{class_id}/roster/preview",
+      "params": {"file": "CSV multipart!", "remove_sections": "string[] (multipart, repeated)"}, "uiRoute": "/app/roster",
+      "note": "Changes nothing. Takes what upload_roster takes and answers in the same keys what that upload would do."
     },
     {
       "id": "get_class_roster", "title": "Read the class roster, students and TAs", "role": "student|ta|instructor",
       "method": "GET", "endpoint": "/api/classes/{class_id}/roster", "uiRoute": "/app/roster",
-      "note": "The class instructor and anyone enrolled in the class. Answers {students: [...], uploaded_at}. A row with enrollment_role 'ta' is a TA: ta_projects names the teams they are the meeting TA of (empty for everyone else; a Review TA's teams are not listed). projects names the teams a person is a member of."
+      "note": "The class instructor and anyone enrolled in the class. Answers {students: [...], uploaded_at}. A row with enrollment_role 'ta' is a TA: ta_projects names the teams they are the meeting TA of (empty for everyone else; a Review TA's teams are not listed). projects names the teams a person is a member of. A student listed in several sections has one row. For the class instructor and TAs only, each row has sections: [{name, status}], the student's status in each section (empty for someone in none)."
     },
     {
       "id": "roster_timeline", "title": "Enrollment and team-join timeline for roster students", "role": "instructor",
@@ -126,7 +132,7 @@
     {
       "id": "create_project", "title": "Create a project", "role": "instructor|ta|student",
       "method": "POST", "endpoint": "/api/projects",
-      "params": {"class_id": "uuid!", "name": "string!", "description": "string (markdown)", "team_size": "int!", "looking_for_roles": "string[]", "skills": "string[]", "sponsor_name": "string", "sponsor_company": "string", "sponsor_email": "string", "sponsor_website": "string", "sponsor_description": "string"},
+      "params": {"class_id": "uuid!", "name": "string!", "description": "string (markdown)", "team_size": "int!", "looking_for_roles": "string[] (at most 10, each 2-40 characters)", "skills": "string[]", "sponsor_name": "string", "sponsor_company": "string", "sponsor_email": "string", "sponsor_website": "string", "sponsor_description": "string"},
       "uiRoute": "/app/create-project", "multiStep": true
     },
     {
@@ -142,7 +148,8 @@
     {
       "id": "edit_project", "title": "Edit a project", "role": "owner|product owner|admin|instructor",
       "method": "PATCH", "endpoint": "/api/projects/{project_id}",
-      "params": {"name": "string", "description": "string (markdown)", "team_size": "int", "image_url": "string", "sponsor_*": "string"}, "multiStep": true
+      "params": {"name": "string", "description": "string (markdown)", "team_size": "int", "image_url": "string", "looking_for_roles": "string[] (at most 10, each 2-40 characters)", "sponsor_*": "string"}, "multiStep": true,
+      "note": "At least one field; the others stay as they are. looking_for_roles replaces the whole list, and [] clears it: each entry is a role's id or a label of your own, trimmed, and one given twice (whatever its case) is kept once. 400 'A project can look for at most 10 roles' or 'A role must be 2 to 40 characters, with no line breaks or control characters'. Answers the project row."
     },
     {
       "id": "delete_project", "title": "Delete a project", "role": "product owner|admin|instructor",
@@ -172,7 +179,7 @@
     {
       "id": "list_project_members", "title": "List a project's members", "role": "instructor|ta|student",
       "method": "GET", "endpoint": "/api/projects/{project_id}/members",
-      "note": "Returns {members}: each {user_id, email, project_role, joined_at, first_name, last_name, linkedin, github, image_url}, plus edu_email for the class instructor, the class's TAs and the caller's own row. The class instructor and anyone enrolled in the class read it; everyone else 403, and a project that does not exist is 404."
+      "note": "Returns {members}: each {user_id, email, project_role, joined_at, first_name, last_name, linkedin, github, image_url, can_message (false for the caller and for someone without an account here)}, plus edu_email for the class instructor, the class's TAs and the caller's own row. The class instructor and anyone enrolled in the class read it; everyone else 403, and a project that does not exist is 404."
     },
     {
       "id": "remove_project_member", "title": "Remove a project member", "role": "owner|product owner|admin|instructor",
@@ -261,10 +268,10 @@
       "note": "403 'Not a member of this project' unless the caller is on the team; 400 'That person is not on this team' when the evaluatee is not (a self-review is fine); 403 'Only this TSR's scrum master can answer the Scrum Master step' when any scrum_master_* field, an empty string too, comes from anyone but the TSR's scrum master (get_assignment's scrum_master_id for the team). 403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
     },
     {
-      "id": "submit_feedback", "title": "Submit a feedback survey", "role": "student",
+      "id": "submit_feedback", "title": "Submit a feedback survey", "role": "student|ta",
       "method": "POST", "endpoint": "/api/assignments/{assignment_id}/feedback",
       "params": {"q1_liked": "string", "q2_frustrating": "string", "q3_missing_feature": "string", "q4_bugs": "string", "q5_suggestions": "string"}, "multiStep": true,
-      "note": "403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
+      "note": "A TA may answer too: the instructor sees their answers marked, and only students are counted. 403 'This assignment is not open yet' / 'This assignment is closed' outside the window (accept_until ?? due_at, in the school's time zone); 400 for a draft assignment."
     },
     {
       "id": "view_tsr_overview", "title": "View TSR responses for an assignment", "role": "instructor|meeting-ta",
@@ -524,12 +531,14 @@
     {
       "id": "get_person_profile", "title": "Show a person I share a class with (their classes, role and team)", "role": "any",
       "method": "GET", "endpoint": "/api/profiles/{user_id}", "rateLimit": "120/min",
-      "params": {"user_id": "uuid!"}, "uiRoute": "/app/people/{user_id}"
+      "params": {"user_id": "uuid!"}, "uiRoute": "/app/people/{user_id}",
+      "note": "person.bio and person.location are plain text, null when not filled in. person.can_message says whether send_message may be sent to them: false for myself, and for someone from the old GrepThink who has no account here."
     },
     {
       "id": "update_profile", "title": "Update my profile", "role": "any",
       "method": "PATCH", "endpoint": "/api/profiles/me",
-      "params": {"first_name": "string", "last_name": "string", "linkedin": "string", "github": "string", "image_url": "string"}, "uiRoute": "/app/settings", "multiStep": true
+      "params": {"first_name": "string", "last_name": "string", "linkedin": "string", "github": "string", "image_url": "string", "bio": "string (<= 500)", "location": "string (<= 100)"}, "uiRoute": "/app/settings", "multiStep": true,
+      "note": "bio and location are plain text; an empty one clears it. A bio keeps its line breaks."
     },
     {
       "id": "get_email_preferences", "title": "Show which emails I get", "role": "any",
@@ -770,31 +779,36 @@
       "note": "Returns {documents}: one row per document of the class's teams, team by team, each {id, kind, title, project_id, project_name, sprint_name, status, head_revision, finalized_revision, edited_since, updated_at}. Anyone but the class instructor and its TAs gets 403 'Only the instructor or a class TA can read the class's documents'; a class that does not exist is 404."
     },
     {
+      "id": "get_project_template", "title": "Read what a class asks of a project's description", "role": "any",
+      "method": "GET", "endpoint": "/api/classes/{class_id}/project-template",
+      "note": "Enrolled in the class, or its instructor. Returns {template: {version, title, blocks}}: the class's published description template, or GrepThink's own with version null. Blocks, in order: section {title, intro_md}; short_answer and long_answer {question, placeholder, guidelines_md, required}; choice {question, guidelines_md, required, options: [{id, label}], multiple}; text {body_md}, advice to the author. Create Project writes them into create_project's description as one Markdown text: '### <title>', a blank line and the introduction for a section, '#### <question>', a blank line and the answer for a question (a choice's labels joined by ', '), one blank line between them, nothing for a text or a question left empty. The server does not check a description against the template. Others get 403 'You do not have access to this class'; 404 'Class not found'."
+    },
+    {
       "id": "list_class_forms", "title": "List a class's forms", "role": "instructor",
       "method": "GET", "endpoint": "/api/classes/{class_id}/forms",
-      "note": "Returns {forms}, oldest first: the class's final review form and its custom assignments' forms, each {id, use (final_review|assignment), title, status (draft|published), version (null until published), has_changes, assignment_id, saved_at}. has_changes: published, and its draft differs from what is published, in content or in order. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; a class that does not exist is 404."
+      "note": "Returns {forms}, oldest first: the class's final review form, its description template (project_description: what Create Project asks) and its custom assignments' forms, each {id, use (final_review|assignment|project_description), title, status (draft|published), version (null until published), has_changes, assignment_id, saved_at}. has_changes: published, and its draft differs from what is published, in content or in order. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; a class that does not exist is 404."
     },
     {
       "id": "list_form_starts", "title": "List what a new form can start from", "role": "instructor",
       "method": "GET", "endpoint": "/api/classes/{class_id}/form-starts",
-      "params": {"use": "enum(final_review|assignment)! (query)"},
+      "params": {"use": "enum(final_review|assignment|project_description)! (query)"},
       "note": "Returns {starts}: GrepThink's templates (from grepthink, id is the template's key), then the caller's own forms of that use in any of their classes that hold at least one block (from own, id is the form's), then blank. Each {id, from, title, about, class_label (an own form's class), sections, questions, section_names}. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; a class that does not exist is 404."
     },
     {
-      "id": "create_form", "title": "Start the class's review form, or a custom assignment's form", "role": "instructor",
+      "id": "create_form", "title": "Start the class's review form or description template, or a custom assignment's form", "role": "instructor",
       "method": "POST", "endpoint": "/api/classes/{class_id}/forms", "rateLimit": "20/min per user",
-      "params": {"use": "enum(final_review|assignment)!", "assignment_id": "uuid (required for an assignment, refused for final_review)", "start": "object! ({from: template|form|outline|blank, id: a template's key or a form's id, blocks: an outline's blocks})", "title": "string (<= 200; by default 'Final review form' or the copied form's title, and an assignment's own title)"},
-      "note": "Copies the start into the new form's draft and answers 201 with the form as get_form does. Nobody but the instructor sees it until it is published. An assignment's form starts as filled in by each student. 409 'This class already has a review form' or 'This assignment already has a form'; 404 'Starting point not found' for a template of another use or a form that is not the caller's; 404 'Assignment not found' for one of another class; 400 'This assignment does not take a form' unless its type is custom; 422 for an outline's blocks that are not well-formed, or a body whose use and assignment_id disagree. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'."
+      "params": {"use": "enum(final_review|assignment|project_description)!", "assignment_id": "uuid (required for an assignment, refused otherwise)", "start": "object! ({from: template|form|outline|blank, id: a template's key or a form's id, blocks: an outline's blocks})", "title": "string (<= 200; by default 'Final review form', 'Project description' or the copied form's title, and an assignment's own title)"},
+      "note": "Copies the start into the new form's draft and answers 201 with the form as get_form does. Nobody but the instructor sees it until it is published. An assignment's form starts as filled in by each student. 409 'This class already has a review form', 'This class already has a description template' or 'This assignment already has a form'; 404 'Starting point not found' for a template of another use or a form that is not the caller's; 404 'Assignment not found' for one of another class; 400 'This assignment does not take a form' unless its type is custom; 422 for an outline's blocks that are not well-formed, or a body whose use and assignment_id disagree. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'."
     },
     {
       "id": "get_form", "title": "Read a form as its instructor edits it", "role": "instructor",
       "method": "GET", "endpoint": "/api/forms/{form_id}",
-      "note": "Returns {id, class_id, use, assignment_id, title, started_from, filled_in_by (each_student|team, an assignment's only), team_page_on, status, version, published_at, rev, saved_at, blocks (the draft), published_blocks (null until published), answers: {answered, total, unit (teams|students)}, answers_by_block: {block id: how many answered it}}. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
+      "note": "Returns {id, class_id, use, assignment_id, title, started_from, filled_in_by (each_student|team, an assignment's only), team_page_on, status, version, published_at, rev, saved_at, blocks (the draft), published_blocks (null until published), answers: {answered, total, unit (teams|students, or projects with zero of zero on a description template, which keeps no answers)}, answers_by_block: {block id: how many answered it}}. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
     },
     {
       "id": "save_form_draft", "title": "Save a form's draft", "role": "instructor",
       "method": "PUT", "endpoint": "/api/forms/{form_id}/draft", "rateLimit": "60/min per user",
-      "params": {"rev": "int! (the rev the edit started from)", "title": "string! (<= 200)", "blocks": "object[]! (the whole form, in order, at most 60, each with an id of its own (1-40 of A-Z a-z 0-9 _ -) that never changes, because answers are stored by it. section: {title, intro_md}; short_answer and long_answer: {question, guidelines_md, team_note_md, placeholder, required, asked: once|each_member, answered_by: at least one of meeting_ta|review_ta|instructor}; number: the same with {min, max, step: 1|0.5|0.1, unit}; choice: the same with {options: at most 12 of {id, label}, multiple}; text: {body_md}; evidence: {source: sprint_report|release_summary|test_report|burnup|attendance|repositories}. An assignment's blocks have no answered_by, team_note_md or evidence)", "filled_in_by": "enum(each_student|team) (an assignment's form, until its first publish)"},
+      "params": {"rev": "int! (the rev the edit started from)", "title": "string! (<= 200)", "blocks": "object[]! (the whole form, in order, at most 60, each with an id of its own (1-40 of A-Z a-z 0-9 _ -) that never changes, because answers are stored by it. section: {title, intro_md}; short_answer and long_answer: {question, guidelines_md, team_note_md, placeholder, required, asked: once|each_member, answered_by: at least one of meeting_ta|review_ta|instructor}; number: the same with {min, max, step: 1|0.5|0.1, unit}; choice: the same with {options: at most 12 of {id, label}, multiple}; text: {body_md}; evidence: {source: sprint_report|release_summary|test_report|burnup|attendance|repositories}. An assignment's blocks have no answered_by, team_note_md or evidence. A description template's are section, short_answer, long_answer, choice and text, with no answered_by or team_note_md and asked once)", "filled_in_by": "enum(each_student|team) (an assignment's form, until its first publish)"},
       "note": "Answers {rev, saved_at}. A draft may be incomplete; people keep using the published version until it is published again, but the title acts at once. 409 'This form was changed somewhere else. Reload it to go on.' (code FORM_DRAFT_STALE) when rev is not the stored one, and nothing is written; 422 for blocks that are not well-formed or take more than 200,000 bytes; 400 'Who fills in a form can't change once it is published' or 'Only an assignment's form says who fills it in'. Anyone but the class instructor, a class TA included, gets 403 'Only the class instructor can do this'; 404 'Form not found'."
     },
     {

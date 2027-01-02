@@ -197,6 +197,18 @@
     margin-bottom: 0.75rem;
   }
 
+  &__logo-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  &__logo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
   // Description Section
   &__description-section {
     background: var(--gt-canvas);
@@ -263,28 +275,21 @@
     }
   }
 
-  // Template Fields
-  &__template-fields {
+  // While the class's template loads
+  &__prompts-loading {
     display: flex;
     flex-direction: column;
     gap: 1rem;
   }
 
-  &__field-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-  }
-
-  &__field {
-    display: flex;
-    flex-direction: column;
+  &__description-alert {
+    margin-bottom: 1rem;
   }
 
   &__textarea {
     width: 100%;
     padding: 0.75rem;
-    font-size: 0.875rem;
+    font-size: max(0.875rem, var(--gt-field-text-min));
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     background: var(--gt-surface);
@@ -319,7 +324,7 @@
   &__input {
     width: 100%;
     padding: 0.75rem;
-    font-size: 0.875rem;
+    font-size: max(0.875rem, var(--gt-field-text-min));
     border: 1px solid var(--gt-border);
     border-radius: $border-radius-sm;
     background: var(--gt-surface);
@@ -443,44 +448,6 @@
     margin-left: 0.25rem;
     @include gt-transition(color);
     pointer-events: none;
-  }
-
-  // Looking For Section
-  &__roles {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  &__role-tag {
-    padding: 0.375rem 0.75rem;
-    background: var(--gt-surface);
-    border-radius: $border-radius-sm;
-    font-size: 0.8125rem;
-    color: var(--gt-text-primary);
-    cursor: pointer;
-    @include gt-transition(background, color, border-color);
-    text-align: center;
-    font-weight: 500;
-
-    // The tag is borderless and 1.08:1 off its section in dark. Only at rest: hovered and selected tags
-    // have a border, and a box-shadow on the focused tag would hide the global focus ring.
-    &:not(:hover, :focus-visible, .active) {
-      box-shadow: var(--gt-shadow-edge);
-    }
-
-    // .05 is below --gt-primary-soft's ~10% intensity; left as a bespoke,
-    // deliberately barely-there hover wash.
-    &:hover {
-      border-color: var(--gt-primary);
-      background: color-mix(in srgb, var(--gt-primary) 5%, transparent);
-    }
-
-    &.active {
-      background: var(--gt-primary);
-      color: var(--gt-on-primary);
-      border-color: var(--gt-primary);
-    }
   }
 
   // Footer — margin (not page padding) stays below buttons as skills/content grow
@@ -613,7 +580,7 @@
     &__textarea,
     &__input {
       padding: 0.625rem;
-      font-size: 0.8125rem;
+      font-size: max(0.8125rem, var(--gt-field-text-min));
     }
 
     &__button {
@@ -722,8 +689,13 @@
       margin-bottom: 0.5rem;
     }
 
-    &__mode-toggle {
-      width: 100%;
+    // "Edit template" takes a line of its own when the three do not fit in one.
+    &__mode-toggle-wrapper {
+      flex-wrap: wrap;
+    }
+
+    &__refresh-description {
+      flex-shrink: 0;
     }
 
     &__mode-button {
@@ -731,23 +703,14 @@
       font-size: 0.8125rem;
     }
 
-    &__template-fields {
-      gap: 0.75rem;
-    }
-
-    &__field-row {
-      grid-template-columns: 1fr;
-      gap: 0.75rem;
-    }
-
     &__textarea {
       padding: 0.625rem;
-      font-size: 0.8125rem;
+      font-size: max(0.8125rem, var(--gt-field-text-min));
     }
 
     &__input {
       padding: 0.625rem;
-      font-size: 0.8125rem;
+      font-size: max(0.8125rem, var(--gt-field-text-min));
     }
 
     &__add-skill-button {
@@ -757,11 +720,6 @@
     }
 
     &__skill-tag {
-      padding: 0.3rem 0.625rem;
-      font-size: 0.75rem;
-    }
-
-    &__role-tag {
       padding: 0.3rem 0.625rem;
       font-size: 0.75rem;
     }
@@ -846,12 +804,12 @@
 
     &__textarea {
       padding: 0.5rem;
-      font-size: 0.75rem;
+      font-size: max(0.75rem, var(--gt-field-text-min));
     }
 
     &__input {
       padding: 0.5rem;
-      font-size: 0.75rem;
+      font-size: max(0.75rem, var(--gt-field-text-min));
     }
 
     &__add-skill-button {
@@ -867,11 +825,6 @@
 
     &__skill-remove {
       font-size: 1.125rem;
-    }
-
-    &__role-tag {
-      padding: 0.25rem 0.5rem;
-      font-size: 0.6875rem;
     }
 
     &__button {

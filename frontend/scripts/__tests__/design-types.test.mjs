@@ -7,7 +7,7 @@ const files = [
     path: 'src/components/Alpha/Alpha.d.ts',
     text: [
       "import type { ReactNode, Ref as ElementRef } from 'react';",
-      "import { type LinkProps } from 'react-router-dom';",
+      "import { type LinkProps } from 'react-router';",
       "import { type AlphaSize } from './alphaHelpers';",
       "import './Alpha.scss';",
       'export interface AlphaProps {',

@@ -1,7 +1,7 @@
 """Opt-in checks of the analytics SQL against the DEV database (spec §9, "SQL").
 
 Skipped unless ANALYTICS_IT_DATABASE=1: the normal suite never touches a network. Run it after
-applying 2026-10-07_analytics.sql on DEV:
+applying 2026-10-07_analytics.sql and 2027-01-02_analytics_without_imported.sql on DEV:
 
     ANALYTICS_IT_DATABASE=1 .venv/bin/python -m pytest tests/test_analytics_integration.py -q
 
@@ -22,6 +22,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+
+from app.core.imported import is_imported
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("ANALYTICS_IT_DATABASE") != "1",
@@ -131,6 +133,31 @@ def test_scope_counts_are_consistent(db, ucsc):
     assert j["students"] >= 0 and j["classes"] >= 0
 
 
+def test_the_old_sites_classes_are_in_no_count(db, ucsc):
+    everything = _call(db, "analytics_scope_counts", _all_time_args(ucsc))
+    assert [c["class_id"] for c in everything["by_class"] if is_imported(c["class_id"])] == []
+    rows = db.table("classes").select("id").eq("institution_id", ucsc["id"]).execute().data
+    old = next((c["id"] for c in rows if is_imported(c["id"])), None)
+    if old is None:
+        pytest.skip("DEV holds no class of the old site")
+    one = _call(db, "analytics_scope_counts", _all_time_args(ucsc, old))
+    assert (one["classes"], one["teams"], one["students"]) == (0, 0, 0)
+    assert one["by_class"] == one["by_team"] == []
+
+
+@pytest.mark.parametrize(
+    "row_id",
+    [
+        "01d01d00-ffff-ffff-ffff-ffffffffffff",
+        "01d01d01-0000-0000-0000-000000000000",
+        "01d01d01-ffff-ffff-ffff-ffffffffffff",
+        "01d01d02-0000-0000-0000-000000000000",
+    ],
+)
+def test_the_sql_and_the_backend_agree_on_an_imported_id(db, row_id):
+    assert db.rpc("is_imported", {"id": row_id}).execute().data is is_imported(row_id)
+
+
 def test_conversations_sum_per_class(db, ucsc):
     j = _call(db, "analytics_conversations", _all_time_args(ucsc))
     assert j["total"] == j["team_members"] + j["dm"]
@@ -196,7 +223,11 @@ def test_rollup_is_idempotent_and_complete(db, ucsc):
     classes = (
         db.table("classes").select("id, created_at").eq("institution_id", ucsc["id"]).execute().data
     )
-    expected = {c["id"] for c in classes if dt.datetime.fromisoformat(c["created_at"]) < day_end}
+    expected = {
+        c["id"]
+        for c in classes
+        if not is_imported(c["id"]) and dt.datetime.fromisoformat(c["created_at"]) < day_end
+    }
     per_class = {cid for (cid, _metric) in after if cid is not None}
     missing = expected - per_class
     assert not missing, f"classes without rows for {day}: {sorted(missing)}"

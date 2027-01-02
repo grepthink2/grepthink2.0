@@ -109,6 +109,14 @@ def test_list_project_tas_reads_scalar(db):
     assert tas.list_project_tas(INSTR, P2) == []
 
 
+def test_an_assigned_ta_from_the_old_site_cannot_be_messaged(db):
+    assert tas.list_project_tas(INSTR, P1)[0]["can_message"] is True
+    assert tas.list_project_tas(TA1, P1)[0]["can_message"] is False  # themselves
+    old = "01d01d01-0001-8000-8000-000000000007"
+    next(p for p in db.rows("projects") if p["id"] == P1)["assigned_ta_id"] = old
+    assert tas.list_project_tas(INSTR, P1)[0]["can_message"] is False
+
+
 def test_demote_clears_assigned_and_review(db):
     db.rows("project_review_tas").append(
         {"id": "prt-x", "class_id": CLASS, "project_id": P2, "user_id": TA1}

@@ -17,6 +17,7 @@ vi.mock('@/lib/api/client', () => ({ apiRequest: client.apiRequest }));
 
 import { AuthProvider, useAuth } from '../auth';
 import { PROFILE_SAVED_EVENT } from '../profileSaved';
+import { keepOpenGroups, readOpenGroups } from '../sidebarGroups';
 
 function sessionFor(userId: string, userMetadata: Record<string, unknown>) {
   return { access_token: `token-${userId}`, user: { id: userId, user_metadata: userMetadata } };
@@ -215,4 +216,21 @@ describe('AuthProvider profile photo', () => {
     await waitFor(() => expect(client.apiRequest).toHaveBeenCalledTimes(1));
     expect(avatar()).toBe('none');
   });
+});
+
+it('forgets the open sidebar groups when the session ends, and not when its token is renewed', async () => {
+  let emit: AuthCallback = () => {};
+  auth.onAuthStateChange.mockImplementation((callback) => {
+    emit = callback;
+    return { data: { subscription: { unsubscribe: () => {} } } };
+  });
+  client.apiRequest.mockResolvedValue({ role: 'student' });
+  renderWithSession(sessionFor('user-1', { role: 'student' }));
+  await waitFor(() => expect(probe()).toBe('false'));
+  keepOpenGroups('user-1', ['team']);
+
+  act(() => emit('TOKEN_REFRESHED', sessionFor('user-1', { role: 'student' })));
+  expect(readOpenGroups('user-1')).toEqual(['team']);
+  act(() => emit('SIGNED_OUT', null));
+  expect(readOpenGroups('user-1')).toBeNull();
 });

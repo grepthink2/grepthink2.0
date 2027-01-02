@@ -31,6 +31,8 @@ One toast on its own, as the preview lays them out:
 
 It settles in from the bottom edge and goes back the same way. A success draws its check once.
 
+A toast that goes by itself shows its time: the GrepThink bulb beside the × is lit yellow as the toast arrives, and glows out until it leaves. One that stays until dismissed has no bulb.
+
 An error toast is announced at once (`role="alert"`); the others politely.
 
 ## The consumer supplies

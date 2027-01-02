@@ -155,7 +155,8 @@ describe('Settings — the school email dialog', () => {
     const verified = await within(dialog).findByText('Email verified!');
     expect(verified.querySelector('.gt-drawn-check--draws')).toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    // The arrow back counts it as the × does.
+    await user.click(within(dialog).getByRole('button', { name: 'Back to Settings' }));
     expect(dialog).toHaveAttribute('inert');
     expect(dialog).toHaveTextContent('ann@ucsc.edu');
     expect(screen.queryByText(/was not verified/)).not.toBeInTheDocument();

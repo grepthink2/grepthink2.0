@@ -15,6 +15,7 @@ from functools import partial
 from fastapi import HTTPException
 
 from app.core.db import fan_out, get_client
+from app.core.imported import is_imported
 from app.utils.profiles import profile_name
 
 logger = logging.getLogger(__name__)
@@ -81,8 +82,11 @@ def can_message(a_id: str, b_id: str) -> bool:
     There used to be no instructor↔instructor messaging, by account role. A class has one
     instructor, so two instructors only share a class when one of them is enrolled in it (as a
     TA, say), and then they must be able to talk.
+
+    Nobody can message someone from the old GrepThink who has no account here, whatever they
+    share: no one would read it.
     """
-    if a_id == b_id:
+    if a_id == b_id or is_imported(a_id) or is_imported(b_id):
         return False
     return has_shared_class(a_id, b_id)
 
@@ -506,8 +510,9 @@ _ENROLLED_CLASS_PEOPLE = f"class_id, classes!class_enrollments_class_id_fkey({_C
 
 def list_contacts(*, caller_id: str, query: str | None = None) -> list[dict]:
     """Everyone the caller may DM: peers across the caller's classes
-    (enrolled students/TAs + class owners), minus self. Optional
-    case-insensitive name/email filter.
+    (enrolled students/TAs + class owners), minus self and the old
+    GrepThink's people, who have no account. Optional case-insensitive
+    name/email filter.
 
     Mirrors can_message() eligibility — keep the two in sync (same
     convention as the messages_inbox RPC). The search index's people
@@ -556,7 +561,7 @@ def list_contacts(*, caller_id: str, query: str | None = None) -> list[dict]:
             peer_ids.add(enrollment["user_id"])
             if enrollment.get("profile"):
                 profiles[enrollment["profile"]["id"]] = enrollment["profile"]
-    peer_ids.discard(caller_id)
+    peer_ids = {uid for uid in peer_ids if uid != caller_id and not is_imported(uid)}
     if not peer_ids:
         return []
 

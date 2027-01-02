@@ -1,9 +1,10 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiInstitution } from '@/lib/api';
+import { uploadAnswer } from '@/test/rosterUpload';
 import { Where } from '@/test/Where';
 
 const UCSC: ApiInstitution = { id: 'ucsc', name: 'UC Santa Cruz', slug: 'ucsc', email_domains: ['ucsc.edu'], timezone: 'America/Los_Angeles' };
@@ -81,7 +82,7 @@ async function fillCourse(user: ReturnType<typeof userEvent.setup>) {
 const submit = () => screen.getByRole('button', { name: 'Create Class' });
 
 /** What a roster upload answers when every row has an email. */
-const UPLOADED = { inserted_count: 1, matched_count: 0, removed_from_teams: 0, skipped_rows: [] };
+const UPLOADED = uploadAnswer({ inserted_count: 1, sections: [{ name: null, students: 1 }] });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -321,7 +322,8 @@ describe('CreateClassModal — a roster with rows that have no email', () => {
     state.institutions = []; // no school to pick
     vi.mocked(api.uploadClassRoster).mockResolvedValue({
       ...UPLOADED,
-      inserted_count: 2,
+      inserted_count: 3, // one of them in two sections
+      student_count: 2,
       skipped_rows: [{ row: 3, name: 'Nora Mail' }],
     });
     const user = userEvent.setup();

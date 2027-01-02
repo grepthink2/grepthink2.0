@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft, FileX } from 'lucide-react';
 import { Alert } from '@components/Alert/Alert';
 import { Button } from '@components/Button/Button';
@@ -15,12 +15,14 @@ import { ApiError } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth';
 import { usePreview } from '@/lib/previewContext';
 import { ReadOnlyPreviewError } from '@/lib/previewGuard';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useAfterDialog } from '@features/app/components/TAManagement/useAfterDialog';
 import ChecksPanel from '../components/ChecksPanel';
 import DocumentEditor from '../components/DocumentEditor';
 import DocumentShell from '../components/DocumentShell';
 import DocumentUnavailable from '../components/DocumentUnavailable';
 import RevisionsDrawer from '../components/RevisionsDrawer';
+import SaveBar from '../components/SaveBar';
 import { useDocument } from '../hooks/useDocument';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { useProjectStories } from '../hooks/useProjectStories';
@@ -32,6 +34,8 @@ import '../documents.scss';
 
 /** The read-only preview's calm notice: the guard's own words, as the board's toast says them. */
 const PREVIEW_NOTICE = new ReadOnlyPreviewError().message;
+/** A phone, where the page has a second Save at the foot of the screen. Wider, the messages tab sits there. */
+const PHONE = '(max-width: 767px)';
 /** The API's answer for a revision that does not exist, or was pruned. */
 const REVISION_NOT_FOUND = 'Revision not found';
 
@@ -64,6 +68,7 @@ export default function DocumentPage() {
   const { user } = useAuth();
   const { isPreviewing } = usePreview();
   const { toasts, push, dismiss } = useToasts();
+  const isPhone = useMediaQuery(PHONE);
 
   // A save the API refuses for a story off the board asks the board's stories which ones it lost. Their
   // reader comes after the document's hook, so it is read through a ref an effect keeps current.
@@ -252,6 +257,14 @@ export default function DocumentPage() {
           story={story}
           board={board}
         />
+        {isPhone && editable && (
+          <SaveBar
+            open={dirty || page.saving}
+            saving={page.saving}
+            problem={page.problems[0] ?? null}
+            onSave={() => { void page.save(); }}
+          />
+        )}
         <RevisionsDrawer
           open={drawer.open}
           onClose={() => setDrawer({ open: false, compare: null })}

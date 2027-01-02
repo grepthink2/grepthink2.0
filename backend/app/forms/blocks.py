@@ -46,6 +46,12 @@ SIZE_MAX = 200_000
 
 KINDS = ("section", "short_answer", "long_answer", "number", "choice", "text", "evidence")
 QUESTION_KINDS = ("short_answer", "long_answer", "number", "choice")
+#: The kinds of block a form of each use may have.
+KINDS_OF_USE: dict[str, tuple[str, ...]] = {
+    "final_review": KINDS,
+    "assignment": tuple(kind for kind in KINDS if kind != "evidence"),
+    "project_description": ("section", "short_answer", "long_answer", "choice", "text"),
+}
 ROLES = ("meeting_ta", "review_ta", "instructor")
 SOURCES = (
     "sprint_report",
@@ -202,14 +208,19 @@ def _malformed(place: int, exc: ValidationError) -> DraftError:
 
 
 def _check_use(place: int, block: dict, use: str) -> None:
-    """What only one of the two uses has."""
+    """What only some of the uses have."""
     if use == "final_review":
         if is_question(block):
             roles = block.get("answered_by")
             if not roles or len(set(roles)) != len(roles):
                 raise DraftError(f"Block {place} is not valid: answered_by")
         return
-    if block["kind"] == "evidence":
+    if use == "project_description":
+        if block["kind"] not in KINDS_OF_USE[use]:
+            raise DraftError(f"Block {place} is not valid: a description template has no such kind")
+        if block.get("asked", "once") != "once":
+            raise DraftError(f"Block {place} is not valid: a description template asks once")
+    elif block["kind"] not in KINDS_OF_USE[use]:
         raise DraftError(f"Block {place} is not valid: only a review form shows evidence")
     if "answered_by" in block or block.get("team_note_md"):
         raise DraftError(f"Block {place} is not valid: only a review form has roles and team notes")

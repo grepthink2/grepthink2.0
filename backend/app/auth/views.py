@@ -12,13 +12,17 @@ from app.auth.models import CheckEmailRequest, SignupRequest
 from app.core import db as core_db
 from app.core import events
 from app.core.db import get_client
-from app.core.errors import DatabaseConflictError, DatabaseError
+from app.core.errors import AppError, DatabaseConflictError, DatabaseError
 from app.database.client import get_authenticated_client
 from app.dependencies import require_user, require_user_payload
 from app.institutions.controller import is_school_email
-from app.limiter import limiter
+from app.limiter import limiter, person_or_address
 
 logger = logging.getLogger(__name__)
+
+#: ``create_user``'s answer when there is nothing left to do, unlike its other 409s. Not recorded as
+#: a problem (``EXPECTED`` in ``app.middleware.request_log``).
+PROFILE_EXISTS = "profile_exists"
 
 
 def _has_service_client() -> bool:
@@ -33,7 +37,7 @@ def _has_service_client() -> bool:
     return core_db.service_client is not None
 
 
-@limiter.limit("120/minute")
+@limiter.limit("120/minute", key_func=person_or_address)
 def login_check(request: Request, user_id: str = Depends(require_user)):
     """
     Returns the caller's id and profile role. Used by the frontend
@@ -53,7 +57,7 @@ def login_check(request: Request, user_id: str = Depends(require_user)):
     }
 
 
-@limiter.limit("20/minute")
+@limiter.limit("20/minute", key_func=person_or_address)
 def create_user(  # noqa: C901
     request: Request,
     data: SignupRequest,
@@ -182,9 +186,7 @@ def create_user(  # noqa: C901
                     .execute()
                 )
                 if not picked.data:
-                    raise HTTPException(
-                        status_code=409, detail="Profile already exists for this user"
-                    )
+                    raise AppError(409, PROFILE_EXISTS, "Profile already exists for this user")
                 try:
                     _backfill_edu_email(client)
                 except DatabaseConflictError:
@@ -249,10 +251,7 @@ def create_user(  # noqa: C901
 
             _backfill_edu_email(client)
 
-            raise HTTPException(
-                status_code=409,
-                detail="Profile already exists for this user",
-            )
+            raise AppError(409, PROFILE_EXISTS, "Profile already exists for this user")
 
         # If the signup email is a school email, block it if another account already owns
         # that address as its edu_email (defensive backstop for race conditions;

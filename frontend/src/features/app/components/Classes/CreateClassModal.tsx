@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { parseISO } from 'date-fns';
 import { Upload } from 'lucide-react';
 import { api, type ApiSkippedRosterRow, type ApiSprintFrequency } from '@/lib/api';
@@ -13,6 +13,7 @@ import { DatePickerField } from '@/components/DatePickerField/DatePickerField';
 import { Fold } from '@/components/Fold/Fold';
 import { Input } from '@/components/Input/Input';
 import { Modal } from '@/components/Modal/Modal';
+import { useModalTurn } from '@/components/Modal/useModalTurn';
 import { Select } from '@/components/Select/Select';
 import {
   DEFAULT_SPRINT_COUNT,
@@ -283,7 +284,7 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     let skipped: RosterRowsSkipped | null = null;
     if (csvFile) {
       try {
-        const { inserted_count: added, skipped_rows: rows } = await api.uploadClassRoster(createdId, csvFile);
+        const { student_count: added, skipped_rows: rows } = await api.uploadClassRoster(createdId, csvFile);
         if (rows.length > 0) skipped = { className, added, rows };
       } catch (err) {
         console.error('Failed to upload the roster of a new class:', err);
@@ -304,6 +305,8 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
     closeAndGo('/app/dashboard');
   };
 
+  const view = rosterNotUploaded ? 'failed' : rosterRowsSkipped ? 'skipped' : 'form';
+  const sheetRef = useModalTurn({ view, turn: 'next', open: isOpen });
   return (
     <Modal
       open={isOpen}
@@ -313,7 +316,8 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
       width={600}
       className="create-class-modal"
       // The class was made and only its roster needs a word: no form, so no second Create Class.
-      glideKey={rosterNotUploaded ? 'failed' : rosterRowsSkipped ? 'skipped' : 'form'}
+      ref={sheetRef}
+      glideKey={view}
       footer={created ? (
         <>
           <Button variant="outline" onClick={() => closeAndGo('/app/dashboard')}>
@@ -543,8 +547,8 @@ const CreateClassModal: React.FC<CreateClassModalProps> = ({ isOpen, onClose }) 
               Tasks - External Link (Optional)
             </label>
             <p id="create-class-tasks-url-hint" className="create-class-modal__description">
-              Your class&apos;s task board elsewhere. Everyone in the class sees it as Tasks&nbsp;-&nbsp;External in
-              the sidebar. You can change it later in Class Settings.
+              Your class&apos;s task board elsewhere. Everyone in the class sees it as Tasks&nbsp;-&nbsp;External, under
+              Coursework in the sidebar. You can change it later in Class Settings.
             </p>
             <input
               ref={tasksUrlInput}

@@ -11,6 +11,8 @@ const deleteProject = vi.hoisted(() => vi.fn());
 const assignProductOwner = vi.hoisted(() => vi.fn());
 const removeProductOwner = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api', () => ({ api: { updateProject, deleteProject, assignProductOwner, removeProductOwner } }));
+const uploadProjectLogo = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/projectLogo', () => ({ uploadProjectLogo }));
 
 import EditProjectModal, { type EditProjectModalProps } from '../EditProjectModal';
 
@@ -101,6 +103,13 @@ describe('EditProjectModal', () => {
     expect(within(list).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Details', 'Team']);
     // Asked to open on Meetings, it opens on Details instead.
     expect(screen.getByRole('tab', { name: 'Details' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('calls a member without an email by their name', () => {
+    const member: ApiProjectMember = { user_id: 'u8', first_name: 'Olive', last_name: 'Older', project_role: 'member', joined_at: '2017-10-01' };
+    renderModal({ projectMembers: [member], initialTab: 'team' });
+    expect(screen.getAllByText('Olive Older').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Unknown')).not.toBeInTheDocument();
   });
 
   it('is named Manage Project Admins for someone who only manages admins', () => {
@@ -348,6 +357,86 @@ describe('EditProjectModal — Team roles', () => {
   });
 });
 
+describe('EditProjectModal — the roles the project is looking for', () => {
+  const looking = { ...project, description: 'Ours', looking_for_roles: ['frontend', 'Poet'] } as ApiProject;
+  const save = () => screen.getByRole('button', { name: 'Save Changes' });
+  const chip = (name: string) => screen.getByRole('button', { name });
+
+  it('starts from the project’s roles and sends the new ones alone', async () => {
+    const user = userEvent.setup();
+    const onProjectChange = vi.fn();
+    const { onClose } = renderModal({ project: looking, onProjectChange });
+    expect(chip('Frontend Engineer')).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(chip('Remove Poet'));
+    await user.type(screen.getByRole('textbox', { name: 'Add your own' }), 'Biologist{Enter}');
+    expect(updateProject).not.toHaveBeenCalled(); // Enter adds the label, and saves nothing
+    await user.click(save());
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(updateProject.mock.calls).toEqual([['p1', { looking_for_roles: ['frontend', 'Biologist'] }]]);
+    expect(onProjectChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends an empty list when the last one is taken away', async () => {
+    const user = userEvent.setup();
+    renderModal({ project: { ...looking, looking_for_roles: ['frontend'] } });
+    await user.click(chip('Frontend Engineer'));
+    await user.click(save());
+    expect(updateProject).toHaveBeenCalledWith('p1', { looking_for_roles: [] });
+  });
+
+  it('leaves the roles out when only something else changed', async () => {
+    const user = userEvent.setup();
+    renderModal({ project: looking });
+    await user.type(screen.getByRole('textbox', { name: 'Project name' }), '!');
+    await user.click(save());
+    expect(updateProject).toHaveBeenCalledWith('p1', { name: 'Alpha!', description: 'Ours', team_size: 4 });
+  });
+
+  it('stays open with the reason and the choice when the roles are refused', async () => {
+    const user = userEvent.setup();
+    updateProject.mockRejectedValue(new Error('A project can look for at most 10 roles'));
+    const { onClose } = renderModal({ project: looking });
+    await user.click(chip('Security'));
+    await user.click(save());
+    expect(await screen.findByRole('alert')).toHaveTextContent('A project can look for at most 10 roles');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(chip('Security')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('knows what it saved when a later step fails: going back is a change, and leaving refreshes the page', async () => {
+    const user = userEvent.setup();
+    const onProjectChange = vi.fn();
+    const members = [
+      { user_id: 'u-po', email: 'ana@ucsc.edu', project_role: 'product owner', joined_at: '2026-10-01' },
+    ] as ApiProjectMember[];
+    updateProject.mockResolvedValue({});
+    removeProductOwner.mockRejectedValue(new Error('Not now'));
+    const { onClose } = renderModal({ project: looking, projectMembers: members, onProjectChange });
+    await user.click(chip('Security'));
+    await user.click(screen.getByRole('tab', { name: 'Team' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: /Product Owner/ }), '');
+    await user.click(save());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not now');
+
+    await user.click(screen.getByRole('tab', { name: 'Details' }));
+    await user.click(chip('Security'));
+    await user.click(save());
+    await waitFor(() => expect(updateProject).toHaveBeenCalledTimes(2));
+    expect(updateProject).toHaveBeenLastCalledWith('p1', { looking_for_roles: ['frontend', 'Poet'] });
+
+    expect(onProjectChange).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(onProjectChange).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no roles to someone who only manages admins', () => {
+    renderModal({ project: looking, canEditProjectDetails: false, canManageAdmins: true });
+    expect(screen.queryByRole('group', { name: 'Looking for' })).not.toBeInTheDocument();
+  });
+});
+
 describe('EditProjectModal — the project logo', () => {
   const file = (name: string, type: string) => new File(['x'], name, { type });
   const picker = () => screen.getByLabelText('Upload project logo');
@@ -375,6 +464,19 @@ describe('EditProjectModal — the project logo', () => {
     fireEvent.change(picker(), { target: { files: [file('logo.png', 'image/png')] } });
     expect(screen.queryByText('Please upload an image file')).not.toBeInTheDocument();
     expect(picture()).toHaveAttribute('src', 'blob:new');
+  });
+
+  it('uploads the picked logo and saves the address it got', async () => {
+    const user = userEvent.setup();
+    uploadProjectLogo.mockResolvedValue('https://files.test/p1/logo.png');
+    updateProject.mockResolvedValue({});
+    const { onClose } = renderModal();
+    const logo = file('logo.png', 'image/png');
+    fireEvent.change(picker(), { target: { files: [logo] } });
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(uploadProjectLogo).toHaveBeenCalledWith('p1', logo);
+    expect(updateProject).toHaveBeenCalledWith('p1', expect.objectContaining({ image_url: 'https://files.test/p1/logo.png' }));
   });
 
   it('changes its label in place, and gives Remove’s focus to it', async () => {

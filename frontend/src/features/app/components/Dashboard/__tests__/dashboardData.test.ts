@@ -114,6 +114,14 @@ describe('mapDashboardAssignment, by kind', () => {
     });
   });
 
+  it("opens a feedback form's answers when only a TA has given any, who is not counted", () => {
+    const feedback = { assignment_type: 'feedback', feedback_submitted: 0, feedback_total: 4 };
+    expect(row({ ...feedback, has_feedback_responses: true })).toMatchObject({
+      submitted: 0, total: 4, responsesPath: '/app/modules/feedback/a',
+    });
+    expect(row({ ...feedback, has_feedback_responses: false }).responsesPath).toBeNull();
+  });
+
   it('opens nothing for a type it does not know, and a TSR for a row with none', () => {
     expect(row({ assignment_type: 'quiz' })).toMatchObject({ submitted: 0, total: 0, responsesPath: null });
     expect(row({}).responsesPath).toBe('/app/modules/tsr/a');

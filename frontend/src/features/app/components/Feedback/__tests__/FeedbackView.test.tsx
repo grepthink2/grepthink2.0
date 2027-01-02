@@ -73,6 +73,22 @@ it('counts who responded, and lists who has not, by name', async () => {
   expect(missing()).toEqual(['Casey Park', 'Drew Parker']);
 });
 
+it('marks the answers that are not in the count, and no others', async () => {
+  const given = (id: string, name: string, respondent: string) => ({ ...answers(id, name, ['', '', '', '', '']), respondent });
+  api.getFeedbackOverview.mockResolvedValue({
+    assignment: { id: 'a1', Title: 'Term feedback' },
+    submissions: [
+      given('s1', 'Ana Lopez', 'student'), given('s2', 'Tara Singh', 'ta'),
+      given('s3', 'Drew Parker', 'dropped'), given('s4', 'Lee Wong', 'left'),
+    ],
+    submitted_count: 1, total_count: 1, non_submitters: [],
+  });
+  render(<FeedbackView assignmentId="a1" />);
+  expect(await screen.findByText('1 of 1 students responded')).toBeInTheDocument();
+  const names = screen.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent);
+  expect(names).toEqual(['Ana Lopez', 'Tara Singh TA', 'Drew Parker Dropped', 'Lee Wong Left the class']);
+});
+
 it("shows the API's message when the responses can't load", async () => {
   api.getFeedbackOverview.mockRejectedValue(new Error('Assignment not found'));
   render(<FeedbackView assignmentId="a1" />);

@@ -17,7 +17,9 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
 - **Errors.** Raise `HTTPException` with a fixed `detail`; a failed database request raises
   `DatabaseError` (503 unavailable, 409 conflict, 500 read or write failure, each with a `code`),
   and `app/core/errors.py` logs anything else uncaught and answers
-  `{"detail": "Internal server error", "code": "internal_error"}`. In the web client a failed
+  `{"detail": "Internal server error", "code": "internal_error"}`. Cloudflare's 52x statuses count
+  as unavailable, and `app.core.db` sends a table read that never reached the database once more
+  (never a write or an `.rpc()`). In the web client a failed
   call throws `ApiError` (status, detail and the backend's `code`), and a 401 signs the user out
   locally.
 
@@ -89,8 +91,18 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   That rule lives in `scrum.controller.move_task` and `update_task` (409 `task_needs_hours`) and in the
   connector's `_Checker`; any new writer of `tasks.status` must keep it. The web client reads the unit
   from the board payload (`project.progress_unit`).
+- **Rows from the old GrepThink say so in their id.** Its finished classes, their teams and their people
+  were imported with ids in `01d01d01-…` (then `0001` for a person, `0002` for a class). Two places know
+  that form: `app.core.imported.is_imported(id)` and the SQL function `is_imported(uuid)`. Ask them,
+  never read an id yourself. Such a person has no account and no email, so nobody signs in as them,
+  nothing is sent to them and they can't be messaged (`person.can_message`, contacts and search follow
+  that); such a class is `complete`, is in no analytics, and counts towards PostgREST's 1,000 rows.
 - **`projects.num_members` is derived.** After any `project_members` write call
   `projects.controller.recount_num_members(client, project_ids)`; never read-modify-write it.
+- **A roster upload replaces sections, not the class.** `classes/roster_sections.py` is the one place that
+  works out what an upload inserts, deletes and keeps, for the upload and for its preview (`POST …/roster/preview`). Whatever
+  writes `roster_entries` keeps its rule that a student active in one section has no `dropped` row in
+  another: the reminders and the teams read `status = 'dropped'` alone.
 - **`scrum_master_terms` has one writer.** Only the trigger `project_members_scrum_master_terms`
   on `project_members` (function `trg_project_members_scrum_master_terms`) writes it: a term opens
   when someone becomes a team's scrum master and closes when they stop or leave the team. Python
@@ -99,6 +111,25 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   `app/tsr/scrum_master.py` (`tsr_scrum_master`), never from the live `project_members.role`: the
   role moves on, and the TSR keeps whoever held it when it opened. The fake client runs no
   triggers, so tests seed terms directly.
+
+## Packages
+
+- **Edit the `.in` files, never the `.txt` ones.** `requirements.in` and `requirements-dev.in` name what
+  the app and its tools use; `requirements.txt` and `requirements-dev.txt` are compiled from them and pin
+  every package an install brings. CI, the Dockerfile, Vercel and the boxes install the `.txt` files, so
+  keep their names. After an edit, run the two commands at the top of `requirements.in`, in that order,
+  from `backend/`. Copy them from there: the ones uv writes into the `.txt` files have lost the quotes
+  around `7 days`.
+- **Compile onto the committed files.** uv keeps the pins it finds in them, so only what you changed
+  moves. To raise a package that only other packages bring, add `--upgrade-package <name>` to both.
+- **Name what the app imports.** A package another one requires at an exact version (`postgrest` by
+  `supabase`, `mcp-types` by `mcp`) goes in without a pin: with two, Dependabot, which raises one pin at a
+  time, could raise neither.
+- **A release waits seven days,** in Dependabot (`cooldown`) and in the commands (`--exclude-newer`). CI
+  compiles again and fails on a younger pin, a security fix's included. When one cannot wait, a person
+  adds `--exclude-newer-package "<name>=<date>"` to the commands in `requirements.in` and `test.yml`, and
+  takes it out a week later.
+- **CI also checks that every pin has a ready-made build for an Apple-silicon Mac.**
 
 ## Platform
 
@@ -113,6 +144,23 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   address (`app.chat.providers.redact`). Name new credentials that way, and keep names, grades and
   review text out of exception and log messages, and out of span names: nothing can recognise
   those.
+- **A request's log lines carry its id, and no log holds an address we request.** `app/__init__.py`
+  sets the `httpx` and `httpx2` loggers to WARNING: at INFO they log each address, which can hold an
+  email or a webhook's token. Our own calls use `httpx2`; the database stays on `httpx`, which
+  supabase-py is built on, and neither library's errors are caught by the other's classes.
+  `RequestLogMiddleware` (`app/middleware/request_log.py`) starts the request's id (Vercel's
+  `x-vercel-id`, or a new one), answers it as `X-Request-Id`, and logs one line when the request ends;
+  `app/core/request_context.py` holds the id and the user, and adds the id to Sentry and to every
+  line that reaches the root logger (uvicorn's own loggers, under Docker and `run.py`, do not). Work in a thread pool of your own carries it only if you pass the context on, as `fan_out`
+  does. The user is noted where `verify_supabase_token` runs, so the scrum board connector's requests
+  (`/mcp`, its own tokens) have a line without a user and leave no record. The middleware is given to `TracedFastAPI`, not to `add_middleware`, because the answer to an
+  unhandled error is sent outside every added one.
+- **A refused or failed request by a signed-in user is a `request_failed` event,** at most 30 a minute
+  for each user in each server process. Not recorded: 401, and `EXPECTED` in
+  `app/middleware/request_log.py`, the refusals the web app meets with nothing wrong. A new route the
+  web app calls expecting a refusal belongs in that list; give the refusal a `code` (`AppError`) when
+  the route has another with the same status. Tests leave the record out unless marked
+  `records_refusals`.
 - **Traces are opt-in and delivered before the response completes.** `SENTRY_TRACES_SAMPLE_RATE`
   samples requests that match a FastAPI route (never `/health`, preflights, unmatched paths or the
   connector's `MCP_PATHS`). The sampler reads the routes from the app, and `TracedFastAPI` holds a
@@ -125,16 +173,24 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   delete, saving a review form's answers, a custom assignment's submission, a person's profile, the
   calendar feed, the check of TSR answers, and starting or finishing a chat install and its test
   message. The scrum board's, the search index's, the documents', the forms', the profile's, the TSR check's and
-  team chat's limits are per signed-in user
+  team chat's limits are per signed-in user, each with a key of its own
   (`key_func=_scrum_rate_key` in `app/scrum/views.py`, `_search_rate_key` in `app/search/views.py`,
   `_assignments_rate_key` in `app/assignments/views.py`,
   `_documents_rate_key` in `app/documents/views.py`, `_profiles_rate_key` in `app/profiles/views.py`,
   `_forms_rate_key` in `app/forms/views.py`, `_chat_rate_key` in `app/chat/views.py`), and the calendar feed's
   per link, by a hash of its token under one shared scope (`_feed_rate_key` in
   `app/calendar_feed/views.py`; slowapi's default scope is the path, which holds the token, and a
-  key by the user the token names would let a forged token spend a classmate's bucket): on Vercel every request
-  arrives from the proxy's address, so a limit keyed by address is one bucket for everybody. Add one
-  to any new public or abuse-prone endpoint.
+  key by the user the token names would let a forged token spend a classmate's bucket).
+  `login-check`, `create-user`, message sending and analytics use the shared key,
+  `person_or_address` in `app/limiter.py`: the user id that `verify_supabase_token` puts on
+  `request.state.user_id`, or the address when nobody is signed in. **The rule: a signed-in route
+  counts per person, a public one per address,** because a campus network can put a whole class
+  behind one address. A new signed-in limit passes `key_func=person_or_address`. By address means
+  the visitor's: Vercel's Python runtime starts uvicorn with proxy headers on, so
+  `request.client.host` should be the visitor's address and not the proxy's (tested locally with
+  the same settings, not on the live site). A refusal answers 429 with a `detail`,
+  `code: "rate_limited"` and `Retry-After: 60` (`app/core/errors.py`). Add a limit to any new public
+  or abuse-prone endpoint.
 - **`classes.course_code` is the code that joins a class**, the instructor's "Access Code". It is
   not a label: a class is called by its `name` ("CSE 115A"). Never show `course_code` as the class's
   name, and send it only where joining is the point.
@@ -213,3 +269,39 @@ Read this before changing anything under `backend/`. The root [AGENTS.md](../../
   created). A missing or failing function is a card in `failures[]`, never a 500. The nightly
   `analytics_daily` rollup runs under pg_cron (`prod/2026-10/2026-10-07_analytics_cron.sql`); its
   `class_id` has no foreign key on purpose, so deleted classes keep their history.
+
+## Finding one person's problem
+
+For "it does not work for me", or for somebody who has not told us at all. Steps 1 and 2 are read-only
+SQL in Supabase's editor (PROD is the maintainer's).
+
+1. **Their id, from their email.** `auth.users` also has the person whose profile was never made:
+
+   ```sql
+   SELECT id, created_at, email_confirmed_at, last_sign_in_at
+     FROM auth.users WHERE email = lower('<their email>');
+   -- Signed up with another address: look their school email up instead.
+   SELECT id FROM public.profiles WHERE edu_email = lower('<their school email>');
+   ```
+
+2. **What they were refused**, newest first. Kept for 365 days on PROD:
+
+   ```sql
+   SELECT occurred_at, meta->>'status' AS status, meta->>'code' AS code, meta->>'method' AS method,
+          meta->>'route' AS route, meta->>'request_id' AS request_id
+     FROM public.events
+    WHERE kind = 'request_failed'
+      AND (actor_id = '<id>' OR meta->>'user_id' = '<id>')
+    ORDER BY occurred_at DESC LIMIT 100;
+   ```
+
+   `meta.user_id` is set only when they had no `profiles` row at the time.
+3. **Sentry**, for a 5xx: search `user.id:<id>`, or `request_id:"<request id>"` for one request.
+4. **Vercel's logs**, while they last (an hour on Hobby, a day on Pro): search for the request id. Every
+   line our code wrote for that request ends with it, and the line that starts with `request |` says
+   how it ended. Searching for the user id finds that line for each request they made in the web app,
+   refused or not. The scrum board connector's requests name no user.
+
+**Trouble signing up or in** (a wrong password, a confirmation email or link, Google) never reaches the
+backend: look in Supabase's own Auth logs. Nothing here shows an error inside the browser, a request
+that never arrived, or one refused before the token was read (a 401, or an address with no route).

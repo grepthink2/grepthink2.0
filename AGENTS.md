@@ -95,7 +95,7 @@ review shape below, not the skill's own.
 
 | You are changing | Read first |
 | --- | --- |
-| Anything under `backend/` | [docs/agents/backend.md](docs/agents/backend.md): authorization, batching, errors, routes and the client, SQL, rate limits, email, events |
+| Anything under `backend/` | [docs/agents/backend.md](docs/agents/backend.md): authorization, batching, errors, routes and the client, SQL, packages, rate limits, email, events |
 | Anything under `frontend/` | [docs/agents/frontend.md](docs/agents/frontend.md): the shared UI kit, oxlint and TypeScript 7, the entry chunk, Vitest, local harnesses |
 | The scrum board or its MCP connector | [docs/agents/scrum.md](docs/agents/scrum.md): sprints, status, burnup, move-in, connector tokens |
 | A team's project documents (sprint reports, release summary, test plan and report) | [docs/agents/documents.md](docs/agents/documents.md): the kinds registry, revisions, finalize, who may |
@@ -122,7 +122,8 @@ review shape below, not the skill's own.
 - **A new or changed route** moves its client method (`frontend/src/lib/api/<domain>.ts`) and its entry
   in the agent catalog in the same pull request.
 - **Times:** store instants, compute calendar boundaries in the school's zone, show the viewer's zone.
-- **Frontend UI** comes from `frontend/src/components/`; the first download must not grow.
+- **Frontend UI** comes from `frontend/src/components/`; the first download stays lean and within
+  its budget (`npm run size`).
 
 ## Tech stack
 
@@ -130,7 +131,7 @@ review shape below, not the skill's own.
 | --------- | ------------------------------------------- |
 | Frontend  | React 19, TypeScript 7, Vite 8 (rolldown)   |
 | Styling   | SCSS + design tokens (`src/styles/`), lucide-react icons |
-| Routing   | React Router DOM v7                         |
+| Routing   | React Router v8                             |
 | State     | React Context (auth, class, preview, conversations, notifications) |
 | Backend   | Python 3.12 FastAPI + Uvicorn, slowapi (rate limiting) |
 | Database  | Supabase (managed PostgreSQL) through supabase-py / PostgREST |
@@ -138,7 +139,7 @@ review shape below, not the skill's own.
 | Tests     | pytest + `tests/fake_supabase.py` (backend), Vitest 5 + Testing Library (frontend) |
 | Lint      | ruff check + format (backend), oxlint (pinned exactly) + `lint:design` (frontend) |
 | Coverage  | pytest-cov (`backend/.coveragerc`: branch, `fail_under`), @vitest/coverage-v8 (`vite.config.ts` thresholds), Codecov |
-| Tooling   | Node 24 in CI (`engines` >= 22.12), `backend/requirements-dev.txt` |
+| Tooling   | Node 26 in CI (`engines` >= 22.22), `backend/requirements*.in`, compiled by uv into `requirements*.txt` |
 
 ## Directory structure
 
@@ -150,6 +151,7 @@ backend/app/<feature>/{url,views,controller,models}.py   # one module per featur
   core/authz.py      # class and project access checks shared by controllers
   core/errors.py     # DatabaseError types and handlers; error bodies carry "detail" and "code"
   core/sentry.py     # optional Sentry reporting (SENTRY_DSN, traces with SENTRY_TRACES_SAMPLE_RATE): scrubbing, delivery before the response
+  core/imported.py   # is_imported(id): whether a row came from the old GrepThink, read from its id
   core/events.py     # record(kind, ...) → events table; DB failures never raise; ids and enums only in meta
   analytics/         # per-institution dashboard: SQL functions (RPC) + nightly analytics_daily rollup
   schedule/          # GET /api/schedule: a caller's items in one class (TA meetings expanded per week), by lens
@@ -157,7 +159,8 @@ backend/app/<feature>/{url,views,controller,models}.py   # one module per featur
   calendar_feed/     # a person's private .ics link (calendar_feeds): signed token, the feed built from schedule's builder
   mcp/               # scrum board MCP connector at /mcp (mcp SDK): tools, its own OAuth server, fill controller
   documents/         # a team's documents: kinds registry, revisions, finalize with a frozen snapshot, Markdown
-  forms/             # an instructor's review form and custom assignments: blocks, versions, the answer store
+  forms/             # an instructor's review form, custom assignments and description template (what Create Project
+                     # asks): blocks, versions, the answer store
   chat/              # a team's chat channels, one per service: providers/ (Discord), the install (signed state),
                      # and the reminders the dispatch tick plans from the schedule and posts (CHAT_REMINDERS)
   outbox/             # email outbox: enqueue, dispatcher, kinds, preferences, Maileroo webhook, and its
@@ -189,7 +192,10 @@ frontend/src/
                       # Manage button opens (ChatSettingsModal, a ProviderPanel per service), the installs' callback
                       # (ChatCallback, /app/discord/callback, lazy) and chatModel.ts (services, toggles, the way back)
   features/app/assignmentKind.ts # assignmentKind(type): the one reading of an assignment's type (none = TSR, a new one = unknown)
-  features/forms/     # the form builder (/app/forms/review, /app/forms/assignment/:id), the review form and custom assignments in use:
+  features/app/lookingForRoles.ts # the roles a project can look for (id, label, icon) and a typed label's limits, which the API
+                      # repeats; drawn by components/RolePicker on Create Project and in the edit dialog
+  features/forms/     # the form builder (/app/forms/review, /app/forms/project, /app/forms/assignment/:id), the review form, custom
+                      # assignments and Create Project's description template in use:
                       # model/ (a form as data, no React and no API), hooks/ (the draft that saves itself),
                       # components/read/ (FormPaper: a form as its reader meets it), components/edit/ (start, edit, publish),
                       # components/review/ (the form on a team's review page, lazy; the card to /app/review-guide),
@@ -212,6 +218,8 @@ frontend/src/
   lib/openClassDialogs.ts # openJoinClass(), openCreateClass(): the shell opens those dialogs (a guide's "Take me there")
   lib/openSettings.ts # openSettings(section): the shell opens Settings on that section (/app/settings/<section> too)
   lib/profileSaved.ts # announceProfileSaved(): Settings saved a profile, so a page showing it asks again
+  lib/touchScreen.ts  # touchScreen(), focusOnTouch(): keep the on-screen keyboard down as something opens
+  lib/sidebarGroups.ts # which sidebar groups a person left open, for this tab (sessionStorage); lib/auth.tsx forgets them at sign-out
   components/         # the shared UI kit, each component with its README.md guide and <Folder>.preview.tsx
                       # Stepper for ordered form progress, OrderControls for reordering a list's rows
                       # (kit inventory and rules: docs/agents/frontend.md)
@@ -280,6 +288,8 @@ Use these words in code, copy, comments and the agent catalog:
 - **Late window**: the class-wide `accept_until` after a deadline, opened by the instructor or a TA
   with `class_enrollments.can_extend_deadlines` (`PUT /api/assignments/{id}/late-window`). Never
   "extension": that word is kept for a per-student grant, which does not exist.
+- **Section**: UCSC's split of one class (`01`, `02`), read from the roster file's `Section` column into
+  `roster_entries.section`. Only the roster has them: teams, TAs, assignments and deadlines don't.
 - **Catalog roles** (`frontend/public/.well-known/grepthink-actions.json`, each action's `role`; join
   alternatives with `|`): `public` (no sign-in), `any` (any signed-in user), `student`, `ta` (a class
   TA), `meeting-ta` (the team's meeting TA), `instructor` (the class instructor), `project-member`,
@@ -294,7 +304,7 @@ cd backend && .venv/bin/pip install -r requirements-dev.txt   # runtime + test/l
 .venv/bin/python -m pytest --cov            # same, plus coverage (.coveragerc: branch, fail_under)
 .venv/bin/python run.py                     # serve on :5001 (needs the real repo-root .env; its reloader, watchfiles, comes with requirements-dev.txt)
 
-# Frontend (Node 24)
+# Frontend (Node 26)
 cd frontend && npm ci
 npm run dev                                 # Vite dev server on :5173 (proxies /api)
 npm run lint                                # oxlint: any finding fails (the react-hooks and React Compiler rules are errors)
@@ -316,7 +326,8 @@ Routers are registered in `app/main.py` under these prefixes: `/api` (auth: `log
 meetings), `/api/projects/{project_id}/tsrs` (one team's TSRs, for staff; `app/assignments`), `/api/search` (`index`), `/api/schedule` (a caller's items in one class for a range), `/api/classes/{class_id}/office-hours` and `/api/office-hours/{id}` (office hours and their cancelled dates), `/api/calendar/feed` (the caller's calendar subscription link: show, create or reset, turn off), `/api/projects/{project_id}/documents`,
 `/api/documents` and `/api/classes/{class_id}/documents` (a team's project documents), `/api/classes/{class_id}/forms`,
 `/api/classes/{class_id}/form-starts` and `/api/forms/{form_id}` (an instructor's forms), `/api/projects/{project_id}/review-form`,
-`/api/projects/{project_id}/evidence` and `/api/classes/{class_id}/review-guide` (the review form in use), `/api/projects/{project_id}/chat`
+`/api/projects/{project_id}/evidence` and `/api/classes/{class_id}/review-guide` (the review form in use),
+`/api/classes/{class_id}/project-template` (what Create Project asks), `/api/projects/{project_id}/chat`
 and `/api/chat/connections` (a team's chat channels), `/api/mcp` (the MCP connector's consent
 page answers and the caller's connected apps, Settings → Connected apps), plus attendance routes
 under `/api`. Outside the signed-in surface: `GET /api/calendar/{token}.ics`, the public calendar feed, whose signed token is its only credential (`app/calendar_feed`). Outside `/api`:
@@ -332,8 +343,10 @@ The full agent-facing action catalog (method, params, role) lives at
 ## Before you commit
 - Backend: `.venv/bin/ruff format . && .venv/bin/ruff check . && .venv/bin/python -m pytest --cov` (all green,
   coverage above `.coveragerc`'s `fail_under`).
-- Frontend: `npm run lint && npm run lint:design && npm run build && npm run test:coverage` (no lint findings,
-  all green, thresholds met), then `npm run design:build && npm run design:test && npm run design:check`.
+- Frontend: `npm run lint && npm run lint:design && npm run build && npm run size && npm run test:coverage`
+  (no lint findings, all green, thresholds met), then `npm run design:build && npm run design:test && npm run design:check`.
+- Backend package added or upgraded → edit `requirements.in` or `requirements-dev.in`, then compile both
+  `.txt` files (`docs/agents/backend.md`, "Packages"). Never edit a `.txt` by hand.
 - New backend route → add the matching method to `frontend/src/lib/api/<domain>.ts`, and an entry in the
   agent catalog.
 - New migration → `backend/database/migrations/<YYYY-MM>/<YYYY-MM-DD>_<name>.sql`, in the folder for its

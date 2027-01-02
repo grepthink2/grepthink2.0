@@ -109,4 +109,19 @@ describe('Scene', () => {
     expect(world()).toHaveClass('gt-scene__world--next');
     expect(document.querySelector('.gt-spotlight')).toHaveClass('gt-spotlight--still');
   });
+
+  it('measures the control again when only its contents change', () => {
+    let left = 20;
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(480);
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(304);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this.hasAttribute('data-spot') ? { left, top: 40, width: 90, height: 40 } : { left: 0, top: 0, width: 480, height: 304 }) as DOMRect;
+    });
+    const ringLeft = () => document.querySelector<HTMLElement>('.gt-spotlight__ring')!.style.left;
+    const { rerender } = render(<Scene spotlight={MARK}>{button}</Scene>);
+    expect(ringLeft()).toBe('16px');
+    left = 200;
+    rerender(<Scene spotlight={MARK}><p>First</p>{button}</Scene>);
+    expect(ringLeft()).toBe('196px');
+  });
 });

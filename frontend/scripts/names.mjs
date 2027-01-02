@@ -118,8 +118,8 @@ export const NAMES_ALLOWLIST = [
     status: 'different name',
     keeps: 'Sidebar',
     reason:
-      "The app's sidebar is their one consumer and renders its rows (.sidebar-item) and section " +
-      'titles (.section-title) itself.',
+      "The app's sidebar is their one consumer and renders its rows (.sidebar-item) and its groups' " +
+      'titles (.sidebar-group__toggle) itself.',
   },
   {
     design: 'ProfileMenu',

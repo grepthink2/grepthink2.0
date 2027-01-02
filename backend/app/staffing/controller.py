@@ -38,7 +38,7 @@ from uuid import UUID
 from fastapi import HTTPException
 
 from app.core import authz
-from app.core.db import fan_out, get_client
+from app.core.db import fan_out, get_client, paged
 from app.projects.controller import (
     ROLE_MEMBER,
     ROLE_SCRUM_MASTER,
@@ -133,14 +133,21 @@ def _list_class_students(client, class_id: UUID) -> list[dict]:
 
 
 def _list_class_interest_rows(client, class_id: UUID) -> list[dict]:
-    """All raw interest_form rows scoped to a class."""
-    res = (
-        client.table("interest_form")
-        .select("id, user_id, class_id, project_id, interest_value, interest_reason, updated_at")
-        .eq("class_id", str(class_id))
-        .execute()
+    """All raw interest_form rows scoped to a class.
+
+    Paged: 150 students who each rank eight projects are more rows than one answer holds.
+    """
+    return paged(
+        lambda count: (
+            client.table("interest_form")
+            .select(
+                "id, user_id, class_id, project_id, interest_value, interest_reason, updated_at",
+                count=count,
+            )
+            .eq("class_id", str(class_id))
+            .order("id")
+        )
     )
-    return res.data or []
 
 
 def _project_members_for_class(

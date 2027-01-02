@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { MessageCircle as MessageCircleIcon } from 'lucide-react';
 import { UnreadBadge } from '@/components/UnreadBadge/UnreadBadge';
 import { usePresence } from '@/components/hooks/usePresence';

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type ApiAssignmentDetail, type ApiFormStart, type CreateFormInput } from '@/lib/api';
 import { ApiError } from '@/lib/api/client';
+import type { FormUse } from '../model/types';
 import { reasonOf } from './formDraftStore';
 
 interface Found {
-  /** What was asked for: the class, the assignment and the try. */
+  /** What was asked for: the class, the use, the assignment and the try. */
   key: string;
   formId: string | null;
   starts: ApiFormStart[];
@@ -32,36 +33,36 @@ export interface FormEntry {
 
 const NO_STARTS: ApiFormStart[] = [];
 
-async function find(classId: string, assignmentId: string | null): Promise<Omit<Found, 'key' | 'error'>> {
+async function find(classId: string, use: FormUse, assignmentId: string | null): Promise<Omit<Found, 'key' | 'error'>> {
   const [{ forms }, assignment] = await Promise.all([
     api.getClassForms(classId),
     assignmentId ? api.getAssignment(assignmentId) : Promise.resolve(null),
   ]);
   if (assignment && assignment.class_id !== classId) throw new ApiError(404, 'This assignment is in another of your classes.', '');
-  const form = forms.find((f) => (assignmentId ? f.assignment_id === assignmentId : f.use === 'final_review'));
+  const form = forms.find((f) => (assignmentId ? f.assignment_id === assignmentId : f.use === use));
   if (form) return { formId: form.id, starts: NO_STARTS, assignment };
-  const { starts } = await api.getFormStarts(classId, assignmentId ? 'assignment' : 'final_review');
+  const { starts } = await api.getFormStarts(classId, use);
   return { formId: null, starts, assignment };
 }
 
-/** The class's review form, or an assignment's form; and while there is none, what one can start from. */
-export function useFormEntry(classId: string | null, assignmentId: string | null): FormEntry {
+/** The class's one form of a use, or an assignment's form; and while there is none, what one can start from. */
+export function useFormEntry(classId: string | null, use: FormUse, assignmentId: string | null): FormEntry {
   const [attempt, setAttempt] = useState(0);
   const [found, setFound] = useState<Found | null>(null);
   const [making, setMaking] = useState<{ key: string; error: string | null } | null>(null);
-  const key = `${classId}/${assignmentId}/${attempt}`;
+  const key = `${classId}/${use}/${assignmentId}/${attempt}`;
 
   useEffect(() => {
     if (!classId) return undefined;
     let current = true;
-    find(classId, assignmentId).then(
+    find(classId, use, assignmentId).then(
       (answer) => current && setFound({ ...answer, key, error: null }),
       (err: unknown) => current && setFound({ key, formId: null, starts: NO_STARTS, assignment: null, error: reasonOf(err) }),
     );
     return () => {
       current = false;
     };
-  }, [classId, assignmentId, key]);
+  }, [classId, use, assignmentId, key]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const change = (patch: Partial<Found>) => setFound((f) => (f && f.key === key ? { ...f, ...patch } : f));
@@ -70,7 +71,7 @@ export function useFormEntry(classId: string | null, assignmentId: string | null
     setMaking({ key, error: null });
     try {
       const form = await api.createForm(classId, {
-        use: assignmentId ? 'assignment' : 'final_review', start, title, ...(assignmentId ? { assignment_id: assignmentId } : {}),
+        use, start, title, ...(assignmentId ? { assignment_id: assignmentId } : {}),
       });
       change({ formId: form.id });
       setMaking(null);

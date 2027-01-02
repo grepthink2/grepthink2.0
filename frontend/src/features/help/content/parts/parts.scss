@@ -112,23 +112,13 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+  gap: 8px;
   box-sizing: border-box;
   padding: 8px 12px;
   background: var(--gt-sidebar);
   color: var(--gt-on-fill);
 
-  &__group {
-    display: flex;
-    align-items: center;
-    height: 28px;
-    margin-top: 4px;
-    padding: 0 11px;
-    font-size: 11px;
-    font-weight: var(--gt-weight-semibold);
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-  }
-
+  &__title,
   &__item {
     display: flex;
     align-items: center;
@@ -139,6 +129,17 @@
     line-height: 20px;
     white-space: nowrap;
   }
+
+  &__title {
+    font-weight: var(--gt-weight-semibold);
+
+    > svg:last-child { margin-left: auto; }
+  }
+
+  &__chevron--open { transform: rotate(90deg); }
+
+  // A group's pages: their labels are 8px further in than its title, and their icons are not.
+  &__group &__item { gap: 18px; }
 }
 
 // A narrow picture, as on a phone: `gt-scene-wide` marks what it can do without.

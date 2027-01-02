@@ -9,3 +9,10 @@ it('scrolls with the window, its toolbar staying under the header', () => {
   expect(of('.my-classes-top', 'position')).toBe('sticky');
   expect(of('.my-classes-top', 'top')).toBe('calc(var(--gt-app-header-top, 0px) + var(--gt-app-header-h, 0px))');
 });
+
+it('fills the page, so its buttons end where the header does', () => {
+  for (const rule of cssRules('.my-classes')) {
+    expect(rule.getPropertyValue('max-width')).toBe('');
+    expect(rule.getPropertyValue('padding-right')).toBe('');
+  }
+});

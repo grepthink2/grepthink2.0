@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '@/test/jsonResponse';
+import { uploadAnswer } from '@/test/rosterUpload';
 
 const getSession = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabaseClient', () => ({ supabase: { auth: { getSession } } }));
@@ -86,5 +87,27 @@ describe("updateClassSprints (the class's sprint schedule)", () => {
     await expect(
       classesApi.updateClassSprints('c1', { ...schedule, sprint_count: 4 }),
     ).rejects.toMatchObject({ status: 409, message: inUse });
+  });
+});
+
+describe('uploadClassRoster (a roster file, for the sections it lists)', () => {
+  const file = new File(['x'], 'roster.csv', { type: 'text/csv' });
+  const sent = () => [...(fetchMock.mock.calls[0][1].body as FormData).entries()];
+
+  beforeEach(() => fetchMock.mockResolvedValue(jsonResponse(200, uploadAnswer({ inserted_count: 2 }))));
+
+  it('posts the file alone for an upload that takes no other section off', async () => {
+    const result = await classesApi.uploadClassRoster('c1', file);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/classes/c1/roster');
+    expect(init.method).toBe('POST');
+    expect(sent()).toEqual([['file', file]]);
+    expect(result.inserted_count).toBe(2);
+  });
+
+  it('asks at an address of its own, which never uploads, and names each section to take off', async () => {
+    await classesApi.previewClassRoster('c1', file, { removeSections: ['01', '03'] });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/classes/c1/roster/preview');
+    expect(sent()).toEqual([['file', file], ['remove_sections', '01'], ['remove_sections', '03']]);
   });
 });

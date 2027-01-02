@@ -2,7 +2,7 @@ name: Auto-merge
 
 # Merges the two kinds of pull request into beta that nobody needs to read, once the Tests workflow
 # has passed for exactly the commit being merged:
-#   - Dependabot's minor and patch updates of npm and pip packages. A branch somebody else has
+#   - Dependabot's minor and patch updates of npm and Python packages. A branch somebody else has
 #     pushed to waits for a person: the update needed a fix.
 #   - documents, when somebody adds the label "automerge": Markdown in docs/ or at the top of the
 #     repo or backend/. Never AGENTS.md, CLAUDE.md or docs/agents/, which tell agents what to do.
@@ -55,7 +55,7 @@ jobs:
 
           files=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
           [ -n "$files" ] || leave "No files found."
-          packages='^(frontend/package(-lock)?\.json|backend/requirements(-dev)?\.txt)$'
+          packages='^(frontend/package(-lock)?\.json|backend/requirements(-dev)?\.(in|txt))$'
           documents='^(docs/.+|backend/[^/]+|[^/]+)\.md$'
           instructions='^(docs/agents/.*|(.*/)?(AGENTS|CLAUDE)\.md)$'
 

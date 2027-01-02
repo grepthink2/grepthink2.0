@@ -4,7 +4,7 @@
  * which opens the reset form.
  */
 import React from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router';
 import GradientBackgroundWrapper from '@features/auth/components/GradientBackGroundWrapper';
 // The page's card: without it a reload, which does not pass through ForgotPassword, draws none.
 import './ForgotPassword.scss';

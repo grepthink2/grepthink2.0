@@ -13,6 +13,8 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: $spacing-md;
+
+    @media (max-width: 767px) { flex-direction: column; }
   }
 
   &__title-group {

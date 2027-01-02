@@ -4,8 +4,9 @@ The page used to request ``GET /api/classes/{id}/roster`` for every active class
 and count, per class, the rows ``summarizeRoster().notOnRoster`` counts
 (frontend/src/features/app/components/Dashboard/dashboardData.ts): not a TA,
 registered on GrepThink, and not on the official roster. The summary returns that
-count and the roster's ``uploaded_at`` for every class the caller created, in a
-number of queries that does not depend on how many classes there are.
+count and the roster's ``uploaded_at`` for every active class the caller created, in a
+number of queries that does not depend on how many classes there are. A finished class has
+no alerts, so it is not read.
 """
 
 from __future__ import annotations
@@ -150,8 +151,8 @@ def test_summary_matches_what_the_roster_page_counts(db):
     assert set(summary) == {"classes"}
     by_class = {entry["class_id"]: entry for entry in summary["classes"]}
     assert len(by_class) == len(summary["classes"])
-    # Every class the caller created, whatever its status; nobody else's.
-    assert set(by_class) == {CLASS_A, CLASS_B, CLASS_C}
+    # Every active class the caller created; not the finished one, and nobody else's.
+    assert set(by_class) == {CLASS_A, CLASS_B}
 
     for class_id, entry in by_class.items():
         roster = classes.get_class_roster(class_id, INSTR)
@@ -161,14 +162,33 @@ def test_summary_matches_what_the_roster_page_counts(db):
             "not_on_roster": _not_on_roster(roster),
         }
 
-    # Concretely: A counts A_NOT_ON_ROSTER, and A_BY_ID, whose roster row only matches
-    # by id so the roster page lists them a second time as not on the roster. The
-    # latest upload is the manual row. B has no roster, so both students count.
+    # Concretely: A counts A_NOT_ON_ROSTER, and not A_BY_ID, whose roster row matches only by
+    # id. The latest upload is the manual row. B has no roster, so both students count.
     assert {cid: (e["not_on_roster"], e["roster_uploaded_at"]) for cid, e in by_class.items()} == {
-        CLASS_A: (2, MANUAL_UPLOADED_AT),
+        CLASS_A: (1, MANUAL_UPLOADED_AT),
         CLASS_B: (2, None),
-        CLASS_C: (0, None),
     }
+
+
+def test_a_class_opened_again_is_in_the_summary(db):
+    next(c for c in db.rows("classes") if c["id"] == CLASS_C)["status"] = "active"
+    summary = classes.get_attention_summary(INSTR)
+    assert {entry["class_id"] for entry in summary["classes"]} == {CLASS_A, CLASS_B, CLASS_C}
+
+
+def test_someone_whose_emails_changed_is_on_the_roster(db):
+    # Neither address of A_BY_ID's account is the one the roster lists them under.
+    next(p for p in db.rows("profiles") if p["id"] == A_BY_ID)["edu_email"] = "new@ucsc.edu"
+    db.rows("class_enrollments")[:] = [_enroll(CLASS_A, A_BY_ID)]
+
+    [row] = [s for s in classes.get_class_roster(CLASS_A, INSTR)["students"] if s["id"] == A_BY_ID]
+    assert (row["email"], row["class_status"]) == ("old-address@ucsc.edu", "enrolled")
+    [summary] = [
+        entry
+        for entry in classes.get_attention_summary(INSTR)["classes"]
+        if entry["class_id"] == CLASS_A
+    ]
+    assert summary["not_on_roster"] == 0
 
 
 def test_summary_query_count_does_not_grow_with_classes(db):
@@ -183,7 +203,7 @@ def test_summary_query_count_does_not_grow_with_classes(db):
         db.rows("roster_entries").append(_roster(cid, "stranger@ucsc.edu", "enrolled"))
     db.reset_counter()
     summary = classes.get_attention_summary(INSTR)
-    assert len(summary["classes"]) == 8
+    assert len(summary["classes"]) == 7
     assert db.executes == first, db.trace()
 
 

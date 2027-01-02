@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { CalendarCheck, ChevronRight, ClipboardList, Clock, Video } from 'lucide-react';
 import { useClass, useSelectedClassRole } from '@/lib/classContext';
 import { useAuth } from '@/lib/auth';

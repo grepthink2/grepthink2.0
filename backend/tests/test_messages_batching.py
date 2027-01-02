@@ -39,6 +39,9 @@ S1, S2, S3 = "stu-1", "stu-2", "stu-3"
 ORPHAN = "stu-orphan"  # enrolled, but has no profiles row
 NOBODY = "nobody"  # no rows anywhere
 C1, C2, C3, C4 = "class-1", "class-2", "class-3", "class-4"
+# A class of the old GrepThink, and someone in it who has no account here.
+OLD_CLASS = "01d01d01-0002-8000-8000-000000000007"
+OLD_PERSON = "01d01d01-0001-8000-8000-000000000042"
 
 #: The foreign keys list_contacts embeds over (all in supabase/schema.sql).
 CONTACT_RELATIONS = {
@@ -185,6 +188,40 @@ def test_owning_a_class_is_no_tie_to_another_class_instructor(db):
     assert not [q for q in db.queries if q["op"] in {"insert", "update", "upsert", "delete"}]
 
     assert messages.list_contacts(caller_id=THIRD) == []
+
+
+# --------------------------------------------------- a class of the old GrepThink
+
+
+@pytest.fixture
+def old_class(db):
+    """OLD_CLASS (owned by INSTR): S3, who has an account, and OLD_PERSON, who has none."""
+    db.rows("classes").append({"id": OLD_CLASS, "created_by": INSTR})
+    db.rows("profiles").append({**_profile(OLD_PERSON, "Olive", "Older"), "email": None})
+    _enroll(db, S3, OLD_CLASS)
+    _enroll(db, OLD_PERSON, OLD_CLASS)
+    return db
+
+
+@pytest.mark.parametrize("sender", [INSTR, S3], ids=["their-instructor", "their-classmate"])
+def test_someone_without_an_account_is_refused_like_a_stranger(old_class, sender):
+    assert messages.can_message(sender, OLD_PERSON) is False
+    assert messages.can_message(OLD_PERSON, sender) is False
+
+    with pytest.raises(HTTPException) as exc:
+        messages.send_message(sender_id=sender, body="Hello", to_user_id=OLD_PERSON)
+    assert (exc.value.status_code, exc.value.detail) == (403, "Cannot message this user")
+    assert old_class.writes() == []
+
+
+def test_contacts_leave_out_who_has_no_account_and_keep_who_has(old_class):
+    contacts = [c["id"] for c in messages.list_contacts(caller_id=S3)]
+    assert INSTR in contacts  # the two share the old class and nothing else
+    assert OLD_PERSON not in contacts
+    assert messages.can_message(S3, INSTR) is True
+
+    assert S3 in [c["id"] for c in messages.list_contacts(caller_id=INSTR)]
+    assert OLD_PERSON not in [c["id"] for c in messages.list_contacts(caller_id=INSTR)]
 
 
 # --------------------------------------------------------------- list_contacts

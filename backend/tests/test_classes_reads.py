@@ -52,7 +52,9 @@ def _profile(uid, email, first, last, *, edu=None, role="student"):
     }
 
 
-def _roster(rid, email, status, matched, uploaded_at, first=None, last=None, manual=False):
+def _roster(
+    rid, email, status, matched, uploaded_at, first=None, last=None, manual=False, section=None
+):
     return {
         "id": rid,
         "course_id": CLASS,
@@ -63,6 +65,7 @@ def _roster(rid, email, status, matched, uploaded_at, first=None, last=None, man
         "first_name": first,
         "last_name": last,
         "is_manual": manual,
+        "section": section,
     }
 
 
@@ -267,9 +270,8 @@ def _row(
     }
 
 
-# Sorted by (name.lower(), email). S4 appears twice: once through its roster row's
-# matched_profile_id and once as "not on roster", because the second pass only
-# compares emails. That is today's behaviour and the shape is pinned as is.
+# Sorted by (name.lower(), email). S4 has one row: the roster lists an address their account no
+# longer has, and matched_profile_id says it is theirs.
 EXPECTED_ROSTER = [
     _row(
         R_GHOST,
@@ -364,19 +366,6 @@ EXPECTED_ROSTER = [
         [],
     ),
     _row(
-        S4,
-        "Sid Four",
-        "s4@ucsc.edu",
-        "Sid",
-        "Four",
-        "",
-        "s4@ucsc.edu",
-        "not_on_roster",
-        True,
-        "student",
-        [],
-    ),
-    _row(
         TA1,
         "Tara Aide",
         "ta1@ucsc.edu",
@@ -412,8 +401,75 @@ def test_roster(db, caller, extra):
     out = roster(caller)
 
     assert out["uploaded_at"] == "2026-01-07T00:00:00+00:00"  # manual rows count too
-    assert out["students"] == EXPECTED_ROSTER
+    sections = {} if caller == S1 else {"sections": []}  # the instructor's and the TAs' to see
+    assert out["students"] == [{**row, **sections} for row in EXPECTED_ROSTER]
     assert db.executes <= 4 + extra, db.trace()
+
+
+def _in_sections(db, *rows: tuple[str, str, str]) -> None:
+    """Give S1 these uploaded rows, each ``(section, status, uploaded_at)``, and no other."""
+    db.rows("roster_entries")[:] = [r for r in db.rows("roster_entries") if r["id"] != R_S1]
+    db.rows("roster_entries").extend(
+        _roster(f"r-s1-{n}", "s1@ucsc.edu", status, S1, uploaded_at, section=section)
+        for n, (section, status, uploaded_at) in enumerate(rows)
+    )
+
+
+@pytest.mark.parametrize(("caller", "extra"), CALLERS)
+def test_a_student_in_two_sections_has_one_row(db, caller, extra):
+    _in_sections(
+        db,
+        ("02", "enrolled", "2026-01-08T00:00:00+00:00"),
+        ("01", "waitlisted", "2026-01-09T00:00:00+00:00"),
+    )
+    out = roster(caller)
+    assert db.executes <= 4 + extra, db.trace()
+    [row] = [s for s in out["students"] if s["id"] == S1]
+    assert row["class_status"] == "enrolled"
+    assert out["uploaded_at"] == "2026-01-09T00:00:00+00:00"  # the newest of all rows
+    if caller == S1:
+        assert not any("sections" in s for s in out["students"])
+    else:
+        assert row["sections"] == [
+            {"name": "01", "status": "waitlisted"},
+            {"name": "02", "status": "enrolled"},
+        ]
+
+
+def test_staff_and_students_read_the_same_roster_but_for_the_sections(db):
+    _in_sections(db, ("01", "enrolled", "2026-01-08T00:00:00+00:00"))
+    instructor, ta, student = (roster(caller) for caller in (INSTR, TA1, S1))
+    assert instructor == ta
+    for row in ta["students"]:
+        del row["sections"]
+    assert ta == student
+
+
+def test_a_student_added_by_hand_and_listed_by_the_file_still_has_two_rows(db):
+    db.rows("roster_entries").append(
+        _roster("r-file", "manual@ucsc.edu", "enrolled", None, None, "Manny", "Al", section="01")
+    )
+    rows = [s for s in roster(INSTR)["students"] if s["email"] == "manual@ucsc.edu"]
+    assert sorted((r["class_status"], r["roster_entry_id"], len(r["sections"])) for r in rows) == [
+        ("enrolled", None, 1),
+        ("manual", R_MANUAL, 0),
+    ]
+
+
+def test_someone_whose_emails_changed_is_known_by_any_of_their_rows(db):
+    # S4's row in 01 was saved with their account, the newer one in 02 without.
+    db.rows("roster_entries")[:] = [
+        _roster(
+            "r-1", "old-s4@ucsc.edu", "waitlisted", S4, "2026-01-05T00:00:00+00:00", section="01"
+        ),
+        _roster(
+            "r-2", "old-s4@ucsc.edu", "enrolled", None, "2026-01-06T00:00:00+00:00", section="02"
+        ),
+    ]
+    rows = [s for s in roster(INSTR)["students"] if s["name"] == "Sid Four"]
+    assert [(r["id"], r["class_status"], r["grepthink_status"]) for r in rows] == [
+        (S4, "enrolled", "registered")
+    ]
 
 
 def _set_meeting_tas(db, **by_project):

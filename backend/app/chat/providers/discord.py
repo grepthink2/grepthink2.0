@@ -3,9 +3,8 @@ and delete, and a reminder in Discord's markup.
 
 A webhook's address holds its token (``/webhooks/<id>/<token>``), and whoever holds it can post to
 the channel. So nothing here logs an address, a response body or an exception's text: log lines
-carry the webhook's id, a status code and an exception's type. httpx logs each request's address
-itself, and a filter on its logger takes the token out (``app.chat.providers``, with ``redact``,
-which Sentry's scrubbing applies too).
+carry the webhook's id, a status code and an exception's type. Sentry records each request's address
+itself, and its scrubbing takes the token out (``app.chat.providers.redact``).
 """
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlencode
 
-import httpx
+import httpx2
 
 from app.assignments import deadlines
 from app.chat.providers.base import (
@@ -57,8 +56,8 @@ _MARKUP = re.compile(r"([\\*_~`|\[\]()<>#])")
 _BREAKS_A_LINK = re.compile(r"[<>()\s]")
 
 
-def _client() -> httpx.Client:
-    return httpx.Client(timeout=TIMEOUT_SECONDS)
+def _client() -> httpx2.Client:
+    return httpx2.Client(timeout=TIMEOUT_SECONDS)
 
 
 # -------------------------------------------------------------------- lines ----
@@ -107,7 +106,7 @@ def _channel_from(body: object) -> Channel | None:
     return Channel(workspace_id=ids[2], channel_id=ids[1], webhook_id=ids[0], webhook_secret=token)
 
 
-def _retry_after(response: httpx.Response) -> float:
+def _retry_after(response: httpx2.Response) -> float:
     """The wait a 429 asks for, in seconds: its ``Retry-After`` header, else its body's
     ``retry_after``; 0 when neither reads as a number."""
     raw = response.headers.get("Retry-After")
@@ -180,7 +179,7 @@ class Discord:
                     },
                     auth=(settings.DISCORD_CLIENT_ID, settings.DISCORD_CLIENT_SECRET),
                 )
-        except httpx.HTTPError as exc:
+        except httpx2.HTTPError as exc:
             logger.warning("discord: code exchange failed | %s", type(exc).__name__)
             raise ProviderUnavailable("Discord could not be reached") from None
         status = response.status_code
@@ -258,7 +257,7 @@ class Discord:
                     params={"wait": "true"},
                     json={"content": content, "allowed_mentions": {"parse": []}, "flags": 4},
                 )
-        except httpx.HTTPError as exc:
+        except httpx2.HTTPError as exc:
             logger.warning(
                 "discord: post failed | webhook_id=%s error=%s", webhook_id, type(exc).__name__
             )
@@ -283,7 +282,7 @@ class Discord:
                 response = http.delete(
                     f"{API}/webhooks/{webhook_id}/{connection['webhook_secret']}"
                 )
-        except httpx.HTTPError as exc:
+        except httpx2.HTTPError as exc:
             logger.warning(
                 "discord: webhook delete failed | webhook_id=%s error=%s",
                 webhook_id,

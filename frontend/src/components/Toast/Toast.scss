@@ -28,14 +28,14 @@
 .gt-toast--info .gt-toast__icon { color: var(--gt-info); }
 .gt-toast--leaving { @include gt-settle-leave; }
 .gt-toast__icon { display: inline-flex; flex-shrink: 0; }
-.gt-toast__msg { flex: 1; margin: 0; font-size: 12.5px; color: var(--gt-text-primary); line-height: var(--gt-leading-snug); }
+.gt-toast__msg { flex: 1; margin: 0; font-size: var(--gt-text-body); color: var(--gt-text-primary); line-height: var(--gt-leading-snug); }
 .gt-toast__action {
   border: none;
   background: transparent;
   padding: 2px 4px;
   border-radius: 4px;
   font-family: var(--gt-font-sans);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: var(--gt-weight-semibold);
   color: var(--gt-text-link);
   cursor: pointer;
@@ -44,6 +44,39 @@
 }
 .gt-toast__action:hover { text-decoration: underline; }
 .gt-toast__action:focus-visible { outline: none; box-shadow: var(--gt-focus-ring-tight); }
+// Codebase-side (2026-12-31; folds back at the next design round): the time left, as the GrepThink bulb glowing out.
+// Its greens follow the theme, so that the unlit bulb shows on dark too. The negative margin keeps a one-line toast's height the text's.
+.gt-toast__bulb {
+  position: relative;
+  flex-shrink: 0;
+  width: 18px;
+  height: 27px;
+  margin: -4px 0;
+
+  svg { position: relative; display: block; width: 100%; height: 100%; }
+}
+.gt-toast__bulb-shell { fill: var(--gt-primary-text); }
+.gt-toast__bulb-thread { fill: color-mix(in srgb, var(--gt-primary-text) 50%, var(--gt-canvas)); }
+.gt-toast__bulb-glass { fill: var(--gt-canvas); }
+.gt-toast__light {
+  position: absolute;
+  inset: 0;
+  fill: var(--gt-gold);
+  animation: gt-fade-out var(--gt-toast-time) linear forwards;
+
+  // The glow around the glass, whose middle is 36% of the way down.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -7px -10px 1px; // the gap beside it: no further, over the text
+    background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--gt-gold) 60%, transparent) 30%, transparent 70%);
+  }
+
+  // A fade is not motion, and this one tells the time: it keeps it. The class outranks index.css's `*`.
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: var(--gt-toast-time) !important;
+  }
+}
 .gt-toast__dismiss {
   border: none;
   background: transparent;
@@ -70,8 +103,11 @@
   z-index: var(--gt-z-tooltip);
 }
 
-/* ── Phones (< 768px): a 44px Dismiss, Toast's part of the design file's phone block ── */
+/* ── Phones (< 768px): 44px buttons, Toast's part of the design file's phone block, and the phone's 16px gutter on
+   both sides: a long message ran to the left edge ── */
 @media (max-width: 767px) {
+  .gt-toast-stack { right: 16px; bottom: 16px; max-width: calc(100vw - 32px); }
+  .gt-toast__action { min-height: 44px; }
   .gt-toast__dismiss { min-width: 44px; min-height: 44px; justify-content: center; align-items: center; }
 }
 

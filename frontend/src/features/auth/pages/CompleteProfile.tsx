@@ -18,7 +18,7 @@
  * sign-up) — so AccountDetails only needs to PATCH the name/edu fields.
  */
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { supabase } from '@/lib/supabaseClient';
 import { apiRequest, type ApiProfile } from '@/lib/api';
 import AccountDetails from './AccountDetails';

@@ -155,14 +155,16 @@ export const projectsApi = {
     });
   },
 
-  /** Update a project's name, description, and/or team size (PATCH /api/projects/:id). */
+  /** Update a project's details; answers the project row (PATCH /api/projects/:id). */
   updateProject: async (projectId: string, data: {
     name?: string;
     description?: string;
     team_size?: number;
     image_url?: string | null;
-  }) => {
-    return apiRequest<{ message: string; project: ApiProject }>(`/api/projects/${projectId}`, {
+    /** Replaces the whole list; an empty one clears it. */
+    looking_for_roles?: string[];
+  }): Promise<ApiProject> => {
+    return apiRequest<ApiProject>(`/api/projects/${projectId}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     });

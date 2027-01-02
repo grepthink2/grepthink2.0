@@ -23,7 +23,7 @@ export interface DrawerProps extends Omit<HTMLAttributes<HTMLElement>, 'title' |
   width?: number | string;
   /** Holds the drawer open while it saves: the × is disabled, and Esc and the scrim do nothing. @default false */
   closeDisabled?: boolean;
-  /** Takes focus on open (otherwise `[data-autofocus]`, then the first field, then the sheet). */
+  /** Takes focus on open (otherwise `[data-autofocus]`, then the first field, except on a touch screen, then the sheet). */
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** The drawer's name when it has no visible title (the phone navigation: "Main menu"). */
   ariaLabel?: string;

@@ -47,6 +47,13 @@ describe('Textarea', () => {
     expect(area).not.toHaveAccessibleDescription();
   });
 
+  it('holds `count` against the limit when the form counts its own way', () => {
+    const four = String.fromCodePoint(0x1f600).repeat(4);
+    const { container } = render(<Textarea label="Bio" value={four} onChange={() => {}} maxLength={5} count={4} />);
+    expect(screen.getByLabelText('Bio')).not.toHaveAttribute('aria-invalid');
+    expect(container.querySelector('.gt-field__count')).toHaveTextContent('4 / 5');
+  });
+
   it('keeps text past the limit and flags it', async () => {
     const { container } = render(<Controlled label="Note" maxLength={5} />);
     const area = screen.getByRole('textbox', { name: 'Note' });

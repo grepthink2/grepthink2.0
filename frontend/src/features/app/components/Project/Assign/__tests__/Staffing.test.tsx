@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiProject, ApiStaffingProjectRank } from '@/lib/api';
 import { stubMotion } from '@/test/motion';
@@ -108,10 +108,7 @@ describe('Staffing', () => {
   );
 
   it('clears the error when the next seat change starts', async () => {
-    vi.mocked(api.updateProject).mockResolvedValue({
-      message: 'Project updated',
-      project: ROBOT_ARM_WITH_4_SEATS,
-    });
+    vi.mocked(api.updateProject).mockResolvedValue(ROBOT_ARM_WITH_4_SEATS);
     const user = userEvent.setup();
     render(staffingPage());
     await failSeatChange(user, 'Add seat to Robot Arm');
@@ -163,7 +160,7 @@ describe('Staffing: a refused seat change', () => {
         answer = () => resolve({ projects: [ROBOT_ARM, drone] });
       }));
     vi.mocked(api.updateProject).mockRejectedValueOnce(new Error(SEAT_ERROR))
-      .mockResolvedValue({ message: '', project: ROBOT_ARM_WITH_4_SEATS });
+      .mockResolvedValue(ROBOT_ARM_WITH_4_SEATS);
     const user = userEvent.setup();
     render(staffingPage());
     await user.click(await screen.findByRole('button', { name: 'Add seat to Robot Arm' }));
@@ -211,7 +208,7 @@ describe('Staffing: its motion', () => {
   });
 
   it('folds the error away with its words as the next change starts', async () => {
-    vi.mocked(api.updateProject).mockResolvedValue({ message: '', project: ROBOT_ARM_WITH_4_SEATS });
+    vi.mocked(api.updateProject).mockResolvedValue(ROBOT_ARM_WITH_4_SEATS);
     const user = userEvent.setup();
     render(staffingPage());
     await failSeatChange(user, 'Add seat to Robot Arm');

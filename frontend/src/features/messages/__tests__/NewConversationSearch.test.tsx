@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { stubMotion } from '@/test/motion';
 import { Where } from '@/test/Where';
+import { onTouchScreen } from '@/test/touch';
 import { NewConversationSearch } from '../components/NewConversationSearch';
 
 vi.mock('@/lib/api', () => ({ api: { getContacts: vi.fn() } }));
@@ -33,6 +34,16 @@ describe('NewConversationSearch', () => {
 
     const nobody = screen.getByRole('button', { name: 'Unknown' });
     expect(nobody.querySelector('.gt-avatar')).toHaveTextContent(/^\?$/);
+  });
+
+  it.each([['the search', false], ['the panel on a touch screen, where the keyboard would cover the people', true]])('opens on %s, and gives focus back', async (_, touch) => {
+    if (touch) onTouchScreen();
+    vi.mocked(api.getContacts).mockResolvedValue({ contacts: [] });
+    render(<MemoryRouter><NewConversationSearch /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    expect(touch ? screen.getByRole('dialog', { name: 'New conversation' }) : screen.getByPlaceholderText('Search classmates…')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'New conversation' })).toHaveFocus();
   });
 
   it('asks the server for what was typed, and writes to the person chosen', async () => {

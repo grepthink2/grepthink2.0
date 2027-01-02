@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { PencilLine as PencilLineIcon, Search as SearchIcon, X as XIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { ApiContact } from '@/lib/api';
@@ -8,6 +8,7 @@ import { Avatar } from '@/components/Avatar/Avatar';
 import { Popover } from '@/components/Popover/Popover';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { useStagger } from '@/components/hooks/useStagger';
+import { touchScreen } from '@/lib/touchScreen';
 
 /**
  * Button + Popover in the messages left-pane header that lets the user
@@ -69,6 +70,12 @@ export const NewConversationSearch: React.FC = () => {
     };
   }, [open, query]);
 
+  // On a touch screen the panel takes focus, not the search: the people are listed to pick from, and the keyboard would
+  // cover them.
+  useEffect(() => {
+    if (open && touchScreen()) resultsRef.current?.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+  }, [open]);
+
   // The last search is cleared here, not on closing: the panel shows it until it has gone.
   const handleOpen = () => {
     setOpen(true);
@@ -108,6 +115,7 @@ export const NewConversationSearch: React.FC = () => {
       className="new-conv-search__panel"
       role="dialog"
       aria-label="New conversation"
+      tabIndex={-1}
       anchor={(
         <button
           ref={triggerRef}
@@ -125,7 +133,7 @@ export const NewConversationSearch: React.FC = () => {
       <div className="new-conv-search__input-row">
         <SearchIcon size={15} className="new-conv-search__icon" />
         <input
-          autoFocus
+          autoFocus={!touchScreen()}
           type="text"
           className="new-conv-search__input"
           placeholder="Search classmates…"

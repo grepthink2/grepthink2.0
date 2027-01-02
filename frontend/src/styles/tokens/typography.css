@@ -24,6 +24,10 @@
   --gt-text-h1:         32px;  /* page titles */
   --gt-text-display:    40px;  /* hero / welcome */
 
+  /* The least a field's text may be: none here, 16px on phones (below). calc() keeps it out of tokens.json,
+     which holds one value and would lose the phone's. */
+  --gt-field-text-min:  calc(0px);
+
   /* Line-heights */
   --gt-leading-tight:   1.2;
   --gt-leading-snug:    1.4;
@@ -34,5 +38,11 @@
   --gt-tracking-tight:  -0.01em;
   --gt-tracking-normal: 0;
   --gt-tracking-wide:   0.03em;   /* uppercase labels */
-  --gt-tracking-caps:   0.5px;    /* sidebar section titles */
+  --gt-tracking-caps:   0.5px;    /* small all-caps headings */
+}
+
+/* iOS zooms the page in when a field with text under 16px takes focus, and leaves it zoomed. A field's stylesheet
+   writes its size as max(<size>, var(--gt-field-text-min)). */
+@media (max-width: 767px) {
+  :root { --gt-field-text-min: 16px; }
 }

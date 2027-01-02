@@ -1,6 +1,6 @@
 import { Download, Info } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Table, type TableColumn, type TableSort } from '@/components/Table/Table';
 import type { ApiAnalyticsBreakdownRow } from '@/lib/api/types';
 import { percent } from '../utils/analyticsFormat';

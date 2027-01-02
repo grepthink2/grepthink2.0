@@ -294,6 +294,9 @@
     font-size: var(--gt-text-body);
     font-weight: var(--gt-weight-medium);
     color: var(--gt-text-primary);
+    // A label somebody typed can be one long word.
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 }
 

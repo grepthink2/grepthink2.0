@@ -39,13 +39,37 @@ describe('Toast', () => {
     expect(onDismiss).toHaveBeenCalled();
   });
 
-  it('gives Dismiss a 44px target on phones', () => {
+  it('shows the time it has as a lit bulb, and none when it stays until dismissed', () => {
+    const bulb = () => document.querySelector<HTMLElement>('.gt-toast__bulb');
+    const time = () => bulb()?.style.getPropertyValue('--gt-toast-time');
+    const { rerender } = render(<Toast variant="success" message="Saved" onDismiss={() => {}} />);
+    expect(time()).toBe('5000ms');
+    expect(bulb()).toHaveAttribute('aria-hidden', 'true');
+    rerender(<Toast variant="error" message="Failed" onDismiss={() => {}} />);
+    expect(time()).toBe('8000ms');
+    rerender(<Toast variant="error" message="Failed" actionLabel="Retry" onDismiss={() => {}} />);
+    expect(bulb()).toBeNull();
+    rerender(<Toast message="Saved" duration={0} onDismiss={() => {}} />);
+    expect(bulb()).toBeNull();
+    rerender(<Toast message="Saved" />);
+    expect(bulb()).toBeNull();
+  });
+
+  it('keeps the bulb’s time under reduced motion', () => {
+    render(<Toast message="Saved" onDismiss={() => {}} />);
+    const [light] = cssRules('.gt-toast__light', 'prefers-reduced-motion');
+    expect(light.getPropertyValue('animation-duration')).toBe('var(--gt-toast-time)');
+    expect(light.getPropertyPriority('animation-duration')).toBe('important');
+  });
+
+  it('gives Dismiss a 44px target on phones, and the action its height', () => {
     render(<Toast message="Saved" onDismiss={() => {}} />);
     const [phone] = cssRules('.gt-toast__dismiss', 'max-width: 767px');
     expect(phone.getPropertyValue('min-width')).toBe('44px');
     expect(phone.getPropertyValue('min-height')).toBe('44px');
     expect(phone.getPropertyValue('justify-content')).toBe('center');
     expect(phone.getPropertyValue('align-items')).toBe('center');
+    expect(cssRules('.gt-toast__action', 'max-width: 767px')[0].getPropertyValue('min-height')).toBe('44px');
   });
 
   // Without animations a toast goes in the moment its time is up.

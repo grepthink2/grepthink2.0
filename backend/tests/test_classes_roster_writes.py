@@ -1,4 +1,4 @@
-"""Roster writes: taking dropped students off their teams after a roster upload,
+"""Roster writes: uploading a roster, taking its dropped students off their teams,
 and removing a student from a class (by the instructor, or by leaving).
 
 Before: ``_remove_dropped_roster_students_from_teams`` handled one membership at a
@@ -16,6 +16,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.classes import controller as classes
+from app.core.errors import DatabaseError
 from tests.fake_supabase import FakeSupabase
 
 INSTR, OTHER_INSTR = "instr", "instr-2"
@@ -148,13 +149,25 @@ def _notified(db, pid: str) -> Counter:
 # -------------------------------------------------- dropped students on teams
 
 
-def test_dropped_students_leave_their_teams_and_only_those_who_stay_hear_about_it(db):
-    assert classes._remove_dropped_roster_students_from_teams(db, CLASS) == 3
+def _drop(db) -> int:
+    """Take the fixture roster's dropped students off their teams. What it costs to read them and
+    the teams is not counted: an upload has read both."""
+    dropped = {
+        r["matched_profile_id"]: r
+        for r in db.rows("roster_entries")
+        if r["status"] == "dropped" and r["matched_profile_id"]
+    }
+    projects = classes._projects_with_member_ids(db, CLASS)
+    db.reset_counter()
+    return classes._remove_dropped_roster_students_from_teams(db, CLASS, dropped, projects)
 
-    # Counted before anything below touches the fake: roster + projects-with-members reads,
-    # one membership delete, a recount read and one update per affected project (2), one
-    # notification insert, one request delete.
-    assert db.executes <= 8, db.trace()
+
+def test_dropped_students_leave_their_teams_and_only_those_who_stay_hear_about_it(db):
+    assert _drop(db) == 3
+
+    # Counted before anything below touches the fake: one request delete, one membership delete,
+    # a recount read and one update per affected project (2), one notification insert.
+    assert db.executes <= 6, db.trace()
     assert [q["op"] for q in db.queries if q["table"] == "notifications"] == ["insert"]
     assert [
         q["op"] for q in db.queries if q["table"] == "project_members" and q["op"] in WRITE_OPS
@@ -162,7 +175,7 @@ def test_dropped_students_leave_their_teams_and_only_those_who_stay_hear_about_i
 
     assert _members(db, P1) == [S1, S4]
     assert _members(db, P2) == [S7]
-    assert _members(db, P3) == [S6]  # the unmatched dropped row changes nothing
+    assert _members(db, P3) == [S6]
     assert _members(db, P9) == [S3]  # other classes' teams are untouched
     assert (_num_members(db, P1), _num_members(db, P2), _num_members(db, P3)) == (2, 1, 1)
 
@@ -214,9 +227,8 @@ def test_nothing_happens_without_dropped_students(db):
     db.rows("roster_entries")[:] = [
         r for r in db.rows("roster_entries") if r["status"] != "dropped"
     ]
-    assert classes._remove_dropped_roster_students_from_teams(db, CLASS) == 0
-    assert not [q for q in db.queries if q["op"] in WRITE_OPS]
-    assert db.executes <= 2, db.trace()
+    assert _drop(db) == 0
+    assert db.executes == 0, db.trace()
 
 
 def test_dropped_students_on_no_team_still_lose_their_pending_requests(db):
@@ -226,7 +238,7 @@ def test_dropped_students_on_no_team_still_lose_their_pending_requests(db):
     db.rows("project_join_requests").append(  # an invitation counts too
         {**_request("inv-s5-p1", S5, P1, "pending"), "invited_by": S1}
     )
-    assert classes._remove_dropped_roster_students_from_teams(db, CLASS) == 0
+    assert _drop(db) == 0
     assert sorted(r["id"] for r in db.rows("project_join_requests")) == [
         "jr-s1-p2",
         "jr-s1-p3",
@@ -242,14 +254,25 @@ def test_roster_upload_reports_how_many_students_left_teams(db):
         "Email Address,Status,First Name,Last Name\n"
         "s1@ucsc.edu,Enrolled,Sam,One\n"
         "s3@ucsc.edu,Dropped,Sid,Three\n"
+        "unknown@ucsc.edu,Dropped,Una,Known\n"  # no account: on no team
     )
     out = classes.upload_class_roster(CLASS, csv, INSTR)
     assert out == {
-        "inserted_count": 2,
+        "inserted_count": 3,
         "matched_count": 2,
         "removed_from_teams": 1,
         "skipped_rows": [],
+        "sections": [{"name": None, "students": 1}],
+        "replaced": [{"name": None, "students": 1}],
+        "kept": [],
+        "student_count": 1,
+        "replaced_count": 1,
+        "left_out": 0,
+        "leaving_teams": [{"name": "Sid Three", "project_name": "Alpha"}],
     }
+    # The class, the accounts, the roster and the teams; the new rows, then the old ones; the
+    # reminder; and the team it takes one student off: requests, membership, recount, notice.
+    assert db.executes <= 12, db.trace()
     assert _members(db, P1) == [S1, S4]
     assert _notified(db, P1) == Counter({S1: 1, S4: 1})
 
@@ -292,6 +315,273 @@ def test_a_roster_with_nobody_to_add_is_refused_and_writes_nothing(db, rows, det
         classes.upload_class_roster(CLASS, csv, INSTR)
     assert (exc.value.status_code, exc.value.detail) == (400, detail)
     assert not [q for q in db.queries if q["op"] in WRITE_OPS]
+
+
+# ------------------------------------------------- a roster for each section
+#
+# S3 is on Alpha and S2 on Beta. The fixture's roster names no sections, so the first upload of a
+# file that names them replaces all of it.
+
+
+def _csv(*rows: str) -> str:
+    return "Section,Email Address,Status,First Name,Last Name\n" + "\n".join(rows)
+
+
+ONE = _csv("1,s1@ucsc.edu,Enrolled,Sam,One", "1,s3@ucsc.edu,Enrolled,Sid,Three")
+TWO = _csv("2,s2@ucsc.edu,Enrolled,Sara,Two")
+LEFT_ONE = _csv("1,s1@ucsc.edu,Enrolled,Sam,One", "1,s3@ucsc.edu,Dropped,Sid,Three")
+LEFT_TWO = _csv("2,s2@ucsc.edu,Dropped,Sara,Two")
+JOINED_TWO = _csv("2,s2@ucsc.edu,Enrolled,Sara,Two", "2,s3@ucsc.edu,Enrolled,Sid,Three")
+NO_SECTIONS = "Email Address,Status\ns1@ucsc.edu,Enrolled\n"
+
+
+def _account(db, uid: str) -> dict:
+    return next(p for p in db.rows("profiles") if p["id"] == uid)
+
+
+def _uploaded(db) -> list[tuple]:
+    return sorted((r["email"][:2], r["section"], r["status"]) for r in db.rows("roster_entries"))
+
+
+def _ids(db) -> list[str]:
+    return [r["id"] for r in db.rows("roster_entries")]
+
+
+def _roster_writes(db) -> list[str]:
+    return [q["op"] for q in db.writes() if q["table"] == "roster_entries"]
+
+
+def test_a_second_section_leaves_the_first_alone(db):
+    classes.upload_class_roster(CLASS, ONE, INSTR)
+    first = _ids(db)
+    out = classes.upload_class_roster(CLASS, TWO, INSTR)
+    assert _uploaded(db) == [
+        ("s1", "01", "enrolled"),
+        ("s2", "02", "enrolled"),
+        ("s3", "01", "enrolled"),
+    ]
+    assert _ids(db)[:2] == first
+    assert (out["sections"], out["replaced"], out["kept"]) == (
+        [{"name": "02", "students": 1}],
+        [],
+        [{"name": "01", "students": 2}],
+    )
+
+
+@pytest.mark.parametrize("csv", [ONE, LEFT_ONE, NO_SECTIONS], ids=["one", "left-one", "none"])
+def test_the_same_file_twice_gives_one_set_of_rows(db, csv):
+    classes.upload_class_roster(CLASS, csv, INSTR)
+    once = _uploaded(db)
+    classes.upload_class_roster(CLASS, csv, INSTR)
+    assert _uploaded(db) == once
+
+
+def test_a_dry_run_changes_nothing_and_the_upload_does_what_it_said(db):
+    classes.upload_class_roster(CLASS, ONE, INSTR)
+    db.reset_counter()
+    asked = classes.upload_class_roster(CLASS, LEFT_ONE, INSTR, dry_run=True)
+    assert db.writes() == []
+    assert db.executes <= 4, db.trace()  # the class, the accounts, the roster, the teams
+    assert asked["leaving_teams"] == [{"name": "Sid Three", "project_name": "Alpha"}]
+    assert asked["removed_from_teams"] == 1
+    assert S3 in _members(db, P1)
+
+    assert classes.upload_class_roster(CLASS, LEFT_ONE, INSTR) == asked
+    assert _members(db, P1) == [S1, S4]
+
+
+def test_a_student_who_moves_section_keeps_their_team(db):
+    for csv in (ONE, JOINED_TWO, LEFT_ONE):
+        out = classes.upload_class_roster(CLASS, csv, INSTR)
+        assert (out["leaving_teams"], out["removed_from_teams"]) == ([], 0)
+    assert S3 in _members(db, P1)
+    assert ("s3", "01", "dropped") not in _uploaded(db)
+
+
+def test_a_student_enrolled_under_one_address_and_dropped_under_another_keeps_their_team(db):
+    _account(db, S3)["edu_email"] = "sid@school.example.edu"
+    classes.upload_class_roster(CLASS, JOINED_TWO, INSTR)  # as s3@ucsc.edu
+    before = _ids(db)
+    out = classes.upload_class_roster(
+        CLASS, _csv("1,sid@school.example.edu,Dropped,Sid,Three"), INSTR
+    )
+    assert (out["inserted_count"], out["leaving_teams"], out["removed_from_teams"]) == (0, [], 0)
+    assert _ids(db) == before
+    assert S3 in _members(db, P1)
+
+
+def test_a_student_listed_before_they_had_an_account_is_known_by_its_other_address(db):
+    sid = _account(db, S3)
+    sid["email"] = "someone.else@example.com"  # nobody has the school address yet
+    classes.upload_class_roster(CLASS, _csv("2,sid@school.example.edu,Enrolled,Sid,Three"), INSTR)
+    assert [r["matched_profile_id"] for r in db.rows("roster_entries")] == [None]
+    sid.update(email="sid@home.example.com", edu_email="sid@school.example.edu")
+
+    out = classes.upload_class_roster(
+        CLASS, _csv("1,sid@home.example.com,Dropped,Sid,Three"), INSTR
+    )
+    assert (out["leaving_teams"], out["removed_from_teams"]) == ([], 0)
+    assert S3 in _members(db, P1)
+
+
+def test_a_row_keeps_its_account_when_no_account_has_its_email_any_more(db):
+    classes.upload_class_roster(CLASS, ONE, INSTR)
+    _account(db, S3).update(email="sid@home.example.com", edu_email="sid@school.example.edu")
+
+    out = classes.upload_class_roster(CLASS, ONE, INSTR)
+    assert out["matched_count"] == 2
+    assert {r["email"]: r["matched_profile_id"] for r in db.rows("roster_entries")} == {
+        "s1@ucsc.edu": S1,
+        "s3@ucsc.edu": S3,
+    }
+    asked = classes.upload_class_roster(CLASS, LEFT_ONE, INSTR, dry_run=True)
+    assert asked["leaving_teams"] == [{"name": "Sid Three", "project_name": "Alpha"}]
+    assert classes.upload_class_roster(CLASS, LEFT_ONE, INSTR) == asked
+    assert _members(db, P1) == [S1, S4]
+
+
+def test_a_student_whose_address_changed_and_who_moves_section_is_still_their_account(db):
+    classes.upload_class_roster(CLASS, ONE, INSTR)
+    _account(db, S3)["email"] = "sid@home.example.com"  # the files keep s3@ucsc.edu
+    for csv in (JOINED_TWO, LEFT_ONE):
+        classes.upload_class_roster(CLASS, csv, INSTR)
+    assert [
+        (r["section"], r["status"], r["matched_profile_id"])
+        for r in db.rows("roster_entries")
+        if r["email"] == "s3@ucsc.edu"
+    ] == [("02", "enrolled", S3)]
+
+    gone = _csv("2,s2@ucsc.edu,Enrolled,Sara,Two", "2,s3@ucsc.edu,Dropped,Sid,Three")
+    asked = classes.upload_class_roster(CLASS, gone, INSTR, dry_run=True)
+    assert asked["leaving_teams"] == [{"name": "Sid Three", "project_name": "Alpha"}]
+
+
+def test_an_account_the_lookup_finds_wins_over_the_one_on_the_old_row(db):
+    classes.upload_class_roster(CLASS, ONE, INSTR)
+    _account(db, S3)["email"] = "sid@home.example.com"
+    _account(db, S6)["email"] = "s3@ucsc.edu"
+    classes.upload_class_roster(CLASS, LEFT_ONE, INSTR)
+    assert S3 in _members(db, P1)
+    assert _members(db, P3) == []
+
+
+def test_a_student_put_back_on_a_team_keeps_it_when_another_section_is_uploaded(db):
+    classes.upload_class_roster(CLASS, LEFT_TWO, INSTR)
+    assert S2 not in _members(db, P2)
+    db.rows("project_members").append(_member(P2, S2))
+
+    out = classes.upload_class_roster(CLASS, ONE, INSTR)
+    assert ("s2", "02", "dropped") in _uploaded(db)
+    assert (out["leaving_teams"], out["removed_from_teams"]) == ([], 0)
+    assert S2 in _members(db, P2)
+
+
+def test_removing_a_section_takes_its_rows_off_and_nobody_off_a_team(db):
+    classes.upload_class_roster(CLASS, ONE, INSTR)
+    classes.upload_class_roster(CLASS, TWO, INSTR)
+    out = classes.upload_class_roster(CLASS, ONE, INSTR, remove_sections=["2"])
+    assert _uploaded(db) == [("s1", "01", "enrolled"), ("s3", "01", "enrolled")]
+    assert out["replaced"] == [{"name": "01", "students": 2}, {"name": "02", "students": 1}]
+    assert (out["kept"], out["left_out"], out["leaving_teams"]) == ([], 1, [])
+    assert S2 in _members(db, P2)
+
+
+def test_removing_a_section_the_roster_does_not_have_changes_nothing(db):
+    classes.upload_class_roster(CLASS, ONE, INSTR)
+    plain = classes.upload_class_roster(CLASS, TWO, INSTR, dry_run=True)
+    asked = classes.upload_class_roster(
+        CLASS, TWO, INSTR, dry_run=True, remove_sections=["03", " "]
+    )
+    assert asked == plain
+
+
+def test_removing_a_section_by_a_name_no_section_can_have_is_refused(db):
+    with pytest.raises(HTTPException) as refused:
+        classes.upload_class_roster(CLASS, ONE, INSTR, remove_sections=["02", "01/02"])
+    assert (refused.value.status_code, refused.value.detail) == (400, "Unknown section: '01/02'")
+    assert db.writes() == []
+
+
+def test_an_upload_that_cannot_save_leaves_the_old_roster(db):
+    def _refuse(_db, _row):
+        raise DatabaseError(operation="write", target="roster_entries")
+
+    before = _ids(db)
+    db.triggers[("roster_entries", "insert")] = _refuse
+    with pytest.raises(DatabaseError):
+        classes.upload_class_roster(CLASS, LEFT_ONE, INSTR)
+    assert _ids(db) == before
+    assert _members(db, P1) == [S1, S3, S4]
+    assert [q["op"] for q in db.writes()] == ["insert"]
+
+
+def test_every_old_row_of_a_large_section_goes(db):
+    db.max_rows = 100  # a server that answers fewer rows than a page asks for
+    classes.upload_class_roster(
+        CLASS, _csv(*(f"1,st{i}@example.edu,Enrolled,," for i in range(450))), INSTR
+    )
+    assert len(_ids(db)) == 450
+    assert _roster_writes(db) == ["insert", "delete"]
+    db.reset_counter()
+    three = _csv(*(f"1,st{i}@example.edu,Enrolled,," for i in range(3)))
+    out = classes.upload_class_roster(CLASS, three, INSTR)
+    assert sorted(r["email"] for r in db.rows("roster_entries")) == [
+        "st0@example.edu",
+        "st1@example.edu",
+        "st2@example.edu",
+    ]
+    assert (out["replaced"], out["left_out"]) == ([{"name": "01", "students": 450}], 447)
+    # One insert, so all of the new rows are saved or none is, and only then the old ones, their
+    # ids a hundred at a time: they travel in the request's address.
+    assert _roster_writes(db) == ["insert", *["delete"] * 5]
+    deletes = [q for q in db.writes() if (q["table"], q["op"]) == ("roster_entries", "delete")]
+    assert max(len(v) for q in deletes for col, _, v in q["filters"] if col == "id") == 100
+
+
+def test_no_upload_touches_a_student_added_by_hand_or_another_class(db):
+    by_hand = {**_roster("s4@ucsc.edu", "manual", S4, "Sky", "Four"), "is_manual": True}
+    elsewhere = {**_roster("s1@ucsc.edu", "enrolled", S1), "id": "r-2", "course_id": OTHER_CLASS}
+    db.rows("roster_entries").extend([by_hand, elsewhere])
+    for csv, remove in [
+        (ONE, ()),
+        (TWO, ()),
+        (LEFT_ONE, ()),
+        (JOINED_TWO, ()),
+        (ONE, ["02"]),
+        (NO_SECTIONS, ()),
+    ]:
+        classes.upload_class_roster(CLASS, csv, INSTR, remove_sections=remove)
+        assert [r for r in db.rows("roster_entries") if r["id"] in (by_hand["id"], "r-2")] == [
+            by_hand,
+            elsewhere,
+        ]
+    assert _ids(db)[:2] == [by_hand["id"], "r-2"] and len(_ids(db)) == 3
+
+
+def test_who_leaves_a_team_is_named_as_the_page_names_them_once_for_each_team(db):
+    _account(db, S3).update(first_name="Zed", last_name="Three", edu_email="sid@school.example.edu")
+    db.rows("project_members").append(_member(P3, S3))
+    csv = _csv(
+        "1,s3@ucsc.edu,Dropped,Sid,Three",
+        "1,sid@school.example.edu,Dropped,Sid,Three",  # the same account
+        "1,s2@ucsc.edu,Dropped,Sara,Two",
+        "1,s5@ucsc.edu,Dropped,,",
+    )
+    asked = classes.upload_class_roster(CLASS, csv, INSTR, dry_run=True)
+    assert asked["leaving_teams"] == [
+        {"name": "S5", "project_name": "Beta"},
+        {"name": "Sara Two", "project_name": "Beta"},
+        {"name": "Zed Three", "project_name": "Alpha"},
+        {"name": "Zed Three", "project_name": "Gamma"},
+    ]
+    assert classes.upload_class_roster(CLASS, csv, INSTR) == asked
+
+
+def test_an_upload_logs_no_name_and_no_email(db, caplog):
+    with caplog.at_level("INFO"):
+        classes.upload_class_roster(CLASS, LEFT_ONE, INSTR)
+    assert "Roster uploaded" in caplog.text
+    assert not [text for text in ("Sid", "Sam", "@") if text in caplog.text]
 
 
 # ---------------------------------------------------------- student removal

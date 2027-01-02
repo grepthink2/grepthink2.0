@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ConfirmDialog } from '@components/ConfirmDialog/ConfirmDialog';
 import { useHeld } from '@components/hooks/usePresence';
 import { isQuestion, nameOf } from '../../model/blocks';
 import { changesInWords, touches } from '../../model/changes';
 import { FIXED_SCORES } from '../../model/fixedScores';
+import { NOUN } from '../../model/labels';
 import { studentsRead } from '../../model/load';
 import type { Block, Change, FormUse, Role } from '../../model/types';
 import { listOf, plural } from '../../model/words';
@@ -76,6 +77,9 @@ function Tells({ use, status, blocks, changes, orderChanged, answers, unit, team
       </span>,
     );
   }
+  if (use === 'project_description') {
+    lines.push(<span key="from">From now on, new projects in this class are described with this template. Projects that exist keep their description.</span>);
+  }
   if (use === 'assignment' && assignment && !assignment.published) {
     lines.push(<span key="dates">{filledInBy === 'team' ? 'Each team fills it in once' : 'Each student fills it in'}. {assignment.dates}.</span>);
     lines.push(<span key="link">These are the assignment’s dates. <Link to="/app/modules">Change them in Modules</Link></span>);
@@ -87,7 +91,7 @@ function Tells({ use, status, blocks, changes, orderChanged, answers, unit, team
 
 /** The questions asked before a form is published, goes back, or loses a question that has answers. */
 export function PublishDialogs(props: PublishDialogsProps) {
-  const { ask, onClose, onPublish, onDiscard, onRemove, title, status, changes, orderChanged, answersByBlock, unit } = props;
+  const { ask, onClose, onPublish, onDiscard, onRemove, use, title, status, changes, orderChanged, answersByBlock, unit } = props;
   const [error, setError] = useState<string | null>(null);
   // A dialog keeps its words while it leaves.
   const told = useHeld(ask);
@@ -110,7 +114,7 @@ export function PublishDialogs(props: PublishDialogsProps) {
     <>
       <ConfirmDialog
         open={ask?.kind === 'publish'}
-        title={shownStatus === 'changed' ? 'Publish your changes?' : `Publish “${title.trim() || 'Untitled form'}”?`}
+        title={shownStatus === 'changed' ? 'Publish your changes?' : `Publish “${title.trim() || `Untitled ${NOUN[use]}`}”?`}
         message={<Tells {...props} status={shownStatus} />}
         confirmLabel="Publish"
         busyLabel="Publishing…"
@@ -122,7 +126,7 @@ export function PublishDialogs(props: PublishDialogsProps) {
         open={ask?.kind === 'discard'}
         destructive
         title="Discard your changes?"
-        message={`The form goes back to what is published. ${changesInWords(changes, orderChanged)}: all of it is dropped.`}
+        message={`The ${NOUN[use]} goes back to what is published. ${changesInWords(changes, orderChanged)}: all of it is dropped.`}
         confirmLabel="Discard"
         busyLabel="Discarding…"
         error={error}

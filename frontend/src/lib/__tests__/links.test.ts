@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldRefusal, isHttpLink, LINK_ERROR } from '../links';
+import { fieldRefusal, fullLink, isHttpLink, LINK_ERROR } from '../links';
 
 // Built in code, so this file holds no invisible character.
 const ZERO_WIDTH_SPACE = String.fromCharCode(0x200b);
@@ -54,5 +54,30 @@ describe('fieldRefusal', () => {
     expect(fieldRefusal({ status: 422, detail: 'no' }, 'zoom_url')).toBeNull();
     expect(fieldRefusal(new Error('offline'), 'zoom_url')).toBeNull();
     expect(fieldRefusal(null, 'zoom_url')).toBeNull();
+  });
+});
+
+describe('fullLink', () => {
+  it.each([
+    ['docs.example.edu/syllabus', 'https://docs.example.edu/syllabus'],
+    [' docs.example.edu ', 'https://docs.example.edu'],
+    ['docs.example.edu:8443/a?b=1#c', 'https://docs.example.edu:8443/a?b=1#c'],
+    ['https://docs.example.edu/a', 'https://docs.example.edu/a'],
+    ['http://localhost:3000', 'http://localhost:3000'],
+    ['ta@ucsc.edu', 'mailto:ta@ucsc.edu'],
+    // Typed or pasted after the https:// the box opens with.
+    ['https://https://docs.example.edu/a', 'https://docs.example.edu/a'],
+    ['https://ta@ucsc.edu', 'mailto:ta@ucsc.edu'],
+    ['https://mailto:ta@ucsc.edu', 'mailto:ta@ucsc.edu'],
+    ['mailto:ta@ucsc.edu?subject=Hi', 'mailto:ta@ucsc.edu?subject=Hi'],
+  ])('reads %j as %s', (typed, link) => {
+    expect(fullLink(typed)).toBe(link);
+  });
+
+  it.each([
+    '', ' ', 'https://', 'http:docs.example.edu', 'syllabus', 'the syllabus.pdf', '/syllabus', '//docs.example.edu',
+    'javascript:alert(1)', 'ftp://docs.example.edu', 'mailto:', 'mailto:ta', 'docs.example.edu/the syllabus',
+  ])('refuses %j', (typed) => {
+    expect(fullLink(typed)).toBeNull();
   });
 });

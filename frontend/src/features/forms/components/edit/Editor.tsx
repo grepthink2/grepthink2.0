@@ -1,7 +1,7 @@
 import {
   useEffect, useLayoutEffect, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction,
 } from 'react';
-import { ChevronDown, ChevronRight, List, Plus, Trash2, Users } from 'lucide-react';
+import { ChevronDown, ChevronRight, Info, List, Plus, Trash2, Users } from 'lucide-react';
 import { Button } from '@components/Button/Button';
 import { Card } from '@components/Card/Card';
 import { useReorder } from '@components/hooks/useReorder';
@@ -12,7 +12,7 @@ import type { useToasts } from '@components/Toast/useToasts';
 import {
   blankBlock, canMove, dropAt, groups, isQuestion, move, nameOf, ownerOf, runs, whereabouts, type Direction, type Group, type Run,
 } from '../../model/blocks';
-import { KIND_LABEL } from '../../model/labels';
+import { KIND_LABEL, NOUN } from '../../model/labels';
 import { LIMITS } from '../../model/limits';
 import type {
   Block, BlockKind, Change, EvidenceMap, FormUse, Person, QuestionBlock, SectionBlock, Team,
@@ -233,13 +233,12 @@ export function Editor({
     focusNext.current = `[data-block-id="${id}"] [data-direction="${direction}"]`;
     place(move(blocks, id, direction), id);
   };
-  const dragging = useDragging(blocks, (id, before) => place(dropAt(blocks, id, before), id));
+  const dragging = useDragging(root, blocks, (id, before) => place(dropAt(blocks, id, before), id));
   const landing = (id: string | null) => (dragging.lifted && dragging.landsBefore(id) ? (
     <div className="fb-landing" aria-hidden="true">
       <span>{dragging.lifted.kind === 'section' ? `${nameOf(dragging.lifted)} and its blocks` : `Into ${landsIn(blocks, id)}`}</span>
     </div>
   ) : null);
-  const nextOf = (id: string) => blocks[blocks.findIndex((b) => b.id === id) + 1]?.id ?? null;
   const order = (b: Block, inline = false) => (
     <OrderControls
       inline={inline}
@@ -342,7 +341,7 @@ export function Editor({
           <Trash2 size={16} aria-hidden="true" />
           <span>
             <strong>{c.name}</strong> is removed.{' '}
-            {c.teams ? `${plural(c.teams, unit)} answered it: their answers are kept, as from an earlier version.` : 'Nobody had answered it.'}
+            {use === 'project_description' ? null : c.teams ? `${plural(c.teams, unit)} answered it: their answers are kept, as from an earlier version.` : 'Nobody had answered it.'}
           </span>
         </span>
         <Button size="sm" variant="outline" data-put-back={c.id} aria-label={`Put back ${c.name}`} onClick={() => published && restore(published, c.id)}>Put it back</Button>
@@ -359,7 +358,7 @@ export function Editor({
       data-block-id={b.id}
       data-reorder-id={b.id}
       data-open-block={openId === b.id ? '' : undefined}
-      {...dragging.target(b.id, nextOf(b.id))}
+      {...dragging.target(b.id)}
     >
       {landing(b.id)}
       {openId === b.id ? editor(b) : <><span className="fb-margin">{order(b)}</span>{atRest(b)}</>}
@@ -372,7 +371,7 @@ export function Editor({
     const last = columns[columns.length - 1];
     const opened = columns.find((b) => b.id === openId);
     return (
-      <div key={`table-${head.id}`} className="fb-row fb-row--table" data-reorder-id={`table-${head.id}`} {...dragging.target(head.id, nextOf(last.id))}>
+      <div key={`table-${head.id}`} className="fb-row fb-row--table" data-reorder-id={`table-${head.id}`} {...dragging.target(head.id)}>
         {landing(head.id)}
         <div className="fb-sheet">
           <div className="fb-sheet__head">
@@ -408,7 +407,7 @@ export function Editor({
         data-block-id={section.id}
         data-reorder-id={section.id}
         data-open-block={openId === section.id ? '' : undefined}
-        {...dragging.target(section.id, nextOf(section.id))}
+        {...dragging.target(section.id)}
       >
         {landing(section.id)}
         {openId === section.id ? editor(section) : (
@@ -490,25 +489,25 @@ export function Editor({
   return (
     <div className="fb-editor" ref={root} onKeyDown={onKeyDown}>
       <span className="gt-visually-hidden" role="status">{said}</span>
-      <aside className="fb-rail" aria-label="About this form">
+      <aside className="fb-rail" aria-label={`About this ${NOUN[use]}`}>
         {sections.length ? <nav aria-label="Sections"><span className="fb-label">Sections</span>{outline}</nav> : null}
         {rail}
       </aside>
       <div className="fb-form">
         <div className="fb-narrow">
           {sections.length ? narrow('sections', 'Sections', List, outline) : null}
-          {narrow('about', team ? `Shown with ${team.name}` : 'About this form', Users, rail)}
+          {narrow('about', team ? `Shown with ${team.name}` : `About this ${NOUN[use]}`, use === 'project_description' ? Info : Users, rail)}
         </div>
         {use === 'final_review' ? <ScoresLocked people={people} /> : null}
         {gone(null)}
         {blocks.length ? gs.map(sheet) : (
           <div className="fb-empty">
-            <p>This form is empty. Add its first block, and work down from there.</p>
+            <p>This {NOUN[use]} is empty. Add its first block, and work down from there.</p>
             <AddMenu use={use} label="Add the first block" onAdd={(kind) => add(kind, 0)} />
           </div>
         )}
         {blocks.length ? (
-          <div className="fb-end" {...dragging.target(null, null)}>
+          <div className="fb-end" {...dragging.target(null)}>
             {landing(null)}
             <Button variant="outline" iconLeft={<Plus size={16} aria-hidden="true" />} disabled={full} onClick={() => add('section', blocks.length)}>Add a section</Button>
           </div>

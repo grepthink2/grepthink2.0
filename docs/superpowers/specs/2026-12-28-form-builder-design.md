@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-28
 **Base:** `origin/beta` (`c9ea1208`). Code references are to that commit.
-**Status:** Draft for the maintainer's review. Nothing is built.
+**Status:** Built, and released in 0.104.0. The amendment of 2026-12-29 at the end (the description template
+of Create Project) is a draft for the maintainer's review; nothing of it is built.
 **Design round:** the brief is `docs/superpowers/handoffs/2026-12-28-form-builder-claude-design/README.md`; Claude
 Design's answer is in that folder's `design-answer/` (`NOTES.md`, the stylesheet, and the mockup's sources under
 `reference/`). The clickable pages are in the design project (`ui_kits/grepthink/form-builder.html` and
@@ -507,3 +508,91 @@ Made while writing this, each the maintainer's to change:
 - Component boundaries inside `features/forms/`, within the plan's file map.
 - The save bar's wording on the review page, following the one it has.
 - What the evidence cards say in words for each state, following the mockup's lines.
+
+## Amendment, 2026-12-29: the description template of Create Project
+
+The maintainer, 2026-12-29: "Can we let the instructor edit the template for Create Project as well?", with the
+page's Project Description section: four prompts ("What problem are you solving?", "Project Goals", "What you'll
+be working on", "Tech Stack"), a Template and Markdown switch, and a clear button.
+
+### What exists today
+
+- The four prompts are fixed in the web client (`components/CreateProject/DescriptionEditor.tsx`). They have no
+  labels, only placeholders.
+- **A project's description is one Markdown text** (`projects.description`). In Template mode the browser writes
+  it from the four answers under fixed headings (`utils/projectDescriptionTemplate.ts`: "Project Overview", then
+  "Problem Statement", "Project Goals", "Scope of Work", "Tech Stack"), with a `{{token}}` where a prompt was left
+  empty. Switching from Markdown back to Template reads the text again by those headings, and warns when
+  something would not fit.
+- The server stores the text it is sent and knows nothing about the prompts. The project page, the edit dialog
+  (a plain Markdown box), search and the public showcase all read `projects.description`.
+
+### The design
+
+**A third use of a form, `project_description`: one per class, the prompts of Create Project's Template mode.**
+The instructor builds it in the same editor and publishes it. The description stays one Markdown text, written in
+the browser from the answers, so everything that reads a description keeps working and no project that exists is
+touched.
+
+| Block | While writing | In the description |
+| --- | --- | --- |
+| Section | its title and introduction | `### <title>`, then the introduction |
+| Short answer, Long answer | the question as the label, the placeholder inside, the guidelines under | `#### <question>`, then the answer |
+| Choice | the same, as options | `#### <question>`, then the chosen labels, comma-separated |
+| Text | shown | left out: it is advice to the author |
+
+- **Only those kinds.** No Number and no From GrepThink. A question is asked once: no "for each team member", no
+  "who answers", no note for the team. The draft and publish checks refuse the rest for this use.
+- **An optional question left empty is left out** of the description, heading and all (today it leaves a
+  `{{token}}`).
+- **Required** is checked in the browser when Create Project is pressed, in both modes: in Markdown mode a
+  required question must have text under its heading.
+- **Markdown mode stays.** It opens with the template's headings, as today. Going back to Template reads the
+  text by the template's headings and keeps the warning it has.
+- **GrepThink's start, "Project description"**, is today's four prompts under today's headings, so a description
+  written before this parses as it does now. Earlier forms of the same use, a blank form and a pasted outline
+  are offered as for the other uses.
+- **A class with no published template gets GrepThink's start**, from the same route and through the same code,
+  so its Create Project asks what it asks today.
+- **A new version changes only what Create Project asks from then on.** Nothing is stored per prompt, so there
+  are no answers for an edit to touch: `FormOut.answers` is zero and the editor shows none of the "after answers"
+  marks.
+
+**Routes.** Authoring uses the routes that exist, with `use: "project_description"` (a second form for the class
+is 409, as for the review form). One new read:
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET /api/classes/{class_id}/project-template` | the instructor, anyone enrolled | `{template: {version: int \| null, title, blocks}}`: the published version's blocks, or GrepThink's start with `version: null` |
+
+`POST /api/projects` does not change.
+
+**Schema** (one migration, expand only): `forms_use_valid` gains the value; `forms_filled_in_by_valid` lets it be
+null for this use; a unique index allows one such form per class.
+
+**The editor** is at `/app/forms/project`, instructor only. For this use: the Add menu offers the four kinds
+above; an open question's last line is Required alone; the rail has no team and no answer counts; the preview
+shows the section as Create Project draws it, and under it the description those answers would make. Publishing
+says: "From now on, new projects in this class are described with this template. Projects that exist keep their
+description."
+
+**Create Project** draws the published blocks with the form's reading components, inside the section it has, and
+keeps its Template and Markdown switch and its clear button. The class instructor sees "Edit template" there,
+and the same link beside the way into Create Project on the Projects page.
+
+### Not in this amendment
+
+Storing an answer per prompt, or comparing teams prompt by prompt. Checking the prompts on the server. A template
+for the sponsor's details, the skills or "Looking for". Template mode in the edit dialog. Changing a project
+that exists.
+
+### Decisions to check
+
+1. **The description stays one Markdown text, written in the browser.** The other way, an answer row per prompt,
+   means every reader of a description changes. The headings are stable, so a text can still be read back by
+   prompt later.
+2. **Required is enforced in the browser only.** The server takes any description, as it does today.
+3. **Students keep Markdown mode.**
+4. **A class without a template moves to the same code path**, and so stops writing `{{token}}` for an empty
+   prompt.
+5. **No Number and no "for each team member"** in a description.

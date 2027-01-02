@@ -40,9 +40,11 @@ interface RosterListProps {
   group?: RosterTab;
   /** The TA list: the class has no TAs at all, rather than none that match the search. */
   noTas?: boolean;
+  /** Says which sections each student is in. The page knows that there are any once the roster is in. */
+  showSections?: boolean;
   /**
-   * What narrows the list (the search, the filter). A new value swaps the rows at once and goes back to page 1, as a
-   * change of sort does. Only the student list pages; the TA list always shows in full.
+   * What narrows the list (the search, the filter). A new value swaps the rows at once and goes back to page 1. So does
+   * a change of sort, whose rows glide. Only the student list pages; the TA list always shows in full.
    */
   pageResetKey?: string;
   /** The heading, for focus to go to when the row it was in has left. The TA list has none. */
@@ -67,6 +69,8 @@ function StudentName({ student, classLabel }: { student: UiStudent; classLabel: 
     />
   );
 }
+
+const sectionNames = (student: UiStudent) => student.sections.map((section) => section.name).join(', ');
 
 /** A TA's number of meeting teams; hovering, focusing or tapping it lists them by name. */
 function TaProjects({ names }: { names: string[] }) {
@@ -135,11 +139,12 @@ const GREPTHINK_STATUS_LABELS: Record<GrepthinkStatus, string> = {
   not_registered: 'Not Registered',
 };
 
-type RosterSortKey = 'name' | 'email' | 'classStatus' | 'grepthinkStatus' | 'projects';
+type RosterSortKey = 'name' | 'email' | 'section' | 'classStatus' | 'grepthinkStatus' | 'projects';
 
 const SORT_ACCESSORS: SortAccessors<UiStudent, RosterSortKey> = {
   name: (s) => s.name,
   email: (s) => s.email,
+  section: sectionNames,
   classStatus: (s) => CLASS_STATUS_LABELS[s.classStatus],
   grepthinkStatus: (s) => GREPTHINK_STATUS_LABELS[s.grepthinkStatus],
   projects: (s) => s.projects.join(', '),
@@ -210,6 +215,7 @@ const RosterList: React.FC<RosterListProps> = ({
   onDeleteManual,
   group = 'students',
   noTas = false,
+  showSections = false,
   pageResetKey = '',
   headingRef,
 }) => {
@@ -224,8 +230,8 @@ const RosterList: React.FC<RosterListProps> = ({
   });
   const visibleStudents = isTaList ? sortedStudents : paging.pageRows;
 
-  // A sort, a filter, a page or a reload that failed swaps the rows at once. While another class loads, `students` are
-  // still the last one's.
+  // A sort, a filter, a page or a reload that failed swaps the rows: none of them leaves or joins. While another class
+  // loads, `students` are still the last one's.
   const swapKey = [loading, error, pageResetKey, sort.key, sort.direction, paging.page, paging.pageSize].join('|');
   const { rows, drop, swaps } = useLeavingItems(visibleStudents, rowKey, swapKey);
   const tableRows = useRef<HTMLTableSectionElement>(null);
@@ -235,6 +241,8 @@ const RosterList: React.FC<RosterListProps> = ({
   useStagger(tableRows, ready);
   useStagger(cards, ready, { items: '.roster-list__mobile-card' });
   useReorder(tableRows, { order: rows.map((row) => row.key).join(' '), resetKey: String(swaps) });
+  // A swap to the line above. Of the swaps, only a sort moves the rows.
+  useReorder(tableRows, { order: `${sort.key} ${sort.direction}`, sorted: true });
 
   const [rowMenu, setRowMenu] = useState<RowMenu | null>(null);
   const shownMenu = useHeld(rowMenu);
@@ -347,13 +355,20 @@ const RosterList: React.FC<RosterListProps> = ({
         <div className="roster-list__table-wrapper">
           {rows.length === 0 ? nobody : (
             <table
-              className={`roster-list__table${showActions ? '' : ' roster-list__table--no-actions'}`}
+              className={[
+                'roster-list__table',
+                showActions ? '' : 'roster-list__table--no-actions',
+                showSections ? 'roster-list__table--sections' : '',
+              ].filter(Boolean).join(' ')}
               aria-label={isTaList ? 'TAs' : 'Students'}
             >
               <thead>
                 <tr>
                   <SortableHeader label="Name" sortKey="name" currentSort={sort} onSort={toggleSort} />
                   <SortableHeader label="Email" sortKey="email" currentSort={sort} onSort={toggleSort} />
+                  {showSections && (
+                    <SortableHeader label="Section" sortKey="section" currentSort={sort} onSort={toggleSort} />
+                  )}
                   {!isTaList && (
                     <SortableHeader label="Course Status" sortKey="classStatus" currentSort={sort} onSort={toggleSort} />
                   )}
@@ -380,6 +395,9 @@ const RosterList: React.FC<RosterListProps> = ({
                           {student.email}
                         </a>
                       </td>
+                      {showSections && (
+                        <td>{sectionNames(student) || <span className="roster-list__no-section">—</span>}</td>
+                      )}
                       {!isTaList && (
                         <td>
                           <span className={`roster-list__badge roster-list__badge--class-${student.classStatus}`}>
@@ -468,6 +486,11 @@ const RosterList: React.FC<RosterListProps> = ({
                     <a href={`mailto:${student.email}`} className="roster-list__email-link">
                       {student.email}
                     </a>
+                    {showSections && student.sections.length > 0 && (
+                      <span className="roster-list__mobile-card-section">
+                        {student.sections.length === 1 ? 'Section' : 'Sections'} {sectionNames(student)}
+                      </span>
+                    )}
                   </div>
                   <div className="roster-list__mobile-card-badges">
                     {!isTaList && (

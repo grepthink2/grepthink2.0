@@ -106,6 +106,16 @@ describe('Settings — school email', () => {
     expect(screen.getByLabelText('School email (roster email)')).toHaveValue('old@ucsc.edu');
   });
 
+  it('goes back with the address as it was typed, to put it right and send it again', async () => {
+    const user = await saveRosterEmail('ann@ucsc.edu');
+    await user.click(await screen.findByRole('button', { name: 'Back to Settings' }));
+
+    expect(await screen.findByText('Your school email was not changed because it was not verified.')).toBeInTheDocument();
+    expect(screen.getByLabelText('School email (roster email)')).toHaveValue('ann@ucsc.edu');
+    await user.click(screen.getByRole('button', { name: /save/i }));
+    await vi.waitFor(() => expect(callsTo('/api/profiles/send-edu-verification', 'POST')).toHaveLength(2));
+  });
+
   it('refuses an address that is not a school email while the schools list is known', async () => {
     await saveRosterEmail('ann@yahoo.com');
 

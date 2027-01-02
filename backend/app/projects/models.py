@@ -31,6 +31,8 @@ class UpdateProjectRequest(BaseModel):
     team_size: int | None = None
     description: str | None = None
     image_url: str | None = None
+    #: Replaces the stored list; an empty list clears it.
+    looking_for_roles: list[str] | None = None
     # Sponsor information
     sponsor_name: str | None = None
     sponsor_company: str | None = None

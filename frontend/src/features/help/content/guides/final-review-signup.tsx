@@ -13,7 +13,7 @@ export const guide: Guide = {
   icon: 'ClipboardCheck',
   open: { to: '/app/ta-review/final-reviews', label: 'Final Reviews' },
   steps: [
-    { text: 'Open **Final Reviews** under TA Review in the sidebar.', scene: 'final-review-signup-1' },
+    { text: 'Open **Final Reviews**, under **TA Duties** in the sidebar.', scene: 'final-review-signup-1' },
     { text: 'Once sign-ups open, press **Sign up to review** on a team with a time.', scene: 'final-review-signup-2' },
     { text: 'Press **Release** if you can\'t make it: the place opens again.', scene: 'final-review-signup-3' },
   ],
@@ -27,10 +27,9 @@ export const scenes: Record<string, DrawnScene> = {
   'final-review-signup-1': {
     place: 'Sidebar',
     from: 'features/app/config/sidebar.ts',
-    says: ['TA Review', 'TSRs', 'Final Reviews'],
+    says: ["title: 'TA Duties'", 'TA Meetings', 'TSRs', 'Final Reviews', "title: 'Team'", "title: 'Coursework'"],
     spotlight: { target: SPOT, tag: 'Press', side: 'beside' },
-    anchor: 'bottom',
-    draw: () => <SidebarScene role="ta" from="Class" to="TA Review" mark="Final Reviews" />,
+    draw: () => <SidebarScene role="ta" from="TA Duties" to="Coursework" mark="Final Reviews" />,
   },
   'final-review-signup-2': {
     place: 'Final Reviews',

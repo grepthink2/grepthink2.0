@@ -220,6 +220,7 @@ $settings-close-size: 44px;
     display: flex;
     flex-direction: column;
     gap: $spacing-xs;
+    min-width: 0; // or a field's own width pushes past the dialog on a phone
   }
 
   &__label {
@@ -228,11 +229,17 @@ $settings-close-size: 44px;
     color: var(--gt-text-secondary);
   }
 
+  // A kit field among this form's own: its label is the size of theirs.
+  &__kit-field .gt-field__label {
+    font-size: $font-size-sm;
+  }
+
   &__input {
+    min-width: 0;
     padding: 10px $spacing-md;
-    border: 1px solid var(--gt-border);
+    border: 1px solid var(--gt-border-control);
     border-radius: $border-radius-sm;
-    font-size: $font-size-base;
+    font-size: max($font-size-base, var(--gt-field-text-min));
     font-family: $primary-font;
     color: var(--gt-text-primary);
     background: var(--gt-surface-raised);
@@ -243,6 +250,7 @@ $settings-close-size: 44px;
     }
 
     &--readonly {
+      border-color: var(--gt-border);
       background: var(--gt-canvas);
       color: var(--gt-text-tertiary);
       cursor: default;
@@ -304,7 +312,7 @@ $settings-close-size: 44px;
   &__input-group {
     display: flex;
     align-items: center;
-    border: 1px solid var(--gt-border);
+    border: 1px solid var(--gt-border-control);
     border-radius: $border-radius-sm;
     overflow: hidden;
     @include gt-transition(border-color);

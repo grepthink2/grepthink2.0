@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { settled } from '@components/hooks/motion';
 import type { ApiScrumTask } from '@/lib/api';
+import { useNow } from '@/lib/useNow';
 import { useGlobalDragEnd } from '@features/app/components/Project/Assign/useGlobalDragEnd';
 import { BOARD_COLUMNS, statusLabel } from '../config/scrumTags';
 import type { BoardStatus } from '../config/scrumTags';
@@ -40,6 +41,7 @@ export default function ScrumBoard({
   moved = null, covered = false, listKey,
 }: Props) {
   const boardRef = useRef<HTMLDivElement>(null);
+  const now = useNow();
   const columns = BOARD_COLUMNS.map((col) => ({ col, colTasks: tasksIn(tasks, col.id) }));
   // One root around the three columns: a card that changes column is a new element with the same id.
   const order = columns.map(({ colTasks }) => colTasks.map((t) => t.id).join(' ')).join('|');
@@ -125,6 +127,7 @@ export default function ScrumBoard({
                   <TaskCard
                     task={t}
                     members={members}
+                    now={now}
                     storyKey={storyKeys[t.story_id]}
                     onOpen={onOpenTask ? () => onOpenTask(t) : undefined}
                     progressUnit={progressUnit}

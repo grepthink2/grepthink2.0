@@ -15,6 +15,17 @@ import type {
   ApiTurnInStats,
 } from './types';
 
+interface RosterUploadOptions {
+  removeSections?: readonly string[];
+}
+
+function rosterUploadForm(file: File, { removeSections = [] }: RosterUploadOptions): FormData {
+  const formData = new FormData();
+  formData.append('file', file);
+  for (const section of removeSections) formData.append('remove_sections', section);
+  return formData;
+}
+
 export const classesApi = {
 
   // Classes
@@ -114,7 +125,7 @@ export const classesApi = {
     );
   },
 
-  /** Instructor home: roster alerts for every class the caller created, in one request. */
+  /** Instructor home: roster alerts for every active class the caller created, in one request. */
   getClassesAttentionSummary: async () => {
     return apiRequest<{ classes: ApiClassAttention[] }>('/api/classes/attention-summary');
   },
@@ -141,10 +152,20 @@ export const classesApi = {
     return apiRequest<ApiClass>(`/api/classes/${classId}/image`, { method: 'DELETE' });
   },
 
-  uploadClassRoster: async (classId: string, file: File) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    return apiUpload<ApiRosterUploadResult>(`/api/classes/${classId}/roster`, formData);
+  /**
+   * Upload a roster file (class instructor only). It replaces the sections it lists, and `removeSections` takes others
+   * off with it.
+   */
+  uploadClassRoster: async (classId: string, file: File, options: RosterUploadOptions = {}) => {
+    return apiUpload<ApiRosterUploadResult>(`/api/classes/${classId}/roster`, rosterUploadForm(file, options));
+  },
+
+  /**
+   * What the same upload would do, changing nothing. At an address of its own, so that a server that can't answer
+   * refuses instead of uploading.
+   */
+  previewClassRoster: async (classId: string, file: File, options: RosterUploadOptions = {}) => {
+    return apiUpload<ApiRosterUploadResult>(`/api/classes/${classId}/roster/preview`, rosterUploadForm(file, options));
   },
 
   addManualRosterStudent: async (

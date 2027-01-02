@@ -1,4 +1,4 @@
-import { buildBreadcrumbs } from '../breadcrumbs';
+import { buildBreadcrumbs, parentCrumb } from '../breadcrumbs';
 
 const CLASS = 'CSE 115A';
 
@@ -95,6 +95,12 @@ describe('buildBreadcrumbs — the form builder', () => {
     ]);
   });
 
+  it('sits under Projects for the class’s description template', () => {
+    expect(buildBreadcrumbs('/app/forms/project', 'instructor', CLASS, null)?.slice(1)).toEqual([
+      { label: 'Projects', path: '/app/projects' }, { label: 'Description template' },
+    ]);
+  });
+
   it('sits under Modules and its assignment, named when the link carried its name', () => {
     const labels = (state: { assignmentName: string } | null) =>
       buildBreadcrumbs('/app/forms/assignment/a1', 'instructor', CLASS, state)?.slice(1).map((c) => c.label);
@@ -111,5 +117,23 @@ describe('buildBreadcrumbs — a custom form’s responses', () => {
       { label: 'Modules', path: '/app/modules' }, { label: 'Sponsor check-in' },
     ]);
     expect(crumbs(null)?.map((c) => c.label)).toEqual(['Modules', 'Form responses']);
+  });
+});
+
+describe('parentCrumb', () => {
+  const parentOf = (path: string, role = 'instructor') => parentCrumb(buildBreadcrumbs(path, role, CLASS, null));
+
+  it('is the nearest crumb above the page that has a page of its own', () => {
+    expect(parentOf('/app/staff-projects')).toEqual({ label: 'Projects', path: '/app/projects' });
+    expect(parentOf('/app/projects/p1/board', 'student')).toEqual({ label: 'Project', path: '/app/projects/p1' });
+    // The assignment's own crumb leads nowhere.
+    expect(parentOf('/app/forms/assignment/a1')).toEqual({ label: 'Modules', path: '/app/modules' });
+  });
+
+  it('is never the class, and nothing on a page without a breadcrumb', () => {
+    expect(parentOf('/app/dashboard')).toBeNull();
+    expect(parentOf('/app/roster')).toBeNull();
+    expect(parentOf('/app/roster', 'student')).toBeNull();
+    expect(parentOf('/app/home')).toBeNull();
   });
 });

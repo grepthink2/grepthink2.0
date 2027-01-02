@@ -1,9 +1,10 @@
 /** What an instructor does on the roster: invites, unsends, removes, deletes, adds and uploads. */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRosterStudent } from '@/lib/api';
 import { deferred } from '@/test/deferred';
+import { uploadAnswer } from '@/test/rosterUpload';
 
 const selected = vi.hoisted(() => ({ id: 'c1' }));
 const CLASSES: Record<string, { id: string; name: string; course_code: string }> = {
@@ -25,6 +26,7 @@ vi.mock('@/lib/api', async () => {
       removeStudentFromClass: vi.fn(),
       deleteManualRosterEntry: vi.fn(),
       addManualRosterStudent: vi.fn(),
+      previewClassRoster: vi.fn(),
       uploadClassRoster: vi.fn(),
     },
   };
@@ -32,7 +34,7 @@ vi.mock('@/lib/api', async () => {
 // Charts are not what is under test, and recharts needs a layout engine.
 vi.mock('@features/app/components/Roster/PieCharts', () => ({ default: () => null }));
 
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, type ApiRosterUploadResult } from '@/lib/api';
 import Roster from '../Roster';
 
 const person = (id: string, name: string, rest: Partial<ApiRosterStudent> = {}): ApiRosterStudent => ({
@@ -212,6 +214,38 @@ describe('Roster — inviting everyone who has not registered', () => {
     await click(unsend()!);
 
     expect(screen.getByRole('alert')).toHaveTextContent('Already sent');
+  });
+
+  it('keeps Unsend for its minute while another action says what it did', async () => {
+    vi.mocked(api.removeStudentFromClass).mockResolvedValue({ message: 'ok', student_id: 'cy' });
+    await openRoster();
+    await inviteAll();
+    await click(row('Cy Young').getByRole('button', { name: 'Remove' }));
+    await answer('Remove');
+    expect(screen.getByText('Cy Young removed from the class.')).toBeInTheDocument();
+    expect(screen.getByText('2 invitations queued.')).toBeInTheDocument();
+
+    await pass(4000); // the removal's own message has gone
+    expect(screen.queryByText('Cy Young removed from the class.')).not.toBeInTheDocument();
+    expect(unsend()).toHaveTextContent('Unsend (0:56)');
+    await click(unsend()!);
+    expect(api.cancelInvite).toHaveBeenCalledExactlyOnceWith('c1', 'job-4');
+  });
+
+  it('gives each batch of invitations its own minute and its own Unsend', async () => {
+    await openRoster();
+    await inviteAll();
+    await pass(20_000);
+    vi.mocked(api.queueInvite).mockResolvedValueOnce({ job_id: 'job-5' } as Awaited<ReturnType<typeof api.queueInvite>>);
+    await inviteAll();
+    const buttons = () => screen.getAllByRole('button', { name: /^Unsend/ });
+    expect(buttons().map((button) => button.textContent)).toEqual(['Unsend (0:40)', 'Unsend (1:00)']);
+
+    await click(buttons()[0]);
+    expect(api.cancelInvite).toHaveBeenCalledExactlyOnceWith('c1', 'job-4');
+    expect(buttons().map((button) => button.textContent)).toEqual(['Unsend (1:00)']);
+    await pass(60_000);
+    expect(unsend()).toBeNull();
   });
 
   it("unsends the first class's invitations from another class", async () => {
@@ -448,52 +482,86 @@ describe('Roster — adding a student', () => {
 
 describe('Roster — uploading a file', () => {
   const file = new File(['x'], 'roster.csv', { type: 'text/csv' });
+  const ONE_STUDENT = uploadAnswer({ inserted_count: 1, sections: [{ name: null, students: 1 }], replaced: [{ name: null, students: 2 }] });
+  const uploadDialog = () => screen.queryByRole('dialog', { name: 'Upload roster.csv?' });
+  const press = (button: string) => click(within(uploadDialog()!).getByRole('button', { name: button }));
+  const uploads = () => vi.mocked(api.uploadClassRoster).mock.calls;
 
-  async function upload() {
-    const { container } = await openRoster();
+  const choose = async (container: HTMLElement) => {
     fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
     await pass(0);
+  };
+
+  async function upload() {
+    const view = await openRoster();
+    await choose(view.container);
+    return view;
   }
 
-  it('shows the new roster once the file is in', async () => {
+  beforeEach(() => {
+    vi.mocked(api.previewClassRoster).mockResolvedValue(ONE_STUDENT);
     vi.mocked(api.uploadClassRoster).mockImplementation(async () => {
       rosters.c1 = [EVE];
-      return { inserted_count: 1, matched_count: 0, removed_from_teams: 0, skipped_rows: [] };
+      return ONE_STUDENT;
     });
-    await upload();
-    await answer('Upload');
+  });
 
-    expect(api.uploadClassRoster).toHaveBeenCalledExactlyOnceWith('c1', file);
+  it('asks before it replaces the roster, and shows the new one once the file is in', async () => {
+    await upload();
+    expect(uploadDialog()).toHaveTextContent('1 student. They replace the current roster (2 students).');
+    expect(uploads()).toEqual([]);
+
+    await press('Upload');
+    expect(uploads()).toEqual([['c1', file, { removeSections: [] }]]);
     expect(names()).toEqual(['Eve Torres']);
+    expect(uploadDialog()).not.toBeInTheDocument();
+    expect(banner()).toHaveTextContent('Roster uploaded: 1 student.');
   });
 
-  it('asks before replacing the roster, and uploads nothing on Cancel', async () => {
+  it('uploads nothing on Cancel, and keeps the roster', async () => {
     await upload();
-    expect(question()).toHaveAccessibleName("Replace this class's roster?");
-    expect(question()).toHaveAccessibleDescription('The new file replaces the current roster.');
-    await answer('Cancel');
-
-    expect(api.uploadClassRoster).not.toHaveBeenCalled();
-  });
-
-  it('asks for the file again when it was changed after it was chosen', async () => {
-    vi.mocked(api.uploadClassRoster).mockRejectedValue(new TypeError('Failed to fetch'));
-    vi.spyOn(file, 'slice').mockReturnValue({ arrayBuffer: () => Promise.reject(new Error('NotReadableError')) } as unknown as Blob);
-    await upload();
-    await answer('Upload');
-
-    expect(within(question()).getByRole('alert')).toHaveTextContent('The file has changed since you chose it.');
-  });
-
-  it('says why a file is refused, and keeps the roster', async () => {
-    vi.mocked(api.uploadClassRoster).mockRejectedValue(
-      new ApiError(400, 'The file has no email column', 'Request failed'),
-    );
-    await upload();
-    await answer('Upload');
-
-    expect(within(question()).getByRole('alert')).toHaveTextContent('The file has no email column');
-    await answer('Cancel');
+    await press('Cancel');
+    expect(uploads()).toEqual([]);
     expect(names()).toContain('Ada Lovelace');
+  });
+
+  it('asks afresh about a file chosen after another one', async () => {
+    vi.mocked(api.previewClassRoster).mockRejectedValueOnce(new ApiError(400, 'The file has no email column', 'Request failed'));
+    const { container } = await upload();
+    expect(within(uploadDialog()!).getByRole('alert')).toHaveTextContent('The file has no email column');
+    await press('Cancel');
+
+    await choose(container);
+    expect(within(uploadDialog()!).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(uploadDialog()!).getByRole('button', { name: 'Upload' })).toBeEnabled();
+  });
+
+  it('closes when another class is opened while the file is being read, and uploads nothing', async () => {
+    const asked = deferred<ApiRosterUploadResult>();
+    vi.mocked(api.previewClassRoster).mockReturnValue(asked.promise);
+    const { openClass } = await upload();
+    await openClass('c2');
+    expect(uploadDialog()).not.toBeInTheDocument();
+
+    asked.resolve(ONE_STUDENT);
+    await pass(0);
+    expect(uploadDialog()).not.toBeInTheDocument();
+    expect(api.previewClassRoster).toHaveBeenCalledExactlyOnceWith('c1', file, { removeSections: [] });
+    expect(uploads()).toEqual([]);
+  });
+
+  it("leaves another class's question and roster alone when an upload finishes after it was opened", async () => {
+    const { container, openClass } = await upload();
+    const uploaded = deferred<ApiRosterUploadResult>();
+    vi.mocked(api.uploadClassRoster).mockReturnValueOnce(uploaded.promise);
+    await press('Upload');
+    await openClass('c2');
+    await choose(container);
+
+    uploaded.resolve(ONE_STUDENT);
+    await pass(0);
+    expect(uploadDialog()).toBeInTheDocument();
+    expect(names()).toEqual(['Eve Torres']);
+    expect(screen.queryByText(/^Roster uploaded/)).not.toBeInTheDocument();
   });
 });

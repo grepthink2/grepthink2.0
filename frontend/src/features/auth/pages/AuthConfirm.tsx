@@ -11,7 +11,7 @@
  * recovery link a new reset link, a sign-up link to log in or sign up again, any other to log in.
  */
 import React from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { Fold } from '@/components/Fold/Fold';
 import { DrawnCheck, SwapLabel } from '@/components/SwapLabel/SwapLabel';

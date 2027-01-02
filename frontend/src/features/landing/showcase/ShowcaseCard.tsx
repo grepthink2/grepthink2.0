@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, type To } from 'react-router-dom';
+import { Link, type To } from 'react-router';
 import { Tag } from '@components/Tag/Tag';
 import type { ShowcaseProject } from './showcase.config';
 import './ShowcaseCard.scss';

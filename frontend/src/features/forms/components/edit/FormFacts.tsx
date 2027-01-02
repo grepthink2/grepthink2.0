@@ -1,5 +1,6 @@
 import { Button } from '@components/Button/Button';
 import { Toggle } from '@components/Toggle/Toggle';
+import { isQuestion } from '../../model/blocks';
 import { FIXED_SCORES } from '../../model/fixedScores';
 import { ROLE_LABEL } from '../../model/labels';
 import { asked, load, studentsRead } from '../../model/load';
@@ -22,8 +23,24 @@ export interface FormFactsProps {
   onSeeStudents: () => void;
 }
 
+/** What stands beside a description template: how much it asks. It has no team, and nobody's answers. */
+function PromptCount({ blocks }: { blocks: Block[] }) {
+  const prompts = blocks.filter(isQuestion);
+  const required = prompts.filter((b) => b.required).length;
+  return (
+    <div className="fb-side">
+      <div>
+        <span className="fb-label">Asked of each project</span>
+        <p className="fb-load">{plural(prompts.length, 'prompt')}{required ? `, ${required} required` : ''}</p>
+      </div>
+      <p className="fb-hint">↑ and ↓ go from block to block.</p>
+    </div>
+  );
+}
+
 /** What the form asks of whom, counted for one team, and what students can read of it. */
 export function FormFacts({ use, form, blocks, team, teams, teamsFailed = false, onTeam, onTeamPage, onSeeStudents }: FormFactsProps) {
+  if (use === 'project_description') return <PromptCount blocks={blocks} />;
   const read = studentsRead(blocks).length;
   const members = team?.members.length ?? 0;
   const byTeam = form.filledInBy === 'team';

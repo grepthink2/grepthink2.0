@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { ApiProjectTA } from '@/lib/api';
 import type { ProjectMember } from '../projectMembers';
 
@@ -224,6 +224,15 @@ describe('ProjectMembersPopover', () => {
 
     expect(within(panel).queryByRole('link', { name: 'Ben Okafor on GitHub' })).toBeNull();
     expect(within(panel).queryByRole('link', { name: 'Ben Okafor on LinkedIn' })).toBeNull();
+  });
+
+  it('offers none for someone who has no account here, a TA included', () => {
+    renderPopover({ members: [ana, { ...ben, canMessage: false }], tas: [{ ...tara, can_message: false }] });
+    const panel = openPanel();
+    expect(within(panel).getByText('Ben Okafor')).toBeInTheDocument();
+    expect(within(panel).getAllByRole('button', { name: /^Message / })).toEqual([
+      within(panel).getByRole('button', { name: 'Message Ana Lopez' }),
+    ]);
   });
 
   it('offers a Message button on every row but your own', () => {
