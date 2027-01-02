@@ -120,6 +120,7 @@ export default function ProjectMembersPopover({
     displayName: ta.name,
     roleLabel: 'Teaching assistant',
     email: ta.email ?? undefined,
+    canMessage: ta.can_message,
   }));
 
   const trigger = (

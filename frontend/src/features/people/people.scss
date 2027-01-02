@@ -130,13 +130,32 @@
   overflow-wrap: anywhere;
 }
 
-.gt-profile-header__school {
+// As it was typed: its line breaks are kept, and a long word or address breaks instead of widening the page.
+.gt-profile-header__bio {
+  margin: 0;
+  max-width: 65ch;
+  font-size: var(--gt-text-body);
+  line-height: var(--gt-leading-normal);
+  color: var(--gt-text-primary);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.gt-profile-header__places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.gt-profile-header__place {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   margin: 0;
   font-size: var(--gt-text-body);
   color: var(--gt-text-secondary);
+  overflow-wrap: anywhere;
 
   svg {
     flex-shrink: 0;

@@ -5,6 +5,12 @@ export function emailToDisplayName(email: string | undefined): string {
   return local.replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+/** Someone's first and last name. Without either, a name made from their email. */
+export function personName(person: { first_name?: string | null; last_name?: string | null; email?: string | null }): string {
+  const name = [person.first_name, person.last_name].map((part) => part?.trim()).filter(Boolean).join(' ');
+  return name || emailToDisplayName(person.email ?? undefined);
+}
+
 export function getInitials(name: string, email: string): string {
   if (name && name !== 'Unknown') {
     const parts = name.trim().split(/\s+/);

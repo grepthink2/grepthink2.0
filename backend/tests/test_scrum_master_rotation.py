@@ -444,6 +444,17 @@ def test_an_instructor_whose_classes_have_ended_pays_no_teams_read(db):
     assert _nudges(db, INSTR) == []
 
 
+@pytest.mark.parametrize("user", [ME, INSTR], ids=["its-owner", "the-instructor"])
+def test_a_class_marked_finished_early_asks_nobody_and_clears_the_nudge(db, user):
+    if user == INSTR:
+        _member(db, ME)["role"] = "member"  # a team with nobody else to ask
+    _check(user)
+    assert [n["read_at"] for n in _nudges(db, user)] == [None]
+    db.rows("classes")[0]["status"] = "complete"
+    _check(user)
+    assert [n["read_at"] is None for n in _nudges(db, user)] == [False]
+
+
 def test_a_class_without_an_end_date_still_nudges(db):
     _member(db, ME)["role"] = "member"
     db.rows("classes")[0]["end_date"] = None

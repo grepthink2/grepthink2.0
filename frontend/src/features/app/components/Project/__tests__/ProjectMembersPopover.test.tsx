@@ -226,6 +226,15 @@ describe('ProjectMembersPopover', () => {
     expect(within(panel).queryByRole('link', { name: 'Ben Okafor on LinkedIn' })).toBeNull();
   });
 
+  it('offers none for someone who has no account here, a TA included', () => {
+    renderPopover({ members: [ana, { ...ben, canMessage: false }], tas: [{ ...tara, can_message: false }] });
+    const panel = openPanel();
+    expect(within(panel).getByText('Ben Okafor')).toBeInTheDocument();
+    expect(within(panel).getAllByRole('button', { name: /^Message / })).toEqual([
+      within(panel).getByRole('button', { name: 'Message Ana Lopez' }),
+    ]);
+  });
+
   it('offers a Message button on every row but your own', () => {
     const noId: ProjectMember = { displayName: 'Dee Ruiz', roleLabel: 'Member' };
     const { rerender } = renderPopover({ members: [ana, ben, noId], currentUserId: 'u-ana' });

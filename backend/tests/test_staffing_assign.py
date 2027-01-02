@@ -223,3 +223,15 @@ def test_auto_assign_skips_students_with_no_open_seat(db):
     out = staffing.auto_assign(INSTR, CLASS)
     assert [p["user_id"] for p in out] == [S2]  # one seat left on P1; S4 has no other choice
     assert S4 not in _members(db, P1)
+
+
+def test_every_ranked_choice_is_read_when_one_answer_cannot_hold_them(db):
+    db.max_rows = 1000
+    db.rows("interest_form").clear()
+    db.rows("interest_form").extend(
+        {"id": f"i{n:05}", "class_id": CLASS, "user_id": f"u{n // 8}", "project_id": f"p{n % 8}"}
+        for n in range(1200)  # 150 students with eight choices each
+    )
+    db.rows("interest_form").append({"id": "other", "class_id": OTHER_CLASS, "user_id": S1})
+    rows = staffing._list_class_interest_rows(db, CLASS)
+    assert len(rows) == 1200 and len({r["id"] for r in rows}) == 1200

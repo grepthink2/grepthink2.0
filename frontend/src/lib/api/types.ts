@@ -313,6 +313,8 @@ export interface ApiProjectTA {
   name: string;
   email: string | null;
   assigned_at?: string;
+  /** As on `ApiProjectMember`. */
+  can_message?: boolean;
 }
 
 export interface ApiRosterStudent {
@@ -400,6 +402,10 @@ export interface ApiProfile {
   github?: string;
   image_url?: string;
   edu_email?: string;
+  /** Plain text, 500 characters at most; null when not filled in. */
+  bio?: string | null;
+  /** Plain text, 100 characters at most; null when not filled in. */
+  location?: string | null;
 }
 
 /** Someone as a profile page or a list names them: `name` is '' for a person who has entered none. */
@@ -441,7 +447,16 @@ export interface ApiPersonSharedClass {
  * which the person is a student. `shared` is every class of the person's on their own page.
  */
 export interface ApiPersonProfile {
-  person: ApiPersonRef & { github: string | null; linkedin: string | null; school_email?: string | null };
+  person: ApiPersonRef & {
+    github: string | null;
+    linkedin: string | null;
+    /** What the person wrote about themself: plain text, with its line breaks. */
+    bio?: string | null;
+    location?: string | null;
+    /** False on your own page, and for someone who has no account here. Missing: true. */
+    can_message?: boolean;
+    school_email?: string | null;
+  };
   shared: ApiPersonSharedClass[];
   is_self: boolean;
 }
@@ -539,6 +554,8 @@ export interface ApiProjectMember {
   image_url?: string;
   /** The school email: only for the class instructor, the class's TAs and the member's own row. */
   edu_email?: string | null;
+  /** False for yourself, and for someone from the old GrepThink who has no account here. */
+  can_message?: boolean;
 }
 
 /**
@@ -783,7 +800,7 @@ export interface ApiMySubmissions {
 /** Fallback when the submissions read fails: treat everything as not yet submitted. */
 export const emptyMySubmissions = (): ApiMySubmissions => ({ tsrs: [], feedback_assignment_ids: [], custom: [] });
 
-/** Roster alerts for one class the caller created (GET /api/classes/attention-summary). */
+/** Roster alerts for one active class the caller created (GET /api/classes/attention-summary). */
 export interface ApiClassAttention {
   class_id: string;
   /** When the official roster was uploaded; null if it never was. */

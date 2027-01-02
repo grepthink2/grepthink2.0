@@ -498,6 +498,54 @@ def test_the_roster_reminder_reads_once_and_writes_only_what_differs(monkeypatch
     assert db.executes == 4 + 1
 
 
+def _finished(cls: dict) -> dict:
+    return {**cls, "status": "complete"}
+
+
+def test_a_finished_class_is_not_asked_for_its_roster(monkeypatch):
+    db = _roster_world(monkeypatch)
+    new, same, renamed, _roster = _INSTR_CLASSES
+    notifications.ensure_roster_upload_notifications(
+        INSTR, classes=[{**new, "status": "active"}, _finished(same), _finished(renamed)]
+    )
+    rows = {row["entity_id"]: row for row in db.rows("notifications")}
+    assert rows[C_NEW].get("read_at") is None  # an active class without a roster is still asked
+    # the reminders they had are read, and keep the text they showed
+    assert rows[C_SAME]["read_at"] == rows[C_RENAMED]["read_at"] == NOW.isoformat()
+    assert rows[C_RENAMED]["body"] == _roster_body("CSE 115 old")
+    # the active class's roster and the unread reminders; then one insert and one dismissal
+    assert db.executes == 2 + 2, db.queries
+
+    db.reset_counter()
+    notifications.ensure_roster_upload_notifications(INSTR, classes=[_finished(same)])
+    assert _writes(db) == []
+
+
+@pytest.mark.parametrize("read_classes", [False, True], ids=["its-own-read", "the-list-s-read"])
+def test_a_class_opened_again_is_asked_for_its_roster(monkeypatch, read_classes):
+    db = _install(
+        monkeypatch,
+        classes=[{"id": CLASS, "name": "CSE 115A", "created_by": INSTR, "status": "complete"}],
+        project_members=[],
+        projects=[],
+    )
+
+    def remind() -> None:
+        reads = notifications._reminder_reads(notifications._client(), INSTR)
+        notifications.ensure_roster_upload_notifications(
+            INSTR, classes=reads["classes"] if read_classes else None
+        )
+
+    remind()
+    assert db.rows("notifications") == []
+
+    db.rows("classes")[0]["status"] = "active"
+    remind()
+    assert [(n["type"], n["entity_id"]) for n in db.rows("notifications")] == [
+        ("upload_roster", CLASS)
+    ]
+
+
 def test_a_roster_reminder_read_as_it_is_rewritten_keeps_its_text(monkeypatch):
     db = _roster_world(monkeypatch)
     _read_after_the_lookup(db, monkeypatch)

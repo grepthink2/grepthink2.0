@@ -110,6 +110,22 @@ describe('PersonPage', () => {
     expect(where()).toBe('/app/messages/compose?to=u1&name=Bo+Park');
   });
 
+  it('offers no Message to someone who cannot be messaged, and says nothing about it', async () => {
+    getPersonProfile.mockResolvedValue(bo({}, { can_message: false }));
+    const { container } = show();
+    await name('Bo Park');
+    expect(screen.queryByRole('button', { name: 'Message' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Trailhead' })).toBeInTheDocument();
+    // No empty row where the button would be.
+    expect(container.querySelector('.gt-profile-header__actions')).toBeNull();
+  });
+
+  it('offers Message when the answer says so', async () => {
+    getPersonProfile.mockResolvedValue(bo({}, { can_message: true }));
+    show();
+    expect(await screen.findByRole('button', { name: 'Message' })).toBeInTheDocument();
+  });
+
   it('staff see the school email and the two links', async () => {
     getPersonProfile.mockResolvedValue(bo({ shared: [cls({ viewer_role: 'ta' })] }, { school_email: 'bo@ucsc.edu' }));
     show();
@@ -250,6 +266,37 @@ describe('PersonPage', () => {
     expect(screen.getByText('You’re not in a class yet.')).toBeInTheDocument();
     expect(screen.getByText('No GitHub or LinkedIn yet.')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Your classes' })).toBeNull();
+  });
+
+  it('shows the bio under the name and the location beside the school, as plain text', async () => {
+    const bio = 'I climb.\n<b>I bake.</b> [Me](https://example.com) https://example.com';
+    getPersonProfile.mockResolvedValue(bo({}, { bio, location: '<i>Santa Cruz</i>' }));
+    const { container } = show();
+    const heading = await name('Bo Park');
+
+    const shownBio = heading.nextElementSibling;
+    expect(shownBio?.textContent).toBe(bio);
+    expect(shownBio?.children).toHaveLength(0);
+    expect(cssRules('.gt-profile-header__bio')[0]?.getPropertyValue('white-space')).toBe('pre-line');
+
+    const place = screen.getByText('<i>Santa Cruz</i>');
+    expect(place.closest('.gt-profile-header__places')).toContainElement(screen.getByText('UC Santa Cruz'));
+    expect(container.querySelector('b, i')).toBeNull();
+    expect(screen.queryByRole('link', { name: /example\.com/ })).toBeNull();
+  });
+
+  it('shows the location without a school', async () => {
+    getPersonProfile.mockResolvedValue(bo({ shared: [cls({ institution: null })] }, { location: 'Lisbon' }));
+    show();
+    await name('Bo Park');
+    expect(screen.getByText('Lisbon')).toBeInTheDocument();
+  });
+
+  it.each([undefined, null, ''])('shows nothing for a bio and a location that are %j', async (empty) => {
+    getPersonProfile.mockResolvedValue(bo({ shared: [cls({ institution: null })] }, { bio: empty, location: empty }));
+    const { container } = show();
+    await name('Bo Park');
+    expect(container.querySelector('.gt-profile-header__bio, .gt-profile-header__places')).toBeNull();
   });
 
   it('a person with no name reads "No name yet"', async () => {

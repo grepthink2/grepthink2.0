@@ -114,7 +114,7 @@ export const classesApi = {
     );
   },
 
-  /** Instructor home: roster alerts for every class the caller created, in one request. */
+  /** Instructor home: roster alerts for every active class the caller created, in one request. */
   getClassesAttentionSummary: async () => {
     return apiRequest<{ classes: ApiClassAttention[] }>('/api/classes/attention-summary');
   },

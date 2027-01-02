@@ -173,7 +173,7 @@
     {
       "id": "list_project_members", "title": "List a project's members", "role": "instructor|ta|student",
       "method": "GET", "endpoint": "/api/projects/{project_id}/members",
-      "note": "Returns {members}: each {user_id, email, project_role, joined_at, first_name, last_name, linkedin, github, image_url}, plus edu_email for the class instructor, the class's TAs and the caller's own row. The class instructor and anyone enrolled in the class read it; everyone else 403, and a project that does not exist is 404."
+      "note": "Returns {members}: each {user_id, email, project_role, joined_at, first_name, last_name, linkedin, github, image_url, can_message (false for the caller and for someone without an account here)}, plus edu_email for the class instructor, the class's TAs and the caller's own row. The class instructor and anyone enrolled in the class read it; everyone else 403, and a project that does not exist is 404."
     },
     {
       "id": "remove_project_member", "title": "Remove a project member", "role": "owner|product owner|admin|instructor",
@@ -525,12 +525,14 @@
     {
       "id": "get_person_profile", "title": "Show a person I share a class with (their classes, role and team)", "role": "any",
       "method": "GET", "endpoint": "/api/profiles/{user_id}", "rateLimit": "120/min",
-      "params": {"user_id": "uuid!"}, "uiRoute": "/app/people/{user_id}"
+      "params": {"user_id": "uuid!"}, "uiRoute": "/app/people/{user_id}",
+      "note": "person.bio and person.location are plain text, null when not filled in. person.can_message says whether send_message may be sent to them: false for myself, and for someone from the old GrepThink who has no account here."
     },
     {
       "id": "update_profile", "title": "Update my profile", "role": "any",
       "method": "PATCH", "endpoint": "/api/profiles/me",
-      "params": {"first_name": "string", "last_name": "string", "linkedin": "string", "github": "string", "image_url": "string"}, "uiRoute": "/app/settings", "multiStep": true
+      "params": {"first_name": "string", "last_name": "string", "linkedin": "string", "github": "string", "image_url": "string", "bio": "string (<= 500)", "location": "string (<= 100)"}, "uiRoute": "/app/settings", "multiStep": true,
+      "note": "bio and location are plain text; an empty one clears it. A bio keeps its line breaks."
     },
     {
       "id": "get_email_preferences", "title": "Show which emails I get", "role": "any",

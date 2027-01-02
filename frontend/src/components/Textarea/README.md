@@ -33,6 +33,7 @@ A question or a line that may grow: the box starts at its `rows` and follows the
 - `rows`, default 4: the starting height, never under 90px. The person can drag it taller.
 - `autoGrow`: the box is as tall as its text, from `rows` up (one row is fine), with no resize handle. In a browser that cannot size a field by its text, the box keeps its `rows` and scrolls.
 - `maxLength` is a soft limit, never the native attribute: the "128 / 500" counter always shows (hide it with `showCount={false}`), and past it the field is marked invalid while the text is kept.
+- `count`: the length to hold against `maxLength` when the form counts its own way. `value.length`, the default, counts an emoji as two; the database counts it as one.
 - `disabled`: a sunken fill with the text still readable.
 - Any other textarea prop reaches the `<textarea>`.
 

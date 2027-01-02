@@ -44,6 +44,17 @@ function classMatchesFilter(
     return !isComplete;
 }
 
+/** Active classes before finished ones. Then the newest first, a class without a start date last, and then by name. */
+function inCardOrder(classes: Class[], getClassStatus: (classItem: Class) => ClassLifecycleStatus): Class[] {
+    const finished = (cls: Class) => Number(getClassStatus(cls) === 'complete');
+    return [...classes].sort((a, b) => (
+        finished(a) - finished(b)
+        // Days (YYYY-MM-DD), and '' for none.
+        || (b.start_date ?? '').localeCompare(a.start_date ?? '')
+        || a.name.localeCompare(b.name)
+    ));
+}
+
 const FILTER_LABELS: Record<CourseFilter, string> = {
     all: 'All',
     active: 'Active',
@@ -152,7 +163,7 @@ const MyClasses: React.FC = () => {
     const [leaveError, setLeaveError] = useState<string | null>(null);
 
     const filteredClasses = useMemo(
-        () => visibleClasses.filter((c) => classMatchesFilter(c, courseFilter, getClassStatus)),
+        () => inCardOrder(visibleClasses.filter((c) => classMatchesFilter(c, courseFilter, getClassStatus)), getClassStatus),
         [visibleClasses, courseFilter, getClassStatus],
     );
     // Every card follows the role the UI shows: the class "View class as student" previews is a

@@ -12,6 +12,7 @@ from fastapi import HTTPException
 
 from app.core import authz
 from app.core.db import fan_out, get_client
+from app.core.imported import is_imported
 from app.database.client import retry_on_disconnect
 from app.scrum.controller import ensure_project_sprints
 from app.scrum.schedule import Schedule
@@ -1664,7 +1665,8 @@ def get_project_members(project_id: UUID, user_id: str) -> list:
     The project, its class owner and its members come in one embedded read; a caller who is not
     the class instructor costs one more read for their enrollment. Each member carries the login
     ``email``; ``edu_email`` goes only to the class instructor, the class's TAs and the member
-    themselves. The account role (``profiles.role``) is not returned.
+    themselves. The account role (``profiles.role``) is not returned. ``can_message`` is false for
+    the caller and for someone from the old GrepThink, who has no account here.
 
     Raises:
         HTTPException: 404 if the project does not exist; 403 if the caller is neither the class
@@ -1711,6 +1713,8 @@ def get_project_members(project_id: UUID, user_id: str) -> list:
                 "linkedin": user_info.get("linkedin"),
                 "github": user_info.get("github"),
                 "image_url": user_info.get("image_url"),
+                "can_message": str(member["user_id"]) != str(user_id)
+                and not is_imported(member["user_id"]),
             }
             if sees_school_emails or str(member["user_id"]) == str(user_id):
                 row["edu_email"] = user_info.get("edu_email")

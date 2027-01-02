@@ -329,6 +329,20 @@ describe('schools', () => {
 });
 
 describe('hiding a class', () => {
+  it.each([
+    ['the first active class, for someone with an older finished one', 'current', 'active'],
+    ['a finished class, for someone with no other', 'old', 'complete'],
+  ])('opens on %s, when nothing was chosen in this browser yet', async (_, expected, status) => {
+    api.getClasses.mockResolvedValue({
+      classes: [
+        cls('old', { my_role: 'instructor', status: 'complete' }),
+        cls('current', { my_role: 'instructor', status: status as 'active' | 'complete' }),
+      ],
+    });
+    render(<ClassProvider><Probe /></ClassProvider>);
+    await waitFor(() => expect(screen.getByTestId('selected')).toHaveTextContent(expected));
+  });
+
   it('moves the selection off the hidden class to the first active one, and never saves the hidden id', async () => {
     api.getClasses.mockResolvedValue({
       classes: [cls('a', { my_role: 'student' }), cls('b', { my_role: 'student' }), cls('c', { my_role: 'ta' })],

@@ -597,7 +597,9 @@ def test_a_teammate_sees_login_emails_but_no_school_email_or_account_role(db):
         "linkedin": None,
         "github": None,
         "image_url": None,
+        "can_message": True,
     }
+    assert _member(out, S2)["can_message"] is False  # themselves
     # their own row carries their school email
     assert _member(out, S2)["edu_email"] == "s2@ucsc.edu"
     assert all("user_role" not in m for m in out)
@@ -637,6 +639,16 @@ def test_someone_outside_the_class_cannot_read_a_team(db):
         projects.get_project_members(P1, OUTSIDER)
     assert exc.value.status_code == 403
     assert exc.value.detail == "You do not have access to this class"
+
+
+def test_a_member_from_the_old_site_cannot_be_messaged(db):
+    old = "01d01d01-0001-8000-8000-000000000007"
+    db.rows("profiles").append({"id": old, "email": None, "first_name": "Ona", "last_name": "Vale"})
+    db.rows("project_members").append(
+        {"id": "m-old", "project_id": P1, "user_id": old, "role": "member", "created_at": None}
+    )
+    out = projects.get_project_members(P1, INSTR)
+    assert {m["user_id"]: m["can_message"] for m in out} == {S1: True, S2: True, old: False}
 
 
 def test_an_empty_team_has_no_members(db):
