@@ -51,6 +51,24 @@ describe('the class export', () => {
   });
 });
 
+describe('the class export of a class with sections', () => {
+  const ana: Partial<ApiRosterStudent> = { first_name: 'Ana', project: 'Trailhead', sections: [{ name: '01', status: 'enrolled' }] };
+  const wu: Partial<ApiRosterStudent> = {
+    first_name: 'Wu', sections: [{ name: '01', status: 'waitlisted' }, { name: '02', status: 'enrolled' }],
+  };
+  const rows = [ana, wu, { first_name: 'Added by hand', sections: [] }].map((s) => rosterStudentToExportRow(student(s)));
+
+  it('says who is in which in a last column, after the ones every export has', () => {
+    expect(buildClassExportCsv(rows, true)).toBe(
+      `${HEADER},Section\r\nAna,,,,Trailhead,01\r\nWu,,,,,"01, 02"\r\nAdded by hand,,,,,`,
+    );
+  });
+
+  it('has no such column unless it is asked for', () => {
+    expect(buildClassExportCsv(rows)).toBe(`${HEADER}\r\nAna,,,,Trailhead\r\nWu,,,,\r\nAdded by hand,,,,`);
+  });
+});
+
 describe('the class export’s file name', () => {
   afterEach(() => vi.restoreAllMocks());
 

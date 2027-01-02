@@ -17,12 +17,15 @@ import RosterTimelineModal from '@features/app/components/Roster/RosterTimelineM
 import RosterUploadDialog from '@features/app/components/Roster/RosterUploadDialog';
 import { uploadedMessage } from '@features/app/components/Roster/rosterUpload';
 import {
+  ALL_SECTIONS,
   applyFilter,
   applySearch,
+  applySection,
   countableStudents,
   isBulkInviteCandidate,
   mapApiRosterStudent,
   rosterTas,
+  sectionFilters,
   type FilterOption,
   type RosterTab,
   type UiStudent,
@@ -113,6 +116,7 @@ const Roster: React.FC = () => {
   const [tab, setTab] = useState<RosterTab>('students');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterOption>('all');
+  const [section, setSection] = useState(ALL_SECTIONS);
   const [students, setStudents] = useState<UiStudent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<ActionMessage | null>(null);
@@ -191,6 +195,7 @@ const Roster: React.FC = () => {
     setTab('students');
     setSearch('');
     setFilter('all');
+    setSection(ALL_SECTIONS);
     setError(null);
     setAsking(null);
     setUpload(null);
@@ -231,13 +236,22 @@ const Roster: React.FC = () => {
   // the status filter narrows the students alone.
   const allStudents = useMemo(() => countableStudents(students), [students]);
   const allTas = useMemo(() => rosterTas(students), [students]);
+  // Sections are for the class's staff. None while another class loads (`students` still holds the last one's rows).
+  const seesSections = classRole === 'instructor' || classRole === 'ta';
+  const sections = useMemo(
+    () => (seesSections && !loading ? sectionFilters(students) : []),
+    [seesSections, loading, students],
+  );
+  // An upload can take the chosen section off the roster: the list is whole again then.
+  const chosen = sections.find(({ value }) => value === section && value !== ALL_SECTIONS);
+  const openSection = chosen?.value ?? ALL_SECTIONS;
   const filteredStudents = useMemo(
-    () => applySearch(applyFilter(allStudents, filter), search),
-    [allStudents, filter, search],
+    () => applySearch(applyFilter(applySection(allStudents, openSection), filter), search),
+    [allStudents, openSection, filter, search],
   );
   const filteredTas = useMemo(() => applySearch(allTas, search), [allTas, search]);
   // A new search or filter takes the student list back to its first page.
-  const pageResetKey = `${filter}|${search}`;
+  const pageResetKey = `${openSection}|${filter}|${search}`;
 
   // The whole class whatever the search says, and dropped students left out, as in Roster Count. None
   // while another class loads (`students` still holds the last one's rows) or after a failed read.
@@ -415,6 +429,9 @@ const Roster: React.FC = () => {
         onSearchChange={setSearch}
         filter={filter}
         onFilterChange={setFilter}
+        sections={sections}
+        section={openSection}
+        onSectionChange={setSection}
         {...(canManage && {
           notRegisteredCount: bulkInviteEmails.length,
           onInviteAll: handleInviteAll,
@@ -466,6 +483,7 @@ const Roster: React.FC = () => {
               loading={loading}
               error={error}
               showActions={canManage}
+              showSections={sections.length > 0}
               pageResetKey={pageResetKey}
               headingRef={headingRef}
               {...(canManage && {
@@ -500,7 +518,7 @@ const Roster: React.FC = () => {
         </div>
         {canManage && (
           <div className="roster__sidebar">
-            <PieCharts students={students} />
+            <PieCharts students={applySection(students, openSection)} scope={chosen?.label} />
           </div>
         )}
       </div>

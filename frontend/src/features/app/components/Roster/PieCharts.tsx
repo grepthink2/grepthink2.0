@@ -6,6 +6,8 @@ import './PieCharts.scss';
 
 interface PieChartsProps {
   students: UiStudent[];
+  /** Whom they are when they aren't the whole class ("Section 01"). The charts' titles start with it. */
+  scope?: string;
 }
 
 // Chart palette: each colour is a token string, so the slices and the legend and tip
@@ -36,7 +38,7 @@ const GT_STATUS_LABELS: Record<GrepthinkStatus, string> = {
   not_registered: 'Not Registered',
 };
 
-const PieCharts: React.FC<PieChartsProps> = ({ students }) => {
+const PieCharts: React.FC<PieChartsProps> = ({ students, scope }) => {
   // TAs are overseers, not part of the student population, so they're excluded
   // from these charts.
   const countable = countableStudents(students);
@@ -94,8 +96,8 @@ const PieCharts: React.FC<PieChartsProps> = ({ students }) => {
 
   return (
     <div className="pie-charts">
-      {renderChart('Class Roster Status', classStatusData, countable.length)}
-      {renderChart('GrepThink Registration', gtStatusData, nonDropped.length)}
+      {renderChart(`${scope ?? 'Class'} Roster Status`, classStatusData, countable.length)}
+      {renderChart(`${scope ?? 'GrepThink'} Registration`, gtStatusData, nonDropped.length)}
     </div>
   );
 };

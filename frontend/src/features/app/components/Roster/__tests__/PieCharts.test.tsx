@@ -16,6 +16,7 @@ function student(classStatus: ClassStatus, grepthinkStatus: GrepthinkStatus): Ui
     isTa: false,
     projects: [],
     taProjects: [],
+    sections: [],
   };
 }
 
@@ -65,6 +66,13 @@ describe('PieCharts colours', () => {
     expect(fills).toEqual(['var(--gt-chart-1)', 'var(--gt-chart-4)', 'var(--gt-chart-1)', 'var(--gt-chart-context)']);
     expect(screen.getByRole('img', { name: 'Class Roster Status: Enrolled 2, Waitlisted 1' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'GrepThink Registration: Registered 2, Not Registered 1' })).toBeInTheDocument();
+  });
+
+  it('names both charts after the section they count', () => {
+    render(<PieCharts students={[student('enrolled', 'registered')]} scope="Section 01" />);
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Section 01 Roster Status', 'Section 01 Registration']);
+    expect(screen.getByRole('img', { name: 'Section 01 Roster Status: Enrolled 1' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Section 01 Registration: Registered 1' })).toBeInTheDocument();
   });
 
   it('is two full circles for a class of one, and two empty rings for a class of none', () => {
