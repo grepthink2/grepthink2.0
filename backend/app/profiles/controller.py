@@ -172,8 +172,9 @@ def get_person_profile(viewer_id: str, target_user_id: str) -> dict:
     The two must share a class: each is its instructor or enrolled in it, the rule for who may
     message whom. Everyone may read their own. The answer holds the name, the avatar, the
     links, the bio and the location (plain text, None when not filled in), the classes shared (all
-    of them, on a person's own page) with each one's role, school and team, and ``is_self``. ``school_email`` is in ``person`` only for the person themself and
-    for staff of a shared class in which the person is a student, as the roster shows it.
+    of them, on a person's own page) with each one's role, school and team, and ``is_self``.
+    ``school_email`` is in ``person`` only for the person themself and for staff of a shared class
+    in which the person is a student, as the roster shows it.
     ``can_message`` is what ``app.messages.controller.can_message`` answers for the two: false for
     the person themself, and for someone from the old GrepThink, who has no account. The login
     email and the account role are never read.

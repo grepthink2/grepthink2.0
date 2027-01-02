@@ -51,7 +51,6 @@ function persistSelectedClassId(classId: string | null): void {
 /** Re-read the class list when the tab regains focus, at most this often. */
 const REFRESH_ON_FOCUS_MS = 30_000;
 
-
 /** Resolves once the newest load has settled, following any load started while it waits. */
 async function untilSettled(newestLoad: { current: Promise<void> }): Promise<void> {
   let load: Promise<void>;

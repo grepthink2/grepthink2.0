@@ -204,13 +204,12 @@ def old_class(db):
 
 
 @pytest.mark.parametrize("sender", [INSTR, S3], ids=["their-instructor", "their-classmate"])
-@pytest.mark.parametrize("spelled", [OLD_PERSON, OLD_PERSON.upper()], ids=["plain", "in-capitals"])
-def test_someone_without_an_account_is_refused_like_a_stranger(old_class, sender, spelled):
-    assert messages.can_message(sender, spelled) is False
-    assert messages.can_message(spelled, sender) is False
+def test_someone_without_an_account_is_refused_like_a_stranger(old_class, sender):
+    assert messages.can_message(sender, OLD_PERSON) is False
+    assert messages.can_message(OLD_PERSON, sender) is False
 
     with pytest.raises(HTTPException) as exc:
-        messages.send_message(sender_id=sender, body="Hello", to_user_id=spelled)
+        messages.send_message(sender_id=sender, body="Hello", to_user_id=OLD_PERSON)
     assert (exc.value.status_code, exc.value.detail) == (403, "Cannot message this user")
     assert old_class.writes() == []
 

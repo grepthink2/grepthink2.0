@@ -237,7 +237,7 @@ $settings-close-size: 44px;
   &__input {
     min-width: 0;
     padding: 10px $spacing-md;
-    border: 1px solid var(--gt-border);
+    border: 1px solid var(--gt-border-control);
     border-radius: $border-radius-sm;
     font-size: max($font-size-base, var(--gt-field-text-min));
     font-family: $primary-font;
@@ -250,6 +250,7 @@ $settings-close-size: 44px;
     }
 
     &--readonly {
+      border-color: var(--gt-border);
       background: var(--gt-canvas);
       color: var(--gt-text-tertiary);
       cursor: default;
@@ -311,7 +312,7 @@ $settings-close-size: 44px;
   &__input-group {
     display: flex;
     align-items: center;
-    border: 1px solid var(--gt-border);
+    border: 1px solid var(--gt-border-control);
     border-radius: $border-radius-sm;
     overflow: hidden;
     @include gt-transition(border-color);

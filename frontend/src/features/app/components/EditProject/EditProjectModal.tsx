@@ -13,7 +13,7 @@ import {
   type TeamMeetingsEditorState,
   type TeamMeetingsListProps,
 } from '../TeamMeetings/TeamMeetingsList';
-import { emailToDisplayName } from '@/features/app/utils/memberUtils';
+import { personName } from '@/features/app/utils/memberUtils';
 import { api } from '@/lib/api';
 import { uploadProjectLogo } from '@/lib/projectLogo';
 import type { ApiProject, ApiProjectMember } from '@/lib/api';
@@ -359,7 +359,7 @@ const EditProjectModal: React.FC<EditProjectModalProps> = ({
 
   const memberOptions: MemberOption[] = projectMembers.map((m) => ({
     userId: m.user_id,
-    displayName: emailToDisplayName(m.email),
+    displayName: personName(m),
     email: m.email ?? '',
     projectRole: m.project_role,
   }));

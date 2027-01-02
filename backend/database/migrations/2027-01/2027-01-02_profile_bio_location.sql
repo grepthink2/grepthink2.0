@@ -5,7 +5,8 @@
 --
 --   * bio: 500 characters at most. location: 100. NULL: not filled in.
 --
--- EXPAND, idempotent, one transaction. No code names the columns yet, so applying this early is safe.
+-- EXPAND, idempotent, one transaction. ⚠️  Apply it on PROD BEFORE the release that has the two fields: the code reads
+-- them for everyone who signs in (GET /api/profiles/me). The release before it names neither, so early is safe.
 --
 -- Applied: DEV — 2027-01-02 (by Claude with psql, at the maintainer's request)   PROD — pending
 

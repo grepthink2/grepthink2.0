@@ -35,8 +35,9 @@ interface ProfileHeaderProps {
 
 /**
  * The top of a person's page: the avatar, the name (an h2, under the app header's "Profile"), their
- * bio, the schools of the classes shared with their location beside them, a Tag for each of those classes ("CSE 115A · Student"), and the
- * person's links: GitHub, LinkedIn and, when the answer carries it, the school email. One action:
+ * bio, the schools of the classes shared with their location beside them, a Tag for each of those
+ * classes ("CSE 115A · Student"), and the person's links: GitHub, LinkedIn and, when the answer
+ * carries it, the school email. One action:
  * "Edit profile" on your own page, which opens Settings, and "Message" on the page of anyone else
  * who can be messaged.
  */

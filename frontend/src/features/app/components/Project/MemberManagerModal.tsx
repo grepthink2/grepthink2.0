@@ -15,6 +15,7 @@ import './MemberManagerModal.scss';
 import {
   canUnseatProductOwner,
   emailToDisplayName,
+  personName,
   getInitials,
   projectRoleLabel,
 } from '@/features/app/utils/memberUtils';
@@ -213,7 +214,7 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
       if (!q) return true;
       const email = (s.email ?? '').toLowerCase();
       const role = classRoleLabel(s).toLowerCase();
-      const name = emailToDisplayName(s.email).toLowerCase();
+      const name = personName(s).toLowerCase();
       return name.includes(q) || email.includes(q) || role.includes(q);
     });
   }, [students, searchQuery]);
@@ -365,7 +366,7 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
   };
 
   const memberCard = (m: ApiProjectMember) => {
-    const name = emailToDisplayName(m.email);
+    const name = personName(m);
     const isRemoving = removingMemberId === m.user_id;
     const isSelfOwner = currentUserId != null && m.user_id === currentUserId && m.project_role === 'owner';
     const canRemove = !isSelfOwner && (m.project_role !== 'product owner' || canRemoveProductOwner);
@@ -552,7 +553,7 @@ const MemberManagerModal: React.FC<MemberManagerModalProps> = ({
               </li>
             ) : (
               filteredStudents.map((s) => {
-                const name = emailToDisplayName(s.email);
+                const name = personName(s);
                 const roleLabel = classRoleLabel(s);
                 return (
                   <li key={s.id} className="member-manager__row">

@@ -293,7 +293,8 @@ CREATE OR REPLACE FUNCTION "public"."analytics_scope_classes"("p_institution" "u
          c.created_at
     FROM classes c
    WHERE c.institution_id = p_institution
-     AND (p_class IS NULL OR c.id = p_class);
+     AND (p_class IS NULL OR c.id = p_class)
+     AND NOT is_imported(c.id);
 $$;
 
 
@@ -550,8 +551,10 @@ CREATE OR REPLACE FUNCTION "public"."analytics_user_roles"() RETURNS TABLE("user
     SET "search_path" TO 'public'
     AS $$
   SELECT ce.user_id, ce.class_id, ce.enrollment_role FROM class_enrollments ce
+   WHERE NOT is_imported(ce.class_id)
   UNION ALL
-  SELECT c.created_by, c.id, 'instructor' FROM classes c;
+  SELECT c.created_by, c.id, 'instructor' FROM classes c
+   WHERE NOT is_imported(c.id);
 $$;
 
 
@@ -860,6 +863,21 @@ $$;
 
 
 ALTER FUNCTION "public"."handle_new_user"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."is_imported"("id" "uuid") RETURNS boolean
+    LANGUAGE "sql" IMMUTABLE PARALLEL SAFE
+    AS $$
+  SELECT id >= '01d01d01-0000-0000-0000-000000000000'::uuid
+     AND id <  '01d01d02-0000-0000-0000-000000000000'::uuid;
+$$;
+
+
+ALTER FUNCTION "public"."is_imported"("id" "uuid") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."is_imported"("id" "uuid") IS 'Whether a row came from the old GrepThink, by its id (01d01d01-…). app/core/imported.py knows the same range.';
+
 
 
 CREATE OR REPLACE FUNCTION "public"."messages_inbox"("p_user" "uuid") RETURNS TABLE("id" "uuid", "type" "text", "project_id" "uuid", "team_name" "text", "created_at" timestamp with time zone, "last_message_at" timestamp with time zone, "unread_count" bigint, "my_last_read_at" timestamp with time zone, "last_message" "jsonb", "participants" "jsonb", "can_send" boolean)
@@ -4436,6 +4454,11 @@ GRANT ALL ON FUNCTION "public"."document_save"("p_document_id" "uuid", "p_body" 
 
 REVOKE ALL ON FUNCTION "public"."handle_new_user"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."is_imported"("id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."is_imported"("id" "uuid") TO "service_role";
 
 
 

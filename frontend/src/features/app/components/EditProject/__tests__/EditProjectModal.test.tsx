@@ -105,6 +105,13 @@ describe('EditProjectModal', () => {
     expect(screen.getByRole('tab', { name: 'Details' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('calls a member without an email by their name', () => {
+    const member: ApiProjectMember = { user_id: 'u8', first_name: 'Olive', last_name: 'Older', project_role: 'member', joined_at: '2017-10-01' };
+    renderModal({ projectMembers: [member], initialTab: 'team' });
+    expect(screen.getAllByText('Olive Older').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Unknown')).not.toBeInTheDocument();
+  });
+
   it('is named Manage Project Admins for someone who only manages admins', () => {
     renderModal({ canEditProjectDetails: false, canManageAdmins: true });
     const admins = screen.getByRole('dialog', { name: 'Manage Project Admins' });

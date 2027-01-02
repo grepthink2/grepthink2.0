@@ -674,7 +674,9 @@ def _reminder_reads(client, user_id: str) -> dict:
     def managed() -> list[dict]:
         return (
             client.table("project_members")
-            .select(f"project_id, role, projects({_ROTATION_TEAM}, classes(institution_id))")
+            .select(
+                f"project_id, role, projects({_ROTATION_TEAM}, classes(institution_id, status))"
+            )
             .eq("user_id", user_id)
             .in_("role", list(ELEVATED_PROJECT_ROLES))
             .execute()
@@ -707,7 +709,10 @@ def _reminder_reads(client, user_id: str) -> dict:
 
 def _class_running(cls: dict, now: datetime) -> bool:
     """Whether a class's last sprint week (through the Sunday of its last day of classes) has not
-    ended by today in its school's zone. A class with no ``end_date`` is running."""
+    ended by today in its school's zone. A class with no ``end_date`` is running, and a finished
+    one (``status`` is ``complete``) is not."""
+    if cls.get("status") == "complete":
+        return False
     end_date = cls.get("end_date")
     if not end_date:
         return True
@@ -731,14 +736,14 @@ def _class_teams(client, classes: list[dict], now: datetime) -> list[dict]:
 def _rotation_teams(class_teams: list[dict], managed: list[dict]) -> dict[str, dict]:
     """The teams whose scrum master the user can change, by id, each with its school's id
     (``institution_id``): those they are an owner, Product Owner or admin of, and, in the
-    classes they created (``class_teams``), those with none of the three. A membership row
-    without a person counts for nobody."""
+    classes they created (``class_teams``), those with none of the three. A finished class's teams
+    are left out. A membership row without a person counts for nobody."""
     teams: dict[str, dict] = {}
     for row in managed:
         team = row.get("projects")
-        if team:
-            school = (team.get("classes") or {}).get("institution_id")
-            teams[str(team["id"])] = {**team, "institution_id": school}
+        cls = (team or {}).get("classes") or {}
+        if team and cls.get("status") != "complete":
+            teams[str(team["id"])] = {**team, "institution_id": cls.get("institution_id")}
     for team in class_teams:
         if not any(
             m.get("user_id") and m.get("role") in ELEVATED_PROJECT_ROLES

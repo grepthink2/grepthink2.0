@@ -16,7 +16,8 @@
 -- transaction. The code works with and without it. ⚠️  Apply it on PROD BEFORE the import, so that no rollup and no
 -- chart ever counts an old class. Update supabase/schema.sql once it is applied.
 --
--- Applied: DEV — pending   PROD — pending
+-- Applied: DEV — 2027-01-02 (by Claude with psql, at the maintainer's request; the three checks below as expected)
+--          PROD — pending
 
 BEGIN;
 
