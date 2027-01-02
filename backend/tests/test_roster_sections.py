@@ -1,4 +1,5 @@
-"""Sections on a class's roster: how a file's ``Section`` cells are read and stored."""
+"""Sections on a class's roster: how a file's ``Section`` cells are read and stored, and what an
+upload replaces."""
 
 from __future__ import annotations
 
@@ -6,7 +7,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.classes import controller as classes
-from app.classes.roster_sections import section_name
+from app.classes.roster_sections import plan_upload, section_name
 
 HEADER = "Section,Email Address,Status,First Name,Last Name\n"
 #: The header of the file UCSC exports, two of its columns with one name.
@@ -145,3 +146,136 @@ def test_a_header_with_a_space_after_it_is_read():
     assert _read("1,ann@example.edu,Enrolled,,\n", HEADER.replace("Section,", "Section ,")) == [
         ("ann@example.edu", "01", "enrolled")
     ]
+
+
+# ----------------------------------------------------------- what an upload would do
+#
+# Rosters and files are written "ann 01, bo 01 dropped": a name, a section ("-" for none) and a
+# status, enrolled unless it says so. A roster row's id is its name and section.
+
+
+def _rows(text: str) -> list[dict]:
+    rows = []
+    for item in filter(None, text.split(", ")):
+        name, section, *status = item.split()
+        rows.append(
+            {
+                "email": f"{name}@example.edu",
+                "section": None if section == "-" else section,
+                "status": status[0] if status else "enrolled",
+            }
+        )
+    return rows
+
+
+def _roster(text: str, profiles: dict[str, str] | None = None) -> list[dict]:
+    return [
+        {
+            **row,
+            "id": f"{row['email'].split('@')[0]} {row['section'] or '-'}",
+            "matched_profile_id": (profiles or {}).get(row["email"]),
+        }
+        for row in _rows(text)
+    ]
+
+
+def _written(rows: list[dict]) -> str:
+    """Rows as they are written above, sorted."""
+    return ", ".join(
+        sorted(
+            f"{row['email'].split('@')[0]} {row['section'] or '-'}"
+            + ("" if row["status"] == "enrolled" else f" {row['status']}")
+            for row in rows
+        )
+    )
+
+
+def _counted(sections: list[dict]) -> str:
+    return ", ".join(f"{s['name'] or '-'}: {s['students']}" for s in sections)
+
+
+def _said(plan) -> dict:
+    return {
+        "added": _written(plan.insert),
+        "deleted": ", ".join(sorted(plan.delete_ids)),
+        "sections": _counted(plan.sections),
+        "replaced": _counted(plan.replaced),
+        "kept": _counted(plan.kept),
+        "left_out": str(plan.left_out),
+    }
+
+
+#: One upload a line: the class's roster, its file and the sections to remove, then what comes of it.
+UPLOADS = """
+case                         | roster                          | file                         | remove | added                        | deleted                     | sections     | replaced     | kept  | left_out
+second section               | ann 01, bo 01                   | cy 02                        |        | cy 02                        |                             | 02: 1        |              | 01: 2 | 0
+first one again              | ann 01, bo 01, cy 02            | ann 01, bo 01 dropped        |        | ann 01, bo 01 dropped        | ann 01, bo 01               | 01: 1        | 01: 2        | 02: 1 | 0
+both at once                 | ann 01, bo 01, cy 02            | ann 01, cy 02                |        | ann 01, cy 02                | ann 01, bo 01, cy 02        | 01: 1, 02: 1 | 01: 2, 02: 1 |       | 1
+roster without sections      | ann -, zed -                    | ann 01                       |        | ann 01                       | ann -, zed -                | 01: 1        | -: 2         |       | 1
+... and a file with both     | ann -, bo -                     | ann 01, bo 02                |        | ann 01, bo 02                | ann -, bo -                 | 01: 1, 02: 1 | -: 2         |       | 0
+file without sections        | ann 01, bo 01, cy 02            | ann -                        |        | ann -                        | ann 01, bo 01, cy 02        | -: 1         | 01: 2, 02: 1 |       | 2
+moved, in one file           | ann 01, bo 01                   | bo 01 dropped, bo 02         |        | bo 02                        | ann 01, bo 01               | 01: 0, 02: 1 | 01: 2        |       | 1
+... the dropped row last     | ann 01, bo 01                   | bo 02, bo 01 dropped         |        | bo 02                        | ann 01, bo 01               | 01: 0, 02: 1 | 01: 2        |       | 1
+moved, the old file second   | ann 01, bo 01, bo 02            | ann 01, bo 01 dropped        |        | ann 01                       | ann 01, bo 01               | 01: 1        | 01: 2        | 02: 1 | 0
+moved, the old file first    | ann 01, bo 01                   | ann 01, bo 01 dropped        |        | ann 01, bo 01 dropped        | ann 01, bo 01               | 01: 1        | 01: 2        |       | 0
+... and then the new one     | ann 01, bo 01 dropped           | bo 02                        |        | bo 02                        | bo 01                       | 02: 1        |              | 01: 1 | 0
+in from 01's waitlist        | ann 01, wu 01 waitlisted, cy 02 | ann 01, wu 01                |        | ann 01, wu 01                | ann 01, wu 01               | 01: 2        | 01: 2        | 02: 1 | 0
+in 02, waits for 01          | ann 01, wu 02                   | ann 01, wu 01 waitlisted     |        | ann 01, wu 01 waitlisted     | ann 01                      | 01: 2        | 01: 1        | 02: 1 | 0
+... and stops waiting        | ann 01, wu 01 waitlisted, wu 02 | ann 01, wu 01 dropped        |        | ann 01                       | ann 01, wu 01               | 01: 1        | 01: 2        | 02: 1 | 0
+remove 02                    | ann 01, bo 01, bo 02, cy 02     | ann 01, bo 01 dropped        | 02     | ann 01, bo 01 dropped        | ann 01, bo 01, bo 02, cy 02 | 01: 1        | 01: 2, 02: 2 |       | 1
+dropped in both              | ann 01, bo 01                   | bo 01 dropped, bo 02 dropped |        | bo 01 dropped, bo 02 dropped | ann 01, bo 01               | 01: 0, 02: 0 | 01: 2        |       | 1
+no roster yet                |                                 | bo 02, ann 01                |        | ann 01, bo 02                |                             | 01: 1, 02: 1 |              |       | 0
+remove one listed or unknown | ann 01                          | bo 02                        | 02, 03 | bo 02                        |                             | 02: 1        |              | 01: 1 | 0
+"""
+_COLUMNS, *_UPLOADS = [
+    [cell.strip() for cell in line.split("|")] for line in UPLOADS.strip().splitlines()
+]
+
+
+@pytest.mark.parametrize("line", _UPLOADS, ids=lambda line: line[0])
+def test_an_upload_replaces_the_sections_its_file_lists(line):
+    upload = dict(zip(_COLUMNS, line, strict=True))
+    remove = {name for name in upload["remove"].split(", ") if name}
+    plan = plan_upload(_rows(upload["file"]), _roster(upload["roster"]), {}, remove)
+    assert _said(plan) == {column: upload[column] for column in _COLUMNS[4:]}
+
+
+@pytest.mark.parametrize(
+    ("looked_up", "on_the_row"),
+    [
+        ({"bo.new@example.edu": "P"}, {"bo.old@example.edu": "P"}),
+        ({"bo.new@example.edu": "P", "bo.old@example.edu": "P"}, None),
+        ({"bo.new@example.edu": "P", "bo.old@example.edu": "P"}, {"bo.old@example.edu": "Q"}),
+    ],
+    ids=["by-the-rows-own-match", "by-the-files-lookup", "the-files-lookup-first"],
+)
+def test_one_person_under_two_addresses_is_one_student(looked_up, on_the_row):
+    plan = plan_upload(
+        _rows("bo.new 01 dropped"), _roster("bo.old 02", on_the_row), looked_up, remove=()
+    )
+    assert _said(plan) == {
+        "added": "",
+        "deleted": "",
+        "sections": "01: 0",
+        "replaced": "",
+        "kept": "02: 1",
+        "left_out": "0",
+    }
+
+
+def test_a_row_from_before_someone_signed_up_does_not_hide_who_they_are():
+    # bo.old's row in 02 matched their account; the one in 03, saved earlier, matched nobody.
+    roster = _roster("bo.old 02, bo.old 03", {"bo.old@example.edu": "P"})
+    roster[1]["matched_profile_id"] = None
+    plan = plan_upload(_rows("bo.new 01 dropped"), roster, {"bo.new@example.edu": "P"})
+    assert (_said(plan)["added"], _said(plan)["kept"]) == ("", "02: 1, 03: 1")
+
+
+def test_two_addresses_without_a_profile_are_two_students():
+    plan = plan_upload(_rows("bo.new 01 dropped"), _roster("bo.old 02"), {})
+    assert (_said(plan)["added"], plan.left_out) == ("bo.new 01 dropped", 0)
+
+
+def test_the_plan_keeps_the_files_rows_as_they_were_read():
+    file = [{**row, "first_name": "Cy", "last_name": "Park"} for row in _rows("cy 02")]
+    assert plan_upload(file, _roster("ann 01"), {}).insert == file
